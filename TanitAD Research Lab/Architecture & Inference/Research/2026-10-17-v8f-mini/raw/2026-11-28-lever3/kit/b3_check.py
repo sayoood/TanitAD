@@ -19,7 +19,7 @@ INIT = "C:/Users/Admin/lever3/init/UE_s0/A/ckpt_last.pt"
 TMPL = "F:/TanitAD-scratch/rollhist/lever3/rec/x/rollhist/argv/RH_s0.tmpl.json"
 UEA = "F:/TanitAD-scratch/rollhist/build/b3gate/ref/pod_argv/UE_s0.A.json"
 GRID = KIT + "/inputs/eval_grid_windows.json"
-MM_CACHE = "C:/Users/Admin/lever3/cache_union/train/clips"
+MM_CACHE = "E:/TanitAD-scratch/lever3/cache_union/train/clips"
 
 
 def env():

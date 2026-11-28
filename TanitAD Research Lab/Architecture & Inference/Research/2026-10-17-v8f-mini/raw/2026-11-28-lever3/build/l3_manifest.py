@@ -13,7 +13,7 @@ import glob, hashlib, json, os, sys
 B = "F:/TanitAD-scratch/rollhist/lever3/build"
 POD_UNION = "F:/TanitAD-scratch/rollhist/lever3/rec/x/dscale10k/merged/manifest.jsonl"
 DEV_CORPUS = "F:/TanitAD-scratch/speedread/cache/train/manifest.jsonl"
-CACHE = "C:/Users/Admin/lever3/cache_union/train"
+CACHE = "E:/TanitAD-scratch/lever3/cache_union/train"
 
 
 def jl(p):

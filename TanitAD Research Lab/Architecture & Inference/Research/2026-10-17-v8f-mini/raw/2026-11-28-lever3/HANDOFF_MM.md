@@ -27,3 +27,11 @@ Card `PREREG_V8F_LEVER3.md` FROZEN sha256 4c019b01... (PI "Yes, build and run", 
 3. Kit agent (Sonnet, running): `lever3/kit/` holds b3, the bank kit, the gate kit, arm_run and l3_chain. It reports back with REPORT.md / HANDOFF.md.
 4. Then: banks s0 and s1 (CPU), mints, then the D3K_s0, D9K_s0, D3K_s1 and D9K_s1 arms under the GPU lock. Next, an amendment naming the eval cache sha before any rollout, then the reads.
 5. Delete at the end, by literal path: `labels/in/corpus/v9_labels_train.npz` (a copy of strat1's), `E:/TanitAD-scratch/lever3/dl` (empty after the build), and `PREREG_V8F_LEVER3_DRAFT.md`.
+
+## Update 2026-11-28 ~23:10Z
+* **Cache root is E:** (AM2 1b6af165): `E:/TanitAD-scratch/lever3/cache_union/train/clips`, 14,512 clips. The tenk job ended rc 0 at 21:06Z ("TENK ALL DONE 10000 clips"). The move of 9,618 clips from C: ended with 0 bad (`build/move_record.json`). The E: download staging (5,242,885,309 B) and the empty C: cache dir were deleted (logged in DELETIONS.log).
+* **Manifest:** `build/l3_manifest.py` is running (started 22:55Z, ~2,000 clips per 4.5 min). It must PASS: `build/MANIFEST_RECORD.json`, 14,512 rows, 0 n_frames mismatches.
+* **AM3 frozen** (`PREREG_V8F_LEVER3_V2_AM3.md`, sha256 11122f83): the seven read inputs by sha256. Row 206's runs read `D:/tanitad/cache` on box 2. The dev-box eval cache is equal on all 141 clips (`build/EVAL_CACHE_IDENTITY.json` PASS, clip digest 48113048). The tracks, grid and join files are equal too. The pre-roll grid was copied from box 2 to `read_inputs/grid_p30.json` (0a59f173).
+* **Chain launcher written:** `kit/l3_chain_loop.py` + `kit/run_chain.cmd`. It runs l3_chain.py and retries a bank refused for free commit every 10 min, for up to 36 h. It exits 10 at the first gate step (mint next). Markers: `C:/Users/Admin/lever3/done_l3/LOOP.rc`, `chain.log`, and `C:/Users/Admin/lever3/done_l3_loop.rc`.
+* **A read-package agent (Sonnet) is running.** It builds `lever3/read/`: AM3 input check, rollout argv (H_RQ50KE1 form fresh, ADD143 aged form), readers and a dry run gated on free commit >= 12 GB.
+* **Next:** manifest PASS -> launch run_chain.cmd via WMI -> banks (~5.5 h each, ESTIMATED) -> exit 10 -> `l3_chk.py prep|mint` for each arm (C-MERGE needs ~8 GB free commit, DS10K_TMP) -> `l3_gpu_smoke.py` under the GPU lock -> relaunch run_chain.cmd for the arms.

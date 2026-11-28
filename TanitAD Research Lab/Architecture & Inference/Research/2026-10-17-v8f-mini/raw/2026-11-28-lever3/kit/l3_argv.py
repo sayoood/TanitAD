@@ -23,7 +23,7 @@ def tmpl(seed):
 
 def paths(arm, root):
     seed = arm.split("_s")[1]
-    return {"--out": f"{root}/runs/{arm}/train", "--cache-dir": f"{root}/cache_union", "--v9-train": f"{root}/merged/v9_labels_union.npz",
+    return {"--out": f"{root}/runs/{arm}/train", "--cache-dir": "E:/TanitAD-scratch/lever3/cache_union", "--v9-train": f"{root}/merged/v9_labels_union.npz",
             "--lead-train": f"{root}/merged/lead_union.npz", "--speed-train": f"{root}/merged/speed_union.jsonl", "--join-train": f"{root}/merged/join_union.npz",
             "--p10": P10, "--tracks": f"{root}/merged/native_tracks_union.pt", "--init-ckpt": f"{root}/init/UE_s{seed}/A/ckpt_last.pt"}
 

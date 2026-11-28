@@ -41,11 +41,11 @@ def run(args):
     return subprocess.run([PY] + args).returncode
 
 
-bank = lambda s: ["bank_gen.py", "gen", "--seed", str(s), "--cache", f"{R}/cache_union", "--join", f"{R}/merged/join_union.npz", "--tracks", f"{R}/merged/native_tracks_union.pt",
+bank = lambda s: ["bank_gen.py", "gen", "--seed", str(s), "--cache", "E:/TanitAD-scratch/lever3/cache_union", "--join", f"{R}/merged/join_union.npz", "--tracks", f"{R}/merged/native_tracks_union.pt",
                   "--out", f"{R}/bank/s{s}", "--shards", str(a.shards), "--threads", str(a.threads)]
-if not os.path.isfile(f"{R}/cache_union/train/manifest.jsonl"):
+if not os.path.isfile("E:/TanitAD-scratch/lever3/cache_union/train/manifest.jsonl"):
     fail("precheck", "no cache_union/train/manifest.jsonl (the MM writes it when the build ends)")
-step("join", lambda: 0 if os.path.isfile(f"{R}/merged/join_union.npz") else run([KIT + "/bank_gen.py", "join", "--seed", "0", "--cache", f"{R}/cache_union", "--join", f"{R}/merged/join_union.npz",
+step("join", lambda: 0 if os.path.isfile(f"{R}/merged/join_union.npz") else run([KIT + "/bank_gen.py", "join", "--seed", "0", "--cache", "E:/TanitAD-scratch/lever3/cache_union", "--join", f"{R}/merged/join_union.npz",
                                                                               "--tracks", f"{R}/merged/native_tracks_union.pt", "--out", f"{R}/bank/join_build"]))
 for s in (0, 1):
     step(f"bank_s{s}", lambda s=s: run([KIT + "/" + bank(s)[0]] + bank(s)[1:]))

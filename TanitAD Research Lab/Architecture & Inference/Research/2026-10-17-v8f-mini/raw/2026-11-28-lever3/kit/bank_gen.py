@@ -7,7 +7,7 @@ Commands:
   gen   : shards in parallel (+ merge + checks). Resumable: a shard whose npz + provenance exist is skipped. Writes <out>/BANK_DONE (a plain `>`) only after every check passed.
 Memory guard: the box is shared and its free COMMIT is small; gen refuses to start unless free commit >= n_shards x --commit-per-shard-gib + 1.5 GiB (default 1.7 GiB per shard: measured 1.6 GiB on a 20-clip slice, see REPORT.md).
 Windows paths with forward slashes. CPU only: CUDA_VISIBLE_DEVICES=-1 (an EMPTY value still shows the GPU).
-usage: bank_gen.py gen --seed 0 --cache C:/Users/Admin/lever3/cache_union --join C:/Users/Admin/lever3/merged/join_union.npz --tracks .../native_tracks_union.pt --out C:/Users/Admin/lever3/bank/s0
+usage: bank_gen.py gen --seed 0 --cache E:/TanitAD-scratch/lever3/cache_union --join C:/Users/Admin/lever3/merged/join_union.npz --tracks .../native_tracks_union.pt --out C:/Users/Admin/lever3/bank/s0
        [--shards 4] [--threads 4] [--limit-clips N] [--expect-clips 14512 --expect-windows 985048]"""
 import argparse, ctypes, glob, hashlib, json, os, subprocess, sys, time
 
