@@ -4,7 +4,7 @@ Waits (up to --lock-wait-s, checking every 60 s) until the shared dev-box GPU lo
 While the child runs, free commit below --kill-gib (set above the bank's own 1.5 GiB shed level, so the smoke yields first) or a run past
 --timeout-s kills the child tree (own process); the GPU lock is removed ONLY if it names this smoke's job and the child's pid.
 It never touches another holder's lock. Record: ROOT/runs/ARM/gpu_smoke/SMOKE_GUARD.json; memory trace beside it."""
-import argparse, ctypes, json, os, subprocess, sys, time
+import argparse, ctypes, json, os, shutil, subprocess, sys, time
 
 KIT = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
 PY = "C:/Users/Admin/venvs/tanitad/Scripts/python.exe"
@@ -34,6 +34,8 @@ ap.add_argument("--start-gib", type=float, default=5.0)
 ap.add_argument("--kill-gib", type=float, default=2.0)
 ap.add_argument("--timeout-s", type=int, default=2700)
 ap.add_argument("--lock-wait-s", type=int, default=12 * 3600)
+ap.add_argument("--script", default="l3_gpu_smoke.py", choices=["l3_gpu_smoke.py", "l3_gpu_step_smoke.py"], help="the selfcheck smoke or the trainer-steps smoke (MM 2026-11-29)")
+ap.add_argument("--sc-dir", default=None, help="passed to l3_gpu_smoke.py --sc-dir (the real arm: ROOT/runs/ARM/selfcheck)")
 a = ap.parse_args()
 out = f"{a.root}/runs/{a.arm}/gpu_smoke"
 os.makedirs(out, exist_ok=True)
@@ -53,7 +55,7 @@ def run_once():
         os.remove(gs)                                     # own record of the previous (blocked) attempt
     att = {"start_utc": now(), "start_free_commit_gib": round(free_commit_gib(), 2)}
     logf = open(f"{out}/smoke_child.log", "a", encoding="utf-8")
-    p = subprocess.Popen([PY, KIT + "/l3_gpu_smoke.py", a.arm, "--root", a.root], stdin=subprocess.DEVNULL, stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=KIT)
+    p = subprocess.Popen([PY, KIT + "/" + a.script, a.arm, "--root", a.root] + (["--sc-dir", a.sc_dir] if a.sc_dir else []), stdin=subprocess.DEVNULL, stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=KIT)
     att["child_pid"] = p.pid
     lo, t0, why = 1e9, time.time(), None
     with open(f"{out}/smoke_memtrace.txt", "a") as tr:
@@ -68,11 +70,27 @@ def run_once():
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
                 time.sleep(3)
                 try:
+                    # the venv's python.exe is a launcher: the lock names the INTERPRETER's pid, a child of p.pid, so match the job name and
+                    # require the named pid to be dead (MM 2026-11-29: the first kill left this smoke's own lock behind, pid 59932)
                     h = json.load(open(LOCK, encoding="utf-8"))
-                    if h.get("job") == f"l3-gpu-smoke-{a.arm}" and h.get("pid") == p.pid:
-                        os.remove(LOCK); att["lock_removed_after_kill"] = True
+                    alive = str(h.get("pid")) in subprocess.run(["tasklist", "/FI", f"PID eq {h.get('pid')}", "/NH"], capture_output=True, text=True, errors="replace").stdout
+                    if h.get("job") == f"l3-gpu-smoke-{a.arm}" and not alive:
+                        os.remove(LOCK); att["lock_removed_after_kill"] = h
                 except (OSError, ValueError):
                     pass
+                scr = f"F:/TanitAD-scratch/rollhist/lever3/kit/tmp_gpustep_{a.arm}"      # the step smoke's scratch: keep its small logs, then delete it
+                if os.path.isdir(scr):
+                    keep = f"{out}/killed_scratch_{len(rec['attempts'])}"
+                    os.makedirs(keep, exist_ok=True)
+                    n = 0
+                    for r, _, fs in os.walk(scr):
+                        for f in fs:
+                            fp = os.path.join(r, f); n += os.path.getsize(fp)
+                            if f.endswith((".log", ".jsonl", ".json", ".txt")) and os.path.getsize(fp) < 5_000_000:
+                                shutil.copy2(fp, keep)
+                    shutil.rmtree(scr)
+                    with open("F:/TanitAD-scratch/rollhist/lever3/DELETIONS.log", "a", encoding="utf-8") as fh:
+                        fh.write(f"{now()}  {scr}  {n} B  (own scratch of a killed GPU step smoke; small logs kept in {keep})\n")
                 break
             time.sleep(2)
     att.update(rc=p.wait(), killed=why, min_free_commit_gib=round(lo, 2), wall_s=round(time.time() - t0, 1), end_utc=now())

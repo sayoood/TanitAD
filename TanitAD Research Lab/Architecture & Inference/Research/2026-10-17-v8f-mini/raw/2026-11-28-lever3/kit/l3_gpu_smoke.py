@@ -15,9 +15,11 @@ ap.add_argument("arm")
 ap.add_argument("--root", default="C:/Users/Admin/lever3_dry")
 ap.add_argument("--wait", type=int, default=0)
 ap.add_argument("--max-clips", type=int, default=0)
+ap.add_argument("--sc-dir", default=None, help="the trainer's --out for the selfcheck (default <out>/sc). The arm's gate reads runs/ARM/selfcheck/selfcheck.json, so pass that folder for the real arm (MM 2026-11-29)")
 a = ap.parse_args()
 D = f"{a.root}/runs/{a.arm}"
 out = f"{D}/gpu_smoke"
+SC = (a.sc_dir or f"{out}/sc").replace("\\", "/")
 os.makedirs(out, exist_ok=True)
 job = f"l3-gpu-smoke-{a.arm}"
 res = {"arm": a.arm, "argv": f"{D}/argv.json"}
@@ -36,7 +38,7 @@ try:
         res["free_before_mib"] = torch.cuda.mem_get_info()[0] // 2**20
         t0 = time.time()
         os.environ["RH_TREE"] = f"{a.root}/tree_cdb"
-        sys.argv = ["rh_selfcheck.py", f"{D}/argv.json", f"{out}/sc", f"{out}/result.json"] + (["--max-clips", str(a.max_clips)] if a.max_clips else [])
+        sys.argv = ["rh_selfcheck.py", f"{D}/argv.json", SC, f"{out}/result.json"] + (["--max-clips", str(a.max_clips)] if a.max_clips else [])
         try:
             runpy.run_path(KIT + "/rh_selfcheck.py", run_name="__main__")
         except SystemExit:
