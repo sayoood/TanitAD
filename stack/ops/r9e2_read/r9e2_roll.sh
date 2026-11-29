@@ -40,6 +40,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY="${R9E2_DRY:-0}"
+D1="${R9E2_D1_MODE:-0}"                                      # R9E2_D1_MODE=1: the refcv9 D1 early read (r9d1_read_env.thor.sh): slot K2 = D1, slot K0 = K2; no camera-blind; NO E2 inputs / verdict
 PINS="R9E2_K0_RUN R9E2_K2_RUN R9E2_TREE R9E2_PF_CODE PF_R8_CODE PF_NF_HOLD R8_EVAL_KIT R9E2_REMAP R9E2_SPLIT R9E2_S2 R9E2_LIFT_VALID R9E2_OUT L1_PF_CODE L1_R8_CODE R9E2_LEAD_BLOCK R9E2_MAP_GT_ROOT"
 MISS=""
 for _p in $PINS; do [ -n "${!_p:-}" ] || MISS="$MISS $_p"; done
@@ -122,7 +123,12 @@ need() {           # $1 = file, $2 = what   (a real run: must exist and be non-e
 
 if [ "$HAVE_FLOCK" = 0 ] && [ "$DRY" != 1 ]; then echo "[r9e2_roll] no flock: refusing a real run without the GPU-lock discipline" >&2; exit 4; fi
 if [ "$DRY" = 1 ]; then echo "[dry] R9E2_DRY=1: every command below is only printed; nothing is created or run"; else mkdir -p "$OUT" "$RD" "$LOGS" || exit 4; fi
-ev START "dry=$DRY k0=$RUN0 k2=$RUN2 out=$OUT tree=$T split=$SPLIT seeds=0,1$CKSTART"
+ev START "dry=$DRY k0=$RUN0 k2=$RUN2 out=$OUT tree=$T split=$SPLIT seeds=0,1$CKSTART d1_mode=$D1"
+if [ "$D1" = 1 ]; then      # the role mapping is written INTO the output: every E2_K2_* / E2_K0_* / EVAL_K* / S6C_K* name below means D1 / K2 respectively
+  if [ "$DRY" = 1 ]; then echo "[dry] write $OUT/D1_ROLE_MAP.json (slot K2 = D1 = $RUN2 ; slot K0 = K2 = $RUN0)"; else
+    printf '{"schema": "r9d1-role-map-v1", "note": "D1 early read driven through r9e2_roll.sh: the roll slots are NAMED K2 and K0 but hold D1 and K2; any file or dir named K2 here is D1, any named K0 is K2; this is NOT an E2 result", "slot_K2": {"is": "D1", "run": "%s"}, "slot_K0": {"is": "K2", "run": "%s"}}\n' "$RUN2" "$RUN0" > "$OUT/D1_ROLE_MAP.json" || abort ROLE-MAP "cannot write $OUT/D1_ROLE_MAP.json"
+  fi
+fi
 
 # ---- inputs, checked BEFORE the GPU lock is taken ----------------------------------------------------------------------------------------
 for R in "$RUN0" "$RUN2"; do need "$R/$CK" "$CKLAB"; need "$R/config.json" "run config"; done
@@ -197,12 +203,14 @@ roll_arm K0 "$RUN0"
 roll_arm K2 "$RUN2"
 
 CBD="$OUT/E2_K2_camblind"
-if [ "$DRY" = 1 ]; then
+CBSEEDS="0 1"; [ "$D1" = 1 ] && CBSEEDS=""                     # D1 read: no camera-blind roll (W4 is an E2 clause; the D1 rule has none)
+if [ "$D1" = 1 ]; then ev CAMBLIND-SKIP "R9E2_D1_MODE=1: the D1 early read has no W4 / camera-blind clause";
+elif [ "$DRY" = 1 ]; then
   echo "[dry] mkdir -p $CBD $CB_CWD/$(dirname "$CB_REMAP_REL")"; echo "[dry] cp $R9E2_REMAP $CB_CWD/$CB_REMAP_REL   (camblind_roll_r9.py's hard-coded EVAL_REMAP is a RELATIVE path on Thor: cwd = $CB_CWD)"
 else
   mkdir -p "$CBD" "$CB_CWD/$(dirname "$CB_REMAP_REL")" && cp "$R9E2_REMAP" "$CB_CWD/$CB_REMAP_REL" || abort CB-CWD "cannot provision $CB_CWD/$CB_REMAP_REL"
 fi
-for S in 0 1; do
+for S in $CBSEEDS; do
   if [ "$DRY" != 1 ] && [ -s "$CBD/blind_roll_s$S.json" ] && [ -s "$CBD/dump_s$S/manifest.json" ]; then ev CAMBLIND-SKIP "seed $S: $CBD/blind_roll_s$S.json exists"; continue; fi
   ev CAMBLIND-START "seed $S derange-seed 0"
   XC "$CB_CWD" "$LOGS/camblind_s$S" renv "$PYPATH" "$PY" -X utf8 "$OPS/camblind_roll_r9_e2.py" --camblind-script "$CB_SCRIPT" --camera derange --derange-seed 0 \
@@ -263,10 +271,12 @@ for S in 0 1; do
       --out "$RD/distkeep_s$S.json" --merge-into "$RD/families_s$S.json"; rc=$?
   if [ "$DRY" != 1 ]; then { [ "$rc" = 0 ] && [ -s "$RD/distkeep_s$S.json" ]; } || abort DISTKEEP-FAILED "seed $S rc=$rc (read $LOGS/distkeep_s$S.err)"; fi
   ev DISTKEEP-DONE "seed $S rc=$rc $RD/distkeep_s$S.json (merged into families_s$S.json under LONGITUDINAL)"
+  if [ "$D1" != 1 ]; then
   XL "$LOGS/camblind_read_s$S" penv "$PYPATH_CPU" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$T/stack/scripts/r9_e2_families.py" --mode camblind \
       --a-dump "$OUT/E2_K2_pf/dump_s$S" --b-dump "$CBD/dump_s$S" --dev-split "$SPLIT" --out "$RD/camblind_s$S.json"; rc=$?
   if [ "$DRY" != 1 ]; then [ -s "$RD/camblind_s$S.json" ] || abort CAMBLIND-READ-FAILED "seed $S rc=$rc (read $LOGS/camblind_read_s$S.err)"; fi
   ev CAMBLIND-READ-DONE "seed $S rc=$rc $RD/camblind_s$S.json"
+  fi
 done
 for A in K2 K0; do
   if [ "$DRY" != 1 ] && [ -s "$RD/EVAL_$A.json" ]; then ev EVAL-SKIP "$A: $RD/EVAL_$A.json exists"; continue; fi
@@ -281,11 +291,18 @@ if [ "$DRY" = 1 ]; then for f in $S6CF; do echo "[dry] require nonempty $f  (S6c
   S6MISS=""; for f in $S6CF; do [ -s "$f" ] || S6MISS="$S6MISS $f"; done
   if [ -n "$S6MISS" ]; then
     printf 'S6c scoring is pending (the verdict is NOT computed).\nmissing:%s\npull (dev box): %s/E2_K2_mapsel/trace_s{0,1}.npz + rast_s{0,1}/, %s/E2_K0_mapsel/..., and the whole %s\nrun: r9e2_s6c_resume.sh (R9E2_RD=<pulled read dir> R9E2_MS_ROOT=<pulled %s>)\n' "$S6MISS" "$OUT" "$OUT" "$RD" "$OUT" > "$OUT/AWAIT_S6C"
+    [ "$D1" = 1 ] && printf 'D1 READ (R9E2_D1_MODE=1): run r9d1_s6c_resume.sh, NOT r9e2_s6c_resume.sh. Roll slot K2 = D1, slot K0 = K2 (D1_ROLE_MAP.json). This is not an E2 result.
+' >> "$OUT/AWAIT_S6C"
     ev AWAIT-S6C "rolls done; S6c files missing:$S6MISS -- see $OUT/AWAIT_S6C; exit 5, INPUTS.json NOT written, judge NOT run"
     exit 5
   fi
 fi
 ev S6C-READY "four S6c files present under $S6D"
+if [ "$D1" = 1 ]; then      # D1 read: the E2 inputs writer and the E2 judge are NOT run (they would label D1 as K2 and demand camera-blind files); the D1 judge runs on the dev box
+  ev D1-ROLL-DONE "D1 read: slot K2 = D1, slot K0 = K2; run r9d1_s6c_resume.sh (inputs -> r9_d1_verdict.py); no E2 verdict is written"
+  [ "$DRY" = 1 ] && ev DRY-DONE "nothing was run"
+  exit 0
+fi
 XL "$LOGS/inputs" penv "$PYPATH_CPU" "$PY" -X utf8 "$OPS/r9e2_inputs.py" --rd "$RD" --out "$RD/INPUTS.json" --k2-label K2 --k0-label K0 --s6c-dir "$S6D"; rc=$?
 if [ "$DRY" != 1 ]; then [ -s "$RD/INPUTS.json" ] || abort INPUTS-FAILED "rc=$rc (read $LOGS/inputs.err)"; fi
 ev INPUTS-WRITTEN "$RD/INPUTS.json (per-seed S6c from $S6D)"

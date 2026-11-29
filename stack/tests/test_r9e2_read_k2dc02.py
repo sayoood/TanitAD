@@ -7,7 +7,7 @@
   * DELIBERATE REGRESSION: a copy of the launcher with the 0.02 guard line removed lets K2DC's config through, so the refusal check goes RED on it;
   * the launcher's literals equal the tokens of stack/ops/runs.d/r9e2_K2DC02.argv.json (the single source), and the dose verdict READS target and bounds from that json;
   * the dose verdict's default path (no --arm, K2DC) is unchanged.
-  * (e) the roll pin is r9e2_roll.sh 38161299 (1c48ee8f) and R9E2_CKPT_NAME other than model_ema.pt is refused (guard RUN, mutation checked).
+  * (e) the roll pin is r9e2_roll.sh 03086b1a (38161299 of 1c48ee8f + the opt-in R9E2_D1_MODE branch, MM 2026-11-29) and R9E2_CKPT_NAME other than model_ema.pt is refused (guard RUN, mutation checked).
 """
 import difflib
 import importlib.util
@@ -48,7 +48,7 @@ def _norm(t):
 
 
 # r9e2_roll.sh at 1c48ee8f (an ancestor of the K2DC02 train commit e454e96c); the K2DC pin b4d141b9 is r9e2_roll.sh at 2efcf06f
-ROLL_PIN_LINE = "WRAP_BLOB=fcf2e5c342309c3ce76d2782619d5145b11ff29a; ROLL_BLOB=3816129936e810cece67dfb620b3813a435a99cb"
+ROLL_PIN_LINE = "WRAP_BLOB=fcf2e5c342309c3ce76d2782619d5145b11ff29a; ROLL_BLOB=03086b1ab96e809d80f16a2627d56664aa7f763c"
 
 
 def _ckpt_guard(text):
@@ -58,7 +58,7 @@ def _ckpt_guard(text):
 
 
 def test_roll_pin_and_ckpt_name_guard(tmp_path):
-    """The roll pin is r9e2_roll.sh 38161299; its only change over b4d141b9 is R9E2_CKPT_NAME (default model_ema.pt). The guard admits only that default.
+    """The roll pin is r9e2_roll.sh 03086b1a (= 38161299 + the opt-in R9E2_D1_MODE branch); its only change over b4d141b9 that a default run sees is R9E2_CKPT_NAME (default model_ema.pt). The guard admits only that default.
     MUTATE: without the guard line, ckpt.pt passes (RED for the mutant)."""
     t = _text(NEW)
     assert t.count(ROLL_PIN_LINE) == 1

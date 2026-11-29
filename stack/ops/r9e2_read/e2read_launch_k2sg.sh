@@ -27,7 +27,9 @@ R=/home/nvidia/r8ns/r9e2
 ARM=K2SG; OLD=${K0_SEED_SRC:-$R/runs/E2_READ_K2DC}; OUT=$R/runs/E2_READ_$ARM; K0=$R/runs/r9e2-K0; K2=$R/runs/r9e2-$ARM
 TREE=$R/read_tree_${C}_k2dc; ENVF=$R/inputs/r9e2_read_env.thor.sh_${ENV_BLOB:0:8}
 BLK=$R/inputs/b1_eval_lead_block_k4_dt0p5_psync.npz
-WRAP_BLOB=fcf2e5c342309c3ce76d2782619d5145b11ff29a; ROLL_BLOB=3816129936e810cece67dfb620b3813a435a99cb
+# (MM 4a3d05, 2026-11-29) roll re-pinned 38161299 -> 03086b1a: its ONLY change is the opt-in R9E2_D1_MODE branch (default 0) plus
+# ' d1_mode=$D1' on the START log line; with R9E2_D1_MODE unset every command this launcher runs is byte-identical (hold_r9_d1_read2).
+WRAP_BLOB=fcf2e5c342309c3ce76d2782619d5145b11ff29a; ROLL_BLOB=03086b1ab96e809d80f16a2627d56664aa7f763c
 die() { echo "ZZE2READ-REFUSED $*"; exit 3; }
 case "${R9E2_CKPT_NAME:-model_ema.pt}" in model_ema.pt) ;; *) die "R9E2_CKPT_NAME='${R9E2_CKPT_NAME}' is set: this read must take model_ema.pt like the K0 roll it reuses";; esac
 b() { python3 -c 'import hashlib,sys; d=open(sys.argv[1],"rb").read(); print(hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest())' "$1" 2>/dev/null; }
