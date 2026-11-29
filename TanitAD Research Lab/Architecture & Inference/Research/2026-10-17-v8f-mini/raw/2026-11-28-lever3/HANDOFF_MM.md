@@ -78,3 +78,24 @@ Card `PREREG_V8F_LEVER3.md` FROZEN sha256 4c019b01... (PI "Yes, build and run", 
 - shard 0: 184,000/246,239 at 08:03Z, ~17.5 windows/s (s0 ran ~26) -> ends ~09:02Z. Each shard ~3.9 h at this pace; order 1, 2, then 3 -> bank s1 ESTIMATED ~16:30-17:00Z if no further shed.
 - waiter re-armed: fires on loop rc change, a SECOND SHED line, REFUSED or rc=[1-9].
 - next steps unchanged (argv check, GPU step smoke, 3 selfchecks, 4 mints, chain relaunch).
+
+- 2026-11-29 09:35Z: shard 0 rc=0 (492,478 records, 09:03Z). shard 1 restarted ~08:59Z (~18.7 windows/s -> ~12:30Z). shard 2 started ~09:05Z, SHED ~09:15Z after ~10 min (cheap). Free commit 0.67-1.64 GiB with ONE shard running: the box is full (safehead_train 4.9 GB, launch_studio 3.1 GB, validate_read_drive_injection 2.5 GB, test_vdt 2.2 GB, ...). Bank s1 ESTIMATED 16:30Z if a second shard fits, ~19:30Z if shards run one at a time. Waiter bo80ugcg7: loop rc change, REFUSED, rc=[1-9]. Hold D LANDED ed2ac19e (step smoke, guard lock fix, early render).
+
+## 2026-11-29 21:25Z -- bank s1 DONE; post-bank sequence running
+- bank s1: 1,970,096 records, sha256 0692e1acecdce5fa61e3e0644000147b82171421b6eef7d991ebf6d4f1dbfad4, coverage 0.7987, RH-PILOT-CHECK and L3-BANK-CHECK PASS, total wall 58,464 s (ended 21:17Z). Chain render + verify_b4 PASS for all 4 arms; loop exit 10 at gate_D3K_s0 (no token) as planned.
+- seed-0 argv unchanged vs RENDER_S0_EARLY.json: D3K_s0 aa9fc35e, D9K_s0 45c8926d. D3K_s1 cc28075f, D9K_s1 2399c3a6.
+- kit/post_bank_seq.py launched detached 21:22Z (kit/launch_seq_wmi.py): 1 step smoke D3K_s0 (start >= 11.5 GiB free commit, kill < 1.5; FIT = PASS and peak_reserved <= free_before) -> 2 selfchecks D9K_s0, D3K_s1, D9K_s1 -> 3 mints (each at >= 10 GiB) -> 4 chain relaunch. Stops at first failure. Record ROOT/POST_BANK_SEQ.json, ROOT/POST_BANK_SEQ.done.
+- the earlier killed step smoke record kept under runs/D3K_s0/gpu_smoke_step_killed1.
+- at 21:22Z the GPU lock was held by another session (refe-ens-ens_ens1, since 19:49Z) and free commit was 7.6 GiB: the smoke waits (lock-wait 12 h).
+- keep kit/tmp_cmerge until the arms finish (the mint and run steps set DS10K_TMP there).
+
+## 2026-11-29 22:55Z -- gate PASSED for all four arms; chain running, D3K_s0 waits for the GPU lock
+- post_bank_seq.py ended CHAIN_LAUNCHED 22:44:48Z (ROOT/POST_BANK_SEQ.json, banked as POST_BANK_SEQ_20261129.json).
+- batch-64 step smoke D3K_s0 (6 trainer steps, real argv minus --fit-join/--out/--steps): PASS, FIT. RTX 4060 free_before 7,107 MiB of 8,187; peak_alloc 860 MiB, peak_reserved 1,162 MiB; trainer 6.46 s for 6 steps. MEASURED, GPU_STEP_SMOKE_D3K_s0.json.
+- selfchecks D9K_s0, D3K_s1, D9K_s1: PASS on every field (declared_vs_built PASS, dagger and acc probes PASS).
+- tokens minted by the gate checker for all four arms (runs/ARM/gate/gate_gatetok.json); each binds merged/join_union.npz at sha256 4d3d5169...a597.
+- chain: gate_D3K_s0 PASS 22:44:48Z, arm_D3K_s0 started; arm_run.py waits up to 24 h for the GPU lock, held by another session (refe-ens-ens_ens1, re-taken 21:53Z). Arms run D3K_s0 (3,000 steps) -> D9K_s0 (9,000) -> D3K_s1 (3,000) -> D9K_s1 (9,000).
+- --fit-join makes every arm's trainer rewrite merged/join_union.npz. np.savez stamps entries 1980-01-01 (MEASURED, numpy 2.5.1), and the arm's data flags, tree and code equal the chain's join build (code dated 11-21), so the bytes should stay at the gated sha256. Insurance copy: ROOT/keep/join_union.gated.npz (107,394,606 B, same sha256). Delete it once D9K_s1's token check has passed.
+- waiter kit/watch_chain_join.sh: exits on a join rewrite with another sha256, on the chain rc file, on a dead chain, or at 48 h; matching rewrites go to ROOT/keep/JOIN_REWRITE_CHECK.txt.
+- still to delete after the arms (own temp): C:/Users/Admin/lever3_dry (2.3 GB, via l3_dry_root.py remove), kit/study_tests_l3 (56 KB), labels/in/corpus/v9_labels_train.npz (252 MB; a re-mint would need it), kit/tmp_cmerge, ROOT/keep/.
+- next after the chain: read package checks (pytest -q test_l3_read.py whole file, read/plumb_rh.py, RH_s0 dry run) at >= 12 GB free commit, then the four reads.
