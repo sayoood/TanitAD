@@ -1450,6 +1450,11 @@ PROFILES["refe_vdac_p6"] = {**copy.deepcopy(PROFILES["refe_aux_s1c"]), "name": "
 import safehead_gate as SHG  # noqa: E402
 PROFILES.update(SHG.profiles())
 
+# VDAC-TRK (PK/raw/2026-11-28-vdactrk/PREREG_VDAC_TRK.md, B1): the drivable-area head trainer refe/vdt_train.py on C1's frozen visual_ctx.  Its three arm profiles
+# (refe_vdt_s0 / _s1 / _shuf), rules and checks live in refe/vdt_gate.py (runner "vdt").  NEW dicts: no existing profile's fingerprint moves.
+import vdt_gate as VDG  # noqa: E402
+PROFILES.update(VDG.profiles())
+
 
 def parse_args_string(s: str) -> list:
     return GT.argv_from_string(s)
@@ -1532,6 +1537,8 @@ def profile_refusals(prof: dict, argv: list) -> list:
         out += scorerft_refusals(prof, argv)
     if prof.get("safehead_rules"):                       # L2 SAFE-HEAD: the exact flag set, G-DVB coverage of every parser dest, a fresh --out
         out += SHG.refusals(prof, argv)
+    if prof.get("vdt_rules"):                            # VDAC-TRK head trainer: the same rules for refe/vdt_train.py
+        out += VDG.refusals(prof, argv)
     if prof.get("field_arm"):
         got = GT.flag_values(argv, "--w-field")
         try:
@@ -2174,6 +2181,10 @@ def run_checks(prof: dict, argv: list, pkg: Path, out_dir: Path, *, only=None, a
         return status
     if prof.get("runner") == "safehead":                 # refe/safehead_train.py (L2 SAFE-HEAD): its own BUILD / SMOKE runs and checks, refe/safehead_gate.py
         SHG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
+                       suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
+        return status
+    if prof.get("runner") == "vdt":                      # refe/vdt_train.py (VDAC-TRK head): its own BUILD / SMOKE runs and checks, refe/vdt_gate.py
+        VDG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
                        suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
         return status
     b_argv, s_argv = derived_argvs(prof, argv, work, gate_sets, gate_pdm, gate_bank)

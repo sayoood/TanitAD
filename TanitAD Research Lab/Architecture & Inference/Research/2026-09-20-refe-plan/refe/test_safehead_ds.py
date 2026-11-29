@@ -417,7 +417,7 @@ def test_ctrl_index(tmp):
 def test_profiles_registered():
     names = set(SHG.DS_PROFILE_NAMES)
     assert len(names) == 6 and names <= set(L.PROFILES) and not names & (set(SHG.PROFILE_NAME.values()) | set(SHG.NEXT_PROFILE_NAMES))
-    assert len(L.PROFILES) == 55
+    assert len(L.PROFILES) == 58
     for n in names:
         p = L.PROFILES[n]
         assert p["runner"] == "safehead" and p["safehead_rules"] and set(p["checks"]) == set(SHG.CHECKS) and p["suite"][-1]["token"] == "ZZSHDS_PASS" and p["suite"][-2]["token"] == "ZZSHNEXT_PASS"
