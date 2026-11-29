@@ -1,0 +1,354 @@
+{
+ "strategic_engine_unchanged": {
+  "controls": {
+   "s4": {
+    "pass": true,
+    "checks": [
+     {
+      "name": "line: labels at the first logged steps reaching 30/50/80 m",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint on the label -> pos 0, lat 0, head 0",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint 1.5 m sideways -> lat 1.5, pos 1.5, along unchanged",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint 4 m along the track -> along +4, lat 0",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+      "ok": true
+     },
+     {
+      "name": "circle R=100: label positions equal the analytic ones to the step",
+      "ok": true
+     },
+     {
+      "name": "short track: 30 and 50 valid, 80 invalid",
+      "ok": true
+     },
+     {
+      "name": "join label: known pose and label -> analytic world position and heading",
+      "ok": true
+     },
+     {
+      "name": "join label: validity passes through (third arc invalid), a step outside the clip's label rows reads invalid",
+      "ok": true
+     },
+     {
+      "name": "join label: checkpoint on its label -> pos 0, head 0, along 0; invalid arc reads NaN",
+      "ok": true
+     },
+     {
+      "name": "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0",
+      "ok": true
+     }
+    ],
+    "all_checks_hold": true,
+    "planted_fault_fails": true,
+    "planted_fault_checks_failed": [
+     "line: labels at the first logged steps reaching 30/50/80 m",
+     "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+     "circle R=100: label positions equal the analytic ones to the step",
+     "short track: 30 and 50 valid, 80 invalid"
+    ],
+    "planted_fault_2_checks_failed": [
+     "join label: known pose and label -> analytic world position and heading",
+     "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0"
+    ]
+   },
+   "s1": {
+    "max_dxy_m": 6.996529623393144e-05,
+    "max_dpsi_rad": 4.6634952610702385e-07,
+    "per_file": {
+     "A5T_M0_s0": [
+      6.719544171573943e-05,
+      4.544854164123535e-07
+     ],
+     "A5T_M0_s1": [
+      6.996529623393144e-05,
+      4.0978193283081055e-07
+     ],
+     "A5T_M0_s2": [
+      5.252139482081475e-05,
+      4.6634952610702385e-07
+     ],
+     "A5T_ML_s0": [
+      6.719544171573943e-05,
+      4.337532359954821e-07
+     ],
+     "A5T_ML_s1": [
+      6.996529623393144e-05,
+      4.0978193283081055e-07
+     ],
+     "A5T_ML_s2": [
+      5.252139482081475e-05,
+      4.6634952610702385e-07
+     ],
+     "A5T_MC_s0": [
+      6.719544171573943e-05,
+      4.337532359954821e-07
+     ],
+     "A5T_MC_s1": [
+      6.996529623393144e-05,
+      4.0978193283081055e-07
+     ],
+     "A5T_MC_s2": [
+      6.092053342854342e-05,
+      4.6634952610702385e-07
+     ]
+    },
+    "pass": true
+   },
+   "s2": {
+    "max_first_tick_anchor_dist_m": 0.0,
+    "n_rows_anchor_not_t0": 0,
+    "files": [
+     "A5T_M0_s0",
+     "A5T_M0_s1",
+     "A5T_M0_s2",
+     "A5T_ML_s0",
+     "A5T_ML_s1",
+     "A5T_ML_s2",
+     "A5T_MC_s0",
+     "A5T_MC_s1",
+     "A5T_MC_s2"
+    ],
+    "pass": true
+   },
+   "s6": {
+    "per_file": {
+     "A5T_M0_s0": true,
+     "A5T_M0_s1": true,
+     "A5T_M0_s2": true,
+     "A5T_ML_s0": true,
+     "A5T_ML_s1": true,
+     "A5T_ML_s2": true,
+     "A5T_MC_s0": true,
+     "A5T_MC_s1": true,
+     "A5T_MC_s2": true
+    },
+    "pass": true
+   },
+   "s9": {
+    "pass": true,
+    "n_files": 9,
+    "missing": []
+   },
+   "s3": {
+    "pass": true,
+    "computable": true,
+    "windows": 2399,
+    "max_abs_diff_pos_m": 5.161236021899995e-14,
+    "max_abs_diff_head_deg": 2.842170943040401e-14,
+    "same_rows_invalid": true,
+    "n_valid_per_arc": [
+     2322,
+     2319,
+     2294
+    ],
+    "known_value_from": "F:/TanitAD-scratch/v8proof/rhacc10k/tree\\taniteval\\taniteval\\v8f_consistency.py",
+    "note": "Amendment 1 of the card; differences only"
+   },
+   "episode_map": {
+    "all_windows_mapped": true,
+    "n_episodes": 141,
+    "n_windows": 2399
+   },
+   "s5": {
+    "pass": false,
+    "largest_difference": Infinity,
+    "n_comparisons": 24,
+    "note": "first-tick cells equal across the runs of one model that start from the logged state (pre-rolled runs excluded); n_comparisons 0 means no group had two such runs (not judged)"
+   }
+  },
+  "stage_A_pass": true,
+  "stage_B_pass": false
+ },
+ "s5_untouched": {
+  "pass": true,
+  "largest_difference": 0.0,
+  "n_comparisons": 24,
+  "n_untouched_windows": 1371
+ },
+ "episode_map": {
+  "all_windows_mapped": true,
+  "n_episodes": 141
+ },
+ "ALL_PASS": true,
+ "pairs": {
+  "LEAD_minus_CONTROL": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.18330152128119495,
+     "lo": 0.05609341943263408,
+     "hi": 0.3543098184694611,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.1310645930048933,
+      0.2154603249858724,
+      0.20335706179390167
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.2593071958274898,
+     "lo": 0.04923870084949,
+     "hi": 0.5418793205550675,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2298,
+      2298,
+      2298
+     ],
+     "per_seed": [
+      0.15638208584481555,
+      0.32267245311914644,
+      0.2988670485185073
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.33445461041761393,
+     "lo": -0.04360186520559944,
+     "hi": 0.8462237745744688,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.06434017768364764,
+      0.4432999179587487,
+      0.49572373561044547
+     ]
+    }
+   ],
+   "reading": "MIXED"
+  },
+  "LEAD_minus_NONE": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.3008026203900019,
+     "lo": 0.10660929250698989,
+     "hi": 0.5611180561568203,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.2664749191561704,
+      0.3313893858976264,
+      0.3045287149137732
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.4630803377323009,
+     "lo": 0.1282754264942381,
+     "hi": 0.8960877123126008,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2298,
+      2298,
+      2298
+     ],
+     "per_seed": [
+      0.37855497756151407,
+      0.528986862615457,
+      0.4816991730199317
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.6955553382172172,
+     "lo": 0.12053582168495686,
+     "hi": 1.4936191531882816,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.47139320362557297,
+      0.813564447499818,
+      0.8017083635262603
+     ]
+    }
+   ],
+   "reading": "WORSE"
+  },
+  "CONTROL_minus_NONE": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.11750109910880695,
+     "lo": 0.02257391527851648,
+     "hi": 0.2788814061242258,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.1354103261512771,
+      0.11592906091175406,
+      0.10117165311987156
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.20354063012114135,
+     "lo": 0.034658640409644864,
+     "hi": 0.49285709675229805,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2298,
+      2299,
+      2299
+     ],
+     "per_seed": [
+      0.22217289171669855,
+      0.20607511180189944,
+      0.18238199135182717
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.36110072779960317,
+     "lo": 0.05243299933108277,
+     "hi": 0.9177876767875701,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.4070530259419253,
+      0.37026452954106936,
+      0.30598462791581504
+     ]
+    }
+   ],
+   "reading": "WORSE"
+  }
+ }
+}
