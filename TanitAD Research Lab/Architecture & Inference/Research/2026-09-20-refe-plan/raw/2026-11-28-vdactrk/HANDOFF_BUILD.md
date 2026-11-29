@@ -44,3 +44,12 @@ Remaining for B1:
 ## Pipeline (do not touch)
 - ENS1's seam DONE at 17:28Z (rc 1, the known OK rc); its CPU score is running.
 - x150 was relaunched at 17:29Z (79/150 at 18:4xZ); the seal → step2 → read chain is armed.
+
+## MM DECISION 2026-11-29 ~10:50Z: the VDAC-TRK trainer runs under `driverl-eval`, C1's inference interpreter
+- MEASURED: C1's navtest seam runs under `PY_D = C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe` with `EC.env_driverl()` (`eval/stage2_sft.py:70`, `:172-173`; the ENS seam `ens_run_seam.py:62-64`).
+- C1 decodes images with `cv2.imread` (`refe/planner.py:597-609`). The `tanitad` venv has no cv2 (`find_spec` False).
+- ⇒ `vdt_train.py`, `vdt_dump.py`, the standalone `test_vdt.py`, and the G-SUITE and G-LIVE entries of the `refe_vdt_*` gate profiles run under `PY_D` with `env_driverl()`. The heads then see C1's exact decode and torch 2.7.1. **Nothing is installed into `tanitad`**, which other sessions' jobs share (the torch-replacement trap).
+- Next agent, after `F:/vdactrk_meta/suite/logs/DONE`:
+  1. bind `PY_D` for those gate entries, with a regression arm (an interpreter without cv2 must FAIL G-SUITE);
+  2. re-run the vdt gate tests;
+  3. run the G-LIVE CPU smoke command from `build/b1/B1_REPORT.md` (≤ 20 updates, trunk grad exactly 0.0, head grad non-zero).
