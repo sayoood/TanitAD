@@ -1,0 +1,33 @@
+--- a/refe/launch_gate.py
++++ b/refe/launch_gate.py
+@@ -1455,6 +1455,10 @@
+ import vdt_gate as VDG  # noqa: E402
+ PROFILES.update(VDG.profiles())
+ 
++# VAGT-TRK (design draft agentlab/DESIGN_DRAFT_VAGT.md; PROPOSED, mintable False): the agent-head trainer vagt/build/vagt_train.py; profiles refe_vagt_f0 / _f8 in vagt_gate.py (runner "vagt").
++import vagt_gate as VAG  # noqa: E402
++PROFILES.update(VAG.profiles())
++
+ 
+ def parse_args_string(s: str) -> list:
+     return GT.argv_from_string(s)
+@@ -1539,6 +1543,8 @@
+         out += SHG.refusals(prof, argv)
+     if prof.get("vdt_rules"):                            # VDAC-TRK head trainer: the same rules for refe/vdt_train.py
+         out += VDG.refusals(prof, argv)
++    if prof.get("vagt_rules"):                           # VAGT-TRK agent-head trainer
++        out += VAG.refusals(prof, argv)
+     if prof.get("field_arm"):
+         got = GT.flag_values(argv, "--w-field")
+         try:
+@@ -2187,6 +2193,10 @@
+         VDG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
+                        suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
+         return status
++    if prof.get("runner") == "vagt":                     # vagt/build/vagt_train.py (VAGT-TRK head): its own BUILD / SMOKE runs and checks, vagt_gate.py
++        VAG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
++                       suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
++        return status
+     b_argv, s_argv = derived_argvs(prof, argv, work, gate_sets, gate_pdm, gate_bank)
+     prof2 = dict(prof)
+     # G-CKPT runs FIRST (R43, MEASURED 2026-10-16, P6 pod): its round trip runs two real trainings in SUBPROCESSES, and the CUDA context this
