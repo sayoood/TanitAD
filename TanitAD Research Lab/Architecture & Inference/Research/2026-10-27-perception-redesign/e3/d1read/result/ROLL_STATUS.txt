@@ -1,0 +1,31 @@
+2026-11-29T07:05:18Z START dry=0 k0=/home/nvidia/r8ns/r9e2/runs/r9e2-K2DC02 k2=/home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1 out=/home/nvidia/r8ns/r9e3/runs/D1_READ tree=/home/nvidia/r8ns/r9e3/read_tree_57abcfe2bb8d_d1 split=/home/nvidia/r8ns/r9dump/DEV_HOLD_SPLIT.json seeds=0,1 d1_mode=1
+2026-11-29T07:05:18Z SCIPY-SHIM eval / families / verdict use /home/nvidia/r8ns/r9e3/read_tree_57abcfe2bb8d_d1/stack/ops/r9e2_read/../r9e1_read/shim_scipy
+2026-11-29T07:05:18Z INPUTS-OK pins, run dirs, split, S2, lift-valid, camblind PKG, scripts, gates checked before the lock
+2026-11-29T07:05:18Z LOCK-WAIT taking the Thor GPU lock /home/nvidia/refcv7_post/thor_gpu.lock (<= 43200s)
+2026-11-29T07:05:18Z LOCK-TAKEN /home/nvidia/refcv7_post/thor_gpu.lock
+2026-11-29T07:05:18Z GPU-CHECK no compute app (dry run: skipped)
+2026-11-29T07:05:18Z ROLL-START K0 tag E2_K0_pf ckpt /home/nvidia/r8ns/r9e2/runs/r9e2-K2DC02/model_ema.pt
+2026-11-29T08:27:43Z ROLL-DONE K0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K0_pf
+2026-11-29T08:27:43Z ROLL-START K2 tag E2_K2_pf ckpt /home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1/model_ema.pt
+2026-11-29T09:49:55Z ROLL-DONE K2 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K2_pf
+2026-11-29T09:49:55Z CAMBLIND-SKIP R9E2_D1_MODE=1: the D1 early read has no W4 / camera-blind clause
+2026-11-29T09:49:55Z DUMP-START K2 ckpt /home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1/model_ema.pt
+2026-11-29T10:11:24Z DUMP-DONE K2 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/dump_K2
+2026-11-29T10:11:24Z DUMP-START K0 ckpt /home/nvidia/r8ns/r9e2/runs/r9e2-K2DC02/model_ema.pt
+2026-11-29T10:33:17Z DUMP-DONE K0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/dump_K0
+2026-11-29T10:33:17Z MAPSEL-START K2 seed 0 own-planes skip ckpt /home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1/model_ema.pt
+2026-11-29T10:45:15Z MAPSEL-DONE K2 seed 0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K2_mapsel/trace_s0.npz own-planes skip
+2026-11-29T10:45:15Z MAPSEL-START K2 seed 1 own-planes skip ckpt /home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1/model_ema.pt
+2026-11-29T10:57:11Z MAPSEL-DONE K2 seed 1 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K2_mapsel/trace_s1.npz own-planes skip
+2026-11-29T10:57:11Z MAPSEL-START K0 seed 0 own-planes skip ckpt /home/nvidia/r8ns/r9e2/runs/r9e2-K2DC02/model_ema.pt
+2026-11-29T11:09:11Z MAPSEL-DONE K0 seed 0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K0_mapsel/trace_s0.npz own-planes skip
+2026-11-29T11:09:11Z MAPSEL-START K0 seed 1 own-planes skip ckpt /home/nvidia/r8ns/r9e2/runs/r9e2-K2DC02/model_ema.pt
+2026-11-29T11:21:15Z MAPSEL-DONE K0 seed 1 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/E2_K0_mapsel/trace_s1.npz own-planes skip
+2026-11-29T11:21:15Z LOCK-RELEASED /home/nvidia/refcv7_post/thor_gpu.lock (rolls, camera-blind, dumps and the MAPSEL rolls were the only GPU steps)
+2026-11-29T11:21:18Z FAMILIES-DONE seed 0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/families_s0.json
+2026-11-29T11:21:21Z DISTKEEP-DONE seed 0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/distkeep_s0.json (merged into families_s0.json under LONGITUDINAL)
+2026-11-29T11:21:24Z FAMILIES-DONE seed 1 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/families_s1.json
+2026-11-29T11:21:26Z DISTKEEP-DONE seed 1 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/distkeep_s1.json (merged into families_s1.json under LONGITUDINAL)
+2026-11-29T11:34:29Z EVAL-DONE K2 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/EVAL_K2.json
+2026-11-29T11:47:33Z EVAL-DONE K0 rc=0 /home/nvidia/r8ns/r9e3/runs/D1_READ/read/EVAL_K0.json
+2026-11-29T11:47:33Z AWAIT-S6C rolls done; S6c files missing: /home/nvidia/r8ns/r9e3/runs/D1_READ/read/s6c/S6C_K2_s0.json /home/nvidia/r8ns/r9e3/runs/D1_READ/read/s6c/S6C_K2_s1.json /home/nvidia/r8ns/r9e3/runs/D1_READ/read/s6c/S6C_K0_s0.json /home/nvidia/r8ns/r9e3/runs/D1_READ/read/s6c/S6C_K0_s1.json -- see /home/nvidia/r8ns/r9e3/runs/D1_READ/AWAIT_S6C; exit 5, INPUTS.json NOT written, judge NOT run
