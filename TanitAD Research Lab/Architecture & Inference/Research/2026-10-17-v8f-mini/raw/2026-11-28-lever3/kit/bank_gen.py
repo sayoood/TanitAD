@@ -5,7 +5,9 @@ Flags exactly as the pod's s2 bank (bank/s2/PROVENANCE.json, MEASURED): `--reado
 Commands:
   join  : build the join npz ONCE with the trainer's own build_data under --fit-join (loads the v9 union npz, ~2 GB); the shards then LOAD it (they must not rewrite it).
   gen   : shards in parallel (+ merge + checks). Resumable: a shard whose npz + provenance exist is skipped. Writes <out>/BANK_DONE (a plain `>`) only after every check passed.
-Memory guard: the box is shared and its free COMMIT is small; gen refuses to start unless free commit >= n_shards x --commit-per-shard-gib + 1.5 GiB (default 1.7 GiB per shard: measured 1.6 GiB on a 20-clip slice, see REPORT.md).
+Memory guard: the box is shared and its free COMMIT is small. gen refuses to start unless free commit >= one shard (--commit-per-shard-gib) + 1.5 GiB; at most --max-par (2) shards run at once, and each start waits for one shard + 1.5 GiB.
+Default 4.4 GiB per shard: MEASURED 3.46-3.49 GiB 9 min in and 4.33 GiB near the end on the full union (bank s0). The first default was 1.7 GiB (the 20-clip slice read 1.6 GiB), then 3.6.
+With 2+ shards running, free commit below --shed-gib (1.5) kills the youngest shard and re-queues it, with no start for --shed-cooldown-s (another session's job can take ~5.5 GiB).
 Windows paths with forward slashes. CPU only: CUDA_VISIBLE_DEVICES=-1 (an EMPTY value still shows the GPU).
 usage: bank_gen.py gen --seed 0 --cache E:/TanitAD-scratch/lever3/cache_union --join C:/Users/Admin/lever3/merged/join_union.npz --tracks .../native_tracks_union.pt --out C:/Users/Admin/lever3/bank/s0
        [--shards 4] [--threads 4] [--limit-clips N] [--expect-clips 14512 --expect-windows 985048]"""
@@ -75,7 +77,7 @@ def cmd_gen(a):
     if os.path.isfile(out + "/BANK_DONE") and os.path.getsize(out + "/BANK_DONE") > 0:
         print("BANK_DONE exists; nothing to do")
         return 0
-    need = a.shards * a.commit_per_shard_gib + 1.5
+    need = a.commit_per_shard_gib + 1.5                  # one shard; the scheduler below gates every further start
     fc = free_commit_gib()
     print(f"free commit {fc:.1f} GiB, need {need:.1f} GiB for {a.shards} shards")
     if fc < need:
@@ -99,18 +101,51 @@ def cmd_gen(a):
     else:
         base += ["--expect-clips", str(a.expect_clips), "--expect-windows", str(a.expect_windows)]
     t0 = time.time()
-    procs = {}
+    # At most --max-par shards run at once, and each start waits until free commit >= one shard + 1.5 GiB (MM 2026-11-28: 4 shards at once
+    # took free commit to 0.7 GiB on the shared box; the shard argv and the shard count are unchanged, only their scheduling).
+    pending = [k for k in range(a.shards) if not shard_done(out, k, a.shards)]
     for k in range(a.shards):
-        if shard_done(out, k, a.shards):
+        if k not in pending:
             print(f"shard {k}: done already, skipped")
-            continue
-        procs[k] = subprocess.Popen(base + ["--shard", str(k)], env=env(a.threads), cwd=TREE, stdout=open(f"{out}/gen_{k}.log", "w"), stderr=subprocess.STDOUT)
-    fails = 0
-    for k, p in procs.items():
-        rc = p.wait()
-        if rc != 0:
-            fails += 1
-            print(f"shard {k} rc={rc}: {open(f'{out}/gen_{k}.log', errors='replace').read()[-300:]}")
+    running, fails, waited, starts, no_start_until = {}, 0, 0.0, {}, 0.0
+    while pending or running:
+        while pending and len(running) < a.max_par and time.time() >= no_start_until:
+            fc = free_commit_gib()
+            if fc < a.commit_per_shard_gib + 1.5 and running:
+                break                                    # wait for a running shard to finish first
+            if fc < a.commit_per_shard_gib + 1.5:
+                if waited > a.commit_wait_s:
+                    print(f"REFUSED: free commit {fc:.1f} GiB < {a.commit_per_shard_gib + 1.5:.1f} GiB for {a.commit_wait_s} s; nothing more started")
+                    return 3
+                time.sleep(60); waited += 60
+                continue
+            k = pending.pop(0)
+            print(f"shard {k}: start (free commit {fc:.1f} GiB, running {sorted(running)})", flush=True)
+            running[k] = subprocess.Popen(base + ["--shard", str(k)], env=env(a.threads), cwd=TREE, stdout=open(f"{out}/gen_{k}.log", "w"), stderr=subprocess.STDOUT)
+            starts[k] = time.time()
+            time.sleep(120)                              # let the shard reach its working set before the next commit reading
+        if len(running) >= 2:
+            fc = free_commit_gib()
+            if fc < a.shed_gib:                          # MM 2026-11-29: another session's job can take ~5.5 GiB beside two shards; shed load, never crash the box
+                ky = max(running, key=lambda k: starts[k])
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(running[ky].pid)], capture_output=True)
+                running[ky].wait()
+                del running[ky]
+                pending.insert(0, ky)
+                no_start_until = time.time() + a.shed_cooldown_s
+                print(f"shard {ky}: SHED at free commit {fc:.1f} GiB < {a.shed_gib} GiB (killed, re-queued; no start for {a.shed_cooldown_s} s)", flush=True)
+                continue
+        for k, p in list(running.items()):
+            rc = p.poll()
+            if rc is None:
+                continue
+            del running[k]
+            print(f"shard {k}: rc={rc} at wall_s {time.time() - t0:.0f}", flush=True)
+            if rc != 0:
+                fails += 1
+                print(f"shard {k} rc={rc}: {open(f'{out}/gen_{k}.log', errors='replace').read()[-300:]}")
+        if running or pending:
+            time.sleep(30)                               # also while a shed cooldown holds every start
     print(f"gen wall_s {time.time() - t0:.0f} failed_shards {fails}")
     if fails:
         return 1
@@ -158,7 +193,11 @@ def main():
     ap.add_argument("--limit-clips", type=int, default=0)
     ap.add_argument("--expect-clips", type=int, default=14512)
     ap.add_argument("--expect-windows", type=int, default=985048)
-    ap.add_argument("--commit-per-shard-gib", type=float, default=1.7)
+    ap.add_argument("--commit-per-shard-gib", type=float, default=4.4, help="MEASURED 3.46-3.49 GiB private per shard 9 min in, 4.33 GiB near the end (bank s0, 2026-11-29 04:46Z)")
+    ap.add_argument("--shed-gib", type=float, default=1.5, help="with 2+ shards running, free commit below this kills the YOUNGEST shard (own process) and re-queues it")
+    ap.add_argument("--shed-cooldown-s", type=int, default=1800, help="no new shard start for this long after a shed")
+    ap.add_argument("--max-par", type=int, default=2, help="shards running at once (the shard count stays --shards)")
+    ap.add_argument("--commit-wait-s", type=int, default=6 * 3600, help="how long a shard start waits for free commit before rc 3")
     a = ap.parse_args()
     sys.exit(cmd_join(a) if a.cmd == "join" else cmd_gen(a))
 

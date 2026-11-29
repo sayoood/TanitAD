@@ -12,7 +12,11 @@ ap.add_argument("--commit", default="97fe0a56767320dbc5f4b823d67fb07a3209a745")
 ap.add_argument("--git-dir", default="C:/Users/Admin/tanitad-push/.git")
 a = ap.parse_args()
 assert len(a.commit) == 40, "commit must be 40 hex"
-out = subprocess.run(["git", "--git-dir", a.git_dir, "ls-tree", "-r", a.commit, "stack", "taniteval"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+# + the ONE file of the commit outside stack/taniteval that the trainer reads (K-B3, DAGGER_EVAL_GRID = blob c489b553): the pod's ROLLHIST Amendment 4 added it to RH's tree_cdb
+# (build/b7grid/fix_evalgrid.sh); lever3 AM4 adds it here (MM 2026-11-29).
+EVAL_GRID = "TanitAD Research Lab/Architecture & Inference/Research/2026-10-17-v8f-mini/raw/eval_grid_windows.json"
+out = subprocess.run(["git", "--git-dir", a.git_dir, "ls-tree", "-r", a.commit, "stack", "taniteval", EVAL_GRID], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+assert EVAL_GRID in out, "the eval grid is not in the commit"
 want = {}
 for ln in out.splitlines():
     meta, path = ln.split("\t", 1)
