@@ -33,4 +33,5 @@ The roll drives `r9e2_roll.sh` with `R9E2_D1_MODE=1`. Its slots are named K2 and
 
 * Each arm is one training run (H-ESTIM-SEED-1). The paired intervals answer "another draw of episodes" only.
 * D1 is a monitor, never a deliverable.
-* The STRATEGIC family was pending at filing (the dev-box memory gate). It is added to `result/strategic/` when computed.
+* STRATEGIC (`result/strategic/`, computed 2026-11-29 13:15Z): plan route-following is separated WORSE for D1 at both seeds (-0.063 / -0.056).
+  * The tool's Markdown title still says "refcv9 E2"; it is the same tool, run on the D1 read.
