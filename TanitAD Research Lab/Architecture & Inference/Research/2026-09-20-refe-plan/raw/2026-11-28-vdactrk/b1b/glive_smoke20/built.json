@@ -1,0 +1,75 @@
+{
+ "tool": "vdt_train/1",
+ "seed": 0,
+ "max_updates": 10000,
+ "total_updates": 20,
+ "batch": 8,
+ "accum": 1,
+ "epochs": 2,
+ "lr": [
+  0.0002
+ ],
+ "warmup": 50,
+ "w_aux": 0.1,
+ "tap": "visual",
+ "depth": 2,
+ "feed": "off",
+ "cell": 2.0,
+ "optimizer": "AdamW",
+ "weight_decay": [
+  0.01
+ ],
+ "betas": [
+  [
+   0.9,
+   0.999
+  ]
+ ],
+ "head_params": 2440450,
+ "head_params_in_optimiser": 2440450,
+ "trunk_params_in_optimiser": 0,
+ "trunk_params_requiring_grad": 0,
+ "ckpt_sha256": "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4",
+ "trunk_state_sha256": "a7c6765cf4a130e56e736eeada31b7c8c1d5b185cab9ef80616c3c977b0a6f50",
+ "exclude_sha256": "d37db6af79d65e180b3bb33fc94eb24b1ec7dde16e7eaca5e019ccf02bcc71b9",
+ "include_sha256": "228af37cf052f4387e11e741138c5c09cb8eb9d2fb91f0c2184008a26da9caa1",
+ "store_sha256": "4a17db673b1548ba35724ab848a7dc551e4b0bc1e49c57ae93e6357454bf287a",
+ "audit": {
+  "exclude_logs": 40,
+  "exclude_logs_in_store": 40,
+  "store_keys": 103139,
+  "store_keys_in_excluded_logs": 3482,
+  "pool_keys": 49841,
+  "pool_logs_in_excluded": 0,
+  "navtest_logs": 136,
+  "pool_logs_in_navtest": 0,
+  "include_logs": 524,
+  "include_logs_in_store": 524,
+  "include_logs_in_excluded": 0,
+  "include_logs_in_navtest": 0,
+  "pool_logs_outside_include": 0,
+  "include_logs_missing_from_pool": 0,
+  "store_keys_blocked": 53298,
+  "pool_keys_expected": 49841,
+  "frame_source": "index",
+  "frame_index_sha256": "eddf32845a6136abb7628e3d65ca6fb673933f13be11c797074ddf9c9b73d674",
+  "frame_index_logs": 564,
+  "frame_index_logs_missing": 0,
+  "frame_index_keys_missing": 0
+ },
+ "shuffle": {
+  "seed": null
+ },
+ "gate_mode": "smoke",
+ "arm": null,
+ "sampler": {
+  "kind": "DataLoader(shuffle=True, generator=manual_seed(seed), drop_last=True), re-iterated per epoch (EpochStream)",
+  "n_keys": 49841,
+  "steps_per_epoch": 24920,
+  "epochs_declared": 2,
+  "batches_available": 49840,
+  "updates_reachable": true
+ },
+ "per_sample_calib": true,
+ "n_cameras": 4
+}
