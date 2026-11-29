@@ -1,0 +1,24 @@
+# HANDOFF: E3 final-read orchestrator (hold_r9_e3read), 2026-11-29
+
+**State.** BUILT and tested on synthetic data; NOT landed (staged under `code/`, repo-relative paths), NEVER run on Thor (E3 was at step ~33,000 of 73,280; Thor touched read-only). Mirror tip used: 32032d47. The sealed judge `r9_e3_verdict.py`, its bars and its test are unedited.
+Gap trace: `code/TanitAD Research Lab/.../e3/e3read/E3READ_TRACE.md` (18 INPUTS files; per key producer, argv, status, template file:line).
+
+**Estimated Thor GPU (ESTIMATED from the D1 read's ROLL_STATUS, DEV 2,397 windows x 1.98 for all 4,754):** one lock hold ~8.6 h = battery roll x2 arms ~5.4 h + camera-blind x2 seeds ~0.9 h + HOLD dumps x2 ~0.7 h + MAPSEL x4 ~1.6 h. `--extra-arm` adds ~2.7 h. Thor CPU after the lock ~0.5 h (evals ~13 min each). Dev box CPU (S6c-HOLD x4 traces, w12, kbase): tens of minutes each. Disk ~4 GB; Thor `/` had 25 GB free (98 % full).
+
+## Before the done-marker (all CPU, no Thor python)
+1. MM lands `code/` (new files only; no existing path edited). Then on the dev box: `git -c core.autocrlf=false archive <C> stack taniteval > overlay.tar` (files changed since launch commit 9b71d987; members must be under `stack/` and `taniteval/`), `git ls-tree -r <C> -- stack taniteval > manifest.txt`; copy both to Thor.
+2. On Thor: `bash stack/ops/r9e3_read/r9e3_make_read_tree.sh /home/nvidia/r8ns/r9e3/launch_tree /home/nvidia/r8ns/r9e2/inputs/kit_pkgs overlay.tar manifest.txt <C 40-hex>` (blob check 0/0/0, writes `<tree>.commit`).
+3. Dry run (no python): `source r9e3_read_env.thor.sh <C12>; bash $R9E3_TREE/stack/ops/r9e3_read/r9e3_roll.sh --dry`.
+4. Decide (E3READ_TRACE section 3): egofloor floor-dump writer (MISSING, blocks W5), MAP-4 band names + `R9E3_DRV_LEVEL`, per-arm P=R gate, kbase (run `r9e3_kbase.py` with the existing REDERIVED table now).
+
+## Launch (after `<run>/summary.json` has "done": true, final_step 73280)
+```
+source /path/r9e3_read_env.thor.sh <C12>
+export R9E3_DRV_LEVEL=<decided> R9E3_FLOOR_DUMP_ROOT=<floor dumps s0,s1>      # optional: R9E3_V72_LABELS, R9E3_OWN_PLANES_R8
+nohup setsid bash "$R9E3_TREE/stack/ops/r9e3_read/r9e3_roll.sh" [--extra-arm NAVG=<ckpt>] < /dev/null > "$R9E3_OUT.log" 2>&1 &
+```
+The roll refuses (exit 6) while E3 is not done / a trainer or compute app is alive / disk < 15 GB. It stops with exit 5 + `$R9E3_OUT/AWAIT_OFFTHOR` after the Thor CPU stages. Then pull `read/`, `E3_{R9,R8}_mapsel/`, `E3_R9_pf/s6_s{0,1}/` to the dev box and run `r9e3_s6c_resume.sh` (pins in its header): S6c-HOLD, compliance, W1/W2, K-BASE, INPUTS, verdict.
+Tests (CPU, `CUDA_VISIBLE_DEVICES=-1`, via memgate): `stack/tests/test_r9e3_read.py` 33 passed, `test_r9e3_inputs.py` 38 passed, with the judge test 66 passed + 3 skipped (seal docs not in the export).
+
+## Deletions (my own temp, literal paths)
+see the report; nothing of the PI's, no Thor file, no scratchpad file was deleted.
