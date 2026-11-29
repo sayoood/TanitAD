@@ -704,6 +704,16 @@ Each entry cost hours more than once. CLAUDE.md keeps a one-line index; this fil
   tokens (0.37 %, 4 logs)** are affected. A label built on true time FAILED a scorer-match control on that token (102 boxes, up to 3.59 m) while
   being right. ⇒ **to match the scorer, take the future frame sequence from the pickle, never from time; to train a forecaster, use true time;
   and say which one a number used.** Instrument: `…/2026-11-29-agent-labels/build/ctrl_obs_v2.py`.
+- ⛔ **NAVSIM'S METRIC CACHE PUTS A TRACK SEEN IN ONLY ONE 2 Hz FRAME AT EVERY STEP, t0 INCLUDED, FROZEN AT THAT ONE POSE.**
+  `metric_cache_processor.py`: when a track's interpolator has `start_time == end_time` the initial detection is appended at every 0.1 s step.
+  MEASURED 2026-11-29: in 5 of 6 control tokens the cache's step 0 held 1 to 6 such objects; 16 / 16 were absent from the t0 frame and seen in
+  exactly one pickle frame (+1.5 .. +5.0 s). On one token they turned a constant-velocity TTC check from 0 failures into 57. ⇒ **'agents present
+  at t0' read from the cache's step 0 contains phantoms**; take the t0 set from the scene's own t0 annotations (pickle frame or DB) when the
+  question is what a camera could see. Instrument: `…/2026-11-29-vagt/build/diag_t0set.py`; fixed variants `…/2026-11-29-ttcveto/ttc_dump.py` (d0, a0).
+- ⛔ **A WINDOWS PATH BUILT IN A PLAIN PYTHON STRING TURNS `\r`, `\t`, `\n` INTO CONTROL CHARACTERS, AND THE LAUNCH FAILS WITH NO LOG AT ALL.**
+  MEASURED 2026-11-29: a waiter built `"run\run_shard%d.cmd"`; `\r` became a carriage return, cmd.exe exited at once, 3 shards x 3 tries burned in
+  60 s, and no shard log was ever created because the redirect lived inside the broken path. ⇒ **build paths with `os.path.join` or forward
+  slashes, assert `os.path.isfile` before `Popen`, and check that a launched job's log exists within a minute.**
 
 ## Git hygiene — the mistake that has now happened twice
 
