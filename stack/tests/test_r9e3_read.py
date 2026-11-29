@@ -352,7 +352,7 @@ def _structure(out: str, extra=None) -> list:
             "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE"]
     if extra:
         want += ["ROLL-START", "ROLL-DONE"]
-    want += ["LOCK-RELEASED", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-MISSING", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-MISSING",
+    want += ["LOCK-RELEASED", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE",
              "EVAL-DONE", "EVAL-DONE", "MAP-PAIRED-DONE"]
     if extra:
         want += ["EXTRA-DONE", "EXTRA-DONE"]
@@ -389,6 +389,13 @@ def _structure(out: str, extra=None) -> list:
     fam = cmds("r9e3_readers.py")
     if sum(" families " in f for f in fam) != 2 + (2 if extra else 0) or sum(" distkeep " in f for f in fam) != 2 + (2 if extra else 0) or sum(" camblind " in f for f in fam) != 2:
         bad.append("readers")
+    ef = [f for f in fam if " egofloor " in f]                                   # E3-READ2: the floor dump is a pre-lock input; the reader pairs refcv9 against it at both seeds
+    if len(ef) != 2 or not all("--b-dump" in f and "floor_dump/s" in f and "--a-dump" in f and "E3_R9_pf/dump_s" in f for f in ef):
+        bad.append("egofloor-reader-x2-against-the-floor-dump")
+    if "REFCV6_REMAP_OVERRIDES=" not in dumps[1] or "remap_r8_dump.json" not in dumps[1] or "REFCV6_REMAP_OVERRIDES=" in dumps[0]:
+        bad.append("R8-dump-remap-adds-join-defect-masks-and-R9-keeps-the-stock-remap")
+    if len({re.search(r"--gates-json (\S+)", e).group(1) for e in ev}) != 1:
+        bad.append("P=R-gate: BOX-1..3 must read BOTH arms at ONE shared gate file (E2 precedent)")
     lock_i = next((i for i, ln in enumerate(dry) if "flock" in ln), None)
     rel_i = next((i for i, ln in enumerate(dry) if "release the GPU lock" in ln), None)
     gpu = [i for i, ln in enumerate(dry) if any(t in ln for t in ("run_battery_r9_e3", "mapsel_roll_r9_e3", "camblind_roll_r9_e2", "r9_e1_dump"))]
@@ -409,6 +416,16 @@ def test_dry_run_structure(tmp_path):
     assert not o.exists(), "a dry run created the output dir"
     assert "ABSENT -- a real run would refuse here, exit 6" in out
     assert "no python" not in err and "Traceback" not in err
+
+
+@needs_bash
+def test_RED_the_new_dry_run_checks_bite(tmp_path):
+    """E3-READ2: the structure check must go RED when the R8 dump loses its remap, when the floor reader is absent, or when the two arms read different P=R gate files."""
+    rc, out, err, _ = _run_sh(tmp_path)
+    assert rc == 0, err
+    assert any("R8-dump-remap" in b for b in _structure(re.sub(r"REFCV6_REMAP_OVERRIDES=\S*remap_r8_dump\.json", "", out)))
+    assert any("egofloor-reader" in b for b in _structure(out.replace(" egofloor ", " xegofloor ")))
+    assert any("P=R-gate" in b for b in _structure(re.sub(r"--gates-json (\S+)", r"--gates-json .other", out, count=1)))
 
 
 @needs_bash

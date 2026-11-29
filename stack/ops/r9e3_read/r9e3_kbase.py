@@ -9,7 +9,8 @@ train tree reproduces the table; the hash alone does not close it.  This script 
 train139 tree; its output is ``--rederived``).
   sha256_match              sha256(--banked) == the first token of --registered-sha (full 64 hex).
   forward_refit_reproduces  null when --rederived is absent (K-BASE stays OPEN -> verdict INCOMPLETE); else True iff the recursive comparison of --banked and --rederived finds NO differing key and
-                            every numeric leaf EXACTLY equal (``--tol`` default 0.0: a tolerance is a decision for the MM, never taken here); False otherwise.  The comparison is
+                            every numeric leaf EXACTLY equal (``--tol`` default 0.0: a tolerance is a decision for the MM, never taken here) and every non-numeric leaf equal EXCEPT the exact paths of
+                            ``PROVENANCE_ALLOW`` (timestamp, input-tree paths; MM decision 2026-11-29); False otherwise.  The comparison is
                             ``e3/refcv8_hold/kbase/kbase_cmp.py``'s walk, made a function.  NOTE: byte-different JSON with identical numbers (key order / formatting) is reported in ``sha256_rederived``
                             but does not fail the numeric comparison.
 The output also records every number it compared (leaf count, max abs diff, differing keys) -- the judge ignores keys beyond the two it reads.
@@ -28,7 +29,17 @@ def sha256_file(p) -> str:
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
+#: MM DECISION 2026-11-29 (pre-data): K-BASE "reproduces" = EVERY NUMERIC LEAF equal at tolerance 0.  Provenance-only STRING leaves are excluded by THIS explicit, listed set of exact paths --
+#: never by a pattern, never by key name.  The six below are the only leaves that differ between the banked table (sha 2aacc9ff...) and the re-derived one (sha 6f8c5a70...), MEASURED
+#: 2026-11-29 (229 numeric leaves, max |diff| 0.0): the generation timestamp and the absolute path of the input tree (the banked run read C:/Users/Admin/refcv8_pf/trainfit/...,
+#: the re-fit a scratch copy).  A path here is skipped only while BOTH sides are strings: a numeric difference, a missing key or a type change at one of these paths is still a difference.
+PROVENANCE_ALLOW = frozenset({"/generated", "/tree", "/input_files/S2|s0/dir", "/input_files/S2|s1/dir", "/input_files/S6|s0/dir", "/input_files/S6|s1/dir"})
+
+
 def walk(a, b, path, stats, tol):
+    if path in PROVENANCE_ALLOW and isinstance(a, str) and isinstance(b, str):
+        stats.setdefault("excluded", []).append({"path": path, "banked": a, "rederived": b})
+        return
     if isinstance(a, dict) and isinstance(b, dict):
         for k in sorted(set(a) | set(b)):
             if k not in a or k not in b:
@@ -56,6 +67,7 @@ def compare(banked, rederived, tol=0.0) -> dict:
     stats = {"num": 0, "maxdiff": 0.0, "diff_keys": []}
     walk(banked, rederived, "", stats, float(tol))
     return {"numeric_leaves": stats["num"], "max_abs_diff": stats["maxdiff"], "n_differing_keys": len(stats["diff_keys"]), "differing_keys": stats["diff_keys"][:50], "tol": float(tol),
+            "provenance_allow_set": sorted(PROVENANCE_ALLOW), "provenance_excluded": stats.get("excluded", []),
             "reproduces": bool(stats["num"] > 0 and not stats["diff_keys"])}
 
 

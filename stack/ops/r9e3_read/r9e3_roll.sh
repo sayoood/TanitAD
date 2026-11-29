@@ -30,8 +30,8 @@
 #   R9E3_PF_CODE PF_R8_CODE PF_NF_HOLD R8_EVAL_KIT R9E3_REMAP R9E3_SPLIT R9E3_S2 R9E3_LIFT_VALID R9E3_OUT L1_PF_CODE L1_R8_CODE R9E3_LEAD_BLOCK R9E3_MAP_GT_ROOT   (as r9e2_roll.sh's R9E2_*)
 # OPTIONAL: R9E3_PY R9E3_LOCKF R9E3_LOCK_MAX_S R9E3_PATHSEP R9E3_PYTHONPATH R9E3_MAPSEL_CODE R9E3_CAMBLIND_SCRIPT R9E3_CB_CWD R9E3_GATES R9E3_GATE_ARGS R9E3_SHIM R9E3_BASE_CWD
 #   R9E3_OWN_PLANES_R9 / R9E3_OWN_PLANES_R8 (skip|require; default derived from each run's config.json as in r9e2_roll.sh)
-#   R9E3_DRV_LEVEL (pdrv level for MAP-4's drivable-union IoU; NO default: unset => MAP-4 rows are omitted and the judge reads MAP-4 NOT-COMPUTABLE)
-#   R9E3_FLOOR_DUMP_ROOT (a dir holding s0/ and s1/ ego-only-floor dumps in battery-dump format; unset => W5 stays missing, exit 5)
+#   R9E3_DRV_LEVEL (pdrv level for MAP-4's drivable-union IoU; default 128 = p 0.5 for BOTH arms and every band: MM pre-data decision 2026-11-29, E3READ_TRACE.md section 3 item 2)
+#   R9E3_FLOOR_DUMP_ROOT (a dir holding s0/ and s1/ ego-only-floor dumps in battery-dump format, built by r9e3_floor.py; DEFAULT /home/nvidia/r8ns/r9e3/floor_dump; absent => abort FLOOR-MISSING before the lock)
 #   R9E3_V72_LABELS (v7.2 labels jsonl.gz for the strategic rows)   R9E3_MIN_FREE_GB   R9E3_DRY
 # EXIT: 0 PASS | 1 verdict not PASS | 2 judge REFUSED | 3 harness abort (ROLL_ABORTED written) | 4 refused to start (pins / tree) | 5 rolls done, AWAITING the off-Thor inputs | 6 E3 not done / GPU busy / disk.
 # TRAPS (TRAPS.md): no `pgrep -f` on a pattern this command line contains; detach with `nohup setsid ... < /dev/null &`; the Thor python needs `-X utf8`.
@@ -171,7 +171,7 @@ need "$INC/2026-10-27-refcv9-anticheat/code/anticheat_common.py" "camblind PKG s
 for f in run_battery_r9_e3.py mapsel_roll_r9_e3.py r9e3_readers.py r9e3_map_paired.py r9e3_inputs.py r9e3_tools.py r9e3_compliance.py r9e3_kbase.py s6c_hold3.py; do need "$OPS/$f" "E3 read tool $f"; done
 for f in run_battery_r9_e2.py roll_seed_r9_e2.py camblind_roll_r9_e2.py mapsel_roll_r9_e2.py r9e2_s6c_tools.py s6c_dev.py; do need "$R2OPS/$f" "E2 driver $f (imported by the E3 wrappers)"; done
 need "$MS_CODE/mapsel_roll.py" "MAPSEL roll"; need "$MS_CODE/../PREREG_MAPSEL.md" "MAPSEL prereg"; need "$MS_CODE/../PREREG_MAPSEL.sha256" "MAPSEL prereg seal"
-need "$T/stack/scripts/r9_e1_dump.py" "dump"; need "$T/stack/scripts/r9_e1_eval.py" "eval"; need "$T/stack/scripts/r9_e2_families.py" "families"
+need "$T/stack/tanitad/configs/refcv8_join_label_defects_train4572.json" "refcv8 join-defect masks (the R8 dump's remap target)"; need "$T/stack/scripts/r9_e1_dump.py" "dump"; need "$T/stack/scripts/r9_e1_eval.py" "eval"; need "$T/stack/scripts/r9_e2_families.py" "families"
 need "$T/stack/scripts/r9_e2_distkeep.py" "distance keeping"; need "$T/stack/scripts/r9_e3_verdict.py" "judge"; need "$T/stack/scripts/r9_e3_w12.py" "w12"
 if [ ! -s "$R9E3_LEAD_BLOCK" ] && [ "$DRY" != 1 ]; then abort NO-LEAD-BLOCK "R9E3_LEAD_BLOCK=$R9E3_LEAD_BLOCK is not a file"; fi
 [ "$DRY" = 1 ] && echo "[dry] require exists $R9E3_LEAD_BLOCK  (the B1 EVAL lead block on the roll's 0.5 s grid, pose-sync clock)"
@@ -186,6 +186,17 @@ if [ -n "${R9E3_GATE_ARGS:-}" ]; then GATEARGS="$R9E3_GATE_ARGS"; else
     need "$GATES" "presence gates"; GG="$(sha256sum "$GATES" | cut -d' ' -f1)"; [ "$GG" = "$GATES_SHA" ] || abort GATES-SHA "$GATES sha256 $GG != pinned $GATES_SHA"
   fi
   GATEARGS="--gates-json $GATES"
+fi
+# ---- W5 EGO-ONLY FLOOR dump (E3-READ2): CPU, model-free, built ONCE on the dev box by r9e3_floor.py (table + dump), shipped to Thor as data.  NO GPU, NO Thor model run, so no step
+#      inside the lock produces it; it is a PRE-LOCK INPUT.  A real run refuses (FLOOR-MISSING) before taking the lock when it is absent, so hours of GPU are never spent on a read that
+#      could not finish.  The manifest pins the floor table's sha256 (REF-1 instrument: anticheat_score.py ridge on train139; n_train 4,211, d 10).
+FLOOR_ROOT="${R9E3_FLOOR_DUMP_ROOT:-/home/nvidia/r8ns/r9e3/floor_dump}"; R9E3_FLOOR_DUMP_ROOT="$FLOOR_ROOT"
+FLOOR_TABLE_SHA="99cabded866a73251c65a21bfdb90dcaea4d9ee1d28e6b35ebe16d3556117b9a"      # FLOOR_S2_eval139.npz (hold_r9_e3read2/floor; ADE on all 4,754 windows reproduces REF-1's banked FLOOR mean to 1e-10)
+if [ "$DRY" = 1 ]; then echo "[dry] require $FLOOR_ROOT/s0/manifest.json and s1/manifest.json (r9e3_floor.py dump, dev box) with floor_table_sha256 == $FLOOR_TABLE_SHA  (the ego-only floor of H-R9-ANTICHEAT-REF-1; W5)"; else
+  for S in 0 1; do
+    [ -s "$FLOOR_ROOT/s$S/manifest.json" ] || abort FLOOR-MISSING "no ego-only-floor dump at $FLOOR_ROOT/s$S (build: r9e3_floor.py table then dump, dev box; ship to Thor)"
+    grep -q "\"floor_table_sha256\": \"$FLOOR_TABLE_SHA\"" "$FLOOR_ROOT/s$S/manifest.json" || abort FLOOR-SHA "$FLOOR_ROOT/s$S/manifest.json does not carry floor_table_sha256 $FLOOR_TABLE_SHA"
+  done
 fi
 PYPATH_CPU="$PYPATH"
 if [ "$DRY" = 1 ]; then echo "[dry] probe: import scipy.ndimage under the venv; when absent the CPU steps append $SHIM (assumed absent in a dry run)"; PYPATH_CPU="$PYPATH$SEP$SHIM"; else
@@ -239,12 +250,22 @@ for S in 0 1; do
   ev CAMBLIND-DONE "seed $S rc=$rc $CBD/blind_roll_s$S.json"
 done
 
+# E3-READ2 FINDING (parse-only probe of refcv8-r101-s0/config.json through refcv7_loader on the tip tree, 2026-11-29): the stock Thor remap (refcv8_eval_remap_a2_thor.json) leaves
+# `--join-defect-masks /home/nvidia/refcv8_run/launch_tree/stack/tanitad/configs/refcv8_join_label_defects_train4572.json` as written in refcv8's argv, and THAT PATH DOES NOT EXIST ON THOR
+# (refcv8_run/ holds runs/ only; the trainer pin refuses: "join defect masks file ... does not exist").  The file is tracked in the repo and sits in the read tree: the R8 dump gets a derived
+# remap = the stock one + that one flag (only the R8 dump; the R9 config names r9e2/launch_tree, which exists).
+R8_DEFECTS="$T/stack/tanitad/configs/refcv8_join_label_defects_train4572.json"; R8_DUMP_REMAP="$OUT/remap_r8_dump.json"
 dump_arm() {       # $1 = R9|R8, $2 = run dir: the perception dump on HOLD (T0; deterministic, read once)
-  local A="$1" RUN="$2" O="$RD/dump_$1"
+  local A="$1" RUN="$2" O="$RD/dump_$1" RM=()
+  if [ "$A" = R8 ]; then
+    XL "$LOGS/remap_r8_dump" "$PY" -X utf8 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); d["--join-defect-masks"]=sys.argv[2]; json.dump(d, open(sys.argv[3], "w", encoding="utf-8"), indent=1)'         "$T/stack/ops/refcv8_eval_remap_a2_thor.json" "$R8_DEFECTS" "$R8_DUMP_REMAP"
+    if [ "$DRY" != 1 ]; then [ -s "$R8_DUMP_REMAP" ] || abort R8-REMAP "could not write $R8_DUMP_REMAP"; fi
+    RM=(REFCV6_REMAP_OVERRIDES="$R8_DUMP_REMAP")
+  fi
   if [ "$DRY" != 1 ] && [ -s "$O/dump.json" ]; then ev DUMP-SKIP "$A: $O/dump.json exists"; return 0; fi
   ev DUMP-START "$A ckpt $RUN/$CK split hold"
   [ "$DRY" = 1 ] || rm -rf "$O"
-  XC "$T/stack" "$LOGS/dump_$A" penv "$PYPATH" "$PY" -X utf8 scripts/r9_e1_dump.py --ckpt "$RUN/$CK" --config "$RUN/config.json" --windows "$SPLIT" \
+  XC "$T/stack" "$LOGS/dump_$A" penv "$PYPATH" ${RM[@]+"${RM[@]}"} "$PY" -X utf8 scripts/r9_e1_dump.py --ckpt "$RUN/$CK" --config "$RUN/config.json" --windows "$SPLIT" \
       --split hold --s2-windows "$S2" --require-ema --out "$O"; local rc=$?
   if [ "$DRY" != 1 ]; then [ -s "$O/dump.json" ] || abort DUMP-FAILED "$A rc=$rc (read $LOGS/dump_$A.err)"; fi
   ev DUMP-DONE "$A rc=$rc $O"
@@ -320,11 +341,11 @@ for A in R9 R8; do
   if [ "$DRY" != 1 ]; then [ -s "$RD/EVAL_$A.json" ] || abort EVAL-FAILED "$A rc=$rc (read $LOGS/eval_$A.err)"; fi
   ev EVAL-DONE "$A rc=$rc $RD/EVAL_$A.json"
 done
-DRVA=(); [ -n "${R9E3_DRV_LEVEL:-}" ] && DRVA=(--drv-level "$R9E3_DRV_LEVEL")
+R9E3_DRV_LEVEL="${R9E3_DRV_LEVEL:-128}"; DRVA=(--drv-level "$R9E3_DRV_LEVEL")      # MM pre-data decision 2026-11-29: one arm-neutral level, never a fitted one
 XL "$LOGS/map_paired" penv "$PYPATH_CPU" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$OPS/r9e3_map_paired.py" --rast-a "$RD/dump_R9/rast" --rast-b "$RD/dump_R8/rast" --lift-valid "$R9E3_LIFT_VALID" \
     --split "$SPLIT" ${DRVA[@]+"${DRVA[@]}"} --out "$RD/MAP_PAIRED.json"; rc=$?
 if [ "$DRY" != 1 ]; then [ -s "$RD/MAP_PAIRED.json" ] || abort MAP-PAIRED-FAILED "rc=$rc (read $LOGS/map_paired.err)"; fi
-ev MAP-PAIRED-DONE "rc=$rc $RD/MAP_PAIRED.json drv_level=${R9E3_DRV_LEVEL:-UNSET (MAP-4 rows omitted -> NOT-COMPUTABLE)}"
+ev MAP-PAIRED-DONE "rc=$rc $RD/MAP_PAIRED.json drv_level=$R9E3_DRV_LEVEL"
 
 if [ -n "$EXTRA_NAME" ]; then                   # REPORT-ONLY extra arm: planner stages only, paired vs refcv9, NEVER in INPUTS.json
   XD="$OUT/extra/$EXTRA_NAME"; [ "$DRY" = 1 ] || mkdir -p "$XD"
