@@ -1,0 +1,32 @@
+cells H_RQ50KKH_s0 done
+cells H_RQ50KKH_s1 done
+cells H_RQ50KKH_s2 done
+cells H_RQ50KM1_s0 done
+cells H_RQ50KM1_s1 done
+cells H_RQ50KM1_s2 done
+cells H_RQ50KHB_s0 done
+cells H_RQ50KHB_s1 done
+cells H_RQ50KHB_s2 done
+cells H_RQ50KV1_s0 done
+cells H_RQ50KV1_s1 done
+cells H_RQ50KV1_s2 done
+cells H_RQ50KE1_s0 done
+cells H_RQ50KE1_s1 done
+cells H_RQ50KE1_s2 done
+TIER: T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance
+== controls
+   k1_constant PASS {"heldout_controls_all_pass": true, "K_HO": -0.525, "L_HO": -0.112, "B": -0.413, "frames": 11623, "H_RQ50KKH": {"equal_rebuilt": true, "sha_equals_pin": true}, "H_RQ50KM1": {"equal_rebuilt": true, "sha_equals_pin": true}, "H_RQ50KHB": {"equal_rebuilt": true, "sha_equals_pin": true}, "head_pin_equal"
+   r4_runs PASS {"PASS": true}
+   r4_partner PASS {"PASS": true}
+   later_looks PASS {"PASS": true}
+   k3_fed PASS {"per_arm": {"H_RQ50KKH": {"per_run": {"H_RQ50KKH_s0": {"rule_log_X.npz": {"rows": 7197, "look_step_not_tick_plus_q": 0, "est_ok_rows": 6915, "est_ok_not_where_table_finite": 0, "c_est_differs": 0, "c_est_finite_without_est_ok": 0, "c_src_not_fed_value_on_present": 0, "v_L_not_max0_vl_plus_c": 0, "n
+   reader_controls PASS {"headway": true, "families": true, "route_goal": true, "headway_counts": {"n_windows_total": 2399, "n_lead_windows": 642, "PASS": true}, "PASS": true}
+== names
+   VK    HEADCONST10K-VK-U-LOWER  families {'LONGITUDINAL': 'NOT-SEPARATED', 'LATERAL': 'NOT-SEPARATED', 'TACTICAL': 'NOT-SEPARATED', 'STRATEGIC': 'NOT-SEPARATED'}
+   VM    HEADCONST10K-VM-U-NOT-SEPARATED  families {'LONGITUDINAL': 'NOT-SEPARATED', 'LATERAL': 'NOT-SEPARATED', 'TACTICAL': 'NOT-SEPARATED', 'STRATEGIC': 'NOT-SEPARATED'}
+   HE    HEADCONST10K-HE-U-LOWER  families {'LONGITUDINAL': 'NOT-SEPARATED', 'LATERAL': 'NOT-SEPARATED', 'TACTICAL': 'NOT-SEPARATED', 'STRATEGIC': 'NOT-SEPARATED'}
+   HV    HEADCONST10K-HV-U-NOT-SEPARATED  families {'LONGITUDINAL': 'NOT-SEPARATED', 'LATERAL': 'NOT-SEPARATED', 'TACTICAL': 'NOT-SEPARATED', 'STRATEGIC': 'NOT-SEPARATED'}
+== VK: H_RQ50KV1 minus H_RQ50KKH  U {'per_seed': [-0.0071, -0.0036, -0.0142], 'pooled': -0.0083, 'interval': [-0.0177, -0.0015]}  C {'per_seed': [-0.0078, -0.0016, -0.0093], 'pooled': -0.0062, 'interval': [-0.0169, 0.0]}  F {'per_seed': [0.0078, -0.0109, 0.0047], 'pooled': 0.0005, 'interval': [-0.0159, 0.019]}
+== VM: H_RQ50KV1 minus H_RQ50KM1  U {'per_seed': [-0.0053, 0.0, -0.0142], 'pooled': -0.0065, 'interval': [-0.0148, 0.0005]}  C {'per_seed': [-0.0062, -0.0031, -0.0093], 'pooled': -0.0062, 'interval': [-0.0162, 0.0]}  F {'per_seed': [-0.0125, -0.0202, -0.0109], 'pooled': -0.0145, 'interval': [-0.0272, -0.0027]}
+== HE: H_RQ50KHB minus H_RQ50KE1  U {'per_seed': [-0.0089, -0.0125, -0.0107], 'pooled': -0.0107, 'interval': [-0.0183, -0.0039]}  C {'per_seed': [-0.0078, -0.0016, -0.0109], 'pooled': -0.0067, 'interval': [-0.0189, 0.0]}  F {'per_seed': [-0.0016, -0.0047, -0.0031], 'pooled': -0.0031, 'interval': [-0.0148, 0.0096]}
+== HV: H_RQ50KHB minus H_RQ50KV1  U {'per_seed': [0.0071, -0.0089, 0.0071], 'pooled': 0.0018, 'interval': [-0.0092, 0.0114]}  C {'per_seed': [0.0, 0.0016, 0.0], 'pooled': 0.0005, 'interval': [0.0, 0.0022]}  F {'per_seed': [-0.0156, -0.0062, -0.0171], 'pooled': -0.013, 'interval': [-0.0251, -0.0031]}
