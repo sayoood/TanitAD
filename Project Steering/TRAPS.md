@@ -698,6 +698,12 @@ Each entry cost hours more than once. CLAUDE.md keeps a one-line index; this fil
   `git -c core.autocrlf=false archive <sha> <paths>`** and verify them by blob (`git hash-object --no-filters --stdin-paths` on the target
   equal to `git ls-tree -r <sha>`: 3,357 / 3,357 for the rebuilt kit); `bash -n` a kit's shell scripts before a job depends on them.
   Same family as the `cat-file --batch` export rule for library tests: a text conversion is a silent edit.
+- ⛔ **NAVSIM'S METRIC CACHE READS A SCENE'S 2 Hz FRAMES AS k*0.5 s AND NEVER CHECKS THEIR TIMESTAMPS, AND OPENSCENE SOMETIMES DROPS A FRAME.**
+  MEASURED 2026-11-29: navtest token `bcccfa73a6845d11` (log `2021.06.03.17.06.58_veh-35_02943_03220`) has pickle frames at +0.5 .. +2.5 s and then
+  **+3.499 s**, so from frame 6 on the scorer's own agents are half a second late; the nuPlan DB has no lidar gap there. **45 of 12,146 navtest
+  tokens (0.37 %, 4 logs)** are affected. A label built on true time FAILED a scorer-match control on that token (102 boxes, up to 3.59 m) while
+  being right. ⇒ **to match the scorer, take the future frame sequence from the pickle, never from time; to train a forecaster, use true time;
+  and say which one a number used.** Instrument: `…/2026-11-29-agent-labels/build/ctrl_obs_v2.py`.
 
 ## Git hygiene — the mistake that has now happened twice
 
