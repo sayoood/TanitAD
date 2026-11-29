@@ -16,6 +16,7 @@ Deliberate-regression arms (TANITAD_GATE_ARM, or VAGT_MUTATE_* on the trainer), 
   G-HYG   vagt_hyg_cfg_guard_removed | vagt_hyg_undeclared_read
   G-DVB   vagt_dvb_derange_identity (the flag is set but the labels are not deranged: fixed points = n) | vagt_dvb_new_flag | vagt_dvb_lr_drift | vagt_dvb_epochs_drift | vagt_dvb_include_ignored | VAGT_MUTATE_NOEXCLUDE | vagt_dvb_index_key_dropped | vagt_dvb_index_sha_unbound
           | vagt_dvb_fut_dropped (the future head is not built although the argv names it) | vagt_dvb_weight_drift (a loss weight differs from the argv)
+          | vagt_dvb_backbone_drift (D12: the trunk is built as a different backbone than --vagt-backbone names)
   G-LIVE  vagt_live_head_detached | VAGT_MUTATE_TRUNK_LEAK | VAGT_MUTATE_TRUNK_DRIFT
   G-EVAL  VAGT_MUTATE_CTX_TAP (the head reads a ctx that is not the model's visual_ctx; maps to vdt_train's VDT_MUTATE_CTX_TAP)
   G-CKPT  vagt_ckpt_head_dropped
@@ -70,7 +71,7 @@ DVB = {"vagt_ckpt": "data", "vagt_ckpt_sha256": "built", "vagt_labels": "data", 
        "vagt_frames": "free", "vagt_frame_index": "data", "vagt_frame_index_sha256": "built", "vagt_calib": "data", "vagt_out": "output", "vagt_seed": "built", "vagt_max_updates": "built",
        "vagt_batch": "built", "vagt_accum": "built", "vagt_epochs": "built", "vagt_lr": "built", "vagt_warmup": "built", "vagt_ctx_dim": "built", "vagt_width": "built", "vagt_heads": "built",
        "vagt_depth": "built", "vagt_queries": "built", "vagt_fut_steps": "built", "vagt_fut_source": "built", "vagt_w_exist": "built", "vagt_w_cls": "built", "vagt_w_box": "built",
-       "vagt_w_yaw": "built", "vagt_w_vel": "built", "vagt_w_fut": "built", "vagt_label_derange": "built", "vagt_backbone": "free", "vagt_workers": "free", "vagt_smoke_steps": "control", "vagt_smoke_batch": "control",
+       "vagt_w_yaw": "built", "vagt_w_vel": "built", "vagt_w_fut": "built", "vagt_label_derange": "built", "vagt_backbone": "built", "vagt_workers": "free", "vagt_smoke_steps": "control", "vagt_smoke_batch": "control",
        "vagt_smoke_pool": "control", "vagt_smoke_synth_frames": "control", "vagt_build_only": "control"}
 REGISTERED_BUILT = {"optimizer": "AdamW", "betas": [0.9, 0.999], "weight_decay": 0.01}
 
@@ -208,6 +209,20 @@ def check_hyg(prof: dict, argv: list, arm=None, rehearsal=False) -> dict:
     return C.verdict("G-HYG", reasons, det, arm=arm, rehearsal=rehearsal)
 
 
+def backbone_reasons(argv_backbone, built: dict) -> list:
+    """D12: `--vagt-backbone` is judged `built`.  The argv value must equal the BUILT trunk's backbone (built.json `backbone` = model.cfg.backbone) and, when the checkpoint's meta names one
+    (`ckpt_meta_backbone`), the checkpoint meta's.  A built.json that records no backbone is itself a failure (the fact must be carried)."""
+    out = []
+    if built.get("backbone") is None:
+        out.append("G-DVB backbone: built.json records no backbone (the built fact is missing)")
+    elif built["backbone"] != argv_backbone:
+        out.append(f"G-DVB backbone: argv {argv_backbone!r} != built {built['backbone']!r}")
+    m = built.get("ckpt_meta_backbone")
+    if m is not None and m != argv_backbone:
+        out.append(f"G-DVB backbone: argv {argv_backbone!r} != the checkpoint meta's {m!r}")
+    return out
+
+
 def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsal=False) -> dict:
     T = importlib.import_module(prof["parser_module"])
     reasons, det = [], {}
@@ -228,7 +243,8 @@ def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsa
     b = json.loads(bj.read_text(encoding="utf-8"))
     au = b["audit"]
     det["built"] = {k: b.get(k) for k in ("seed", "max_updates", "total_updates", "batch", "accum", "epochs", "lr", "warmup", "ctx_dim", "width", "heads", "depth", "queries", "fut_steps", "fut_source",
-                                           "weights", "label_derange", "head_params", "head_params_in_optimiser", "trunk_params_in_optimiser", "trunk_params_requiring_grad", "ckpt_sha256", "exclude_sha256", "include_sha256")}
+                                           "weights", "label_derange", "head_params", "head_params_in_optimiser", "trunk_params_in_optimiser", "trunk_params_requiring_grad", "ckpt_sha256", "exclude_sha256", "include_sha256",
+                                           "backbone", "ckpt_meta_backbone")}
     det["sampler"], det["audit"] = b.get("sampler"), au
     want = {"seed": ns.vagt_seed, "max_updates": ns.vagt_max_updates, "batch": ns.vagt_batch, "accum": ns.vagt_accum, "epochs": ns.vagt_epochs, "warmup": ns.vagt_warmup, "ctx_dim": ns.vagt_ctx_dim,
             "width": ns.vagt_width, "heads": ns.vagt_heads, "depth": ns.vagt_depth, "queries": ns.vagt_queries, "fut_steps": ns.vagt_fut_steps, "fut_source": ns.vagt_fut_source,
@@ -236,6 +252,7 @@ def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsa
     for k, v in want.items():
         if b.get(k) != v:
             reasons.append(f"G-DVB {k}: argv {v!r} != built {b.get(k)!r}")
+    reasons.extend(backbone_reasons(ns.vagt_backbone, b))
     ld, ldn = b.get("label_derange") or {}, ns.vagt_label_derange
     det["label_derange"] = ld
     if ld.get("seed") != ldn or ld.get("applied") is not (ldn > 0):

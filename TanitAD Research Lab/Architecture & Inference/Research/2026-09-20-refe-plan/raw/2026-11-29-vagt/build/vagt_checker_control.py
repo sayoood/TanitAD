@@ -106,8 +106,8 @@ def main():
         ref = {v: (sm[f"nc_{v}"][k], sm[f"ttc_{v}"][k]) for v in ("c", "d", "a")}
 
         def score(obs):
-            nc, _ = K.nc_run(scorer, obs)
-            ttc, _ = K.ttc_run(scorer, obs, geo)
+            nc, _ = K.nc_run(scorer, obs, mapfree=False)
+            ttc, _ = K.ttc_run(scorer, obs, geo, mapfree=False)
             return nc, ttc
 
         res = {"c": score(ob)}

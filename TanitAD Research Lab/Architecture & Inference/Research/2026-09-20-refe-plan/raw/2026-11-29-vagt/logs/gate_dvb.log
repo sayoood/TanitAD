@@ -8,4 +8,8 @@ PASS G-DVB arm vagt_dvb_index_key_dropped (f0) -> FAIL  [FAIL: G-DVB frame map: 
 PASS G-DVB arm vagt_dvb_index_sha_unbound (f0) -> FAIL  [FAIL: G-DVB frame map: argv sha256 95f196012fa9 / built 000000000000 is not the registered 95f196012fa9]
 PASS G-DVB arm vagt_dvb_weight_drift (f0) -> FAIL  [FAIL: G-DVB loss weight vel: argv 0.1 != built 0.2]
 PASS G-DVB arm vagt_dvb_fut_dropped (f8) -> FAIL  [FAIL: G-DVB fut_steps: argv 8 != built 0; G-DVB head parameters 2390797 / in the optimiser 2390797 != the registered 2396965]
-SUMMARY: 9 passed, 0 failed, 9 lines
+PASS G-DVB arm vagt_dvb_backbone_drift (f0) -> FAIL  [FAIL: G-DVB backbone: argv 'vitl16' != built 'vitb16']
+PASS DVB backbone is `built` (D12): the profile judges --vagt-backbone built and the built fact is carried  [built]
+PASS DVB backbone unit: equal argv/built/meta -> no reason
+PASS DVB backbone unit regression: argv != built -> reason; argv != ckpt meta -> reason; no built fact -> reason
+SUMMARY: 13 passed, 0 failed, 13 lines

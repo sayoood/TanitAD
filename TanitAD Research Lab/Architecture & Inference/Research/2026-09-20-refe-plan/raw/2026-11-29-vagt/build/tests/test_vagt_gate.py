@@ -168,6 +168,14 @@ def main():
                     "vagt_dvb_weight_drift"):
             must(F, 0, "G-DVB", arm)
         must(F, 8, "G-DVB", "vagt_dvb_fut_dropped")
+        must(F, 0, "G-DVB", "vagt_dvb_backbone_drift")
+        ev = run_arm(F, 0, ["G-DVB"])
+        check("DVB backbone is `built` (D12): the profile judges --vagt-backbone built and the built fact is carried", VG.DVB["vagt_backbone"] == "built" and "backbone" in (ev.get("G-DVB", {}).get("details", {}).get("built", {}) or {}),
+              str(VG.DVB["vagt_backbone"]))
+        BR = VG.backbone_reasons
+        check("DVB backbone unit: equal argv/built/meta -> no reason", BR("vitl16", {"backbone": "vitl16", "ckpt_meta_backbone": "vitl16"}) == [] and BR("vitl16", {"backbone": "vitl16", "ckpt_meta_backbone": None}) == [])
+        check("DVB backbone unit regression: argv != built -> reason; argv != ckpt meta -> reason; no built fact -> reason",
+              len(BR("vitl16", {"backbone": "vitb16"})) == 1 and len(BR("vitl16", {"backbone": "vitl16", "ckpt_meta_backbone": "vits16"})) == 1 and len(BR("vitl16", {})) == 1)
     if want("derange"):
         import numpy as np
         import vagt_train as VTR

@@ -341,7 +341,10 @@ def run(argv: list, _model=None) -> int:
 
     # ---- the frozen trunk
     if _model is None:
-        model, meta, ckpt_sha = VT.load_trunk(_TrunkCfg(cfg), device, os.environ.get("VAGT_TEST_MODEL_CFG") if gate_mode else None)
+        test_cfg = os.environ.get("VAGT_TEST_MODEL_CFG") if gate_mode else None
+        if arm == "vagt_dvb_backbone_drift" and test_cfg:             # deliberate regression: the trunk is built as a different backbone than the argv names
+            test_cfg = json.dumps({**json.loads(test_cfg), "backbone": "vitb16" if cfg.backbone != "vitb16" else "vits16"})
+        model, meta, ckpt_sha = VT.load_trunk(_TrunkCfg(cfg), device, test_cfg)
     else:
         model, meta, ckpt_sha = VT.freeze(_model.to(device)), {"per_sample_calib": False}, cfg.ckpt_sha256
     trunk_before = VT.state_sha256(model)
@@ -401,6 +404,7 @@ def run(argv: list, _model=None) -> int:
              "n_classes": facts["n_classes"], "weights": {k: v for k, v in dataclasses.asdict(weights).items()}, "head_params": facts["n_params"],
              "head_params_in_optimiser": sum(p.numel() for g in opt.param_groups for p in g["params"]), "trunk_params_in_optimiser": len(trunk_ids & opt_ids),
              "trunk_params_requiring_grad": sum(1 for p in trunk_params if p.requires_grad), "ckpt_sha256": ckpt_sha, "trunk_state_sha256": trunk_before,
+             "backbone": model.cfg.backbone, "ckpt_meta_backbone": meta.get("backbone"),
              "exclude_sha256": hashlib.sha256(open(cfg.exclude_logs, "rb").read()).hexdigest(), "include_sha256": hashlib.sha256(open(cfg.include_logs, "rb").read()).hexdigest(),
              "label_derange": derange_facts_built, "audit": audit, "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None), "arm": arm, "n_cameras": model.cfg.n_cameras,
              "sampler": {"kind": "DataLoader(shuffle=True, generator=manual_seed(seed), drop_last=True), re-iterated per epoch (vdt_train.EpochStream)", "n_keys": len(index), "steps_per_epoch": steps_epoch,

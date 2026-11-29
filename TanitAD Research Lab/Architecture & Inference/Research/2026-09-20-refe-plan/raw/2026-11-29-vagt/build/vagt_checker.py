@@ -185,9 +185,42 @@ def build_observation(base, ego_xyh, agents: list, mode: str, *, keep_base_red_l
     return o
 
 
+def _need_bool(mapfree):
+    if not isinstance(mapfree, bool):
+        raise TypeError(f"mapfree must be an explicit bool, got {mapfree!r}")
+
+
+class _MapStub:
+    """CTRL-NOMAP stand-in for a scorer map object: ANY use raises (attribute, item, call, iteration, truth value)."""
+
+    def __init__(self, name):
+        object.__setattr__(self, "_name", name)
+
+    def _boom(self, *a, **k):
+        raise AssertionError(f"CTRL-NOMAP: the scorer's map object {object.__getattribute__(self, '_name')!r} was touched")
+
+    def __getattribute__(self, k):
+        if k in ("_boom", "_name"):
+            return object.__getattribute__(self, k)
+        return object.__getattribute__(self, "_boom")()
+
+    __getitem__ = __setitem__ = __call__ = __iter__ = __len__ = __bool__ = __contains__ = __array__ = _boom
+
+
+def forbid_map(sc):
+    """CTRL-NOMAP: a shallow copy of the (reset) scorer whose map-derived members `_drivable_area_map` and `_ego_areas` are stubs that raise on any access."""
+    s2 = copy.copy(sc)
+    s2._drivable_area_map = _MapStub("_drivable_area_map")
+    s2._ego_areas = _MapStub("_ego_areas")
+    return s2
+
+
 # ============================================================================================ 3. NAVSIM's own NC / TTC loops (copies of ttcveto/ttc_dump.py closures)
-def nc_run(sc, obs):
-    """Line-for-line copy of PDMScorer._calculate_no_at_fault_collision (pdm_scorer.py:293-350); records the first at-fault step.  (ttc_dump.py nc_run)"""
+def nc_run(sc, obs, *, mapfree):
+    """Line-for-line copy of PDMScorer._calculate_no_at_fault_collision (pdm_scorer.py:293-350); records the first at-fault step.  (ttc_dump.py nc_run)
+    `mapfree` is REQUIRED (no default; card D1 / B3).  True = MF-T: `multi = True` and `sc._ego_areas` is never read (mirrors ttcveto/mft/ttc_dump_mft.py:125); every arm that is read uses True.
+    False = the scorer's own map logic, for the label-side `vis` definition, CTRL-GT0 and CTRL-MONO (i) only."""
+    _need_bool(mapfree)
     from nuplan.common.actor_state.tracked_objects_types import AGENT_TYPES
     from nuplan.planning.metrics.utils.collision_utils import CollisionType
     from navsim.planning.simulation.planner.pdm_planner.scoring.pdm_scorer_utils import get_collision_type
@@ -204,7 +237,7 @@ def nc_run(sc, obs):
             token = obs[t].tokens[gi]
             if (obs.red_light_token in token) or (token in proposal_collided_track_ids[pi]):
                 continue
-            multi = sc._ego_areas[pi, t, EgoAreaIndex.MULTIPLE_LANES] or sc._ego_areas[pi, t, EgoAreaIndex.NON_DRIVABLE_AREA]
+            multi = True if mapfree else (sc._ego_areas[pi, t, EgoAreaIndex.MULTIPLE_LANES] or sc._ego_areas[pi, t, EgoAreaIndex.NON_DRIVABLE_AREA])
             o = obs.unique_objects[token]
             ctype = get_collision_type(sc._states[pi, t], sc._ego_polygons[pi, t], o, obs[t][token])
             front_stop = ctype in (CollisionType.ACTIVE_FRONT_COLLISION, CollisionType.STOPPED_TRACK_COLLISION)
@@ -237,8 +270,10 @@ def ttc_geometry(sc):
     return future_time_idcs, speeds, polygons
 
 
-def ttc_run(sc, obs, geo):
-    """Line-for-line copy of PDMScorer._calculate_ttc (pdm_scorer.py:414-498); first infraction step recorded.  (ttc_dump.py ttc_run, detail=False)"""
+def ttc_run(sc, obs, geo, *, mapfree):
+    """Line-for-line copy of PDMScorer._calculate_ttc (pdm_scorer.py:414-498); first infraction step recorded.  (ttc_dump.py ttc_run, detail=False)
+    `mapfree` REQUIRED, as nc_run.  True = MF-T: `multi = True` (ttc_dump_mft.py:173), so the `or` short-circuits and `sc._drivable_area_map.is_in_layer(INTERSECTION)` is never evaluated (:179)."""
+    _need_bool(mapfree)
     from nuplan.common.maps.maps_datatypes import SemanticMapLayer
     from nuplan.common.actor_state.state_representation import StateSE2
     from nuplan.planning.simulation.observation.idm.utils import is_agent_ahead, is_agent_behind
@@ -259,7 +294,7 @@ def ttc_run(sc, obs, geo):
                 token = obs[current_time_idx].tokens[gi]
                 if ((obs.red_light_token in token) or (token in temp_collided_track_ids[pi]) or (speeds[pi, time_idx] < sc._config.stopped_speed_threshold)):
                     continue
-                multi = sc._ego_areas[pi, time_idx, EgoAreaIndex.MULTIPLE_LANES] or sc._ego_areas[pi, time_idx, EgoAreaIndex.NON_DRIVABLE_AREA]
+                multi = True if mapfree else (sc._ego_areas[pi, time_idx, EgoAreaIndex.MULTIPLE_LANES] or sc._ego_areas[pi, time_idx, EgoAreaIndex.NON_DRIVABLE_AREA])
                 ego_rear_axle = StateSE2(*sc._states[pi, time_idx, StateIndex.STATE_SE2])
                 centroid = obs[current_time_idx][token].centroid
                 track_heading = obs.unique_objects[token].box.center.heading
