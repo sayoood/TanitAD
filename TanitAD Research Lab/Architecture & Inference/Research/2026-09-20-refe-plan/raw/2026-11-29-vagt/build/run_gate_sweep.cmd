@@ -6,7 +6,7 @@ set PYTHONIOENCODING=utf-8
 set PY=C:\Users\Admin\venvs\tanitad\Scripts\python.exe
 set V=E:\Projects\TanitAD-artifacts\vagt
 cd /d %V%\build\tests
-for %%S in (base hyg dvb live eval ckpt suite refusals trainer) do (
+for %%S in (base hyg dvb live eval ckpt suite refusals trainer derange arms) do (
   %PY% test_vagt_gate.py --only %%S --scratch %V%\tmp\gfx_%%S > %V%\logs\gate_%%S.log 2>&1
   echo %%S rc=%errorlevel% >> %V%\logs\GATE_SWEEP_STATE.txt
 )

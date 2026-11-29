@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate tests for vagt_gate.py on a TINY fixture (tiny random trunk, a 6-log slice of the real label store, SYNTHETIC frames).  Plain script (tanitad venv):
 
-    CUDA_VISIBLE_DEVICES=-1 python test_vagt_gate.py [--only base|hyg|dvb|live|eval|ckpt|suite|refusals|trainer] [--scratch <dir>]
+    CUDA_VISIBLE_DEVICES=-1 python test_vagt_gate.py [--only base|hyg|dvb|live|eval|ckpt|suite|refusals|trainer|derange|arms] [--scratch <dir>]
 
 For every check: the unmutated fixture must PASS, and every deliberate-regression arm must make ITS check FAIL.  Prints PASS/FAIL lines, a summary, and
 ZZVAGT_GATE_PASS only when every line passed.  Scratch dir is created under --scratch (default vagt/tmp/gfx) and left for the caller to delete.
@@ -35,6 +35,14 @@ REAL_STORE = Path("E:/Projects/TanitAD-artifacts/agentlab/label_store")
 HC40_TXT = "E:/Projects/TanitAD-artifacts/vdactrk/build/b1/raw/2026-11-28-vdactrk/HC40.txt"
 POOL_TXT = "E:/Projects/TanitAD-artifacts/vdactrk/POOL50_logs.txt"
 TINY = {"width": 32, "depth": 2, "heads": 2, "img_h": 32, "img_w": 64, "n_cameras": 2, "cameras": ["CAM_F0", "CAM_L0"], "lora_rank": 4, "reg_heads": 2}
+
+
+def _raises(fn):
+    try:
+        fn()
+    except (SystemExit, ValueError):
+        return True
+    return False
 
 
 def check(name, ok, detail=""):
@@ -71,15 +79,15 @@ def fixture(root: Path) -> dict:
     return {"root": root, "store": store, "hc": hc, "inc": inc, "hc_txt": hc_txt, "inc_txt": inc_txt, "hc_sha": sha(hc_txt), "inc_sha": sha(inc_txt), "fx": fx, "pool_keys": pool_keys}
 
 
-def prof_for(F, fut, suite=()):
+def prof_for(F, fut, suite=(), name=None):
     P = VG.profiles(ckpt_sha256=F["fx"]["ckpt_sha256"], exclude_sha256=F["hc_sha"], hc40_logs=len(F["hc"]), include_sha256=F["inc_sha"], include_logs=len(F["inc"]), pool_keys=F["pool_keys"],
-                    frame_index_sha256=F["fx"]["frame_index_sha256"], suite=list(suite), smoke_extra=["--vagt-smoke-synth-frames", "--vagt-smoke-pool", "hc40"])[VG.PROFILE_NAME[fut]]
+                    frame_index_sha256=F["fx"]["frame_index_sha256"], suite=list(suite), smoke_extra=["--vagt-smoke-synth-frames", "--vagt-smoke-pool", "hc40"])[name or VG.PROFILE_NAME[fut]]
     P["required_flags"] = {**P["required_flags"], "--vagt-batch": "2", "--vagt-max-updates": "3", "--vagt-workers": "0", "--vagt-warmup": "1"}
     return P
 
 
-def argv_for(F, fut, out):
-    P = prof_for(F, fut)
+def argv_for(F, fut, out, name=None):
+    P = prof_for(F, fut, name=name)
     rf = P["required_flags"]
     a = []
     paths = {"--vagt-ckpt": F["fx"]["ckpt"], "--vagt-labels": str(F["store"]), "--vagt-exclude-logs": str(F["hc_txt"]), "--vagt-include-logs": str(F["inc_txt"]), "--vagt-frames": str(F["root"] / "none"),
@@ -89,15 +97,15 @@ def argv_for(F, fut, out):
     return a
 
 
-def run_arm(F, fut, checks, arm=None, tag=None, suite=None, suite_entries=()):
-    out = F["root"] / f"out_{tag or arm or 'base'}_{fut}"
+def run_arm(F, fut, checks, arm=None, tag=None, suite=None, suite_entries=(), name=None):
+    out = F["root"] / f"out_{tag or arm or 'base'}_{name or fut}"
     shutil.rmtree(out, ignore_errors=True)
-    P = prof_for(F, fut, suite_entries)
+    P = prof_for(F, fut, suite_entries, name=name)
     ev = {}
     env_arm = arm if arm and arm.startswith("VAGT_MUTATE_") else None
     old = {k: os.environ.pop(k, None) for k in ("TANITAD_GATE_ARM",)}
     try:
-        argv = argv_for(F, fut, out / "run")
+        argv = argv_for(F, fut, out / "run", name=name)
         VG.run_checks(P, argv, None, out, want=list(checks), emit=lambda e: ev.__setitem__(e["check"], e), arm=arm, rehearsal=True, data={}, suite=suite)
     finally:
         for k, v in old.items():
@@ -116,6 +124,25 @@ def must(F, fut, chk, arm, **kw):
     check(f"{chk} arm {arm} (f{fut}) -> FAIL", st == "FAIL", f"{st}: {why[:160]}")
 
 
+def derange_findings(fn, label_map_fn=None):
+    """what is wrong with a label map `fn(n, seed) -> perm`: [] when it is a seeded derangement (no fixed point, a bijection, deterministic, seed-sensitive)."""
+    import numpy as np
+    bad = []
+    for n in (2, 3, 7, 50, 1000):
+        for sd in (1, 2, 5):
+            p = np.asarray(fn(n, sd))
+            if sorted(p.tolist()) != list(range(n)):
+                bad.append(f"n={n} seed={sd}: not a permutation of range(n)")
+            fp = int((p == np.arange(n)).sum())
+            if fp:
+                bad.append(f"n={n} seed={sd}: {fp} fixed points")
+            if not np.array_equal(p, np.asarray(fn(n, sd))):
+                bad.append(f"n={n} seed={sd}: not deterministic")
+    if np.array_equal(np.asarray(fn(1000, 1)), np.asarray(fn(1000, 2))):
+        bad.append("seed 1 and seed 2 give the same map at n=1000")
+    return bad
+
+
 def main():
     only = ARGS.only
     F = fixture(Path(ARGS.scratch))
@@ -127,6 +154,12 @@ def main():
             for c in ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT"):
                 st, why = status(ev, c)
                 check(f"BASE f{fut} {c} PASSES on the unmutated fixture", st == "PASS", f"{st}: {why}")
+    if want("base"):
+        for nm, fut in (("refe_vagt_f8_s1", 8), ("refe_vagt_f8_shuf", 8)):
+            ev = run_arm(F, fut, ["G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT"], tag="base", name=nm)
+            for c in ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT"):
+                st, why = status(ev, c)
+                check(f"BASE {nm} {c} PASSES on the unmutated fixture", st == "PASS", f"{st}: {why}")
     if want("hyg"):
         for arm in ("vagt_hyg_cfg_guard_removed", "vagt_hyg_undeclared_read"):
             must(F, 0, "G-HYG", arm)
@@ -135,6 +168,58 @@ def main():
                     "vagt_dvb_weight_drift"):
             must(F, 0, "G-DVB", arm)
         must(F, 8, "G-DVB", "vagt_dvb_fut_dropped")
+    if want("derange"):
+        import numpy as np
+        import vagt_train as VTR
+        check("DERANGE unit: label_derangement is a no-fixed-point, deterministic, seed-sensitive bijection", derange_findings(VTR.label_derangement) == [], "; ".join(derange_findings(VTR.label_derangement))[:200])
+        ident = lambda n, sd: np.arange(n)
+        bad = derange_findings(ident)
+        check("DERANGE unit regression arm (identity map) -> the unit test FAILS", len(bad) > 0, f"{len(bad)} findings, e.g. {bad[:1]}")
+        check("DERANGE unit: seed 0 (off) and n < 2 are refused by the function", all(_raises(lambda a=a: VTR.label_derangement(*a)) for a in ((10, 0), (1, 1))))
+        check("DERANGE unit: label_map_for(off) is None; on is the derangement", VTR.label_map_for(10, 0) is None and np.array_equal(VTR.label_map_for(10, 3), VTR.label_derangement(10, 3)))
+        check("DERANGE unit: the identity regression arm of label_map_for is the identity", np.array_equal(VTR.label_map_for(10, 3, "vagt_dvb_derange_identity"), np.arange(10)))
+
+        class _Idx:
+            keys = [("l", str(i)) for i in range(20)]
+
+            def __len__(self):
+                return 20
+
+            def key_at(self, i):
+                return self.keys[i]
+        d_off, d_on = VTR.VagtData(_Idx(), None, None, 0, "obs", None), VTR.VagtData(_Idx(), None, None, 0, "obs", VTR.label_derangement(20, 1))
+        check("DERANGE dataset: off serves each item its own labels; on serves none its own, and the multiset of label keys is kept",
+              all(d_off.label_key_at(i) == _Idx.keys[i] for i in range(20)) and all(d_on.label_key_at(i) != _Idx.keys[i] for i in range(20))
+              and sorted(d_on.label_key_at(i) for i in range(20)) == sorted(_Idx.keys))
+        must(F, 8, "G-DVB", "vagt_dvb_derange_identity", name="refe_vagt_f8_shuf")
+        must(F, 8, "G-LIVE", "vagt_dvb_derange_identity", name="refe_vagt_f8_shuf")
+    if want("arms"):
+        import gate_token as GT
+        names = ("refe_vagt_f0", "refe_vagt_f8", "refe_vagt_f8_s1", "refe_vagt_f8_shuf")
+        Ps = {n: prof_for(F, VG.ARMS[n][0], name=n) for n in names}
+        check("ARMS four profiles registered, each mintable False", sorted(VG.profiles()) == sorted(names) and all(not p["mintable"] for p in Ps.values()))
+        check("ARMS s0 unchanged: refe_vagt_f8 pins seed 0, derange 0, 5000 updates, w-fut 0.1; refe_vagt_f0 likewise at fut 0",
+              Ps["refe_vagt_f8"]["required_flags"]["--vagt-seed"] == "0" and Ps["refe_vagt_f8"]["required_flags"]["--vagt-label-derange"] == "0" and Ps["refe_vagt_f8"]["required_flags"]["--vagt-max-updates"] != "x"
+              and Ps["refe_vagt_f0"]["required_flags"]["--vagt-seed"] == "0")
+        check("ARMS s1 pins seed 1 and derange 0; shuf pins seed 0 and derange 1; they differ from s0 in exactly that one flag",
+              Ps["refe_vagt_f8_s1"]["required_flags"]["--vagt-seed"] == "1" and Ps["refe_vagt_f8_shuf"]["required_flags"]["--vagt-label-derange"] == "1"
+              and [k for k in Ps["refe_vagt_f8"]["required_flags"] if Ps["refe_vagt_f8"]["required_flags"][k] != Ps["refe_vagt_f8_s1"]["required_flags"][k]] == ["--vagt-seed"]
+              and [k for k in Ps["refe_vagt_f8"]["required_flags"] if Ps["refe_vagt_f8"]["required_flags"][k] != Ps["refe_vagt_f8_shuf"]["required_flags"][k]] == ["--vagt-label-derange"])
+        for n in names:
+            a = argv_for(F, VG.ARMS[n][0], F["root"] / f"arms_out_{n}", name=n)
+            check(f"ARMS {n}: its own argv is accepted, and routes to itself", VG.refusals(Ps[n], a) == [] and VG.profile_name_for_argv(a) == n, str(VG.refusals(Ps[n], a))[:160])
+        a_s1 = argv_for(F, 8, F["root"] / "arms_x1", name="refe_vagt_f8_s1")
+        check("ARMS the s1 argv under the s0 profile is refused (seed pinned)", any("PINS --vagt-seed 0" in r for r in VG.refusals(Ps["refe_vagt_f8"], a_s1)))
+        a_sh = argv_for(F, 8, F["root"] / "arms_x2", name="refe_vagt_f8_shuf")
+        check("ARMS the shuf argv under the s0 profile is refused (derange pinned)", any("PINS --vagt-label-derange 0" in r for r in VG.refusals(Ps["refe_vagt_f8"], a_sh)))
+        k = a_sh.index("--vagt-label-derange")
+        check("ARMS an argv that does not NAME --vagt-label-derange is refused (no disabling default)", any("does not NAME --vagt-label-derange" in r for r in VG.refusals(Ps["refe_vagt_f8_shuf"], a_sh[:k] + a_sh[k + 2:])))
+        a_bad = list(a_sh)
+        a_bad[a_bad.index("--vagt-seed") + 1] = "2"
+        check("ARMS an unregistered (seed 2, derange 1) argv has no profile", _raises(lambda: VG.profile_name_for_argv(a_bad)))
+        a_f0 = argv_for(F, 0, F["root"] / "arms_x3", name="refe_vagt_f0")
+        a_f0[a_f0.index("--vagt-seed") + 1] = "1"
+        check("ARMS fut 0 with seed 1 has no profile (only f8 has the replicate and shuffled arms)", _raises(lambda: VG.profile_name_for_argv(a_f0)))
     if want("live"):
         for arm in ("vagt_live_head_detached", "VAGT_MUTATE_TRUNK_LEAK", "VAGT_MUTATE_TRUNK_DRIFT"):
             must(F, 0, "G-LIVE", arm)

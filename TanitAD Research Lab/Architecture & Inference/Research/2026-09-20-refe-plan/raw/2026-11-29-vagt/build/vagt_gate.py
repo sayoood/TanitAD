@@ -5,13 +5,16 @@
 copied from the VDAC-TRK recipe, and both profiles are `mintable: False` until a card freezes them.  This file is a NEW file: it edits nothing of the VDAC-TRK
 closure; `patches/launch_gate_vagt.diff` registers it (4 hunks) in an EXPORTED COPY of launch_gate.py and is NOT applied to the repo.
 
-Profiles (routed by `runner == "vagt"`):
-  refe_vagt_f0   --vagt-fut-steps 0   box + velocity (constant-velocity forecast downstream)
-  refe_vagt_f8   --vagt-fut-steps 8   + 8 x (dx, dy, dyaw) at 0.5 s
+Profiles (routed by `runner == "vagt"`; ARMS maps each name to (--vagt-fut-steps, --vagt-seed, --vagt-label-derange)):
+  refe_vagt_f0        (0, 0, 0)  box + velocity (constant-velocity forecast downstream)
+  refe_vagt_f8        (8, 0, 0)  + 8 x (dx, dy, dyaw) at 0.5 s: HA-s0, the primary (UNCHANGED recipe)
+  refe_vagt_f8_s1     (8, 1, 0)  HA-s1, the head-seed replicate (H-ESTIM-SEED-1): s0's recipe with only the seed moved
+  refe_vagt_f8_shuf   (8, 0, 1)  HA-SHUF, the shuffled-label control: s0's recipe with only the labels deranged (seed 1 of the fixed derangement)
+  Every argv names --vagt-label-derange (0 = off; no disabling default).  All four are `mintable: False` until the card freezes.
 Checks G-HYG, G-DVB, G-LIVE, G-EVAL, G-CKPT, G-SUITE (G-CLOCK NA: labels are read from a store bound by its data-manifest listing; there is no label clock).
 Deliberate-regression arms (TANITAD_GATE_ARM, or VAGT_MUTATE_* on the trainer), each must make its check FAIL (tests/test_vagt_gate.py):
   G-HYG   vagt_hyg_cfg_guard_removed | vagt_hyg_undeclared_read
-  G-DVB   vagt_dvb_new_flag | vagt_dvb_lr_drift | vagt_dvb_epochs_drift | vagt_dvb_include_ignored | VAGT_MUTATE_NOEXCLUDE | vagt_dvb_index_key_dropped | vagt_dvb_index_sha_unbound
+  G-DVB   vagt_dvb_derange_identity (the flag is set but the labels are not deranged: fixed points = n) | vagt_dvb_new_flag | vagt_dvb_lr_drift | vagt_dvb_epochs_drift | vagt_dvb_include_ignored | VAGT_MUTATE_NOEXCLUDE | vagt_dvb_index_key_dropped | vagt_dvb_index_sha_unbound
           | vagt_dvb_fut_dropped (the future head is not built although the argv names it) | vagt_dvb_weight_drift (a loss weight differs from the argv)
   G-LIVE  vagt_live_head_detached | VAGT_MUTATE_TRUNK_LEAK | VAGT_MUTATE_TRUNK_DRIFT
   G-EVAL  VAGT_MUTATE_CTX_TAP (the head reads a ctx that is not the model's visual_ctx; maps to vdt_train's VDT_MUTATE_CTX_TAP)
@@ -54,9 +57,10 @@ CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT", "G-SUITE")
 LIVE_TERMS = {0: ("exist", "cls", "box", "yaw", "vel"), 8: ("exist", "cls", "box", "yaw", "vel", "fut")}
 SMOKE_STEPS = 3
 SMOKE_BATCH = "2"
-PROFILE_NAME = {0: "refe_vagt_f0", 8: "refe_vagt_f8"}
+PROFILE_NAME = {0: "refe_vagt_f0", 8: "refe_vagt_f8"}          # the s0 arms, by fut-steps
+ARMS = {"refe_vagt_f0": (0, 0, 0), "refe_vagt_f8": (8, 0, 0), "refe_vagt_f8_s1": (8, 1, 0), "refe_vagt_f8_shuf": (8, 0, 1)}   # name -> (fut_steps, seed, label_derange)
 REGISTERED = {"--vagt-ckpt-sha256": C1_SHA256, "--vagt-exclude-sha256": HC40_SHA256, "--vagt-include-sha256": INCLUDE_SHA256, "--vagt-frame-index-sha256": FRAME_INDEX_SHA256,
-              "--vagt-seed": "0", "--vagt-max-updates": "5000", "--vagt-batch": "8", "--vagt-accum": "1", "--vagt-epochs": "2", "--vagt-lr": "0.0002", "--vagt-warmup": "50",
+              "--vagt-seed": "0", "--vagt-label-derange": "0", "--vagt-max-updates": "5000", "--vagt-batch": "8", "--vagt-accum": "1", "--vagt-epochs": "2", "--vagt-lr": "0.0002", "--vagt-warmup": "50",
               "--vagt-ctx-dim": "256", "--vagt-width": "256", "--vagt-heads": "8", "--vagt-depth": "2", "--vagt-queries": "64", "--vagt-fut-source": "obs",
               "--vagt-w-exist": "1.0", "--vagt-w-cls": "1.0", "--vagt-w-box": "0.2", "--vagt-w-yaw": "1.0", "--vagt-w-vel": "0.1", "--vagt-backbone": "vitl16", "--vagt-workers": "3"}
 CARD = "NONE (design draft agentlab/DESIGN_DRAFT_VAGT.md; every value above is a PROPOSAL)"
@@ -66,7 +70,7 @@ DVB = {"vagt_ckpt": "data", "vagt_ckpt_sha256": "built", "vagt_labels": "data", 
        "vagt_frames": "free", "vagt_frame_index": "data", "vagt_frame_index_sha256": "built", "vagt_calib": "data", "vagt_out": "output", "vagt_seed": "built", "vagt_max_updates": "built",
        "vagt_batch": "built", "vagt_accum": "built", "vagt_epochs": "built", "vagt_lr": "built", "vagt_warmup": "built", "vagt_ctx_dim": "built", "vagt_width": "built", "vagt_heads": "built",
        "vagt_depth": "built", "vagt_queries": "built", "vagt_fut_steps": "built", "vagt_fut_source": "built", "vagt_w_exist": "built", "vagt_w_cls": "built", "vagt_w_box": "built",
-       "vagt_w_yaw": "built", "vagt_w_vel": "built", "vagt_w_fut": "built", "vagt_backbone": "free", "vagt_workers": "free", "vagt_smoke_steps": "control", "vagt_smoke_batch": "control",
+       "vagt_w_yaw": "built", "vagt_w_vel": "built", "vagt_w_fut": "built", "vagt_label_derange": "built", "vagt_backbone": "free", "vagt_workers": "free", "vagt_smoke_steps": "control", "vagt_smoke_batch": "control",
        "vagt_smoke_pool": "control", "vagt_smoke_synth_frames": "control", "vagt_build_only": "control"}
 REGISTERED_BUILT = {"optimizer": "AdamW", "betas": [0.9, 0.999], "weight_decay": 0.01}
 
@@ -74,10 +78,10 @@ REGISTERED_BUILT = {"optimizer": "AdamW", "betas": [0.9, 0.999], "weight_decay":
 def profiles(ckpt_sha256: str = C1_SHA256, exclude_sha256: str = HC40_SHA256, hc40_logs: int = HC40_LOGS, include_sha256: str = INCLUDE_SHA256, include_logs: int = INCLUDE_LOGS,
              pool_keys: int = POOL_KEYS, frame_index_sha256: str = FRAME_INDEX_SHA256, suite=None, smoke_extra=()) -> dict:
     out = {}
-    for fut, name in PROFILE_NAME.items():
+    for name, (fut, seed, derange) in ARMS.items():
         req = {**{f: None for f in DATA_FLAGS + OUTPUT_FLAGS + ("--vagt-frames",)}, **REGISTERED, "--vagt-ckpt-sha256": ckpt_sha256, "--vagt-exclude-sha256": exclude_sha256,
-               "--vagt-include-sha256": include_sha256, "--vagt-frame-index-sha256": frame_index_sha256, "--vagt-fut-steps": str(fut), "--vagt-w-fut": ("0.0" if fut == 0 else "0.1")}
-        out[name] = {"name": name, "runner": "vagt", "vagt_rules": True, "vagt_fut": fut, "trainer": "vagt/build/vagt_train.py", "parser_module": "vagt_train", "trainer_src": "vagt_train.py",
+               "--vagt-include-sha256": include_sha256, "--vagt-frame-index-sha256": frame_index_sha256, "--vagt-fut-steps": str(fut), "--vagt-w-fut": ("0.0" if fut == 0 else "0.1"), "--vagt-seed": str(seed), "--vagt-label-derange": str(derange)}
+        out[name] = {"name": name, "runner": "vagt", "vagt_rules": True, "vagt_fut": fut, "vagt_seed": seed, "vagt_derange": derange, "trainer": "vagt/build/vagt_train.py", "parser_module": "vagt_train", "trainer_src": "vagt_train.py",
                      "namespace_funcs": ("build_config", "run"), "live_terms": LIVE_TERMS[fut], "data_flags": DATA_FLAGS, "output_flags": OUTPUT_FLAGS, "forbidden_flags": CONTROL_FLAGS,
                      "required_flags": req, "suite": [dict(e) for e in (SUITE if suite is None else suite)], "checks": CHECKS, "na_ok": ("G-CLOCK",),
                      "clock_na": "labels are read from a store bound by its data-manifest listing: there is no label clock", "mintable": False, "require_commit": True, "rehearsal": False,
@@ -88,10 +92,15 @@ def profiles(ckpt_sha256: str = C1_SHA256, exclude_sha256: str = HC40_SHA256, hc
 
 def profile_name_for_argv(argv: list) -> str:
     import gate_token as GT
-    f = GT.flag_values(argv, "--vagt-fut-steps")
-    if f and int(f[0]) in PROFILE_NAME:
-        return PROFILE_NAME[int(f[0])]
-    raise SystemExit(f"REFUSED: the argv is no registered VAGT arm (--vagt-fut-steps {f})")
+    f, sd, dr = (GT.flag_values(argv, k) for k in ("--vagt-fut-steps", "--vagt-seed", "--vagt-label-derange"))
+    try:
+        key = (int(f[0]), int(sd[0]), int(dr[0]))
+    except (IndexError, ValueError):
+        raise SystemExit(f"REFUSED: the argv names no (--vagt-fut-steps, --vagt-seed, --vagt-label-derange) = ({f}, {sd}, {dr})")
+    for name, k in ARMS.items():
+        if k == key:
+            return name
+    raise SystemExit(f"REFUSED: the argv is no registered VAGT arm ((fut-steps, seed, label-derange) = {key}; registered {sorted(ARMS.values())})")
 
 
 def refusals(prof: dict, argv: list) -> list:
@@ -219,7 +228,7 @@ def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsa
     b = json.loads(bj.read_text(encoding="utf-8"))
     au = b["audit"]
     det["built"] = {k: b.get(k) for k in ("seed", "max_updates", "total_updates", "batch", "accum", "epochs", "lr", "warmup", "ctx_dim", "width", "heads", "depth", "queries", "fut_steps", "fut_source",
-                                           "weights", "head_params", "head_params_in_optimiser", "trunk_params_in_optimiser", "trunk_params_requiring_grad", "ckpt_sha256", "exclude_sha256", "include_sha256")}
+                                           "weights", "label_derange", "head_params", "head_params_in_optimiser", "trunk_params_in_optimiser", "trunk_params_requiring_grad", "ckpt_sha256", "exclude_sha256", "include_sha256")}
     det["sampler"], det["audit"] = b.get("sampler"), au
     want = {"seed": ns.vagt_seed, "max_updates": ns.vagt_max_updates, "batch": ns.vagt_batch, "accum": ns.vagt_accum, "epochs": ns.vagt_epochs, "warmup": ns.vagt_warmup, "ctx_dim": ns.vagt_ctx_dim,
             "width": ns.vagt_width, "heads": ns.vagt_heads, "depth": ns.vagt_depth, "queries": ns.vagt_queries, "fut_steps": ns.vagt_fut_steps, "fut_source": ns.vagt_fut_source,
@@ -227,6 +236,16 @@ def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsa
     for k, v in want.items():
         if b.get(k) != v:
             reasons.append(f"G-DVB {k}: argv {v!r} != built {b.get(k)!r}")
+    ld, ldn = b.get("label_derange") or {}, ns.vagt_label_derange
+    det["label_derange"] = ld
+    if ld.get("seed") != ldn or ld.get("applied") is not (ldn > 0):
+        reasons.append(f"G-DVB label_derange: argv {ldn!r} != built {ld}")
+    elif ldn > 0:
+        want_perm = T.label_derangement(ld.get("n", 0), ldn) if ld.get("n", 0) >= 2 else None
+        if ld.get("n") != au["pool_keys"] or ld.get("fixed_points") != 0:
+            reasons.append(f"G-DVB label_derange: the label map has {ld.get('fixed_points')} fixed points over {ld.get('n')} keys (must be 0 over the {au['pool_keys']} pool keys): the labels are not deranged")
+        elif want_perm is None or ld.get("perm_sha256") != __import__("hashlib").sha256(want_perm.astype("<i8").tobytes()).hexdigest():
+            reasons.append("G-DVB label_derange: the built label map is not the Sattolo derangement of its seed")
     bw = b.get("weights") or {}
     for k in ("exist", "cls", "box", "yaw", "vel", "fut"):
         if bw.get(k) != getattr(ns, f"vagt_w_{k}"):
@@ -269,6 +288,12 @@ def check_dvb(prof: dict, argv: list, work: Path, data: dict, arm=None, rehearsa
     return C.verdict("G-DVB", reasons, det, arm=arm, rehearsal=rehearsal, inputs_read={f: data[f] for f in DATA_FLAGS if f in data})
 
 
+def GT_flag(argv: list, flag: str) -> str:
+    import gate_token as GT
+    v = GT.flag_values(argv, flag)
+    return v[0] if v else "0"
+
+
 def _rows(p: Path) -> list:
     return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()] if p.is_file() else []
 
@@ -303,6 +328,12 @@ def check_live(prof: dict, argv: list, smoke: Path, r, data: dict, arm=None, reh
         reasons.append(f"weight-0 control: the head's gradient is {Z.get('head_grad_abs')} on {Z.get('head_n_with_grad')}/{Z.get('head_n')} (must be tensors of EXACTLY 0.0)")
     if not (P.get("trunk_grad_abs_max", 0.0) > 0.0 and P.get("trunk_n_with_grad", 0) > 0):
         reasons.append("positive control: with the ctx left attached the armed trunk parameters got NO gradient, so the zero reading above is not a measurement")
+    ldd, ldn = done.get("label_derange") or {}, int(GT_flag(argv, "--vagt-label-derange"))
+    det["label_derange"] = ldd
+    if ldn > 0 and not (ldd.get("applied") is True and ldd.get("dataset_n", 0) >= 2 and ldd.get("dataset_fixed_points") == 0):
+        reasons.append(f"label derange {ldn}: the DATASET serves {ldd.get('dataset_fixed_points')} of {ldd.get('dataset_n')} items with their own labels (must be 0): the flag does not reach the data")
+    if ldn == 0 and not (ldd.get("applied") is False and ldd.get("dataset_fixed_points") == ldd.get("dataset_n")):
+        reasons.append(f"label derange 0 (off): the dataset's labels are not each token's own ({ldd})")
     b = json.loads((smoke / "built.json").read_text(encoding="utf-8"))
     if done.get("trunk_unchanged") is not True or done.get("trunk_state_sha256_before") != b.get("trunk_state_sha256") or done.get("trunk_state_sha256_after") != b.get("trunk_state_sha256"):
         reasons.append("C1's weights changed during the smoke (trunk state sha256 after != before / != the build's)")

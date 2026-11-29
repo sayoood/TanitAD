@@ -74,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     a("--vagt-fut-source", required=True, choices=("obs", "scorer"), help="future target: GT-observed (fut/fmask) or scorer-aligned (sc_fut/sc_mask)")
     for k, d in (("exist", "existence BCE"), ("cls", "class CE"), ("box", "box L1 (x, y, l, w) metres"), ("yaw", "yaw 1-cos"), ("vel", "velocity L1"), ("fut", "future-offset L1")):
         a(f"--vagt-w-{k}", type=float, required=True, help=f"loss weight: {d}")
+    a("--vagt-label-derange", type=int, required=True, help="0 = off (labels stay with their own token); k >= 1 = the SHUFFLED-LABEL control: every training token gets the labels of a DIFFERENT token through a fixed Sattolo derangement seeded k (no fixed points, same map every epoch)")
     a("--vagt-backbone", default="vitl16")
     a("--vagt-workers", type=int, default=0)
     a("--vagt-smoke-steps", type=int, default=0, help="GATE ONLY: train N updates on the smoke pool, then probe")
@@ -90,7 +91,7 @@ class VagtTrainConfig:
     frames: str; frame_index: str; frame_index_sha256: str; calib: str; out: str
     seed: int; max_updates: int; batch: int; accum: int; epochs: int; lr: float; warmup: int
     ctx_dim: int; width: int; heads: int; depth: int; queries: int; fut_steps: int; fut_source: str
-    w_exist: float; w_cls: float; w_box: float; w_yaw: float; w_vel: float; w_fut: float
+    w_exist: float; w_cls: float; w_box: float; w_yaw: float; w_vel: float; w_fut: float; label_derange: int
     backbone: str; workers: int; smoke_steps: int; smoke_batch: int; smoke_pool: str; smoke_synth_frames: bool; build_only: bool
 
     @property
@@ -131,6 +132,7 @@ def build_config(a) -> VagtTrainConfig:
         queries=a.vagt_queries,
         fut_steps=a.vagt_fut_steps,
         fut_source=a.vagt_fut_source,
+        label_derange=a.vagt_label_derange,
         w_exist=a.vagt_w_exist,
         w_cls=a.vagt_w_cls,
         w_box=a.vagt_w_box,
@@ -167,18 +169,53 @@ class SynthFrames:
         return g.random((self.n, 3, self.h, self.w), dtype=np.float32)
 
 
+def label_derangement(n: int, seed: int) -> np.ndarray:
+    """A fixed, seeded derangement of range(n): Sattolo's algorithm gives ONE n-cycle, so there is no fixed point for n >= 2 and every token's label set is another token's.
+    It is a bijection, so the label distribution is exactly kept; it is a pure function of (n, seed), so every epoch (and every process) sees the same map."""
+    if n < 2:
+        raise ValueError(f"a derangement needs n >= 2 (got {n})")
+    if seed < 1:
+        raise ValueError(f"derangement seed must be >= 1 (0 means off), got {seed}")
+    rng = np.random.default_rng(int(seed))
+    p = np.arange(n, dtype=np.int64)
+    for i in range(n - 1, 0, -1):
+        j = int(rng.integers(0, i))                        # j in [0, i-1]: never i itself, which is what removes the fixed points
+        p[i], p[j] = p[j], p[i]
+    return p
+
+
+def label_map_for(n: int, derange: int, arm=None):
+    """None when off; else the permutation (the regression arm vagt_dvb_derange_identity returns the IDENTITY: flag set, labels not deranged)."""
+    if derange <= 0:
+        return None
+    if arm == "vagt_dvb_derange_identity":
+        return np.arange(n, dtype=np.int64)
+    return label_derangement(n, derange)
+
+
+def derange_facts(perm, n: int, derange: int) -> dict:
+    if perm is None:
+        return {"seed": int(derange), "applied": False, "n": int(n), "fixed_points": None, "perm_sha256": None}
+    return {"seed": int(derange), "applied": True, "n": int(len(perm)), "fixed_points": int((perm == np.arange(len(perm))).sum()), "perm_sha256": hashlib.sha256(perm.astype("<i8").tobytes()).hexdigest()}
+
+
 class VagtData(torch.utils.data.Dataset):
-    def __init__(self, index, frames, calib, fut_steps, fut_source):
+    def __init__(self, index, frames, calib, fut_steps, fut_source, label_map=None):
         self.index, self.frames, self.calib, self.fs, self.fsrc = index, frames, calib, fut_steps, fut_source
+        self.label_map = label_map                         # None, or perm: item i keeps its IMAGE, its labels come from key perm[i]
 
     def __len__(self):
         return len(self.index)
+
+    def label_key_at(self, i):
+        return self.index.key_at(int(i) if self.label_map is None else int(self.label_map[int(i)]))
 
     def __getitem__(self, i):
         log, tok = self.index.key_at(int(i))
         img = torch.from_numpy(self.frames.load(log, tok))
         cal = torch.from_numpy(self.calib.get(log)) if self.calib is not None else torch.zeros(0, dtype=torch.float64)
-        return img, cal, VL.token_targets(log, tok, fut_steps=self.fs, fut_source=self.fsrc)
+        llog, ltok = self.label_key_at(i)
+        return img, cal, VL.token_targets(llog, ltok, fut_steps=self.fs, fut_source=self.fsrc)
 
 
 def make_collate(fut_steps):
@@ -349,6 +386,7 @@ def run(argv: list, _model=None) -> int:
     lr_built = cfg.lr * (2.0 if arm == "vagt_dvb_lr_drift" else 1.0)
     opt = torch.optim.AdamW(list(head.parameters()), lr=lr_built, weight_decay=VT.WEIGHT_DECAY)
     epochs_built = 1 if arm == "vagt_dvb_epochs_drift" else cfg.epochs
+    derange_facts_built = derange_facts(label_map_for(len(index), cfg.label_derange, arm), len(index), cfg.label_derange)
     steps_epoch = len(index) // batch
     total = min(cfg.max_updates, int(math.ceil(len(index) / batch * epochs_built / cfg.accum)))
     if cfg.smoke_steps:
@@ -364,7 +402,7 @@ def run(argv: list, _model=None) -> int:
              "head_params_in_optimiser": sum(p.numel() for g in opt.param_groups for p in g["params"]), "trunk_params_in_optimiser": len(trunk_ids & opt_ids),
              "trunk_params_requiring_grad": sum(1 for p in trunk_params if p.requires_grad), "ckpt_sha256": ckpt_sha, "trunk_state_sha256": trunk_before,
              "exclude_sha256": hashlib.sha256(open(cfg.exclude_logs, "rb").read()).hexdigest(), "include_sha256": hashlib.sha256(open(cfg.include_logs, "rb").read()).hexdigest(),
-             "audit": audit, "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None), "arm": arm, "n_cameras": model.cfg.n_cameras,
+             "label_derange": derange_facts_built, "audit": audit, "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None), "arm": arm, "n_cameras": model.cfg.n_cameras,
              "sampler": {"kind": "DataLoader(shuffle=True, generator=manual_seed(seed), drop_last=True), re-iterated per epoch (vdt_train.EpochStream)", "n_keys": len(index), "steps_per_epoch": steps_epoch,
                          "epochs_declared": epochs_built, "updates_reachable": steps_epoch * epochs_built // cfg.accum >= cfg.max_updates}}
     (out / "built.json").write_text(json.dumps(built, indent=1), encoding="utf-8")
@@ -387,7 +425,9 @@ def run(argv: list, _model=None) -> int:
             keys = VT.KeyList([k for k in keys.keys if _frames_exist(fr, *k)])
     if not len(keys) >= batch:
         raise SystemExit(f"REFUSED: {len(keys)} keys with frames, batch {batch}")
-    ds = VagtData(keys, fr, calib, cfg.fut_steps, cfg.fut_source)
+    lmap = label_map_for(len(keys), cfg.label_derange, arm)
+    ds = VagtData(keys, fr, calib, cfg.fut_steps, cfg.fut_source, lmap)
+    ds_derange = {**derange_facts(lmap, len(keys), cfg.label_derange), "dataset_fixed_points": int(sum(1 for i in range(len(keys)) if ds.label_key_at(i) == keys.key_at(i))), "dataset_n": len(keys)}
     coll = make_collate(cfg.fut_steps)
     g = torch.Generator().manual_seed(cfg.seed)
     dl = torch.utils.data.DataLoader(ds, batch_size=batch, shuffle=True, generator=g, num_workers=cfg.workers, drop_last=True, collate_fn=coll)
@@ -410,7 +450,7 @@ def run(argv: list, _model=None) -> int:
             sd = {k: (v * 0 if i == 0 else v) for i, (k, v) in enumerate(sd.items())}
         VT.ckpt_io.atomic_save({"format": FORMAT, "head": sd, "opt": opt.state_dict(), "update": upd,
                                 "meta": {"head_config": dataclasses.asdict(hcfg), "weights": dataclasses.asdict(weights), "ckpt_sha256": ckpt_sha, "exclude_sha256": built["exclude_sha256"],
-                                         "include_sha256": built["include_sha256"], "tool": TOOL, "seed": cfg.seed, "fut_source": cfg.fut_source}}, str(p))
+                                         "include_sha256": built["include_sha256"], "tool": TOOL, "seed": cfg.seed, "fut_source": cfg.fut_source, "label_derange": cfg.label_derange}}, str(p))
         return p
 
     probe, first = None, None
@@ -474,7 +514,7 @@ def run(argv: list, _model=None) -> int:
     head.train()
     np.savez(out / "probe.npz", ctx_in=pctx.cpu().numpy(), **{k: v.float().cpu().numpy() for k, v in po.items()})
     done = {"updates": upd, "trunk_state_sha256_before": trunk_before, "trunk_state_sha256_after": trunk_after, "trunk_unchanged": trunk_before == trunk_after, "epochs_completed": stream.epoch,
-            "vagt_head_sha256": VT.sha256_file(p), "seconds": time.time() - t0, "token": tok, "probe": probe, "synthetic_frames": bool(cfg.smoke_synth_frames)}
+            "vagt_head_sha256": VT.sha256_file(p), "seconds": time.time() - t0, "token": tok, "probe": probe, "synthetic_frames": bool(cfg.smoke_synth_frames), "label_derange": ds_derange}
     (out / "done.json").write_text(json.dumps(done, indent=1), encoding="utf-8")
     print(f"ZZVAGT_TRAIN_DONE updates {upd} trunk_unchanged {done['trunk_unchanged']}", flush=True)
     return 0 if done["trunk_unchanged"] else 3
