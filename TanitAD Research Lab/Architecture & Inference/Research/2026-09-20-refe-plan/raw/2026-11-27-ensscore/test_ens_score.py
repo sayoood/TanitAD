@@ -305,16 +305,252 @@ def test_ctrl_numpy_recompute_matches_torch():
         assert np.abs(at.astype(np.float64) - an).max() <= 1e-6, np.abs(at - an).max()
 
 
+# ------------------------------------------------------------------ AMENDMENT_1: shards, merge, success by artifact (ens_shard.py; numpy only)
+import json  # noqa: E402
+
+import ens_shard as ES  # noqa: E402
+
+
+def _tok_log(seed=5, n_logs=12):
+    """A synthetic W3 export order: tokens of different logs INTERLEAVED (so the unsharded grouping is not the file order)."""
+    rs = np.random.RandomState(seed)
+    out, k = [], 0
+    for li in range(n_logs):
+        for _ in range(int(rs.randint(1, 6))):
+            out.append((f"{k * 2654435761 % (1 << 62):016x}", f"2021.01.{(li * 7) % n_logs:02d}_log{li:02d}"))
+            k += 1
+    rs.shuffle(out)
+    return out
+
+
+def _arrays(toks, name="REFe_ens_t"):
+    N = len(toks)
+    xs = np.array([int(t, 16) % 1009 + 1 for t in toks], dtype=np.float64)          # a function of the token alone, vectorised (a 12,146-row set stays cheap)
+
+    def st(f, shape, dt=np.float32):
+        size = int(np.prod(shape))
+        return np.sin(np.outer(xs, np.arange(1, size + 1)) * 0.37).reshape((N,) + shape).astype(dt) if N else np.zeros((0,) + shape, dt)
+    tk = np.array(toks) if N else np.array([], dtype="<U16")
+    seam = {"token": tk, "fingerprint": np.array(["fp" + t[-6:] for t in toks]) if N else np.array([], dtype="<U8"),
+            "poses": st(None, (8, 3)), "sampling": np.array([8, 0.5]), "arm": np.array(name)}
+    props = {"token": tk, "fingerprint": seam["fingerprint"], "proposals": st(None, (3, 8, 3)), "logits": st(None, (3, 6)),
+             "pick": np.array([int(t, 16) % 3 for t in toks], dtype=np.int64), "pick20": st(None, (20, 3)), "select": np.array("best"),
+             "rule": np.array("navsim_v1"), "repair_last_heading": np.array(True), "ckpt": np.array("c1.pt"), "sampling": np.array([8, 0.5])}
+    dump = {"token": tk}
+    for k in ES.DUMP_ROWS[1:]:
+        if k.startswith("k_"):
+            dump[k] = np.array([int(t, 16) % 3 for t in toks], dtype=np.int64)
+        elif k in ("id_maxdiff_a", "id_maxdiff_b", "t_ens"):
+            dump[k] = np.array([float(int(t, 16) % 97) / 97.0 for t in toks], dtype=np.float64)
+        else:
+            dump[k] = st(None, (3, 6))
+    return seam, props, dump
+
+
+def _report(toks, fc_max, fc_med, secs, ckpt="c1.pt"):
+    n = len(toks)
+    return {"tokens_asked": n, "rows": n, "misses": 0, "miss_examples": [], "ckpt": ckpt, "select": "best", "rule": "navsim_v1", "repair_last_heading": True,
+            "sanitize_goal": False, "goal_fix": "pdm_route", "nav_mode": "command", "driving_command_set": n,
+            "frame_control": {"n": n, "max_m": fc_max, "median_m": fc_med, "bar_m": 0.001, "what": "w"},
+            "interpolation_residual": {"n": n, "max_m": 0.04 * n, "median_m": 0.01, "what": "w2"}, "seconds": secs,
+            "proposals": {"n": n, "M": 3, "ade_selected_m": 2.0, "ade_random_m": 3.0, "ade_oracle_m": 1.0, "oracle_index_distinct": 2, "oracle_index_top5": [[1, n]],
+                          "selected_index_distinct": 2, "endpoint_spread_m": 4.0, "what": "w3"}}
+
+
+def _write_set(root, toks, seam_name="seam.npz", rep=None, wrapped_rc=1, summ_n=None):
+    """One shard dir (the files ens_run_seam.py leaves) from the synthetic arrays."""
+    os.makedirs(root, exist_ok=True)
+    p = ES.shard_paths(root)
+    seam, props, dump = _arrays(toks)
+    np.savez(p["seam"], **seam)
+    np.savez(p["props"], **props)
+    summ = {"n": len(toks) if summ_n is None else summ_n, "member": {"ckpt": "c1r.pt", "cfg_equal": True, "per_sample_calib": True, "device": "cuda", "yaw": None,
+                                                                    "cuda_mem_after_load_mb": 2459.3 + len(toks)},
+            "code": {"ens_lib.py": "aa"}, "argv": ["x", root], "wrapped_rc": wrapped_rc, "cuda_max_mem_mb": 3000.0 + len(toks), "t_ens_mean_s": 0.03}
+    np.savez(p["dump"], meta=np.array(json.dumps(summ)), **dump)
+    json.dump(summ, open(p["summary"], "w"))
+    json.dump(rep or _report(toks, 0.0005 * (1 + len(toks)), 1e-6, 10.0 + len(toks)), open(p["report"], "w"))
+    open(p["log"], "w").write("planner: device=cuda\n")
+    return p
+
+
+def _unsharded(root, toks):
+    """What the UNSHARDED run writes for toks (already in its order): the reference the merge must equal bit for bit."""
+    os.makedirs(root, exist_ok=True)
+    seam, props, dump = _arrays(toks)
+    out = {"seam": os.path.join(root, "stage2_x.npz"), "props": os.path.join(root, "stage2_x.proposals.npz"), "dump": os.path.join(root, "x.npz")}
+    np.savez(out["seam"], **seam)
+    np.savez(out["props"], **props)
+    np.savez(out["dump"], meta=np.array("{}"), **dump)
+    return out
+
+
+def test_shard_split_deterministic_disjoint_and_covering():
+    tl = _tok_log()
+    wanted = [t for t, _ in tl][::-1]                                  # the token file's own order must not matter
+    order = ES.unsharded_order(tl, wanted)
+    log_of = dict(tl)
+    assert order == [t for lg, lt in sorted({log_of[t]: [x for x, _ in tl if log_of[x] == log_of[t]] for t in wanted}.items()) for t in lt]   # the seam's grouping
+    for kw in (dict(logs_per_shard=3), dict(n_shards=4), dict(logs_per_shard=100)):
+        m1, s1 = ES.split_tokens(tl, wanted, **kw)
+        m2, s2 = ES.split_tokens(tl, list(reversed(wanted)), **kw)
+        assert m1 == m2 and s1 == s2, "split is not deterministic"
+        allt = [t for s in s1 for t in s["tokens"]]
+        assert allt == order and len(set(allt)) == len(wanted), "shards do not cover the unsharded order exactly once"
+        logs = [set(s["logs"]) for s in s1]
+        assert all(not (logs[i] & logs[j]) for i in range(len(logs)) for j in range(i)), "shards share a log"
+        assert all({log_of[t] for t in s["tokens"]} == set(s["logs"]) for s in s1)
+        sizes = [len(s["logs"]) for s in s1]
+        assert max(sizes) - min(sizes) <= 1
+    assert ES.split_tokens(tl, wanted, logs_per_shard=3)[0]["n_shards"] == 4          # 12 logs / 3
+    try:
+        ES.split_tokens(tl, wanted + ["ffffffffffffffff"], n_shards=2)
+        raise AssertionError("a token outside the export was accepted")
+    except ES.ShardError:
+        pass
+    # the 136-log navtest case: 8 shards of exactly 17 logs
+    big = [(f"{i:016x}", f"log{i % 136:03d}") for i in range(12146)]
+    m, _ = ES.split_tokens(big, [t for t, _ in big], logs_per_shard=17)
+    assert m["n_shards"] == 8 and {s["n_logs"] for s in m["shards"]} == {17} and m["n_tokens"] == 12146
+
+
+def test_shard_merge_is_bitwise_the_unsharded_run_and_totals_are_recomputed():
+    import ens_select as SEL
+    assert ES.DUMP_ROWS == ("token",) + SEL.KEYS_I + SEL.KEYS_F + SEL.KEYS_A, "ens_shard.DUMP_ROWS drifted from ens_select's dump keys"
+    tl = _tok_log()
+    wanted = [t for t, _ in tl]
+    order = ES.unsharded_order(tl, wanted)
+    man, shards = ES.split_tokens(tl, wanted, n_shards=3)
+    with tempfile.TemporaryDirectory() as td:
+        roots = []
+        for i, s in enumerate(shards):
+            roots.append(os.path.join(td, "s", str(i)))
+            _write_set(roots[-1], s["tokens"], rep=_report(s["tokens"], [0.001, 6.18, 0.5][i], [1e-6, 2e-6, 3e-6][i], [100.0, 200.0, 300.0][i]), wrapped_rc=[0, 1, 0][i])
+        out = {"seam": os.path.join(td, "m", "stage2_x.npz"), "props": os.path.join(td, "m", "stage2_x.proposals.npz"), "dump": os.path.join(td, "m", "x.npz")}
+        info = ES.merge_shards(roots, out["seam"], out["props"], out["dump"], expected_tokens=order, argv=["t"])
+        ref = _unsharded(os.path.join(td, "u"), order)
+        ok, res = ES.compare_outputs(out["seam"], out["props"], out["dump"], ref["seam"], ref["props"], ref["dump"])
+        assert ok, res
+        assert res["ensemble_dump"]["skipped"] == ["meta", "t_ens"] and res["seam"]["compared"] == 5 and res["proposals"]["compared"] == 11
+        ok_c, pr, _ = ES.check_outputs(out["seam"], out["props"], out["dump"], order)
+        assert ok_c, pr
+        rep = json.load(open(ES.side_paths(out["seam"], out["dump"])["report"]))
+        n = len(order)
+        assert rep["rows"] == rep["tokens_asked"] == rep["driving_command_set"] == n and rep["misses"] == 0
+        assert rep["frame_control"]["max_m"] == 6.18 and rep["frame_control"]["n"] == n and rep["frame_control"]["median_m"] is None     # max over shards, not shard 0's
+        assert rep["frame_control"]["median_m_per_shard"] == [1e-6, 2e-6, 3e-6]
+        assert rep["seconds"] == 600.0 and rep["seconds_per_shard"] == [100.0, 200.0, 300.0]
+        assert rep["proposals"]["n"] == n and rep["proposals"]["oracle_index_distinct"] is None and len(rep["proposals"]["oracle_index_distinct_per_shard"]) == 3
+        sm = json.load(open(ES.side_paths(out["seam"], out["dump"])["summary"]))
+        d = ES.load_npz(out["dump"])
+        assert sm["n"] == n == len(d["token"]) and sm["switch"] == int((d["k_ens"] != d["k_ship"]).sum()) and sm["wrapped_rc"] == 1
+        assert sm["cuda_max_mem_mb"] == max(3000.0 + len(s["tokens"]) for s in shards) and json.loads(str(d["meta"]))["n"] == n
+        assert "device=cuda" in open(info["log"]).read()
+        try:
+            ES.merge_shards(roots, out["seam"], out["props"], out["dump"], expected_tokens=order)
+            raise AssertionError("a merge overwrote an existing output")
+        except ES.ShardError:
+            pass
+
+
+def test_shard_swapped_merge_is_refused_and_a_forced_one_is_detected_bitwise():
+    tl = _tok_log()
+    order = ES.unsharded_order(tl, [t for t, _ in tl])
+    man, shards = ES.split_tokens(tl, [t for t, _ in tl], n_shards=2)
+    with tempfile.TemporaryDirectory() as td:
+        roots = []
+        for i, s in enumerate(shards):
+            roots.append(os.path.join(td, "s", str(i)))
+            _write_set(roots[-1], s["tokens"])
+        ref = _unsharded(os.path.join(td, "u"), order)
+        o = lambda d: [os.path.join(td, d, f) for f in ("stage2_x.npz", "stage2_x.proposals.npz", "x.npz")]   # noqa: E731
+        ES.merge_shards(roots, *o("good"), expected_tokens=order)
+        assert ES.compare_outputs(*o("good"), ref["seam"], ref["props"], ref["dump"])[0]
+        try:                                                                  # (a) the order check refuses the swapped list
+            ES.merge_shards(roots[::-1], *o("sw_strict"), expected_tokens=order)
+            raise AssertionError("swapped shards passed the order check")
+        except ES.ShardError as e:
+            assert "ORDER" in str(e)
+        ES.merge_shards(roots[::-1], *o("sw_free"), expected_tokens=None, check_order=False)      # (b) unchecked: the bit-for-bit comparison must FAIL
+        ok, res = ES.compare_outputs(*o("sw_free"), ref["seam"], ref["props"], ref["dump"])
+        assert not ok and all(not v["pass"] for v in res.values()), res
+        assert "token" in res["seam"]["mismatch"] and "poses" in res["seam"]["mismatch"]
+
+
+def test_shard_row_count_check_rejects_444_of_12146_and_crashes():
+    asked = [f"{i:016x}" for i in range(12146)]
+    with tempfile.TemporaryDirectory() as td:
+        part = _write_set(os.path.join(td, "crash"), asked[:444])               # the ENS1 crash: 444 rows, a dump exists, rc was accepted
+        ok, pr, info = ES.check_outputs(part["seam"], part["props"], part["dump"], asked, expect_n=12146)
+        assert not ok and info["seam_rows"] == 444 and any("rows 444 != tokens asked 12146" in x for x in pr), pr
+        assert any("ensemble dump summary n 444 != tokens asked 12146" in x for x in pr), pr
+        good = _write_set(os.path.join(td, "whole"), asked)
+        ok, pr, info = ES.check_outputs(good["seam"], good["props"], good["dump"], asked, expect_n=12146)
+        assert ok and info["seam_rows"] == info["dump_summary_n"] == info["report_rows"] == 12146, pr
+        os.remove(good["seam"])                                                 # a dump with NO seam (what the chain once accepted) is not a seam
+        ok, pr, _ = ES.check_outputs(good["seam"], good["props"], good["dump"], asked)
+        assert not ok and any("seam missing" in x for x in pr)
+        bad = _write_set(os.path.join(td, "miss"), asked[:50], rep={**_report(asked[:50], 0.0, 0.0, 1.0), "misses": 2})
+        ok, pr, _ = ES.check_outputs(bad["seam"], bad["props"], bad["dump"], asked[:50])
+        assert not ok and any("misses 2" in x for x in pr)
+        dn = _write_set(os.path.join(td, "dumpn"), asked[:50], summ_n=49)
+        ok, pr, _ = ES.check_outputs(dn["seam"], dn["props"], dn["dump"], asked[:50])
+        assert not ok and any("summary n 49" in x for x in pr)
+        ok, pr, _ = ES.check_outputs(good["seam"], good["props"], good["dump"], asked[:50], expect_n=12146)
+        assert not ok
+
+
+def test_shard_merge_refuses_inconsistent_shards():
+    tl = _tok_log()
+    man, shards = ES.split_tokens(tl, [t for t, _ in tl], n_shards=2)
+    with tempfile.TemporaryDirectory() as td:
+        def build(tag, mutate=None):
+            roots = []
+            for i, s in enumerate(shards):
+                roots.append(os.path.join(td, tag, str(i)))
+                p = _write_set(roots[-1], s["tokens"])
+                if mutate and i == 1:
+                    mutate(p)
+            return roots
+
+        def merge(roots, tag):
+            ES.merge_shards(roots, *(os.path.join(td, "m_" + tag, f) for f in ("a.npz", "b.npz", "c.npz")), expected_tokens=None, check_order=False)
+
+        def rule(p):
+            d = ES.load_npz(p["props"]); d["rule"] = np.array("v2_shape"); np.savez(p["props"], **d)
+
+        def nokey(p):
+            d = ES.load_npz(p["dump"]); d.pop("a_ens"); np.savez(p["dump"], **d)
+
+        def dup(p):                                                             # shard 1 repeats shard 0's first token (not log-disjoint)
+            for k, f in (("seam", ES.SEAM_ROWS), ("props", ES.PROPS_ROWS), ("dump", ES.DUMP_ROWS)):
+                d = ES.load_npz(p[k])
+                d["token"][0] = shards[0]["tokens"][0]
+                np.savez(p[k], **d)
+
+        def ckpt(p):
+            r = json.load(open(p["report"])); r["ckpt"] = "other.pt"; json.dump(r, open(p["report"], "w"))
+        merge(build("ok"), "ok")
+        for tag, mut in (("rule", rule), ("nokey", nokey), ("dup", dup), ("ckpt", ckpt)):
+            try:
+                merge(build(tag, mut), tag)
+                raise AssertionError(f"inconsistent shards ({tag}) were merged")
+            except ES.ShardError:
+                pass
+
+
 if __name__ == "__main__":
     fails = 0
+    npass = 0
     for name, fn in sorted((k, v) for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)):
         try:
             fn()
+            npass += 1
             print(f"PASS {name}", flush=True)
         except Exception as e:  # noqa: BLE001
             fails += 1
             import traceback
             traceback.print_exc()
             print(f"FAIL {name}: {type(e).__name__}: {e}", flush=True)
-    print(f"ZZENS_TESTS {'PASS' if fails == 0 else 'FAIL'} failed={fails}", flush=True)
+    print(f"ZZENS_TESTS {'PASS' if fails == 0 else 'FAIL'} failed={fails} passed={npass}", flush=True)
     sys.exit(1 if fails else 0)

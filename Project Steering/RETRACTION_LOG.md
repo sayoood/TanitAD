@@ -19070,3 +19070,20 @@ every head failed S1-Q. The successor card `PK/raw/2026-11-28-vdactrk/PREREG_VDA
 **Class / rule: NOVELTY ASSERTED BEFORE READING THE PREDECESSOR'S AMENDMENTS AND SUBFOLDERS.** Same family as "absence found at ONE
 location is not absence": before calling a mechanism new, list the predecessor card's directory and amendments and grep the register
 for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not only for the hypothesis id.
+
+## 2026-11-29 — R-ENSSCORE-RC1-1: the MM's 11-28 handoff called ENS1's seam "DONE (rc 1, the known OK rc)" when it had crashed at 434 of 12,146 rows (Master Mind)
+
+**What was wrong:** `mm/HANDOFF_VDAC_TRK.md`, `vdactrk/HANDOFF_BUILD.md` and LOOP_STATE recorded ENS1's seam as DONE with "rc 1, the known OK rc".
+- The seam had died of a `MemoryError` after 5 of 136 logs (`ensscore/work/ens_ens1/ens_ens1.seam.log`).
+- `ens_chain.sh` accepted rc 0 or 1 and checked only that the ensemble dump existed. That dump had 444 rows.
+- The scorer `eval/stage2_sft.py` found no seam and silently built a C1-ONLY one under ENS1's name. A finished score would have reported C1's own PDMS as the ensemble's.
+- Found by the MM on 2026-11-29 while answering "do we have positive results?", before any score finished.
+
+**What is true:** no ENS number exists. The re-run is under `PK/raw/2026-11-27-ensscore/AMENDMENT_1.md`.
+
+**Class / rule: AN EXIT CODE READ AS SUCCESS WHERE ONE CODE MEANS TWO THINGS, AND A CONSUMER THAT REBUILDS A MISSING INPUT.**
+- rc 1 was both the seam's ordinary frame-control exit and Python's crash exit, so it carried no information.
+- Success is the artifact: rows == tokens asked, misses 0.
+- A consumer must REFUSE a missing input, never rebuild it under the same name.
+- Same family as "a tool reporting success is not evidence its output is right".
+
