@@ -1,0 +1,5 @@
+# HANDOFF (vdactrk/confirm) - DONE (build + SMOKE tests)
+Files: vdt_confirm.py, tests/{test_vdt_confirm.py (17 pass), make_test_vdt_picks.py}, CONFIRM_REPORT.md, logs/ (pytest, chain smoke logs, cmd output), work/{identity,perm,picks,identity_out,perm_out} (smoke evidence, re-creatable).
+Exact next step (MM): when `F:/vdactrk_run/markers/CHAIN.DONE`, `nt.npz`, `hc40_cal.json` exist, run `python vdt_confirm.py cmd` and execute the printed sequence (tip export, `vdt_read.py read`, seams, SMOKE=50 chain, full chain, selq, confirm, `vdt_read.py confirm`). Only files WITHOUT the `.PARTIAL` suffix may be passed to `vdt_read.py confirm`. `--g0-json` / `--dump2` for `read` are not produced here.
+Memory gate before each harness run: free commit >= 5,500 MB; one harness process.
+Deleted (own temp, literal paths): vdactrk/confirm/tip (1.6 GB, re-creatable git export; the 5 real-data tests skip without it), work/identity/fam_smoke50/plans (4 MB), work/perm/fam_smoke50/plans (4 MB), __pycache__ dirs.
