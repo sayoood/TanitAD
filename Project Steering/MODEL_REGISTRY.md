@@ -6192,3 +6192,26 @@ The candidate spec is the coordinator's (the v8proof fork). This section is the 
 | evidence | MEASURED (ours). The per-seed points were partly seen before the card, which says so |
 
 The second open cost of §20 is restated here: **under readout K, the headway unsafe rate is not separated from B0's at three seeds.** Under C\* the worse-side trend holds at every seed, inside the floor. The T0 shift of §20 is unchanged.
+
+### 20.2 RH stage B rebuilt on the dev box, at 3,000 and 9,000 steps (lever 3, card PREREG_V8F_LEVER3_V2, 707c5225): `LEVER3-NO-GAIN` *(addendum to §20)*
+
+| item | value |
+|---|---|
+| arms | `D3K_s0`, `D3K_s1`: RH's argv on the rebuilt union, 3,000 steps. `D9K_s0`, `D9K_s1`: the same with `--steps 9000`. Each was trained on the dev-box RTX 4060 behind its launch-gate PASS token (`ARMS_TRAINED_20261130.json`) |
+| what differs from RH | a union rebuilt from the HF 10k shards (pod encode 308f36c9) and the dev-box corpus encode (361bc287), a MIXED encode, with the arms' own banks on UE_sK.A. Nothing here is "RH as trained"; RH is printed beside only |
+| checkpoints | private HF `Sayood/tanitad-v8f-rollhist-runs`, `lever3/runs_20261130/<ARM>/ckpt_last.pt`, sha256 equal to the hub LFS: D3K_s0 `61e1dc1e…`, D9K_s0 `f632782a…`, D3K_s1 `59b28bf4…`, D9K_s1 `0156eaf4…` (`BANK_CKPTS_HF_20261130.json`) |
+| wall time (MEASURED) | D3K 1,419 s and 1,747 s; D9K 4,947 s and 5,791 s |
+| estimator | paired episode-cluster bootstrap, two levels (seeds, then episodes, B 2,000), pooled over seeds 0 and 1; floor = the spread of D3K over the seeds. Inference is deterministic |
+
+**Results (MEASURED, ours; T1-kin/hb0.2, readout K).**
+
+| read | value | source |
+|---|---|---|
+| primary: aged D9K − D3K, tactical track error after a 30-step pre-roll, 1,271 windows | **−0.769 m** [−1.707, +0.087], per seed −1.420 / −0.119, F 0.701: **NOT-SEPARATED → `LEVER3-NO-GAIN`** | `read/NAMES.json`, `read/RESULT_AGED.json` |
+| age cost (aged − fresh, same windows), tactical | D3K +13.321 m [+12.058, +14.640]; D9K +12.689 m [+11.551, +13.891]; RH (pod) +13.310 m | `read/RESULT_AGED.json` |
+| four families, aged | LONGITUDINAL NOT-SEPARATED; LATERAL MIXED (heading −1.409° BETTER); TACTICAL NOT-SEPARATED; STRATEGIC NOT-SEPARATED at 30 / 50 / 80 m | as above |
+| four families, fresh (eval-141) | LONGITUDINAL NOT-SEPARATED; LATERAL MIXED (yaw rate −0.714 °/s BETTER); TACTICAL NOT-SEPARATED on ade_tac_m (the decision rates are BETTER, post-hoc); STRATEGIC NOT-SEPARATED (every interval below 0, inside F) | `read/RESULT_FRESH_DECIDE.json`, `read/work/frozen/` |
+| U / C / F | U fresh +0.0018, aged +0.0089 (both NOT-SEPARATED); C fresh +0.0000; F fresh −0.0389, inside the spread | `read/work/frozen/hw_fresh/`, `read/RESULT_AGED.json` |
+| rebuild vs pod, D3K − RH, tactical | +0.004 m at both ages, NOT-SEPARATED | as above |
+
+**Status:** read; `LEVER3-NO-GAIN`. A longer stage B is not a lever on the age cost at p 0.1. The recipe of record is unchanged (RH, 3,000 steps). The next lever is a deeper own-history bank (own states up to 6 s), which needs its own card. Full report: `raw/2026-11-28-lever3/RESULT_LEVER3.md`.
