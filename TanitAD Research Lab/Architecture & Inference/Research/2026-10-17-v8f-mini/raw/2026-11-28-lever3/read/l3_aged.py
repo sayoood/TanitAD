@@ -25,6 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
 sys.path.insert(0, HERE)
 import l3_read_common as C  # noqa: E402
 
+if C.RH_READ not in sys.path:                                                            # rh_read (cell_verdict, family_of) is imported HERE, not only through
+    sys.path.insert(0, C.RH_READ)                                                        # l3_read: plumb_rh.py imports l3_aged alone (STOP_PLUMB 2026-11-30)
 REF = HERE + "/ref"
 V8 = "F:/TanitAD-scratch/v8proof"
 CODE = C.RH_READ + "/code"

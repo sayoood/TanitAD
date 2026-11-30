@@ -415,3 +415,27 @@ def test_names_fresh_strategic_absent_reads_not_computable():
     aged["fresh_strategic_families"] = None                       # MUTATION: the Amendment 5 read missing -> HELPS must not be named
     r = NM.name(aged, fresh)
     assert r["name"] is None and "fresh:STRATEGIC" in r["not_computable"], r
+
+
+ISOLATED_PROBE = r'''
+import sys
+sys.path.insert(0, sys.argv[1])
+import l3_aged as AG
+assert "l3_read" not in sys.modules, "probe must import l3_aged alone"
+pos = [{"mean": -1.0, "lo": -1.5, "hi": -0.5, "per_seed": [-1.0, -1.0], "verdict": "x"}] * 3
+print("FAMILY", AG.strat_decide(pos, [[0.0, 0.1]] * 3)["family"])
+import rh_read
+print("RH_READ_FILE", rh_read.__file__)
+'''
+
+
+def test_l3_aged_imports_rh_read_on_its_own(tmp_path):
+    """STOP_PLUMB 2026-11-30: plumb_rh.py imports l3_aged ALONE, and l3_aged's strat_decide / named_cells import rh_read lazily; the tests passed only
+    because this file imports l3_read first, which puts RH_READ on sys.path.  A fresh -I interpreter, cwd outside the package, imports l3_aged only."""
+    import subprocess
+    p = tmp_path / "probe.py"
+    p.write_text(ISOLATED_PROBE, encoding="utf-8")
+    r = subprocess.run([sys.executable, "-I", str(p), HERE], cwd=str(tmp_path), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "FAMILY BETTER" in r.stdout, r.stdout
+    assert os.path.normcase(os.path.abspath(r.stdout.split("RH_READ_FILE", 1)[1].strip())) == os.path.normcase(os.path.abspath(C.RH_READ + "/rh_read.py")), r.stdout
