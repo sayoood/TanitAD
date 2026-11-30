@@ -36,6 +36,42 @@
   * Same PASS rule as FL1.
 * **Both fail.** The lateral cost is structural to sharing one trunk between the map and the planner. The next lever is ARCHITECTURAL: a map-own encoder fed by a detached trunk, i.e. M3 / R13 territory, closed in E1 on map quality (`H-R9-E1-M3`). ⛔ That is a **PI decision**: either accept the lateral cost again (as at E2, `H-R9-E2-ACCEPT`), or fund the architecture change.
 
+
+## 3a. Amendment: the rig, fixed in the build review (MM 4a3d05, 2026-11-30 ~03:30Z, BEFORE any E3-final number)
+
+**Why the rig in section 3 cannot run as written.**
+* E3 writes a full-state checkpoint only at `--save-at 30000` (`stack/ops/runs.d/r9e3_K2DC02.argv.json`). Its final checkpoint is a decay-phase one (LR near 0).
+* The trainer's `lr_schedule.branch_preflight` REFUSES a warm-up or decay-phase source. So "a decayed branch from E3's final checkpoint" has no admissible source.
+
+**The rig, replacing the "Rig for every step" bullet of section 3.**
+* **Source:** E3's rolling full-state `ckpt.pt` at step **60,500**. That is the last 500-step save before E3's decay starts at 73,280 − 12,458 = **60,822**, so it is a stable-phase checkpoint.
+  * It is captured on Thor by a copy-only script (no python on the training box) into `/home/nvidia/r8ns/r9e3/fl_src/e3_s60500/`, with E3's `config.json` beside it.
+  * Its sha256 is recorded at capture time and bound by the launch gate.
+* **Schedule:** `--wsd-branch-from <that ckpt.pt> --wsd-branch-decay 12780 --steps 73280`.
+  * The branch ends at E3's final step, on E3's data position, with a decay that starts **322 steps earlier** than E3's (disclosed).
+  * ⇒ **E3 final is the matched no-lever control.** "vs the E3 final" then reads the lever, plus that 322-step shift.
+* **FL1's fixed `--w-map-hires`** is the share controller's weight at the branch source (step 60,500). A tool reads it from the source checkpoint or E3's log. ⛔ It is never chosen from any FAM-1 number.
+* **Fallback, only if the capture is MISSED** (the script writes `STATUS` = `MISSED` when step 61,000 is saved first):
+  * The only other stable-phase full-state source is `ckpt_full_30000.pt`, D1's source. The rig is then D1's exactly (30,000 → 36,000), and **D1 is the matched no-lever control**.
+  * The bar is read vs refcv8; the guards are read vs D1.
+  * Disclosed: a 36,000-step model is not a refcv9 deliverable on its own. A PASS there proves the lever and calls for a full-length run, which is a PI decision.
+
+**Reachability, found in the same review.**
+* The launch gate admitted the lever flags as a branch delta (`optional_delta`), but the trainer's `BRANCH_EXEMPT` did not. ⇒ Neither branch could have started: the trainer refuses any argv that differs from the source's.
+* The fix admits **exactly the active lever's flags**, and only when that lever is ON:
+  * FL1: `--r9-map-hires-detach-trunk`, `--w-map-hires`, and the share-controller flags it drops;
+  * FL2: `--w-trunk-l2sp` and `--r9-trunk-l2sp-ref`.
+* Every other key must still equal E3's.
+
+**Cost, superseding section 4's 17 Thor-h.**
+* About **36 Thor-h per branch** (ESTIMATED: 12,780 steps at D1's MEASURED ~10.2 s/step, i.e. ~17 h for ~6,000 steps), plus about 8.6 h for its read (ESTIMATED).
+* **FL1 runs first; FL2 runs only if FL1 fails.**
+* ⛔ Not launched. It triggers on an E3 FAM-1 FAIL and needs a PI go.
+
+**The pinned check.**
+* The split pinned check (Thor + dev box) is admitted for `refcv9-full-d1` only (PI ruling 2026-11-28, `PINNED_SPLIT_PROFILES`).
+* The FL profiles train on the same Thor-only data and need the same split. ⛔ That extension is the PI's; it is asked together with the go and is not built into the gate.
+
 ## 4. Build status and cost
 
 * **Not built:**

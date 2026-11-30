@@ -1963,6 +1963,49 @@ PROFILES["refcv9-full-d1"] = dict(
     lr_schedule_rule={"decay_flag": "--wsd-branch-decay", "probe_literal": _R9F_PROBE_D1},
     wsd_branch_rule=dict(_R9F_BRANCH),
 )
+#: ---- FAM-1 lateral levers (hold_r9_fam1_build; PREREG_FAM1_LATERAL_LEVER_2026-11-30 s3). Two NEW profiles = the D1 branch + ONE lever each. Module constants / new dict entries only: no existing
+#: profile's content, and so no profile fingerprint, moves. FL1: the share controller is replaced by a FIXED map weight and the map->trunk stop-gradient is on; FL2: a trunk L2-SP anchor.
+#: THE RIG (PREREG_FAM1 s3a): the branch source is E3's rolling full-state ckpt.pt at step 60,500 (the last stable-phase save), captured on Thor into fl_src/e3_s60500/ with a `SHA256` file the capture script
+#: writes ONLY on success. The gate binds the source by CONTENT: it REFUSES while that file is absent, and the file's ckpt.pt hash must equal the hash of the bytes this host reads.
+_FAM1_SRC_CKPT = "/home/nvidia/r8ns/r9e3/fl_src/e3_s60500/ckpt.pt"
+_FAM1_BRANCH = dict(_R9F_BRANCH, src_step=60500, decay=12780, steps=73280, src_ckpt="ckpt.pt", src_sha256_file="SHA256", identical_ok=("--steps",))
+_FAM1_PROBE = {0: 0.001, 999: 1.0, 30750: 1.0, 60500: 1.0, 73279: 1.0 / 12780, 73280: 0.0}      # = `_wsd_probe_expected(1000, 73280, 12780)`: the decay starts at 60,500 = 73,280 - 12,780
+_FAM1_REQ = {"required_values": {"--steps": "73280", "--wsd-branch-decay": "12780"},
+             "required_values_why": {"--steps": "FAM-1 s3a: the branch ends at E3's final step 73,280 = source step 60,500 + decay 12,780",
+                                    "--wsd-branch-decay": "FAM-1 s3a: decay the step-60,500 checkpoint over 12,780 (E3's own decay starts 322 steps later)"}}
+#: The extra flags are an ADMITTED part of the branch delta (`optional_delta`: allowed to differ from the source run's argv, never REQUIRED to) -- every other flag still has to equal E3's.
+_FAM1_DETACH_FLAG, _FAM1_L2SP_FLAG, _FAM1_L2SP_REF_FLAG = "--r9-map-hires-detach-trunk", "--w-trunk-l2sp", "--r9-trunk-l2sp-ref"   # pinned equal to tanitad.train.fam1_levers by tests/test_r9_fam1_levers.py
+_FAM1_SHARE_FLAGS = ("--map-hires-share-target", "--map-hires-share-every", "--map-hires-share-group", "--map-hires-w-bounds")
+#: the open-item classification of the two flags (they change no head: the stop-gradient edits the gradient path, the anchor is a loss on the trunk). Added per item as an EXACT name, on the FL profiles ONLY,
+#: so on every other profile the same flags still hit E1-MAP-OWN-RECORD / R9F-UNCLASSIFIED-LEVER (fail closed).
+_FAM1_OPEN_EXACT = {"E1-MAP-OWN-RECORD": (_FAM1_DETACH_FLAG,), "R9F-UNCLASSIFIED-LEVER": (_FAM1_L2SP_REF_FLAG,)}
+
+
+def _fam1_open_items() -> tuple:
+    return tuple(dict(it, when_except_exact=tuple(it.get("when_except_exact") or ()) + _FAM1_OPEN_EXACT[it["id"]]) if it.get("id") in _FAM1_OPEN_EXACT else it
+                 for it in _R9F_OPEN_ITEMS)
+
+
+PROFILES["refcv9-full-fl1"] = dict(
+    PROFILES["refcv9-full-d1"], name="refcv9-full-fl1", open_items=_fam1_open_items(), refuse_fill_placeholders=True,
+    required_values=dict(PROFILES["refcv9-full-d1"]["required_values"], **_FAM1_REQ["required_values"]),
+    required_values_why=dict(PROFILES["refcv9-full-d1"]["required_values_why"], **_FAM1_REQ["required_values_why"]),
+    lr_schedule_rule={"decay_flag": "--wsd-branch-decay", "probe_literal": _FAM1_PROBE},
+    wsd_branch_rule=dict(_FAM1_BRANCH, optional_delta=_FAM1_SHARE_FLAGS + ("--w-map-hires", _FAM1_DETACH_FLAG)),
+    #: FL1 carries a FIXED --w-map-hires = E3's final controller weight (any finite > 0: `map_weight_reasons`), not one of the pre-registered E1 / E2 values
+    admitted_values_when={},
+    lever_attach_needles=dict(PROFILES["refcv9-full-d1"]["lever_attach_needles"], **{_FAM1_DETACH_FLAG: "_mgs.attach(model, args)"}),
+)
+PROFILES["refcv9-full-fl2"] = dict(
+    PROFILES["refcv9-full-d1"], name="refcv9-full-fl2", open_items=_fam1_open_items(), refuse_fill_placeholders=True,
+    required_values=dict(PROFILES["refcv9-full-d1"]["required_values"], **_FAM1_REQ["required_values"]),
+    required_values_why=dict(PROFILES["refcv9-full-d1"]["required_values_why"], **_FAM1_REQ["required_values_why"]),
+    lr_schedule_rule={"decay_flag": "--wsd-branch-decay", "probe_literal": _FAM1_PROBE},
+    wsd_branch_rule=dict(_FAM1_BRANCH, optional_delta=(_FAM1_L2SP_FLAG, _FAM1_L2SP_REF_FLAG)),
+    lever_attach_needles=dict(PROFILES["refcv9-full-d1"]["lever_attach_needles"],
+                              **{_FAM1_L2SP_FLAG: ("_fam1.attach_weight(model, args)", "_fam1.attach_anchor(model, args)", "_fam1.loss_term(model, extra)"),
+                                 _FAM1_L2SP_REF_FLAG: ("_fam1.attach_weight(model, args)", "_fam1.attach_anchor(model, args)")}),
+)
 
 
 class GateError(RuntimeError):
@@ -3385,6 +3428,15 @@ def _refcv9_inject(ctx: Any, model, opt, mods) -> str | None:
     return None
 
 
+def fill_placeholder_reasons(prof: dict, argv: list[str]) -> list[str]:
+    """`refuse_fill_placeholders` (the FAM-1 FL profiles): a generated argv carries `@@FILL:<name>@@` for each value the MM must read from a measurement (FL1's `--w-map-hires`, FL2's lambda).
+    The static number checks catch SOME of them; this refuses ALL of them by name, whatever flag holds them, so no token can be minted on an unfilled argv. Inert without the key."""
+    if not prof.get("refuse_fill_placeholders"):
+        return []
+    holes = sorted({t for t in argv if isinstance(t, str) and "@@FILL" in t})
+    return [f"FILL-PLACEHOLDER: the argv still carries the unfilled placeholder(s) {holes}: the MM fills each from its named measurement before any launch"] if holes else []
+
+
 def profile_argv_rules(prof: dict, argv: list[str], options: dict | None = None,
                        pmap: list[tuple[str, str]] | None = None) -> tuple[list[str], list[str]]:
     """The profile's rules that read the ARGV alone -> (refusals, pi_pending). ONE definition,
@@ -3401,6 +3453,7 @@ def profile_argv_rules(prof: dict, argv: list[str], options: dict | None = None,
     refusals += r9_schedule_reasons(prof, argv)[0]
     refusals += lr_schedule_reasons(prof, argv)[0]                 # refcv9-full family (inert otherwise)
     refusals += wsd_branch_reasons(prof, argv, pmap)[0]            # refcv9-full-d1 only (inert otherwise)
+    refusals += fill_placeholder_reasons(prof, argv)               # the FAM-1 FL profiles: an unfilled `@@FILL:<name>@@` token anywhere in the argv (inert otherwise)
     refusals += map_weight_reasons(prof, argv)[0]                  # refcv9-full family (inert otherwise)
     refusals += dose_controller_static_reasons(argv)[0]            # K2DC: --map-hires-share-* declared without a target / incoherent (inert without any of the four flags)
     return refusals, pi_pending_reasons(prof, argv)
@@ -3528,6 +3581,37 @@ def map_weight_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
     return [], {"on": True, "banded": banded, "w": w}
 
 
+_SHA_CACHE: dict[tuple, str] = {}
+
+
+def _branch_source_sha_reasons(ru: dict, local: Path, det: dict) -> list[str]:
+    """The branch source's content binding (`wsd_branch_rule["src_sha256_file"]`): the file the capture script writes beside the checkpoint ONLY on success (`<sha256>  <name>` lines).
+    Absent file = the capture is not CAPTURED = REFUSED. The recorded hash of the checkpoint must equal the sha256 of the bytes THIS host reads (cached per path/size/mtime)."""
+    shaf = local.parent / ru["src_sha256_file"]
+    if not shaf.is_file():
+        return [f"D1-BRANCH: no {ru['src_sha256_file']} file beside the source checkpoint ({shaf}): the capture has not completed (it writes that file only on success), so the source cannot be bound by content"]
+    rec: dict[str, str] = {}
+    try:
+        for ln in shaf.read_text(encoding="utf-8").splitlines():
+            parts = ln.split()
+            if len(parts) == 2 and len(parts[0]) == 64:
+                rec[parts[1].lstrip("*")] = parts[0].lower()
+    except (OSError, ValueError) as e:
+        return [f"D1-BRANCH: {shaf} unreadable ({type(e).__name__}: {e})"]
+    want = rec.get(ru["src_ckpt"])
+    if want is None:
+        return [f"D1-BRANCH: {shaf} carries no sha256 line for {ru['src_ckpt']}"]
+    if not local.is_file():
+        return [f"D1-BRANCH: the source checkpoint {local} is not readable on this host: its content cannot be bound to {shaf}"]
+    st = local.stat()
+    key = (str(local), st.st_size, st.st_mtime_ns)
+    if key not in _SHA_CACHE:
+        _SHA_CACHE[key] = sha256_file(local)
+    got = _SHA_CACHE[key]
+    det["src_sha256"], det["src_sha256_recorded"] = got, want
+    return [] if got == want else [f"D1-BRANCH: the source checkpoint {local} has sha256 {got}, the capture recorded {want} ({shaf}) -- not the captured step-{ru['src_step']} source"]
+
+
 def wsd_branch_reasons(prof: dict, argv: list[str], pmap: list[tuple[str, str]] | None = None) -> tuple[list[str], dict]:
     """The D1 branch row (`wsd_branch_rule`, profile refcv9-full-d1): the source checkpoint is `ckpt_full_<src_step>.pt`, `config.json` sits
     beside it, and THIS argv equals the source's `argv_effective` except for the 4-flag delta (--out, --steps, --wsd-branch-from,
@@ -3544,6 +3628,8 @@ def wsd_branch_reasons(prof: dict, argv: list[str], pmap: list[tuple[str, str]] 
     out: list[str] = []
     if local.name != ru["src_ckpt"]:
         out.append(f"D1-BRANCH: --wsd-branch-from {bf[0]} is not the stable-phase checkpoint {ru['src_ckpt']}")
+    if ru.get("src_sha256_file"):
+        out += _branch_source_sha_reasons(ru, local, det)      # FAM-1 s3a: the source bound by CONTENT (refuses while the capture's SHA256 file is absent)
     S, M = _int_flag(argv, "--steps"), _int_flag(argv, "--wsd-branch-decay")
     if S != ru["steps"] or M != ru["decay"] or ru["src_step"] + ru["decay"] != ru["steps"]:
         out.append(f"D1-BRANCH: --steps {S} / --wsd-branch-decay {M} are not the branch's {ru['steps']} = {ru['src_step']} + {ru['decay']}")
@@ -3560,8 +3646,8 @@ def wsd_branch_reasons(prof: dict, argv: list[str], pmap: list[tuple[str, str]] 
     a, b = dict(flag_pairs(argv)), dict(flag_pairs(src))
     diff = sorted(f for f in set(a) | set(b) if a.get(f) != b.get(f))
     det["delta"] = diff
-    bad = [f for f in diff if f not in ru["delta"] and f not in ru["exempt"]]
-    miss = [f for f in ru["delta"] if f not in diff]
+    bad = [f for f in diff if f not in ru["delta"] and f not in ru["exempt"] and f not in ru.get("optional_delta", ())]      # FAM-1 FL1 / FL2: their lever flags are admitted, never required
+    miss = [f for f in ru["delta"] if f not in diff and f not in ru.get("identical_ok", ())]      # FAM-1 s3a: the branch ends at E3's own --steps 73280, so --steps is legitimately IDENTICAL to the source's
     if bad:
         out.append(f"D1-BRANCH: the branch argv differs from its source's in {bad} -- the 4-flag delta {list(ru['delta'])} is the ONLY "
                    f"admitted difference (a branch that changes the recipe is not a decay of that run)")
@@ -3641,7 +3727,7 @@ def wsd_smoke_rewrite(base: list[str], steps: int, log_every: int) -> tuple[list
 #: 0.05 covers the 4-significant-digit rounding of w (<= 5e-4), the printed R's 4 decimals, and that numeric spread, with margin; it cannot admit the
 #: placeholder when R is far from 1 (the placeholder 0.1 has w * R / 0.1 = R, so it passes only for R in [0.95, 1.05], where 0.1 IS the rule's value to
 #: within 5 %). The edge is INCLUSIVE (|w * R / 0.1 - 1| == TOL passes; 1e-12 float slack).
-_R9F_WCOST_PROFILES = ("refcv9-e2", "refcv9-full", "refcv9-full-d1")
+_R9F_WCOST_PROFILES = ("refcv9-e2", "refcv9-full", "refcv9-full-d1", "refcv9-full-fl1", "refcv9-full-fl2")      # FAM-1: the two lever branches carry the drivable critic too
 WCOST_TARGET, WCOST_TOL, WCOST_EDGE_SLACK = 0.1, 0.05, 1e-12
 WCOST_CRITIC_FLAG, WCOST_W_FLAG = "--r8-critic-drivable", "--w-r8-drivable"
 WCOST_LINE_KEY = "refcv9 W-COST at step"
@@ -3832,6 +3918,10 @@ _MAP_TRUNK_GS_FLAG = "--map-hires-trunk-grad-scale"
 def _map_trunk_gs_scale(launch_argv: list[str]) -> tuple[float, str | None]:
     """The map->trunk stop-gradient scale S of the launch argv (absent = 1.0). Returns (S, None), or (nan, reason) when it is out of [0, 1] or unparsable."""
     v = flag_values(launch_argv, _MAP_TRUNK_GS_FLAG)
+    if has_flag(launch_argv, _FAM1_DETACH_FLAG):                   # FAM-1 FL1: --r9-map-hires-detach-trunk IS the stop-gradient (scale 0.0, `map_trunk_gs.scale_for`)
+        if v is not None and v[0] not in ("0", "0.0", "1", "1.0"):
+            return float("nan"), f"{_FAM1_DETACH_FLAG} together with {_MAP_TRUNK_GS_FLAG} {v[0]}: one stop-gradient, two values (the trainer refuses it too)"
+        return 0.0, None
     if v is None:
         return 1.0, None
     try:
@@ -5329,6 +5419,10 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
     # `add_pv_aux` writes `extra["map_pv_aux"]` on EVERY step once live (an all-unlabelled batch writes the attached zero), so its new parameters need a gradient in the smoke.
     "w_map_pv_aux": (lambda a: _w(a, "w_map_pv_aux") > 0 and bool(getattr(a, "r9_map_pv_aux", False)) and str(getattr(a, "map_hires", "off")) == "on",
                      ("map_pv_aux",), 1.0, "refcv9 F1: the image-plane class CE on the FPN-fused map (emitted on EVERY step once live: an all-unlabelled batch writes the attached zero)"),
+    # FAM-1 FL2 (PREREG_FAM1_LATERAL_LEVER s3): the trunk L2-SP anchor. COUPLED to the trainer's `w_trunk_l2sp` (G-LIVE is exhaustive over REFC_WEIGHT_GATES). `fam1_levers.loss_term` writes `trunk_l2sp`
+    # (the unweighted squared distance) on EVERY training step once live, so the key must be present and finite on every smoke step. The term adds no parameter (theta_0 is a frozen plain object).
+    "w_trunk_l2sp": (lambda a: _w(a, "w_trunk_l2sp") > 0 and bool(getattr(a, "r9_trunk_l2sp_ref", None)) and not bool(getattr(a, "r9_perc_rig", False)),
+                     ("trunk_l2sp",), 1.0, "FAM-1 FL2: the trunk L2-SP anchor lambda * sum ||theta - theta_0||^2 over the trainable core.encoder parameters (emitted on EVERY training step once live)"),
     # refcv9 E1-REC3 (arms B1 / B2 / B2c): the TRAINING-ONLY box aux heads. The box overfit record does NOT certify them (E1_BOX_AUX_FLAGS); THIS is
     # their liveness gate: the loss key present on EVERY training step and finite whenever the weight is positive (INERT at 0), and -- through
     # the leaf check of `judge_live` -- every new parameter receiving a gradient. The keys are the ones the heads' `loss_term` writes into the
@@ -8961,7 +9055,9 @@ def rig_clock_check(ctx: Ctx, T: Any, args: Any, tol: float, cap: float) -> tupl
 #: MEASURED 2026-11-28 03:07Z: the first D1 explore gate (c0957d36) FAILED G-HYG / G-DVB / G-EVAL in 2 s each on
 #: "[v3] --wsd-branch-from .../scratch/__gate_unread__/wsd-branch-from: no such file" (G-LIVE / G-CKPT / G-CLOCK PASSED).
 #: Module-level, outside every PROFILES dict: no profile fingerprint moves. Every other unkept path stays a sentinel.
-BUILD_INPUT_EXTRA: dict[str, tuple[str, ...]] = {"refcv9-full-d1": ("--wsd-branch-from",)}
+BUILD_INPUT_EXTRA: dict[str, tuple[str, ...]] = {"refcv9-full-d1": ("--wsd-branch-from",),
+                                                 "refcv9-full-fl1": ("--wsd-branch-from",),
+                                                 "refcv9-full-fl2": ("--wsd-branch-from", "--r9-trunk-l2sp-ref")}      # FAM-1: FL2's model build READS theta_0 (fam1_levers.attach_anchor), so the ref stays real
 
 
 def model_build_input_flags(prof: dict) -> tuple[str, ...]:

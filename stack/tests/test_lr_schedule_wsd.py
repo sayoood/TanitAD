@@ -473,7 +473,7 @@ def pins(text: str) -> dict:
         "import": text.count("from tanitad.train import lr_schedule as _lrs"),
         "G-DVB register": text.count("_lrs.register_dvb_levers(_dvb.register)"),
         "check_args": text.count("    _lrs.check_args(args)"),
-        "preflight": text.count("_wsd_src = _lrs.branch_preflight(args, build_parser())"),
+        "preflight": text.count("_wsd_src = _lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args))"),      # FAM-1: the call carries the active lever's exemption
         "make_sched": text.count("    sched = _lrs.make_sched(args)"),
         "sched guard": text.count("_lrs.assert_sched_matches_args(sched, args)"),
         "stage before resume": int(0 < i_stage < i_resume),

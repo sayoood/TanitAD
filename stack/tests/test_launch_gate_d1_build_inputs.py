@@ -35,7 +35,8 @@ def test_the_d1_profile_declares_the_branch_source_as_a_build_input_and_only_it(
     assert d1[: len(LG.PROFILES["refcv9-full-d1"]["model_input_flags"])] == tuple(LG.PROFILES["refcv9-full-d1"]["model_input_flags"])
     for name in ("refcv9-full", "refcv9-e2", "refcv9-e1rig"):
         assert LG.model_build_input_flags(LG.PROFILES[name]) == tuple(LG.PROFILES[name]["model_input_flags"]), name
-    assert LG.BUILD_INPUT_EXTRA == {"refcv9-full-d1": ("--wsd-branch-from",)}
+    assert LG.BUILD_INPUT_EXTRA == {"refcv9-full-d1": ("--wsd-branch-from",), "refcv9-full-fl1": ("--wsd-branch-from",),
+                                    "refcv9-full-fl2": ("--wsd-branch-from", "--r9-trunk-l2sp-ref")}      # FAM-1: the two lever branches (FL2 builds theta_0 from its ref)
 
 
 def test_the_fix_is_module_level_no_profile_dict_carries_the_branch_flag():

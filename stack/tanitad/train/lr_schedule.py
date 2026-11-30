@@ -237,20 +237,23 @@ def read_source_namespace(config_path, parser):
                          "parser.") from None
 
 
-def argv_differences(args, src_ns) -> list:
-    """``[(flag, branch value, source value), ...]`` for every key the branch differs on, OUTSIDE ``BRANCH_EXEMPT`` (and
-    private ``_*`` attributes). ``args`` must be the namespace as PARSED (before the trainer pins anything into it)."""
+def argv_differences(args, src_ns, extra_exempt=()) -> list:
+    """``[(flag, branch value, source value), ...]`` for every key the branch differs on, OUTSIDE ``BRANCH_EXEMPT`` plus ``extra_exempt``
+    (and private ``_*`` attributes). ``args`` must be the namespace as PARSED (before the trainer pins anything into it).
+    ``extra_exempt`` (argparse dests; default empty = today's behaviour, bit for bit) is the per-launch exemption a LEVER computes from the parsed args
+    (FAM-1: ``fam1_levers.branch_exempt``) -- never a standing widening of ``BRANCH_EXEMPT``."""
+    extra = frozenset(extra_exempt or ())
     a, b = vars(args), vars(src_ns)
     out = []
     for k in sorted(set(a) | set(b)):
-        if k.startswith("_") or k in BRANCH_EXEMPT:
+        if k.startswith("_") or k in BRANCH_EXEMPT or k in extra:
             continue
         if a.get(k) != b.get(k):
             out.append(("--" + k.replace("_", "-"), a.get(k), b.get(k)))
     return out
 
 
-def branch_preflight(args, parser):
+def branch_preflight(args, parser, extra_exempt=()):
     """Cheap, before anything is built: ``None`` without ``--wsd-branch-from``; else the source paths + namespace after
     the argv check. REFUSES a missing checkpoint / ``config.json`` and any differing key (all named)."""
     bfrom = getattr(args, "wsd_branch_from", None)
@@ -261,7 +264,7 @@ def branch_preflight(args, parser):
         raise SystemExit(f"[v3] ⛔ --wsd-branch-from {bfrom}: no such file.")
     cfg_path = ckpt.parent / "config.json"
     src_ns, _ = read_source_namespace(cfg_path, parser)
-    diffs = argv_differences(args, src_ns)
+    diffs = argv_differences(args, src_ns, extra_exempt)
     if diffs:
         raise SystemExit("[v3] ⛔ --wsd-branch-from: the branch's argv differs from the source run's (read from "
                          f"{cfg_path}) in keys other than --out / --steps / the branch flags / --save-at:\n  - "

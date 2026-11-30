@@ -101,6 +101,7 @@ from tanitad.train import refcv8_train as r8train  # noqa: E402  refcv8 WP-B (tr
 from tanitad.train import grad_share as _gshare  # noqa: E402  refcv8 X4: the in-run P-GRAD statistic
 from tanitad.train import map_dose_ctl as _mdc  # noqa: E402  K2DC: the map-dose share controller (--map-hires-share-*; OFF = target None: nothing built)
 from tanitad.train import map_trunk_gs as _mgs  # noqa: E402  K2DC next lever: --map-hires-trunk-grad-scale (1.0 = OFF: no op inserted)
+from tanitad.train import fam1_levers as _fam1  # noqa: E402  FAM-1 FL1 --r9-map-hires-detach-trunk / FL2 --w-trunk-l2sp + --r9-trunk-l2sp-ref (OFF: nothing)
 from tanitad.train import weight_ema as _wema  # noqa: E402  refcv8 R8-WARMUP: weight EMA + the B1 guard
 from tanitad.train import map_only_ft as _mof  # noqa: E402  PI D-R9-MAPHEAD-PRECISION: --r8-train-only-map
 from tanitad.refs import refcv9_progress as _r9p  # noqa: E402  refcv9 R9-PF: --r9-progress-head (OFF: nothing)
@@ -216,6 +217,8 @@ _r9af.register_dvb_levers(_dvb.register)
 _mdc.register_dvb_levers(_dvb.register)
 # --map-hires-trunk-grad-scale is a `built` lever (the scale the banded head's forward reads: model._map_hires.trunk_grad_scale)
 _mgs.register_dvb_levers(_dvb.register)
+# FAM-1: --r9-map-hires-detach-trunk (`built`: the stop-gradient the banded head reads), --w-trunk-l2sp (`loss`: model._w_trunk_l2sp), --r9-trunk-l2sp-ref (`built`: model._trunk_l2sp_ref_path)
+_fam1.register_dvb_levers(_dvb.register)
 import numpy as _np  # noqa: E402
 
 # --- v3-only loss weights (everything shared is imported above) --------------
@@ -945,6 +948,7 @@ def _pin_refcv8(cfg, args) -> None:
         raise SystemExit(f"[refcv8] --grad-share-at: {e}")
     _mdc.pin_args(args)          # K2DC: --map-hires-share-*'s refusals (a no-op while --map-hires-share-target is unset)
     _mgs.pin_args(args)          # --map-hires-trunk-grad-scale's refusals (outside [0, 1]; < 1 needs the banded head; a no-op at 1.0)
+    _fam1.pin_args(args)         # FAM-1: FL1's detach (refused with --map-hires-share-target) and FL2's weight / ref pair; an unfilled @@FILL placeholder in a path flag (a no-op when all are off)
     if bool(getattr(args, "smoke_seed_ego_frames", False)) and int(getattr(args, "steps", 0) or 0) > 100:
         raise SystemExit("[v3] --smoke-seed-ego-frames is a SMOKE flag (it adds an extra, hand-picked batch): "
                          "refused above --steps 100")
@@ -3163,6 +3167,16 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
             "labelled windows)"),
         "mask": None,
         "already": "map_f1_flag.pin_args (flag without weight / weight without flag / no FPN refused) + G-DVB `w_map_pv_aux` (model._w_map_pv_aux is the declared weight)",
+    },
+    "w_trunk_l2sp": {
+        "flag": "--w-trunk-l2sp",
+        "term": "FAM-1 FL2: the trunk L2-SP anchor, lambda * sum ||theta - theta_0||^2 over the trainable core.encoder parameters",
+        # the term exists iff the weight is > 0 AND the ref is named (attach_anchor reads it); it is computed by compute_losses_v3 (the FULL model, not the perception rig)
+        "gate": lambda a: (float(getattr(a, "w_trunk_l2sp", 0.0) or 0.0) > 0.0 and bool(getattr(a, "r9_trunk_l2sp_ref", None))
+                           and not bool(getattr(a, "r9_perc_rig", False)),
+                           "--w-trunk-l2sp needs --r9-trunk-l2sp-ref (theta_0) and the full model (the perception rig has no L2-SP term)"),
+        "mask": None,
+        "already": "fam1_levers.pin_args (weight without ref / ref without weight / the rig refused) + G-DVB `w_trunk_l2sp`, `r9_trunk_l2sp_ref` + fam1_levers.anchor_check in train()",
     },
 }
 
@@ -7148,6 +7162,10 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
         extra["r9_total"] = _l9.detach()
         if _r9p.calib_stage_active(model):
             loss = _l9
+    # ---- FAM-1 FL2: the trunk L2-SP anchor (`--w-trunk-l2sp`; absent attribute / weight 0 / an eval forward: returns None, nothing is added) ---- #
+    _l2sp_term = _fam1.loss_term(model, extra)
+    if _l2sp_term is not None:
+        loss = loss + _l2sp_term
     return {"loss": loss, "traj": loss_traj, "cls": loss_cls, "law": loss_law,
             "route": loss_route, "lat": loss_lat, "lon": loss_lon,
             "lat_tac": loss_lat_tac, "lon_tac": loss_lon_tac,
@@ -9934,7 +9952,7 @@ def train(args) -> dict:
     _check_max_speed_args(args)            # E16; no-op with the flag off
     _check_goal_point_args(args)           # E15 (GP-2); no-op with the flags off
     _lrs.check_args(args)                  # refcv9 C6: the schedule / branch / save-at refusals (defaults: nothing)
-    _wsd_src = _lrs.branch_preflight(args, build_parser())   # refcv9 C6: the branch's argv against its source run's (no flag: None)
+    _wsd_src = _lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args))   # refcv9 C6: the branch's argv against its source run's (no flag: None); FAM-1: + the ACTIVE lever's own keys
     # ⛔ NOT REDUNDANT WITH THE `preflight` CALL. `main` runs `preflight`
     # ONLY under `--preflight` and otherwise calls `train` directly, so a
     # guard wired into `preflight` alone covers one launch path of two.
@@ -11231,12 +11249,16 @@ def train(args) -> dict:
     if _dose is not None:
         model._map_dose_ctl = _dose
         _dose_groups = _mdc.groups_for(model, _dose)
+    _fam1.attach_weight(model, args)      # FAM-1 FL2: the weight / ref path the loss and G-DVB read (OFF: no attribute); the replays call the same hop
+    _fam1.attach_anchor(model, args)      # FAM-1 FL2: theta_0 from --r9-trunk-l2sp-ref, frozen (train() only; OFF: nothing)
+    _fam1.anchor_check(model, args)       # FAM-1 FL2: the anchor covers exactly the trainable core.encoder tensors, is frozen and is not in the state_dict
     _ema_resume = _b1_resume = None       # refcv8 R8-WARMUP: what the resumed checkpoint carries
     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
     if ck.exists():
         state = torch.load(ck, map_location=device, weights_only=False)
         _ema_resume, _b1_resume = _resume_ema_guard(state, args)     # refuses a mismatch BEFORE any state is loaded
         _resume_p10_guard(state, model)                              # v8F alpha-1: the same P10, or REFUSE
+        _fam1.drop_dose_state(state, args)                           # FAM-1 FL1: its controller-ON source ckpt carries a controller state this launch deliberately drops (detach + no controller only; else nothing)
         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
         model.load_state_dict(state["model"])          # strict — resume exact
         opt.load_state_dict(state["opt"])
@@ -13909,6 +13931,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "replay on Thor (MEASURED 2026-10-11), so a ladder arm reads only where its consumer looks.")
     _mdc.add_arguments(g8)       # K2DC: --map-hires-share-target / -every / -group / --map-hires-w-bounds (target unset = OFF)
     _mgs.add_arguments(g8)       # --map-hires-trunk-grad-scale (default 1.0 = OFF: no op, the tip's graph)
+    _fam1.add_arguments(g8)      # FAM-1: --r9-map-hires-detach-trunk (FL1), --w-trunk-l2sp / --r9-trunk-l2sp-ref (FL2); every default OFF
     g8.add_argument("--ema-decay", type=float, default=0.0,
                     help="refcv8 R8-WARMUP: weight EMA (tanitad/train/weight_ema.py). 0 = off (the tip's loop, "
                          "checkpoint and rows, bit for bit). >0: an fp32 shadow of every trainable parameter and float "

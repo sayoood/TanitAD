@@ -217,11 +217,12 @@ def test_the_attach_needles_hold_for_the_bundle_and_each_hop_deleted_in_a_COPY_o
 
 # ====================================================================== 6. no other profile moved ==
 def test_every_non_family_profile_has_no_required_values_when_for_the_warp_and_the_reason_text_is_true():
+    fam1 = ("refcv9-full-fl1", "refcv9-full-fl2")                                                              # FAM-1: D1 + one lever each, inheriting D1's rows
     for name, p in LG.PROFILES.items():
-        if name in FAMILY:
+        if name in FAMILY or name in fam1:
             continue
         assert WARP not in (p.get("required_values_when") or {}), name
-    for name in FAMILY:
+    for name in FAMILY + fam1:
         forb = [e for e in LG.PROFILES[name]["forbidden_levers"] if any(f.startswith("--r9-bev-warp") for f in e[0])]
         assert [e[0] for e in forb] == [(SHUF,), (LAGS,)], name
         assert all("not crowned" not in e[1] and "until E1 has crowned" not in e[1] for e in forb)

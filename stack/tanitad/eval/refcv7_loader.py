@@ -431,6 +431,7 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     # 0.25 m encoder (its width and grid are read off the BUILT branch). Off => nothing. ----- #
     rec["map_hires"] = build_map_hires_block(tr, model, args, device)
     tr._mgs.attach(model, args)                                         # train(): --map-hires-trunk-grad-scale (1.0: nothing set); parameter-free, so it sits here and not in build_map_hires_block, which holds no attach (test_refcv7_loader_aux_stamp)
+    tr._fam1.attach_weight(model, args)                                 # train(): FAM-1 FL2's weight / ref path (parameter-free, reads no file; OFF: no attribute) so G-DVB at the loader sees what train() set; the anchor itself is train()-only
     # ---- train():8070-8130 -- the perception branch AS refcv7 BUILDS IT (refcv6 loader: built
     # only behind w_map/w_box3d, with neither bev_source, planner_crop_m, the A9 fields nor
     # query_select) ------------------------------------------------------------------------- #

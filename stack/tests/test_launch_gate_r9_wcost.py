@@ -141,7 +141,7 @@ def test_every_other_profile_is_not_entered_even_with_the_critic_in_the_argv(pro
 
 
 def test_the_family_list_is_exactly_the_profiles_built_by_the_full_family_builder():
-    assert set(LG._R9F_WCOST_PROFILES) == set(FAMILY)
+    assert set(LG._R9F_WCOST_PROFILES) == set(FAMILY) | {"refcv9-full-fl1", "refcv9-full-fl2"}                  # FAM-1: the two lever branches are D1 + one lever and carry the same critic
     assert {n for n, p in LG.PROFILES.items() if p.get("lr_schedule_rule")} == set(LG._R9F_WCOST_PROFILES)     # the builder's marker: a 4th member must join the list
 
 

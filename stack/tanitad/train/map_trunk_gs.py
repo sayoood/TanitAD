@@ -39,7 +39,13 @@ def add_arguments(g) -> None:
                         "--r9-map-banded, --map-hires on and --w-map-hires > 0 when S < 1. Refused outside [0, 1].")
 
 
+#: FAM-1 FL1 (``--r9-map-hires-detach-trunk``, ``fam1_levers.py``): the SAME stop-gradient reached through its own flag. A MODULE constant (a dest name, no import: fam1_levers imports this file).
+DETACH_DEST = "r9_map_hires_detach_trunk"
+
+
 def scale_for(args) -> float:
+    if bool(getattr(args, DETACH_DEST, False)):          # FL1: the stop-gradient (scale 0.0); fam1_levers.pin_args refuses a conflicting --map-hires-trunk-grad-scale
+        return 0.0
     v = getattr(args, DEST, OFF)
     return OFF if v is None else float(v)
 

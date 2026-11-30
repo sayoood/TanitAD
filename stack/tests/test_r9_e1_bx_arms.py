@@ -147,7 +147,7 @@ def test_every_bx_flag_is_classified_in_the_three_gate_tables_and_nothing_new_is
     from tanitad.train import declared_vs_built as D
     from tanitad.train import box_b3_flag as BF, box_c5_flag as C5
     T = NL._load("refc_v3_train_bx_reg", TRAINER_PATH)
-    assert len(D.REGISTRY) == 339                                                              # BX added NO flag (336 at its land); F1 (hold_r9_f1_land) added 3: --r9-map-fpn, --r9-map-pv-aux, --w-map-pv-aux
+    assert len(D.REGISTRY) == 342                                                              # BX added NO flag (336 at its land); F1 (hold_r9_f1_land) added 3: --r9-map-fpn, --r9-map-pv-aux, --w-map-pv-aux; FAM-1 (hold_r9_fam1_build) added 3: --r9-map-hires-detach-trunk, --w-trunk-l2sp, --r9-trunk-l2sp-ref
     assert not ({"r9_map_fpn", "r9_map_pv_aux", "w_map_pv_aux"} - set(D.REGISTRY))                # the 3 new levers are F1's, so the BX arms still register nothing of their own
     for d in ("r9_box_dn", "r9_box_quality", "r9_box_layers"):
         assert D.REGISTRY[d].kind == "built", d
