@@ -218,12 +218,21 @@ class VagtData(torch.utils.data.Dataset):
         return img, cal, VL.token_targets(llog, ltok, fut_steps=self.fs, fut_source=self.fsrc)
 
 
-def make_collate(fut_steps):
-    def collate(items):
+class Collate:
+    """The batch collate as a module-level class, so DataLoader workers can pickle it (Windows spawns workers; a closure cannot be pickled:
+    MINT s0 2026-11-30 G-LIVE "Can't pickle local object 'make_collate.<locals>.collate'" with --workers > 0).  Same arithmetic as before."""
+
+    def __init__(self, fut_steps):
+        self.fut_steps = fut_steps
+
+    def __call__(self, items):
         img = torch.stack([x[0] for x in items])
         cal = torch.stack([x[1] for x in items]) if items[0][1].numel() else torch.zeros(len(items), 0, dtype=torch.float64)
-        return img, cal, VL.collate_targets([x[2] for x in items], fut_steps=fut_steps)
-    return collate
+        return img, cal, VL.collate_targets([x[2] for x in items], fut_steps=self.fut_steps)
+
+
+def make_collate(fut_steps):
+    return Collate(fut_steps)
 
 
 class StoreKeyIndex:

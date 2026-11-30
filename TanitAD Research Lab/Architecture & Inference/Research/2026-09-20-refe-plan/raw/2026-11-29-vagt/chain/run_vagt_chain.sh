@@ -103,7 +103,10 @@ if [ ! -f $M/MINT.DONE ]; then
     if [ "${MINT_CPU:-0}" = 1 ]; then GENV="-1"; else take_lock "mint_$arm"; GENV=""; fi
     say "MINT $arm gate run start (CUDA_VISIBLE_DEVICES='${GENV}')"
     if [ -n "$GENV" ]; then export CUDA_VISIBLE_DEVICES=$GENV; else unset CUDA_VISIBLE_DEVICES; fi
-    (cd "$PKG/refe" && $PYD launch_gate.py run --profile $P --pkg "$PKG" --args "$ARGS" --out-dir "$G" > $G.log 2>&1)
+    # G-SUITE runs `sys.executable -m pytest` and driverl-eval has no pytest (MINT s0 2026-11-30: "No module named pytest"): a pure-python
+    # side folder (pytest 9.1.1, pluggy 1.6.0, iniconfig 2.3.0 copied from the tanitad venv) on PYTHONPATH, never an install into driverl-eval.
+    [ -f "C:/Users/Admin/pyt_drl/pytest/__init__.py" ] || die "pytest side folder C:/Users/Admin/pyt_drl missing (G-SUITE needs it)"
+    (cd "$PKG/refe" && PYTHONPATH='C:\Users\Admin\pyt_drl' $PYD launch_gate.py run --profile $P --pkg "$PKG" --args "$ARGS" --out-dir "$G" > $G.log 2>&1)
     rc=$?
     unset CUDA_VISIBLE_DEVICES; [ "${MINT_CPU:-0}" = 1 ] || release_lock
     if ls $G/PASS_*.json > /dev/null 2>&1; then
