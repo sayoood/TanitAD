@@ -139,12 +139,20 @@ def test_form_input_pins_hold():
     assert R.check_form_inputs() == []
 
 
+def _no_rollout(*a, **k):
+    raise AssertionError("a test reached the rollout subprocess")
+
+
 def test_run_refuses_on_memory_guard_and_missing_checkpoint(monkeypatch):
+    # MM 2026-11-30: once the arms' checkpoints existed, the missing-checkpoint branch below started a REAL full rollout (with the input
+    # re-hash patched off). The test now names a checkpoint that cannot exist and blocks the subprocess, so it can never launch one.
     monkeypatch.setattr(R.C, "require_inputs", lambda **k: {"ok": True})        # the full re-hash is covered by `python l3_read_common.py`
+    monkeypatch.setattr(R.subprocess, "run", _no_rollout)
     monkeypatch.setattr(R, "free_commit_gb", lambda: 5.0)
     with pytest.raises(SystemExit, match="memory guard"):
         R.run_one("D3K_s0", "fresh")
     monkeypatch.setattr(R, "free_commit_gb", lambda: 20.0)
+    monkeypatch.setattr(R, "ckpt_of", lambda arm: "C:/Users/Admin/lever3/runs/NO_SUCH_ARM/train/ckpt_last.pt")
     with pytest.raises(SystemExit, match="checkpoint missing"):
         R.run_one("D3K_s0", "fresh")
 
