@@ -35,6 +35,36 @@
   * the planner's progress as a RESIDUAL over the ego-kinematic prior (`ha0_ext_pose`, the floor's own RESIDUAL parametrisation), in a decayed branch from E3's final (D1 schedule).
   * That is an architecture change and a PI decision.
 
+## 2a. Amendment: W1 also triggers this lever (MM 4a3d05, 2026-11-30 ~05:00Z, BEFORE any E3-final number)
+
+**Why.** The W1 / W2 clock fix (`H-R9-W12-CLOCK-1`) made the first corrected-clock W1 / W2 read possible. Its smoke read W1 as FAILING on E2's DEV windows, and the measured lever for that row is the same progress stage.
+
+* **MEASURED** (`r9_e3_w12.py --b-gt-from-a`, E2 K2DC02 vs refcv8 + H2cn on the corrected GT, T1, DEV 70 episodes, 927 FD / 333 MD compliant windows; one training run; paired episode-cluster bootstrap over episodes; inference seeds 0 / 1; raw CI, then the conservative CI):
+
+| row | seed 0 | seed 1 | reading |
+|---|---|---|---|
+| FD (false decelerations, lower is better) | +0.0496 [0.0050, 0.0999], cons [0.0060, 0.1009] | +0.0518 [0.0094, 0.1018], cons [0.0104, 0.1028] | separated WORSE ⇒ W1 fails |
+| MD (missed decelerations, lower is better) | −0.0901 [−0.1712, −0.0062] | −0.0991 [−0.1837, −0.0136] | separated better ⇒ W2 passes |
+
+* refcv9 at E2 decelerates too often and misses fewer decelerations: a cautious longitudinal bias.
+* **refcv8's own measured effect on the same windows** (unshifted GT, `hold_r9_w12_clock/agent/clock_E2K2DC02_s0.json`):
+  * the H2cn stage took FD from **0.151 to 0.068** (−0.083);
+  * it cost MD **0.419 → 0.476** (+0.057).
+  * ⇒ The progress stage is the largest measured lever on FD (Rule Zero 5), with a measured MD cost.
+* ⚠️ Indicative only. E2 is one training run at 6,000 steps on DEV; E3's raw read is THE verdict.
+
+**The amendment.**
+* **Trigger:** E3's raw read FAILS **W5 or W1**. Section 2's freeze-before-read and read rules are unchanged.
+* **PASS** = on refcv9 + H2cn9, at both seeds:
+  * every bar that triggered the lever passes as written;
+  * W1 and W2 on the conservative reading (`H-R9-W12-CLOCK-1`);
+  * W5 as in section 2;
+  * and no FAM-1 row outside its rule or margin.
+* **Disclosed risk:** the stage cost refcv8 +0.057 MD. W2's non-inferiority guard catches the same on refcv9. refcv9's E2 MD lead over the baseline (−0.090 / −0.099) is the room it has.
+* **FAIL:** unchanged (section 2): a TRAINED progress residual, which is an architecture change and a PI decision.
+  * If the PI funds it, E3's stable-phase capture at step 60,500 (`PREREG_FAM1_LATERAL_LEVER` section 3a) is an admissible branch source for it.
+* ⛔ **The deliverable question now covers W1 as well as W5.** Whether refcv9 may ship with a progress stage, as refcv8 did, is the PI's decision. It is asked now, before E3's read, because both rows may need it.
+
 ## 3. Build status and cost
 
 * **Inputs.** Whether H2cn's fit rows come from battery-dump fields alone, or need model-internal features that require a roll, is determined by the build (`h2cn_freeze.py` inputs).
