@@ -52,7 +52,7 @@ def frozen_cmds(t1_root, out_dir, pairs=None):
     """the commands of the two unchanged frozen readers.  The headway/q3 readers take pairs 'A:B' over run names (folders I10<A>_s<k>) and one spread arm; floors are recomputed in `decide` (spread of D3K)."""
     cmds = []
     for age in ("fresh", "aged"):
-        ps = ",".join(f"{a}:{b}" for n, a, b in (pairs or pairs_list()) if n.startswith(age + ":"))
+        ps = ",".join(f"I10{a}:I10{b}" for n, a, b in (pairs or pairs_list()) if n.startswith(age + ":"))   # the readers' arm = the folder name less _s<k> (I10<run>), as the spread arm and rh_read.pk
         sp = f"I10{run('D3K', age)}"
         for name, d, script, extra in (("hw", "headway", "headway_read_r2.py", []), ("q3", "q3", "q3_read_r3.py", ["--same-sign"])):
             cmds.append((f"{name}_{age}", [C.PY, "-u", f"{CODE}/{d}/{script}", "read", "--t1-root", t1_root, "--pairs", ps, "--seeds", "0,1", "--spread-arm", sp, "--spread-seeds", "0,1"] + extra

@@ -439,3 +439,137 @@ def test_l3_aged_imports_rh_read_on_its_own(tmp_path):
     assert r.returncode == 0, r.stderr[-2000:]
     assert "FAMILY BETTER" in r.stdout, r.stdout
     assert os.path.normcase(os.path.abspath(r.stdout.split("RH_READ_FILE", 1)[1].strip())) == os.path.normcase(os.path.abspath(C.RH_READ + "/rh_read.py")), r.stdout
+
+
+def _opt(cmd, flag):
+    return cmd[cmd.index(flag) + 1]
+
+
+def test_frozen_cmds_name_arms_as_the_stage_folders_and_rh_read_keys():
+    """STOP_PLUMB 2026-11-30 (attempt 3): the frozen readers look for <t1-root>/<arm>_s<k>, and the stage folders are I10<run>_s<k>; the pairs were
+    passed without I10 ('no pair with data'), while the spread arm had it.  Each arm must be a stage folder less _s<k>, and the readers' pair key
+    '<A>_minus_<B>' must be the key rh_read.pk gives decide()."""
+    import rh_read as RRk
+    want = {}
+    for n, a, b in RD.pairs_list():
+        age = n.split(":")[0]
+        if age in ("fresh", "aged"):
+            want.setdefault(age, set()).add(RRk.pk(a, b))
+    stage = {AG.key(k, age, 0)[:-3] for k in AG.KINDS for age in ("fresh", "aged")}
+    for name, cmd, _ in RD.frozen_cmds("T", "O"):
+        age = name.split("_")[1]
+        prs = [p.split(":") for p in _opt(cmd, "--pairs").split(",")]
+        assert prs and all(A in stage and B in stage for A, B in prs), (name, prs)
+        assert {f"{A}_minus_{B}" for A, B in prs} == want[age], (name, prs)
+        assert _opt(cmd, "--spread-arm") == AG.key("D3K", age, 0)[:-3], name
+
+
+def _fake_group_st(n4_controls, grid_pass=True):
+    class _R:
+        @staticmethod
+        def read_grid(*a, **k):
+            return {"controls": {"ALL_PASS": grid_pass}, "pairs": {}, "levels": {}, "spread": {}}
+
+    class _N4:
+        @staticmethod
+        def controls_n4():
+            return json.loads(json.dumps(n4_controls))
+    return {"R": _R, "N4": _N4, "ns": None, "E": None, "keys": [0] * 1271}
+
+
+N1K, N2K, N3K = "n1_no_preroll_runs_start_at_the_origin", "n2_prerolled_runs_start_at_p0", "n3_planted_start_offset"
+
+
+def test_read_group_n1_not_applicable_only_for_a_group_of_prerolled_runs():
+    """STOP_PLUMB 2026-11-30 (attempt 3): controls_n4's n1 reads PASS only over at least one fresh run; the AGED group holds pre-rolled runs only,
+    so n1 failed with nothing to check.  There, and only there, n1 is NOT APPLICABLE (PASS None).  A fresh run in the group, or an n1 run that
+    fails, or a failing n2 / n3 / grid control still fails the group."""
+    aged = [AG.lname(k, "aged") for k in AG.KINDS]
+    fresh = [AG.lname(k, "fresh") for k in AG.KINDS]
+    vac = {N1K: {"runs": {}, "PASS": False}, N2K: {"runs": {"x": {}}, "PASS": True}, N3K: {"PASS": True}}
+    g = AG.read_group(_fake_group_st(vac), aged, {}, aged[1], log=lambda *a: None)
+    assert g["engine_controls_pass"] is True and g["controls_n4"][N1K]["PASS"] is None and "no fresh run" in g["controls_n4"][N1K]["why"], g["controls_n4"]
+    assert AG.read_group(_fake_group_st(vac), aged + fresh, {}, aged[1], log=lambda *a: None)["engine_controls_pass"] is False   # fresh runs, n1 empty: real FAIL
+    bad1 = dict(vac, **{N1K: {"runs": {"I10X_s0": {"PASS": False}}, "PASS": False}})
+    assert AG.read_group(_fake_group_st(bad1), aged, {}, aged[1], log=lambda *a: None)["engine_controls_pass"] is False             # n1 has a run and it fails
+    bad2 = dict(vac, **{N2K: {"runs": {"x": {}}, "PASS": False}})
+    assert AG.read_group(_fake_group_st(bad2), aged, {}, aged[1], log=lambda *a: None)["engine_controls_pass"] is False
+    bad3 = dict(vac, **{N3K: {"PASS": False}})
+    assert AG.read_group(_fake_group_st(bad3), aged, {}, aged[1], log=lambda *a: None)["engine_controls_pass"] is False
+    assert AG.read_group(_fake_group_st(vac, grid_pass=False), aged, {}, aged[1], log=lambda *a: None)["engine_controls_pass"] is False
+    ok = {N1K: {"runs": {"I10X_s0": {"PASS": True}}, "PASS": True}, N2K: {"runs": {"x": {}}, "PASS": True}, N3K: {"PASS": True}}
+    g2 = AG.read_group(_fake_group_st(ok), aged + fresh, {}, fresh[1], log=lambda *a: None)
+    assert g2["engine_controls_pass"] is True and g2["controls_n4"][N1K]["PASS"] is True
+
+
+def _zero_frozen(age, bump=0.0):
+    """frozen-reader-shaped q3 and headway JSON for the card's pairs at one age, every cell D = 0 (RH standing in for every arm); bump moves one cell"""
+    import rh_read as RRk
+    zero = {"D": 0.0, "d_s": [0.0, 0.0], "A_lo": -0.05, "A_hi": 0.05}
+    cells = [c for f in RD.NAMED.values() for c in f if c != "HEADWAY:U"]
+    q3, hw = {"pairs": {}, "arm_levels": {}}, {"pairs": {}, "levels": {}}
+    for n, a, b in RD.pairs_list():
+        if not n.startswith(age + ":"):
+            continue
+        q3["pairs"][RRk.pk(a, b)] = {"families": {c: dict(zero) for c in cells}}
+        hw["pairs"][RRk.pk(a, b)] = {"cells": {"U": dict(zero), "C": dict(zero)}}
+        for r in (a, b):
+            for s in RD.SEEDS:
+                q3["arm_levels"][f"I10{r}_s{s}"] = {c.split(":")[1] + "|all": 1.0 + 0.01 * s for c in cells}
+            hw["levels"][f"I10{r}"] = {"cells": {"U": {"per_seed": [0.1, 0.11]}}}
+    if bump:
+        k = RRk.pk(RD.run("D9K", age), RD.run("D3K", age))
+        q3["pairs"][k]["families"]["LATERAL:heading_mae_deg"] = {"D": bump, "d_s": [bump, bump], "A_lo": bump - 0.01, "A_hi": bump + 0.01}
+    return q3, hw
+
+
+def _planted_aged_res():
+    z = {"D": 0.0, "verdict": "NOT-SEPARATED", "interval": [-0.1, 0.1], "per_seed": [0.0, 0.0], "F": 0.1}
+    cells = {c: dict(z) for f in RD.NAMED.values() for c in f}
+    fam = {f: "NOT-SEPARATED" for f in ("LONGITUDINAL", "LATERAL", "TACTICAL", "STRATEGIC")}
+    sc = [dict(z, arc_m=m) for m in (30, 50, 80)]
+    return {"ALL_CONTROLS_PASS": True, "aged_pairs": {"aged:D9K_minus_D3K": {"cells": cells, "families": dict(fam)}}, "agecost_pairs": {},
+            "fresh_strategic": {"ALL_PASS": True, "pairs": {"fresh:D9K_minus_D3K": {"family": "NOT-SEPARATED", "cells": sc}}},
+            "fresh_strategic_families": {"fresh:D9K_minus_D3K": "NOT-SEPARATED", "fresh:D3K_minus_RH": "NOT-SEPARATED"}}
+
+
+def _run_plumb(tmp_path, monkeypatch, bump=0.0, frozen_rc=0):
+    import subprocess as sp
+    import plumb_rh as PL
+    real = sp.run
+    monkeypatch.setattr(PL, "W", str(tmp_path / "w_plumb").replace("\\", "/"))
+    monkeypatch.setattr(PL, "OUT", str(tmp_path).replace("\\", "/"))
+    monkeypatch.setattr(PL, "free_gb", lambda: 99.0)
+    monkeypatch.setattr(PL.C, "require_inputs", lambda *a, **k: None)
+    monkeypatch.setattr(PL.AG, "build_rh_view", lambda *a, **k: None)
+    monkeypatch.setattr(PL.AG, "setup", lambda *a, **k: {})
+    monkeypatch.setattr(PL.AG, "aged_read", lambda st: _planted_aged_res())
+
+    def fake_run(cmd, *a, **k):
+        if "frozen" in cmd:
+            fz = cmd[cmd.index("--out-dir") + 1]
+            for age in ("fresh", "aged"):
+                q3, hw = _zero_frozen(age, bump if age == "fresh" else 0.0)
+                for nm, obj, fn in (("q3", q3, "RESULT_Q3.json"), ("hw", hw, "RESULT_HEADWAY.json")):
+                    os.makedirs(f"{fz}/{nm}_{age}", exist_ok=True)
+                    json.dump(obj, open(f"{fz}/{nm}_{age}/{fn}", "w"))
+            return sp.CompletedProcess(cmd, frozen_rc)
+        return real(cmd, *a, **k)                                            # decide: the real l3_read.py in a subprocess
+    monkeypatch.setattr(PL.subprocess, "run", fake_run)
+    rc = PL.main()
+    return rc, json.load(open(tmp_path / "plumb_result.json"))
+
+
+def test_plumb_runs_decide_and_names_on_the_frozen_output(tmp_path, monkeypatch):
+    """note 3 (2026-11-30): the plumbing runs the driver's decide step (real l3_read.py, both ages) and l3_names on its own frozen-reader output.
+    All-zero RH output: PASS with name LEVER3-NO-GAIN.  Mutations: one fresh cell moved, the frozen readers failing -> FAIL."""
+    os.makedirs(tmp_path / "ok")
+    rc, r = _run_plumb(tmp_path / "ok", monkeypatch)
+    assert rc == 0 and r["PASS"] is True and r["fresh_decide_PASS"] is True and r["names"]["name"] == "LEVER3-NO-GAIN", r
+    assert r["decide_ages_read"] == ["aged", "fresh"] and r["names"]["beside_aged_frozen_readers"]["agrees_with_primary"] is True, r
+    os.makedirs(tmp_path / "bump")
+    rc2, r2 = _run_plumb(tmp_path / "bump", monkeypatch, bump=0.5)
+    assert rc2 == 1 and r2["PASS"] is False and r2["fresh_decide_PASS"] is False, r2
+    os.makedirs(tmp_path / "rc2")
+    rc3, r3 = _run_plumb(tmp_path / "rc2", monkeypatch, frozen_rc=2)
+    assert rc3 == 1 and r3["PASS"] is False and r3["frozen_readers_rc"] == 2 and r3["names"] is None, r3

@@ -188,7 +188,13 @@ def read_group(st, runs, pairs, spread_run, log=print):
     R, N4 = st["R"], st["N4"]
     out = R.read_grid(st["ns"], st["E"], "30", st["keys"], list(runs), spread_run, pairs, {}, log)
     cn = N4.controls_n4()
-    eng = bool((out.get("controls") or {}).get("ALL_PASS") is True and all(v.get("PASS") is True for v in cn.values()))
+    N1 = "n1_no_preroll_runs_start_at_the_origin"
+    aged_names = {lname(k, "aged") for k in KINDS}
+    if not [r for r in runs if r not in aged_names] and not (cn.get(N1) or {}).get("runs"):
+        # n1 reads PASS only over at least one fresh run (`ok1 and all(ok1)`); a group of pre-rolled runs only has none, so n1 has nothing to check
+        # here and is NOT APPLICABLE (PASS None), never a pass.  The age-cost group holds every fresh run and checks n1 on all of them (note 3, 2026-11-30).
+        cn[N1] = {"runs": {}, "PASS": None, "why": "no fresh run in this group: n1 has nothing to check here; the age-cost group checks it on every fresh run"}
+    eng = bool((out.get("controls") or {}).get("ALL_PASS") is True and all(v.get("PASS") is True or (k == N1 and v.get("PASS") is None) for k, v in cn.items()))
     res = {"restriction": out.get("restriction"), "counts": out.get("counts"), "controls_engines": out.get("controls"), "controls_n4": cn, "levels": out.get("levels"), "spread": out.get("spread"),
            "pairs": out.get("pairs"), "engine_controls_pass": eng, "windows": int(len(st["keys"]))}
     return res
