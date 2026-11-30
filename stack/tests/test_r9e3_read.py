@@ -352,7 +352,8 @@ def _structure(out: str, extra=None) -> list:
             "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE"]
     if extra:
         want += ["ROLL-START", "ROLL-DONE"]
-    want += ["LOCK-RELEASED", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE",
+    want += ["LOCK-RELEASED", "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE", "STRATEGIC-DONE",          # STRATEGIC in full (PI 2026-11-16)
+             "FAMILIES-DONE", "DISTKEEP-DONE", "CAMBLIND-READ-DONE", "EGOFLOOR-READ-DONE", "STRATEGIC-DONE",
              "EVAL-DONE", "EVAL-DONE", "MAP-PAIRED-DONE"]
     if extra:
         want += ["EXTRA-DONE", "EXTRA-DONE"]
@@ -462,6 +463,25 @@ def test_unset_pin_is_refused_exit_4(tmp_path):
     for pin in _sh_pins(SH.read_text(encoding="utf-8")):
         rc, out, err, _ = _run_sh(tmp_path, drop=[pin])
         assert rc == 4 and pin in err and "ROLL-START" not in out, pin
+
+
+@needs_bash
+def test_strategic_is_a_required_pin_with_its_sha_and_its_output_dir(tmp_path):
+    """PI 2026-11-16 ("strategic is not paused anymore"): E3's read reports STRATEGIC in full, so the v7.2 EVAL labels are a REQUIRED pin (the unset-pin
+    test above refuses its drop), pinned by sha256 to the banked release, set in the Thor env file, and the roll creates the strategic output dir --
+    strategic_paired.py does not create its --out parent, so without the mkdir every table write fails and the block silently stays NOT-SUPPLIED."""
+    sh = SH.read_text(encoding="utf-8")
+    assert "R9E3_V72_LABELS" in _sh_pins(sh)
+    assert 'V72_LABELS_SHA="78d908f0104b1468528bbb4f0b395ded0d3efc6ff6b57883636086abbba4695b"' in sh
+    assert re.search(r'ST="\$RD/strategic"; \[ "\$DRY" = 1 \] \|\| mkdir -p "\$ST"', sh), "the strategic output dir is never created"
+    env = (OPS / "r9e3_read_env.thor.sh").read_text(encoding="utf-8")
+    assert re.search(r"^export R9E3_V72_LABELS=\S+/s2_labels_v7\.2_eval\.jsonl\.gz", env, re.M)
+    assert not re.search(r"unset on purpose[^\n]*R9E3_V72_LABELS", env), "the env file still leaves the strategic labels unset"
+    rc, out, err, _ = _run_sh(tmp_path)
+    assert rc == 0, err
+    assert "[dry] require sha256(/thor/r9e3_v72_labels) == 78d908f0104b1468528bbb4f0b395ded0d3efc6ff6b57883636086abbba4695b" in out
+    for s in (0, 1):
+        assert f"--labels /thor/r9e3_v72_labels --arm E3_R9 --out " in out and f"strategic --seed {s} --pair " in out, s
 
 
 @needs_bash

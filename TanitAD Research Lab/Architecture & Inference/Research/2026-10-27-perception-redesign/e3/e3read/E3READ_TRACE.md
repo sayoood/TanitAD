@@ -56,3 +56,14 @@ NEW `stack/ops/r9e3_read/r9e3_floor.py`, `stack/tests/test_r9e3_floor.py`, `stac
   * `ade_m` +0.0168 / +0.0148, NOT separated better;
   * `LON_speed_mae` +0.030, separated WORSE.
   * W5 is AT RISK for E3; see `H-R9-W5-FLOORCLOCK-1`.
+
+## STRATEGIC is required, not optional (MM 4a3d05, 2026-11-30, before E3's done-marker)
+
+* Found: `r9e3_read_env.thor.sh` left `R9E3_V72_LABELS` in its "unset on purpose" list, and `r9e3_roll.sh` ran the strategic rows only when it was set. So E3's read would have reported STRATEGIC as NOT-SUPPLIED with no computation behind it. That breaks the PI ruling of 2026-11-16 ("strategic is not paused anymore": every eval reports the STRATEGIC family in full).
+* Found too: `strategic_paired.py` does not create its `--out` parent, and the roll never created `$RD/strategic`. Every table write would have failed even with the labels set, and the block would have stayed NOT-SUPPLIED behind a STRATEGIC-SKIP marker. This is the class "built, tested, unreachable".
+* Fixed:
+  * `R9E3_V72_LABELS` is a REQUIRED pin of the roll, sha256-pinned to the banked v7.2 EVAL release (`78d908f0...`, `.../2026-09-04-v72-label-release/raw/s2_labels_v7.2_eval.jsonl.gz`). Thor's `/home/nvidia/data/v72/labels/s2_labels_v7.2_eval.jsonl.gz` has the same sha256, probed 2026-11-30.
+  * The env file sets it.
+  * The roll creates `$RD/strategic`.
+  * `test_r9e3_read.py` pins all three and goes RED when the mkdir is removed.
+* SMOKE, not a result: `strategic_paired.py` table + pair on E2 K0 / K2 `dump_s0` (DEV) with those labels runs (rc 0). It gives S-GOAL rows on 22 episodes, and S-DEC stamped NOT-COMPUTABLE: refcv9 trains `--no-strategic`, so a per-row reason is carried, never a silent omission.

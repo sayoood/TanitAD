@@ -53,7 +53,7 @@ if [ "$EXTRA_GIVEN" = 1 ]; then
   case "$EXTRA_NAME" in R9|R8|READ) echo "[r9e3_roll] refusing: --extra-arm NAME '$EXTRA_NAME' collides with a scored arm" >&2; exit 4;; esac
   [ -n "$EXTRA_CKPT" ] || { echo "[r9e3_roll] refusing: --extra-arm CKPT is empty" >&2; exit 4; }
 fi
-PINS="R9E3_R9_RUN R9E3_R8_RUN R9E3_TREE R9E3_COMMIT R9E3_PF_CODE PF_R8_CODE PF_NF_HOLD R8_EVAL_KIT R9E3_REMAP R9E3_SPLIT R9E3_S2 R9E3_LIFT_VALID R9E3_OUT L1_PF_CODE L1_R8_CODE R9E3_LEAD_BLOCK R9E3_MAP_GT_ROOT"
+PINS="R9E3_R9_RUN R9E3_R8_RUN R9E3_TREE R9E3_COMMIT R9E3_PF_CODE PF_R8_CODE PF_NF_HOLD R8_EVAL_KIT R9E3_REMAP R9E3_SPLIT R9E3_S2 R9E3_LIFT_VALID R9E3_OUT L1_PF_CODE L1_R8_CODE R9E3_LEAD_BLOCK R9E3_MAP_GT_ROOT R9E3_V72_LABELS"
 MISS=""
 for _p in $PINS; do [ -n "${!_p:-}" ] || MISS="$MISS $_p"; done
 if [ -n "$MISS" ]; then echo "[r9e3_roll] refusing: unset env pin(s):$MISS -- no dev-box default is taken on Thor" >&2; exit 4; fi
@@ -81,6 +81,10 @@ SHIM="${R9E3_SHIM:-$T/stack/ops/r9e1_read/shim_scipy}"
 SPLIT_SHA_PIN="ca5af0203320aba4f89e09be81a6bf079d9d4d77708ccb8a3ca2a0ea57e8db0a"      # DEV_HOLD_SPLIT.json (as r9e2_roll.sh)
 GATES="${R9E3_GATES:-/home/nvidia/r8ns/perc8/out/T_nosync/refcv8_det_presence_gates_train.json}"
 GATES_SHA="f4cb9a94f1dc3208599438e6748d19dfd12a0261dd7e476a8934b7ae53b94611"
+# STRATEGIC is reported in full (PI 2026-11-16, "strategic is not paused anymore"): R9E3_V72_LABELS is a REQUIRED pin and must be the banked v7.2 EVAL
+# label release (`.../Data Engineering/Implementation/incoming/2026-09-04-v72-label-release/raw/s2_labels_v7.2_eval.jsonl.gz`); a NOT-SUPPLIED STRATEGIC
+# block may only come from a computation that ran and failed (logged), never from a pin left unset.
+V72_LABELS_SHA="78d908f0104b1468528bbb4f0b395ded0d3efc6ff6b57883636086abbba4695b"
 BOOT=2000; SEED=0
 MIN_FREE_GB="${R9E3_MIN_FREE_GB:-15}"
 command -v flock >/dev/null 2>&1 && HAVE_FLOCK=1 || HAVE_FLOCK=0
@@ -187,6 +191,10 @@ if [ -n "${R9E3_GATE_ARGS:-}" ]; then GATEARGS="$R9E3_GATE_ARGS"; else
     need "$GATES" "presence gates"; GG="$(sha256sum "$GATES" | cut -d' ' -f1)"; [ "$GG" = "$GATES_SHA" ] || abort GATES-SHA "$GATES sha256 $GG != pinned $GATES_SHA"
   fi
   GATEARGS="--gates-json $GATES"
+fi
+if [ "$DRY" = 1 ]; then echo "[dry] require sha256($R9E3_V72_LABELS) == $V72_LABELS_SHA"; else
+  need "$R9E3_V72_LABELS" "v7.2 eval labels (STRATEGIC)"; VL="$(sha256sum "$R9E3_V72_LABELS" | cut -d' ' -f1)"
+  [ "$VL" = "$V72_LABELS_SHA" ] || abort V72-SHA "$R9E3_V72_LABELS sha256 $VL != pinned $V72_LABELS_SHA (the banked v7.2 eval release)"
 fi
 # ---- W5 EGO-ONLY FLOOR (hold_r9_w5_floorclock, 2026-11-30): the REF-1 floor on the CORRECTED pose clock.  REF-1 (2026-10-27) ran on the UNSHIFTED clock, E3 reads every arm on the corrected one, and the
 #      old table's `g` is up to 0.1876 m off a corrected-clock dump's, so r9e3_floor.py would REFUSE it (G_ATOL 1e-4) and W5 would come back incomplete.  The TABLE (the floor's plans on the 4,754
@@ -333,7 +341,7 @@ for S in 0 1; do
   if [ "$DRY" != 1 ]; then [ -s "$RD/egofloor_s$S.json" ] || abort EGOFLOOR-READ-FAILED "seed $S rc=$rc (read $LOGS/egofloor_read_s$S.err)"; fi
   ev EGOFLOOR-READ-DONE "seed $S rc=$rc $RD/egofloor_s$S.json"
   if [ -n "${R9E3_V72_LABELS:-}" ]; then      # STRATEGIC rows, REPORT-ONLY beside FAM-1 (non-fatal: E3 trains --no-strategic, S-DEC is NOT-COMPUTABLE by design)
-    ST="$RD/strategic"
+    ST="$RD/strategic"; [ "$DRY" = 1 ] || mkdir -p "$ST"      # strategic_paired.py does not create its --out parent: without this every table write fails
     { XL "$LOGS/strat_r9_s$S" penv "$PYPATH_CPU" "$PY" -X utf8 "$T/taniteval/tools/strategic_paired.py" table --dump "$OUT/E3_R9_pf/dump_s$S" --labels "$R9E3_V72_LABELS" --arm E3_R9 --out "$ST/table_r9_s$S.json" \
       && XL "$LOGS/strat_r8_s$S" penv "$PYPATH_CPU" "$PY" -X utf8 "$T/taniteval/tools/strategic_paired.py" table --dump "$OUT/E3_R8_pf/dump_s$S" --labels "$R9E3_V72_LABELS" --arm refcv8 --out "$ST/table_r8_s$S.json" \
       && XL "$LOGS/strat_pair_s$S" penv "$PYPATH_CPU" "$PY" -X utf8 "$T/taniteval/tools/strategic_paired.py" pair --a "$ST/table_r9_s$S.json" --b "$ST/table_r8_s$S.json" --a-name E3 --b-name refcv8 --out "$ST/strategic_s$S.json" \
