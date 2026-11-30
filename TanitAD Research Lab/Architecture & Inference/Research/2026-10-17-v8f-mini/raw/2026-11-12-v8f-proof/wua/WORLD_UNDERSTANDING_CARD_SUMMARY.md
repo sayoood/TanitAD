@@ -44,3 +44,14 @@ Appended after Phase A; the text above is left as written. MEASURED (ours), tier
 **What the Card says about the lead now.** The states carry whether there is a lead, and how far away it is under 30 m. From 30 m out no linear read finds the distance, in metres or in 1/gap, on training or eval clips. The imagination still does not carry the lead (row 222, unchanged). The planner uses the lead's own image cells, specifically, and through them its own driving at T1-kin. So the lead enters the plan through perception of the near range, not through imagination.
 
 **Next lever on the encoding (row 242, card ADD165 section 4).** Run the nonlinear probe `wua_a1.py --mlp`, unedited (one hidden layer of 64 units, same folds, no TOK-GRID), on the mid and far bins in metres, on L1, L2, L3 and TOK-MEAN. It needs its own card number. The Phase B levers above are unchanged in order. A far range that stays unreadable to a nonlinear probe would add weight to B2, the privileged lead losses on the states, extended to the gap beyond 30 m (HYPOTHESIS, deciding nothing until that card reads).
+
+## Update 2026-11-30 (2): the lead's distance, nonlinear read (row 243)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, stage B RH_s0..s2, family LONGITUDINAL only.
+
+* Card ADD166 rebuilt plan A1's small temporal MLP (64 hidden units on 5 frames of state plus EGO), with train-only tuning on held-out training clips, and read the lead gap in metres inside the distance bins. Its name is `MLP-INSTRUMENT-LIMITED` (row 243): the probe cannot support a negative.
+  * Under 30 m it reads none of the eight near cells ENCODED-BEYOND-EGO (seed means -0.141 to +0.129). A linear temporal read on the same rows and folds reads +0.196 to +0.302 there.
+  * It also loses 0.06 to 0.96 of r2 on ego speed, which sits in its own input.
+  * The state models stop at a median best epoch of 0 to 5 in the mid and far bins.
+* So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read (single frame or 5 frames, in metres or in 1/gap) finds it from 30 m out. No valid nonlinear read has been made yet.
+* Next on the encoding: the same probe on a per-fold PCA of the temporal state to 64 components (97 inputs), under its own card number. If that probe is valid and still reads nothing from 30 m out, the next lever is the camera-resolution check (the lead's size in pixels and token rows per distance bin), then Phase B lever B2 (a privileged lead-gap loss on the states over the full range), which needs the PI's go.
