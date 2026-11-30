@@ -227,6 +227,14 @@ def map_arm_argv(c0_argv, arm: str, out: str | None = None, w: float | None = No
 BOX_ARMS = {"B3": ("--r9-box-quality", "--r9-box-dn", "--r9-box-class-sqrt"),
             "B3p": ("--r9-box-quality", "--r9-box-dn", "--r9-box-class-sqrt", "--r9-box-inloss-nms")}
 BOX_ANCHOR = "--slot-query-select"
+#: BOX1-LEVER (PREREG_BOX1_LEVER_2026-11-30, H-R9-BOX1-LEVER-1): the four trained-de-duplication arms, each ONE flag set away from C0 (seed 0, every other flag equal to C0's, only
+#: `--out` differs), decomposing B3's bundle: BX-DN = DN groups alone (the primary candidate), BX-L6 = decoder depth 6 alone (`--r9-box-layers` is a VALUED flag, so its tokens are
+#: (flag, "6")), BX-DNL6 = both (read only if BOTH singles pass clause 1), BX-Q = the quality target alone (the attribution control: B3's AP loss is predicted to reproduce here and
+#: NOT in BX-DN). A SIBLING of BOX_ARMS, never a member: BOX_ARMS is pinned equal to {B3, B3p} by the E1-REC2 / E1-REC3 tests. The argv / file / verdict NAME has no hyphen
+#: (`BXDN`, not `BX-DN`): `r9e1_bind.sh` refuses any arm name outside [A-Za-z0-9_]. `BX_ALIASES` maps the prereg's spelling to it.
+BX_ARMS = {"BXDN": ("--r9-box-dn",), "BXL6": ("--r9-box-layers", "6"), "BXDNL6": ("--r9-box-dn", "--r9-box-layers", "6"), "BXQ": ("--r9-box-quality",)}
+BX_ALIASES = {"BX-DN": "BXDN", "BX-L6": "BXL6", "BX-DNL6": "BXDNL6", "BX-Q": "BXQ"}
+BX_DEPTH = 6
 #: E1-REC3: the TRAINING-ONLY box aux-head arms (`launch_gate.E1_BOX_AUX_FLAGS`): B1 depth (C3), B2 perspective 3D and B2c its parameter-matched BEV
 #: control (C4). Each = C0's argv + ITS flag + ITS weight pair, right after `--slot-query-select <v>` (the flag defaults to False and the weight to
 #: 0.0, so BOTH are named in the argv -- a flag whose default disables it must be in the argv or the arm did not test it). The weight 0.1 is C3's
@@ -243,7 +251,9 @@ def box_arm_tokens(arm: str) -> tuple:
         return tuple(BOX_ARMS[arm])
     if arm in AUX_ARMS:
         return tuple(AUX_ARMS[arm])
-    raise SystemExit("[r9-e1-argv] box arm %r not in %s" % (arm, sorted(BOX_ARMS) + sorted(AUX_ARMS)))
+    if arm in BX_ARMS:
+        return tuple(BX_ARMS[arm])
+    raise SystemExit("[r9-e1-argv] box arm %r not in %s" % (arm, sorted(BOX_ARMS) + sorted(AUX_ARMS) + sorted(BX_ARMS)))
 
 
 def box_arm_argv(c0_argv, arm: str, out: str | None = None) -> list:
@@ -279,6 +289,36 @@ def check_box_arm_pins(argv) -> None:
     if not BF.is_any(args):
         raise SystemExit("[r9-e1-argv] no --r9-box-* flag parsed as on")
     BF.pin_args(args)
+
+
+def check_bx_arm_pins(argv, arm: str) -> None:
+    """BOX1-LEVER: `check_against_pins` + the box levers' own refusals (`box_b3_flag.pin_args`, `box_c5_flag.pin_args`: the latter is where `--r9-box-layers` is refused without
+    `--w-box3d > 0` / under a freeze), and the arm's levers are the ONLY own-head levers parsed as on: DN on iff the arm names it, quality on iff BXQ, depth == 6 iff the arm names
+    it (else unnamed = the tip's 3), and no other `--r9-box-*` lever (class-sqrt, in-loss NMS, s8, per-frame queries, aux heads)."""
+    if arm not in BX_ARMS:
+        raise SystemExit("[r9-e1-argv] %r is not a BX arm (%s)" % (arm, sorted(BX_ARMS)))
+    check_against_pins(argv)
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here.parent))
+    import refc_v3_train as T
+    from tanitad.train import box_b3_flag as BF
+    from tanitad.train import box_c5_flag as C5
+    args = T.build_parser().parse_args(argv)
+    toks = BX_ARMS[arm]
+    want = {"dn": "--r9-box-dn" in toks, "quality": "--r9-box-quality" in toks, "class_sqrt": False, "inloss_nms": False}
+    got = {k: bool(getattr(args, BF.DESTS[k], False)) for k in BF.DESTS}
+    if got != want:
+        raise SystemExit("[r9-e1-argv] arm %s: the B3-family levers parsed as on are %s, expected exactly %s" % (arm, got, want))
+    want_depth = BX_DEPTH if "--r9-box-layers" in toks else 0
+    if C5.layers_named(args) != want_depth:
+        raise SystemExit("[r9-e1-argv] arm %s: --r9-box-layers parsed as %d, expected %d (0 = not named)" % (arm, C5.layers_named(args), want_depth))
+    if C5.s8_named(args) or C5.pfq_named(args):
+        raise SystemExit("[r9-e1-argv] arm %s names --r9-box-s8-horizon / --r9-box-perframe-queries: a BX arm differs from C0 in its de-duplication lever alone" % arm)
+    stray = [f for f in argv if str(f).startswith("--r9-box-") and f not in ("--r9-box-dn", "--r9-box-quality", "--r9-box-layers")]
+    if stray:
+        raise SystemExit("[r9-e1-argv] arm %s carries %s: a BX arm differs from C0 in its de-duplication lever alone" % (arm, stray))
+    BF.pin_args(args)
+    C5.pin_args(args)
 
 
 def check_aux_arm_pins(argv, arm: str) -> None:
@@ -452,9 +492,10 @@ def main(argv=None) -> int:
                          "near band 0-20 m; E1-M3N20: M3N20 = M3 with the near band 0-20 m, which needs --w-map-hires) from C0's argv.json given as --base (seed 0)")
     ap.add_argument("--w-map-hires", type=float, default=None,
                     help="E1-REC2: M3's map weight = the M2 winner's (REQUIRED for --map-arm M3 / M3N20, refused for the other arms; PREREG_M3: M1's 1.0)")
-    ap.add_argument("--box-arm", choices=sorted(BOX_ARMS) + sorted(AUX_ARMS), default=None,
+    ap.add_argument("--box-arm", choices=sorted(BOX_ARMS) + sorted(AUX_ARMS) + sorted(BX_ARMS) + sorted(BX_ALIASES), default=None,
                     help="E1-REC2: emit the box-lever arm (B3 / B3p) from C0's argv.json given as --base (seed 0); E1-REC3: or the training-only "
-                         "aux-head arm B1 (depth) / B2 (perspective 3D) / B2c (its BEV control), each C0 + its flag + its weight pair")
+                         "aux-head arm B1 (depth) / B2 (perspective 3D) / B2c (its BEV control), each C0 + its flag + its weight pair; BOX1-LEVER: BXDN / BXL6 / "
+                         "BXDNL6 / BXQ (the prereg's BX-DN ... spelling is accepted), each C0 + its trained-de-duplication lever")
     ap.add_argument("--t1-arm", choices=sorted(T1_ARMS), default=None,
                     help="E1-REC4: emit the temporal-BEV-warp arm T1 (C0 + --r9-bev-warp) or its shuffled control T1s (T1 + --r9-bev-warp-shuffle) from "
                          "C0's argv.json given as --base (seed 0); T1h / T1hs = T1 / T1s + --r9-bev-warp-supervise-hist + --r9-bev-warp-fuse-init identity + --r9-bev-warp-fill-only; "
@@ -478,6 +519,8 @@ def main(argv=None) -> int:
         c0 = json.loads(Path(a.base).read_text(encoding="utf-8"))
         if c0.get("arm") != "r9e1_C0" or int(c0.get("seed", -1)) != 0:
             raise SystemExit("[r9-e1-argv] --base must be r9e1_C0 (seed 0), got %r seed %r" % (c0.get("arm"), c0.get("seed")))
+        if a.box_arm in BX_ALIASES:
+            a.box_arm = BX_ALIASES[a.box_arm]
         name = a.map_arm or a.box_arm or a.t1_arm
         if a.t1_arm:
             out = t1_arm_argv(c0["argv"], a.t1_arm, a.out)
@@ -519,6 +562,14 @@ def main(argv=None) -> int:
                 f, wf, w = AUX_ARMS[a.box_arm]
                 lever = {"flags": [f], "weight_flag": wf, "weight": float(w), "aux_head": "training-only (not certified by the box overfit record)",
                          "weight_source": "HYPOTHESIS: C3's choice / C4's default, unpinned by the design"}
+            elif a.box_arm in BX_ARMS:
+                if not a.no_pin_check:
+                    check_bx_arm_pins(out, a.box_arm)
+                lever = {"flags": [t for t in BX_ARMS[a.box_arm] if t.startswith("--")], "prereg": "PREREG_BOX1_LEVER_2026-11-30 (H-R9-BOX1-LEVER-1)",
+                         "prereg_name": next(k for k, v in BX_ALIASES.items() if v == a.box_arm)}
+                if "--r9-box-layers" in BX_ARMS[a.box_arm]:
+                    lever["box_layers"] = BX_DEPTH
+                    lever["d2"] = "decoder params must stay <= BOX3D_PARAM_CAP (box3d_head.py:133); extend_depth re-checks it at build"
             else:
                 if not a.no_pin_check:
                     check_box_arm_pins(out)

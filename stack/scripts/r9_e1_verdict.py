@@ -122,13 +122,18 @@ def key_src(key: str):
     return None
 
 
-def _spec(mid, text, role, keys=(), better="higher", proxies=(), reason="", would_compute="", clause3=True):
+def _spec(mid, text, role, keys=(), better="higher", proxies=(), reason="", would_compute="", clause3=True, margin=None, clause=None):
     """One metric of an arm's sec. 4.3 row.  ``keys`` are the emitted keys that REALISE it (empty = NOT-COMPUTABLE); ``role`` is
     ``primary`` (clauses 1 and 2 decide on it), ``guard`` (a named non-regression: it must be evaluable, and is covered by clause 3) or
     ``beside`` (listed in the design 'beside', reported, never decides).  ``clause3`` False = a beside row OUTSIDE the keep rule altogether (PREREG_M1_PEDGEFIT's
-    edge-class rows): its keys are not in ``table_keys()`` / clause 3's scope, the sweep skips them, and ``judge`` reads them into ``beside_pedgefit``, not ``reads``."""
+    edge-class rows): its keys are not in ``table_keys()`` / clause 3's scope, the sweep skips them, and ``judge`` reads them into ``beside_pedgefit``, not ``reads``.
+    BOX1-LEVER (``scheme == "prereg4"`` arms only, see ``_judge_prereg4``): ``role`` may also be ``bar`` (a required improvement: separated in the good direction,
+    beyond 2 x the floor, AND -- when ``margin`` is given -- a good-direction delta of at least ``margin``, in the metric's own units) or ``veto`` (an arm-scoped
+    non-regression: separated worse beyond 2 x the floor fails prereg clause ``clause``; a veto key is NOT added to ``table_keys()``, so no other arm's clause 3
+    changes). ``clause`` is the PREREG's own clause number (1-4) the spec belongs to."""
     return {"id": mid, "text": text, "role": role, "keys": tuple(keys), "better": better, "proxies": tuple(proxies),
-            "status": "COMPUTABLE" if keys else "NOT-COMPUTABLE", "reason": reason, "would_compute": would_compute, "clause3": bool(clause3)}
+            "status": "COMPUTABLE" if keys else "NOT-COMPUTABLE", "reason": reason, "would_compute": would_compute, "clause3": bool(clause3),
+            "margin": margin, "clause": clause}
 
 
 #: The M1 MAP PRIMARY (REFCV9_DESIGN 4.3: "corridor sidewalk+edge precision 5-20 m (lift-valid)") as r9_e1_eval emits it since hold_r9_e1_mapprim:
@@ -398,13 +403,73 @@ ARMS = {
                   "ambiguities": ("sec. 4.3 names NO reference arm: the MAPFT rig is not the E1 rig, and its own control (MAPFT with the refcv8 head) is "
                                   "not an arm in sec. 4.3 -- reading it against C0 crosses rigs; REFUSED until the MM rules",)},
 }
+
+# ======================================================================================================================== BOX1-LEVER (BX arms)
+#: PREREG_BOX1_LEVER_2026-11-30 (register row H-R9-BOX1-LEVER-1): four 4,000-step E1-rig arms, each vs C0, against the C0/C1 floor. NOT launched; a PI go is needed.
+#: The prereg's own four clauses (its numbering, kept in ``failing_clauses``):
+#:   (1) boxes per object at the fixed P=R gate (no NMS) separated LOWER, beyond 2 x floor;
+#:   (2) AP@2 m all (no NMS) separated HIGHER, beyond 2 x floor, by >= BX_AP2_MARGIN (half of C0's 0.330 -> 0.469 post-hoc-NMS gap);
+#:   (3) VETO: no AP metric (all / 0-20 / 20-40 / 40-60 / 20-60 m AP@2 m, and AP@1 m all) separated worse beyond 2 x floor;
+#:   (4) TP class accuracy not separated worse beyond 2 x floor.
+#: Beside, never deciding: post-hoc-NMS AP@2 m on both arms and the precision / recall split at the fixed gate (``BX_BESIDE``).
+BX_AP2_MARGIN = 0.07
+BX_AP_VETO = (("ap2m_all", "AP@2 m all"), ("ap2m_0_20", "AP@2 m 0-20 m"), ("ap2m_20_40", "AP@2 m 20-40 m"), ("ap2m_40_60", "AP@2 m 40-60 m"),
+              ("ap2m_20_60", "AP@2 m 20-60 m"), ("ap1m_all", "AP@1 m all"))
+BX_BESIDE = (("ap2m_all_NMS", "AP@2 m with post-hoc NMS (beside)"), ("prec_gate_noNMS", "precision at the fixed gate, no NMS (beside)"),
+             ("rec_gate_noNMS", "recall at the fixed gate, no NMS (beside)"), ("boxes_per_object_NMS", "boxes / object with post-hoc NMS (beside)"))
+#: the prereg's spelling -> the arm name used by argv files, run dirs and `r9e1_bind.sh` (which refuses a hyphen)
+BX_ALIASES = {"BX-DN": "BXDN", "BX-L6": "BXL6", "BX-DNL6": "BXDNL6", "BX-Q": "BXQ"}
+
+
+def _bx_metrics(a: str) -> tuple:
+    return ((_spec(a + ".primary", "boxes / detected object at the fixed P=R gate, no NMS (prereg clause 1)", "primary", ("boxes_per_object_noNMS",), "lower", clause=1),
+             _spec(a + ".bar.ap2", "AP@2 m all, raw head output, no NMS: higher by >= +%.2f (prereg clause 2)" % BX_AP2_MARGIN, "bar", ("ap2m_all",), "higher",
+                   margin=BX_AP2_MARGIN, clause=2))
+            + tuple(_spec("%s.veto.%s" % (a, k), "%s not separated worse (prereg clause 3 veto)" % t, "veto", (k,), "higher", clause=3) for k, t in BX_AP_VETO)
+            + (_spec(a + ".veto.tp_class_acc", "TP class accuracy not separated worse (prereg clause 4)", "veto", ("tp_class_acc",), "higher", clause=4),))
+
+
+_BX_OUTCOMES = ("PREREG_BOX1_LEVER committed outcomes: PASS (some arm clears 1-4) -> the smallest passing change enters the refcv9 recipe for a branch from E3's final checkpoint "
+                "(decayed, read on BOX-1 with the sealed instrument on HOLD; new compute: NEEDS A PI GO); BXQ reproduces B3's AP veto and BXDN does not -> the attribution is "
+                "MEASURED: the quality target is the score-scale defect (holds whatever BXDN's own result is); FAIL (no arm passes) -> a one-to-many auxiliary assignment "
+                "(Group-DETR / H-DETR style extra one-to-many head, discarded at inference): a code item, pre-registered then, not built now")
+_BX_AMBIG = ("clause numbers in `failing_clauses` are the PREREG's (1 boxes/object, 2 AP@2 m >= +0.07, 3 AP veto, 4 TP class accuracy), NOT the generic 4.3 numbering (1 separated, 2 beyond 2 x floor, 3 veto)",
+             "every bar and veto is 'separated AND beyond 2 x the C0/C1 floor' (the way B3's read used it); the floor is ONE seed pair, the arm ONE training run (H-ESTIM-SEED-1): "
+             "separated is necessary, not sufficient",
+             "'AP@1 m' is read as `ap1m_all` (the prereg's list names it once, next to the five AP@2 m rows); the by-range AP@1 m rows are not in the veto",
+             "'at the fixed P=R gate': the census is read at ONE fixed gate for both arms (C0's train-fit gate), not at each arm's own P=R point; the quality target re-scales the "
+             "score, so the fixed gate is not neutral to BXQ (and, if B3's mechanism holds, BXDN) -- the precision / recall split beside shows it",
+             "beside, never deciding: post-hoc-NMS AP@2 m on both arms and the precision / recall split at the fixed gate (`beside_bx`)")
+
+
+def _bx_arm(variable, flags, extra_amb=(), read_gate=None):
+    return {"kind": "lever", "variable": variable, "ref": "C0", "allowed": ("C0",), "scheme": "prereg4",
+            "metrics": None,                                  # filled below with the arm's own ids
+            "next_lever": _BX_OUTCOMES, "argv_flags": tuple(flags), "ambiguities": tuple(extra_amb) + _BX_AMBIG, "read_gate": read_gate}
+
+
+ARMS.update({
+    "BXDN": _bx_arm("DN groups alone (--r9-box-dn): contrastive negatives displaced 2-4 m; the primary candidate (PREREG_BOX1_LEVER, BX-DN)", ("--r9-box-dn",)),
+    "BXL6": _bx_arm("decoder depth 6 alone (--r9-box-layers 6; D2 cap 12 M): more query-to-query rounds (PREREG_BOX1_LEVER, BX-L6)", ("--r9-box-layers",),
+                    ("the warm start loads the refcv8 decoder layers 0-2 and leaves layers 3-5 at their BUILD-time init (deep copies of layer 0's fresh init, NOT refcv8's trained layer 0): "
+                     "a depth lever and a re-initialised-layers effect are one arm",)),
+    "BXDNL6": _bx_arm("DN groups + decoder depth 6 (--r9-box-dn --r9-box-layers 6): the combination (PREREG_BOX1_LEVER, BX-DNL6)", ("--r9-box-dn", "--r9-box-layers"),
+                      ("READ ONLY IF BOTH singles pass clause 1 (PREREG_BOX1_LEVER table): `build_verdict` REFUSES this arm unless `--gate-verdict` names the BXDN and BXL6 verdict "
+                       "files vs C0, each with prereg clause 1 PASS (`bx_read_gate`)",), read_gate={"arms": ("BXDN", "BXL6"), "clause": 1}),
+    "BXQ": _bx_arm("quality target alone (--r9-box-quality): the ATTRIBUTION CONTROL -- B3's AP loss is predicted to reproduce here and NOT in BXDN (PREREG_BOX1_LEVER, BX-Q)",
+                   ("--r9-box-quality",),
+                   ("BXQ is a control for the attribution, not a candidate: the committed reading is 'BXQ reproduces B3's veto (clause 3 fails on an AP row) and BXDN does not'; "
+                    "B3's own veto was AP@2 m -0.0525 [-0.0587, -0.0456] (r9e1 B3 verdict)",)),
+})
+for _a in ("BXDN", "BXL6", "BXDNL6", "BXQ"):
+    ARMS[_a]["metrics"] = _bx_metrics(_a)
 DESIGN_ARMS = tuple(ARMS)
 
 
 def table_keys() -> set:
     """Every emitted key that some sec. 4.3 arm names as primary / guard / beside (the 'perception primaries' of the table) -- but not the
     ``clause3=False`` beside rows (PREREG_M1_PEDGEFIT's edge-class P / R / F @ 0.3 m): those are outside the keep rule (:func:`beside_only_keys`)."""
-    return {k for a in ARMS.values() for m in a["metrics"] if m["clause3"] for k in m["keys"]}
+    return {k for a in ARMS.values() for m in a["metrics"] if m["clause3"] and m["role"] != "veto" for k in m["keys"]}      # a BX `veto` spec is arm-scoped: it adds nothing to any other arm's clause 3
 
 
 def beside_only_keys() -> set:
@@ -712,10 +777,115 @@ def _beside_block(arm: str, ref: str, rows: list) -> dict:
                          "separated_worse": worse, "applies": applies}}
 
 
+def canonical_arm(arm: str) -> str:
+    """The prereg's `BX-DN` spelling -> the arm name (`BXDN`); every other name is returned unchanged."""
+    return BX_ALIASES.get(arm, arm)
+
+
+def _bar_pass(rec: dict, margin) -> dict:
+    """One required improvement: separated in the good direction AND beyond 2 x floor AND (when ``margin``) a good-direction delta >= margin. ``rec`` is a READ record."""
+    lr = rec["lever_read"]
+    gain = rec["delta"] if rec["higher_is_better"] else -rec["delta"]
+    ok_margin = True if margin is None else bool(gain >= float(margin) - 1e-12)
+    return {"pass": bool(lr["separated_good_direction"] and lr["exceeds_2x_floor"] and ok_margin), "key": rec["key"], "delta": rec["delta"], "gain": gain, "margin": margin,
+            "separated_good_direction": bool(lr["separated_good_direction"]), "exceeds_2x_floor": bool(lr["exceeds_2x_floor"]), "meets_margin": ok_margin,
+            "two_x_floor": rec["keep_threshold"]}
+
+
+def _judge_prereg4(arm: str, ref: str, floor: dict, pair_rows: dict, ctx=None) -> dict:
+    """BOX1-LEVER (PREREG_BOX1_LEVER_2026-11-30): the BX arms' four clauses, in the PREREG's numbering. Same rows, same ``lever_read`` / ``clause3_vetoes`` machinery as
+    ``judge`` -- no second estimator, no second keep rule -- with (a) clause 1 = the primary separated in the good direction AND beyond 2 x floor, (b) clause 2 = the ``bar`` spec
+    (separated, beyond 2 x floor, AND a good-direction delta >= its margin), (c) clause 3 / 4 = the arm-scoped ``veto`` specs (separated worse beyond 2 x floor)."""
+    spec = ARMS[arm]
+    reads, primary, bar = [], None, None
+    scope = {3: set(), 4: set()}
+    for m in spec["metrics"]:
+        if m["role"] == "veto":
+            scope[m["clause"]].update(m["keys"])
+            continue
+        rec = {"id": m["id"], "text": m["text"], "role": m["role"], "keys": list(m["keys"]), "status": m["status"], "proxies": []}
+        rec.update(_read_key(floor, pair_rows, m["keys"][0]))
+        reads.append(rec)
+        if m["role"] == "primary":
+            primary = rec
+        elif m["role"] == "bar":
+            bar, bar_margin = rec, m["margin"]
+    c3 = clause3_vetoes(floor, pair_rows, set(), scope[3] | scope[4])
+    failing, not_computable, clauses = [], [], {}
+    if primary["state"] == "READ":
+        lr = primary["lever_read"]
+        ok = bool(lr["separated_good_direction"] and lr["exceeds_2x_floor"])
+        clauses["1"] = {"pass": ok, "key": primary["key"], "delta": primary["delta"], "separated_good_direction": bool(lr["separated_good_direction"]),
+                        "exceeds_2x_floor": bool(lr["exceeds_2x_floor"]), "two_x_floor": primary["keep_threshold"]}
+        if not ok:
+            failing.append({"clause": 1, "text": "boxes / object (%s) is not separated LOWER beyond 2 x floor (delta %+.6g, separated %s, 2 x floor %.6g)"
+                            % (primary["key"], primary["delta"], primary["separated"], primary["keep_threshold"])})
+    else:
+        clauses["1"] = {"pass": None, "why": primary["state"]}
+        not_computable.append("clause 1: the primary '%s' is %s: %s" % (primary["text"], primary["state"], primary.get("why", "")))
+    if bar["state"] == "READ":
+        b = _bar_pass(bar, bar_margin)
+        clauses["2"] = b
+        if not b["pass"]:
+            failing.append({"clause": 2, "text": "AP@2 m all (%s) is not separated HIGHER beyond 2 x floor by >= %+.2f (delta %+.6g, separated %s, 2 x floor %.6g)"
+                            % (bar["key"], bar_margin, bar["delta"], bar["separated"], bar["keep_threshold"])})
+    else:
+        clauses["2"] = {"pass": None, "why": bar["state"]}
+        not_computable.append("clause 2: the bar '%s' is %s: %s" % (bar["text"], bar["state"], bar.get("why", "")))
+    by = {3: [], 4: []}
+    for x in c3["vetoes"]:
+        by[4 if x["metric"] in scope[4] else 3].append(x)
+    for n, title in ((3, "an AP metric"), (4, "TP class accuracy")):
+        keys = scope[n]
+        incomplete = sorted(set(k for k in c3["unread"] + c3["undefined_in_pair"] + c3["no_floor"] + c3["missing_uncovered"] if k in keys))
+        clauses[str(n)] = {"pass": (False if by[n] else (None if incomplete else True)), "vetoes": [x["metric"] for x in by[n]], "incomplete": incomplete, "keys": sorted(keys)}
+        if by[n]:
+            failing.append({"clause": n, "text": "veto: %s is separated worse beyond 2 x its floor: %s" % (title, ", ".join(
+                "%s (delta %+.6g, 2 x floor %.6g)" % (x["metric"], x["delta"], x["keep_threshold"]) for x in by[n]))})
+        elif incomplete:
+            not_computable.append("clause %d not complete: %s not read / undefined / without a floor row: %s" % (n, title, ", ".join(incomplete)))
+    beside = [dict({"id": "%s.beside.%s" % (arm, k), "text": t, "keys": [k]}, **_read_beside(floor, pair_rows, k, ctx)) for k, t in BX_BESIDE]
+    for r in beside:
+        if r["state"] == "NOT-COMPUTABLE":                   # `_read_beside`'s reasons are the map rows'; a box row is simply absent from this pair
+            r["why"] = "no paired row for %s in this read (the paired eval does not emit it: an evaluator that predates it?)" % r["key"]
+    out = {"reads": reads, "clause3": c3, "failing_clauses": failing, "not_computable": not_computable, "alternative_reading": None, "named_guards": [],
+           "bx_clauses": clauses, "bx_scheme": "PREREG_BOX1_LEVER_2026-11-30 clause numbering (1 boxes/object, 2 AP@2 m >= +%.2f, 3 AP veto, 4 TP class accuracy)" % BX_AP2_MARGIN,
+           "beside_bx": beside}
+    out["verdict"] = "DROP" if failing else ("NOT-COMPUTABLE" if not_computable else "KEEP")
+    return out
+
+
+def bx_read_gate(arm: str, gate_paths) -> "dict | None":
+    """BXDNL6 is read ONLY if BXDN and BXL6 both pass prereg clause 1 (PREREG_BOX1_LEVER table). ``None`` for an arm with no gate. For a gated arm: the gate verdict files
+    (``VERDICT_<ARM>.json``, each a status-OK read vs C0 whose ``bx_clauses['1']['pass']`` is True) must be given, or the read is REFUSED (never silently ungated)."""
+    rg = ARMS[arm].get("read_gate")
+    if not rg:
+        return None
+    if not gate_paths:
+        raise Refused("%s is read only if %s each pass prereg clause %d (PREREG_BOX1_LEVER): pass --gate-verdict VERDICT_<ARM>.json for each" % (
+            arm, " and ".join(rg["arms"]), rg["clause"]))
+    seen = {}
+    for p in gate_paths:
+        g = _load_json(p, "gate verdict")
+        seen[g.get("arm")] = (g, p)
+    out = {"requires": list(rg["arms"]), "clause": rg["clause"], "gates": {}}
+    for a in rg["arms"]:
+        if a not in seen:
+            raise Refused("--gate-verdict: no verdict file for %s (have %s)" % (a, sorted(k for k in seen if k)))
+        g, p = seen[a]
+        if g.get("status") != "OK" or g.get("ref") != "C0" or str((g.get("bx_clauses") or {}).get(str(rg["clause"]), {}).get("pass")) != "True":
+            raise Refused("%s is not read: its gate %s is not an OK read vs C0 with prereg clause %d PASS (status %r, ref %r, clause %r)" % (
+                arm, a, rg["clause"], g.get("status"), g.get("ref"), (g.get("bx_clauses") or {}).get(str(rg["clause"]), {}).get("pass")))
+        out["gates"][a] = {"path": str(p), "sha256": _sha256(p), "clause_pass": True}
+    return out
+
+
 def judge(arm: str, ref: str, floor: dict, pair_rows: dict, ctx=None) -> dict:
     """The verdict from LITERAL rows. ``pair_rows``: metric -> {ref, arm, delta, ci_lo, ci_hi, separated, undefined}.  ``ctx`` (optional, from
     ``build_verdict``): ``{"rasters": bool, "thresholds": bool}``, only to word WHY a beside edge row is absent. The ``clause3=False`` specs are read
     into ``beside_pedgefit`` and touch nothing else (not ``reads``, not a clause, not the verdict)."""
+    if ARMS[arm].get("scheme") == "prereg4":                 # BOX1-LEVER: the PREREG's four clauses (every other arm is untouched by this branch)
+        return _judge_prereg4(arm, ref, floor, pair_rows, ctx)
     spec = ARMS[arm]
     reads, named_guards, unevaluable_guards, beside = [], [], [], []
     primary = None
@@ -809,6 +979,7 @@ def _families() -> list:
 
 
 def resolve_ref(arm: str, ref):
+    arm = canonical_arm(arm)
     if arm not in ARMS:
         raise Refused("unknown arm %r (known: %s)" % (arm, ", ".join(DESIGN_ARMS)))
     s = ARMS[arm]
@@ -861,7 +1032,8 @@ def _thresholds_protocol(out, checks, problems, floor, rast_meta, e_arm, e_ref, 
 
 
 def build_verdict(floor_path, paired, eval_arm, eval_ref, arm, ref=None, *, rast_arm=None, rast_ref=None, rast_names=None, rast_stride=1,
-                  psw_key="psw", floor_eval_c0=None, boot=None, seed=None, lift_valid=None, thr_arm=None, thr_ref=None, beside_d3=False) -> dict:
+                  psw_key="psw", floor_eval_c0=None, boot=None, seed=None, lift_valid=None, thr_arm=None, thr_ref=None, beside_d3=False, gate_verdicts=None) -> dict:
+    arm = canonical_arm(arm)                                 # BOX1-LEVER: the prereg's `BX-DN` spelling is accepted; the arm is `BXDN`
     out = {"schema": SCHEMA, "tier": TIER, "arm": arm, "keep_rule": KEEP_RULE, "keep_factor": KEEP_FACTOR, "status": "OK", "verdict": None,
            "estimator": {"answers": "another draw of EPISODES, NOT another training run: the floor |C1-C0| is ONE seed pair (n = 1) and "
                                     "the arm is ONE training run"}}
@@ -881,6 +1053,9 @@ def build_verdict(floor_path, paired, eval_arm, eval_ref, arm, ref=None, *, rast
         seed = int(fe["seed"]) if seed is None else int(seed)
         ref = resolve_ref(arm, ref)
         out.update(ref=ref, kind=ARMS[arm]["kind"], mapping=_mapping_entry(arm))
+        rg = bx_read_gate(arm, gate_verdicts)                # BXDNL6: refused unless BXDN and BXL6 both passed prereg clause 1 (None for every other arm)
+        if rg is not None:
+            out["read_gate"] = rg
         e_arm, e_ref, ep = fl._load_eval(eval_arm), fl._load_eval(eval_ref), fl._load_eval(paired)
         out["inputs"] = {k: {"path": str(p), "sha256": _sha256(p)} for k, p in (("eval_arm", eval_arm), ("eval_ref", eval_ref), ("paired", paired))}
         if (rast_arm is None) != (rast_ref is None):
@@ -1080,7 +1255,26 @@ def render_md(v: dict) -> str:
     if v.get("alternative_reading"):
         L += ["", "Alternative (conjunction) reading, NOT the decision: every listed primary kept -> **%s**." % v["alternative_reading"]["all_listed_primaries_kept"]]
     c3 = v["clause3"]
-    L += ["", "## Clause 3 -- no other perception primary separated worse beyond 2 x its floor", "",
+    if v.get("bx_clauses"):                                  # BOX1-LEVER: the PREREG's clauses, then the beside rows
+        L += ["", "## PREREG_BOX1_LEVER clauses (%s)" % v["bx_scheme"], "", "| clause | pass | detail |", "|---|---|---|"]
+        for n in ("1", "2", "3", "4"):
+            c = v["bx_clauses"][n]
+            det = ("delta %+.6g, 2 x floor %s" % (c["delta"], _f(c["two_x_floor"])) if "delta" in c else
+                   ("vetoes: %s; incomplete: %s" % (", ".join(c["vetoes"]) or "none", ", ".join(c["incomplete"]) or "none") if "vetoes" in c else c.get("why", "")))
+            L.append("| %s | %s | %s |" % (n, {True: "PASS", False: "FAIL", None: "NOT-COMPUTABLE"}[c["pass"]], det))
+        if v.get("read_gate"):
+            L += ["", "Read gate (%s read only if %s pass clause %d): %s" % (v["arm"], " and ".join(v["read_gate"]["requires"]), v["read_gate"]["clause"],
+                                                                         ", ".join("%s %s" % (k, g["sha256"][:12]) for k, g in v["read_gate"]["gates"].items()))]
+        L += ["", "Beside (never deciding): post-hoc-NMS AP@2 m on both arms and the precision / recall split at the fixed gate.", "",
+              "| metric | key | ref | arm | delta | 95 % CI | separated? |", "|---|---|---|---|---|---|---|"]
+        for r in v["beside_bx"]:
+            if r["state"] == "READ":
+                L.append("| %s | `%s` | %s | %s | %+.6g | [%s, %s] | %s |" % (r["text"], r["key"], _f(r["ref_point"]), _f(r["arm_point"]), r["delta"], _f(r["ci_lo"]), _f(r["ci_hi"]),
+                                                                           "yes" if r["separated"] else "no"))
+            else:
+                L.append("| %s | `%s` | **%s** | | | | |" % (r["text"], r["key"], r["state"]))
+    L += ["", "## Clause 3 -- no other perception primary separated worse beyond 2 x its floor" if not v.get("bx_clauses") else
+          "## Veto sweep (clauses 3 and 4 above): the arm-scoped AP rows and TP class accuracy", "",
           "Swept over the sec. 4.3 table's perception primaries but the arm's own primary keys and named proxies (excluded: %s): %d rows checked; %d vetoes; "
           "%d not read; %d undefined on the pair; %d without a floor. Other floor rows separated worse beyond 2 x their floor (INFORMATIVE, never a veto): %d."
           % (", ".join("`%s`" % k for k in c3["excluded"]) or "none", c3["checked"], len(c3["vetoes"]), len(c3["unread"]), len(c3["undefined_in_pair"]),
@@ -1295,15 +1489,19 @@ def main(argv=None) -> int:
     ap.add_argument("--map-beside-d3", action="store_true",
                     help="also count M1's two design beside rows on the rasters (lane tolerance-IoU, drivable-boundary recall @0.3 m; hold_r9_d3beside): "
                          "clause3=False, never decide; unset = byte-identical")
+    ap.add_argument("--gate-verdict", action="append", default=None,
+                    help="BXDNL6 only (PREREG_BOX1_LEVER: read only if BXDN and BXL6 both pass clause 1): the VERDICT_BXDN.json / VERDICT_BXL6.json files vs C0, one per flag")
     ap.add_argument("--boot", type=int, help="must equal the floor's B (default: the floor's)")
     ap.add_argument("--seed", type=int, help="must equal the floor's seed (default: the floor's)")
     ap.add_argument("--out-dir", required=True)
     a = ap.parse_args(argv)
+    a.arm = canonical_arm(a.arm)
     od = Path(a.out_dir)
     od.mkdir(parents=True, exist_ok=True)
     v = build_verdict(a.floor, a.paired, a.eval_arm, a.eval_ref, a.arm, a.ref, rast_arm=a.rast_arm, rast_ref=a.rast_ref, rast_names=a.rast_names,
                       rast_stride=a.rast_stride, psw_key=a.psw_key, floor_eval_c0=a.floor_eval_c0, boot=a.boot, seed=a.seed,
-                      lift_valid=a.lift_valid, thr_arm=a.map_thresholds_arm, thr_ref=a.map_thresholds_ref, beside_d3=a.map_beside_d3)
+                      lift_valid=a.lift_valid, thr_arm=a.map_thresholds_arm, thr_ref=a.map_thresholds_ref, beside_d3=a.map_beside_d3,
+                      gate_verdicts=a.gate_verdict)
     stem = "VERDICT_%s" % a.arm
     (od / (stem + ".json")).write_text(json.dumps(v, indent=1, default=float, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     (od / (stem + ".md")).write_text(render_md(v), encoding="utf-8", newline="\n")

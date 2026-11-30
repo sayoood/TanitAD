@@ -56,6 +56,22 @@
   * **BX-Q reproduces B3's veto and BX-DN does not.** The attribution is MEASURED: the quality target is the score-scale defect. That holds whatever BX-DN's own result is.
   * **FAIL (no arm passes).** Next is a one-to-many auxiliary assignment (a Group-DETR / H-DETR style extra one-to-many head, discarded at inference). That is a code item: it is pre-registered then, not built now.
 
+## 4a. AMENDMENT, BEFORE ANY BX DATA (MM 4a3d05, 2026-11-30 ~01:45Z): BX-L6 and BX-DNL6 start as an exact identity
+
+* **Found while wiring the arms** (hand-back of `hold_r9_bx_arms`, verified from source at a4c567ef).
+  * `Box3DSlotDecoder.extend_depth` appends deep copies of layer 0's FRESH build-time init (`stack/tanitad/models/box3d_head.py:328-341`).
+  * The warm start loads layers 0-2 from refcv8 and leaves layers 3-5 at that init, because they are named exempt in `refcv9_perc_rig.box_c5_exemptions`.
+  * ⇒ As built, BX-L6 would stack three RANDOM layers on three trained ones. Its 4,000 steps would then measure *"can three random layers be trained this fast"*, not *"does depth de-duplicate"*. A FAIL would be uninterpretable.
+* **The decoder makes an exact identity possible.** Its layers are pre-norm (`nn.TransformerDecoderLayer(..., norm_first=True)`), and one final norm + head reads every layer (`stack/tanitad/models/agent_slots.py:642-708`).
+  * Zeroing a new layer's `self_attn.out_proj`, `multihead_attn.out_proj` and `linear2` (weights and biases) makes it the identity on the query stream: x + 0 + 0 + 0.
+* **Committed.**
+  * BX-L6 and BX-DNL6 run ONLY with the appended layers initialised that way.
+  * Then step 0 of BX-L6 equals C0's forward exactly, and its deep-supervision terms at layers 3-5 equal layer 2's.
+  * ⛔ A fresh-init depth arm is not admissible as this experiment.
+  * The build lands before either arm may be launch-gated. The provenance stamp records the init.
+* **Disclosed confound, inherent to depth:** six deep-supervision terms instead of three put more weight on the shared head. It is reported beside, not corrected.
+* The bars, arms and outcomes in §4 are unchanged.
+
 ## 5. Compute and when
 
 * **Cost.** About 6 Thor-hours per arm (ESTIMATED from B3: 4,000 steps at 500–1,000 steps per hour), so about 18–24 h for the three single arms. This is after E3's final read; Thor is the only rig that has run this box rig.
