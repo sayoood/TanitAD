@@ -153,11 +153,17 @@ NEAR20_ARMS = {"M1N20": {"w_map_hires": 1.0, "near_m": "20", "near_lift_m": "20"
 #: it is neither a plain near-band arm nor an `OWN_ENC_FLAG` (128-channel) arm, and the sets pinned for those two stay what they were.
 OWN_ENC_L64_FLAG = "--r9-map-own-enc-lift64"
 OWN_ENC_L64_ARMS = {"M3N20L64": {"w_map_hires": 1.0, "near_m": "20", "near_lift_m": "20"}}
+#: refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30 s3a): F1N20 = M1N20's argv + `--r9-map-fpn --r9-map-pv-aux --w-map-pv-aux 1.0` right after the near-band pair; F1N20W10 = the same with the aux weight 10
+#: (the dose arm; refused by the verdict unless F1N20 failed bar (1) with the vetoes clean). A SEPARATE table (the M3N20L64 precedent). `--w-map-pv-aux`'s default 0.0 keeps the loss OUT of the total
+#: and `map_f1_flag.pin_args` refuses `--r9-map-pv-aux` at 0, so the weight is NAMED in the argv.
+F1_FPN_FLAG, F1_PV_FLAG, F1_W_FLAG = "--r9-map-fpn", "--r9-map-pv-aux", "--w-map-pv-aux"
+F1_ARMS = {"F1N20": {"w_map_hires": 1.0, "near_m": "20", "near_lift_m": "20", "w_map_pv_aux": "1.0"},
+           "F1N20W10": {"w_map_hires": 1.0, "near_m": "20", "near_lift_m": "20", "w_map_pv_aux": "10"}}
 
 
 def _near_row(arm: str):
     """The arm's near-band row (NEAR20_ARMS or OWN_ENC_L64_ARMS), else None (the default 10 m near band)."""
-    return NEAR20_ARMS.get(arm) or OWN_ENC_L64_ARMS.get(arm)
+    return NEAR20_ARMS.get(arm) or OWN_ENC_L64_ARMS.get(arm) or F1_ARMS.get(arm)
 
 
 def banded_near_lift_m(arm: str) -> str:
@@ -184,8 +190,8 @@ def map_arm_argv(c0_argv, arm: str, out: str | None = None, w: float | None = No
     `--map-hires-near-lift-m` 20 -> 10, `--out` = the arm's run directory. Anything else in C0's argv is carried verbatim.
     M3 (`w` REQUIRED, > 0; refused for the fixed-w arms) additionally gets `--r9-map-own-enc` right after `--r9-map-banded`.
     M3N20 (E1-M3N20) = M3 with M1N20's near band: `--r9-map-own-enc` right after `--r9-map-banded`, then `--r9-map-banded-near-m 20`, near lift 20."""
-    if arm not in MAP_ARMS and arm not in OWN_ENC_ARMS and arm not in NEAR20_ARMS and arm not in OWN_ENC_L64_ARMS:
-        raise SystemExit("[r9-e1-argv] map arm %r not in %s" % (arm, sorted(MAP_ARMS) + list(OWN_ENC_ARMS) + sorted(NEAR20_ARMS) + sorted(OWN_ENC_L64_ARMS)))
+    if arm not in MAP_ARMS and arm not in OWN_ENC_ARMS and arm not in NEAR20_ARMS and arm not in OWN_ENC_L64_ARMS and arm not in F1_ARMS:
+        raise SystemExit("[r9-e1-argv] map arm %r not in %s" % (arm, sorted(MAP_ARMS) + list(OWN_ENC_ARMS) + sorted(NEAR20_ARMS) + sorted(OWN_ENC_L64_ARMS) + sorted(F1_ARMS)))
     if arm in OWN_ENC_ARMS:
         if w is None:
             raise SystemExit("[r9-e1-argv] map arm %s needs --w-map-hires: it is the M2 winner's weight, chosen after M2a / M2b are read "
@@ -197,7 +203,7 @@ def map_arm_argv(c0_argv, arm: str, out: str | None = None, w: float | None = No
     out = _thor_path(out or MAP_ARM_OUT % arm, "--out")
     groups = split_groups(c0_argv)
     have = [f for f, _ in groups]
-    if BANDED_FLAG in have or OWN_ENC_FLAG in have or NEAR_M_FLAG in have or OWN_ENC_L64_FLAG in have:
+    if BANDED_FLAG in have or OWN_ENC_FLAG in have or NEAR_M_FLAG in have or OWN_ENC_L64_FLAG in have or F1_FPN_FLAG in have or F1_PV_FLAG in have or F1_W_FLAG in have:
         raise SystemExit("[r9-e1-argv] the base argv already carries %s -- derive map arms from C0's argv" % BANDED_FLAG)
     for f in ("--w-map-hires", "--map-hires-near-lift-m", "--map-hires-near-refine-blocks", "--out"):
         if have.count(f) != 1:
@@ -219,6 +225,8 @@ def map_arm_argv(c0_argv, arm: str, out: str | None = None, w: float | None = No
                 argv.append(OWN_ENC_L64_FLAG)                          # E1-M3N20L64: right after the banded flag (M3N20's position), before the near-band pair
             if _near_row(arm) is not None:
                 argv += [NEAR_M_FLAG, _near_row(arm)["near_m"]]        # E1-NEAR20: the near lever; an M1 / M2 / M3 argv never carries the flag
+            if arm in F1_ARMS:
+                argv += [F1_FPN_FLAG, F1_PV_FLAG, F1_W_FLAG, F1_ARMS[arm]["w_map_pv_aux"]]      # the weight NAMED: its default 0 disables the loss
     return argv
 
 
@@ -447,6 +455,12 @@ def check_map_arm_pins(argv, arm: str | None = None) -> None:
         if abs(MBF.near_m(args) - want) > 1e-9 or (NEAR_M_FLAG in argv) != (_near_row(arm) is not None):
             raise SystemExit("[r9-e1-argv] arm %s: the parsed near-band end is %r (flag %s), expected %g%s" % (
                 arm, MBF.near_m(args), "present" if NEAR_M_FLAG in argv else "absent", want, " via " + NEAR_M_FLAG if _near_row(arm) is not None else ""))
+    from tanitad.train import map_f1_flag as F1M
+    if arm is not None and any((f in argv) != (arm in F1_ARMS) for f in (F1_FPN_FLAG, F1_PV_FLAG, F1_W_FLAG)):       # refcv9 F1: the three flags are the F1 arms', both ways
+        raise SystemExit("[r9-e1-argv] arm %s: the F1 flags must be present exactly for the F1 arms" % arm)
+    F1M.pin_args(args)
+    if arm in F1_ARMS and not (F1M.fpn_on(args) and F1M.pv_on(args) and abs(F1M.weight(args) - float(F1_ARMS[arm]["w_map_pv_aux"])) < 1e-12):
+        raise SystemExit("[r9-e1-argv] arm %s: the F1 flags did not parse as on with weight %s" % (arm, F1_ARMS[arm]["w_map_pv_aux"]))
     from tanitad.train import map_own_enc_flag as MOE
     if arm is not None and (OWN_ENC_FLAG in argv) != (arm in OWN_ENC_ARMS):         # E1-M3N20: the flag is the arm's, both ways
         raise SystemExit("[r9-e1-argv] arm %s: %s is %s in the argv, expected %s" % (
@@ -487,7 +501,7 @@ def main(argv=None) -> int:
     ap.add_argument("--base", default=None, help="refcv8_launch_argv_base.json (a dict with key 'argv')")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--out", default=None, help="the run directory on Thor")
-    ap.add_argument("--map-arm", choices=sorted(MAP_ARMS) + list(OWN_ENC_ARMS) + sorted(NEAR20_ARMS) + sorted(OWN_ENC_L64_ARMS), default=None,
+    ap.add_argument("--map-arm", choices=sorted(MAP_ARMS) + list(OWN_ENC_ARMS) + sorted(NEAR20_ARMS) + sorted(OWN_ENC_L64_ARMS) + sorted(F1_ARMS), default=None,
                     help="M-GATE: emit the map-lever arm (M1 / M2a / M2b; E1-REC2: M3, which needs --w-map-hires; E1-NEAR20: M1N20 = M1 with the "
                          "near band 0-20 m; E1-M3N20: M3N20 = M3 with the near band 0-20 m, which needs --w-map-hires) from C0's argv.json given as --base (seed 0)")
     ap.add_argument("--w-map-hires", type=float, default=None,
@@ -548,6 +562,10 @@ def main(argv=None) -> int:
                              vs=("M3: the near-band end 10 -> 20 m, nothing else" if a.map_arm in OWN_ENC_ARMS
                                  else "M1N20: --r9-map-own-enc-lift64, nothing else (PREREG_M3N20L64)" if a.map_arm in OWN_ENC_L64_ARMS
                                  else "M1: the near-band end 10 -> 20 m, nothing else"))
+            if a.map_arm in F1_ARMS:
+                lever.update(f1_flags=[F1_FPN_FLAG, F1_PV_FLAG, F1_W_FLAG], w_map_pv_aux=float(F1_ARMS[a.map_arm]["w_map_pv_aux"]),
+                             w_map_pv_aux_source="PREREG_F1_MAP_LEVER_2026-11-30 s3a: " + ("the registered aux weight 1.0" if a.map_arm == "F1N20" else "the registered dose arm, aux weight 10"),
+                             vs="M1N20: the F1 flags (FPN map tap + image-plane aux + its weight), nothing else")
             if a.map_arm in OWN_ENC_L64_ARMS:
                 lever.update(own_enc_lift64_flag=OWN_ENC_L64_FLAG, w_map_hires_source="PREREG_M3N20L64: M1N20's weight 1.0 (committed, not operator-supplied)")
             if a.map_arm in OWN_ENC_ARMS:

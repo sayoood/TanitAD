@@ -624,6 +624,10 @@ OWN_ENC_FLAG = "--r9-map-own-enc"
 #: a test pins the two). ARGV-ONLY: the harness has no manual form of it (the record must be built from the argv it is bound to).
 OWN_ENC_L64_FLAG = "--r9-map-own-enc-lift64"
 BANDED_FLAG = "--r9-map-banded"
+#: refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30; ``map_f1_flag.FLAG_FPN`` / ``FLAG_PV``, a test pins the two): the FPN map tap and the image-plane aux head. ARGV-ONLY like the
+#: 64-channel encoder: the record must be built from the argv it is bound to (the launch gate compares the argv's flags to the record's ``fpn`` / ``pv_aux`` stamps both ways).
+F1_FPN_FLAG = "--r9-map-fpn"
+F1_PV_FLAG = "--r9-map-pv-aux"
 
 
 def launch_argv_facts(path, argv_sha256: str = "") -> dict:
@@ -639,7 +643,8 @@ def launch_argv_facts(path, argv_sha256: str = "") -> dict:
         raise SystemExit(f"⛔ --launch-argv {path} hashes to {sha[:12]}, --launch-argv-sha256 is {argv_sha256[:12]}: the record would be "
                          f"built from one argv and bound to another")
     flags = {t.split("=", 1)[0] for t in argv if t.startswith("--")}
-    return {"argv": argv, "sha256": sha, "own_enc": OWN_ENC_FLAG in flags, "banded": BANDED_FLAG in flags, "own_enc_lift64": OWN_ENC_L64_FLAG in flags}
+    return {"argv": argv, "sha256": sha, "own_enc": OWN_ENC_FLAG in flags, "banded": BANDED_FLAG in flags, "own_enc_lift64": OWN_ENC_L64_FLAG in flags,
+            "fpn": F1_FPN_FLAG in flags, "pv_aux": F1_PV_FLAG in flags}
 
 
 def resolve_own_enc_lift64(facts: dict | None) -> bool:
@@ -652,6 +657,18 @@ def resolve_own_enc_lift64(facts: dict | None) -> bool:
     if facts["own_enc"]:
         raise SystemExit(f"⛔ the launch argv carries {OWN_ENC_L64_FLAG} together with {OWN_ENC_FLAG}: they are exclusive")
     return True
+
+
+def resolve_f1(facts: dict | None) -> tuple:
+    """refcv9 F1: ``(fpn, pv_aux)`` the launch argv asks for (No argv -> both False: there is no manual form). REFUSES either without ``--r9-map-banded`` (F1 is the banded head's
+    lever) and ``--r9-map-pv-aux`` without ``--r9-map-fpn`` (the aux head reads the FPN-fused map) -- the trainer's own pins refuse both too."""
+    if facts is None or not (facts.get("fpn") or facts.get("pv_aux")):
+        return False, False
+    if not facts["banded"]:
+        raise SystemExit(f"⛔ the launch argv carries {F1_FPN_FLAG} / {F1_PV_FLAG} without {BANDED_FLAG}: F1 is the banded head's lever")
+    if facts.get("pv_aux") and not facts.get("fpn"):
+        raise SystemExit(f"⛔ the launch argv carries {F1_PV_FLAG} without {F1_FPN_FLAG}: the aux head reads the FPN-fused map")
+    return bool(facts.get("fpn")), bool(facts.get("pv_aux"))
 
 
 def resolve_own_enc(own_enc_flag: bool, facts: dict | None) -> tuple:
@@ -722,7 +739,7 @@ def t1_record_fields(path, argv_sha256: str = "") -> dict:
     if path is None:
         return {}
     facts = launch_argv_facts(path, argv_sha256)
-    if facts["banded"] or facts["own_enc"] or facts["own_enc_lift64"]:
+    if facts["banded"] or facts["own_enc"] or facts["own_enc_lift64"] or facts["fpn"] or facts["pv_aux"]:
         raise SystemExit(f"⛔ the launch argv carries {BANDED_FLAG} / {OWN_ENC_FLAG} / {OWN_ENC_L64_FLAG}: it builds the BANDED head, whose record is the /2-banded one (--banded)")
     return t1_stamp_fields(facts)
 #: channel -> the inherited class whose bar it carries: drv = codes {1,2,3,4,6} (the area rule, drivable's bar), sdw = 7,
@@ -768,6 +785,13 @@ def _banded_forward(trunk, branch, data, idx, device, arm):
     elif arm in ("s8_detached", "frozen_trunk"):
         s8 = s8.detach()
     kw = {"near_block_zeros": True} if arm == "near_block_zeros" else {}
+    if getattr(branch, "fpn", None) is not None:   # refcv9 F1: the FPN also reads the trunk's stride-16 / 32 maps (temporally fused, as the trainer's rig hands them)
+        s16, s32, _ = trunk.forward_features(xn, already_normalised=True)
+        if arm == "s8_zeros":
+            s16, s32 = torch.zeros_like(s16), torch.zeros_like(s32)     # R2 stays 'no image information': the FPN must not smuggle it back in through s16 / s32
+        elif arm in ("s8_detached", "frozen_trunk"):
+            s16, s32 = s16.detach(), s32.detach()
+        kw.update(fmap_s16=s16, fmap_s32=s32)
     out = branch(s8, data["grid"][idx].to(device), data["valid"][idx].to(device), **kw)
     mb = out["map_banded"]
     return list(mb["logits"]), list(mb["unobs"])
@@ -1040,6 +1064,7 @@ def main_banded(a) -> int:
     facts = launch_argv_facts(a.launch_argv, a.launch_argv_sha256) if a.launch_argv is not None else None
     own_enc, own_enc_source = resolve_own_enc(bool(a.own_enc), facts)
     own_enc_l64 = resolve_own_enc_lift64(facts)             # E1-M3N20L64: the argv decides (no manual form)
+    f1_fpn, f1_pv = resolve_f1(facts)                       # refcv9 F1: the argv decides (no manual form)
     check_near_vs_argv(near_m, facts)                        # E1-NEAR20: the record's near band = the argv's (refuses in seconds, before the trunk)
     from tanitad.models import timm_trunk as TT
     from tanitad.models.trunk_shapes import frame_for_width
@@ -1057,8 +1082,10 @@ def main_banded(a) -> int:
                             grad_ckpt=(a.grad_ckpt == "on"), near_lift_x_m=float(a.near_lift_m),
                             near_refine_blocks=int(a.near_refine_blocks), decision_rule=spec["thresholds"]["decision_rule"],
                             class_weights_sha256="", banded=True, banded_near_m=near_m, **({"own_enc": True} if own_enc else {}),
-                            **({"own_enc_lift64": True} if own_enc_l64 else {}))
-    branch = H.MapHiresBranch(hcfg, d_image=trunk.s8_dim, image_hw=trunk.s8_shape)
+                            **({"own_enc_lift64": True} if own_enc_l64 else {}), **({"fpn": True} if f1_fpn else {}), **({"pv_aux": True} if f1_pv else {}))
+    # refcv9 F1: the FPN branch is built exactly as the trainer builds it (`refc_v3`: d_s16 / d_s32 from the BUILT trunk); without the flags the call is the tip's
+    branch = (H.MapHiresBranch(hcfg, d_image=trunk.s8_dim, image_hw=trunk.s8_shape, d_s16=trunk.s16_dim, d_s32=trunk.s32_dim) if f1_fpn
+              else H.MapHiresBranch(hcfg, d_image=trunk.s8_dim, image_hw=trunk.s8_shape))
     geom = MB.band_geometry(extent.x_max_m, extent.y_half_m, near_m)
     hi_m = banded_hi_m(spec["thresholds"].get("band", "0_20"), extent.band_keys)
     fp = {"trunk_init_sha256": _fingerprint(trunk), "branch_init_sha256": _fingerprint(branch)}
@@ -1079,6 +1106,7 @@ def main_banded(a) -> int:
            #: E1-REC2: what the harness was asked to build (the gate also reads `branch_config`, which is what it BUILT)
            "own_enc": own_enc, "own_enc_source": own_enc_source,
            **({"own_enc_lift64": True} if own_enc_l64 else {}),         # E1-M3N20L64: absent for every other record (byte-for-byte what it was)
+           **({"fpn": True} if f1_fpn else {}), **({"pv_aux": True} if f1_pv else {}),      # refcv9 F1: absent for every other record
            "extent": extent.as_dict(), "branch_config": hcfg.as_dict(), "near_lift_m": float(a.near_lift_m),
            "near_refine_blocks": int(a.near_refine_blocks), "tap": tap,
            "trunk_levers": {k: tsp.get(k) for k in ("chunk_ckpt", "bf16", "channels_last", "fold_bn")},
@@ -1133,13 +1161,16 @@ def identity_block(launch_argv, harness: dict) -> dict:
     facts = None
     if launch_argv is not None:
         flags = {str(t).split("=", 1)[0] for t in launch_argv if str(t).startswith("--")}
-        facts = {"argv": list(launch_argv), "own_enc": OWN_ENC_FLAG in flags, "banded": BANDED_FLAG in flags, "own_enc_lift64": OWN_ENC_L64_FLAG in flags}
-        if not banded and (facts["banded"] or facts["own_enc"] or facts["own_enc_lift64"]):
+        facts = {"argv": list(launch_argv), "own_enc": OWN_ENC_FLAG in flags, "banded": BANDED_FLAG in flags, "own_enc_lift64": OWN_ENC_L64_FLAG in flags,
+                 "fpn": F1_FPN_FLAG in flags, "pv_aux": F1_PV_FLAG in flags}
+        if not banded and (facts["banded"] or facts["own_enc"] or facts["own_enc_lift64"] or facts["fpn"] or facts["pv_aux"]):
             raise SystemExit(f"⛔ the launch argv carries {BANDED_FLAG} / {OWN_ENC_FLAG} / {OWN_ENC_L64_FLAG}: it builds the BANDED head, whose record is the /2-banded one (--banded)")
     own_enc = bool(resolve_own_enc(manual, facts)[0]) if banded else False
     own_enc_l64 = bool(resolve_own_enc_lift64(facts)) if banded else False
+    f1_fpn, f1_pv = resolve_f1(facts) if banded else (False, False)
     core = {"schema": IDENTITY_SCHEMA, "tool": "map_hires_overfit.py", "effective_build_argv": [],
-            "build_facts": {"banded": banded, "own_enc": own_enc, **({"own_enc_lift64": True} if own_enc_l64 else {})}, "data_roots": dict(harness.get("roots") or {}),
+            "build_facts": {"banded": banded, "own_enc": own_enc, **({"own_enc_lift64": True} if own_enc_l64 else {}),
+                            **({"fpn": True} if f1_fpn else {}), **({"pv_aux": True} if f1_pv else {})}, "data_roots": dict(harness.get("roots") or {}),
             "other_args": oa, "audit_inputs": {}}
     return dict(core, identity_sha256=identity_sha256(core),
                 launch_argv_sha256=(hashlib.sha256(json.dumps(list(launch_argv), ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()

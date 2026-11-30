@@ -105,6 +105,8 @@ KEY_SRC = (
     (r"^nf_edge03_f_(0_5|5_10|10_20|20_40|5_20)$", _EVAL, 697, '"nf_edge03_f_"'),
     # M1's two design BESIDE rows (hold_r9_d3beside; E0d MAP-3a / MAP-3b): lane tolerance-IoU and drivable-boundary recall @0.3 m, emitted ONLY on a
     # read with --map-beside-d3 (r9_e1_eval._d3_stats_keys). The pooled 0-20 m lines come FIRST (key_src returns the first matching pattern).
+    # F1's drv IoU veto (hold_r9_f1_land): emitted by `r9_e1_drv_iou.iou_stat`, NOT by r9_e1_eval.py (the evaluator has no drivable-union IoU row)
+    (r"^drv_iou_(0_5|5_10|10_20|20_40)$", "stack/scripts/r9_e1_drv_iou.py", 71, '"drv_iou_%d_%d" % b'),
     (r"^lane_tiou05_0_20$", _EVAL, 875, '"lane_tiou05_0_20"'),
     (r"^lane_tiou05_(0_5|5_10|10_20|20_40)$", _EVAL, 872, '"lane_tiou05_'),
     (r"^drv_bnd_rec03_cells_0_20$", _EVAL, 881, '"drv_bnd_rec03_cells_0_20"'),
@@ -463,13 +465,54 @@ ARMS.update({
 })
 for _a in ("BXDN", "BXL6", "BXDNL6", "BXQ"):
     ARMS[_a]["metrics"] = _bx_metrics(_a)
+
+# ======================================================================================================================== F1 (refcv9 map lever, PREREG_F1_MAP_LEVER_2026-11-30)
+#: s3 + s3a: F1N20 (aux weight 1.0) and F1N20W10 (aux weight 10, the dose arm) each vs the reference M1N20, read_v3 protocol (each arm at its own FIT levels, the FLOOR v3 lift-valid mask,
+#: paired episode-cluster bootstrap B 2000 seed 0, the same DEV windows), every bar "separated AND beyond 2 x the C0/C1 floor". The prereg's own clauses (kept in ``failing_clauses``):
+#:   (1) `nf_swedge_prec_lv_5_20` separated HIGHER beyond 2 x floor;
+#:   (2) ONE conjunction role (sidewalk-only `nf_prec_5_10` and `nf_prec_10_20`): NEITHER separated worse beyond 2 x floor AND at least one separated better beyond 2 x floor;
+#:   (3) VETO, each separated worse beyond 2 x floor: `nf_prec_0_10`, `drv_iou_*` in ANY band, `ap2m_all`, `boxes_per_object_noNMS`.
+#: F1N20W10 is read ONLY if an F1N20 verdict shows (1) FAILED with (3) CLEAN (`f1_read_gate`; the BXDNL6 pattern). Beside, never deciding: lane tolerance-IoU, boundary recall @0.3 m.
+F1_FIRST_ARM, F1_DOSE_ARM = "F1N20", "F1N20W10"
+F1_SHAPE = (("nf_prec_5_10", "sidewalk-only corridor precision 5-10 m"), ("nf_prec_10_20", "sidewalk-only corridor precision 10-20 m"))
+F1_VETO = (("nf_prec_0_10", "corridor precision 0-10 m incl. lift-invalid cells", "higher"), ("ap2m_all", "box AP@2 m all (no NMS)", "higher"),
+           ("boxes_per_object_noNMS", "boxes per object at the fixed P=R gate, no NMS", "lower"))
+F1_DRV_KEYS = tuple("drv_iou_%d_%d" % b for b in ((0, 5), (5, 10), (10, 20), (20, 40)))
+
+
+def _f1_metrics(a: str) -> tuple:
+    return ((_map_primary(a + ".primary"),)
+            + tuple(_spec("%s.shape.%s" % (a, k), "%s (prereg clause 2, one conjunction role)" % t, "mapshape", (k,), "higher", clause=2) for k, t in F1_SHAPE)
+            + tuple(_spec("%s.veto.%s" % (a, k), "%s not separated worse (prereg clause 3 veto)" % t, "veto", (k,), b, clause=3) for k, t, b in F1_VETO)
+            + (_spec(a + ".veto.drv_iou", "drivable-union IoU in every band 0-5 / 5-10 / 10-20 / 20-40 m, not separated worse (prereg clause 3 veto)", "veto", F1_DRV_KEYS, "higher", clause=3),
+               _spec(a + ".beside.lane", "lane tolerance-IoU 0-20 m (beside)", "beside", (D3_LANE_KEY,), "higher", clause3=False),
+               _spec(a + ".beside.edge", "boundary recall @0.3 m (beside)", "beside", (D3_BOUNDARY_KEY,), "higher", clause3=False)))
+
+
+_F1_OUTCOMES = ("PREREG_F1_MAP_LEVER s3: PASS (1-3) -> F1 enters a decayed branch from E3's final checkpoint, read on MAP-2 and MAP-1 with the sealed instrument on HOLD (new compute: needs a PI go); "
+                "FAIL on (1) with (3) clean -> the dose arm F1N20W10 (aux weight 10, s3a), then (3) B1 depth supervision (--r9-box-depth-aux), then (4) full T1 (--r9-bev-warp, FAILED as built: "
+                "H-R9-E1-T1; T1v already in); after those (5) trunk swap R13 = a named PI decision")
+_F1_AMBIG = ("clause numbers in `failing_clauses` are the PREREG's (1 the primary, 2 the sidewalk conjunction, 3 the vetoes), NOT the generic 4.3 numbering",
+             "DECISIVE = vs M1N20 (NOT vs C0): a read against C0 answers a question about refcv8's head; every bar and veto is 'separated AND beyond 2 x the C0/C1 floor'",
+             "clause (2) is read from the literal rows `nf_prec_5_10` / `nf_prec_10_20` of this verdict's own paired bootstrap (they are the primary's named proxies, so they are NOT in the "
+             "clause-3 sweep of this arm)",
+             "the drv IoU veto rows come from `r9_e1_drv_iou.py` (r9_e1_eval.py emits none): bands 0-5 / 5-10 / 10-20 / 20-40 m, each side at its own FIT pdrv level, floor from the C0 / C1 "
+             "rasters; WITHOUT `--drv-floor-rast-c0/-c1` the veto is NOT-COMPUTABLE (never clean), so clause 3 cannot pass and the verdict cannot be KEEP",
+             "PASSING THE E1 BAR IS NOT EVIDENCE THAT MAP-2 WILL PASS: 0.90 sits ~0.17-0.25 above every point estimate (PREREG s3); the E1 read ranks the lever, only a branch's HOLD read decides MAP-2",
+             "the fitter's band layout stays 0-10 / 10-40 / 40-100 m for every arm (like-for-like with M1N20 and C0)",
+             "one training seed per arm; the floor is ONE seed pair; separated is necessary, not sufficient (H-ESTIM-SEED-1)")
+for _a, _desc in ((F1_FIRST_ARM, "M1N20 + the FPN map tap (layer2 + up(layer3) + up(layer4), zero-init) + the image-plane aux on the re-projected GT map (--r9-map-fpn --r9-map-pv-aux --w-map-pv-aux 1.0)"),
+                  (F1_DOSE_ARM, "F1N20 with the aux weight 10 (--w-map-pv-aux 10): the dose arm, read ONLY if F1N20 failed (1) with (3) clean")):
+    ARMS[_a] = {"kind": "lever", "variable": _desc, "ref": "M1N20", "allowed": ("M1N20",), "scheme": "prereg_f1", "metrics": _f1_metrics(_a),
+                "next_lever": _F1_OUTCOMES, "argv_flags": ("--r9-map-banded", "--r9-map-banded-near-m", "--r9-map-fpn", "--r9-map-pv-aux", "--w-map-pv-aux"),
+                "ambiguities": _F1_AMBIG, "f1_read_gate": {"arm": F1_FIRST_ARM} if _a == F1_DOSE_ARM else None}
 DESIGN_ARMS = tuple(ARMS)
 
 
 def table_keys() -> set:
     """Every emitted key that some sec. 4.3 arm names as primary / guard / beside (the 'perception primaries' of the table) -- but not the
     ``clause3=False`` beside rows (PREREG_M1_PEDGEFIT's edge-class P / R / F @ 0.3 m): those are outside the keep rule (:func:`beside_only_keys`)."""
-    return {k for a in ARMS.values() for m in a["metrics"] if m["clause3"] and m["role"] != "veto" for k in m["keys"]}      # a BX `veto` spec is arm-scoped: it adds nothing to any other arm's clause 3
+    return {k for a in ARMS.values() for m in a["metrics"] if m["clause3"] and m["role"] not in ("veto", "mapshape") for k in m["keys"]}      # a BX / F1 `veto` (and an F1 `mapshape`) spec is arm-scoped: it adds nothing to any other arm's clause 3
 
 
 def beside_only_keys() -> set:
@@ -880,10 +923,106 @@ def bx_read_gate(arm: str, gate_paths) -> "dict | None":
     return out
 
 
+def f1_read_gate(arm: str, gate_paths) -> "dict | None":
+    """F1N20W10 is read ONLY if an F1N20 verdict (OK, vs M1N20) shows prereg clause (1) FAILED and clause (3) CLEAN (PREREG_F1_MAP_LEVER s3a). ``None`` for an arm with no gate; a gated arm with no
+    / a non-qualifying gate verdict is REFUSED (never silently ungated). Clause (1) NOT-COMPUTABLE or clause (3) incomplete (e.g. the drv IoU veto not computed) does not qualify."""
+    rg = ARMS[arm].get("f1_read_gate")
+    if not rg:
+        return None
+    if not gate_paths:
+        raise Refused("%s is read only if %s shows prereg clause 1 FAILED with clause 3 clean (PREREG_F1_MAP_LEVER s3a): pass --gate-verdict VERDICT_%s.json" % (arm, rg["arm"], rg["arm"]))
+    seen = {}
+    for p in gate_paths:
+        g = _load_json(p, "gate verdict")
+        seen[g.get("arm")] = (g, p)
+    a = rg["arm"]
+    if a not in seen:
+        raise Refused("--gate-verdict: no verdict file for %s (have %s)" % (a, sorted(k for k in seen if k)))
+    g, p = seen[a]
+    c = g.get("f1_clauses") or {}
+    c1, c3 = (c.get("1") or {}).get("pass"), (c.get("3") or {}).get("pass")
+    if g.get("status") != "OK" or g.get("ref") != "M1N20" or c1 is not False or c3 is not True:
+        raise Refused("%s is not read: its gate %s is not an OK read vs M1N20 with prereg clause 1 FAILED and clause 3 clean (status %r, ref %r, clause 1 pass %r, clause 3 pass %r)" % (
+            arm, a, g.get("status"), g.get("ref"), c1, c3))
+    return {"requires": a, "path": str(p), "sha256": _sha256(p), "clause_1_pass": False, "clause_3_pass": True}
+
+
+def _judge_f1(arm: str, ref: str, floor: dict, pair_rows: dict, ctx=None) -> dict:
+    """PREREG_F1_MAP_LEVER s3 / s3a: F1N20 / F1N20W10 vs M1N20 in the PREREG's numbering. Same rows, same ``lever_read`` / ``clause3_vetoes`` machinery as ``judge`` -- no second estimator, no
+    second keep rule. (1) the primary separated HIGHER beyond 2 x floor; (2) the sidewalk conjunction: neither band separated worse beyond 2 x floor and at least one separated better beyond
+    2 x floor; (3) the arm-scoped vetoes, each separated worse beyond 2 x floor (a veto key with no row -- the drv IoU without its floor rasters -- is INCOMPLETE, never clean)."""
+    spec = ARMS[arm]
+    reads, primary, shape, beside = [], None, [], []
+    scope = set()
+    for m in spec["metrics"]:
+        if m["role"] == "veto":
+            scope.update(m["keys"])
+            continue
+        if not m["clause3"]:
+            beside.append(dict({"id": m["id"], "text": m["text"], "role": m["role"], "keys": list(m["keys"]), "status": m["status"]}, **_read_beside(floor, pair_rows, m["keys"][0], ctx)))
+            continue
+        rec = {"id": m["id"], "text": m["text"], "role": m["role"], "keys": list(m["keys"]), "status": m["status"], "proxies": []}
+        rec.update(_read_key(floor, pair_rows, m["keys"][0]))
+        reads.append(rec)
+        if m["role"] == "primary":
+            primary = rec
+        elif m["role"] == "mapshape":
+            shape.append(rec)
+    c3 = clause3_vetoes(floor, pair_rows, set(), scope)
+    failing, not_computable, clauses = [], [], {}
+    if primary["state"] == "READ":
+        lr = primary["lever_read"]
+        ok = bool(lr["exceeds_2x_floor"] and lr["separated_good_direction"])  # F1.c1
+        clauses["1"] = {"pass": ok, "key": primary["key"], "delta": primary["delta"], "separated_good_direction": bool(lr["separated_good_direction"]),
+                        "exceeds_2x_floor": bool(lr["exceeds_2x_floor"]), "two_x_floor": primary["keep_threshold"]}
+        if not ok:
+            failing.append({"clause": 1, "text": "the primary %s is not separated HIGHER beyond 2 x floor (delta %+.6g, separated %s, 2 x floor %.6g)"
+                            % (primary["key"], primary["delta"], primary["separated"], primary["keep_threshold"])})
+    else:
+        clauses["1"] = {"pass": None, "why": primary["state"]}
+        not_computable.append("clause 1: the primary '%s' is %s: %s" % (primary["text"], primary["state"], primary.get("why", "")))
+    if all(r["state"] == "READ" for r in shape) and len(shape) == len(F1_SHAPE):
+        worse = [r["key"] for r in shape if r["lever_read"]["separated_bad_direction"] and r["lever_read"]["exceeds_2x_floor"]]
+        better = [r["key"] for r in shape if r["lever_read"]["separated_good_direction"] and r["lever_read"]["exceeds_2x_floor"]]
+        ok = bool(not worse and better)
+        clauses["2"] = {"pass": ok, "separated_worse": worse, "separated_better": better,
+                        "rows": {r["key"]: {"delta": r["delta"], "ci_lo": r["ci_lo"], "ci_hi": r["ci_hi"], "two_x_floor": r["keep_threshold"]} for r in shape}}
+        if not ok:
+            failing.append({"clause": 2, "text": "the sidewalk conjunction fails: %s" % ("; ".join(
+                (["separated worse beyond 2 x floor: " + ", ".join(worse)] if worse else []) + ([] if better else ["neither band is separated better beyond 2 x floor"])))})
+    else:
+        clauses["2"] = {"pass": None, "why": {r["key"]: r["state"] for r in shape}}
+        for r in shape:
+            if r["state"] != "READ":
+                not_computable.append("clause 2: '%s' is %s: %s" % (r["text"], r["state"], r.get("why", "")))
+    incomplete = sorted(set(c3["unread"] + c3["undefined_in_pair"] + c3["no_floor"] + c3["missing_uncovered"]) & scope)
+    clauses["3"] = {"pass": (False if c3["vetoes"] else (None if incomplete else True)), "vetoes": [x["metric"] for x in c3["vetoes"]], "incomplete": incomplete, "keys": sorted(scope)}
+    if c3["vetoes"]:
+        failing.append({"clause": 3, "text": "veto: separated worse beyond 2 x its floor: " + ", ".join("%s (delta %+.6g, 2 x floor %.6g)" % (x["metric"], x["delta"], x["keep_threshold"])
+                                                                                                     for x in c3["vetoes"])})
+    if incomplete:
+        drv = [k for k in incomplete if k.startswith("drv_iou_")]
+        dinfo = (ctx or {}).get("drv_iou") or {}
+        if drv:
+            not_computable.append("clause 3 not complete: the drv IoU veto is NOT-COMPUTABLE (%s): %s" % (", ".join(drv), dinfo.get("why") or
+                                  "no drv IoU rows: pass --drv-floor-rast-c0 / --drv-floor-rast-c1 (and the floor's thresholds) with --rast-arm / --rast-ref (r9_e1_drv_iou.py)"))
+        other = [k for k in incomplete if not k.startswith("drv_iou_")]
+        if other:
+            not_computable.append("clause 3 not complete: not read / undefined / without a floor row: %s" % ", ".join(other))
+    out = {"reads": reads, "clause3": c3, "failing_clauses": failing, "not_computable": not_computable, "alternative_reading": None, "named_guards": [],
+           "f1_clauses": clauses, "f1_scheme": "PREREG_F1_MAP_LEVER_2026-11-30 clause numbering (1 primary, 2 sidewalk conjunction, 3 vetoes)"}
+    if beside:
+        out["beside_pedgefit"] = _beside_block(arm, ref, beside)
+    out["verdict"] = "DROP" if failing else ("NOT-COMPUTABLE" if not_computable else "KEEP")
+    return out
+
+
 def judge(arm: str, ref: str, floor: dict, pair_rows: dict, ctx=None) -> dict:
     """The verdict from LITERAL rows. ``pair_rows``: metric -> {ref, arm, delta, ci_lo, ci_hi, separated, undefined}.  ``ctx`` (optional, from
     ``build_verdict``): ``{"rasters": bool, "thresholds": bool}``, only to word WHY a beside edge row is absent. The ``clause3=False`` specs are read
     into ``beside_pedgefit`` and touch nothing else (not ``reads``, not a clause, not the verdict)."""
+    if ARMS[arm].get("scheme") == "prereg_f1":               # F1 (PREREG_F1_MAP_LEVER s3 / s3a): the PREREG's three clauses
+        return _judge_f1(arm, ref, floor, pair_rows, ctx)
     if ARMS[arm].get("scheme") == "prereg4":                 # BOX1-LEVER: the PREREG's four clauses (every other arm is untouched by this branch)
         return _judge_prereg4(arm, ref, floor, pair_rows, ctx)
     spec = ARMS[arm]
@@ -1032,7 +1171,8 @@ def _thresholds_protocol(out, checks, problems, floor, rast_meta, e_arm, e_ref, 
 
 
 def build_verdict(floor_path, paired, eval_arm, eval_ref, arm, ref=None, *, rast_arm=None, rast_ref=None, rast_names=None, rast_stride=1,
-                  psw_key="psw", floor_eval_c0=None, boot=None, seed=None, lift_valid=None, thr_arm=None, thr_ref=None, beside_d3=False, gate_verdicts=None) -> dict:
+                  psw_key="psw", floor_eval_c0=None, boot=None, seed=None, lift_valid=None, thr_arm=None, thr_ref=None, beside_d3=False, gate_verdicts=None,
+                  drv_rast_c0=None, drv_rast_c1=None, drv_thr_c0=None, drv_thr_c1=None) -> dict:
     arm = canonical_arm(arm)                                 # BOX1-LEVER: the prereg's `BX-DN` spelling is accepted; the arm is `BXDN`
     out = {"schema": SCHEMA, "tier": TIER, "arm": arm, "keep_rule": KEEP_RULE, "keep_factor": KEEP_FACTOR, "status": "OK", "verdict": None,
            "estimator": {"answers": "another draw of EPISODES, NOT another training run: the floor |C1-C0| is ONE seed pair (n = 1) and "
@@ -1056,6 +1196,9 @@ def build_verdict(floor_path, paired, eval_arm, eval_ref, arm, ref=None, *, rast
         rg = bx_read_gate(arm, gate_verdicts)                # BXDNL6: refused unless BXDN and BXL6 both passed prereg clause 1 (None for every other arm)
         if rg is not None:
             out["read_gate"] = rg
+        rg1 = f1_read_gate(arm, gate_verdicts)               # F1N20W10: refused unless an F1N20 verdict shows clause 1 FAILED with clause 3 clean (None for every other arm)
+        if rg1 is not None:
+            out["f1_read_gate"] = rg1
         e_arm, e_ref, ep = fl._load_eval(eval_arm), fl._load_eval(eval_ref), fl._load_eval(paired)
         out["inputs"] = {k: {"path": str(p), "sha256": _sha256(p)} for k, p in (("eval_arm", eval_arm), ("eval_ref", eval_ref), ("paired", paired))}
         if (rast_arm is None) != (rast_ref is None):
@@ -1112,16 +1255,47 @@ def build_verdict(floor_path, paired, eval_arm, eval_ref, arm, ref=None, *, rast
         out["map_inputs"] = rast_meta
         if problems:
             raise Refused("; ".join(problems))
+        drv_ctx = None
+        if ARMS[arm].get("scheme") == "prereg_f1":           # F1: the drv IoU veto rows (r9_e1_drv_iou.py); never raises: NOT-COMPUTABLE with the reason
+            floor, drv_ctx = _add_drv_iou(floor, pair_rows, out, rast_arm, rast_ref, drv_rast_c0, drv_rast_c1, rast_names, rast_stride, thr_arm, thr_ref, drv_thr_c0, drv_thr_c1, boot, seed)
         out["n_windows"], out["n_clips"], out["gate"] = e_arm.get("n_windows"), e_arm.get("n_clips"), e_arm.get("gate")
         out["boxes_per_object_noNMS_info"] = _bpo_info(e_arm, e_ref)
         out.update(judge(arm, ref, floor, pair_rows, ctx={"rasters": rast_arm is not None, "thresholds": bool(thr_arm),
-                                                          **({"beside_d3": True} if beside_d3 else {})}))
+                                                          **({"beside_d3": True} if beside_d3 else {}), **({"drv_iou": drv_ctx} if drv_ctx is not None else {})}))
         out["next_lever_on_drop"] = ARMS[arm]["next_lever"]
         out["ambiguities"] = list(ARMS[arm]["ambiguities"])
     except Refused as e:
         out.update(status="REFUSED", verdict="REFUSED", problems=[str(e)])
         out.setdefault("families", [])
     return out
+
+
+def _add_drv_iou(floor, pair_rows, out, rast_arm, rast_ref, c0, c1, names_file, stride, thr_arm, thr_ref, thr_c0, thr_c1, boot, seed):
+    """F1's drv IoU veto rows: adds ``drv_iou_*`` to ``pair_rows`` (in place) and returns ``(floor with the drv floor rows, ctx)``. NEVER raises for a missing input: the veto is then
+    NOT-COMPUTABLE with the reason (``ctx['drv_iou']``), which the F1 judge reports as clause 3 incomplete -- not clean."""
+    why = None
+    if rast_arm is None or rast_ref is None:
+        why = "no raster dirs were given to this verdict (--rast-arm / --rast-ref): the drivable-union IoU is counted on the rasters"
+    elif c0 is None or c1 is None:
+        why = "the floor's raster dirs were not given (--drv-floor-rast-c0 / --drv-floor-rast-c1): the veto is 'beyond 2 x the C0/C1 floor' and the floor file carries no drv IoU row"
+    if why is None:
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import r9_e1_drv_iou as DI
+        try:
+            r = DI.drv_rows(rast_ref, rast_arm, c0, c1, names_file=names_file, stride=stride, thr_ref=thr_ref, thr_arm=thr_arm, thr_c0=thr_c0, thr_c1=thr_c1, boot=boot, seed=seed)
+            fm = floor.get("map_inputs") or {}
+            if fm and (r["meta"]["n_files"], r["meta"]["n_episodes"]) != (fm.get("n_files"), fm.get("n_episodes")):
+                why = "the drv IoU read saw %s files / %s episodes, the floor's map read %s / %s (a different --rast-names / --rast-stride / raster set)" % (
+                    r["meta"]["n_files"], r["meta"]["n_episodes"], fm.get("n_files"), fm.get("n_episodes"))
+            else:
+                pair_rows.update(_pair_rows_from(r["pair"]))
+                out["drv_iou"] = dict(r["meta"], state="READ")
+                return dict(floor, rows={**floor["rows"], **r["floor"]}), {"state": "READ"}
+        except DI.DrvIouError as e:
+            why = str(e)
+    out["drv_iou"] = {"state": "NOT-COMPUTABLE", "why": why}
+    return floor, {"state": "NOT-COMPUTABLE", "why": why}
 
 
 def _bpo_info(e_arm: dict, e_ref: dict) -> dict:
@@ -1273,7 +1447,20 @@ def render_md(v: dict) -> str:
                                                                            "yes" if r["separated"] else "no"))
             else:
                 L.append("| %s | `%s` | **%s** | | | | |" % (r["text"], r["key"], r["state"]))
-    L += ["", "## Clause 3 -- no other perception primary separated worse beyond 2 x its floor" if not v.get("bx_clauses") else
+    if v.get("f1_clauses"):                                  # F1: the PREREG's clauses
+        L += ["", "## PREREG_F1_MAP_LEVER clauses (%s)" % v["f1_scheme"], "", "| clause | pass | detail |", "|---|---|---|"]
+        for n in ("1", "2", "3"):
+            c = v["f1_clauses"][n]
+            det = ("delta %+.6g, 2 x floor %s" % (c["delta"], _f(c["two_x_floor"])) if "delta" in c else
+                   ("separated worse: %s; separated better: %s" % (", ".join(c["separated_worse"]) or "none", ", ".join(c["separated_better"]) or "none") if "separated_worse" in c else
+                    ("vetoes: %s; incomplete: %s" % (", ".join(c["vetoes"]) or "none", ", ".join(c["incomplete"]) or "none") if "vetoes" in c else str(c.get("why", "")))))
+            L.append("| %s | %s | %s |" % (n, {True: "PASS", False: "FAIL", None: "NOT-COMPUTABLE"}[c["pass"]], det))
+        if v.get("f1_read_gate"):
+            L += ["", "Read gate (%s read only if %s failed clause 1 with clause 3 clean): %s" % (v["arm"], v["f1_read_gate"]["requires"], v["f1_read_gate"]["sha256"][:12])]
+        if v.get("drv_iou"):
+            L += ["", "drv IoU veto rows: **%s**%s" % (v["drv_iou"]["state"], (" -- " + v["drv_iou"]["why"]) if v["drv_iou"].get("why") else
+                                                         " (levels %s)" % json.dumps(v["drv_iou"].get("levels")))]
+    L += ["", "## Clause 3 -- no other perception primary separated worse beyond 2 x its floor" if not (v.get("bx_clauses") or v.get("f1_clauses")) else
           "## Veto sweep (clauses 3 and 4 above): the arm-scoped AP rows and TP class accuracy", "",
           "Swept over the sec. 4.3 table's perception primaries but the arm's own primary keys and named proxies (excluded: %s): %d rows checked; %d vetoes; "
           "%d not read; %d undefined on the pair; %d without a floor. Other floor rows separated worse beyond 2 x their floor (INFORMATIVE, never a veto): %d."
@@ -1490,7 +1677,12 @@ def main(argv=None) -> int:
                     help="also count M1's two design beside rows on the rasters (lane tolerance-IoU, drivable-boundary recall @0.3 m; hold_r9_d3beside): "
                          "clause3=False, never decide; unset = byte-identical")
     ap.add_argument("--gate-verdict", action="append", default=None,
-                    help="BXDNL6 only (PREREG_BOX1_LEVER: read only if BXDN and BXL6 both pass clause 1): the VERDICT_BXDN.json / VERDICT_BXL6.json files vs C0, one per flag")
+                    help="BXDNL6 only (PREREG_BOX1_LEVER: read only if BXDN and BXL6 both pass clause 1): the VERDICT_BXDN.json / VERDICT_BXL6.json files vs C0, one per flag; "
+                         "F1N20W10 only (PREREG_F1_MAP_LEVER s3a): the VERDICT_F1N20.json vs M1N20 that shows clause 1 FAILED with clause 3 clean")
+    ap.add_argument("--drv-floor-rast-c0", help="F1 only: the floor's C0 raster dir (the drv IoU veto needs the C0/C1 floor of a row the floor file does not carry; r9_e1_drv_iou.py)")
+    ap.add_argument("--drv-floor-rast-c1", help="F1 only: the floor's C1 raster dir")
+    ap.add_argument("--drv-floor-thr-c0", help="F1 only: the floor's C0 own FIT thresholds (both or neither with -c1; the floor protocol)")
+    ap.add_argument("--drv-floor-thr-c1", help="F1 only: the floor's C1 own FIT thresholds")
     ap.add_argument("--boot", type=int, help="must equal the floor's B (default: the floor's)")
     ap.add_argument("--seed", type=int, help="must equal the floor's seed (default: the floor's)")
     ap.add_argument("--out-dir", required=True)
@@ -1501,7 +1693,7 @@ def main(argv=None) -> int:
     v = build_verdict(a.floor, a.paired, a.eval_arm, a.eval_ref, a.arm, a.ref, rast_arm=a.rast_arm, rast_ref=a.rast_ref, rast_names=a.rast_names,
                       rast_stride=a.rast_stride, psw_key=a.psw_key, floor_eval_c0=a.floor_eval_c0, boot=a.boot, seed=a.seed,
                       lift_valid=a.lift_valid, thr_arm=a.map_thresholds_arm, thr_ref=a.map_thresholds_ref, beside_d3=a.map_beside_d3,
-                      gate_verdicts=a.gate_verdict)
+                      gate_verdicts=a.gate_verdict, drv_rast_c0=a.drv_floor_rast_c0, drv_rast_c1=a.drv_floor_rast_c1, drv_thr_c0=a.drv_floor_thr_c0, drv_thr_c1=a.drv_floor_thr_c1)
     stem = "VERDICT_%s" % a.arm
     (od / (stem + ".json")).write_text(json.dumps(v, indent=1, default=float, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     (od / (stem + ".md")).write_text(render_md(v), encoding="utf-8", newline="\n")

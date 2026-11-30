@@ -4731,7 +4731,8 @@ class RefCModel(nn.Module):
             fmap_s16, fmap, pooled = self.encoder.forward_features(frames[:, -1])
         perception_out = None
         if bev_hook is not None:
-            perception_out = (bev_hook(fmap_s16) if fmap_s8 is None else bev_hook(fmap_s16, fmap_s8=fmap_s8))
+            perception_out = (bev_hook(fmap_s16) if fmap_s8 is None else bev_hook(fmap_s16, fmap_s8=fmap_s8,
+                                                                                    **({"fmap_s32": fmap} if getattr(bev_hook, "wants_s32", False) else {})))   # refcv9 F1 (--r9-map-fpn) only
         agent_slots = (self.agent_head(fmap.flatten(2).transpose(1, 2)) if self.agent_head is not None else None)
         out = {"fmap_s16": fmap_s16, "fmap_s8": fmap_s8, "perception": perception_out}
         if agent_slots is not None:
@@ -4895,7 +4896,8 @@ class RefCModel(nn.Module):
             # receives `fmap_s8` -- the ONE lift (0.25 m, stride 8) runs inside it and
             # feeds both the 10 cm map and every BEV consumer. Tap off: the tip's call.
             perception_out = (bev_hook(fmap_s16) if fmap_s8 is None
-                              else bev_hook(fmap_s16, fmap_s8=fmap_s8))
+                              else bev_hook(fmap_s16, fmap_s8=fmap_s8,
+                                            **({"fmap_s32": fmap} if getattr(bev_hook, "wants_s32", False) else {})))      # refcv9 F1 (--r9-map-fpn) only: layer4, the same instant as fmap_s16
             if not isinstance(perception_out, dict):
                 raise ValueError(
                     "refcv6: `bev_hook` must return a dict; got "

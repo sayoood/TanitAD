@@ -2266,7 +2266,7 @@ class RefCV3Model(nn.Module):
                 "[refcv7] ⛔ bev_source 'map_hires_pool' but no 10 cm branch is "
                 "attached: the planner's BEV would have no source.")
 
-        def bev_hook(fmap_s16: Tensor, fmap_s8: Tensor | None = None) -> dict:
+        def bev_hook(fmap_s16: Tensor, fmap_s8: Tensor | None = None, fmap_s32: Tensor | None = None) -> dict:
             if mh is not None:
                 if grid is None or valid is None:
                     raise ValueError(
@@ -2274,7 +2274,8 @@ class RefCV3Model(nn.Module):
                         "geometry reached the forward. Pass `perception_grid=` / "
                         "`perception_valid=` from the 0.25 m bank "
                         "(HiresLiftGeometryBank.for_episodes).")
-                hi = mh(fmap_s8, grid, valid)       # refuses a missing fmap_s8
+                hi = mh(fmap_s8, grid, valid,       # refuses a missing fmap_s8
+                        **({"fmap_s16": fmap_s16, "fmap_s32": fmap_s32} if getattr(mh, "fpn", None) is not None else {}))     # refcv9 F1 (--r9-map-fpn) only
                 pout = {} if br is None else br(fmap_s16, bev_hires=hi["map_hires_bev"],
                                                 **({"map_banded": hi.get("map_banded")}      # refcv9 C8 W-MAP-2 only
                                                    if getattr(getattr(br, "bev_pool", None), "map_chan_proj", None) is not None else {}),
@@ -2286,6 +2287,8 @@ class RefCV3Model(nn.Module):
                     pout["map_hires_hist_valid"] = hi["map_hires_hist_valid"]
                 if "map_banded" in hi:       # refcv9 C1 (--r9-map-banded): the banded channels + unobs; absent otherwise
                     pout["map_banded"] = hi["map_banded"]
+                if "map_pv_aux" in hi:       # refcv9 F1 (--r9-map-pv-aux): the image-plane logits + the lift's ground geometry; absent otherwise
+                    pout["map_pv_aux"] = hi["map_pv_aux"]
                 # no perception branch = no BEV consumer: the gate then marks the
                 # tokens unfed, or REFUSES a decoder that declared a BEV source
                 return _feed_gate(pout)
@@ -2350,6 +2353,7 @@ class RefCV3Model(nn.Module):
             # decide which wins — a coin-flip nobody would think to check.
             return pout
 
+        bev_hook.wants_s32 = bool(mh is not None and getattr(mh, "fpn", None) is not None)      # refcv9 F1: the core hands the stride-32 map in ONLY then (OFF: the tip's call)
         return bev_hook
 
     def _forward_perc_rig(self, frames: Tensor, grid, valid) -> dict:

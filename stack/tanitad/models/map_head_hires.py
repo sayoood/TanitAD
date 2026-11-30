@@ -403,6 +403,14 @@ class MapHiresConfig:
     #: head; ``lift`` / ``encoder`` / ``refine.inp`` keep their shapes. Needs ``banded``; exclusive with ``own_enc`` (the 128-channel M3 build).
     #: ``False`` (the DEFAULT) builds nothing: the branch is the tip's, parameter for parameter, RNG draw for RNG draw.
     own_enc_lift64: bool = False
+    #: ⭐ refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30; ``--r9-map-fpn``): ``MapHiresBranch.fpn`` (``map_fpn.MapFPNTap``) fuses the trunk's stride-8 + up(stride-16)
+    #: + up(stride-32) maps, every projection ZERO-initialised, into the map the lift and the near lift read (step 0 = ``fmap_s8`` exactly). The channel widths
+    #: ``d16`` / ``d32`` are read off the BUILT trunk (``build_map_hires_branch``), never written down. ``False`` (the DEFAULT) builds nothing.
+    fpn: bool = False
+    #: ⭐ refcv9 F1 (``--r9-map-pv-aux``): ``MapHiresBranch.pv_aux`` (``map_fpn.PvAuxHead``), the training-only image-plane class head on the fused map; the branch
+    #: emits its logits + the lift's ground-plane ``grid`` / ``valid`` (vision / geometry tensors, no label) on ``map_pv_aux``. Needs ``fpn``. ``False`` builds nothing.
+    pv_aux: bool = False
+    pv_aux_d_hid: int = 64
 
     def __post_init__(self) -> None:
         if str(self.decision_rule) not in DECISION_RULES:
@@ -456,6 +464,10 @@ class MapHiresConfig:
                                  f"0-{float(self.banded_near_m):g} m @ 0.10 m), got {nx}")
         elif abs(float(self.banded_near_m) - 10.0) > 1e-9:
             raise ValueError(f"banded_near_m {self.banded_near_m!r} without banded: the near-band end exists only on the banded head")
+        if bool(self.pv_aux) and not bool(self.fpn):
+            raise ValueError("pv_aux (the image-plane auxiliary head) needs fpn: it reads the FPN-fused map, the feature the lift consumes")
+        if (bool(self.fpn) or bool(self.pv_aux)) and not bool(self.banded):
+            raise ValueError("fpn / pv_aux (refcv9 F1) are the BANDED map head's lever (E1 rig, M1N20 + F1): they need banded")
         if bool(self.own_enc_lift64):
             if not bool(self.banded):
                 raise ValueError("own_enc_lift64 (the map's own 64-channel BEV encoder, M3N20L64) needs banded: it feeds ONLY the banded map head")
@@ -527,7 +539,10 @@ class MapHiresConfig:
                 **({"own_enc": True, "d_map_enc": int(self.d_map_enc), "lift_width": self.lift_width}
                    if bool(self.own_enc) else {}),
                 # E1-M3N20L64: absent (not False) for every other build, so every refcv8 / M1 / M2 / M3 stamp is unchanged
-                **({"own_enc_lift64": True} if bool(self.own_enc_lift64) else {})}
+                **({"own_enc_lift64": True} if bool(self.own_enc_lift64) else {}),
+                # refcv9 F1: absent (not False) for every other build, so every refcv8 / M1 / M2 / M3 stamp is unchanged
+                **({"fpn": True} if bool(self.fpn) else {}),
+                **({"pv_aux": True, "pv_aux_d_hid": int(self.pv_aux_d_hid)} if bool(self.pv_aux) else {})}
 
 
 def declared_extent(args) -> MapExtent:
@@ -850,7 +865,7 @@ class MapHiresBranch(nn.Module):
         from tanitad.train.map_trunk_gs import grad_scale
         return grad_scale(x, s)
 
-    def __init__(self, cfg: MapHiresConfig, *, d_image: int, image_hw: tuple):
+    def __init__(self, cfg: MapHiresConfig, *, d_image: int, image_hw: tuple, d_s16: int | None = None, d_s32: int | None = None):
         super().__init__()
         self.cfg = cfg
         self.d_image = int(d_image)
@@ -882,6 +897,24 @@ class MapHiresBranch(nn.Module):
             self._build_own_enc()
         if bool(cfg.own_enc_lift64):
             self._build_own_enc_lift64()
+        # refcv9 F1: built after EVERYTHING above, inside a forked RNG, so no tip parameter draws differently; None = the tip's branch.
+        self.fpn = None
+        self.pv_aux = None
+        if bool(cfg.fpn):
+            self._build_f1(d_s16, d_s32)
+
+    def _build_f1(self, d_s16, d_s32) -> None:
+        """refcv9 F1: the FPN tap (``--r9-map-fpn``, every projection zero-initialised: step 0 reads ``fmap_s8`` exactly) and, with ``cfg.pv_aux``, the
+        training-only image-plane class head (small-init). The trunk's stride-16 / stride-32 widths are READ off the built trunk by the caller
+        (``build_map_hires_branch``); a branch built without them REFUSES. Draws happen inside ``fork_rng``: the global RNG stream after the build is what
+        the OFF build leaves."""
+        if d_s16 is None or d_s32 is None:
+            raise ValueError("[map-fpn] --r9-map-fpn needs the trunk's stride-16 / stride-32 widths (build_map_hires_branch reads them off the built trunk)")
+        from tanitad.models import map_fpn as _fpn
+        with torch.random.fork_rng(devices=[]):
+            self.fpn = _fpn.MapFPNTap(self.d_image, int(d_s16), int(d_s32))
+            if bool(self.cfg.pv_aux):
+                self.pv_aux = _fpn.PvAuxHead(self.d_image, int(self.cfg.pv_aux_d_hid))
 
     def _build_own_enc_lift64(self) -> None:
         """E1-M3N20L64 (PREREG_M3N20L64): the map's OWN encoder on the UNWIDENED lift -- ``HiresBEVEncoder(cfg)``, ``d_lift -> d_model`` (64 -> 64), the SAME
@@ -937,6 +970,10 @@ class MapHiresBranch(nn.Module):
             out["banded"] = n(self.banded)
         if self.map_encoder is not None:
             out["map_encoder"] = n(self.map_encoder)          # refcv9 C2 (M3); `lift` / `encoder` / `refine` above are the WIDENED ones
+        if self.fpn is not None:
+            out["fpn"] = n(self.fpn)                          # refcv9 F1
+        if self.pv_aux is not None:
+            out["pv_aux"] = n(self.pv_aux)                    # refcv9 F1
         out["total"] = n(self)
         return out
 
@@ -973,7 +1010,8 @@ class MapHiresBranch(nn.Module):
 
     def forward(self, fmap_s8: Tensor | None, grid: Tensor | None,
                 valid: Tensor | None, *, near_source: Tensor | None = None,
-                near_block_zeros: bool = False) -> dict:
+                near_block_zeros: bool = False, fmap_s16: Tensor | None = None,
+                fmap_s32: Tensor | None = None) -> dict:
         """⛔ Vision tensors only: no parameter here can carry a label.
 
         ``near_source`` (NEW-2 R2): what the 0.1 m near lift samples instead of ``fmap_s8``.
@@ -995,6 +1033,12 @@ class MapHiresBranch(nn.Module):
         if fmap_s8.shape[1] != self.d_image:
             raise ValueError(f"[map-hires] fmap_s8 has {fmap_s8.shape[1]} channels, "
                              f"the branch was built for {self.d_image}")
+        if self.fpn is not None:        # refcv9 F1: the FPN-fused map REPLACES fmap_s8 for the lift AND the near lift (step 0: fmap_s8 itself, exactly)
+            if fmap_s16 is None or fmap_s32 is None:
+                raise MapHiresMissingInput(
+                    "[map-hires] ⛔ --r9-map-fpn is built but the trunk's stride-16 / stride-32 maps did not reach the branch: the FPN would fuse "
+                    "nothing and train on zeros while config.json stamps it (the D-REFCV6-F3-WHITELIST class).")
+            fmap_s8 = self.fpn(fmap_s8, fmap_s16, fmap_s32)
         bev = self.lift(fmap_s8, grid, valid)
         _bw = getattr(self, "bev_warp", None)                # refcv9 T1h: the fuse's warp-valid union; None unless --r9-bev-warp-supervise-hist (OFF: nothing below)
         hist = _bw.take_hist_valid() if (_bw is not None and getattr(_bw, "emit_hist", False)) else None
@@ -1011,6 +1055,10 @@ class MapHiresBranch(nn.Module):
             out_b = self._forward_banded(feats, fmap_s8, grid, valid, near_source, bool(near_block_zeros), map_feats)
             if hist is not None:                                # refcv9 K2 (T1h + banded): the SAME [B, X4, Y4] bool, beside `map_banded`; the key is ABSENT otherwise (OFF: out_b is the tip's dict)
                 out_b["map_hires_hist_valid"] = hist
+            if self.pv_aux is not None:                         # refcv9 F1: the image-plane class logits + the lift's ground-plane geometry the LOSS re-projects the GT with; ABSENT otherwise
+                from tanitad.models import map_fpn as _fpn
+                _gz = _fpn.ground_height_index(self.cfg.heights_m)
+                out_b["map_pv_aux"] = {"logits": self.pv_aux(fmap_s8), "grid": grid[:, _gz], "valid": valid[:, _gz]}
             return out_b
         if near_block_zeros and self.near_refine is None:
             raise ValueError("near_block_zeros given to a branch with no near refine block")
@@ -1048,6 +1096,8 @@ def build_map_hires_branch(model, cfg: MapHiresConfig) -> MapHiresBranch:
             "[map-hires] ⛔ the trunk's stride-8 tap is OFF. Call "
             "model.core.encoder.enable_s8_tap() first (--trunk timm with frozen BN); "
             "the legacy REF-C encoder has no stride-8 map at all.")
+    if bool(cfg.fpn):     # refcv9 F1: the stride-16 / stride-32 widths are READ off the built trunk (never literals: a backbone swap moves them)
+        return MapHiresBranch(cfg, d_image=int(enc.s8_dim), image_hw=tuple(enc.s8_shape), d_s16=int(enc.s16_dim), d_s32=int(enc.s32_dim))
     return MapHiresBranch(cfg, d_image=int(enc.s8_dim), image_hw=tuple(enc.s8_shape))
 
 

@@ -194,6 +194,14 @@ def plan_wires_exemptions(model) -> tuple:
     return tuple(names)
 
 
+def f1_exemptions(model) -> tuple:
+    """New key prefixes the source cannot carry for refcv9 F1 (``--r9-map-fpn`` / ``--r9-map-pv-aux``): the zero-init FPN tap ``_map_hires.fpn.`` and the
+    aux head ``_map_hires.pv_aux.`` (built by the branch BEFORE the warm start; refcv8 has neither). NAMED by their module paths in THIS model; ``()`` unless
+    built, so the OFF warm start is the tip's, check for check. An unnamed missing key still refuses."""
+    from tanitad.train.map_f1_flag import warm_start_prefixes
+    return warm_start_prefixes(model)
+
+
 def refcv9_warm_exemptions(model) -> tuple:
     """THE one list of what a refcv9 build may carry that the refcv8 source cannot -- used by BOTH ``--init-from`` warm starts
     (``warm_start_perc_rig`` here and ``refcv8_train.warm_start_from`` for the full model), so the two can never disagree about a lever.
@@ -206,6 +214,7 @@ def refcv9_warm_exemptions(model) -> tuple:
     Every lever OFF => ``((), (), None)``: the OFF warm start is the tip's, check for check. Nothing here is a blanket ``strict=False``."""
     new_pfx, drop_pfx = banded_exemptions(model)
     new_pfx = tuple(new_pfx) + b3_exemptions(model) + own_enc_exemptions(model) + box_depth_exemptions(model) + persp_exemptions(model) + bev_warp_exemptions(model) + box_c5_exemptions(model)   # C5-REST deeper box decoder layers; B3 DN embeddings; C2 own encoder; C3 depth head; T1 fuse (NAMED; OFF: ())
+    new_pfx += f1_exemptions(model)                        # F1 FPN tap / image-plane aux head (NAMED; OFF: ())
     new_pfx += plan_wires_exemptions(model)                # C8 plan wires (full model only; the rig and OFF: ())
     widen = None
     if own_enc_exemptions(model):                          # refcv9 C2 (--r9-map-own-enc); OFF: skipped

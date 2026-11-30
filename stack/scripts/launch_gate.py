@@ -1695,6 +1695,9 @@ _E1_MAP_BANDED = {
 #: E1-M3N20L64 (PREREG_M3N20L64) -- refcv9-e1rig ONLY (the tip's `_E1_MAP_BANDED` literal stays byte-identical for the refcv9-full family, whose profile fingerprints are bound to records for other runs): an argv carrying `flag` builds the map's OWN 64-channel encoder on the UNWIDENED lift; the record must STAMP `own_enc_lift64`,
 #: its built branch config must hold it and show map_encoder parameters, and no other argv may carry the stamp. Pinned to `tanitad.train.map_own_enc_lift64_flag`.
 _E1_MAP_BANDED_L64 = {**_E1_MAP_BANDED, "own_enc_lift64": {"flag": "--r9-map-own-enc-lift64"}}
+#: refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30): the FPN map tap / image-plane aux flags the banded record must stamp both ways. A MODULE constant, deliberately NOT a key of the profile dict above:
+#: a profile edit moves the refcv9-e1rig profile fingerprint and voids every record bound to it. Applied only to a profile that carries `own_enc_lift64` (refcv9-e1rig).
+_E1_MAP_F1_FLAGS = ("--r9-map-fpn", "--r9-map-pv-aux")
 #: K2M1N20 RE-DOSE (MM 4a3d05, 2026-11-10): the FULL family (refcv9-e2 / refcv9-full / refcv9-full-d1; E3 inherits the E2 GO arm's argv) admits a banded argv's map weight from E1's own set PLUS 25 --
 #: K2M1N20 failed G-LIVE's SHARE-ALARM at 1.0 (banded map 0.00125 of the trunk gradient < 0.05) and is re-dosed to 25 by E:/Projects/TanitAD-artifacts/dagland/e2/PREREG_K2_REDOSE_2026-11-10.md
 #: (sha256 2c5c147bf10368bb88677f964f9474acf2b6eef4b96dfe06f72fa8e22043b5df). `_E1_MAP_BANDED["w_map_hires_admitted"]` (the E1 arms') is UNCHANGED; the share floor and every E2 / E3 bar stay as written.
@@ -5322,6 +5325,10 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
     "w_map_fp": (lambda a: _w(a, "w_map_fp") > 0 and str(getattr(a, "map_hires", "off")) == "on"
                  and _w(a, "w_map_hires") > 0, ("map_fp",), 1.0,
                  "refcv9 map precision: own sidewalk + edge mass on GT-drivable near-field corridor cells"),
+    # refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30): the image-plane class CE on the FPN-fused map. COUPLED to the trainer's `--w-map-pv-aux` (G-LIVE is exhaustive over REFC_WEIGHT_GATES);
+    # `add_pv_aux` writes `extra["map_pv_aux"]` on EVERY step once live (an all-unlabelled batch writes the attached zero), so its new parameters need a gradient in the smoke.
+    "w_map_pv_aux": (lambda a: _w(a, "w_map_pv_aux") > 0 and bool(getattr(a, "r9_map_pv_aux", False)) and str(getattr(a, "map_hires", "off")) == "on",
+                     ("map_pv_aux",), 1.0, "refcv9 F1: the image-plane class CE on the FPN-fused map (emitted on EVERY step once live: an all-unlabelled batch writes the attached zero)"),
     # refcv9 E1-REC3 (arms B1 / B2 / B2c): the TRAINING-ONLY box aux heads. The box overfit record does NOT certify them (E1_BOX_AUX_FLAGS); THIS is
     # their liveness gate: the loss key present on EVERY training step and finite whenever the weight is positive (INERT at 0), and -- through
     # the leaf check of `judge_live` -- every new parameter receiving a gradient. The keys are the ones the heads' `loss_term` writes into the
@@ -7971,6 +7978,23 @@ def judge_map_overfit_banded(prof: dict, record: str | None, commit: str, *, arg
                 reasons.append(f"{tag}: the record's branch config carries the widened-lift own encoder keys ({bc.get('own_enc')!r}, lift_width {bc.get('lift_width')!r})")
             if not (_finite_num(mp) and float(mp) > 0):
                 reasons.append(f"{tag}: the record's branch parameter breakdown shows no own-encoder parameters (map_encoder={mp!r})")
+    f1 = {"flags": _E1_MAP_F1_FLAGS} if "own_enc_lift64" in bd else {}
+    if argv is not None and f1:
+        # refcv9 F1: the same both-ways agreement for the FPN map tap and the image-plane aux head. A record made WITHOUT them (an M1N20 record) does not cover an F1 argv,
+        # and an argv without them is not covered by a record that stamps them.
+        bc = rec["branch_config"] if isinstance(rec.get("branch_config"), dict) else {}
+        for flag, key in zip(f1["flags"], ("fpn", "pv_aux")):
+            want, got_cfg = has_flag(argv, flag), bc.get(key) is True
+            det[key] = {"argv_carries": want, "built_branch_config": bc.get(key)}
+            if want != got_cfg or want != (rec.get(key) is True):
+                reasons.append(f"{tag}: the launch argv {'carries' if want else 'does not carry'} {flag}, but the record's {key} stamp is {rec.get(key)!r} and its built "
+                               f"branch config's {key} is {bc.get(key)!r} (a banded record made {'WITHOUT' if want else 'WITH'} it does not cover this argv)")
+        if has_flag(argv, f1["flags"][1]) and not has_flag(argv, f1["flags"][0]):
+            reasons.append(f"{tag}: the argv carries {f1['flags'][1]} without {f1['flags'][0]} (the aux head reads the FPN-fused map)")
+        if has_flag(argv, f1["flags"][0]):
+            pb = rec.get("branch_params") if isinstance(rec.get("branch_params"), dict) else {}
+            if not (_finite_num(pb.get("fpn")) and float(pb["fpn"]) > 0):
+                reasons.append(f"{tag}: the record's branch parameter breakdown shows no FPN parameters (fpn={pb.get('fpn')!r})")
     if argv is not None:
         for flag, key in (("--map-hires-near-lift-m", "near_lift_m"), ("--map-hires-near-refine-blocks", "near_refine_blocks")):
             fv = flag_values(argv, flag)
@@ -8248,7 +8272,7 @@ E1_BOX_OWN_SCHEMA = "tanitad.g_box_overfit_record/2-b3"
 E1_BOX_MUST_FAIL: tuple = ("memory_zeros", "presence_w0")
 E1_BOX_ARM_FAILED = "failed as required"
 E1_OWN_RECORDS = {
-    "E1-MAP-OWN-RECORD": {"flags": ("--r9-map-banded", "--r9-map-own-enc", "--r9-map-own-enc-lift64", "--r9-map-banded-near-m"), "schema": E1_MAP_OWN_SCHEMA, "check": "G-MAP-OVERFIT",
+    "E1-MAP-OWN-RECORD": {"flags": ("--r9-map-banded", "--r9-map-own-enc", "--r9-map-own-enc-lift64", "--r9-map-fpn", "--r9-map-pv-aux", "--r9-map-banded-near-m"), "schema": E1_MAP_OWN_SCHEMA, "check": "G-MAP-OVERFIT",
                           "record_option": "map_overfit_record", "judge": "judge_map_overfit_banded"},
     "E1-BOX-OWN-RECORD": {"flags": E1_BOX_OWN_FLAGS, "schema": E1_BOX_OWN_SCHEMA, "check": "G-BOX-OVERFIT",
                           "record_option": "box_overfit_record", "judge": "judge_box_own_record", "verdict_key": "RESULT",

@@ -110,6 +110,7 @@ from tanitad.train import map_banded_flag as _mbf  # noqa: E402  refcv9 C1: --r9
 from tanitad.train import box_b3_flag as _bbf  # noqa: E402  refcv9 B3: --r9-box-quality / -dn / -class-sqrt / -inloss-nms (OFF: nothing)
 from tanitad.train import map_own_enc_flag as _moe  # noqa: E402  refcv9 C2: --r9-map-own-enc (OFF: nothing)
 from tanitad.train import map_own_enc_lift64_flag as _moe64  # noqa: E402  refcv9 E1-M3N20L64: --r9-map-own-enc-lift64 (OFF: nothing)
+from tanitad.train import map_f1_flag as _f1  # noqa: E402  refcv9 F1: --r9-map-fpn / --r9-map-pv-aux / --w-map-pv-aux (OFF: nothing)
 from tanitad.train import plan_wires_flag as _pwf  # noqa: E402  refcv9 C8: --r9-plan-map-channels / --r9-plan-box-tokens (OFF: nothing)
 from tanitad.train import box_depth_aux_flag as _bda  # noqa: E402  refcv9 C3: --r9-box-depth-aux / --w-box-depth (OFF: nothing)
 from tanitad.train import persp3d_aux_flag as _p3f  # noqa: E402  refcv9 C4: --r9-box-persp-aux / --w-box-persp (B2) and --r9-box-bev2-aux / --w-box-bev2 (B2c) (OFF: nothing)
@@ -192,6 +193,8 @@ _bbf.register_dvb_levers(_dvb.register)
 _moe.register_dvb_levers(_dvb.register)
 # refcv9 E1-M3N20L64: --r9-map-own-enc-lift64 is a `built` lever (the 64-channel own encoder on the unwidened lift, read off the built branch)
 _moe64.register_dvb_levers(_dvb.register)
+# refcv9 F1: --r9-map-fpn / --r9-map-pv-aux are `built` levers (the FPN tap / the aux head, read off the built branch); --w-map-pv-aux is a `loss` lever (model._w_map_pv_aux)
+_f1.register_dvb_levers(_dvb.register)
 # refcv9 C8: the two planner-wire flags are `built` levers (the zero-init projection / the box tokens and their gates, read off the built model)
 _pwf.register_dvb_levers(_dvb.register)
 # refcv9 C3: --r9-box-depth-aux is a `built` lever (the head on the perception branch), --w-box-depth a `loss` lever (model._w_box_depth)
@@ -917,6 +920,7 @@ def _pin_refcv8(cfg, args) -> None:
     _mbf.pin_args(args)          # refcv9 C1: --r9-map-banded's refusals (incl. --w-map-fp, retired under it; a no-op when off)
     _bbf.pin_args(args)          # refcv9 B3: --r9-box-*'s refusals (a no-op when every flag is off)
     _moe.pin_args(args)          # refcv9 C2: --r9-map-own-enc's refusals (needs --r9-map-banded; a no-op when off)
+    _f1.pin_args(args)           # refcv9 F1: --r9-map-fpn / --r9-map-pv-aux / --w-map-pv-aux's refusals (pv-aux needs fpn and a weight > 0; a no-op when all are off)
     _moe64.pin_args(args)        # refcv9 E1-M3N20L64: --r9-map-own-enc-lift64's refusals (needs --r9-map-banded, exclusive with --r9-map-own-enc; a no-op when off)
     _pwf.pin_args(args)          # refcv9 C8: the planner wires' refusals (a no-op when both flags are off)
     _bda.pin_args(args)          # refcv9 C3: --r9-box-depth-aux's refusals (needs the rig, --map-hires on, the join3d cuboids; a no-op when off)
@@ -3146,6 +3150,20 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
         "already": "box_depth_aux_flag.pin_args (orphan weight / weight 0 with the flag / every missing input refused) + G-DVB "
                    "`w_box_depth` (model._w_box_depth is the declared weight)",
     },
+    "w_map_pv_aux": {
+        "flag": "--w-map-pv-aux",
+        "term": "refcv9 F1: the image-plane class CE on the FPN-fused map, target = the GT 10 cm raster re-projected through the lift's own ground-plane geometry",
+        # the head exists iff --r9-map-pv-aux (which needs --r9-map-fpn, --r9-map-banded, --map-hires on); the loss rides `_map_hires_loss` (both rigs) and needs the
+        # batch's map_fine and a live --w-map-hires (the labelled windows come from the 10 cm map term's own batch fields)
+        "gate": lambda a: (
+            bool(getattr(a, "r9_map_pv_aux", False)) and bool(getattr(a, "r9_map_fpn", False))
+            and str(getattr(a, "map_hires", "off")) == "on" and float(getattr(a, "w_map_hires", 0.0) or 0.0) > 0.0
+            and REFC_WEIGHT_GATES["w_map_hires"]["gate"](a)[0],
+            "--w-map-pv-aux needs --r9-map-pv-aux, --r9-map-fpn, --map-hires on and a live --w-map-hires (the head, the fused map it reads and the 10 cm map term's "
+            "labelled windows)"),
+        "mask": None,
+        "already": "map_f1_flag.pin_args (flag without weight / weight without flag / no FPN refused) + G-DVB `w_map_pv_aux` (model._w_map_pv_aux is the declared weight)",
+    },
 }
 
 
@@ -5303,7 +5321,8 @@ def _map_hires_loss(model, out: dict, batch: dict, device, extra: dict,
             "through). This is the D-REFCV6-F3-WHITELIST class -- refusing rather "
             "than training a 10 cm head on nothing while config.json stamps it.")
     if bool(getattr(model, _mbf.MODEL_ATTR, False)):          # refcv9 C1 (--r9-map-banded); OFF: never entered.  refcv9 K2: T1h's OR is taken INSIDE `_map_banded_loss` (`_bw.supervised_banded_unobs`)
-        return _map_banded_loss(model, out, batch, device, extra, with_metrics)
+        _bterm = _map_banded_loss(model, out, batch, device, extra, with_metrics)
+        return _f1.add_pv_aux(model, out, batch, device, extra, _bterm)       # refcv9 F1 (--r9-map-pv-aux): + w * the image-plane aux; OFF: `_bterm` itself
     pout = out.get("perception") or {}
     if pout.get("map_hires_logits") is None or pout.get("map_hires_lift_valid") is None:
         raise SystemExit(
@@ -10057,6 +10076,8 @@ def train(args) -> dict:
             decision_rule=str(getattr(args, "map_hires_decision_rule",
                                       _mhr.DECISION_RULES[0])),
             own_enc_lift64=bool(_moe64.is_on(args)),         # refcv9 E1-M3N20L64: False (the default) builds nothing new
+            fpn=bool(_f1.fpn_on(args)),                      # refcv9 F1: False (the default) builds nothing new
+            pv_aux=bool(_f1.pv_on(args)),                    # refcv9 F1: False (the default) builds nothing new
             banded=bool(_mbf.is_on(args)),                   # refcv9 C1: False (the default) builds nothing new
             banded_near_m=float(_mbf.near_m(args)),          # E1-NEAR20: unset = 10 m, the tip's near band (argparse -> here -> the built head)
             own_enc=bool(_moe.is_on(args)))                  # refcv9 C2: False (the default) builds nothing new
@@ -10065,6 +10086,7 @@ def train(args) -> dict:
         _mgs.attach(model, args)                             # --map-hires-trunk-grad-scale < 1: the scale the banded head's forward reads (1.0: nothing set)
         if _mbf.is_on(args):                                 # refcv9 C1: absent (no attribute) for a default run
             setattr(model, _mbf.MODEL_ATTR, True)
+        _f1.attach(model, args)                              # refcv9 F1: the weight the aux loss reads (no attribute for a default run)
         model._map_hires_class_weight = _hcw.to(device)
         model._map_hires_class_weight_stamp = _hcws
         model._map_hires_class_thresholds = None if _hct is None else _hct.to(device)
@@ -10120,6 +10142,10 @@ def train(args) -> dict:
             print("[v3] refcv9 C2 map own encoder: lift %d -> %d channels, map_encoder params %d" % (
                 map_hires_stamp["own_enc"]["lift_width_before"], map_hires_stamp["own_enc"]["lift_width"],
                 map_hires_stamp["own_enc"]["map_encoder_params"]), flush=True)
+        if _f1.fpn_on(args):                  # refcv9 F1: absent for a default run (config.json unchanged)
+            map_hires_stamp["f1"] = _f1.stamp(model._map_hires)
+            print("[v3] refcv9 F1 map FPN tap (zero-init): fpn params %d, pv_aux params %s, w_pv_aux %g" % (
+                map_hires_stamp["f1"]["fpn"]["params"], map_hires_stamp["f1"].get("pv_aux", {}).get("params"), _f1.weight(args)), flush=True)
         if _moe64.is_on(args):                # refcv9 E1-M3N20L64: absent for a default run (config.json unchanged)
             map_hires_stamp["own_enc_lift64"] = _moe64.stamp(model._map_hires)
             print("[v3] refcv9 E1-M3N20L64 map own encoder (unwidened lift %d): map_encoder params %d" % (
@@ -13705,6 +13731,16 @@ def build_parser() -> argparse.ArgumentParser:
                          "channels, nothing widened); it feeds ONLY the banded map head, the box / agents / planner BEV keep `encoder`. Needs "
                          "--r9-map-banded; exclusive with --r9-map-own-enc. Warm start (--r9-perc-rig or the full model): map_encoder.* = a COPY "
                          "of the source's _map_hires.encoder.* (no widening, nothing fresh; a missing source key REFUSES). Default OFF: the tip's build.")
+    g8.add_argument("--r9-map-fpn", action="store_true",
+                    help="refcv9 F1 (PREREG_F1_MAP_LEVER_2026-11-30, arm F1N20 = M1N20 + F1): an FPN tap into the 10 cm map lift -- the trunk's layer2 + up(layer3) + "
+                         "up(layer4), each through a ZERO-init 1x1, added residually to the stride-8 map the 0.25 m lift AND the 0.1 m near lift sample (step 0 == the "
+                         "tip's forward, exactly). Needs --r9-map-banded and --map-hires on. Warm start: `_map_hires.fpn.*` are NEW (named). Default OFF: the tip's build.")
+    g8.add_argument("--r9-map-pv-aux", action="store_true",
+                    help="refcv9 F1: a small image-plane class head on the FPN-fused map; target = the GT 10 cm raster re-projected into the image through the lift's own "
+                         "ground-plane geometry (cylindrical rig camera), unlabelled pixels ignored. Needs --r9-map-fpn AND --w-map-pv-aux > 0 (the default weight 0 keeps "
+                         "the loss out of the total, so the arm's argv must name it). Default OFF.")
+    g8.add_argument("--w-map-pv-aux", type=float, default=0.0,
+                    help="refcv9 F1: the weight of the image-plane aux loss. DEFAULT 0.0 = NOT in the total. Refused without --r9-map-pv-aux, and --r9-map-pv-aux is refused at 0.")
     g8.add_argument("--r9-plan-map-channels", action="store_true",
                     help="refcv9 C8 W-MAP-2 (REFCV9_DESIGN 2.7): the banded head's drv / drv_sdf / sdw / lane / unobs channels (DETACHED), resampled to "
                          "1 m over 100 m x +-30 m, enter the planner BEV pool through a ZERO-INIT 1x1 projection. Needs --r9-map-banded and "
