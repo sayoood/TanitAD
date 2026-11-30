@@ -65,7 +65,9 @@ def test_arm_read_script_flags_exist_in_the_scripts_it_calls():
         "r9_e1_dump.py": ["--ckpt", "--config", "--windows", "--split", "--s2-windows", "--require-ema", "--out"],
         "r9_e1_eval.py": ["--packs", "--packs-b", "--rast-dir", "--windows", "--split", "--boot", "--seed", "--out", "--gates-json", "--gate", "--lift-valid"],
         "r9_e1_verdict.py": ["--floor", "--floor-eval-c0", "--paired", "--eval-arm", "--eval-ref", "--arm", "--ref", "--rast-arm", "--rast-ref", "--boot",
-                             "--seed", "--out-dir", "--status", "--root", "--read-dir", "--out", "--dump", "--lift-valid"],
+                             "--seed", "--out-dir", "--status", "--root", "--read-dir", "--out", "--dump", "--lift-valid",
+                             # verdict-only passthroughs (env-gated, off when unset): BXDNL6 / F1N20W10 gate arms, and the F1 drv-IoU floor
+                             "--gate-verdict", "--drv-floor-rast-c0", "--drv-floor-rast-c1", "--drv-floor-thr-c0", "--drv-floor-thr-c1"],
     }
     for name, fl in want.items():
         have = flags(_STACK / "scripts" / name)

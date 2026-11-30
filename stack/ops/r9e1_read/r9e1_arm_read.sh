@@ -163,6 +163,28 @@ if [ -n "${R9E1_LIFT_VALID:-}" ]; then          # the map primary's mask: it mus
   LVA=(--lift-valid "$R9E1_LIFT_VALID")
   ev LIFT-VALID "the map primary is read on the arm-independent mask $R9E1_LIFT_VALID (--lift-valid to the evals and the verdict; its sha256 must equal the floor's)"
 fi
+# Verdict-only passthroughs (MM 4a3d05, 2026-11-30). Both are OFF when unset, and then the verdict argv is exactly the earlier one.
+#   R9E1_GATE_VERDICTS: space-separated VERDICT_<ARM>.json paths -> one `--gate-verdict` each. BXDNL6 (PREREG_BOX1_LEVER) and F1N20W10
+#     (PREREG_F1_MAP_LEVER s3a) are REFUSED by r9_e1_verdict.py without their gate arms' verdicts.
+#   R9E1_DRV_FLOOR_RAST_C0 / _C1 (+ optional R9E1_DRV_FLOOR_THR_C0 / _C1): the F1 drv-IoU veto's floor rasters. Without them that veto is
+#     NOT-COMPUTABLE (never clean), so an F1 verdict can never be KEEP.
+GVA=(); DFA=()
+if [ -n "${R9E1_GATE_VERDICTS:-}" ]; then
+  for _g in $R9E1_GATE_VERDICTS; do
+    [ -s "$_g" ] || abort NO-GATE-VERDICT "R9E1_GATE_VERDICTS names $_g, which is missing or empty"
+    GVA+=(--gate-verdict "$_g")
+  done
+  ev GATE-VERDICTS "the verdict reads with ${#GVA[@]} gate-verdict argument token(s): $R9E1_GATE_VERDICTS"
+fi
+if [ -n "${R9E1_DRV_FLOOR_RAST_C0:-}${R9E1_DRV_FLOOR_RAST_C1:-}" ]; then
+  [ -d "${R9E1_DRV_FLOOR_RAST_C0:-}" ] && [ -d "${R9E1_DRV_FLOOR_RAST_C1:-}" ] || abort DRV-FLOOR-ARGS "R9E1_DRV_FLOOR_RAST_C0 and R9E1_DRV_FLOOR_RAST_C1 go together and must both be raster directories"
+  DFA=(--drv-floor-rast-c0 "$R9E1_DRV_FLOOR_RAST_C0" --drv-floor-rast-c1 "$R9E1_DRV_FLOOR_RAST_C1")
+  if [ -n "${R9E1_DRV_FLOOR_THR_C0:-}${R9E1_DRV_FLOOR_THR_C1:-}" ]; then
+    [ -s "${R9E1_DRV_FLOOR_THR_C0:-}" ] && [ -s "${R9E1_DRV_FLOOR_THR_C1:-}" ] || abort DRV-FLOOR-ARGS "R9E1_DRV_FLOOR_THR_C0 and R9E1_DRV_FLOOR_THR_C1 go together and must both exist"
+    DFA+=(--drv-floor-thr-c0 "$R9E1_DRV_FLOOR_THR_C0" --drv-floor-thr-c1 "$R9E1_DRV_FLOOR_THR_C1")
+  fi
+  ev DRV-FLOOR "the drv-IoU veto reads the C0 / C1 floor rasters $R9E1_DRV_FLOOR_RAST_C0 and $R9E1_DRV_FLOOR_RAST_C1"
+fi
 
 if [ "$XD" != "$AD" ]; then ev MAP-THR "map rows re-read on each arm's OWN FIT thresholds: arm $R9E1_MAP_THR_ARM, reference $R9E1_MAP_THR_REF, floor dir $FD -> $XD"; fi
 
@@ -232,7 +254,7 @@ run_eval "${ARM}_vs_${REF}" "$PAIRED" --packs "$DA/perc_det.pkl" --packs-b "$DR/
 # ---- VERDICT (CPU) -------------------------------------------------------------------------------------------------------------------
 ( cd "$AD" && penv "$PYPATH_CPU" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$VERDICT_SCRIPT" --floor "$FD/FLOOR.json" --floor-eval-c0 "$FD/EVAL_C0.json" \
     --paired "$PAIRED" --eval-arm "$(eval_json "$ARM")" --eval-ref "$(eval_json "$REF")" --arm "$ARM" --ref "$REF" \
-    --rast-arm "$DA/rast" --rast-ref "$DR/rast" ${LVA[@]+"${LVA[@]}"} ${VTH[@]+"${VTH[@]}"} --boot "$BOOT" --seed "$SEED" --out-dir "$XD" > "$LD/verdict.out" 2> "$LD/verdict.err" ); rc=$?
+    --rast-arm "$DA/rast" --rast-ref "$DR/rast" ${LVA[@]+"${LVA[@]}"} ${VTH[@]+"${VTH[@]}"} ${GVA[@]+"${GVA[@]}"} ${DFA[@]+"${DFA[@]}"} --boot "$BOOT" --seed "$SEED" --out-dir "$XD" > "$LD/verdict.out" 2> "$LD/verdict.err" ); rc=$?
 VST="$("$PY" -I -X utf8 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); print(d.get("status"), d.get("verdict"))' "$XD/VERDICT_$ARM.json" 2>/dev/null)"
 case "$VST" in "OK "*) ;; *) abort VERDICT-NOT-OK "VERDICT_$ARM.json status/verdict ${VST:-MISSING} rc=$rc" "read $XD/VERDICT_$ARM.md and $LD/verdict.err";; esac
 ev VERDICT-DONE "$XD/VERDICT_$ARM.json $XD/VERDICT_$ARM.md -> ${VST#OK }"
