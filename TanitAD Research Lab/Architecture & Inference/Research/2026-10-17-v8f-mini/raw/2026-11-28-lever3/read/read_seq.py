@@ -38,6 +38,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--start-gib", type=float, default=12.5)
 ap.add_argument("--kill-gib", type=float, default=1.0)
 ap.add_argument("--wait-s", type=int, default=12 * 3600)
+ap.add_argument("--pytest-gib", type=float, default=14.0)      # the test file's engine fixture checks 12 GB itself, a few seconds in
+ap.add_argument("--pytest-tries", type=int, default=24)
+ap.add_argument("--pytest-retry-s", type=int, default=600)
 a = ap.parse_args()
 REC, DONE = HERE + "/READ_SEQ.json", HERE + "/READ_SEQ.done"
 assert not os.path.exists(DONE), f"{DONE} exists: a previous sequence finished; move it aside first"
@@ -95,17 +98,35 @@ def tail(p, n=1500):
 
 
 # ---- 1. the whole test file
+# MM 2026-11-30 (attempt 2): attempt 1 started at 12.54 GiB free and another session's training job took ~14 GB three seconds later, so the
+# three engine tests skipped on their own 12 GB guard. A skip whose reason is ONLY that memory guard is "not yet run", not a failure: wait
+# and run the whole file again (the pass bar is unchanged: every test passes, none skips). Any other skip, failure or error still stops.
 bt = HERE + "/tmp_pytest_seq"
 lf = HERE + "/read_seq_pytest.log"
-rc, _, w, lo, fg, wt = run("pytest", [PY, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", bt, "-rs", "test_l3_read.py"], lf)
-last = [ln for ln in tail(lf, 4000).splitlines() if re.search(r"\d+ (passed|failed)", ln)]
-summ = last[-1] if last else ""
-ok = rc == 0 and re.search(r"\d+ passed", summ) and not re.search(r"failed|skipped|error", summ)
-if os.path.isdir(bt):
-    shutil.rmtree(bt)                                       # own pytest basetemp
-rec["steps"].append({"step": "pytest", "rc": rc, "summary": summ, "wall_s": w, "start_free_gib": fg, "pass": bool(ok)}); dump()
-if not ok:
-    finish("STOP_PYTEST " + summ)
+MEMSKIP = "free commit below 12 GB (the brief guard)"
+for attempt in range(1, a.pytest_tries + 1):
+    a_start, a.start_gib = a.start_gib, max(a.start_gib, a.pytest_gib)
+    n0 = len(tail(lf, 10**7))
+    rc, _, w, lo, fg, wt = run("pytest", [PY, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", bt, "-rs", "test_l3_read.py"], lf)
+    a.start_gib = a_start
+    out = tail(lf, 10**7)[n0:]
+    last = [ln for ln in out.splitlines() if re.search(r"\d+ (passed|failed)", ln)]
+    summ = last[-1] if last else ""
+    skips = [ln for ln in out.splitlines() if ln.startswith("SKIPPED")]
+    ok = bool(rc == 0 and re.search(r"\d+ passed", summ) and not re.search(r"failed|skipped|error", summ))
+    memonly = bool(rc == 0 and skips and all(MEMSKIP in s for s in skips) and not re.search(r"failed|error", summ))
+    if os.path.isdir(bt):
+        shutil.rmtree(bt)                                   # own pytest basetemp
+    rec["steps"].append({"step": "pytest", "attempt": attempt, "rc": rc, "summary": summ, "skips": skips, "wall_s": w, "start_free_gib": fg,
+                         "min_free_gib": lo, "pass": ok, "memory_guard_skip_only": memonly}); dump()
+    if ok:
+        break
+    if not memonly:
+        finish("STOP_PYTEST " + summ)
+    log(f"pytest attempt {attempt}: engine tests skipped on the memory guard only; retry in {a.pytest_retry_s} s")
+    time.sleep(a.pytest_retry_s)
+else:
+    finish(f"STOP_PYTEST_MEMSKIP_{a.pytest_tries}X " + summ)
 
 # ---- 2. plumbing: RH as both arms
 lf = HERE + "/read_seq_plumb.log"
