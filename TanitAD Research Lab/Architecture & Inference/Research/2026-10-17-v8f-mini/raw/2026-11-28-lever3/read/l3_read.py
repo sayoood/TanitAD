@@ -60,6 +60,30 @@ def frozen_cmds(t1_root, out_dir, pairs=None):
     return cmds
 
 
+AGED_GRID = {"n_windows": 1271, "n_episodes": 141}                 # grid_p30: the windows with a 30-step pre-roll (card section 5)
+
+
+def q1_only_on_aged_grid(name, rc, out):
+    """(accepted, why) for one frozen-reader exit.  The frozen q3 reader's control q1 compares its window count with eval-141's (2,399); the AGED
+    runs are on the 1,271-window grid by design, so q1 fails on every aged read and the reader exits 2 with its pair cells written.  That read is
+    beside only (Amendment 5: it names nothing).  Accepted: exactly that, the aged q3 read with q1 the ONLY failing control and its read count
+    the grid's.  Anything else (a fresh reader, another control, another count, no result file) is not accepted (note 4, 2026-11-30)."""
+    if rc == 0:
+        return True, "exit 0"
+    if not (name == "q3_aged" and rc == 2):
+        return False, f"exit {rc}"
+    import glob
+    f = sorted(glob.glob(f"{out}/**/RESULT_Q3*.json", recursive=True))
+    if len(f) != 1:
+        return False, f"exit 2 and {len(f)} result files"
+    c = json.load(open(f[0], encoding="utf-8")).get("controls") or {}
+    failing = sorted(k for k, v in c.items() if isinstance(v, dict) and v.get("PASS") is not True)
+    rd = (c.get("q1_window_counts") or {}).get("read") or {}
+    if failing == ["q1_window_counts"] and all(rd.get(k) == v for k, v in AGED_GRID.items()):
+        return True, "beside-only aged read: q1 (eval-141 window count) fails by construction on the 1,271-window grid; every other control PASS"
+    return False, f"exit 2, failing controls {failing}, q1 read {rd}"
+
+
 def decide(q3, hw, A, B, seeds=SEEDS):
     """one pair A minus B from the frozen readers' JSON -> cells with verdicts, floor = spread of B (the D3K side) over seeds"""
     key = RR.pk(A, B)
@@ -196,11 +220,15 @@ def main():
         print(json.dumps(r, indent=1))
         return 0 if r["PASS"] else 1
     if a.cmd == "frozen":
+        status = {}
         for name, cmd, cwd in frozen_cmds(a.t1_root, a.out_dir):
             print(name, " ".join(cmd), "(cwd " + cwd + ")")
             if a.run:
                 rc = subprocess.run(cmd, cwd=cwd).returncode
-                if rc:
+                ok, why = q1_only_on_aged_grid(name, rc, f"{a.out_dir}/{name}")
+                status[name] = {"rc": rc, "accepted": ok, "why": why}
+                json.dump(status, open(f"{a.out_dir}/FROZEN_STATUS.json", "w", encoding="utf-8", newline="\n"), indent=1)
+                if rc and not ok:
                     return rc
         return 0
     if a.cmd == "stage":                                  # junctions for the l3 runs + the RH copies (rh_dumps) under one root
@@ -219,6 +247,9 @@ def main():
         q3, hw = json.load(open(a.q3)), json.load(open(a.hw))
         age = "aged" if "P30" in json.dumps(list(q3.get("pairs", {}))[:1]) else "fresh"
         res = decide_all({age: q3, "fresh" if age == "aged" else "aged": {}}, {age: hw, "fresh" if age == "aged" else "aged": {}})
+        res["reader_controls"] = {nm: {"ALL_PASS": (d.get("controls") or {}).get("ALL_PASS"),
+                                       "failing": sorted(k for k, v in (d.get("controls") or {}).items() if isinstance(v, dict) and v.get("PASS") is not True)}
+                                  for nm, d in (("q3", q3), ("headway", hw))}                  # the aged q3 read fails q1 by construction (note 4); shown, not hidden
         json.dump(res, open(a.out, "w"), indent=1)
         return 0
     ap.error("a command or --selftest")

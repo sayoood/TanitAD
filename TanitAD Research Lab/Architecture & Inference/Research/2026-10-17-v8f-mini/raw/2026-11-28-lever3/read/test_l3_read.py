@@ -573,3 +573,50 @@ def test_plumb_runs_decide_and_names_on_the_frozen_output(tmp_path, monkeypatch)
     os.makedirs(tmp_path / "rc2")
     rc3, r3 = _run_plumb(tmp_path / "rc2", monkeypatch, frozen_rc=2)
     assert rc3 == 1 and r3["PASS"] is False and r3["frozen_readers_rc"] == 2 and r3["names"] is None, r3
+
+
+def _q3_result(tmp, q1_read, other_fail=None):
+    c = {"q5_same_windows": {"PASS": True}, "q1_window_counts": {"PASS": q1_read == {"n_windows": 2399, "n_episodes": 141}, "read": q1_read},
+         "q2_self_is_zero": {"PASS": True}, "q3_swap_is_minus": {"PASS": True}, "q4_planted_regression": {"PASS": True}}
+    if other_fail:
+        c[other_fail]["PASS"] = False
+    c["ALL_PASS"] = all(v["PASS"] for v in c.values())
+    os.makedirs(tmp, exist_ok=True)
+    json.dump({"controls": c, "pairs": {}}, open(f"{tmp}/RESULT_Q3.json", "w"))
+    return str(tmp)
+
+
+def test_frozen_aged_q3_accepts_only_q1_failing_on_the_aged_grid(tmp_path):
+    """STOP_PLUMB 2026-11-30 (attempt 4): the frozen q3 reader's q1 compares its window count with eval-141's 2,399; the aged runs are on the
+    1,271-window grid, so the aged q3 read exits 2 with its cells written.  Accepted only: q3_aged, exit 2, q1 the only failing control, read = grid."""
+    grid = {"n_windows": 1271, "n_episodes": 141, "n_crit": 727, "n_bulk": 544}
+    assert RD.q1_only_on_aged_grid("q3_aged", 2, _q3_result(tmp_path / "a", grid))[0] is True
+    assert RD.q1_only_on_aged_grid("hw_fresh", 0, str(tmp_path))[0] is True
+    assert RD.q1_only_on_aged_grid("q3_fresh", 2, _q3_result(tmp_path / "b", grid))[0] is False                       # a fresh reader: never
+    assert RD.q1_only_on_aged_grid("hw_aged", 2, _q3_result(tmp_path / "c", grid))[0] is False                        # another reader
+    assert RD.q1_only_on_aged_grid("q3_aged", 1, _q3_result(tmp_path / "d", grid))[0] is False                        # another exit (a crash)
+    assert RD.q1_only_on_aged_grid("q3_aged", 2, _q3_result(tmp_path / "e", grid, "q2_self_is_zero"))[0] is False     # another control fails too
+    assert RD.q1_only_on_aged_grid("q3_aged", 2, _q3_result(tmp_path / "f", dict(grid, n_windows=1200)))[0] is False  # another window count
+    assert RD.q1_only_on_aged_grid("q3_aged", 2, str(tmp_path / "none"))[0] is False                                    # no result file
+
+
+def test_frozen_command_continues_past_the_accepted_aged_q1_and_stops_otherwise(tmp_path, monkeypatch):
+    import subprocess as sp
+    grid = {"n_windows": 1271, "n_episodes": 141}
+    calls = []
+
+    def fake(cmd, cwd=None, **k):
+        name = os.path.basename(cmd[cmd.index("--out-dir") + 1])
+        calls.append(name)
+        if name == "q3_aged":
+            _q3_result(cmd[cmd.index("--out-dir") + 1], grid, fail_other.get("x"))
+            return sp.CompletedProcess(cmd, 2)
+        return sp.CompletedProcess(cmd, 0)
+    fail_other = {}
+    monkeypatch.setattr(RD.subprocess, "run", fake)
+    monkeypatch.setattr(sys, "argv", ["l3_read.py", "frozen", "--t1-root", "T", "--out-dir", str(tmp_path), "--run"])
+    assert RD.main() == 0 and calls == ["hw_fresh", "q3_fresh", "hw_aged", "q3_aged"]
+    st = json.load(open(tmp_path / "FROZEN_STATUS.json"))
+    assert st["q3_aged"]["rc"] == 2 and st["q3_aged"]["accepted"] is True and "beside-only" in st["q3_aged"]["why"], st
+    fail_other["x"] = "q4_planted_regression"
+    assert RD.main() == 2                                                                # the same exit with another failing control: stop
