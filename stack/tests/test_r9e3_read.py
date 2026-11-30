@@ -529,6 +529,7 @@ def test_resume_script_refuses_unset_pins_and_dry_runs(tmp_path):
     assert sum("s6c_hold3.py" in ln for ln in dry) == 4 and sum("--subset hold" in ln for ln in dry if "s6c_hold3.py" in ln) == 4
     assert sum("--judge-out" in ln for ln in dry) == 2 and sum("r9e3_compliance.py" in ln for ln in dry) == 2 and sum("r9_e3_w12.py" in ln for ln in dry) == 2
     assert sum("r9e3_kbase.py" in ln for ln in dry) == 1 and sum("r9e3_inputs.py" in ln for ln in dry) == 1 and sum("r9_e3_verdict.py" in ln for ln in dry) == 1
+    assert sum("--b-gt-from-a" in ln for ln in dry if "r9_e3_w12.py" in ln) == 2        # H-R9-W12-CLOCK-1: E3's pairing is corrected-vs-unshifted by construction
     assert "--split dev" not in out and "--subset dev" not in out and "--subset all" not in out
 
 

@@ -397,6 +397,31 @@ def families_report(fdoc):
     return rep
 
 
+def w12_row_read(w12, key, direction) -> dict:
+    """W1 / W2 row read.  A w12 record WITHOUT ``gt_source == "a"`` reads exactly as before (``row_read`` of the paired per-window row).  A record with ``gt_source == "a"`` (r9_e3_w12
+    ``--b-gt-from-a``: the baseline scored on refcv9's corrected-clock GT) reads the row's ``ci_conservative`` (both bounds shifted up by max(0, bias), H-R9-W12-CLOCK-1) and REFUSES a row
+    that has none, or whose ``ci_conservative`` does not follow from the row's own arrays and ``clock_bias`` (a hand-edited / stale interval is never read)."""
+    row = _rows_of(w12).get(key)
+    if row is None or not (isinstance(w12, dict) and w12.get("gt_source") == "a"):
+        return row_read(row, direction, f"w12.rows.{key}") if row is not None else {"ok": False, "why": f"w12.rows.{key} absent"}
+    where = f"w12.rows.{key}"
+    cons, cb = (row.get("ci_conservative") if isinstance(row, dict) else None), (row.get("clock_bias") if isinstance(row, dict) else None)
+    if not isinstance(cons, dict):
+        raise Refused(f"{where}: the w12 record says gt_source 'a' (the baseline's GT was replaced by refcv9's) but the row has no `ci_conservative`: the clock-bias guard is missing, the record is not read")
+    if cons.get("undefined"):
+        return {"ok": False, "why": f"{where}: {cons.get('why', 'undefined conservative interval')}"}
+    if not (isinstance(cb, dict) and _fin(cb.get("bias")) and _fin(cons.get("shift")) and abs(cons["shift"] - max(0.0, cb["bias"])) < 1e-12):
+        raise Refused(f"{where}: `ci_conservative.shift` is not max(0, clock_bias.bias): the guard does not follow from its own bias")
+    if not all(_fin(cons.get(k)) for k in ("delta", "lo", "hi")) or cons.get("separated") is not bool(cons["lo"] > 0 or cons["hi"] < 0):
+        raise Refused(f"{where}: `ci_conservative` is not finite / its `separated` contradicts its bounds")
+    if isinstance(row.get("a"), list) and "b" in row and "eid" in row:               # recompute the raw interval: the shifted one must equal it + shift
+        raw = row_read(row, direction, where)
+        if raw["ok"] and not all(abs(cons[k] - (raw[k] + cons["shift"])) < 1e-9 for k in ("delta", "lo", "hi")):
+            raise Refused(f"{where}: `ci_conservative` is not the row's own paired interval shifted by {cons['shift']!r} (raw {raw['delta']}, {raw['lo']}, {raw['hi']})")
+    return row_read({"delta": cons["delta"], "lo": cons["lo"], "hi": cons["hi"], "separated": cons["separated"], "estimator": cons.get("estimator"), "n_windows": cons.get("n_windows"),
+                     "n_episodes": cons.get("n_episodes"), "better": direction}, direction, where + ".ci_conservative")
+
+
 def planner_bars(seed: str, docs: dict) -> tuple[dict, dict]:
     P = lambda n: docs["_prov"].get(n)                                                                         # noqa: E731
     s9, comp, fam, dk, w12, cb, ef = (docs.get(k) for k in ("s6c_r9", "compliance", "families", "distkeep", "w12", "camblind", "egofloor"))
@@ -436,8 +461,7 @@ def planner_bars(seed: str, docs: dict) -> tuple[dict, dict]:
     # W1 / W2
     for bid in ("W1", "W2"):
         sub = BARS[bid]["subs"][0]
-        r = _rows_of(w12).get(sub["key"])
-        out[bid] = [_sub_row(sub, row_read(r, sub["dir"], f"w12.rows.{sub['key']}") if r is not None else {"ok": False, "why": f"w12.rows.{sub['key']} absent"}, P("w12"), f"w12.rows.{sub['key']}")]
+        out[bid] = [_sub_row(sub, w12_row_read(w12, sub["key"], sub["dir"]), P("w12"), f"w12.rows.{sub['key']}")]
     # W4 / W5
     for bid, doc, nm in (("W4", cb, "camblind"), ("W5", ef, "egofloor")):
         sub = BARS[bid]["subs"][0]

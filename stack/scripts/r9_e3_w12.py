@@ -40,6 +40,14 @@ REFUSED (rc 2, nothing written): ``--split`` other than ``all`` (DEV / HOLD); a 
 a tier that is not T1 (read from the manifest ``tiers[arm]`` / ``tier``; absent = refused); a missing / mismatching inference seed (manifest ``inference_seed`` vs ``--seed``, also the
 baseline npz meta); windows that do not align between a and b (a window in one arm only, duplicate keys); GT / v0 disagreement between the arms; a grid that is not dt 1.0 / k 6.
 
+CLOCK (``--b-gt-from-a``, DECISION_W12_GT_CLOCK_2026-11-30.md, register row H-R9-W12-CLOCK-1).  refcv9's S6 dumps are on the CORRECTED pose clock; the registered baseline's GT dump is
+on the UNSHIFTED one, so without the flag the GT / v0 check above REFUSES (the default, unchanged).  With ``--b-gt-from-a`` the window sets must STILL match exactly, the baseline's GT ``g``
+and v0 are REPLACED by the a-dump's on the paired windows (the baseline's PLAN stays the banked npz), and the population mask stays the baseline npz's ``S6_compliant``.  The document then
+records ``gt_source: "a"``, the max |dG| / |dv0| it overrode, and per row the baseline's rate on its OWN GT and on a's GT: ``clock_bias.bias`` = rate(a GT) - rate(own GT).  ``ci_conservative``
+is the paired CI with BOTH bounds shifted UP by max(0, bias) (both rows are lower-is-better, so a baseline the GT swap made worse can never manufacture W1's "separated lower" or W2's
+"not separated worse"; a bias that flatters the baseline is not credited), ``delta_conservative`` the shifted delta.  ``r9_e3_verdict.py`` reads ``ci_conservative`` for W1 / W2 when
+``gt_source == "a"`` and REFUSES such a record without it.
+
 ESTIMATOR / CAVEAT (H-ESTIM-SEED-1): the paired interval answers "another draw of EPISODES" only; one call = one inference seed; ONE training run per arm.
 """
 from __future__ import annotations
@@ -199,8 +207,9 @@ def apply_plan_npz(b: dict, npz_path, seed: int, prefix: str = "S6") -> dict:
     return {**b, "P": np.asarray(z[f"{prefix}_pos"], dtype=np.float64), "compliant": comp, "plan_npz": str(npz_path), "plan_npz_sha256": _sha256_file(npz_path)}
 
 
-def _align(a: dict, b: dict, gt_tol: float = 1e-4, v0_tol: float = 1e-3):
-    """Index vectors (ia, ib) pairing a and b on (clip_id, ws).  A window in one arm only, or a GT / v0 disagreement, REFUSES (never an intersection)."""
+def _align(a: dict, b: dict, gt_tol: float = 1e-4, v0_tol: float = 1e-3, adopt_a_gt: bool = False):
+    """Index vectors (ia, ib) pairing a and b on (clip_id, ws).  A window in one arm only, or a GT / v0 disagreement, REFUSES (never an intersection).
+    ``adopt_a_gt`` (``--b-gt-from-a``) skips ONLY the GT / v0 disagreement refusals (the window-set refusal stays): the caller then takes b's GT / v0 from a."""
     pos_b = {k: i for i, k in enumerate(b["keys"])}
     only_a = [k for k in a["keys"] if k not in pos_b]
     set_a = set(a["keys"])
@@ -211,6 +220,8 @@ def _align(a: dict, b: dict, gt_tol: float = 1e-4, v0_tol: float = 1e-3):
     ib = np.asarray([pos_b[k] for k in a["keys"]])
     gd = float(np.abs(a["G"][ia] - b["G"][ib]).max())
     vd = float(np.abs(a["v0"][ia] - b["v0"][ib]).max())
+    if adopt_a_gt:
+        return ia, ib
     if not gd <= gt_tol:
         raise Refused(f"the two arms' GT `g` differ by up to {gd:.6g} m on the paired windows (tol {gt_tol}): different label clocks / corpora")
     if not vd <= v0_tol:
@@ -239,8 +250,23 @@ def paired_summary(row: dict, n_boot: int = 2000, seed: int = 0) -> dict:
     return {k: r[k] for k in ("delta", "lo", "hi", "separated", "n_windows", "n_episodes", "estimator")}
 
 
+def clock_conservative(summary, rate_a_gt, rate_own_gt, n_own: int, n_a: int):
+    """(clock_bias, delta_conservative, ci_conservative) for one row.  bias = baseline rate on a's GT - baseline rate on its OWN GT; the paired CI is shifted UP by max(0, bias)
+    on both bounds (lower-is-better rows: a bias that made the baseline worse must not manufacture a separation; one that made it better is not credited)."""
+    if summary is None or rate_a_gt is None or rate_own_gt is None:
+        return ({"rate_b_own_gt": rate_own_gt, "rate_b_a_gt": rate_a_gt, "bias": None, "n_own_gt": n_own, "n_a_gt": n_a},
+                None, {"undefined": True, "why": "empty population or no summary: no conservative interval"})
+    bias = float(rate_a_gt) - float(rate_own_gt)
+    shift = max(0.0, bias)
+    lo, hi, d = summary["lo"] + shift, summary["hi"] + shift, summary["delta"] + shift
+    cb = {"rate_b_own_gt": float(rate_own_gt), "rate_b_a_gt": float(rate_a_gt), "bias": bias, "shift": shift, "n_own_gt": n_own, "n_a_gt": n_a}
+    cons = {"delta": d, "lo": lo, "hi": hi, "separated": bool(lo > 0 or hi < 0), "shift": shift, "n_windows": summary["n_windows"], "n_episodes": summary["n_episodes"],
+            "estimator": summary["estimator"] + "; both bounds shifted by max(0, bias) (H-R9-W12-CLOCK-1)"}
+    return cb, d, cons
+
+
 def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm_b: str = "os", b_plan_npz=None, expect_episodes: int = EVAL139_EPISODES,
-          labels=("refcv9", "refcv8+H2cn"), code_dir=None, n_boot: int = 2000, population: str = "compliant") -> dict:
+          labels=("refcv9", "refcv8+H2cn"), code_dir=None, n_boot: int = 2000, population: str = "compliant", b_gt_from_a: bool = False) -> dict:
     if population not in POPULATIONS:
         raise Refused(f"--population {population!r}: one of {POPULATIONS}")
     if split != "all":
@@ -255,7 +281,17 @@ def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm
     if population == "compliant" and B.get("compliant") is None:
         raise Refused("population 'compliant' (the default: refcv8's registered FD / MD table is on the S6 CEILING-COMPLIANT windows, AMENDMENT A-R8-CLAMP-2) needs the "
                       "baseline's S6_compliant mask: pass --b-plan-npz (or --population all for an all-window beside read, which is not the W1 / W2 input)")
-    ia, ib = _align(A, B)
+    ia, ib = _align(A, B, adopt_a_gt=b_gt_from_a)
+    clock = None
+    B_own = B
+    if b_gt_from_a:
+        gd = np.abs(A["G"][ia] - B["G"][ib])
+        vd = np.abs(A["v0"][ia] - B["v0"][ib])
+        clock = {"max_abs_dG_m": float(gd.max()), "max_abs_dv0_mps": float(vd.max()), "n_windows": int(len(ia)),
+                 "frac_windows_dG_over_1e-4": float((gd.reshape(len(ia), -1).max(1) > 1e-4).mean())}
+        G_new, v_new = np.array(B["G"], copy=True), np.array(B["v0"], copy=True)
+        G_new[ib], v_new[ib] = A["G"][ia], A["v0"][ia]
+        B = {**B, "G": G_new, "v0": v_new}                                    # the baseline's PLAN is untouched; only the GT it is judged against moves
     keys = [A["keys"][i] for i in ia]
     eid_all = [k[0] for k in keys]
     dt = A["dt"]
@@ -278,6 +314,11 @@ def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm
                            "rate_a": float(ind_a[k][sel].mean()) if sel.size else None, "rate_b": float(ind_b[k][sel].mean()) if sel.size else None}
             if sel.size:
                 rows[name]["summary"] = paired_summary(rows[name], n_boot=n_boot)
+            if b_gt_from_a:
+                ind_own = window_indicators(B_own["P"][ib], B_own["G"][ib], B_own["v0"][ib], dt, mask=mask, code_dir=code_dir)
+                fin_own = np.isfinite(ind_own[k])
+                rows[name]["clock_bias"], rows[name]["delta_conservative"], rows[name]["ci_conservative"] = clock_conservative(
+                    rows[name].get("summary"), rates[name]["rate_b"], float(ind_own[k][fin_own].mean()) if fin_own.any() else None, int(fin_own.sum()), int(sel.size))
     h = hashlib.sha256()
     for c, w in sorted(keys):
         h.update(f"{c}\t{w}\n".encode())
@@ -299,7 +340,7 @@ def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm
             "inputs": {"a": {"dir": str(a_dir), "arm": arm_a, "manifest_sha256": _sha256_file(Path(a_dir) / "manifest.json"), **sa},
                        "b": {"dir": str(b_dir), "arm": arm_b, "manifest_sha256": _sha256_file(Path(b_dir) / "manifest.json"), **sb,
                              "plan_npz": B.get("plan_npz"), "plan_npz_sha256": B.get("plan_npz_sha256")}},
-            "n_boot": n_boot, "boot_seed": 0, "caveat": CAVEAT}
+            "n_boot": n_boot, "boot_seed": 0, "caveat": CAVEAT, **({"gt_source": "a", "gt_override": clock} if b_gt_from_a else {})}
 
 
 # ------------------------------------------------------------------------------------------------------------------ baseline reproduction
@@ -331,6 +372,9 @@ def main(argv=None) -> int:
     ap.add_argument("--split", default="all")
     ap.add_argument("--population", default="compliant", choices=POPULATIONS,
                     help="compliant (default, the W1 / W2 input: refcv8's registered window set, needs --b-plan-npz) or all (a beside read)")
+    ap.add_argument("--b-gt-from-a", action="store_true",
+                    help="the baseline's GT g / v0 are taken from the a-dump on the paired windows (window sets must still match; plan and S6_compliant mask stay the baseline's); "
+                         "writes gt_source, the clock bias and ci_conservative (DECISION_W12_GT_CLOCK_2026-11-30). Default OFF: a GT clock mismatch REFUSES")
     ap.add_argument("--arm-a", default="os")
     ap.add_argument("--arm-b", default="os")
     ap.add_argument("--expect-episodes", type=int, default=EVAL139_EPISODES)
@@ -348,7 +392,8 @@ def main(argv=None) -> int:
         if not (args.a_dump and args.out):
             raise Refused("--a-dump and --out are required")
         doc = build(args.a_dump, args.b_dump, seed=args.seed, split=args.split, arm_a=args.arm_a, arm_b=args.arm_b, b_plan_npz=args.b_plan_npz,
-                    expect_episodes=args.expect_episodes, code_dir=args.battery_code, population=args.population)
+                    expect_episodes=args.expect_episodes, code_dir=args.battery_code, population=args.population,
+                    b_gt_from_a=args.b_gt_from_a)
     except Refused as e:
         print(f"[r9-e3-w12] REFUSED: {e}", file=sys.stderr)
         return 2

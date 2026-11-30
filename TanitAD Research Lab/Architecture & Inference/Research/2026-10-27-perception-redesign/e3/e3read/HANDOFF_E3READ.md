@@ -37,3 +37,16 @@ see the report; nothing of the PI's, no Thor file, no scratchpad file was delete
   * `ade_m` +0.0168 / +0.0148, NOT separated better;
   * `LON_speed_mae` +0.030, separated WORSE.
   * W5 is AT RISK for E3; see `H-R9-W5-FLOORCLOCK-1`.
+
+
+## ⛔ ADDITION 2026-11-30 (MM 4a3d05, hold_r9_w12_clock): W1 / W2 read with `--b-gt-from-a`; the three dev-box inputs
+
+* **Why.** refcv9's S6 dumps are on the CORRECTED pose clock; the registered baseline (refcv8 EMA-48,852 + H2cn) is on the UNSHIFTED one, so `r9_e3_w12.py` REFUSED the pairing (GT `g` up to 0.717 m apart).
+  * Decision: `e3/w12clock/DECISION_W12_GT_CLOCK_2026-11-30.md`; register row `H-R9-W12-CLOCK-1`.
+* **What `r9e3_s6c_resume.sh` now does.** The w12 step ALWAYS passes `--b-gt-from-a`.
+  * The baseline's GT and v0 come from the refcv9 dump; its plan stays the banked `H2CN_DEPLOY8` npz; the window sets must still match exactly; the population mask stays `S6_compliant`.
+  * Each w12 row then carries `clock_bias` (baseline rate on a's GT minus on its own GT) and `ci_conservative` (both bounds shifted up by max(0, bias)). The judge reads `ci_conservative` for W1 / W2 and REFUSES a `gt_source "a"` record without it.
+* **Dev-box values (set all three; the read cannot start without them):**
+  * `R9E3_W12_B_DUMP_ROOT=C:/Users/Admin/refcv8_eval_archive/battery/step48852ema_pf` (holds `s6_s0`, `s6_s1`).
+  * `R9E3_W12_B_PLAN_DIR=C:/Users/Admin/w12b_tip/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-26-refcv8-ship-r8-h2cn-factored/out/arms/h2cn/H2CN_DEPLOY8` (any tree holding that directory).
+  * `R9E3_BATTERY_CODE=C:/Users/Admin/w12b_tip/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-15-refcv8-milestone-battery/code`. The default battery-code dir is absent from a stack / taniteval / tools export.

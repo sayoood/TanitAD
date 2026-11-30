@@ -8,6 +8,13 @@
 #     W1 / W2:                             r9_e3_w12.py                -> $RD/w12_s<S>.json   (the baseline = refcv8 + H2cn, DEV-BOX ONLY: see R9E3_W12_B_DUMP_ROOT / R9E3_W12_B_PLAN_DIR)
 #   K-BASE:                                r9e3_kbase.py               -> $RD/kbase.json      (R9E3_KBASE_REDERIVED optional: absent => K-BASE OPEN, INPUTS refuses unless R9E3_ALLOW_OPEN_KBASE=1)
 #   then r9e3_inputs.py -> INPUTS.json, and the judge r9_e3_verdict.py -> E3_VERDICT.json / .md.
+#   W1 / W2 CLOCK (H-R9-W12-CLOCK-1, DECISION_W12_GT_CLOCK_2026-11-30.md): refcv9's S6 dump is on the CORRECTED pose clock, the registered baseline (refcv8 EMA-48,852 + H2cn) on the UNSHIFTED one, so
+#   E3's pairing is corrected-vs-unshifted by construction and the w12 step ALWAYS passes --b-gt-from-a (the baseline's GT / v0 come from the refcv9 dump, its plan stays the banked npz; the
+#   w12 record then carries gt_source "a", the clock bias and ci_conservative, which the judge reads).  Dev-box values of the three read-time inputs (set them, the read cannot start without them):
+#       R9E3_W12_B_DUMP_ROOT = C:/Users/Admin/refcv8_eval_archive/battery/step48852ema_pf          (holds s6_s0, s6_s1: the baseline GT / v0 / windows, UNSHIFTED clock)
+#       R9E3_W12_B_PLAN_DIR  = <a tree holding FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-26-refcv8-ship-r8-h2cn-factored>/out/arms/h2cn/H2CN_DEPLOY8   (e.g. C:/Users/Admin/w12b_tip/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-26-refcv8-ship-r8-h2cn-factored/out/arms/h2cn/H2CN_DEPLOY8)
+#       R9E3_BATTERY_CODE    = <a tree holding FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-15-refcv8-milestone-battery/code>   (e.g. C:/Users/Admin/w12b_tip/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-15-refcv8-milestone-battery/code); the default
+#                              dir is absent from a stack / taniteval / tools export, so w12 would REFUSE without it
 #   Why off Thor: s6c_hold -> mapsel_score.py opens the banked refcv8 eval artifacts through ABSOLUTE dev-box paths (r9e2_s6c_resume.sh header); W1/W2's baseline dump is dev-box only.
 #
 #   Pull first (from $R9E3_OUT on Thor):  read/ (whole)  ->  R9E3_RD ;  E3_{R9,R8}_mapsel/{trace_s0,trace_s1}.npz + rast_s0/ rast_s1/  ->  R9E3_MS_ROOT ;
@@ -56,7 +63,7 @@ for S in 0 1; do
   if [ "$DRY" != 1 ]; then [ "$rc" = 0 ] && [ -s "$RD/compliance_s$S.json" ] || abort COMPLIANCE-FAILED "seed $S rc=$rc"; fi
   ev COMPLIANCE-DONE "seed $S $RD/compliance_s$S.json"
   X "$PY" -X utf8 "$T/stack/scripts/r9_e3_w12.py" --a-dump "$R9E3_R9_S6_ROOT/s6_s$S" --b-dump "$R9E3_W12_B_DUMP_ROOT/s6_s$S" \
-      --b-plan-npz "$R9E3_W12_B_PLAN_DIR/DEPLOY8_POS_step48852ema_pf_s$S.npz" --seed "$S" --split all ${BC[@]+"${BC[@]}"} --out "$RD/w12_s$S.json"; rc=$?
+      --b-plan-npz "$R9E3_W12_B_PLAN_DIR/DEPLOY8_POS_step48852ema_pf_s$S.npz" --seed "$S" --split all --b-gt-from-a ${BC[@]+"${BC[@]}"} --out "$RD/w12_s$S.json"; rc=$?
   if [ "$DRY" != 1 ]; then [ "$rc" = 0 ] && [ -s "$RD/w12_s$S.json" ] || abort W12-FAILED "seed $S rc=$rc (r9_e3_w12 REFUSES a DEV-half dump, a seed mismatch, unaligned windows)"; fi
   ev W12-DONE "seed $S $RD/w12_s$S.json"
 done
