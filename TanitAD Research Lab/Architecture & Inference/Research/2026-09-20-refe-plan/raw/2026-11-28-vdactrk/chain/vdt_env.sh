@@ -23,11 +23,14 @@ mkdir -p "$RUN/tmp" "$RUN/logs" "$RUN/markers"
 say() { echo "[$(date -u +%FT%TZ)] $*" >> "$RUN/CHAIN.log"; }
 # commit free (MB), from Win32_OperatingSystem.FreeVirtualMemory
 fm() { powershell -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB,0)" < /dev/null | tr -dc 0-9; }
-memgate() {   # $1 tag: wait until commit free >= 6000 MB on 3 consecutive checks
-  local ok=0 f n=0
+memgate() {   # $1 tag: wait until commit free >= need MB on 3 consecutive checks; need = 6000, or VDT_TRAIN_COMMIT_MB (14000) for train_*
+  # MM 2026-11-30: s1 died at 21:37:12Z (DataLoader worker exited) with ~1 GB commit free. A training arm holds ~12 GB (MEASURED: 14,159 MB free at
+  # s1's start -> 1-2 GB during), so a 6000 MB gate let it start with ~2 GB of margin. 14000 = the free commit at s0/shuf/s1 starts (nothing else big running).
+  local ok=0 f n=0 need=6000
+  case "$1" in train_*) need=${VDT_TRAIN_COMMIT_MB:-14000};; esac
   while [ $ok -lt 3 ]; do
-    f=$(fm); [ "${f:-0}" -ge 6000 ] && ok=$((ok+1)) || ok=0
-    n=$((n+1)); [ $((n % 30)) -eq 1 ] && say "memgate $1: commit free ${f:-?} MB (need 6000) ok $ok/3"
+    f=$(fm); [ "${f:-0}" -ge $need ] && ok=$((ok+1)) || ok=0
+    n=$((n+1)); [ $((n % 30)) -eq 1 ] && say "memgate $1: commit free ${f:-?} MB (need $need) ok $ok/3"
     [ $ok -lt 3 ] && sleep 20
   done
 }
