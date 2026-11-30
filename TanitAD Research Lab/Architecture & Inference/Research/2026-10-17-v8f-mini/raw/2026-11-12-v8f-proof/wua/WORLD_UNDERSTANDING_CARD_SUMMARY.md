@@ -27,3 +27,20 @@ The flagship's world model carries WHERE the lead and the nearest agents are (po
 5. **B5 the rule's distance into the scorer's cost** — after 1 to 3: A5 shows the planner already reads the lead region; what is missing is an imagined gap that moves correctly.
 
 Blocked / not run: the TRAIN beside read (box 2 busy with LEADACC and ADD154, BOX2_BUSY.txt present); A5 at T1-kin (masked rollouts) and a size-matched centre control on lead windows (the cheapest way to settle seed 2 of AM2).
+
+## Update 2026-11-30: the lead (rows 221 to 223, 235, 236, 239 to 242)
+
+Appended after Phase A; the text above is left as written. MEASURED (ours), tier T0 unless marked, stage B RH_s0..s2 (the seed index is the model checkpoint; the probes are deterministic). Family LONGITUDINAL only; STRATEGIC, LATERAL and TACTICAL are outside these cards.
+
+| | lead | rows | what holds now |
+|---|---|---|---|
+| **ENCODED** | lead present | 221, 240 | ENCODED-BEYOND-EGO on all five representations, on eval-141 and on 400 training clips (POOL-400 dAUROC means +0.245 to +0.280). |
+| | lead gap, unbinned | 221, 239, 240 | ENCODED-BEYOND-EGO on all five representations. Row 221's NOT at L1 and the tokens came from the 611 frames with a gap of 60 m or more (row 239, U60 `CAP-EXPLAINS`); on training clips the pooled 400 read all five ENCODED (row 240, `POOL-RESOLVES`, means +0.218 to +0.268). |
+| | lead gap, by distance | 241, 242 | **Scoped to under 30 m.** Inside the near bin all ten cells read ENCODED-BEYOND-EGO in metres (POOL-NEAR +0.217 to +0.264, EVAL-NEAR +0.207 to +0.351). From 30 m out all fifteen cells read NOT-ENCODED in metres (row 241, `FAR-NOT`, `BINS-SPLIT`) and again in 1/gap (row 242, `INV-FAR-NOT`, `INV-MID-NOT`; 1/gap minus metres -0.072 to +0.045 per cell). The ego-only probe also reads below 0 there, so no linear read beats the bin mean. The unbinned ENCODED reads are carried by the near range and by the separation between ranges. |
+| | lead closing, relative acceleration, 2 s gap change | 221 | NOT-ENCODED at every level, also with 1 s of state history (AM4). Not read again. |
+| **IMAGINED** | lead gap | 222 | A2 `BLIND`, A3 `COPIES` at 1 to 6 s, A4 `WRONG-SIGN` (slope -0.49 to -1.13 where +1 is required). Not read again. |
+| **USED** | lead image cells | 223, 235, 236 | T0: masking them raises the planned speed at 2 s by +0.18 to +0.31 m/s (223). A same-size block beside the lead moves it by 0.03 to 0.05 m/s against 0.33 to 0.44 m/s for the lead's own cells (236, `A5-LEAD-SPECIFIC-NEAR` at all three seeds). This settles AM2's centre question on the lead windows, seed 2 included. At T1-kin/hb0.2 (235, `A5T1-USED` at all three seeds) the masked model's own executed speed over 6 s moves +0.136 to +0.198 m/s beyond the control mask, and it drives closer to the lead: contact rate +0.015 [+0.006, +0.027], separated worse; the gap at 6 s is 0.93 m shorter. Beside name `A5T1-LON-INERT`: the LONGITUDINAL error cells do not separate. |
+
+**What the Card says about the lead now.** The states carry whether there is a lead, and how far away it is under 30 m. From 30 m out no linear read finds the distance, in metres or in 1/gap, on training or eval clips. The imagination still does not carry the lead (row 222, unchanged). The planner uses the lead's own image cells, specifically, and through them its own driving at T1-kin. So the lead enters the plan through perception of the near range, not through imagination.
+
+**Next lever on the encoding (row 242, card ADD165 section 4).** Run the nonlinear probe `wua_a1.py --mlp`, unedited (one hidden layer of 64 units, same folds, no TOK-GRID), on the mid and far bins in metres, on L1, L2, L3 and TOK-MEAN. It needs its own card number. The Phase B levers above are unchanged in order. A far range that stays unreadable to a nonlinear probe would add weight to B2, the privileged lead losses on the states, extended to the gap beyond 30 m (HYPOTHESIS, deciding nothing until that card reads).
