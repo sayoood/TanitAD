@@ -59,6 +59,22 @@
   * M1N20 moved the E1 primary by +0.0221 [+0.00004, +0.0438].
   * ⇒ **F1 passing its E1 bar is not evidence that MAP-2 will pass.** The E1 read ranks the lever; only the HOLD read of a branch decides MAP-2.
 
+## 3a. AMENDMENT, BEFORE ANY F1 DATA (MM 4a3d05, 2026-11-30 ~02:30Z): the committed aux weight, the dose arm and the drv-IoU veto
+
+* **Flags as built** (phase 1, `hold_r9_f1_build`): `--r9-map-fpn`, `--r9-map-pv-aux`, `--w-map-pv-aux`.
+  * `map_f1_flag.pin_args` refuses `--r9-map-pv-aux` at weight 0, so the arm must name a weight. §3 did not fix one.
+* **Committed: `--w-map-pv-aux 1.0`**, the weight the E1 rig gives the map head the aux supports (M1N20 runs `--w-map-hires 1.0`).
+  * This is a parity choice with no tuning.
+  * The aux is one mean CE over the head's classes per labelled pixel. The banded term sums 10 channels × 3 bands, so 1.0 keeps the aux an aid, not a rival. (The build's 0.1 placeholder is NOT used.)
+* **Committed next arm, before B1:** if F1N20 FAILS bar (1) while every veto (3) is clean, ONE dose arm **F1N20W10** (`--w-map-pv-aux 10`, nothing else changed) runs next, against the same reference and bars.
+  * Reason: an under-dosed aux is the cheapest explanation of a null.
+  * Only if F1N20W10 also fails (1) does the (b2) order continue to B1.
+  * A veto hit in F1N20 does NOT trigger the dose arm: more weight cannot cure a regression.
+* **The drv-IoU veto.** The E1 evaluator has no `drv` IoU row (build hand-back), so the veto as written is NOT-COMPUTABLE on the E1 read.
+  * Committed: the phase-2 build wires MAP-4's instrument (`stack/ops/r9e3_read/r9e3_map_paired.py`, fixed level 128) onto the E1 dumps of both arms.
+  * If that cannot be done, the veto is reported NOT-COMPUTABLE with the reason and the n, per the four-family rule. It is never dropped silently and never read as clean.
+* **Clause (2)** ("not worse at 5-10 and 10-20 m, and at least one separated better") gets its own spec role in the verdict: a conjunction over the two bands. It is not two independent bars.
+
 ## 4. MAP-1 when MAP-2 also fails (the missing §5.4 row)
 
 * **E0h, MEASURED (the seal note):** with GT-recall-1 maps carrying calibrated false sidewalk flags, MAP-1's ≤ 0.098 is met only at corridor precision **≈ 0.99**, and reads 0.1332 at p 0.90.
