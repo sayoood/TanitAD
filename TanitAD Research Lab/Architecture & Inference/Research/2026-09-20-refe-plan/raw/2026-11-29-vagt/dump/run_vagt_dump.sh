@@ -60,11 +60,13 @@ done
 #      Inputs the MM supplies: $RUN/inputs/CTRLCTX_JOB.json = a job (route per $RUN/inputs/CTRLCTX_SET, default hc40 = metadata route) holding exactly the tokens in $RUN/ctrlctx_tokens.txt (made below).
 CCT=$RUN/ctrlctx_tokens.txt; CCR=$RUN/ctrlctx.json
 if [ ! -f $M/DUMP_CTRLCTX.DONE ]; then
+  CCSET=hc40; [ -f $RUN/inputs/CTRLCTX_SET ] && CCSET=$(cat $RUN/inputs/CTRLCTX_SET)
   if [ "$DRY" != 1 ] && [ ! -s $CCT ]; then
-    vagt_env; CUDA_VISIBLE_DEVICES=-1 $PYD $VAGT_DUMP ctrlctx-tokens --pool-logs $RUN/inputs/POOL50_logs.txt --pool-sha256 $POOL_SHA --out $CCT >> $LG/ctrlctx.log 2>&1 || fail "ctrlctx-tokens: $(tail -1 $LG/ctrlctx.log | cut -c1-300)" CTRLCTX 5
+    # hc40 (default, 2026-11-30): the 8 smallest sha256 over the card's HC40 token list (sha-checked inside); pool: the original POOL50 rule
+    if [ "$CCSET" = hc40 ]; then CCARGS="--set hc40 --hc40-list $HC40_LIST --hc40-sha256 $HC40_LIST_SHA"; else CCARGS="--set pool --pool-logs $RUN/inputs/POOL50_logs.txt --pool-sha256 $POOL_SHA"; fi
+    vagt_env; CUDA_VISIBLE_DEVICES=-1 $PYD $VAGT_DUMP ctrlctx-tokens $CCARGS --out $CCT >> $LG/ctrlctx.log 2>&1 || fail "ctrlctx-tokens: $(tail -1 $LG/ctrlctx.log | cut -c1-300)" CTRLCTX 5
   fi
   [ "$DRY" = 1 ] || [ -f $RUN/inputs/CTRLCTX_JOB.json ] || fail "$RUN/inputs/CTRLCTX_JOB.json missing: build a job for the tokens in $CCT (MM) and relaunch" CTRLCTX 5
-  CCSET=hc40; [ -f $RUN/inputs/CTRLCTX_SET ] && CCSET=$(cat $RUN/inputs/CTRLCTX_SET)
   memgate vagt_ctrlctx
   say "CTRL-CTX start (set $CCSET)"
   vagt_env; unset CUDA_VISIBLE_DEVICES

@@ -28,8 +28,10 @@ REFUSES if the source no longer says that.  The trainer's autocast is DEVICE-CON
 bfloat16) with the tapped ctx passed as produced (no cast), outputs .float(); a cpu dump runs fp32.  The TRUNK is C1's planner forward inside planner.infer: the dump cannot change its precision;
 CTRL-CTX measures whether the tap equals the trainer's bf16 ctx.  RUNMETA.json records the precision; a resume with a different one is refused.
 
-CTRL-CTX (`ctrlctx`, first step of run_vagt_dump.sh; PRE-REGISTERED 2026-11-29 BEFORE any real run).  N=8 fixed TRAINING-pool tokens (`ctrlctx-tokens`: the 8 smallest sha256(log/token) of the POOL50 keys,
-trainer's StoreKeyIndex).  Per token the head input ctx is computed (a) by the trainer's forward path (vdt_train.visual_ctx under the trainer's no_grad + autocast, same trunk, same frames, same calib) and
+CTRL-CTX (`ctrlctx`, first step of run_vagt_dump.sh; PRE-REGISTERED 2026-11-29 BEFORE any real run).  N=8 fixed tokens (`ctrlctx-tokens`).  TOKEN SET CHANGED 2026-11-30 (MM, before any real CTRL-CTX run):
+`--set hc40` (the DEFAULT) = the 8 smallest sha256('<log>/<token>') over the card's HC40 VAGT token list (HC40_VAGT_TOKENS.txt, sha256 c952d509...); the original rule (`--set pool`: the same rule over the
+POOL50 keys, trainer's StoreKeyIndex) stays available.  Reason: there are no pool metadata pickles locally (B.META_HC40 holds the 40 HC40 logs only), and the identity tested (trainer ctx path == dump tap,
+same token) is token-agnostic; the frame tree covers all 564 logs.  Same selection rule, different fixed, pre-declared set; tolerances unchanged.  Per token the head input ctx is computed (a) by the trainer's forward path (vdt_train.visual_ctx under the trainer's no_grad + autocast, same trunk, same frames, same calib) and
 (b) by the dump's tap (REFe.forward's last scene_proj output), and BOTH are pushed through every head under the dump's precision.  PASS iff, over the 8 tokens and all heads:
   device cpu  (both paths run identical fp32 ops): EXACT equality of ctx and of every head field (max_abs_diff == 0.0).
   device cuda (trainer ctx is bf16-autocast; the planner's tap precision is UNVERIFIED): ctx: max|tap - trainer| <= 2**-7 * max|trainer ctx| (one bf16 rounding, eps 2**-8, doubled for the two
@@ -611,6 +613,32 @@ def check_ctrlctx_report(path, infos, prec):
         raise Refused(f"CTRL-CTX report {path} was made for other heads / precision / token count", 5)
 
 
+HC40_LIST = ART + "/vagt/card/HC40_VAGT_TOKENS.txt"
+HC40_LIST_SHA = "c952d509cd2d1644c85dcbc8ceebb46bacd8eeb588cd2ee749c85229a0b97d50"
+
+
+def _ctrlctx_rank(k):
+    return hashlib.sha256(f"{k[0]}/{k[1]}".encode()).hexdigest()
+
+
+def ctrlctx_tokens_hc40(path=HC40_LIST, sha256=HC40_LIST_SHA, n=CTRLCTX_N):
+    """CTRL-CTX tokens, HC40 set (2026-11-30): the n smallest sha256('<log>/<token>') over the card's HC40 VAGT token list (lines '<log> <token>'); the list's sha256 is checked first."""
+    raw = open(path, "rb").read()
+    got = hashlib.sha256(raw).hexdigest()
+    if got != sha256:
+        raise Refused(f"{path} sha256 {got} != {sha256}")
+    keys = []
+    for ln in raw.decode("utf-8").splitlines():
+        if ln.strip():
+            p = ln.split()
+            if len(p) != 2:
+                raise Refused(f"bad HC40 list line {ln!r}")
+            keys.append((p[0], p[1]))
+    if len(set(keys)) != len(keys) or len(keys) < n:
+        raise Refused("HC40 list has duplicates or fewer than n keys")
+    return sorted(keys, key=_ctrlctx_rank)[:n]
+
+
 def ctrlctx_tokens(pool_logs, n=CTRLCTX_N):
     """the N fixed training-pool tokens: the N smallest sha256('<log>/<token>') over the trainer's StoreKeyIndex of the pool logs (trainer's key reader, nothing re-implemented)."""
     _boot()
@@ -772,8 +800,11 @@ def main(argv=None) -> int:
     c.add_argument("--out", required=True)
     c.add_argument("--fixture-spec")
     t = sub.add_parser("ctrlctx-tokens")
-    t.add_argument("--pool-logs", required=True)
-    t.add_argument("--pool-sha256", required=True)
+    t.add_argument("--set", default="hc40", choices=("hc40", "pool"), help="hc40 (default, 2026-11-30): the HC40 card list; pool: the original POOL50 rule")
+    t.add_argument("--pool-logs")
+    t.add_argument("--pool-sha256")
+    t.add_argument("--hc40-list", default=HC40_LIST)
+    t.add_argument("--hc40-sha256", default=HC40_LIST_SHA)
     t.add_argument("--out", required=True)
     s = sub.add_parser("assemble")
     s.add_argument("--dump-dir", required=True)
@@ -794,10 +825,15 @@ def main(argv=None) -> int:
             print(json.dumps(x))
             return 0
         if a.cmd == "ctrlctx-tokens":
-            _, VT, _ = _boot()
-            import vagt_labels as VL
-            pool = sorted(set(VT.read_list(a.pool_logs, a.pool_sha256)) & set(VL.list_logs()))
-            ks = ctrlctx_tokens(pool)
+            if a.set == "hc40":
+                ks = ctrlctx_tokens_hc40(a.hc40_list, a.hc40_sha256)
+            else:
+                if not a.pool_logs or not a.pool_sha256:
+                    raise Refused("--set pool needs --pool-logs and --pool-sha256")
+                _, VT, _ = _boot()
+                import vagt_labels as VL
+                pool = sorted(set(VT.read_list(a.pool_logs, a.pool_sha256)) & set(VL.list_logs()))
+                ks = ctrlctx_tokens(pool)
             Path(a.out).write_text("\n".join(f"{lg} {t}" for lg, t in ks) + "\n", encoding="utf-8")
             print(json.dumps(ks))
             return 0
