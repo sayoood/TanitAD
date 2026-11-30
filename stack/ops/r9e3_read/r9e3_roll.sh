@@ -20,7 +20,7 @@
 #   (4) the MAPSEL roll (S6c input) of refcv9 then refcv8 at seeds 0 AND 1: mapsel_roll_r9_e3.py (ALL windows; s6c_hold.py filters to HOLD later)
 #   (5) the optional extra arm's battery roll.
 #   lock released; then CPU on Thor: EVAL_R9 / EVAL_R8 (r9_e1_eval.py --split hold, --packs-b, --map-beside-d3), MAP_PAIRED.json (r9e3_map_paired.py), per seed families + distkeep
-#   (r9e3_readers.py, all windows, stamped), the camera-blind read (W4), the ego-only-floor read (W5, needs a floor dump: R9E3_FLOOR_DUMP_ROOT), the strategic rows (optional).
+#   (r9e3_readers.py, all windows, stamped), the camera-blind read (W4), the ego-only-floor read (W5; the floor dump is built from the pinned corrected-clock table and the roll's own R8 dump right after the R8 roll, see R9E3_FLOOR_TABLE), the strategic rows (optional).
 #   OFF-THOR (the dev box; r9e3_s6c_resume.sh): S6c-HOLD scoring + the paired compliance rows, W1/W2 (r9_e3_w12.py: its baseline dump is dev-box only), K-BASE.  The gate: when ALL of
 #   $RD/s6c/S6C_R9_s{0,1}.json, compliance_s{0,1}.json, w12_s{0,1}.json, kbase.json are present the roll goes on to INPUTS.json (r9e3_inputs.py) and the judge; when ANY is missing it writes
 #   $OUT/AWAIT_OFFTHOR, marker ZZR9E3ROLL-AWAIT-OFFTHORZZ, exits 5 (NO INPUTS.json, NO verdict: a verdict with a null input can never be computed while the rolls exist).
@@ -31,7 +31,8 @@
 # OPTIONAL: R9E3_PY R9E3_LOCKF R9E3_LOCK_MAX_S R9E3_PATHSEP R9E3_PYTHONPATH R9E3_MAPSEL_CODE R9E3_CAMBLIND_SCRIPT R9E3_CB_CWD R9E3_GATES R9E3_GATE_ARGS R9E3_SHIM R9E3_BASE_CWD
 #   R9E3_OWN_PLANES_R9 / R9E3_OWN_PLANES_R8 (skip|require; default derived from each run's config.json as in r9e2_roll.sh)
 #   R9E3_DRV_LEVEL (pdrv level for MAP-4's drivable-union IoU; default 128 = p 0.5 for BOTH arms and every band: MM pre-data decision 2026-11-29, E3READ_TRACE.md section 3 item 2)
-#   R9E3_FLOOR_DUMP_ROOT (a dir holding s0/ and s1/ ego-only-floor dumps in battery-dump format, built by r9e3_floor.py; DEFAULT /home/nvidia/r8ns/r9e3/floor_dump; absent => abort FLOOR-MISSING before the lock)
+#   R9E3_FLOOR_TABLE (the CORRECTED-CLOCK ego-only-floor table, FLOOR_S2_eval139_corrclock.npz; DEFAULT /home/nvidia/r8ns/r9e3/floor_table/FLOOR_S2_eval139_corrclock.npz; absent => abort FLOOR-MISSING, sha256 != the pin => abort FLOOR-SHA, both BEFORE the lock)
+#   R9E3_FLOOR_DUMP_ROOT (OUTPUT dir of the floor dump the roll builds, s0/ and s1/ in battery-dump format; DEFAULT $R9E3_OUT/floor_dump)
 #   R9E3_V72_LABELS (v7.2 labels jsonl.gz for the strategic rows)   R9E3_MIN_FREE_GB   R9E3_DRY
 # EXIT: 0 PASS | 1 verdict not PASS | 2 judge REFUSED | 3 harness abort (ROLL_ABORTED written) | 4 refused to start (pins / tree) | 5 rolls done, AWAITING the off-Thor inputs | 6 E3 not done / GPU busy / disk.
 # TRAPS (TRAPS.md): no `pgrep -f` on a pattern this command line contains; detach with `nohup setsid ... < /dev/null &`; the Thor python needs `-X utf8`.
@@ -187,16 +188,17 @@ if [ -n "${R9E3_GATE_ARGS:-}" ]; then GATEARGS="$R9E3_GATE_ARGS"; else
   fi
   GATEARGS="--gates-json $GATES"
 fi
-# ---- W5 EGO-ONLY FLOOR dump (E3-READ2): CPU, model-free, built ONCE on the dev box by r9e3_floor.py (table + dump), shipped to Thor as data.  NO GPU, NO Thor model run, so no step
-#      inside the lock produces it; it is a PRE-LOCK INPUT.  A real run refuses (FLOOR-MISSING) before taking the lock when it is absent, so hours of GPU are never spent on a read that
-#      could not finish.  The manifest pins the floor table's sha256 (REF-1 instrument: anticheat_score.py ridge on train139; n_train 4,211, d 10).
-FLOOR_ROOT="${R9E3_FLOOR_DUMP_ROOT:-/home/nvidia/r8ns/r9e3/floor_dump}"; R9E3_FLOOR_DUMP_ROOT="$FLOOR_ROOT"
-FLOOR_TABLE_SHA="99cabded866a73251c65a21bfdb90dcaea4d9ee1d28e6b35ebe16d3556117b9a"      # FLOOR_S2_eval139.npz (hold_r9_e3read2/floor; ADE on all 4,754 windows reproduces REF-1's banked FLOOR mean to 1e-10)
-if [ "$DRY" = 1 ]; then echo "[dry] require $FLOOR_ROOT/s0/manifest.json and s1/manifest.json (r9e3_floor.py dump, dev box) with floor_table_sha256 == $FLOOR_TABLE_SHA  (the ego-only floor of H-R9-ANTICHEAT-REF-1; W5)"; else
-  for S in 0 1; do
-    [ -s "$FLOOR_ROOT/s$S/manifest.json" ] || abort FLOOR-MISSING "no ego-only-floor dump at $FLOOR_ROOT/s$S (build: r9e3_floor.py table then dump, dev box; ship to Thor)"
-    grep -q "\"floor_table_sha256\": \"$FLOOR_TABLE_SHA\"" "$FLOOR_ROOT/s$S/manifest.json" || abort FLOOR-SHA "$FLOOR_ROOT/s$S/manifest.json does not carry floor_table_sha256 $FLOOR_TABLE_SHA"
-  done
+# ---- W5 EGO-ONLY FLOOR (hold_r9_w5_floorclock, 2026-11-30): the REF-1 floor on the CORRECTED pose clock.  REF-1 (2026-10-27) ran on the UNSHIFTED clock, E3 reads every arm on the corrected one, and the
+#      old table's `g` is up to 0.1876 m off a corrected-clock dump's, so r9e3_floor.py would REFUSE it (G_ATOL 1e-4) and W5 would come back incomplete.  The TABLE (the floor's plans on the 4,754
+#      eval139 S2 windows, built on the dev box by `r9e3_floor.py table --clock corrected`; ridge on train139, n_train 4,212, DIRECT lambda 0.1) is the PRE-LOCK INPUT: FLOOR-MISSING / FLOOR-SHA refuse before the
+#      lock.  The floor DUMP is built at READ time, numpy only, from that table and the roll's OWN R8 dump (windows, g, v0), right after the R8 roll: a table on another clock REFUSES there (FLOOR-DUMP-FAILED).
+FLOOR_TABLE="${R9E3_FLOOR_TABLE:-/home/nvidia/r8ns/r9e3/floor_table/FLOOR_S2_eval139_corrclock.npz}"
+FLOOR_ROOT="${R9E3_FLOOR_DUMP_ROOT:-$OUT/floor_dump}"; R9E3_FLOOR_DUMP_ROOT="$FLOOR_ROOT"
+FLOOR_TABLE_SHA="d5bc28ed93c84c65cae474713fc08c08b92fe97273ae81e30652bb67b36eac78"      # FLOOR_S2_eval139_corrclock.npz (hold_r9_w5_floorclock; corrected pose clock; ADE on all 4,754 windows 0.2680515513 m; the old unshifted table was 99cabded..., 0.2723659039 m)
+if [ "$DRY" = 1 ]; then echo "[dry] require sha256($FLOOR_TABLE) == $FLOOR_TABLE_SHA  (the CORRECTED-clock ego-only-floor table of H-R9-ANTICHEAT-REF-1; W5; absent => FLOOR-MISSING, other sha => FLOOR-SHA; the floor dump is built after the R8 roll)"; else
+  [ -s "$FLOOR_TABLE" ] || abort FLOOR-MISSING "no corrected-clock ego-only-floor table at $FLOOR_TABLE (build: r9e3_floor.py table --clock corrected, dev box; ship to Thor)"
+  FT_GOT="$(sha256sum "$FLOOR_TABLE" | cut -d' ' -f1)"
+  [ "$FT_GOT" = "$FLOOR_TABLE_SHA" ] || abort FLOOR-SHA "$FLOOR_TABLE sha256 $FT_GOT != pinned $FLOOR_TABLE_SHA"
 fi
 PYPATH_CPU="$PYPATH"
 if [ "$DRY" = 1 ]; then echo "[dry] probe: import scipy.ndimage under the venv; when absent the CPU steps append $SHIM (assumed absent in a dry run)"; PYPATH_CPU="$PYPATH$SEP$SHIM"; else
@@ -233,6 +235,16 @@ roll_arm() {       # $1 = tag label (R9|R8|X_<NAME>), $2 = ckpt, $3 = config.jso
 }
 roll_arm R9 "$RUN9/$CK" "$RUN9/config.json"
 roll_arm R8 "$RUN8/$CK" "$RUN8/config.json"
+
+# ---- the W5 floor dump, built at READ time from the pinned corrected-clock table and the roll's OWN R8 dump (numpy only, no GPU: seconds).  A table on another clock / other windows REFUSES here and the roll aborts
+#      before the camera-blind / dump / MAPSEL steps (the R8 / R9 rolls are banked and skipped on a resume).
+for S in 0 1; do
+  if [ "$DRY" != 1 ] && [ -s "$FLOOR_ROOT/s$S/manifest.json" ] && grep -q "\"floor_table_sha256\": \"$FLOOR_TABLE_SHA\"" "$FLOOR_ROOT/s$S/manifest.json"; then ev FLOOR-DUMP-SKIP "seed $S: $FLOOR_ROOT/s$S is complete"; continue; fi
+  [ "$DRY" = 1 ] || rm -rf "${FLOOR_ROOT:?}/s$S"
+  XL "$LOGS/floor_dump_s$S" penv "$PYPATH" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$OPS/r9e3_floor.py" dump --table "$FLOOR_TABLE" --like-dump "$OUT/E3_R8_pf/dump_s$S" --out-root "$FLOOR_ROOT" --seeds "$S"; rc=$?
+  if [ "$DRY" != 1 ]; then [ -s "$FLOOR_ROOT/s$S/manifest.json" ] || abort FLOOR-DUMP-FAILED "seed $S rc=$rc: the corrected-clock floor table was REFUSED against the roll's own R8 dump (read $LOGS/floor_dump_s$S.err)"; fi
+  ev FLOOR-DUMP-DONE "seed $S rc=$rc $FLOOR_ROOT/s$S (table sha256 $FLOOR_TABLE_SHA, like-dump $OUT/E3_R8_pf/dump_s$S)"
+done
 
 CBD="$OUT/E3_R9_camblind"
 if [ "$DRY" = 1 ]; then
@@ -316,14 +328,10 @@ for S in 0 1; do
       --seed "$S" --split "$SPLIT" --out "$RD/camblind_s$S.json"; rc=$?
   if [ "$DRY" != 1 ]; then [ -s "$RD/camblind_s$S.json" ] || abort CAMBLIND-READ-FAILED "seed $S rc=$rc (read $LOGS/camblind_read_s$S.err)"; fi
   ev CAMBLIND-READ-DONE "seed $S rc=$rc $RD/camblind_s$S.json"
-  if [ -n "${R9E3_FLOOR_DUMP_ROOT:-}" ] && { [ "$DRY" = 1 ] || [ -s "$R9E3_FLOOR_DUMP_ROOT/s$S/manifest.json" ]; }; then
-    XL "$LOGS/egofloor_read_s$S" penv "$PYPATH_CPU" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$OPS/r9e3_readers.py" egofloor --a-dump "$OUT/E3_R9_pf/dump_s$S" --b-dump "$R9E3_FLOOR_DUMP_ROOT/s$S" \
-        --seed "$S" --split "$SPLIT" --out "$RD/egofloor_s$S.json"; rc=$?
-    if [ "$DRY" != 1 ]; then [ -s "$RD/egofloor_s$S.json" ] || abort EGOFLOOR-READ-FAILED "seed $S rc=$rc (read $LOGS/egofloor_read_s$S.err)"; fi
-    ev EGOFLOOR-READ-DONE "seed $S rc=$rc $RD/egofloor_s$S.json"
-  else
-    ev EGOFLOOR-MISSING "seed $S: no ego-only-floor dump (R9E3_FLOOR_DUMP_ROOT=${R9E3_FLOOR_DUMP_ROOT:-unset}/s$S): W5 has no producer for the refcv9 side -- see E3READ_TRACE.md"
-  fi
+  XL "$LOGS/egofloor_read_s$S" penv "$PYPATH_CPU" CUDA_VISIBLE_DEVICES= "$PY" -X utf8 "$OPS/r9e3_readers.py" egofloor --a-dump "$OUT/E3_R9_pf/dump_s$S" --b-dump "$FLOOR_ROOT/s$S" \
+      --seed "$S" --split "$SPLIT" --out "$RD/egofloor_s$S.json"; rc=$?
+  if [ "$DRY" != 1 ]; then [ -s "$RD/egofloor_s$S.json" ] || abort EGOFLOOR-READ-FAILED "seed $S rc=$rc (read $LOGS/egofloor_read_s$S.err)"; fi
+  ev EGOFLOOR-READ-DONE "seed $S rc=$rc $RD/egofloor_s$S.json"
   if [ -n "${R9E3_V72_LABELS:-}" ]; then      # STRATEGIC rows, REPORT-ONLY beside FAM-1 (non-fatal: E3 trains --no-strategic, S-DEC is NOT-COMPUTABLE by design)
     ST="$RD/strategic"
     { XL "$LOGS/strat_r9_s$S" penv "$PYPATH_CPU" "$PY" -X utf8 "$T/taniteval/tools/strategic_paired.py" table --dump "$OUT/E3_R9_pf/dump_s$S" --labels "$R9E3_V72_LABELS" --arm E3_R9 --out "$ST/table_r9_s$S.json" \

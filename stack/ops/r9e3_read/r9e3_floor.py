@@ -2,7 +2,7 @@
 """r9e3_floor.py -- the PRODUCER of the EGO-ONLY FLOOR dump the E3 judge's W5 reader (``r9e3_readers.py egofloor``) pairs refcv9 against.  CPU only, no model, no GPU.  NEW file (E3-READ2, 2026-11-29).
 
     # 1. dev box, ONCE (the floor is model-free and independent of E3 and of the inference seed): the floor's plans on the eval139 S2 windows
-    python r9e3_floor.py table --anticheat-dir <.../2026-10-27-refcv9-anticheat/code> --ref-dump <refcv8 battery dump_s0> --out FLOOR_S2_eval139.npz
+    python r9e3_floor.py table --anticheat-dir <.../2026-10-27-refcv9-anticheat/code> --ref-dump <refcv8 battery dump_s0> --out FLOOR_S2_eval139_corrclock.npz   # --clock corrected (default)
     # 2. anywhere (numpy only): the battery-format dump, one per inference seed, windows and GT taken from --like-dump and CROSS-CHECKED against the table
     python r9e3_floor.py dump --table FLOOR_S2_eval139.npz --like-dump <any eval139 battery dump> --out-root floor_dump        # -> floor_dump/s0, floor_dump/s1
 
@@ -18,6 +18,14 @@ WHY A DUMP (and why it needs no GPU).  The paired reader takes two battery-forma
 GT disagreement).  ``dump`` writes the floor as the ``os`` arm of such a dump.  Its windows, ``g`` and ``v0`` are taken from ``--like-dump`` and CROSS-CHECKED against the
 table's own (clip_id, ws, g, v0): a table built on other windows, or on another label clock, is REFUSED here, and again by the reader against the refcv9 dump.
 The floor is identical across inference seeds (no sampler): ``s0`` and ``s1`` hold the same positions, each stamped with its seed.
+
+THE POSE CLOCK (hold_r9_w5_floorclock, 2026-11-30).  E3 reads EVERY arm on the CORRECTED pose clock (r9e3_roll.sh refuses R8_NO_POSE_SYNC): each window's ego state and GT are re-sampled at the NOW image's
+capture instant (``tanitad.data.pose_sync``; the dataset's ``_pose_sync_apply``).  REF-1 (2026-10-27) ran on the UNSHIFTED clock (env_score.sh R8_NO_POSE_SYNC=1; the banked trees step48852ema_pf /
+step30000ema_train139 are ``_pf`` / standalone-clock rolls), so the REF-1 table's ``g`` differs from a corrected-clock dump's by up to 0.19 m and ``write_dump`` (G_ATOL 1e-4) REFUSES it.
+``table --clock corrected`` rebuilds the floor's inputs on the corrected clock, model-free: the banked trees keep the UNSHIFTED per-episode track (``decisions/ep_poses``, identical on both clocks); the per-window
+shift of the sidecar is applied to it (``clock_window``) -- ``pose_last`` / the 8-row observed window / ``g`` / ``gt_max_speed_6s`` -- and the ridge, the 10 features, the {DIRECT, RESIDUAL} x lambda grid and the
+5-fold episode-grouped CV are the sealed anticheat functions, unchanged.  The emulation is pinned against the loader's own corrected-clock output (see the test and the package evidence).
+``--clock unshifted`` is the REF-1 path (``A.build_data``); ``--clock unshifted-emulated`` is the control (the same builder with the shift forced to 0 must give REF-1's table).
 """
 from __future__ import annotations
 
@@ -25,6 +33,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,6 +44,11 @@ SLOTS_S2 = (0, 1, 2, 3)                      # instants 0.5 / 1.0 / 1.5 / 2.0 s 
 EXPECT_N_WINDOWS = 4754                      # eval139 S2 windows (2397 DEV + 2357 HOLD)
 PUBLISHED_N_TRAIN_S2 = 4211                  # H-R9-ANTICHEAT-REF-1: floor fitted on 4,211 train139 S2 windows
 PUBLISHED_D = 10
+SIDECAR_DEFAULT = "E:/refcv8_eval_kit/data/refcv8_pose_sync_sidecar.jsonl"      # the refcv8 X10 sidecar both the train139 and the eval139 rolls name (--pose-sync-sidecar)
+W_OBS = 8                                    # the observed window (rows); a0k0_headroom_retime_r8.W_OBS
+G_HORIZONS = (5, 10, 15, 20)                 # S2 slots 0-3 = 0.5 / 1.0 / 1.5 / 2.0 s on the 0.1 s row grid
+GT_MAX_ROWS = 60                             # gt_max_speed_6s: the max logged speed over rows now+1 .. now+60
+CLOCKS = ("corrected", "unshifted", "unshifted-emulated")
 G_ATOL = 1e-4                                # m: float32 labels from two readers of the same tree agree to ~1e-6; a different clock / window is metres off
 V0_ATOL = 1e-3                               # m/s
 
@@ -155,8 +169,8 @@ def write_dump(table_path, like_dump, out_dir, seed: int, expect_n: int | None =
     return doc
 
 
-def write_root(table_path, like_dump, out_root, seeds=(0, 1)) -> list:
-    return [write_dump(table_path, like_dump, Path(out_root) / f"s{s}", s) for s in seeds]
+def write_root(table_path, like_dump, out_root, seeds=(0, 1), expect_n: int | None = EXPECT_N_WINDOWS) -> list:
+    return [write_dump(table_path, like_dump, Path(out_root) / f"s{s}", s, expect_n=expect_n) for s in seeds]
 
 
 # ----------------------------------------------------------------------------------------------------------------------------------- table (dev box, imports the sealed instrument)
@@ -173,18 +187,152 @@ def _load_anticheat(anticheat_dir):
     return mod, p
 
 
+# ----------------------------------------------------------------------------------------------------------------------------------- the pose clock (dev box)
+def clock_window(ep_poses, now: int, s_rows: float, *, w_obs: int = W_OBS):
+    """ONE window on a pose clock.  ``ep_poses`` [T, 4] = the cached (x, y, yaw, v) track, UNSHIFTED; ``now`` = the window's last observed row (the dump's ``ws``); ``s_rows`` = the fractional ROW shift of
+    the sidecar for that NOW row (``delta_s[now + raw_offset] / dt_s``; 0.0 = the unshifted clock, which returns the stored rows bit-exactly).  Returns the arrays the dataset's ``_pose_sync_apply`` shifts:
+    ``win`` [w_obs, 4] (= ``pose_hist``), ``pose_last`` [4], ``g`` [4, 2] (``refb_labels.waypoint_targets`` at 0.5 / 1 / 1.5 / 2 s) and ``gt_max`` (max logged speed over rows now+1..now+60, valid rows only)."""
+    import torch
+    from tanitad.data import pose_sync as PSY
+    _scripts = str(Path(__file__).resolve().parents[2] / "scripts")
+    if _scripts not in sys.path:
+        sys.path.insert(0, _scripts)
+    import refb_labels as RB
+    P = PSY.shift_rows(np.asarray(ep_poses), float(s_rows), angle_cols=(2,)).astype(np.float32)
+    T = P.shape[0]
+    if now - (w_obs - 1) < 0 or now + max(G_HORIZONS) >= T:
+        _fail(f"window now={now} is outside the track [0, {T}) for an observed window of {w_obs} rows and a {max(G_HORIZONS)}-row GT horizon")
+    pv = torch.from_numpy(P)
+    g = RB.waypoint_targets(pv[now][None], pv[now + 1:now + 1 + max(G_HORIZONS)][None], G_HORIZONS)[0].numpy()
+    idx = np.arange(now + 1, now + 1 + GT_MAX_ROWS)
+    ok = idx < T
+    gt_max = float(P[idx[ok], 3].max()) if ok.any() else float("nan")
+    return {"win": P[now - (w_obs - 1):now + 1], "pose_last": P[now], "g": g, "gt_max": gt_max}
+
+
+def clock_arrays(dump_dir, clip, ws, sidecar_path, *, shift: bool) -> dict:
+    """Per window (clip index, ws) of a banked battery / train dump: its pose window, ``g``, ``gt_max`` on the requested clock.  Episode tracks come from ``<dump_dir>/decisions/ep###.npz``
+    (``ep_poses``, identical on both clocks: MEASURED against a corrected-clock dump, max diff 0.0); the shift is ``sidecar.shift_for(episode_id, now)`` (row count validated: the sidecar must cover
+    ``len(ep_poses) + raw_offset`` rows of that episode, else REFUSED)."""
+    from tanitad.data import pose_sync as PSY
+    d = Path(dump_dir)
+    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    sid_of = {int(e["file_index"]): int(e["episode_id"]) for e in man["episodes"]}
+    ps = PSY.read_pose_sync_sidecar(str(sidecar_path)) if shift else None
+    tracks = {}
+    out = {"win": [], "pose_last": [], "g": [], "gt_max": [], "s_rows": []}
+    for c, w in zip(np.asarray(clip).tolist(), np.asarray(ws).tolist()):
+        c, w = int(c), int(w)
+        if c not in tracks:
+            tracks[c] = np.load(d / "decisions" / f"ep{c:03d}.npz")["ep_poses"]
+        ep = tracks[c]
+        s_rows = 0.0
+        if shift:
+            row = ps.table.get(sid_of[c])
+            if row is None:
+                _fail(f"episode {c} (sid {sid_of[c]}) is not covered by the pose-sync sidecar {sidecar_path}")
+            ro = int(row.delta_s.shape[0]) - int(ep.shape[0])
+            if ro < 0:
+                _fail(f"sidecar rows {row.delta_s.shape[0]} < track rows {ep.shape[0]} for episode {c}: another timeline")
+            s_rows = float(row.delta_s[w + ro] / row.dt_s)
+        r = clock_window(ep, w, s_rows)
+        for k in ("win", "pose_last", "g", "gt_max"):
+            out[k].append(r[k])
+        out["s_rows"].append(s_rows)
+    return {k: np.asarray(v) for k, v in out.items()}
+
+
+def build_data_clock(A, sidecar_path, *, shift: bool) -> dict:
+    """``A.build_data`` (anticheat_score.py) with the per-window ego state / GT / compliance mask taken from the requested pose clock.  Same banked trees (eval139: step48852ema_pf; train139:
+    step30000ema_train139), same row order, same ``lim``, same ``references`` arithmetic for the ha0_ext_pose prior ``HP`` and the same ``PS.feats``; only the pose-clock-dependent arrays change:
+    ``win`` (shifted observed window -> v0 / a0 / omega0 / HP / the 10 features), ``G``, ``v0``, and the compliant mask (``gt_max_speed_6s`` from the shifted future).  ``shift=False`` is the CONTROL."""
+    import torch
+    C = A.C
+    C.setup_paths()
+    sys.path.insert(0, str(C.PF_HOLD / "code"))
+    import pf_lane as PL
+    reg_pf = PL.read_registered(A.REG_PF)
+    PL.verify_installed(C.PF_HOLD / "pfpkg", reg_pf)
+    M = PL.mods()
+    PL.configure(M, C.PF_HOLD / "pfpkg", reg_pf)
+    RT, CR, TFM = M["RT"], M["CR"], M["TFM"]
+    import l1_fit_score as F
+    PS = F.PS
+    from tanitad.models import kinematic_prior as KP
+    from tanitad.models.ego_history import ego_channels_from_poses
+    tools = RT.tools_load()
+
+    def clocked(S, ctx, surf, hz):
+        rows = ctx["panels"][surf]["rows"]
+        a = clock_arrays(Path(ctx["dump"]).parent, S["clip"], S["ws"], sidecar_path, shift=shift)
+        pw = torch.from_numpy(np.ascontiguousarray(a["win"], dtype=np.float32))
+        a0, kp = KP.prior_controls("ha0_ext_pose", pw)
+        ch = ego_channels_from_poses(pw, W_OBS, dt=RT.DT)
+        v0c = ch[:, -1, 0]
+        HP = KP.prior_path(a0, kp, v0c, hz).numpy().astype(np.float32)
+        lim = np.asarray(ctx["lim"][rows], np.float64)
+        comp = CR.compliant_mask(a["gt_max"].astype(np.float64), lim)
+        return {"win": a["win"], "G": a["g"].astype(np.float32), "HP": HP, "lim": lim, "mask": comp, "v0": a["pose_last"][:, 3].astype(np.float64),
+                "X": PS.feats(a["win"], lim), "s_rows": a["s_rows"]}
+
+    data = {"eval": {}, "train": {}, "meta": {"reg_pf": reg_pf, "clock": "corrected" if shift else "unshifted-emulated", "sidecar": str(sidecar_path) if shift else None, "diff_vs_banked": {}}}
+    first = {}
+    ctx = CR.prepare_seed(A.TREE, 0, tools, tools["rc"])
+    surf = "S2"
+    S = RT.surface_inputs(tools, ctx, surf, first, A.TREE)
+    hz = [int(h) for h in S["hz"]]
+    k = clocked(S, ctx, surf, hz)
+    dv = data["meta"]["diff_vs_banked"]
+    dv["eval_G_max_abs_m"] = float(np.abs(k["G"] - np.asarray(S["X"]["G"])).max())
+    dv["eval_HP_max_abs_m"] = float(np.abs(k["HP"] - np.asarray(S["X"]["HP"])).max())
+    dv["eval_v0_max_abs"] = float(np.abs(k["v0"] - np.asarray(S["v0"], np.float64)).max())
+    dv["eval_mask_n_changed"] = int((k["mask"] != np.asarray(S["mask"], bool)).sum())
+    data["eval"][(0, surf)] = {"clip": np.asarray(S["clip"], np.int64), "ws": np.asarray(S["ws"], np.int64), "eid": np.asarray(S["eid"]), "mask": k["mask"], "dt": float(S["dt"]),
+                               "G": k["G"], "HP": k["HP"], "lim": k["lim"], "win": k["win"], "v0": k["v0"], "X": k["X"], "hz": np.asarray(hz, np.int64), "s_rows": k["s_rows"]}
+    del S, ctx
+    _cp, CR2 = TFM._patch_archive(TFM.TRAIN_ROOT)
+    ctx = CR2.prepare_seed(TFM.TRAIN_TREE, 0, tools, tools["rc"])
+    ftr = {}
+    S = TFM.train_surface_inputs(tools, ctx, surf, ftr, TFM.TRAIN_TREE)
+    hz = [int(h) for h in S["hz"]]
+    k = clocked(S, ctx, surf, hz)
+    m = np.asarray(k["mask"], bool)
+    dv["train_G_max_abs_m"] = float(np.abs(k["G"] - np.asarray(S["X"]["G"])).max())
+    dv["train_mask_n_banked"] = int(np.asarray(S["mask"], bool).sum())
+    dv["train_mask_n_this_clock"] = int(m.sum())
+    dv["train_mask_n_changed"] = int((m != np.asarray(S["mask"], bool)).sum())
+    eid = np.asarray([str(e) for e in S["eid"]])[m]
+    _u, code = np.unique(eid, return_inverse=True)
+    data["train"][surf] = {"HP": k["HP"][m], "G": k["G"][m], "X": k["X"][m], "eid": code.astype(np.int64), "clip": np.asarray(S["clip"], np.int64)[m], "ws": np.asarray(S["ws"], np.int64)[m],
+                           "dt": float(S["dt"]), "v0": k["v0"][m]}
+    return data
+
+
 def cmd_table(a) -> int:
     A, ap = _load_anticheat(a.anticheat_dir)
     ref = json.loads((Path(a.ref_dump) / "manifest.json").read_text(encoding="utf-8"))
     A.SURFS = ("S2",)                         # build_data's surface loop reads this module global: S2 only (the dump grid is 0.5-2.0 s)
-    D = A.build_data((0,), Path(a.out).parent)
+    clock = getattr(a, "clock", "corrected")
+    if clock not in CLOCKS:
+        _fail(f"--clock {clock!r} is not one of {CLOCKS}")
+    sidecar = getattr(a, "sidecar", None) or SIDECAR_DEFAULT
+    if clock == "unshifted":
+        D = A.build_data((0,), Path(a.out).parent)
+    else:
+        if clock == "corrected" and os.environ.get("R8_NO_POSE_SYNC", "").strip():
+            _fail("R8_NO_POSE_SYNC is set: the corrected-clock table is built with the pose clock ON; unset it")
+        D = build_data_clock(A, sidecar, shift=(clock == "corrected"))
     tr = D["train"]["S2"]
     fl = A.fit_floor(tr)
     kv = A.floor_known_value_controls(tr)
     if not (kv["K_FL1_PASS"] and kv["K_FL2_PASS"]):
         _fail(f"the floor's known-value controls FAILED: {kv}")
-    if fl["n"] != PUBLISHED_N_TRAIN_S2 or fl["d"] != PUBLISHED_D:
-        _fail(f"the floor was fitted on n={fl['n']} d={fl['d']}, REF-1 published n={PUBLISHED_N_TRAIN_S2} d={PUBLISHED_D}: not the same instrument")
+    if fl["d"] != PUBLISHED_D:
+        _fail(f"the floor was fitted on d={fl['d']}, REF-1 published d={PUBLISHED_D}: not the same instrument")
+    if clock != "corrected" and fl["n"] != PUBLISHED_N_TRAIN_S2:
+        _fail(f"the {clock} floor was fitted on n={fl['n']}, REF-1 published n={PUBLISHED_N_TRAIN_S2}: not the same instrument")
+    if getattr(a, "expect_n_train", None) is not None and fl["n"] != int(a.expect_n_train):
+        _fail(f"the floor was fitted on n={fl['n']}, --expect-n-train {a.expect_n_train}")
     d = D["eval"][(0, "S2")]
     pos = A.floor_predict(fl, d["X"], d["HP"])
     if [int(s) for s in A.SLOTS["S2"]] != list(SLOTS_S2):
@@ -194,7 +342,10 @@ def cmd_table(a) -> int:
     meta = {"instrument": "FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-27-refcv9-anticheat/code/anticheat_score.py", "anticheat_script_sha256": sha256_file(ap),
             "param": fl["param"], "lambda": fl["lambda"], "n_train": fl["n"], "d": fl["d"], "n_train_episodes": fl["n_episodes"], "train_R2_positions": fl["train_R2_positions"],
             "cv_best_sse_m2_per_window": fl["cv_sse_per_window_m2"], "known_value_controls": kv, "surface": "S2", "slots": list(SLOTS_S2), "windows": "all eval139 S2 windows (compliant + non-compliant)",
-            "ref_dump": str(a.ref_dump), "ref_manifest_sha256": sha256_file(Path(a.ref_dump) / "manifest.json")}
+            "ref_dump": str(a.ref_dump), "ref_manifest_sha256": sha256_file(Path(a.ref_dump) / "manifest.json"),
+            "pose_clock": ("CORRECTED (pose-sync sidecar applied per window)" if clock == "corrected" else ("UNSHIFTED (REF-1)" if clock == "unshifted" else "UNSHIFTED (emulated control)")),
+            "pose_sync_sidecar": (str(sidecar) if clock == "corrected" else None), "pose_sync_sidecar_sha256": (sha256_file(sidecar) if clock == "corrected" else None),
+            "n_train_published_unshifted_REF1": PUBLISHED_N_TRAIN_S2, "builder_diff_vs_banked": (D.get("meta") or {}).get("diff_vs_banked")}
     tab = make_table(pos, d["clip"], d["ws"], g, d["v0"], ref, meta)
     if len(tab["ws"]) != EXPECT_N_WINDOWS:
         _fail(f"{len(tab['ws'])} windows, eval139 S2 has {EXPECT_N_WINDOWS}")
@@ -210,16 +361,21 @@ def main(argv=None) -> int:
     t.add_argument("--anticheat-dir", required=True)
     t.add_argument("--ref-dump", required=True, help="the refcv8 battery dump the anticheat windows were keyed on (manifest.json maps clip index -> clip_id)")
     t.add_argument("--out", required=True)
+    t.add_argument("--clock", default="corrected", choices=CLOCKS, help="corrected = E3's pose clock (default); unshifted = REF-1's (A.build_data); unshifted-emulated = the control")
+    t.add_argument("--sidecar", default=None, help=f"the pose-sync sidecar (default {SIDECAR_DEFAULT})")
+    t.add_argument("--expect-n-train", type=int, default=None, help="refuse when the fitted n differs (pin the corrected-clock n once measured)")
     d = sub.add_parser("dump")
     d.add_argument("--table", required=True)
     d.add_argument("--like-dump", required=True)
-    d.add_argument("--out-root", required=True, help="writes <out-root>/s0 and <out-root>/s1")
+    d.add_argument("--out-root", required=True, help="writes <out-root>/s0 and <out-root>/s1 (or only the --seeds given)")
+    d.add_argument("--seeds", default="0,1", help="the inference seeds to write, comma separated (the roll builds one seed per call from that seed's own R8 dump)")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "table":
             return cmd_table(a)
-        docs = write_root(a.table, a.like_dump, a.out_root)
-        print(f"[r9e3-floor] dump: {docs[0]['n_windows']} windows x seeds 0,1 -> {a.out_root}  (table sha256 {docs[0]['floor_table_sha256']})")
+        seeds = tuple(int(x) for x in str(a.seeds).split(",") if x.strip() != "")
+        docs = write_root(a.table, a.like_dump, a.out_root, seeds=seeds)
+        print(f"[r9e3-floor] dump: {docs[0]['n_windows']} windows x seeds {','.join(str(x) for x in seeds)} -> {a.out_root}  (table sha256 {docs[0]['floor_table_sha256']})")
         return 0
     except SystemExit as e:
         print(e, file=sys.stderr)

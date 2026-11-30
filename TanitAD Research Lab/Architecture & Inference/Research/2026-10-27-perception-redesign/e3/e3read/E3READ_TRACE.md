@@ -41,3 +41,18 @@ Status legend: **EXISTS** = a producer emits it in the judge's shape; **HOLD VAR
 
 ### Staged files (all under `hold_r9_e3read2/code/`, LF)
 NEW `stack/ops/r9e3_read/r9e3_floor.py`, `stack/tests/test_r9e3_floor.py`, `stack/tests/test_r9e3_kbase_decision.py`; CHANGED `stack/ops/r9e3_read/r9e3_roll.sh` (floor pre-lock input, R8 dump remap), `stack/ops/r9e3_read/r9e3_kbase.py` (`PROVENANCE_ALLOW`), `stack/tests/test_r9e3_read.py` (EGOFLOOR-READ-DONE x2, floor reader x2, R8 remap, shared gate, RED test), this trace.
+
+## ⛔ CORRECTION 2026-11-30 (MM 4a3d05, hold_r9_w5_floorclock): the W5 floor is now the CORRECTED-CLOCK table, and the roll builds its dump
+
+* **Supersedes** `R9E3_FLOOR_DUMP_ROOT=<floor dumps s0,s1>` in the Launch block above, and the shipped `/home/nvidia/r8ns/r9e3/floor_dump` (table sha256 99cabded...).
+  * That table reproduced REF-1 on the UNSHIFTED pose clock. Its `g` is up to 0.1876 m off a corrected-clock dump, so the reader REFUSED it (`r9e3_floor.py` G_ATOL 1e-4).
+  * W5 would have come back incomplete.
+* **Now:**
+  * The pre-lock input is the TABLE `/home/nvidia/r8ns/r9e3/floor_table/FLOOR_S2_eval139_corrclock.npz`, sha256 `d5bc28ed93c84c65cae474713fc08c08b92fe97273ae81e30652bb67b36eac78`. It is REF-1's ridge, unchanged in method, on the corrected clock: n_train 4,212, DIRECT lambda 0.1, ADE on 4,754 windows 0.2680516 m vs the unshifted 0.2723659.
+  * The roll builds the floor DUMP itself from that table and its own R8 dump, right after the R8 roll (`FLOOR-DUMP-DONE`).
+  * Do NOT set `R9E3_FLOOR_DUMP_ROOT` to the old dump. Leave it unset: the default is `$R9E3_OUT/floor_dump`.
+* The dev-box source of the table is `F:/refcv9_e3/w5_floorclock/FLOOR_S2_eval139_corrclock.npz`. The MM ships it to Thor and verifies the sha256.
+* ⚠ Preview, indicative only: D1 vs this floor, DEV 2,397 windows, T1, seeds 0 / 1:
+  * `ade_m` +0.0168 / +0.0148, NOT separated better;
+  * `LON_speed_mae` +0.030, separated WORSE.
+  * W5 is AT RISK for E3; see `H-R9-W5-FLOORCLOCK-1`.

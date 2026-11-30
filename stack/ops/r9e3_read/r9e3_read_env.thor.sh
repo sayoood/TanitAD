@@ -22,4 +22,5 @@ export R8_EVAL_KIT=/home/nvidia                                       # [OK] Tho
 export R9E3_LIFT_VALID=/home/nvidia/r8ns/r9e1/read_v3/LIFT_VALID_M1.npz   # [OK] 19,662 B, arm-independent
 export R9E3_MAP_GT_ROOT="$E2/inputs/sam3_gt_v3_eval"                  # [OK] 141 files, sha-verified at E2
 export R9E3_BASE_CWD="$E2/inputs/basecwd"                             # [OK] the three refcv5cmp baseline dumps the battery parent demands (r9e2_roll.sh HAZARD)
-# [DECIDE] unset on purpose (see E3READ_TRACE.md): R9E3_DRV_LEVEL (MAP-4 threshold), R9E3_FLOOR_DUMP_ROOT (W5 floor dump, no producer), R9E3_V72_LABELS (strategic rows), R9E3_OWN_PLANES_R8
+export R9E3_FLOOR_TABLE="${R9E3_FLOOR_TABLE:-$R/floor_table/FLOOR_S2_eval139_corrclock.npz}"   # [MISS until copied from the dev box] the CORRECTED-clock ego-only-floor table (hold_r9_w5_floorclock; sha256 d5bc28ed..., pinned in r9e3_roll.sh); the roll builds the floor dump from it and its own R8 dump after the R8 roll
+# [DECIDE] unset on purpose (see E3READ_TRACE.md): R9E3_DRV_LEVEL (MAP-4 threshold), R9E3_V72_LABELS (strategic rows), R9E3_OWN_PLANES_R8 (R9E3_FLOOR_DUMP_ROOT is an OUTPUT dir now: default $R9E3_OUT/floor_dump)

@@ -347,7 +347,7 @@ def _structure(out: str, extra=None) -> list:
     def cmds(name):
         return [ln for ln in dry if name in ln]
     marks = [m.group(1) for ln in lines for m in [re.match(r"ZZR9E3ROLL-([A-Z0-9-]+)ZZ", ln)] if m]
-    want = ["START", "INPUTS-OK", "LOCK-WAIT", "LOCK-TAKEN", "GPU-CHECK", "ROLL-START", "ROLL-DONE", "ROLL-START", "ROLL-DONE",
+    want = ["START", "INPUTS-OK", "LOCK-WAIT", "LOCK-TAKEN", "GPU-CHECK", "ROLL-START", "ROLL-DONE", "ROLL-START", "ROLL-DONE", "FLOOR-DUMP-DONE", "FLOOR-DUMP-DONE",
             "CAMBLIND-START", "CAMBLIND-DONE", "CAMBLIND-START", "CAMBLIND-DONE", "DUMP-START", "DUMP-DONE", "DUMP-START", "DUMP-DONE",
             "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE", "MAPSEL-START", "MAPSEL-DONE"]
     if extra:
@@ -389,9 +389,17 @@ def _structure(out: str, extra=None) -> list:
     fam = cmds("r9e3_readers.py")
     if sum(" families " in f for f in fam) != 2 + (2 if extra else 0) or sum(" distkeep " in f for f in fam) != 2 + (2 if extra else 0) or sum(" camblind " in f for f in fam) != 2:
         bad.append("readers")
-    ef = [f for f in fam if " egofloor " in f]                                   # E3-READ2: the floor dump is a pre-lock input; the reader pairs refcv9 against it at both seeds
+    ef = [f for f in fam if " egofloor " in f]                                   # the reader pairs refcv9 against the floor dump the roll built, at both seeds
     if len(ef) != 2 or not all("--b-dump" in f and "floor_dump/s" in f and "--a-dump" in f and "E3_R9_pf/dump_s" in f for f in ef):
         bad.append("egofloor-reader-x2-against-the-floor-dump")
+    fd = cmds("r9e3_floor.py")                                                   # hold_r9_w5_floorclock: the floor dump is built at READ time from the pinned corrected-clock table and the roll's OWN R8 dump
+    if len(fd) != 2 or not all(" dump " in f and "--table" in f and "FLOOR_S2_eval139_corrclock.npz" in f and "--out-root" in f and "floor_dump" in f for f in fd)             or [f"E3_R8_pf/dump_s{s}" in f and f"--seeds {s}" in f for s, f in enumerate(fd)] != [True, True] or any("--clock" in f or " table " in f for f in fd):
+        bad.append("floor-dump-x2-from-the-pinned-corrected-table-and-the-rolls-own-R8-dump")
+    i_r8 = next((i for i, ln in enumerate(dry) if "run_battery_r9_e3.py" in ln and "E3_R8_pf" in ln), None)
+    i_fd = next((i for i, ln in enumerate(dry) if "r9e3_floor.py" in ln), None)
+    i_cb = next((i for i, ln in enumerate(dry) if "camblind_roll_r9_e2.py" in ln), None)
+    if None in (i_r8, i_fd, i_cb) or not i_r8 < i_fd < i_cb:
+        bad.append("the-floor-dump-comes-right-after-the-R8-roll-and-before-the-camera-blind-roll")
     if "REFCV6_REMAP_OVERRIDES=" not in dumps[1] or "remap_r8_dump.json" not in dumps[1] or "REFCV6_REMAP_OVERRIDES=" in dumps[0]:
         bad.append("R8-dump-remap-adds-join-defect-masks-and-R9-keeps-the-stock-remap")
     if len({re.search(r"--gates-json (\S+)", e).group(1) for e in ev}) != 1:
@@ -425,6 +433,8 @@ def test_RED_the_new_dry_run_checks_bite(tmp_path):
     assert rc == 0, err
     assert any("R8-dump-remap" in b for b in _structure(re.sub(r"REFCV6_REMAP_OVERRIDES=\S*remap_r8_dump\.json", "", out)))
     assert any("egofloor-reader" in b for b in _structure(out.replace(" egofloor ", " xegofloor ")))
+    assert any("floor-dump-x2" in b for b in _structure(out.replace("FLOOR_S2_eval139_corrclock.npz", "FLOOR_S2_eval139.npz")))                  # the OLD (unshifted) table name must not pass the structure check
+    assert any("floor-dump-x2" in b for b in _structure(out.replace("--like-dump", "--xlike-dump").replace("E3_R8_pf/dump_s", "E3_R9_pf/dump_s")))   # nor a floor dump built from another arm's dump
     assert any("P=R-gate" in b for b in _structure(re.sub(r"--gates-json (\S+)", r"--gates-json .other", out, count=1)))
 
 
@@ -505,7 +515,7 @@ def test_roll_script_has_one_lock_and_no_forbidden_idioms():
     assert t.count("take_lock \"$LOCK_MAX_S\"") == 1 and t.count("release_lock") >= 2
     assert "pgrep" not in t.replace("no `pgrep -f`", "") and "pkill" not in t
     assert "r9e2_dev_filter" not in t and "--split dev" not in t
-    assert "rm -rf" not in t.replace('rm -rf "$O"', "").replace('rm -rf "$MD/rast_s$S" "$MD/dump_s$S"', "").replace('rm -rf "$MD/dump_s$S"', "")   # only its own re-creatable temp
+    assert "rm -rf" not in t.replace('rm -rf "$O"', "").replace('rm -rf "$MD/rast_s$S" "$MD/dump_s$S"', "").replace('rm -rf "$MD/dump_s$S"', "").replace('rm -rf "${FLOOR_ROOT:?}/s$S"', "")   # only its own re-creatable temp (the floor dump is rebuilt from the pinned table)
     assert "HF_TOKEN" in t and "-u HF_TOKEN" in t and "Keys.txt" not in t
 
 
