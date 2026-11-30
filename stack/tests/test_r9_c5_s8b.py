@@ -258,7 +258,7 @@ def test_B4_combined_with_six_layers_all_new_parameters_live_and_both_G_DVB_chec
     assert C5.dvb_check_layers(m, args) == [] and C5.dvb_check_s8(m, args) == []
     s16, s8 = _inputs()
     _loss(br(s16, fmap_s8=s8)).backward()
-    assert _g(br.box_mem.s8_proj.weight) > 0.0 and _g(br.box_dec.mem_pos_s8) > 0.0 and _g(br.box_dec.blocks.layers[5].linear1.weight) > 0.0
+    assert _g(br.box_mem.s8_proj.weight) > 0.0 and _g(br.box_dec.mem_pos_s8) > 0.0 and _g(br.box_dec.blocks.layers[5].linear2.weight) > 0.0   # step 0: layer 5 is an identity, so linear2 (a residual writer) is its live tensor; linear1 reads exactly 0 (ReZero)
     st = C5.stamp(m, args)
     assert st["flags"] == {"--r9-box-layers": 6, FLAG: True} and st["layers"]["depth"] == 6 and st["s8_horizon"]["row0"] == 2
     assert [m_.lever for m_ in C5.dvb_check_s8(_model(s8=True, layers=6, attach=False)[0], args)] == ["r9_box_s8_horizon"]       # RED without attach

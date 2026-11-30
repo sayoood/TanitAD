@@ -325,18 +325,31 @@ class Box3DSlotDecoder(AgentSlotDecoder):
         extra = getattr(self, "mem_pos_s8", None)
         return self.mem_pos if extra is None else torch.cat([self.mem_pos, extra], dim=1)
 
+    @staticmethod
+    def _zero_residual_writers(layer: nn.Module) -> None:
+        """Zero the six tensors through which a pre-norm decoder layer WRITES to the residual stream: ``self_attn.out_proj`` (w, b),
+        ``multihead_attn.out_proj`` (w, b) and the FFN's ``linear2`` (w, b). With all six at 0 the layer is ``x + 0 + 0 + 0`` = the identity."""
+        with torch.no_grad():
+            for m in (layer.self_attn.out_proj, layer.multihead_attn.out_proj, layer.linear2):
+                m.weight.zero_()
+                m.bias.zero_()
+
     def extend_depth(self, depth: int) -> None:
-        """refcv9 C5 (``--r9-box-layers``): grow the stack IN PLACE to ``depth`` layers. The new layers are deep copies of layer 0 -- exactly
-        what ``nn.TransformerDecoder(layer, num_layers=depth)`` builds from its one template layer -- and nothing draws from the RNG, so the
-        result equals a from-scratch ``depth``-layer build (pinned by tests/test_r9_c5rest.py). Only called at BUILD time, before any load or
-        optimizer; shrinking is refused. Re-checks the D2 cap."""
+        """refcv9 C5 (``--r9-box-layers``): grow the stack IN PLACE to ``depth`` layers. Each new layer is a deep copy of layer 0 (nothing draws
+        from the RNG) with its residual-writing tensors ZEROED (:meth:`_zero_residual_writers`), so it is an EXACT identity: the decoder is
+        pre-norm (``norm_first=True``, agent_slots.py:644) and the shared ``norm`` + ``head`` is applied to each layer's output (:706-708), so
+        step 0 of a ``depth``-layer decoder equals the 3-layer one (a deepening that warm-starts the trained layers, not a random-layer test).
+        It therefore does NOT equal a from-scratch ``depth``-layer build (pinned by tests/test_r9_c5rest.py). Only called at BUILD time,
+        before any load or optimizer; shrinking is refused. Re-checks the D2 cap."""
         import copy
         depth = int(depth)
         cur = len(self.blocks.layers)
         if depth < cur:
             raise ValueError(f"extend_depth({depth}) < the current depth {cur}: a decoder is only ever deepened")
         for _ in range(depth - cur):
-            self.blocks.layers.append(copy.deepcopy(self.blocks.layers[0]))
+            layer = copy.deepcopy(self.blocks.layers[0])
+            self._zero_residual_writers(layer)
+            self.blocks.layers.append(layer)
         self.blocks.num_layers = len(self.blocks.layers)
         self._check_cap()
 

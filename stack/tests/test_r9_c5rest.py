@@ -101,19 +101,106 @@ def test_cap_counts_trainable_parameters_only():
 
 
 # =============================================================== lever 2: --r9-box-layers N ==========================================
-def test_extend_depth_equals_a_from_scratch_build_and_draws_no_rng():
+ZEROED = ("self_attn.out_proj.weight", "self_attn.out_proj.bias", "multihead_attn.out_proj.weight", "multihead_attn.out_proj.bias",
+          "linear2.weight", "linear2.bias")
+
+
+def _layer_sd(d, i):
+    return {k: v for k, v in d.blocks.layers[i].state_dict().items()}
+
+
+def test_extend_depth_draws_no_rng_keeps_layers_0_2_and_appends_layer0_copies_with_six_zeroed_tensors():
+    """Was: extended == a from-scratch 6-layer build.  That equality is GONE BY DESIGN (the appended layers are identities now, a from-scratch layer is
+    random); what survives is the part that mattered: no RNG drawn, the trained layers untouched, and the new layers = layer 0 except the six zeroed."""
     torch.manual_seed(1)
     a = Box3DSlotDecoder(d_memory=D, n_memory=20, n_queries=12, d_model=D, depth=3, n_heads=4, enforce_band=False, presence_prior=0.01)
+    ref = copy.deepcopy(a)
+    rng0 = torch.get_rng_state().clone()
     a.extend_depth(6)
-    after_a = torch.rand(3)
-    torch.manual_seed(1)
-    b = Box3DSlotDecoder(d_memory=D, n_memory=20, n_queries=12, d_model=D, depth=6, n_heads=4, enforce_band=False, presence_prior=0.01)
-    after_b = torch.rand(3)
-    assert len(a.blocks.layers) == 6 == a.blocks.num_layers and _sd_equal(a, b)
-    assert torch.equal(after_a, after_b)                              # no RNG consumed by the extension
+    assert torch.equal(torch.get_rng_state(), rng0)                   # no RNG consumed by the extension
+    assert len(a.blocks.layers) == 6 == a.blocks.num_layers
+    for i in (0, 1, 2):                                               # layers 0..2 untouched
+        assert _layer_sd(a, i).keys() == _layer_sd(ref, i).keys() and all(torch.equal(_layer_sd(a, i)[k], _layer_sd(ref, i)[k]) for k in _layer_sd(ref, i))
+    l0 = _layer_sd(ref, 0)
+    for i in (3, 4, 5):
+        li = _layer_sd(a, i)
+        assert li.keys() == l0.keys()
+        for k, v in li.items():
+            if k in ZEROED:
+                assert torch.count_nonzero(v) == 0 and v.abs().sum() == 0.0, (i, k)          # EXACTLY 0
+            else:
+                assert torch.equal(v, l0[k]), (i, k)                                          # a bit-copy of layer 0
+        assert any(torch.count_nonzero(l0[k]) > 0 for k in ZEROED)                           # the control: layer 0's own tensors are NOT zero
+    assert all(a.blocks.layers[i] is not a.blocks.layers[0] for i in (3, 4, 5))
+    assert [p.shape for p in a.parameters()] == [p.shape for p in Box3DSlotDecoder(d_memory=D, n_memory=20, n_queries=12, d_model=D, depth=6, n_heads=4,
+                                                                                  enforce_band=False, presence_prior=0.01).parameters()]   # same shapes as a 6-layer build
+
+
+def _identity_pair():
+    torch.manual_seed(2)
+    d3 = Box3DSlotDecoder(d_memory=D, n_memory=20, n_queries=12, d_model=D, depth=3, n_heads=4, enforce_band=False, presence_prior=0.01)
+    d3.deep_supervision = True
+    # a non-degenerate head/norm so "identity" cannot hide behind a zero readout (the template is random; give norm/head a visible signal)
+    d6 = copy.deepcopy(d3)
+    d6.extend_depth(6)
+    d3.eval(), d6.eval()
+    return d3, d6
+
+
+def test_identity_the_extended_decoder_equals_the_three_layer_one_at_step_0():
+    d3, d6 = _identity_pair()
     mem = torch.randn(2, 20, D)
-    oa, ob = a(mem), b(mem)
-    assert all(torch.equal(oa[k], ob[k]) for k in ("raw", "presence_logit", "box3d"))
+    with torch.no_grad():
+        o3, o6 = d3(mem), d6(mem)
+    # every field of the final output, bit-identical (tolerance 0: x + 0 + 0 + 0 is exact in fp32 -- the added terms are exact zeros)
+    for k in ("raw", "presence_logit", "box3d"):
+        assert torch.equal(o3[k], o6[k]), k
+    # the per-layer raws: aux[0..1] are layers 0,1 (equal), and layers 3,4,5 each equal layer 2's raw (aux[2] of d6 = layer 2; final = layer 5)
+    assert len(o3["aux"]) == 2 and len(o6["aux"]) == 5
+    assert torch.equal(o6["aux"][0]["raw"], o3["aux"][0]["raw"]) and torch.equal(o6["aux"][1]["raw"], o3["aux"][1]["raw"])
+    layer2_raw = o3["raw"]                                            # d3's last layer = layer 2
+    assert torch.equal(o6["aux"][2]["raw"], layer2_raw)               # layer 2 of d6
+    for j in (3, 4):
+        assert torch.equal(o6["aux"][j]["raw"], layer2_raw), j        # layers 3, 4
+    assert torch.equal(o6["raw"], layer2_raw)                         # layer 5
+
+
+def test_new_layers_gradient_signature_rezero_style():
+    """Step 0: out_proj / linear2 of the new layers read > 0; EVERYTHING ELSE in those layers reads EXACTLY 0.0 (in_proj, linear1, the LayerNorms --
+    the ReZero-style signature: gradients reach the rest only once the zeroed tensors have moved; recorded, not a bug).  After ONE optimizer step every
+    new-layer parameter that can matter gets a non-zero gradient (the key-projection bias is exempt: softmax is invariant to it, so it is 0 by calculus)."""
+    _, d6 = _identity_pair()
+    d6.train()
+    mem = torch.randn(2, 20, D)
+
+    def loss():
+        o = d6(mem)
+        return o["raw"].pow(2).sum() + sum(a["raw"].pow(2).sum() for a in o["aux"])
+
+    loss().backward()
+    for i in (3, 4, 5):
+        L = d6.blocks.layers[i]
+        for nm in ZEROED:
+            assert _g(L.get_parameter(nm)) > 0.0, (i, nm)
+        zero_now = [n for n, p in L.named_parameters() if n not in ZEROED]
+        assert zero_now and all(_g(L.get_parameter(n)) == 0.0 for n in zero_now), (i, [n for n in zero_now if _g(L.get_parameter(n)) != 0.0])
+    opt = torch.optim.SGD(d6.parameters(), lr=0.05)
+    opt.step()
+    opt.zero_grad()
+    loss().backward()
+    for i in (3, 4, 5):
+        for n, p in d6.blocks.layers[i].named_parameters():
+            assert _g(p) > 0.0, (i, n)
+
+
+def test_RED_mutation_remove_the_zeroing_and_the_identity_test_goes_red(monkeypatch):
+    """MUTATION: neutralise the zeroing line.  The identity check (same body as the green test) must then FAIL -- proving it can detect a random layer."""
+    monkeypatch.setattr(Box3DSlotDecoder, "_zero_residual_writers", staticmethod(lambda layer: None))
+    d3, d6 = _identity_pair()
+    mem = torch.randn(2, 20, D)
+    with torch.no_grad():
+        o3, o6 = d3(mem), d6(mem)
+    assert not torch.equal(o3["raw"], o6["raw"])                       # RED: random appended layers change the output
 
 
 def test_extend_depth_refusals(monkeypatch):
@@ -234,7 +321,8 @@ def test_b3_machinery_follows_n_at_six_and_every_new_layer_gets_gradient():
     assert row["box3d_n_layers"] == 6.0 and "box3d_layer5" in row and "box3d_presence_layer5" in row     # the per-layer loss loop saw 6
     assert len(out["box_slots"]["aux"]) == 5 and len(out["box_slots"]["_dn_out"]["layers"]) == 6          # aux + DN decode follow N
     for i in (3, 4, 5):                                                                                    # the NEW layers are live
-        assert _g(dec.blocks.layers[i].linear1.weight) > 0.0 and _g(dec.blocks.layers[i].self_attn.in_proj_weight) > 0.0, i
+        assert _g(dec.blocks.layers[i].linear2.weight) > 0.0 and _g(dec.blocks.layers[i].self_attn.out_proj.weight) > 0.0, i      # step 0: only the zeroed residual writers are live
+        assert _g(dec.blocks.layers[i].linear1.weight) == 0.0 and _g(dec.blocks.layers[i].self_attn.in_proj_weight) == 0.0, i  # ReZero signature (control)
     assert _g(br.box_dec.dn_embed.weight) > 0.0
 
 
@@ -326,6 +414,9 @@ def test_stamp_reads_the_built_decoder_and_is_absent_when_off():
     s = C5.stamp(model, _A(r9_box_layers=6))
     assert s["flags"] == {"--r9-box-layers": 6} and s["layers"]["depth"] == 6 and s["layers"]["d2_cap"] == BOX3D_PARAM_CAP
     assert s["layers"]["box_decoder_params"] == d.n_params
+    assert s["layers"]["layers_init"] == "identity_zero_outproj"
+    d3s = SimpleNamespace(_perception=SimpleNamespace(box_dec=_dec(3)))
+    assert "layers_init" not in C5.stamp(d3s, _A(r9_box_layers=3))["layers"]      # only a deepened decoder carries the stamp
     assert C5.stamp(model, _A()) is None
 
 
@@ -369,6 +460,40 @@ def test_warm_start_names_exactly_the_new_layers_and_loads_the_rest(tmp_path):
     for i in (0, 1, 2):                                                               # the source's 3 layers are loaded, not left at init
         assert torch.equal(m._perception.box_dec.blocks.layers[i].linear1.weight, src._perception.box_dec.blocks.layers[i].linear1.weight)
     assert torch.equal(m._perception.box_dec.queries, src._perception.box_dec.queries)
+
+
+def test_zeros_survive_the_real_path_attach_then_warm_start_and_the_6_layer_forward_equals_the_3_layer_source(tmp_path):
+    """The path the trainer takes: build the branch, ``box_c5_flag.attach`` (--r9-box-layers 6), then ``--init-from`` (layers 0-2 from a 3-layer state dict).
+    Nothing after the build may re-initialise the appended layers: all six tensors of layers 3-5 stay EXACTLY 0, layers 0-2 equal the loaded state, and
+    the 6-layer forward equals the 3-layer source's forward bit for bit."""
+    from torch import nn
+    from tanitad.refs import refcv9_perc_rig as rig
+    sm, sbr, _, _ = _build_branch(3, attach=False, b3=False)
+    g = torch.Generator().manual_seed(123)
+    with torch.no_grad():                                             # a "trained" source: every parameter moved, so loaded != the target's init
+        for q in sbr.parameters():
+            q.add_(0.1 * torch.randn(q.shape, generator=g))
+    src = nn.Module()
+    src._perception = sbr
+    p = tmp_path / "src.pt"
+    torch.save({"model": src.state_dict(), "step": 7}, str(p))
+    tm, tbr, _, _ = _build_branch(6, attach=True, b3=False)           # attach = the trainer's hop
+    tgt = nn.Module()
+    tgt._perception = tbr
+    assert len(tbr.box_dec.blocks.layers) == 6
+    rig.warm_start_perc_rig(tgt, str(p))
+    L, S = tbr.box_dec.blocks.layers, sbr.box_dec.blocks.layers
+    for i in (3, 4, 5):
+        for nm in ZEROED:
+            assert torch.count_nonzero(L[i].get_parameter(nm)) == 0, (i, nm)
+    for i in (0, 1, 2):
+        assert all(torch.equal(L[i].state_dict()[k], v) for k, v in S[i].state_dict().items()), i
+    tbr.eval(), sbr.eval()
+    x = torch.randn(2, 16, 4, 5)
+    with torch.no_grad():
+        o6, o3 = tbr(x)["box_slots"], sbr(x)["box_slots"]
+    for k in ("raw", "presence_logit", "box3d"):
+        assert torch.equal(o6[k], o3[k]), k
 
 
 def test_red_warm_start_without_the_exemption_refuses_and_an_unnamed_key_still_refuses(tmp_path, monkeypatch):

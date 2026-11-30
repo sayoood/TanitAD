@@ -309,10 +309,12 @@ def stamp(model, args) -> dict | None:
     if layers_named(args) > 0:
         out["flags"][FLAGS["layers"]] = layers_named(args)
         out["layers"] = {"depth": None if dec is None else len(dec.blocks.layers), "tip_depth": TIP_DEPTH,
-                         "new_layer_init": "deep copy of the template layer (= nn.TransformerDecoder(layer, num_layers=N)); consumes no RNG",
+                         "new_layer_init": "deep copy of layer 0 with self_attn.out_proj, multihead_attn.out_proj and linear2 zeroed (an exact identity at step 0); consumes no RNG",
                          "box_decoder_params": None if dec is None else int(dec.n_params), "d2_cap": int(BOX3D_PARAM_CAP),
                          "d2_scope": "Box3DSlotDecoder (the decoder module); box_memory and the training-only aux heads are reported separately "
                                      "in perception.branch_params"}
+        if layers_named(args) > TIP_DEPTH:
+            out["layers"]["layers_init"] = "identity_zero_outproj"     # the appended layers are exact identities at step 0 (extend_depth)
     if pfq_named(args):
         from tanitad.models.slot_query_select import PFQ_ANCHOR_LR_MULT
         br = getattr(model, "_perception", None)
