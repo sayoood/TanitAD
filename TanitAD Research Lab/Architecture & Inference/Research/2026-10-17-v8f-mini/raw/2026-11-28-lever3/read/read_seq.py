@@ -7,8 +7,9 @@
     (at most 3 kills in all).
  4. the reads: l3_read.py stage (junctions under work/stage), aged (primary D9K - D3K aged, STRATEGIC, age-cost pairs; rc 2 = a control
     failed), frozen --run (the unchanged frozen readers), decide for each age.
-Every step first waits until free commit >= --start-gib (12 h at most per step). Record read/READ_SEQ.json; final status in read/READ_SEQ.done.
-The names of card section 6 are NOT applied here: the MM applies them from the result files."""
+ 5. l3_names.py applies the names of card section 6 mechanically (card Amendment 5) -> read/NAMES.json; the MM checks them against the result
+    files before any report.
+Every step first waits until free commit >= --start-gib (12 h at most per step). Record read/READ_SEQ.json; final status in read/READ_SEQ.done."""
 import argparse, ctypes, glob, json, os, re, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
@@ -133,7 +134,8 @@ lf = HERE + "/read_seq_plumb.log"
 rc, _, w, lo, fg, wt = run("plumb", [PY, "-I", HERE + "/plumb_rh.py"], lf)
 pr = json.load(open(HERE + "/plumb_result.json")) if os.path.isfile(HERE + "/plumb_result.json") else {}
 fz = sorted(os.path.relpath(p, HERE).replace("\\", "/") for p in glob.glob(HERE + "/work/plumb_read/**/*.json", recursive=True))
-rec["steps"].append({"step": "plumb", "rc": rc, "plumb_PASS": pr.get("PASS"), "controls_pass": pr.get("controls_pass"), "fresh_frozen_files": fz, "wall_s": w, "pass": rc == 0 and pr.get("PASS") is True}); dump()
+rec["steps"].append({"step": "plumb", "rc": rc, "plumb_PASS": pr.get("PASS"), "controls_pass": pr.get("controls_pass"), "fresh_strategic_PASS": pr.get("fresh_strategic_PASS"),
+                     "fresh_frozen_files": fz, "wall_s": w, "pass": rc == 0 and pr.get("PASS") is True}); dump()
 if not (rc == 0 and pr.get("PASS") is True):
     finish("STOP_PLUMB")
 
@@ -201,4 +203,11 @@ for age in ("fresh", "aged"):
     rec["steps"].append({"step": f"decide_{age}", "rc": rc, "q3": q3[0], "hw": hw[0], "out": out, "pass": rc == 0}); dump()
     if rc:
         finish(f"STOP_DECIDE {age}")
+# ---- 5. the names of card section 6, applied mechanically (Amendment 5); the MM checks them against the result files before reporting
+rc, *_ = run("names", [PY, "-I", HERE + "/l3_names.py", "--aged", HERE + "/RESULT_AGED.json", "--fresh", HERE + "/RESULT_FRESH_DECIDE.json",
+                       "--aged-frozen", HERE + "/RESULT_AGED_DECIDE.json", "--out", HERE + "/NAMES.json"], lf)
+nm = json.load(open(HERE + "/NAMES.json")) if rc == 0 and os.path.isfile(HERE + "/NAMES.json") else {}
+rec["steps"].append({"step": "names", "rc": rc, "name": nm.get("name"), "why": nm.get("why"), "pass": rc == 0}); dump()
+if rc:
+    finish("STOP_NAMES")
 finish("READS_DONE")

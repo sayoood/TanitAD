@@ -1,7 +1,8 @@
 """l3_aged.py -- the AGED read engine, the STRATEGIC family and the age-cost pairs of the LEVER3 read (card PREREG_V8F_LEVER3_V2 section 5, AM3).
 Nothing of the fork's readers is edited: ref/read_longroll10k_n4.py (-> _n3 -> read_longroll10k.py, with hierrep_read.py, headway_read_r2.py, q3_read_r3.py) is imported and driven in memory exactly as
 read_rhk10k.r3_engine (card ADD140 R3, the reader of record of ADD143 / ADD147) and read_rhacc10k.c5_engine (card ADD139 C5) drive it; ref/strat_roll_read.py (card ADD66) is driven through
-read_rhacc10k.strategic_engine with the three source replacements of read_rhk10k (s2, s3 waived when every run of a call is pre-rolled).
+read_rhacc10k.strategic_engine with the three source replacements of read_rhk10k (s2, s3 waived when every run of a call is pre-rolled) and, by card Amendment 5,
+a fourth: the s5 control groups runs by model name, not first letter. Amendment 5 also adds the FRESH STRATEGIC read of D9K - D3K on all of eval-141.
 Layout: one STAGE root with folders I10<KIND>_<FORM>_s<k>/{dump_<key>_m10_causal_heads, ticks/}; KIND = D3K | D9K | RH, FORM = RR50E1 (fresh) | RR50E1P30 (aged).  The l3 rollouts are native to it; the RH rollouts of the
 fork (box 2, rows ADD145 / ADD147) are copied under that naming by build_rh_view (content identical, only the key inside file names changes).
 Step-1 handling: the aged runs' tracks start at p0 (the carried offset), not at the origin; read_longroll10k_n4 moves every step-derived quantity to the track's own start (note N4).  `step1_check` runs that on a
@@ -197,7 +198,11 @@ def make_strategic(B, waive):
     reps = [("def strategic_engine(a, runs, pairs, s3_arm, p_of, keys=None, log=print):", "def strategic_engine_l3(a, runs, pairs, s3_arm, p_of, keys=None, log=print, waive=False):"),
             ("            cells[(run, k)] = c\n", "            cells[(run, k)] = c\n            CAP[(run, k)] = c\n"),
             ('and s2["n_rows_anchor_not_t0"] == 0 and s2["files"])', 'and s2["n_rows_anchor_not_t0"] == 0 and (bool(s2["files"]) or waive))'),
-            ("    if nm3 in inputs:\n", '    if waive:\n        C["s3"] = {"pass": True, "waived": True, "reason": "every run of this call is pre-rolled: no run starts at the logged state, so s2 and s3 cannot run"}\n    elif nm3 in inputs:\n')]
+            ("    if nm3 in inputs:\n", '    if waive:\n        C["s3"] = {"pass": True, "waived": True, "reason": "every run of this call is pre-rolled: no run starts at the logged state, so s2 and s3 cannot run"}\n    elif nm3 in inputs:\n'),
+            # AM5 (MM 2026-11-30): s5 groups "the runs of one model" by the run's FIRST LETTER, the fork's naming convention. Here D3K and D9K share
+            # the letter D, so the fresh D9K - D3K call would compare two different models. The group key becomes the model name (before "_").
+            # Calls that hold one fresh run per model (every call of this card) read the same groups either way.
+            ("            groups.setdefault(run[0], []).append(run)\n", '            groups.setdefault(run.split("_")[0], []).append(run)\n')]
     for o, n in reps:
         assert src.count(o) == 1, o
         src = src.replace(o, n)
@@ -208,12 +213,28 @@ def make_strategic(B, waive):
     return ns["strategic_engine_l3"], cap
 
 
-def strategic(st, runs, pairs, s3_arm, p_of, waive, log=print):
-    """the route-goal family (30, 50, 80 m at the third tick) for the pairs; -> {controls, pairs: {name: {..strat_decide}}}"""
+def full_grid_module():
+    """strat_roll_read re-executed, so its eval-141 constants (2,399 windows, 7,197 rows, 141 episodes) and its own load_ticks hold again: every
+    restricted call (read_rhacc10k.strategic_engine with keys, read_longroll10k.strategic_grid) sets them on the shared module and never resets them."""
+    import importlib
+    if REF not in sys.path:
+        sys.path.insert(0, REF)
+    import strat_roll_read as S
+    importlib.reload(S)
+    assert (S.N_WIN, S.N_ROWS, S.N_EP) == (2399, 7197, 141), (S.N_WIN, S.N_ROWS, S.N_EP)
+    return S
+
+
+def strategic(st, runs, pairs, s3_arm, p_of, waive, log=print, grid=True):
+    """the route-goal family (30, 50, 80 m at the third tick) for the pairs; grid=True: the 1,271 windows of grid_p30, grid=False: all of eval-141
+    -> {controls, pairs: {name: {..strat_decide}}}"""
     B = st["B"]
     fn, cap = make_strategic(B, waive)
     a = argparse.Namespace(pull=st["ns"].pull, seeds=st["ns"].seeds, tracks=st["ns"].tracks, join=st["ns"].join, tree_ov=st["ns"].tree_ov)
-    out = fn(a, list(runs), dict(pairs), s3_arm, dict(p_of), keys=st["keys"], log=log, waive=waive)
+    if not grid:
+        full_grid_module()
+    out = fn(a, list(runs), dict(pairs), s3_arm, dict(p_of), keys=st["keys"] if grid else None, log=log, waive=waive)
+    out["grid"] = "grid_p30 (1,271 windows)" if grid else "eval-141 (2,399 windows)"
     if not out.get("ALL_PASS"):
         return out
     seeds = st["ns"].seeds
@@ -249,7 +270,14 @@ def aged_read(st, spread_age="aged", log=print):
         if ac and s2.get("ALL_PASS"):
             ac[f"agecost:{k}"]["families"]["STRATEGIC"] = s2["pairs"][f"agecost:{k}"]["family"]
     res["agecost_pairs"] = ac
-    res["ALL_CONTROLS_PASS"] = bool(g["engine_controls_pass"] and g2["engine_controls_pass"] and s.get("ALL_PASS") and all(v.get("ALL_PASS") for v in res["agecost_strategic"].values()))
+    # AM5: the FRESH STRATEGIC family of D9K - D3K (and D3K - RH beside), on all of eval-141, as the fresh frozen readers read the other three families
+    # there. Card section 6 names HELPS only if no family is WORSE fresh or aged, and the frozen readers do not read STRATEGIC (l3_read.decide).
+    pf = {"fresh:D9K_minus_D3K": (F["D9K"], F["D3K"]), "fresh:D3K_minus_RH": (F["D3K"], F["RH"])}
+    sf = strategic(st, [F["D9K"], F["D3K"], F["RH"]], pf, F["D3K"], {F[k]: 0 for k in KINDS}, False, log, grid=False)
+    res["fresh_strategic"] = sf
+    res["fresh_strategic_families"] = {nm: sf["pairs"][nm]["family"] for nm in pf} if sf.get("ALL_PASS") else None
+    res["ALL_CONTROLS_PASS"] = bool(g["engine_controls_pass"] and g2["engine_controls_pass"] and s.get("ALL_PASS") and all(v.get("ALL_PASS") for v in res["agecost_strategic"].values())
+                                    and sf.get("ALL_PASS"))
     return res
 
 

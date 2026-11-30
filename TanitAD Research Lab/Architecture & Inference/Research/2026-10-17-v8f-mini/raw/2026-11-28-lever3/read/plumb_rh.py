@@ -45,7 +45,11 @@ def main():
     prim = res["aged_pairs"]["aged:D9K_minus_D3K"] if res["aged_pairs"] else None
     ok = bool(res["ALL_CONTROLS_PASS"] and prim and all(abs(v["D"]) == 0.0 and v["verdict"] == "NOT-SEPARATED" for v in prim["cells"].values())
               and all(v == "NOT-SEPARATED" for v in prim["families"].values()))
-    json.dump({"PASS": ok, "controls_pass": res["ALL_CONTROLS_PASS"], "aged_D9K_minus_D3K": prim}, open(HERE + "/plumb_result.json", "w"), indent=1, default=str)
+    fs = ((res.get("fresh_strategic") or {}).get("pairs") or {}).get("fresh:D9K_minus_D3K")              # AM5: the fresh STRATEGIC pair must read 0 too
+    ok_fs = bool(fs and fs["family"] == "NOT-SEPARATED" and all(c.get("D") == 0.0 and c["verdict"] == "NOT-SEPARATED" for c in fs["cells"]))
+    ok = bool(ok and ok_fs)
+    json.dump({"PASS": ok, "controls_pass": res["ALL_CONTROLS_PASS"], "aged_D9K_minus_D3K": prim, "fresh_strategic_PASS": ok_fs,
+               "fresh_strategic_D9K_minus_D3K": None if fs is None else {"family": fs["family"], "cells": fs["cells"]}}, open(HERE + "/plumb_result.json", "w"), indent=1, default=str)
     cmd = [C.PY, HERE + "/l3_read.py", "frozen", "--t1-root", W, "--out-dir", HERE + "/work/plumb_read", "--run"]
     rc = subprocess.run(cmd).returncode
     print("aged plumbing PASS" if ok else "aged plumbing FAIL", "| fresh frozen readers rc", rc)

@@ -310,3 +310,108 @@ def test_strategic_source_replacements_apply_and_waive_only_when_asked():
     assert fn.__name__ == "strategic_engine_l3" and cap == {}
     src = __import__("inspect").getsource(B.strategic_engine)
     assert "waive" not in src and "CAP[" not in src                          # the fork's function itself is unchanged
+
+
+# ---------- card Amendment 5: the FRESH STRATEGIC read of D9K - D3K (MM 2026-11-30)
+def test_s5_group_key_replacement_applies_and_its_absence_is_refused(monkeypatch):
+    sys.path.insert(0, HERE + "/ref")
+    import inspect as _insp
+    import read_rhacc10k as B
+    src = _insp.getsource(B.strategic_engine)
+    assert src.count("            groups.setdefault(run[0], []).append(run)\n") == 1       # the fork's s5 groups by first letter, once
+    AG.make_strategic(B, False)                                                          # all four replacements apply exactly once
+    real = _insp.getsource
+    monkeypatch.setattr(AG.inspect, "getsource", lambda f: real(f).replace("groups.setdefault(run[0]", "groups.setdefault(run[:1]"))
+    with pytest.raises(AssertionError):                                                  # MUTATION: target line gone -> refused, never silently skipped
+        AG.make_strategic(B, False)
+
+
+def test_full_grid_module_restores_eval141_after_a_restricted_call():
+    sys.path.insert(0, HERE + "/ref")
+    import strat_roll_read as S
+    orig = S.load_ticks
+    S.N_WIN, S.N_ROWS, S.N_EP, S.load_ticks = 1271, 3813, 141, (lambda p: None)          # what a restricted call leaves on the shared module
+    S2 = AG.full_grid_module()
+    assert S2 is S and (S.N_WIN, S.N_ROWS, S.N_EP) == (2399, 7197, 141)
+    assert S.load_ticks.__module__ == "strat_roll_read" and S.load_ticks.__name__ == "load_ticks" and S.load_ticks is not orig
+
+
+def _fake_aged_read(monkeypatch, fresh_ok=True):
+    calls = []
+
+    def fake_strategic(st, runs, pairs, s3_arm, p_of, waive, log=print, grid=True):
+        calls.append({"runs": list(runs), "pairs": dict(pairs), "s3": s3_arm, "p_of": dict(p_of), "waive": waive, "grid": grid})
+        ok = fresh_ok or grid
+        return {"ALL_PASS": ok, "pairs": {nm: {"family": "NOT-SEPARATED", "cells": []} for nm in pairs}}
+    monkeypatch.setattr(AG, "read_group", lambda st, runs, pairs, spread, log=print: {"engine_controls_pass": True})
+    monkeypatch.setattr(AG, "named_cells", lambda g, nm, sp: {"families": {}})
+    monkeypatch.setattr(AG, "strategic", fake_strategic)
+    return AG.aged_read({}, log=lambda *a: None), calls
+
+
+def test_fresh_strategic_is_read_on_all_of_eval141(monkeypatch):
+    res, calls = _fake_aged_read(monkeypatch)
+    fr = [c for c in calls if not c["grid"]]
+    assert len(fr) == 1, calls                                                           # exactly one call on the full eval-141 set
+    c = fr[0]
+    F = {k: AG.lname(k, "fresh") for k in AG.KINDS}
+    assert c["pairs"] == {"fresh:D9K_minus_D3K": (F["D9K"], F["D3K"]), "fresh:D3K_minus_RH": (F["D3K"], F["RH"])}
+    assert c["s3"] == F["D3K"] and c["waive"] is False and set(c["p_of"].values()) == {0} and set(c["runs"]) == set(F.values())
+    assert all(cc["grid"] for cc in calls if cc is not c)                               # the aged and age-cost calls stay on grid_p30
+    assert res["fresh_strategic_families"]["fresh:D9K_minus_D3K"] == "NOT-SEPARATED" and res["ALL_CONTROLS_PASS"] is True
+
+
+def test_fresh_strategic_control_failure_fails_the_read(monkeypatch):
+    res, _ = _fake_aged_read(monkeypatch, fresh_ok=False)                               # MUTATION: the fresh call's controls fail -> the read must not pass
+    assert res["ALL_CONTROLS_PASS"] is False and res["fresh_strategic_families"] is None
+
+
+# ---------- card Amendment 5: section 6 applied mechanically (l3_names.py), planted cases
+import l3_names as NM  # noqa: E402
+
+
+def _cell(v):
+    return {"verdict": v, "D": {"BETTER": -0.3, "WORSE": 0.3}.get(v, 0.0)}
+
+
+def _planted(prim="BETTER", fam_aged=None, fam_fresh=None, u_aged="NOT-SEPARATED", u_fresh="NOT-SEPARATED", strat_fresh="NOT-SEPARATED", ok=True):
+    fa = {"LONGITUDINAL": "NOT-SEPARATED", "LATERAL": "NOT-SEPARATED", "TACTICAL": prim, "STRATEGIC": "NOT-SEPARATED"}
+    fa.update(fam_aged or {})
+    ff = {"LONGITUDINAL": "NOT-SEPARATED", "LATERAL": "NOT-SEPARATED", "TACTICAL": "NOT-SEPARATED", "STRATEGIC": "NOT-READ-HERE"}
+    ff.update(fam_fresh or {})
+    aged = {"ALL_CONTROLS_PASS": ok, "aged_pairs": {"aged:D9K_minus_D3K": {"cells": {"TACTICAL:ade_tac_m": _cell(prim), "HEADWAY:U": _cell(u_aged)}, "families": fa}},
+            "fresh_strategic_families": {"fresh:D9K_minus_D3K": strat_fresh}}
+    fresh = {"pairs": {"fresh:D9K_minus_D3K": {"cells": {"HEADWAY:U": _cell(u_fresh)}, "families": ff}}}
+    return aged, fresh
+
+
+@pytest.mark.parametrize("kw, want", [
+    ({}, "LEVER3-LONGER-B-HELPS"),
+    ({"prim": "NOT-SEPARATED"}, "LEVER3-NO-GAIN"),
+    ({"fam_fresh": {"LATERAL": "WORSE"}}, "LEVER3-COST"),
+    ({"fam_aged": {"STRATEGIC": "WORSE"}}, "LEVER3-COST"),
+    ({"strat_fresh": "WORSE"}, "LEVER3-COST"),                      # the fresh STRATEGIC family of Amendment 5 counts
+    ({"u_aged": "WORSE"}, "LEVER3-COST"),
+    ({"u_fresh": "WORSE"}, "LEVER3-COST"),
+    ({"strat_fresh": "NOT-COMPUTABLE"}, None),                    # HELPS cannot be named while a family cannot be read
+    ({"prim": "WORSE"}, None),                                    # section 6 has no name for a WORSE primary
+    ({"ok": False}, None),                                        # a failed read control names nothing
+    ({"prim": "NOT-COMPUTABLE"}, None),
+])
+def test_names_planted(kw, want):
+    aged, fresh = _planted(**kw)
+    r = NM.name(aged, fresh)
+    assert r["name"] == want, r
+
+
+def test_names_mixed_family_is_listed_not_counted_as_worse():
+    aged, fresh = _planted(fam_aged={"LONGITUDINAL": "MIXED"})
+    r = NM.name(aged, fresh)
+    assert r["name"] == "LEVER3-LONGER-B-HELPS" and r["mixed"] == ["aged:LONGITUDINAL"], r
+
+
+def test_names_fresh_strategic_absent_reads_not_computable():
+    aged, fresh = _planted()
+    aged["fresh_strategic_families"] = None                       # MUTATION: the Amendment 5 read missing -> HELPS must not be named
+    r = NM.name(aged, fresh)
+    assert r["name"] is None and "fresh:STRATEGIC" in r["not_computable"], r
