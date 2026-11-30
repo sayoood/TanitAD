@@ -1,0 +1,7 @@
+# PREREG_V8F_DEEPBANK, Amendment 1 (execution only): the bank driver sheds a lone shard
+
+**Written 2026-11-30 ~21:47Z (UTC, by `date -u`), after the freeze (21:45:18Z, sha256 0441c68d) and before any full-bank shard started.** No arm, lever, input, control, read or name changes. Only the scheduling of the bank shards on the shared dev box changes.
+
+**What happened (MEASURED from the other session's commit 04c6b1ed and our pilot logs).** Another session's VDAC-TRK seed-1 training died at 21:37:12Z after 600 of 10,000 updates, with free commit at about 1 GB at 21:33Z; that session names commit exhaustion as the cause, by timing. Between about 20:57Z and 21:40Z our pilot's shards 1 and 2 (about 1.6 GiB each) were starting up, and our read-port agent was running its tests and readers. By timing, this session's processes likely contributed to that exhaustion.
+
+**Change.** `deepbank/kit2/db_bank_gen.py`: the shed rule (kill this driver's youngest shard and re-queue it, no new start for 30 min) now applies with ONE running shard too, not only with two, and its level rises from 1.5 to 2.5 GiB of free commit. A shed loses that shard's work so far (shards are resumable only as whole shards), so a seed may take longer; another session's running job is never starved of commit by our growth. The start gate (5.0 GiB per shard + 1.5) and everything that decides the bank's content (shards 4, threads 4, batch 32, `--ticks 1,2,3`, inputs) are unchanged, so k-bank-repro's bitwise requirement is unchanged.

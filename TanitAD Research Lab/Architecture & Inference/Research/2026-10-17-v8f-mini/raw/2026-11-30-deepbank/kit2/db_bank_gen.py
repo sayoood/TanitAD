@@ -125,7 +125,7 @@ def cmd_gen(a):
             running[k] = subprocess.Popen(base + ["--shard", str(k)], env=env(a.threads), cwd=TREE, stdout=open(f"{out}/gen_{k}.log", "w"), stderr=subprocess.STDOUT)
             starts[k] = time.time()
             time.sleep(120)                              # let the shard reach its working set before the next commit reading
-        if len(running) >= 2:
+        if len(running) >= 1:                            # DEEPBANK AM1 (execution only): shed even a LONE shard; another session's training died of commit exhaustion on 2026-11-30
             fc = free_commit_gib()
             if fc < a.shed_gib:                          # MM 2026-11-29: another session's job can take ~5.5 GiB beside two shards; shed load, never crash the box
                 ky = max(running, key=lambda k: starts[k])
@@ -196,7 +196,7 @@ def main():
     ap.add_argument("--expect-clips", type=int, default=14512)
     ap.add_argument("--expect-windows", type=int, default=985048)
     ap.add_argument("--commit-per-shard-gib", type=float, default=5.0, help="MEASURED 3.46-3.49 GiB private per shard 9 min in, 4.33 GiB near the end (bank s0, 2026-11-29 04:46Z)")
-    ap.add_argument("--shed-gib", type=float, default=1.5, help="with 2+ shards running, free commit below this kills the YOUNGEST shard (own process) and re-queues it")
+    ap.add_argument("--shed-gib", type=float, default=2.5, help="with 2+ shards running, free commit below this kills the YOUNGEST shard (own process) and re-queues it")
     ap.add_argument("--shed-cooldown-s", type=int, default=1800, help="no new shard start for this long after a shed")
     ap.add_argument("--max-par", type=int, default=2, help="shards running at once (the shard count stays --shards)")
     ap.add_argument("--commit-wait-s", type=int, default=6 * 3600, help="how long a shard start waits for free commit before rc 3")
