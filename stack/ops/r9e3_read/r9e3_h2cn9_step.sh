@@ -85,10 +85,10 @@ apply)
     echo "[h2cn9-step] registration committed: $REGSHA is in the claims register at $H2_REG_COMMIT (an ancestor of $REGBR)"
   fi
   need "$BANKS/ztac_eval_s0.npz" "eval139 z_tac bank s0"; need "$BANKS/ztac_eval_s1.npz" "eval139 z_tac bank s1"
-  # gather (X, Z, prior8, plan8 per window from the E3 tree) is NOT built: it is written against the real E3_R9_pf tree at read time (H2CN_TRACE.md section 6)
-  run env CUDA_VISIBLE_DEVICES=-1 "$PY" -X utf8 "$OPS/r9e3_h2cn9.py" gather --out "$OUT/apply_inputs.npz" || exit 5
-  run env CUDA_VISIBLE_DEVICES=-1 "$PY" -X utf8 "$OPS/r9e3_h2cn9.py" apply --stage "$STAGE/H2CN9_STAGE_FROZEN.pt" --registered "$STAGE/REGISTERED_H2CN9_STAGE.sha256" \
-      --inputs "$OUT/apply_inputs.npz" --like-dump-s0 "$E3/E3_R9_pf/dump_s0" --like-dump-s1 "$E3/E3_R9_pf/dump_s1" --out-root "$STAGED" || exit 3
+  # gather: per inference seed, X / Z / prior8 / plan8 per window from E3's battery tree (refcv8's own readers) + the identity-camera z_tac bank; REFUSES unless the rows are exactly
+  # the raw read's windows (E3_R9_pf/dump_s<S>) and the bank holds every one of them. K-ID (the identity-camera bank's own plan == the tree's plan8) is RECORDED in each apply_inputs meta; set H2_KID_TOL_M (metres) to make it a refusal. refcv8's own s0 bank differs from its tree on 4630/4754 windows.
+  run env CUDA_VISIBLE_DEVICES=-1 "$PY" -X utf8 "$OPS/r9e3_h2cn9.py" gather --tree-root "$E3" --tree E3_R9_pf --bank-s0 "$BANKS/ztac_eval_s0.npz" --bank-s1 "$BANKS/ztac_eval_s1.npz"       --like-dump-s0 "$E3/E3_R9_pf/dump_s0" --like-dump-s1 "$E3/E3_R9_pf/dump_s1" --seeds 0 1 --expect-n 4754 ${H2_KID_TOL_M:+--kid-tol-m "$H2_KID_TOL_M"} --out-dir "$OUT" || exit 5
+  run env CUDA_VISIBLE_DEVICES=-1 "$PY" -X utf8 "$OPS/r9e3_h2cn9.py" apply --stage "$STAGE/H2CN9_STAGE_FROZEN.pt" --registered "$STAGE/REGISTERED_H2CN9_STAGE.sha256"       --inputs-s0 "$OUT/apply_inputs_s0.npz" --inputs-s1 "$OUT/apply_inputs_s1.npz" --like-dump-s0 "$E3/E3_R9_pf/dump_s0" --like-dump-s1 "$E3/E3_R9_pf/dump_s1" --out-root "$STAGED" --expect-n 4754 || exit 3
   ;;
 read)
   need "$STAGED/s0/manifest.json" "staged dump s0"; need "$STAGED/s1/manifest.json" "staged dump s1"

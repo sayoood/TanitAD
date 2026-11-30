@@ -14,7 +14,7 @@ SUBCOMMANDS
   rows    (needs Thor-rolled trees; refcv8's own loader l1c_fit_score.load_fresh)   fresh-clip tree + z_tac bank -> fit_rows.npz          [NOT run on real data here]
   fit     fit_rows.npz -> candidate stage (h2n_fit once per surface, seed 0) + controls                                                  [tested on synthetic rows]
   freeze  candidate -> H2CN9_STAGE_FROZEN.pt + .sha256 + REGISTERED_H2CN9_STAGE.sha256 + info; WRITTEN ONCE (refuses an existing file); K-RELOAD, K-DETERM
-  gather  (needs the E3 eval139 tree + z_tac bank) per-window X, Z, prior8, plan8 + keys -> apply_inputs.npz                              [NOT run on real data here]
+  gather  (needs the E3 eval139 tree + the z_tac banks) per seed: per-window X, Z, prior8, plan8 + keys -> apply_inputs_s<S>.npz; refuses unless the rows ARE the raw read's windows
   apply   frozen stage (REFUSES unless its sha256 == the registered one) + apply_inputs.npz -> battery-format STAGED dump (os := staged S2 slots 0-3)
 
     CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=4 python -X utf8 r9e3_h2cn9.py fit --rows fit_rows.npz --out-dir D
@@ -333,15 +333,26 @@ def cmd_apply(a) -> int:
     preds, _blob, got = r8.C.load_stage(stage, reg)                    # REFUSES unless sha256(file) == registered
     if os.path.getmtime(a.registered) > time.time():
         _fail("registration file is dated in the future")
-    inp = load_apply_inputs(a.inputs)
-    res = apply_stage(preds, inp["X"], inp["Z"], inp["prior8"], inp["plan8"], r8)
+    like = {0: a.like_dump_s0, 1: a.like_dump_s1}
+    seeds = [s for s in a.seeds if like[s]]
+    ipath = {s: (getattr(a, f"inputs_s{s}", None) or a.inputs) for s in seeds}
+    for s in seeds:
+        if not ipath[s]:
+            _fail(f"seed {s}: no apply inputs (--inputs-s{s}; gather writes one file per inference seed)")
+    inps = {s: load_apply_inputs(ipath[s]) for s in seeds}
+    for s in seeds:
+        ms = inps[s]["meta"].get("seed")
+        if ms is not None and int(ms) != int(s):
+            _fail(f"{ipath[s]} was gathered for inference seed {ms}, not {s} (the plan and z_tac are per-seed draws)")
+    results = {s: apply_stage(preds, inps[s]["X"], inps[s]["Z"], inps[s]["prior8"], inps[s]["plan8"], r8) for s in seeds}
     out_root = Path(a.out_root)
     gate = {"registered_sha256": reg, "registration_file": str(a.registered), "registration_mtime_epoch": os.path.getmtime(a.registered), "stage_file": str(stage),
-            "stage_sha256": got, "inputs_sha256": sha256_file(a.inputs), "passed_epoch": time.time()}
+            "stage_sha256": got, "inputs_sha256": {str(s): sha256_file(ipath[s]) for s in seeds}, "passed_epoch": time.time()}
     out_root.mkdir(parents=True, exist_ok=True)
     (out_root / "REGISTRATION_GATE_H2CN9.json").write_text(json.dumps(gate, indent=1) + "\n", encoding="utf-8")
-    docs = [write_staged_dump(res, inp, a.like_dump_s0 if s == 0 else a.like_dump_s1, out_root / f"s{s}", s, a.expect_n) for s in a.seeds if (a.like_dump_s0 if s == 0 else a.like_dump_s1)]
-    print(f"[h2cn9] staged dumps written for seeds {[d['inference_seed'] for d in docs]} under {out_root} (stage sha256 {got}); running-max changed {int(res['running_max_changed'].sum())}/{len(res['s8'])} windows", flush=True)
+    docs = [write_staged_dump(results[s], inps[s], like[s], out_root / f"s{s}", s, a.expect_n) for s in seeds]
+    print(f"[h2cn9] staged dumps written for seeds {[d['inference_seed'] for d in docs]} under {out_root} (stage sha256 {got}); running-max changed "
+          f"{ {s: int(results[s]['running_max_changed'].sum()) for s in seeds} } windows", flush=True)
     return 0
 
 
@@ -375,10 +386,142 @@ def cmd_rows(a) -> int:
     return 0
 
 
+HZ8 = [5, 10, 15, 20, 30, 40, 50, 60]                    # ship_r8_sub_forward.HZ8 (checked against refcv8's own constant in read_tree_rows)
+
+
+def sha12_of(x) -> str:
+    return hashlib.sha256(str(x).encode()).hexdigest()[:12]
+
+
+def like_dump_windows(like_dump) -> tuple:
+    """(keys, idx_to_clip) of a battery-format dump: keys = [(clip_id str, ws int)] in file order, idx_to_clip = {clip_index: clip_id}.  The dump is THE raw read's window set."""
+    like = Path(like_dump)
+    man = json.loads((like / "manifest.json").read_text(encoding="utf-8"))
+    keys, idx = [], {}
+    for e in man["episodes"]:
+        fi = int(e["file_index"])
+        z = np.load(like / f"ep{fi:03d}.npz")
+        ci = int(np.asarray(z["clip_index"]).reshape(-1)[0]) if "clip_index" in z.files else fi
+        if ci in idx and idx[ci] != str(e["clip_id"]):
+            _fail(f"{like}: clip index {ci} maps to two clip ids")
+        idx[ci] = str(e["clip_id"])
+        keys += [(str(e["clip_id"]), int(w)) for w in np.asarray(z["ws"]).reshape(-1)]
+    return keys, idx
+
+
+def check_windows(have, want, what: str = "gather rows") -> None:
+    """THE WINDOW CHECK.  ``have`` (the rows gathered from the tree) must equal ``want`` (the raw read's own windows) EXACTLY as a set of (clip_id, ws), with no duplicate on either side:
+    a missing window, an extra window or a duplicate is REFUSED; nothing is narrowed or padded."""
+    have, want = list(have), list(want)
+    sh, sw = set(have), set(want)
+    if len(sh) != len(have) or len(sw) != len(want):
+        _fail(f"{what}: duplicate windows (rows {len(have)} distinct {len(sh)}; raw read {len(want)} distinct {len(sw)})")
+    miss, extra = sw - sh, sh - sw
+    if miss or extra:
+        _fail(f"{what}: the windows are not the raw read's: {len(miss)} missing (e.g. {sorted(miss)[:2]}), {len(extra)} extra (e.g. {sorted(extra)[:2]}); rows {len(have)} vs raw read {len(want)}")
+
+
+def build_apply_inputs(rows: dict, bank: dict, like_dump, seed: int, out, expect_n: int | None = None, meta_extra: dict | None = None, kid_tol_m: float | None = None) -> dict:
+    """The model-free half of ``gather``: ``rows`` (clip index, ws, X, prior8, plan8, [clip_sha12]) of ONE inference seed's S2 surface + that seed's z_tac ``bank`` (refcv8's ``l1_fit_score.load_bank``
+    layout) + the raw read's own dump ``like_dump`` -> ``out`` (apply_inputs, schema r9e3-h2cn9-apply-v1, meta.seed = the seed).  Refuses: rows != the raw read's windows (missing, extra, duplicate),
+    a bank that does not hold every window's key, a clip whose sha12 disagrees with the tree's own, a wrong shape."""
+    clip = np.asarray(rows["clip"], np.int64)
+    ws = np.asarray(rows["ws"], np.int64)
+    n = len(ws)
+    X, prior8, plan8 = np.asarray(rows["X"]), np.asarray(rows["prior8"]), np.asarray(rows["plan8"])
+    if X.shape != (n, D_X) or prior8.shape != (n, 8, 2) or plan8.shape != (n, 8, 2) or len(clip) != n:
+        _fail(f"seed {seed}: row shapes X{X.shape} prior8{prior8.shape} plan8{plan8.shape} clip{clip.shape} for n={n}")
+    want, idx2id = like_dump_windows(like_dump)
+    unk = sorted(set(int(c) for c in clip) - set(idx2id))
+    if unk:
+        _fail(f"seed {seed}: the tree's clip indices {unk[:5]} are not in the raw read's dump {like_dump}")
+    ids = np.asarray([idx2id[int(c)] for c in clip])
+    if rows.get("clip_sha12") is not None:
+        bad = [i for i in range(n) if sha12_of(ids[i]) != str(rows["clip_sha12"][i])]
+        if bad:
+            _fail(f"seed {seed}: {len(bad)} rows whose clip sha12 differs from the tree's own (row {bad[0]})")
+    check_windows(zip(ids.tolist(), ws.tolist()), want, f"seed {seed} gather rows vs raw read {like_dump}")
+    if expect_n is not None and n != expect_n:
+        _fail(f"seed {seed}: {n} windows, expected {expect_n}")
+    miss = [i for i in range(n) if (int(clip[i]), int(ws[i])) not in bank["idx"]]
+    if miss:
+        _fail(f"seed {seed}: the z_tac bank does not hold {len(miss)} of the {n} windows' keys (first: clip {int(clip[miss[0]])} ws {int(ws[miss[0]])}): it must cover every window")
+    j = np.asarray([bank["idx"][(int(c), int(w))] for c, w in zip(clip, ws)], np.int64)
+    Z = np.asarray(bank["z"])[j]
+    if Z.shape != (n, D_Z) or not np.isfinite(Z).all() or not np.isfinite(X).all():
+        _fail(f"seed {seed}: Z{Z.shape} / X not finite or mis-shaped")
+    kid = float(np.abs(np.asarray(bank["traj"])[j].astype(np.float64) - plan8.astype(np.float64)).max()) if "traj" in bank and np.asarray(bank["traj"]).shape[1:] == (8, 2) else None
+    kid_n = (int((np.abs(np.asarray(bank["traj"])[j].astype(np.float64) - plan8.astype(np.float64)).max(axis=(1, 2)) > 0).sum()) if kid is not None else None)
+    if kid_tol_m is not None and (kid is None or kid > kid_tol_m):
+        _fail(f"seed {seed}: K-ID: the identity-camera bank's own plan differs from the tree's plan8 by {kid} m (> --kid-tol-m {kid_tol_m}); the bank is not of THE SAME roll")
+    meta = {"schema": SCHEMA_APPLY, "seed": int(seed), "n_windows": int(n), "like_dump": str(like_dump), "bank_n_windows": int(len(bank["idx"])), "K_ID_n_windows_bank_traj_differs_from_plan8": kid_n,
+            "bank_extra_windows_not_used": int(len(bank["idx"]) - len(set(zip(clip.tolist(), ws.tolist())))),
+            "K_ID_bank_traj_own_vs_plan8_max_abs_m": kid, **(meta_extra or {})}
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(out, meta_json=np.asarray(json.dumps(meta, default=str)), clip_id=ids, ws=ws, X=X, Z=Z, prior8=prior8.astype(np.float32), plan8=plan8.astype(np.float32))
+    return meta
+
+
+def read_tree_rows(tree_root, tree, seeds, r8=None) -> dict:
+    """The refcv8-code half of ``gather``: per inference seed, the S2 surface's per-window X, prior8, plan8, clip, ws, clip sha12, read from a battery tree exactly as ship_r8_sub_forward's
+    h2cn device reads them (prepare_seed -> train_surface_inputs [= surface_inputs without the banked-baseline arm, which an E3 tree does not hold] -> PS.feats(dec.win, lim) /
+    KP.prior_controls('ha0_ext_pose') -> prior_path at HZ8).  EVERY row is kept (no compliance mask): refcv8's apply ran on all rows.  The model-free references and the window order are
+    asserted identical across the seeds by train_surface_inputs' own ``first`` check."""
+    r8 = r8 or R8.get()
+    import l1c_fit_score as L
+    import retime_trainfit_r8 as TF
+    import torch
+    from tanitad.models import kinematic_prior as KP
+    if [int(x) for x in r8.FW.HZ8] != HZ8:
+        _fail(f"HZ8 differs from refcv8's: {r8.FW.HZ8}")
+    RT, PS = L.RT, r8.F.PS
+    tools = RT.tools_load()
+    TF.TRAIN_ROOT, TF.TRAIN_TREE = str(tree_root), str(tree)
+    _cp, CR2 = TF._patch_archive(TF.TRAIN_ROOT)
+    first, out = {}, {}
+    for s in seeds:
+        ctx = CR2.prepare_seed(str(tree), int(s), tools, tools["rc"])
+        S = TF.train_surface_inputs(tools, ctx, "S2", first, str(tree))
+        P = ctx["panels"]["S2"]
+        rows = P["rows"]
+        lim = ctx["lim"][rows]
+        plan8 = np.ascontiguousarray(ctx["plan"][rows])
+        _m, files, _e = tools["NR"].panel_layout(P["dir"])
+        dec_plan = np.concatenate([np.load(Path(P["dir"]) / "decisions" / Path(f).name)["plan_full_nav_true"] for f in files])
+        if plan8.shape != dec_plan.shape or not np.array_equal(plan8, dec_plan):
+            _fail(f"seed {s}: the dump's nav_true trajectory is not the decisions' plan_full_nav_true (forward.py's alignment check)")
+        pw = torch.from_numpy(np.ascontiguousarray(S["dec"]["win"], dtype=np.float32))
+        a0, kp = KP.prior_controls("ha0_ext_pose", pw)
+        from tanitad.models.ego_history import ego_channels_from_poses
+        v0 = ego_channels_from_poses(pw, RT.W_OBS, dt=RT.DT)[:, -1, 0]
+        prior8 = KP.prior_path(a0, kp, v0, HZ8).numpy().astype(np.float32)
+        if not np.array_equal(prior8[:, r8.C.SLOTS["S2"]], np.asarray(S["X"]["HP"])):
+            _fail(f"seed {s}: prior8 at the S2 slots != the references' HP (forward.py's alignment check)")
+        out[int(s)] = {"clip": np.asarray(S["clip"], np.int64), "ws": np.asarray(S["ws"], np.int64), "X": PS.feats(S["dec"]["win"], lim), "prior8": prior8, "plan8": plan8,
+                       "clip_sha12": list(S["clip_sha12"]), "tree_dump": str(ctx["dump"])}
+    return out
+
+
 def cmd_gather(a) -> int:
-    """apply inputs from the E3 eval139 tree + the identity-camera z_tac bank: forward.py's own lines (prepare_seed -> surface_inputs -> feats / join).  NOT run on real data here."""
-    _fail("gather is specified in H2CN_TRACE.md section 6 and is built against the real E3 tree at read time (it needs the Thor-rolled E3_R9_pf tree); not implemented in this hold", rc=5)
-    return 5
+    """apply inputs from the E3 eval139 tree + the identity-camera z_tac banks: PER SEED (the plan and z_tac are inference-seed draws; X / prior8 are model-free), written to
+    ``<out-dir>/apply_inputs_s<S>.npz``.  Refuses unless the rows are exactly the raw read's windows and the bank covers them."""
+    out = Path(a.out_dir)
+    seeds = [int(s) for s in a.seeds]
+    banks, likes = {0: a.bank_s0, 1: a.bank_s1}, {0: a.like_dump_s0, 1: a.like_dump_s1}
+    for s in seeds:
+        if not banks.get(s) or not likes.get(s):
+            _fail(f"seed {s}: --bank-s{s} and --like-dump-s{s} are both required")
+        if not Path(banks[s]).is_file() or not (Path(likes[s]) / "manifest.json").is_file():
+            _fail(f"seed {s}: bank {banks[s]} or like-dump {likes[s]} is missing", rc=5)
+    r8 = R8.get()
+    tr = read_tree_rows(a.tree_root, a.tree, seeds, r8)
+    for s in seeds:
+        bank = r8.F.load_bank(Path(banks[s]))
+        p = out / f"apply_inputs_s{s}.npz"
+        meta = build_apply_inputs(tr[s], bank, likes[s], s, p, getattr(a, "expect_n", None), kid_tol_m=getattr(a, "kid_tol_m", None), meta_extra={"tree": f"{a.tree_root}/{a.tree}", "tree_dump": tr[s].get("tree_dump"), "bank": str(banks[s]), "bank_sha256": sha256_file(banks[s]),
+                                                                              "code_sha256": {"r9e3_h2cn9.py": sha256_file(__file__)}, "tool": "r9e3_h2cn9.py gather"})
+        print(f"[h2cn9] gather seed {s}: {meta['n_windows']} windows -> {p} (bank extra windows unused {meta['bank_extra_windows_not_used']}; K-ID bank traj vs plan8 max abs {meta['K_ID_bank_traj_own_vs_plan8_max_abs_m']})", flush=True)
+    return 0
 
 
 def main(argv=None) -> int:
@@ -393,9 +536,11 @@ def main(argv=None) -> int:
     p = sp.add_parser("freeze")
     p.add_argument("--rows", required=True), p.add_argument("--out-dir", required=True)
     p = sp.add_parser("gather")
-    p.add_argument("--out", required=True)
+    p.add_argument("--tree-root", required=True), p.add_argument("--tree", required=True), p.add_argument("--out-dir", required=True)
+    p.add_argument("--bank-s0"), p.add_argument("--bank-s1"), p.add_argument("--like-dump-s0"), p.add_argument("--like-dump-s1")
+    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1]), p.add_argument("--expect-n", type=int, default=None), p.add_argument("--kid-tol-m", type=float, default=None)
     p = sp.add_parser("apply")
-    p.add_argument("--stage", required=True), p.add_argument("--registered", required=True), p.add_argument("--inputs", required=True)
+    p.add_argument("--stage", required=True), p.add_argument("--registered", required=True), p.add_argument("--inputs"), p.add_argument("--inputs-s0"), p.add_argument("--inputs-s1")
     p.add_argument("--like-dump-s0"), p.add_argument("--like-dump-s1"), p.add_argument("--out-root", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1]), p.add_argument("--expect-n", type=int, default=None)
     a = ap.parse_args(argv)
