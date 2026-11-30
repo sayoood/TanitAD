@@ -1455,6 +1455,10 @@ PROFILES.update(SHG.profiles())
 import vdt_gate as VDG  # noqa: E402
 PROFILES.update(VDG.profiles())
 
+# VAGT-TRK (card raw/2026-11-29-vagt/card/PREREG_VAGT_TRK.md, FROZEN sha256 33791864..1145): the agent-head trainer refe/vagt_train.py; profiles refe_vagt_f8 / _f8_s1 / _f8_shuf mintable, refe_vagt_f0 not (vagt_gate.py, runner "vagt").
+import vagt_gate as VAG  # noqa: E402
+PROFILES.update(VAG.profiles())
+
 
 def parse_args_string(s: str) -> list:
     return GT.argv_from_string(s)
@@ -1539,6 +1543,8 @@ def profile_refusals(prof: dict, argv: list) -> list:
         out += SHG.refusals(prof, argv)
     if prof.get("vdt_rules"):                            # VDAC-TRK head trainer: the same rules for refe/vdt_train.py
         out += VDG.refusals(prof, argv)
+    if prof.get("vagt_rules"):                           # VAGT-TRK agent-head trainer
+        out += VAG.refusals(prof, argv)
     if prof.get("field_arm"):
         got = GT.flag_values(argv, "--w-field")
         try:
@@ -2185,6 +2191,10 @@ def run_checks(prof: dict, argv: list, pkg: Path, out_dir: Path, *, only=None, a
         return status
     if prof.get("runner") == "vdt":                      # refe/vdt_train.py (VDAC-TRK head): its own BUILD / SMOKE runs and checks, refe/vdt_gate.py
         VDG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
+                       suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
+        return status
+    if prof.get("runner") == "vagt":                     # vagt/build/vagt_train.py (VAGT-TRK head): its own BUILD / SMOKE runs and checks, vagt_gate.py
+        VAG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
                        suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
         return status
     b_argv, s_argv = derived_argvs(prof, argv, work, gate_sets, gate_pdm, gate_bank)
