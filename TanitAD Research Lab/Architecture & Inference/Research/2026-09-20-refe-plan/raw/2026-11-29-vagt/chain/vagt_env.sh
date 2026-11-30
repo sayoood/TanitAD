@@ -34,12 +34,15 @@ prof_for() { case $1 in s0) echo refe_vagt_f8;; s1) echo refe_vagt_f8_s1;; shuf)
 args_for() { $PYD -I "$CH/argv_tool.py" str "$1"; }   # the registered argv of an arm (chain/argv/<arm>.json), one line
 # commit free (MB), from Win32_OperatingSystem.FreeVirtualMemory (as VDAC-TRK)
 fm() { powershell -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB,0)" < /dev/null | tr -dc 0-9; }
-memgate() {   # $1 tag: wait until commit free >= 6000 MB on 3 consecutive checks (DRY: one reading, printed)
-  local ok=0 f n=0
-  if [ "$DRY" = 1 ]; then f=$(fm); say "memgate $1: commit free ${f:-?} MB (need >= 6000 on 3 consecutive checks)"; return 0; fi
+memgate() {   # $1 tag: wait until commit free >= need MB on 3 consecutive checks; need = 6000, or VAGT_TRAIN_COMMIT_MB (14000) for train_* (DRY: one reading, printed)
+  # MM 2026-11-30: VDAC-TRK s1 (same frozen C1 trunk, same batch) died at 21:37:12Z of commit exhaustion after a 6000 MB gate admitted a ~12 GB arm
+  # (`ART/vdactrk/chain/CRASH_S1_20261130.md`). Takes effect at the next chain start: a running chain sourced this file once, at its start.
+  local ok=0 f n=0 need=6000
+  case "$1" in train_*) need=${VAGT_TRAIN_COMMIT_MB:-14000};; esac
+  if [ "$DRY" = 1 ]; then f=$(fm); say "memgate $1: commit free ${f:-?} MB (need >= $need on 3 consecutive checks)"; return 0; fi
   while [ $ok -lt 3 ]; do
-    f=$(fm); [ "${f:-0}" -ge 6000 ] && ok=$((ok+1)) || ok=0
-    n=$((n+1)); [ $((n % 30)) -eq 1 ] && say "memgate $1: commit free ${f:-?} MB (need 6000) ok $ok/3"
+    f=$(fm); [ "${f:-0}" -ge $need ] && ok=$((ok+1)) || ok=0
+    n=$((n+1)); [ $((n % 30)) -eq 1 ] && say "memgate $1: commit free ${f:-?} MB (need $need) ok $ok/3"
     [ $ok -lt 3 ] && sleep 20
   done
 }
