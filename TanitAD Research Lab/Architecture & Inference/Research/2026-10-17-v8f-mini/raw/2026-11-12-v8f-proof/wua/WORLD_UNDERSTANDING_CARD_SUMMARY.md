@@ -75,3 +75,14 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, a geometr
   * Mid lead (30 to 60 m): 11.6 px. Near lead (under 30 m, where every linear read finds the gap beyond ego): 29.8 px.
 * So the far and mid nulls of rows 241 to 244 sit on an input that barely shows the lead. The native camera puts the far lead at about 22 px, so the cue is lost in our downsampled frame, not at the sensor.
 * Next on the encoding: the frozen DINOv3 encoder on a native-resolution centre crop, with a linear lead-gap probe per distance bin, under its own card number. The native video and the encoder weights are on the dev box. B2 and the tele camera need the PI's go.
+
+## Update 2026-12-01 (3): the lead's distance from 30 m out, at native resolution (row 246)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DINOv3 ViT-L/16, zero training, family LONGITUDINAL only.
+
+* Card ADD169 gave the frozen encoder a native-resolution centre crop of eval-141's front-wide frames (3 x the deployed focal, 40 x 16 degrees) and read the lead gap per distance bin with a PCA256 + EGO ridge against EGO, beside the deployed frame's tokens. Names `NATIVE-FAR-NOT` and `NATIVE-MID-NOT` (row 246); all controls pass and the instrument is valid.
+  * Far (60 m and over, 25 clips): the crop reads +0.100 over EGO with an interval above 0, against about -0.02 for the deployed frame, but within-bin clip permutations reach +0.157 on the same clips, so the read is not separated from structure alone. No resolution gain on a test arm.
+  * Mid (30 to 60 m): nothing moves (-0.026).
+  * Under 30 m, beside the names: the crop adds +0.146 to the read beyond the deployed frame (interval above 0), so resolution helps where the probe has power.
+* So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read of this frozen encoder finds it from 30 m out, now also at native resolution.
+* Next on the encoding: the committed levers are a trained distance read (B2-style) and the front tele camera, and both need the PI. Proposed, not committed: the same read on ADD164's POOL-MID rows (146 clips) for power on the mid bin, and the crop's unpooled 16 x 40 grid on the far bin.
