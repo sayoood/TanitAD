@@ -47,3 +47,11 @@
 - 07:24Z AM2 control PASS (`kit2/RESUME_EQUIV_RESULT.json`): resumed == straight on every field, mutant RED.
 - `kit/test_deepbank.py` against the AM2 generator: 6 passed (`kit/green_run_am2.txt`) after two edits: the trace/mutation text now reads `..., ticks=ticks, resume=resume)`, and `gen_args` pins `--device cpu`. Without that pin the generator's `--device auto` picked the visible GPU while test_b's reference ran on cpu (4.3e-7 m off at atol 1e-9; it failed the same way on the pre-AM2 generator; the 2026-11-30 green run had the GPU hidden). Three such test runs this morning put the tiny test model on the GPU for seconds WITHOUT the shared GPU lock.
 - 07:34:35Z chain relaunched with `--resume-every 100` (marker line in db_chain.out); run-1 logs banked in `run_logs/`.
+
+## 2026-12-01 19:16Z (UTC) -- AM3: an out-of-memory shard exit is re-queued as a shed
+- bank_s0: shards 0 and 1 done (738,717 / 738,798 records; K-B0 0 mismatches; K-B1 0/39 mismatch chunks each; resumed at chunk 7300 / 4700 under AM2).
+- Shard 2 crashed rc 1 in AM2 `resume_load` (`ArrayMemoryError: Unable to allocate 8.00 MiB`, box at its commit limit); log banked `run_logs/bank_s0_gen_2_oom_run2.log`. The pre-AM3 driver counts that as a failure, so bank_s0 would have failed when shard 3 finished.
+- AM3 (`PREREG_V8F_DEEPBANK_AM3.md`): `kit2/db_bank_gen.py` `oom_exit()` + `--oom-retries 6`: an out-of-memory exit is re-queued like a shed. Control `kit2/test_oom_exit.py` PASS (`kit2/OOM_EXIT_TEST_RESULT.txt`); a mutant that returns False goes RED. Generator unchanged (242f91be).
+- 19:12Z run 2 stopped by me (cmd tree 3696; no db_chain.rc). Shard 2 had banked chunk 2700, shard 3 chunk 3700 (118,400 windows, nothing lost). Relaunched with the patched driver (marker line in db_chain.out): shards 0/1 skipped, shard 2 resumed at chunk 2700.
+- Pre-AM3 backup deleted after a blob check against 73c937d4 (DELETIONS.log).
+- Next unchanged: the watcher (bmyyrgpef) fires on done_db/repro_s1.done or db_chain.rc; then T6 render, selfcheck, k-reach, mint, train, read.

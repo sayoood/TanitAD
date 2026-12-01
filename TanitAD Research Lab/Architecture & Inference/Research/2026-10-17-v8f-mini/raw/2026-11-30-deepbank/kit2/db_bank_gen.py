@@ -72,6 +72,12 @@ def shard_done(out, k, n):
     return os.path.isfile(stem + ".npz") and os.path.isfile(stem + ".provenance.json")
 
 
+def oom_exit(log_tail):
+    """DEEPBANK AM3: True when a shard's log ends in an out-of-memory traceback (the shared box hit its commit limit mid-allocation)."""
+    last = [ln for ln in log_tail.splitlines() if ln.strip()][-1:] or [""]
+    return any(t in last[0] for t in ("MemoryError", "Unable to allocate"))
+
+
 def cmd_gen(a):
     out = a.out
     os.makedirs(out, exist_ok=True)
@@ -108,7 +114,7 @@ def cmd_gen(a):
     for k in range(a.shards):
         if k not in pending:
             print(f"shard {k}: done already, skipped")
-    running, fails, waited, starts, no_start_until = {}, 0, 0.0, {}, 0.0
+    running, fails, waited, starts, no_start_until, oom_retries = {}, 0, 0.0, {}, 0.0, {}
     while pending or running:
         while pending and len(running) < a.max_par and time.time() >= no_start_until:
             fc = free_commit_gib()
@@ -144,8 +150,15 @@ def cmd_gen(a):
             del running[k]
             print(f"shard {k}: rc={rc} at wall_s {time.time() - t0:.0f}", flush=True)
             if rc != 0:
+                tail = open(f'{out}/gen_{k}.log', errors='replace').read()[-3000:]
+                if oom_exit(tail) and oom_retries.get(k, 0) < a.oom_retries:     # DEEPBANK AM3 (execution only): an out-of-memory exit is a shed, not a failure
+                    oom_retries[k] = oom_retries.get(k, 0) + 1
+                    pending.insert(0, k)
+                    no_start_until = time.time() + a.shed_cooldown_s
+                    print(f"shard {k}: OOM exit rc={rc} (MemoryError on the shared box), re-queued as a shed ({oom_retries[k]}/{a.oom_retries}; no start for {a.shed_cooldown_s} s)", flush=True)
+                    continue
                 fails += 1
-                print(f"shard {k} rc={rc}: {open(f'{out}/gen_{k}.log', errors='replace').read()[-300:]}")
+                print(f"shard {k} rc={rc}: {tail[-300:]}")
         if running or pending:
             time.sleep(30)                               # also while a shed cooldown holds every start
     print(f"gen wall_s {time.time() - t0:.0f} failed_shards {fails}")
@@ -198,6 +211,7 @@ def main():
     ap.add_argument("--expect-windows", type=int, default=985048)
     ap.add_argument("--commit-per-shard-gib", type=float, default=5.0, help="MEASURED 3.46-3.49 GiB private per shard 9 min in, 4.33 GiB near the end (bank s0, 2026-11-29 04:46Z)")
     ap.add_argument("--shed-gib", type=float, default=2.5, help="with 2+ shards running, free commit below this kills the YOUNGEST shard (own process) and re-queues it")
+    ap.add_argument("--oom-retries", type=int, default=6, help="DEEPBANK AM3: re-queue a shard that exits with a MemoryError at most this many times")
     ap.add_argument("--shed-cooldown-s", type=int, default=1800, help="no new shard start for this long after a shed")
     ap.add_argument("--resume-every", type=int, default=0, help="DEEPBANK AM2: chunks per banked resume segment inside a shard (0 = off)")
     ap.add_argument("--max-par", type=int, default=2, help="shards running at once (the shard count stays --shards)")
