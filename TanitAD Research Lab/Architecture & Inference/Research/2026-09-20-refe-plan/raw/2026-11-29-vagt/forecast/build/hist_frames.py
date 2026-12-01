@@ -208,8 +208,9 @@ class _DbLog:
 class TrainHistIndex:
     """history of VAGT-pool and HC40 keys.  Lazy per log; every record is a pure function of (log, token)."""
 
-    def __init__(self, frame_index=FRAME_INDEX, nodb_list=NODB_LIST, nodb_meta=NODB_META, db_root=DB_ROOT, label_stores=None):
-        self.idx = json.load(open(frame_index, encoding="utf-8"))["logs"]
+    def __init__(self, frame_index=FRAME_INDEX, nodb_list=NODB_LIST, nodb_meta=NODB_META, db_root=DB_ROOT, label_stores=None, idx=None):
+        # `idx` (forecast_train): the trainer's already-loaded frame-index `logs` dict ({log: {token: [...]}}), shared instead of read a second time
+        self.idx = idx if idx is not None else json.load(open(frame_index, encoding="utf-8"))["logs"]
         self.nodb = _read_list(nodb_list)
         self.nodb_meta, self.db_root = nodb_meta, db_root
         self._db, self._order, self._pos, self._ego = {}, {}, {}, {}
