@@ -62,7 +62,7 @@ for s in (0, 1):
     wait_commit(f"bank_s{s}")
     step(f"bank_s{s}", [K2 + "/db_bank_gen.py", "gen", "--seed", str(s), "--ticks", "1,2,3", "--cache", "E:/TanitAD-scratch/lever3/cache_union",
                         "--join", "C:/Users/Admin/lever3/merged/join_union.npz", "--tracks", "C:/Users/Admin/lever3/merged/native_tracks_union.pt",
-                        "--out", f"{R}/bank/s{s}", "--shards", "4", "--threads", "4", "--max-par", "2"])
+                        "--out", f"{R}/bank/s{s}", "--shards", "4", "--threads", "4", "--max-par", "2", "--resume-every", "100"])
     step(f"repro_s{s}", [K2 + "/db_repro.py", "--new", f"{R}/bank/s{s}", "--old", f"C:/Users/Admin/lever3/bank/s{s}", "--out", f"{R}/bank/s{s}/K_BANK_REPRO.json"])
 # the read port's KEY CONTROL (after the banks: the two compete for the shared box's commit): T6 := lever 3's D9K dumps must reproduce lever 3's read field by field;
 # then its swap-pair mutant must go RED; then the whole test file with no skip. Each waits for lever 3's read gate (12 GiB) plus a margin.

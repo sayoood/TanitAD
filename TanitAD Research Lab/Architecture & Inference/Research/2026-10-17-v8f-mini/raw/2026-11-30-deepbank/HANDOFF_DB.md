@@ -32,3 +32,18 @@
 - Chain launched detached 21:45Z (`launch_db_chain_wmi.py`, pids 53020/51360); it waits in `wait_commit` for 6.6 GiB free (box at ~3-4 GiB while VAGT s0 trains, started 21:41:59Z, holding the GPU lock). Watcher: `kit2/watch_db_chain.sh` (MM background task) wakes the MM at repro_s1.done or chain end.
 - Landing: hold_deepbank_a built on a8113dad (card, pilot records, kit2, kit3, read port); first try refused ZZABORT-TIP-NOT-REMOTE (mirror behind: 2c5f98e2 ancestor of a8113dad), CAS fast-forwarded, re-landing. AM1 + patched db_bank_gen.py go in the next hold.
 - Pilot npz (`C:/Users/Admin/deepbank/pilot/s0_t123/shard_*.npz`, small) can be deleted once the hold is verified: records are landed, the npz is re-creatable.
+
+## 2026-12-01 06:06Z (UTC, date -u)
+- bank_s0 started 02:55:20Z after 18,601 s at the commit gate. Shard 0 was SHED once (free commit 2.4 GiB < 2.5), re-queued, and restarted 05:51:52Z (gen_0.log 9,600/246,239 windows at 524 s, about 18 windows/s, so about 3.8 h per shard).
+- Only one shard runs: free commit about 4.6 GiB, below the 6.5 GiB start gate for a second one. At one shard at a time seed 0 needs about 4 x 3.8 h; at two in parallel about 7.6 h (card estimate).
+- Deleted this session's agent test temp (7 folders, about 87 MB), logged in DELETIONS.log. Kept: read/selfcheck, read/identity/stage (identity control needs it), read/identity/frozen (empty, chain writes it).
+- Next unchanged: chain continues to repro_s0, bank_s1, repro_s1, identity steps; the watcher fires on repro_s1.done or chain end.
+
+## 2026-12-01 07:21Z (UTC, file time) -- AM2: chunk-level resume
+- Shard 0 was SHED a second time at 83,200/246,239 windows (~1.2 h lost). Chain stopped by me at 07:16Z (no shard running; cmd tree 73608 killed, no db_chain.rc written; the watcher keeps polling).
+- AM2 written (`PREREG_V8F_DEEPBANK_AM2.md`, not landed yet): generator `--resume-dir/--resume-every` (tree_db sha 242f91be, before ed65cdb3; backups `C:/Users/Admin/deepbank/*.before_am2`), driver `--resume-every`, chain passes `--resume-every 100`. Patch script `kit2/patch_resume.py`; kit copy synced to `kit/tree_patch/...`.
+- Control running in background: `kit2/test_resume_equiv.py` -> `C:/Users/Admin/deepbank/amtest/RESULT.json` (A straight vs B stop-at-2 + resume, mutant M must differ).
+- NEXT on PASS: (1) rerun `kit/test_deepbank.py` against the new kit copy (default path unchanged); (2) relaunch the chain: `python kit2/launch_db_chain_wmi.py` (done_db is empty, bank/s0 has m2b_argv.json + gen_0.log only); (3) land AM2 + patched files with a new hold (mk_hold_deepbank_b.py pattern, hold name _c); (4) delete `C:/Users/Admin/deepbank/amtest` and the `.before_am2` backups once landed, logged.
+- 07:24Z AM2 control PASS (`kit2/RESUME_EQUIV_RESULT.json`): resumed == straight on every field, mutant RED.
+- `kit/test_deepbank.py` against the AM2 generator: 6 passed (`kit/green_run_am2.txt`) after two edits: the trace/mutation text now reads `..., ticks=ticks, resume=resume)`, and `gen_args` pins `--device cpu`. Without that pin the generator's `--device auto` picked the visible GPU while test_b's reference ran on cpu (4.3e-7 m off at atol 1e-9; it failed the same way on the pre-AM2 generator; the 2026-11-30 green run had the GPU hidden). Three such test runs this morning put the tiny test model on the GPU for seconds WITHOUT the shared GPU lock.
+- 07:34:35Z chain relaunched with `--resume-every 100` (marker line in db_chain.out); run-1 logs banked in `run_logs/`.

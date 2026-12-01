@@ -102,7 +102,7 @@ def fx(world):
 def gen_args(world, fx, out, *extra):
     r = world["root"]
     return ["gen", "--ckpt", str(fx.ck), "--m2b-argv", str(fx.av), "--cache-dir", str(r), "--tracks", str(r / "native_tracks.pt"), "--join-train", str(r / "join_train.npz"),
-            "--eval-grid", str(r / "eval_grid_windows.json"), "--out-dir", str(out), "--batch", "8", "--replay-frac", "0.2", *extra]
+            "--eval-grid", str(r / "eval_grid_windows.json"), "--out-dir", str(out), "--batch", "8", "--replay-frac", "0.2", "--device", "cpu", *extra]      # cpu: test_b's reference rollout runs on cpu; with "auto" a visible GPU put the generator on cuda (4e-7 m off, 2026-12-01)
 
 
 def sha(path):
@@ -242,7 +242,7 @@ def test_c_a_shifted_tick3_offset_makes_the_check_go_red(world, fx, bank_default
 HOPS = [
     ("argparse declares --ticks (default 1,2)", r'add_argument\("--ticks", default="1,2"'),
     ("cmd_gen parses it", r'ticks = parse_ticks\(getattr\(a, "ticks"'),
-    ("cmd_gen -> run_windows", r"log=log, kb5=kb5, ticks=ticks\)"),
+    ("cmd_gen -> run_windows", r"log=log, kb5=kb5, ticks=ticks, resume=resume\)"),      # DEEPBANK AM2 added resume=resume to the call
     ("run_windows -> rollout_chunk kw", r"state_cls=state_cls, ticks=ticks\)"),
     ("rollout_chunk -> Capture", r"tick0_check=tick0_check, ticks=ticks\)"),
     ("rollout_chunk -> planner forwards", r"TwoTickPlanner\(planner, n_forward=max\(ticks\)\)"),
@@ -265,9 +265,9 @@ def test_d_reachability_trace_file_line_at_each_hop(tmp_path):
 def test_d_deleting_the_run_windows_hop_makes_the_three_tick_check_go_red(world, fx, bank_default, tmp_path_factory):
     """MUTATE, do not inspect: with ``ticks=ticks`` removed from cmd_gen's call, the flag is parsed and recorded but never reaches the rollout, so no tick-3 row exists."""
     src = PATCHED_PATH.read_text(encoding="utf-8")
-    old = "log=log, kb5=kb5, ticks=ticks)"
+    old = "log=log, kb5=kb5, ticks=ticks, resume=resume)"
     assert src.count(old) == 1
-    bm = load_mod(PATCHED_PATH, "v8f_dagger_bank_cut_hop", source=src.replace(old, "log=log, kb5=kb5)"))
+    bm = load_mod(PATCHED_PATH, "v8f_dagger_bank_cut_hop", source=src.replace(old, "log=log, kb5=kb5, resume=resume)"))
     bad = run_gen(bm, world, fx, tmp_path_factory.mktemp("cut_hop"), "--ticks", "1,2,3")
     a, _ = arrays_of(bad)
     assert 3 not in set(np.unique(a["tick"]).tolist()), "the cut hop must silently drop tick 3 (this is the failure the trace guards)"

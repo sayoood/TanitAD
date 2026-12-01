@@ -204,13 +204,18 @@ def arrays_equal(a: dict, b: dict) -> bool:
     return all(_same(a[k], b[k]) for k in G.RECORD_FIELDS)
 
 
-def run_windows(wins, *, planner_factory, store, tracks, J, ds_log, ds_own, proxy, hmax, batch=32, device="cpu", replay_chunks=(), tick0_check=True, state_cls=None, log=None, kb5=None, ticks=None):
+def run_windows(wins, *, planner_factory, store, tracks, J, ds_log, ds_own, proxy, hmax, batch=32, device="cpu", replay_chunks=(), tick0_check=True, state_cls=None, log=None, kb5=None, ticks=None, resume=None):
     """All windows -> (the record arrays, the K-B0 totals, the K-B1 totals). ``replay_chunks`` = chunk numbers re-run (K-B1). ``kb5`` = a ``G.Kb5Accumulator``, fed the records of every chunk (K-B5 is measured ON
     the records the bank is made of; the replayed chunk is not fed twice)."""
     parts, replay, k0 = [], {"chunks": 0, "windows": 0, "mismatch_chunks": 0}, {"checked": 0, "mismatch": 0}
     t_start, n_chunks = time.time(), math.ceil(len(wins) / batch)
     kw = dict(store=store, tracks=tracks, J=J, ds_log=ds_log, ds_own=ds_own, proxy=proxy, hmax=hmax, device=device, tick0_check=tick0_check, state_cls=state_cls, ticks=ticks)
-    for c in range(n_chunks):
+    c_start, seg_parts, seg_lognow, seg_from = 0, [], [], 0
+    if resume is not None:                                        # DEEPBANK AM2 (execution only): resume at a banked chunk boundary
+        c_start, rp, k0, replay = resume_load(resume, kb5, log)
+        parts.extend(rp)
+        seg_from = c_start
+    for c in range(c_start, n_chunks):
         chunk = wins[c * batch:(c + 1) * batch]
         recs, t0c = rollout_chunk(chunk, planner=planner_factory(), **kw)
         k0["checked"] += t0c["checked"]
@@ -224,12 +229,87 @@ def run_windows(wins, *, planner_factory, store, tracks, J, ds_log, ds_own, prox
             replay["windows"] += len(chunk)
             replay["mismatch_chunks"] += int(not arrays_equal(arr, records_to_arrays(again)))
         parts.append(arr)
+        if resume is not None:
+            seg_parts.append(arr)
+            seg_lognow.append(np.stack([np.asarray(r["log_now"], np.float64) for r in recs]) if recs else np.zeros((0, 3), np.float64))
+            if (c + 1) % resume["every"] == 0 and c + 1 < n_chunks:
+                resume_save(resume, seg_from, c + 1, seg_parts, seg_lognow, k0, replay)
+                seg_parts, seg_lognow, seg_from = [], [], c + 1
+                if resume.get("stop_after") and c + 1 >= resume["stop_after"]:
+                    raise SystemExit(75)                          # test hook: stop right after a checkpoint
         if log and ((c + 1) % 25 == 0 or c + 1 == n_chunks):
             log(f"[{min((c + 1) * batch, len(wins))}/{len(wins)} windows] {time.time() - t_start:.0f}s")
     if not parts:
         shp = {"p10f": (hmax, 8), "pose": (hmax, 3), "arc": (hmax,), "kin3": (3,)}
         return {k: np.zeros((0,) + shp.get(k, ()), dt) for k, dt in G.RECORD_FIELDS.items()}, k0, replay
     return {k: np.concatenate([p[k] for p in parts]) for k in G.RECORD_FIELDS}, k0, replay
+
+
+# ------------------------------------------------------------------------------------------------ DEEPBANK AM2: chunk-level resume
+def _resume_state_path(resume):
+    return os.path.join(resume["dir"], "resume_state.json")
+
+
+def resume_save(resume, c_from, c_to, seg_parts, seg_lognow, k0, replay):
+    """Bank chunks [c_from, c_to) as one segment, then the state (atomically). The state lists every segment with its sha256."""
+    import copy
+    os.makedirs(resume["dir"], exist_ok=True)
+    seg = {k: np.concatenate([p[k] for p in seg_parts]) for k in G.RECORD_FIELDS}
+    seg["log_now"] = np.concatenate(seg_lognow) if seg_lognow else np.zeros((0, 3), np.float64)
+    name = f"seg_{c_from:06d}_{c_to:06d}.npz"
+    path = os.path.join(resume["dir"], name)
+    with open(path + ".tmp", "wb") as fh:
+        np.savez(fh, **seg)
+    os.replace(path + ".tmp", path)
+    sp = _resume_state_path(resume)
+    st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {"key": resume["key"], "segments": []}
+    if st.get("key") != resume["key"]:
+        st = {"key": resume["key"], "segments": []}
+    st["segments"].append({"name": name, "from": c_from, "to": c_to, "sha256": G.sha256_file(path), "n_records": int(len(seg["ci"]))})
+    st.update({"c_done": c_to, "k0": dict(k0), "replay": dict(replay), "causal_stats": copy.deepcopy(T1.CAUSAL_STATS)})
+    with open(sp + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(st, fh)
+    os.replace(sp + ".tmp", sp)
+
+
+def resume_load(resume, kb5, log):
+    """(c_start, parts, k0, replay) from the banked state, or a fresh start when there is none or its key differs. Restores
+    T1.CAUSAL_STATS and re-feeds K-B5 with the banked records in record order (its maxima and counts are chunking-invariant, its
+    sha256 runs in record order)."""
+    fresh = (0, [], {"checked": 0, "mismatch": 0}, {"chunks": 0, "windows": 0, "mismatch_chunks": 0})
+    sp = _resume_state_path(resume)
+    if not os.path.exists(sp):
+        return fresh
+    st = json.load(open(sp, encoding="utf-8"))
+    if st.get("key") != resume["key"]:
+        if log:
+            log(f"RESUME ignored: state key {st.get('key')} != {resume['key']} (a different shard argv); starting at chunk 0")
+        return fresh
+    segs = list(st["segments"])
+    if resume.get("mutant") == "drop-first-segment":
+        segs = segs[1:]
+    parts, c_expect = [], 0
+    for s in st["segments"]:
+        if s["from"] != c_expect:
+            raise SystemExit(f"RESUME REFUSED: segment {s['name']} starts at {s['from']}, expected {c_expect}")
+        c_expect = s["to"]
+    for s in segs:
+        p = os.path.join(resume["dir"], s["name"])
+        if G.sha256_file(p) != s["sha256"]:
+            raise SystemExit(f"RESUME REFUSED: {s['name']} sha256 differs from the state")
+        z = np.load(p)
+        arr = {k: np.asarray(z[k]) for k in G.RECORD_FIELDS}
+        ln = np.asarray(z["log_now"], np.float64)
+        if kb5 is not None:
+            kb5.update([{"pose": arr["pose"][i], "log_now": ln[i], "reason": arr["reason"][i]} for i in range(len(ln))])
+        parts.append(arr)
+    T1.CAUSAL_STATS.clear()
+    T1.CAUSAL_STATS.update(st["causal_stats"])
+    resume["resumed_at"] = int(st["c_done"])
+    resume["segments_loaded"] = len(segs)
+    if log:
+        log(f"RESUMED at chunk {st['c_done']} from {len(segs)} banked segment(s)")
+    return int(st["c_done"]), parts, dict(st["k0"]), dict(st["replay"])
 
 
 # ------------------------------------------------------------------------------------------------ inputs
@@ -336,9 +416,25 @@ def cmd_gen(a, log=print):
     ckpt_sha = G.sha256_file(a.ckpt)
     t_roll = time.time()
     kb5 = G.Kb5Accumulator()                                                            # K-B5, measured on the records this run makes
+    resume = None
+    if getattr(a, "resume_dir", ""):                                                    # DEEPBANK AM2 (execution only)
+        import hashlib
+        drop = {"--resume-dir", "--resume-every", "--resume-stop-after", "--resume-mutant", "--out-dir"}      # the output place does not decide a row
+        av, skip = [], False
+        for t in sys.argv[1:]:
+            if skip:
+                skip = False
+                continue
+            if t in drop:
+                skip = True
+                continue
+            av.append(t)
+        key = hashlib.sha256(json.dumps({"argv": av, "wsha": wsha, "n_wins_shard": len(wins_shard), "n_chunks": n_chunks, "ckpt": ckpt_sha,
+                                         "replay": sorted(replay_chunks)}, sort_keys=True).encode()).hexdigest()[:16]
+        resume = {"dir": a.resume_dir, "every": max(1, a.resume_every), "key": key, "stop_after": a.resume_stop_after, "mutant": a.resume_mutant}
     with executor_installed(T1, gen):                                                   # the own history is rolled under THIS executor (defaults: the pinned tool, untouched)
         arrays, k0, replay = run_windows(wins_shard, planner_factory=lambda: T1.model_planner(model, device), store=store, tracks=tracks, J=J, ds_log=ds_log, ds_own=ds_own, proxy=ds_proxy,
-                                         hmax=cfg.hmax, batch=a.batch, device=device, replay_chunks=replay_chunks, log=log, kb5=kb5, ticks=ticks)
+                                         hmax=cfg.hmax, batch=a.batch, device=device, replay_chunks=replay_chunks, log=log, kb5=kb5, ticks=ticks, resume=resume)
     t_roll = time.time() - t_roll
     controls = {"K-B4": G.kb4_record(), "K-B5": kb5.record()}                           # PREREG section 6: the matcher's synthetic cases and the re-anchoring, RUN HERE and written to this shard's provenance
     names = {int(c): str(J["clip"][c]) for c in sorted(shard_ci)}
@@ -365,8 +461,15 @@ def cmd_gen(a, log=print):
             "n_records": int(len(arrays["ci"])), "reasons_by_tick": by_tick, "coverage": cov, "kb0_tick0_identity": k0, "kb1_replay": {**replay, "frac": a.replay_frac, "seed": a.replay_seed},
             "kb3_eval_disjoint": {"n_eval_clips": len(eval_clips), "overlap": 0}, "controls": controls, "causal_bucket_stats": T1.CAUSAL_STATS, "file_sha256": G.sha256_file(stem + ".npz"),
             "content_sha256": G.content_sha256(arrays), "seconds": {"rollout": t_roll, "total": time.time() - t_all}, "warnings": warnings}
+    if resume is not None and resume.get("resumed_at"):
+        prov["resume"] = {"resumed_at_chunk": resume["resumed_at"], "segments_loaded": resume["segments_loaded"], "key": resume["key"]}
     json.dump(prov, open(stem + ".provenance.json", "w", encoding="utf-8"), indent=1, default=G._jsonable)
     log(f"wrote {stem}.npz  records {prov['n_records']}  coverage {cov['fraction']:.4f}  K-B0 {k0}  K-B1 {replay}")
+    if resume is not None and os.path.isdir(resume["dir"]):                             # the shard is written: its resume segments are temp
+        import shutil
+        n_b = sum(os.path.getsize(os.path.join(resume["dir"], f)) for f in os.listdir(resume["dir"]))
+        shutil.rmtree(resume["dir"])
+        log(f"deleted resume temp {resume['dir']} ({n_b} B)")
     for w in warnings:
         log("WARNING " + w)
     if replay["mismatch_chunks"]:
@@ -474,6 +577,10 @@ def build_parser():
     g.add_argument("--kappa-max", choices=KAPPA_CHOICES, default="none", help="the heading bound of the T1-kin executor of record (v8f_t1_eval_hb.py), 1/m: none (default) = today's old executor | 0.2")
     g.add_argument("--ticks", default="1,2", help="DEEPBANK: the ticks of the m = 10 rollout kept as own states (j = t0 + 10 x tick). 1,2 (default) = today's bank, byte for byte; 1,2,3 adds the 6.0 s state (j = t0 + 30), at the "
                                                   "cost of one more model forward per window. Recorded in the header (key `ticks`) only when not the default")
+    g.add_argument("--resume-dir", default="", help="DEEPBANK AM2: bank the shard every --resume-every chunks here and resume from it after a kill (rows unchanged; deleted once the shard is written)")
+    g.add_argument("--resume-every", type=int, default=100)
+    g.add_argument("--resume-stop-after", type=int, default=0, help=argparse.SUPPRESS)
+    g.add_argument("--resume-mutant", choices=("none", "drop-first-segment"), default="none", help=argparse.SUPPRESS)
     g.add_argument("--dry-run", action="store_true", help="apply every guard, print the plan, write nothing")
     m = sub.add_parser("merge")
     m.add_argument("--out-dir", required=True)

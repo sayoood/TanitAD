@@ -122,7 +122,8 @@ def cmd_gen(a):
                 continue
             k = pending.pop(0)
             print(f"shard {k}: start (free commit {fc:.1f} GiB, running {sorted(running)})", flush=True)
-            running[k] = subprocess.Popen(base + ["--shard", str(k)], env=env(a.threads), cwd=TREE, stdout=open(f"{out}/gen_{k}.log", "w"), stderr=subprocess.STDOUT)
+            rs = ["--resume-dir", f"{out}/resume_{k:03d}", "--resume-every", str(a.resume_every)] if a.resume_every > 0 else []      # DEEPBANK AM2: a shed loses at most --resume-every chunks
+            running[k] = subprocess.Popen(base + ["--shard", str(k)] + rs, env=env(a.threads), cwd=TREE, stdout=open(f"{out}/gen_{k}.log", "w"), stderr=subprocess.STDOUT)
             starts[k] = time.time()
             time.sleep(120)                              # let the shard reach its working set before the next commit reading
         if len(running) >= 1:                            # DEEPBANK AM1 (execution only): shed even a LONE shard; another session's training died of commit exhaustion on 2026-11-30
@@ -198,6 +199,7 @@ def main():
     ap.add_argument("--commit-per-shard-gib", type=float, default=5.0, help="MEASURED 3.46-3.49 GiB private per shard 9 min in, 4.33 GiB near the end (bank s0, 2026-11-29 04:46Z)")
     ap.add_argument("--shed-gib", type=float, default=2.5, help="with 2+ shards running, free commit below this kills the YOUNGEST shard (own process) and re-queues it")
     ap.add_argument("--shed-cooldown-s", type=int, default=1800, help="no new shard start for this long after a shed")
+    ap.add_argument("--resume-every", type=int, default=0, help="DEEPBANK AM2: chunks per banked resume segment inside a shard (0 = off)")
     ap.add_argument("--max-par", type=int, default=2, help="shards running at once (the shard count stays --shards)")
     ap.add_argument("--commit-wait-s", type=int, default=6 * 3600, help="how long a shard start waits for free commit before rc 3")
     a = ap.parse_args()
