@@ -28,6 +28,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import launch_gate as LG  # noqa: E402
 
 PROFILE = "refcv9-full-d1"
+#: the PI-admitted profiles, written out HERE (not read from LG) so a changed allow-list goes RED: D1 2026-11-28, FL1 / FL2 2026-11-30
+ALLOWED = frozenset({"refcv9-full-d1", "refcv9-full-fl1", "refcv9-full-fl2"})
 THOR_KEY = "G-SUITE-PINNED-THOR-HALF"
 FILE_A = {"sub": "stack/tests", "file": "test_a.py"}
 FILE_B = {"sub": "stack/tests", "file": "test_b.py"}
@@ -286,15 +288,16 @@ def test_a_G_SUITE_PINNED_file_offered_as_the_Thor_half_is_REFUSED(pass_case, tm
 
 
 # ---------------------------------------------------------------------------------------------- #
-# who may use it: refcv9-full-d1 ONLY, by a MODULE-level allow-list                                #
+# who may use it: ALLOWED only (D1, FL1, FL2), by a MODULE-level allow-list                       #
 # ---------------------------------------------------------------------------------------------- #
 def test_the_allow_list_is_module_level_and_no_profile_dict_carries_it():
-    assert LG.PINNED_SPLIT_PROFILES == frozenset({"refcv9-full-d1"})
+    assert LG.PINNED_SPLIT_PROFILES == ALLOWED                                                              # PI 2026-11-28 (D1) + 2026-11-30 (FL1 / FL2)
+    assert all(n in LG.PROFILES for n in LG.PINNED_SPLIT_PROFILES)                                          # every admitted name is a real profile
     for name, prof in LG.PROFILES.items():
         assert not any("pinned_split" in str(k) or "pinned_half" in str(k) or "thor_half" in str(k) for k in prof), name
 
 
-@pytest.mark.parametrize("profile", sorted(set(LG.PROFILES) - {PROFILE}))
+@pytest.mark.parametrize("profile", sorted(set(LG.PROFILES) - ALLOWED))
 def test_split_flags_are_REFUSED_on_every_other_profile(profile):
     with pytest.raises(LG.GateError, match="REFUSED"):
         LG.pinned_split_refusals(profile, "thor", None, LG.PINNED_REDUCE_BYTES_DEFAULT, "g")
@@ -303,14 +306,15 @@ def test_split_flags_are_REFUSED_on_every_other_profile(profile):
     LG.pinned_split_refusals(profile, None, None, LG.PINNED_REDUCE_BYTES_DEFAULT, None)     # no split option: a no-op
 
 
-def test_the_option_set_is_consistent_on_the_allowed_profile():
+@pytest.mark.parametrize("profile", sorted(ALLOWED))
+def test_the_option_set_is_consistent_on_the_allowed_profile(profile):
     D = LG.PINNED_REDUCE_BYTES_DEFAULT
-    LG.pinned_split_refusals(PROFILE, "thor", None, D, "g")
-    LG.pinned_split_refusals(PROFILE, "devbox-complement", "t.json", 5, "g")
+    LG.pinned_split_refusals(profile, "thor", None, D, "g")
+    LG.pinned_split_refusals(profile, "devbox-complement", "t.json", 5, "g")
     for args in [("devbox-complement", None, D, "g"), ("thor", "t.json", D, "g"), ("thor", None, 5, "g"),
                  (None, "t.json", D, "g"), (None, None, 5, "g"), ("thor", None, D, None)]:
         with pytest.raises(LG.GateError):
-            LG.pinned_split_refusals(PROFILE, *args)
+            LG.pinned_split_refusals(profile, *args)
 
 
 def test_REGRESSION_ARM_the_refusal_is_the_allow_list_and_nothing_else(monkeypatch):

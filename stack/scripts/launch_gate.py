@@ -10468,7 +10468,9 @@ _ARCHIVE_DONE = ".gate_archive_complete.json"
 #: tip; the bar is unchanged. ⛔ The allow-list lives HERE, at module level, and NEVER inside a `PROFILES[...]` dict: profile dicts are
 #: fingerprinted by value (`sha256(repr(sorted(PROFILES[n].items())))[:16]`) and those fingerprints are pinned in tests and bound to
 #: launch-gate records -- a moved fingerprint would void them.
-PINNED_SPLIT_PROFILES = frozenset({"refcv9-full-d1"})
+#: EXTENDED by the PI on 2026-11-30 ~21:00Z (chat, "follow all recomendations apart of 2"; recommendation 3 = the FAM-1 FL branches use the split
+#: pinned check approved for D1): + refcv9-full-fl1 / refcv9-full-fl2 (PREREG_FAM1_LATERAL_LEVER 3a; they train on the same Thor-only data as D1).
+PINNED_SPLIT_PROFILES = frozenset({"refcv9-full-d1", "refcv9-full-fl1", "refcv9-full-fl2"})
 PINNED_HALVES = ("thor", "devbox-complement")
 #: the Thor half's evidence is written under THIS check key, so it can never be mistaken for G-SUITE-PINNED (it is not in CHECKS, so
 #: `_collect_evidence` never reads it either)
