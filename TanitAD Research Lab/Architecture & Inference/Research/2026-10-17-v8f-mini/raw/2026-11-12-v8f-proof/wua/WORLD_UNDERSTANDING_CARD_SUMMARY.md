@@ -55,3 +55,13 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, stage B R
   * The state models stop at a median best epoch of 0 to 5 in the mid and far bins.
 * So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read (single frame or 5 frames, in metres or in 1/gap) finds it from 30 m out. No valid nonlinear read has been made yet.
 * Next on the encoding: the same probe on a per-fold PCA of the temporal state to 64 components (97 inputs), under its own card number. If that probe is valid and still reads nothing from 30 m out, the next lever is the camera-resolution check (the lead's size in pixels and token rows per distance bin), then Phase B lever B2 (a privileged lead-gap loss on the states over the full range), which needs the PI's go.
+
+## Update 2026-12-01: the lead's distance, nonlinear read on a reduced input (row 244)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, stage B RH_s0..s2, family LONGITUDINAL only.
+
+* Card ADD167 ran row 243's temporal MLP with the 5-frame state reduced by a per-fold, label-free PCA to 64 components (97 inputs). Its name is `PCA-MLP-INSTRUMENT-LIMITED` (row 244): the probe still cannot support a negative.
+  * Under 30 m it reads 1 of 8 near cells ENCODED-BEYOND-EGO (seed means +0.068 to +0.134). Ridge on the very same 97 inputs reads +0.173 to +0.259 there, so the near gap is in the reduced input and the MLP's fit loses it.
+  * The reduction helped: the mid and far MLP reads moved from -1.313 to -0.115 (row 243) to -0.089 to +0.087, and the ego-speed loss roughly halved (POOL-MID now passes; EVAL-MID and EVAL-FAR still lose 0.073 to 0.456 of r2).
+* So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read (single frame or 5 frames, metres or 1/gap, full input or PCA64) finds it from 30 m out. The nonlinear question stays open.
+* Next on the encoding: two MLP builds have failed validity, so the next step is the zero-training camera-resolution check under its own card number (the lead's height in pixels and token rows per distance bin on eval-141, from `obstacle.offline` and the intrinsics). After it, Phase B lever B2 needs the PI's go.
