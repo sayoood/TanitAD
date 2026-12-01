@@ -43,3 +43,39 @@ def atomic_archive(src: str | Path, dst: str | Path) -> Path:
             pass
         raise
     return dst
+
+
+def atomic_torch_save(obj, dst: str | Path) -> Path:
+    """``torch.save(obj, dst)`` so ``dst`` is never observable truncated.
+
+    WHY. The trainers wrote ``ckpt.pt`` in place. A SIGKILL mid-write (the
+    host's global OOM killer killed E3 at steps 21,000 and 50,000) leaves a
+    truncated file at the REAL name, and the supervisor's relaunch then fails
+    to resume from it. Here the bytes go to ``<dst>.tmp`` in the same
+    directory (same filesystem), are flushed and fsynced, and only then
+    ``os.replace`` swaps them onto ``dst``: the old ``dst`` stays complete
+    until the new one is. On an exception the temp is removed and the error
+    re-raised; on SIGKILL only the ``.tmp`` sibling is left, ``dst`` is the
+    previous complete save.
+
+    torch is imported lazily so this module stays importable torch-free.
+    """
+    import os
+
+    import torch
+
+    dst = Path(dst)
+    tmp = dst.with_name(dst.name + ".tmp")
+    try:
+        with open(tmp, "wb") as fh:
+            torch.save(obj, fh)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, dst)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return dst

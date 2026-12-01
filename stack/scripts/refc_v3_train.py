@@ -101,6 +101,7 @@ from tanitad.train import refcv8_train as r8train  # noqa: E402  refcv8 WP-B (tr
 from tanitad.train import grad_share as _gshare  # noqa: E402  refcv8 X4: the in-run P-GRAD statistic
 from tanitad.train import map_dose_ctl as _mdc  # noqa: E402  K2DC: the map-dose share controller (--map-hires-share-*; OFF = target None: nothing built)
 from tanitad.train import map_trunk_gs as _mgs  # noqa: E402  K2DC next lever: --map-hires-trunk-grad-scale (1.0 = OFF: no op inserted)
+from tanitad.train.ckpt_io import atomic_torch_save as _atomic_save  # noqa: E402  every checkpoint write: temp + fsync + os.replace (a SIGKILL never leaves a truncated ckpt.pt)
 from tanitad.train import fam1_levers as _fam1  # noqa: E402  FAM-1 FL1 --r9-map-hires-detach-trunk / FL2 --w-trunk-l2sp + --r9-trunk-l2sp-ref (OFF: nothing)
 from tanitad.train import weight_ema as _wema  # noqa: E402  refcv8 R8-WARMUP: weight EMA + the B1 guard
 from tanitad.train import map_only_ft as _mof  # noqa: E402  PI D-R9-MAPHEAD-PRECISION: --r8-train-only-map
@@ -5196,7 +5197,7 @@ def _bn_recalib_start(model, dl, args, device, out_dir):
     with _RngIsolated(device, args.trunk_bn_recalib_seed):
         stamp = trunk.recalibrate_bn_(_bn_recalib_feed(loader, core, device))
     start = trunk.bn_stats_snapshot()
-    torch.save({"start": start, "before": before, "window_idx": idx},
+    _atomic_save({"start": start, "before": before, "window_idx": idx},
                out_dir / "bn_recalib_stats.pt")
     stamp.update({
         "n_windows": len(idx), "seed": int(args.trunk_bn_recalib_seed),
@@ -5241,7 +5242,7 @@ def _bn_recalib_finish(model, loader, args, device, out_dir, run_config, step):
                 _bn_recalib_feed(loader, core, device))
         rec["staleness"] = bn_staleness(end, true)
         bank["true_at_end"] = true
-        torch.save(bank, out_dir / "bn_recalib_stats.pt")
+        _atomic_save(bank, out_dir / "bn_recalib_stats.pt")
     except Exception as exc:                         # noqa: BLE001 (recorded)
         rec["staleness_error"] = "%s: %s" % (type(exc).__name__, exc)
     (out_dir / "bn_recalib.json").write_text(json.dumps(rec, indent=1),
@@ -5741,7 +5742,7 @@ def _ema_summary_extra(ema, b1) -> dict:
 def _save_ema_model(ema, model, step: int, path) -> None:
     """The model-only EMA file (``{"model": <state_dict with EMA values>, "step", "ema_decay", "num_updates"}``) --
     the same layout as the ``ckpt_<milestone>.pt`` files, so every loader that takes one takes this."""
-    torch.save({"model": ema.model_state_dict(model), "step": int(step), "ema_decay": ema.decay,
+    _atomic_save({"model": ema.model_state_dict(model), "step": int(step), "ema_decay": ema.decay,
                 "num_updates": int(ema.num_updates), "kind": "ema_model_only"}, path)
 
 
@@ -11841,7 +11842,7 @@ def train(args) -> dict:
             _b1_row["b1_catch_up_on_resume"] = True
             log.write(json.dumps(_b1_row) + chr(10))
             log.flush()
-            torch.save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), ck)
+            _atomic_save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), ck)
             print("[v3:eval] B1 GUARD (catch-up on resume) at step %d: EMA box3d AP@2 m %.5f vs refcv7-50,400 %.5f -> %s" % (
                 step, _b1_row["b1_ema_box3d_ap2m"], _b1_row["b1_ref_box3d_ap2m"], _b1_row["b1_guard"].upper()), flush=True)
     # ⭐ H-NT-DECIDE-1 (`--snapshot-steps`): the held-out selection reads' snapshots (EMA + RAW, model-only, the
@@ -11850,7 +11851,7 @@ def train(args) -> dict:
     _nt_snaps = parse_snapshot_steps(getattr(args, "snapshot_steps", None), int(args.steps))
     _save_at = _lrs.parse_save_at(getattr(args, "save_at", None), int(args.steps))      # refcv9 C6: --save-at (default: none)
     if 0 in _nt_snaps and step == 0:
-        torch.save({"model": model.state_dict(), "step": 0}, out_dir / "ckpt_0.pt")
+        _atomic_save({"model": model.state_dict(), "step": 0}, out_dir / "ckpt_0.pt")
         if _ema is not None:
             _save_ema_model(_ema, model, 0, out_dir / "ckpt_ema_0.pt")
         print(f"[v3:{args.arm}] step-0 snapshot -> ckpt_0.pt" + (" + ckpt_ema_0.pt" if _ema is not None else ""),
@@ -12168,7 +12169,7 @@ def train(args) -> dict:
         # the cross-file order. The memory fix itself (uint8 in-flight
         # batches) is a separate change.
         if step % args.save_every == 0 or step == args.steps:
-            torch.save({"model": model.state_dict(),
+            _atomic_save({"model": model.state_dict(),
                         "opt": opt.state_dict(), "step": step,
                         "data_pos": {"scheme": ResumableEpochSampler.SCHEME,
                                      "epoch": int(_dpos["epoch"]),
@@ -12182,10 +12183,10 @@ def train(args) -> dict:
             print(f"[v3:{args.arm}] ckpt step {step} -> {ck.name}",
                   flush=True)
         if step in _save_at:                 # refcv9 C6: --save-at, a FULL-STATE ckpt at a named (stable-phase) step
-            torch.save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), out_dir / (_lrs.FULL_CKPT_FMT % step))
+            _atomic_save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), out_dir / (_lrs.FULL_CKPT_FMT % step))
             print(f"[v3:{args.arm}] full-state ckpt step {step} -> {_lrs.FULL_CKPT_FMT % step}", flush=True)
         if step in MILESTONES or step in _nt_snaps:      # H-NT-DECIDE-1: + the --snapshot-steps (RAW, model-only)
-            torch.save({"model": model.state_dict(), "step": step},
+            _atomic_save({"model": model.state_dict(), "step": step},
                        out_dir / f"ckpt_{step}.pt")
         if _ema is not None:                 # refcv8 R8-WARMUP: the EMA weights, model-only, beside the live ones
             if step in MILESTONES or step in _nt_snaps:
@@ -12331,7 +12332,7 @@ def train(args) -> dict:
                         # and so carries the guard as still PENDING. Re-write it with the decision, or a continuation of
                         # a finished run (or a resume after a crash right here) would decide a second time.
                         if step % args.save_every == 0 or step == args.steps:
-                            torch.save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), ck)
+                            _atomic_save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), ck)
                             print(f"[v3:{args.arm}] ckpt step {step} re-saved with the B1 guard decision", flush=True)
                         print("[v3:eval] B1 GUARD at step %d: EMA box3d AP@2 m %.5f vs refcv7-50,400 %.5f -> %s%s" % (
                             step, _b1_row["b1_ema_box3d_ap2m"], _b1_row["b1_ref_box3d_ap2m"],
