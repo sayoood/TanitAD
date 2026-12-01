@@ -86,3 +86,13 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DI
   * Under 30 m, beside the names: the crop adds +0.146 to the read beyond the deployed frame (interval above 0), so resolution helps where the probe has power.
 * So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read of this frozen encoder finds it from 30 m out, now also at native resolution.
 * Next on the encoding: the committed levers are a trained distance read (B2-style) and the front tele camera, and both need the PI. Proposed, not committed: the same read on ADD164's POOL-MID rows (146 clips) for power on the mid bin, and the crop's unpooled 16 x 40 grid on the far bin.
+
+## Update 2026-12-01 (4): the mid bin with power, and the far bin unpooled (row 247)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DINOv3 ViT-L/16, zero training, family LONGITUDINAL only.
+
+* Card ADD170 ran ADD169's native-resolution crop read on ADD164's POOL-MID rows (30 to 60 m, 146 clips, 4,179 rows) for power on the mid bin, and read the crop's unpooled 16 x 40 grid on eval-141's far bin. Names `POOL-NATIVE-MID-NOT` with `RES-GAIN-POOL-MID` yes, and `NATIVE-FAR-16x40-NOT` (row 247); all controls pass and the instrument is valid.
+  * Mid: the crop reads +0.012 over EGO (interval -0.097 to +0.115), the deployed frame -0.149. The paired gain of +0.160 (interval above 0) is the crop removing a loss the deployed tokens cause, not a read beyond ego.
+  * Far: the unpooled grid reads +0.092, inside the permutation draws, and the same as its pooled form (-0.008), so pooling is not where the far cue is lost.
+* So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read of this frozen encoder finds it from 30 m out, now at native resolution, unpooled, and with power on the mid bin.
+* Next on the encoding: the zero-training reads this card named are used up. The committed levers are a trained distance read (B2-style) and the front tele camera, and both need the PI.
