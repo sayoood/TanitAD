@@ -366,11 +366,12 @@ def separated_worse_rows(arms: dict) -> list:
     return [f"{n}:{m}" for n, ev in arms.items() if ev is not None for m in ("pdms",) + SUBS + ("ddc",) if sep_worse(ev[m])]
 
 
-def outcome(b: dict, *, controls_ok, parents_blocked=(), ctrl_t=None, families=None, J_ci_hi=None) -> dict:
+def outcome(b: dict, *, controls_ok, parents_blocked=(), ctrl_t=None, families=None, J_ci_hi=None, families_rows=None) -> dict:
     """sec. 6 outcomes in precedence order.  controls_ok / ctrl_t / families: True | False | None (PENDING; absent is never PASS)."""
     pend = (["CTRL-J-T"] if ctrl_t is None else []) + (["FAMILIES"] if families is None else [])
-    if controls_ok is False or b.get("X_shuf_meets_P1"):
-        return {"outcome": "INVALID", "why": "a sec. 5 control failed" if controls_ok is False else "X: J-SHUF meets P1", "pending": pend}
+    if controls_ok is False or ctrl_t is False or b.get("X_shuf_meets_P1"):      # sec. 5: a CTRL-J-T FAIL = INVALID (D7 final fix 2026-12-01)
+        why = "a sec. 5 control failed" if controls_ok is False else ("CTRL-J-T failed" if ctrl_t is False else "X: J-SHUF meets P1")
+        return {"outcome": "INVALID", "why": why, "pending": pend}
     if controls_ok is None:
         pend.append("CONTROLS")
     if parents_blocked:
@@ -386,6 +387,9 @@ def outcome(b: dict, *, controls_ok, parents_blocked=(), ctrl_t=None, families=N
         return {"outcome": "SINGLE-SEED", "why": "P1, P2, G hold, R fails", "next_arm": "HT-s2 o HA-s2 under the same bars", "pending": pend}
     if b["X"] is not True:
         return {"outcome": "UNNAMED", "why": "X not read", "pending": pend}
+    if families is False:      # no sec. 6 outcome names a family failure: the reader's UNNAMED convention (D7 final fix 2026-12-01); reached only where ADOPT / ADOPT-CANDIDATE would be
+        return {"outcome": "UNNAMED", "why": "families fail (missing or separated worse on a binding component): no §6 outcome names this; reported as such",
+                "pending": pend, "families_rows": list(families_rows or [])}
     if ctrl_t is True and families is True and controls_ok is True:
         return {"outcome": "ADOPT", "why": "P1, P2, G, R hold, X fails P1, CTRL-J-T PASS, four families present and none worse", "pending": [],
                 "note": "J replaces an ADOPTED single only if paired J - single has CI-lo > 0 (paired_vs); deploying is the PI's call"}
@@ -506,7 +510,7 @@ def paired_vs(c1: C1Set, k_joint, k_single, B: Boot) -> dict:
 
 # ===================================================================================================== G. the read (sec. 4 + 6)
 def read_joint(c1: C1Set, parts: dict, *, R_star: str, B: Boot | None = None, oracle_bits: dict | None = None, controls: dict | None = None,
-               ctrl_t_pass=None, families_ok=None, parents_blocked=(), singles_picks: dict | None = None) -> dict:
+               ctrl_t_pass=None, families_ok=None, parents_blocked=(), singles_picks: dict | None = None, families_rows=None) -> dict:
     """parts = {"J": (vt_ok, va_ok), "J-r": (..)|None, "J-SHUF": (..), "J-ORACLE": (..)}, each a pair of [N,64] bool survive bits in C1's canonical order.
     controls = {name: result dict with "pass"} (CTRL-J-ORACLE / REG / C1); None or a pass of None is PENDING."""
     if R_star not in RANKINGS:
@@ -534,7 +538,7 @@ def read_joint(c1: C1Set, parts: dict, *, R_star: str, B: Boot | None = None, or
            "variance_answered": {"episodes/logs": "yes (bootstrap)", "training run": "J-r (HT-s1 o HA-s1)", "inference run": "zero by construction (deterministic heads, CTRL-DET of the parents)"},
            "c1_pdms_x100": float(c1.pd_ship.mean() * 100), "arms": {n: v for n, v in evs.items() if v is not None}, "bars": b,
            "separated_worse_rows_every_arm": separated_worse_rows(evs), "goal_status": {"c1_plus_J": C1_PDMS + gj, "goal": GOAL, "reached": bool(C1_PDMS + gj >= GOAL), "needed": GOAL - C1_PDMS},
-           "controls": ctl, "CTRL-J-T": "PENDING (absent = PENDING, never PASS)" if ctrl_t_pass is None else ("PASS" if ctrl_t_pass else "FAIL"),
+           "controls": ctl, "controls_ok": controls_ok, "parents_blocked": list(parents_blocked), "CTRL-J-T": "PENDING (absent = PENDING, never PASS)" if ctrl_t_pass is None else ("PASS" if ctrl_t_pass else "FAIL"),
            "families": "PENDING (four families, STRATEGIC in full, via the seam chain on J's picks)" if families_ok is None else bool(families_ok)}
     if oracle_bits is not None:
         sh = {}
@@ -547,7 +551,7 @@ def read_joint(c1: C1Set, parts: dict, *, R_star: str, B: Boot | None = None, or
         res["share"] = sh
     if singles_picks:
         res["paired_J_minus_single"] = {n: paired_vs(c1, picks["J"], k, B) for n, k in singles_picks.items()}
-    res["outcome"] = outcome(b, controls_ok=controls_ok, parents_blocked=parents_blocked, ctrl_t=ctrl_t_pass, families=families_ok)
+    res["outcome"] = outcome(b, controls_ok=controls_ok, parents_blocked=parents_blocked, ctrl_t=ctrl_t_pass, families=families_ok, families_rows=families_rows)
     res["_picks"] = picks
     return res
 
