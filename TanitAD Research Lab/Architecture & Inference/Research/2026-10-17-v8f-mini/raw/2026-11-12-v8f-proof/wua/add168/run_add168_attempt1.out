@@ -1,0 +1,88 @@
+2026-12-01T06:10:13Z start
+2026-12-01T06:10:14Z gate pause 4535 MiB
+2026-12-01T06:11:15Z gate pause 4455 MiB
+2026-12-01T06:12:16Z gate pause 4404 MiB
+2026-12-01T06:13:17Z gate pause 4569 MiB
+2026-12-01T06:14:18Z gate pause 4523 MiB
+2026-12-01T06:15:19Z gate pause 4444 MiB
+2026-12-01T06:16:20Z gate pause 4361 MiB
+2026-12-01T06:17:21Z gate pause 4211 MiB
+2026-12-01T06:18:22Z gate pause 4306 MiB
+2026-12-01T06:19:23Z gate pause 3986 MiB
+2026-12-01T06:20:24Z gate pause 4198 MiB
+2026-12-01T06:21:25Z gate pause 3811 MiB
+2026-12-01T06:22:26Z gate pause 3810 MiB
+2026-12-01T06:23:27Z gate pause 2440 MiB
+2026-12-01T06:24:28Z gate pause 2904 MiB
+2026-12-01T06:25:30Z gate pause 2847 MiB
+2026-12-01T06:26:31Z gate pause 2888 MiB
+2026-12-01T06:27:32Z gate pause 3950 MiB
+2026-12-01T06:28:33Z gate pause 4036 MiB
+2026-12-01T06:29:34Z gate pause 4118 MiB
+2026-12-01T06:30:35Z gate pause 4191 MiB
+2026-12-01T06:31:36Z gate pause 4054 MiB
+2026-12-01T06:32:37Z gate pause 4448 MiB
+2026-12-01T06:33:38Z gate pause 3901 MiB
+2026-12-01T06:34:39Z gate pause 3885 MiB
+2026-12-01T06:35:40Z gate pause 3828 MiB
+2026-12-01T06:36:42Z gate pause 3415 MiB
+2026-12-01T06:37:43Z gate pause 3555 MiB
+2026-12-01T06:38:44Z gate pause 3410 MiB
+2026-12-01T06:39:45Z gate pause 3790 MiB
+2026-12-01T06:40:46Z gate pause 3691 MiB
+2026-12-01T06:41:47Z gate pause 3410 MiB
+2026-12-01T06:42:48Z gate pause 3778 MiB
+2026-12-01T06:43:49Z gate pause 3768 MiB
+2026-12-01T06:44:50Z gate pause 3642 MiB
+2026-12-01T06:45:51Z gate pause 4037 MiB
+2026-12-01T06:46:52Z gate pause 3584 MiB
+2026-12-01T06:47:53Z gate pause 2845 MiB
+2026-12-01T06:48:54Z gate pause 2836 MiB
+2026-12-01T06:49:55Z gate pause 2829 MiB
+2026-12-01T06:50:56Z gate pause 3751 MiB
+2026-12-01T06:51:57Z gate pause 3514 MiB
+2026-12-01T06:52:59Z gate pause 3146 MiB
+2026-12-01T06:54:00Z gate pause 3539 MiB
+2026-12-01T06:55:01Z gate pause 3331 MiB
+2026-12-01T06:56:02Z gate pause 3508 MiB
+2026-12-01T06:57:03Z gate pause 3586 MiB
+2026-12-01T06:58:04Z gate pause 3662 MiB
+2026-12-01T06:59:05Z gate pause 3539 MiB
+2026-12-01T07:00:06Z gate pause 3597 MiB
+2026-12-01T07:01:07Z gate pause 3080 MiB
+2026-12-01T07:02:08Z gate pause 3450 MiB
+2026-12-01T07:03:09Z gate pause 2641 MiB
+2026-12-01T07:04:11Z gate pause 2838 MiB
+2026-12-01T07:05:12Z gate pause 2968 MiB
+2026-12-01T07:06:13Z gate pause 2555 MiB
+2026-12-01T07:07:14Z gate pause 2398 MiB
+2026-12-01T07:08:15Z gate open 6718 MiB
+kP {"max_inverse_diff_px": 2.2912781105333124e-05, "hfov_rad": 2.0943951023931953, "box_height_px": 7.638578040361537, "box_height_want_px": 7.639437268410976, "boresight_rig": [1.0, 0.0, 0.0], "PASS": true}
+Traceback (most recent call last):
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\pandas\core\indexes\base.py", line 3641, in get_loc
+    return self._engine.get_loc(casted_key)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "pandas/_libs/index.pyx", line 168, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/index.pyx", line 197, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7668, in pandas._libs.hashtable.PyObjectHashTable.get_item
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7676, in pandas._libs.hashtable.PyObjectHashTable.get_item
+KeyError: 'sensor_name'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\v8proof\wua\add168\camres.py", line 246, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\v8proof\wua\add168\camres.py", line 154, in main
+    EX, n_extr_files = load_extr(); IN = load_intr()
+                       ~~~~~~~~~^^
+  File "F:\TanitAD-scratch\v8proof\wua\add168\camres.py", line 97, in load_extr
+    D = D[D["sensor_name"] == CAM].drop_duplicates("clip_id")
+          ~^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\pandas\core\frame.py", line 4378, in __getitem__
+    indexer = self.columns.get_loc(key)
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\pandas\core\indexes\base.py", line 3648, in get_loc
+    raise KeyError(key) from err
+KeyError: 'sensor_name'
+ZZ168-STOP rc 1 2026-12-01T07:08:39Z
