@@ -1,4 +1,4 @@
-ENS-READ ENS1 vs C1  stamp: PROVISIONAL (controls pending: CTRL-T-b,CTRL-PASS1-ROWS)
+ENS-READ ENS1 vs C1  stamp: VALID
 outcome (card section 5): NULL
 tier T1; n=12146 tokens, 136 logs; paired log-cluster bootstrap 10,000 draws seed 20260927 95% percentile; MEASURED
 M1  ENS1 - C1 PDMS = -0.0187 [-0.1158, +0.0825]  (1065 tokens score differently)
@@ -8,7 +8,74 @@ bars: P1 False  P2(>= 0.2316) False  G True []  R PENDING (ENS1r not run: no har
 M1 reproduction vs m1_csv_ENS1_vs_C1.json: max|diff| 0 -> PASS
 R   PENDING (ENS1r not run: no harness CSV and/or no ctrl_ENS1r.json yet)
 M4 families (executed_tracked, arm - comparator; separated = CI excludes 0; n per component):
-  NOT RUN: out/families_ens1/famci_ENS1_vs_C1.json absent (pass-1 and p5c_families are stage 2)
+  LONGITUDINAL: 22 components, 2 separated
+    headway_min_m: +0.0072 [-0.0115, +0.0242] n=6204 logs=131
+    time_gap_min_s: +0.0007 [-0.0052, +0.0066] n=5671 logs=131
+    min_ttc_s: +0.0113 [-0.0205, +0.0429] n=6204 logs=131
+    lead_viol: -0.0005 [-0.0014, +0.0006] n=6435 logs=133
+    lead_at_risk: +0.0000 [+0.0000, +0.0000] n=6435 logs=133
+    lead_progress_ratio: -0.0010 [-0.0029, +0.0011] n=5331 logs=132
+    speed_mae_mps: +0.0006 [-0.0021, +0.0033] n=12146 logs=136
+    speed_bias_mps: -0.0044 [-0.0082, -0.0008] n=12146 logs=136 SEPARATED
+    speed_rmse_mps: +0.0014 [-0.0018, +0.0048] n=12146 logs=136
+    target_speed_acc.within_0.5_mps: +0.0000 [-0.0016, +0.0018] n=12146 logs=136
+    target_speed_acc.within_1.0_mps: -0.0003 [-0.0019, +0.0013] n=12146 logs=136
+    target_speed_acc.within_2.0_mps: -0.0003 [-0.0013, +0.0007] n=12146 logs=136
+    along_mae_m: +0.0014 [-0.0026, +0.0055] n=12146 logs=136
+    along_bias_m: -0.0043 [-0.0097, +0.0009] n=12146 logs=136
+    along_final_bias_m: -0.0080 [-0.0219, +0.0054] n=12146 logs=136
+    accel_mae_mps2: +0.0004 [-0.0008, +0.0017] n=12146 logs=136
+    ego_progress.progress_ratio_mean: -0.0020 [-0.0034, -0.0007] n=12053 logs=136 SEPARATED
+    ego_progress.progress_ratio_median: -0.0010 [-0.0026, +0.0000] n=12053 logs=136
+    ego_progress.progress_error_mean: -0.0004 [-0.0017, +0.0008] n=12053 logs=136
+    ego_progress.under_progress_rate: +0.0020 [-0.0003, +0.0042] n=12053 logs=136
+    ego_progress.gt_progress_mean_m: HUMAN-ONLY None
+    ego_progress.t0_axis_gt_self_ratio: HUMAN-ONLY None
+  LATERAL: 8 components, 1 separated
+    heading_mae_deg: +0.0068 [-0.0088, +0.0229] n=12100 logs=136
+    yaw_rate_mae_degps: -0.0000 [-0.0085, +0.0089] n=11947 logs=136
+    curvature_mae_1pm: +0.0001 [+0.0000, +0.0001] n=11947 logs=136 SEPARATED
+    curvature_bias_1pm: -0.0000 [-0.0001, +0.0000] n=11947 logs=136
+    cross_mae_m: +0.0006 [-0.0016, +0.0025] n=12146 logs=136
+    cross_bias_m: +0.0008 [-0.0016, +0.0032] n=12146 logs=136
+    cross_final_mae_m: -0.0007 [-0.0072, +0.0056] n=12146 logs=136
+    last_pose_heading_err_deg: +0.0088 [-0.0242, +0.0426] n=12146 logs=136
+  TACTICAL: 34 components, 5 separated
+    lateral_decision.accuracy: -0.0009 [-0.0023, +0.0005] n=12146 logs=136
+    lateral_decision.kappa: -0.0018 [-0.0043, +0.0007] n=12146 logs=136
+    lateral_decision.per_class.lane_keep.recall: +0.0003 [-0.0014, +0.0020] n=7516 logs=136
+    lateral_decision.per_class.lane_keep.precision: -0.0015 [-0.0029, -0.0001] n=7353 logs=136 SEPARATED
+    lateral_decision.per_class.turn_left.recall: -0.0025 [-0.0052, +0.0000] n=2811 logs=102
+    lateral_decision.per_class.turn_left.precision: +0.0003 [-0.0029, +0.0034] n=3005 logs=108
+    lateral_decision.per_class.turn_right.recall: -0.0033 [-0.0070, +0.0000] n=1819 logs=92
+    lateral_decision.per_class.turn_right.precision: -0.0010 [-0.0051, +0.0027] n=1855 logs=104
+    longitudinal_decision.accuracy: +0.0020 [-0.0001, +0.0041] n=12146 logs=136
+    longitudinal_decision.kappa: +0.0030 [-0.0001, +0.0062] n=12146 logs=136
+    longitudinal_decision.per_class.brake_stop.recall: +0.0016 [-0.0019, +0.0055] n=4285 logs=127
+    longitudinal_decision.per_class.brake_stop.precision: +0.0019 [-0.0007, +0.0048] n=4456 logs=129
+    longitudinal_decision.per_class.steady.recall: +0.0050 [+0.0003, +0.0097] n=4000 logs=125 SEPARATED
+    longitudinal_decision.per_class.steady.precision: +0.0085 [+0.0026, +0.0148] n=2036 logs=129 SEPARATED
+    longitudinal_decision.per_class.accelerate.recall: -0.0008 [-0.0027, +0.0013] n=3861 logs=133
+    longitudinal_decision.per_class.accelerate.precision: -0.0001 [-0.0020, +0.0017] n=5819 logs=133
+    maneuver_5way_collapsed.accuracy: +0.0004 [-0.0015, +0.0025] n=12146 logs=136
+    maneuver_5way_collapsed.kappa: +0.0006 [-0.0018, +0.0033] n=12146 logs=136
+    maneuver_5way_collapsed.per_class.lane_keep.recall: +0.0059 [-0.0005, +0.0125] n=2040 logs=122
+    maneuver_5way_collapsed.per_class.lane_keep.precision: +0.0091 [+0.0021, +0.0174] n=1113 logs=117 SEPARATED
+    maneuver_5way_collapsed.per_class.turn_left.recall: -0.0025 [-0.0052, +0.0000] n=2811 logs=102
+    maneuver_5way_collapsed.per_class.turn_left.precision: +0.0003 [-0.0029, +0.0034] n=3005 logs=108
+    maneuver_5way_collapsed.per_class.turn_right.recall: -0.0033 [-0.0070, +0.0000] n=1819 logs=92
+    maneuver_5way_collapsed.per_class.turn_right.precision: -0.0010 [-0.0051, +0.0027] n=1855 logs=104
+    maneuver_5way_collapsed.per_class.accelerate.recall: +0.0040 [+0.0000, +0.0088] n=1750 logs=124
+    maneuver_5way_collapsed.per_class.accelerate.precision: -0.0022 [-0.0052, +0.0011] n=2703 logs=131
+    maneuver_5way_collapsed.per_class.brake_stop.recall: -0.0003 [-0.0039, +0.0037] n=3726 logs=121
+    maneuver_5way_collapsed.per_class.brake_stop.precision: +0.0027 [-0.0001, +0.0058] n=3613 logs=124
+    goal_setting.goal_point_error_m: +0.0056 [-0.0053, +0.0168] n=12146 logs=136
+    goal_setting.goal_long_bias_m: -0.0080 [-0.0219, +0.0054] n=12146 logs=136
+    goal_setting.goal_lat_bias_m: +0.0020 [-0.0047, +0.0087] n=12146 logs=136
+    goal_setting.goal_bearing_mae_deg: +0.0087 [-0.0127, +0.0290] n=12053 logs=136
+    goal_setting.goal_range_ratio: -0.0020 [-0.0034, -0.0006] n=12053 logs=136 SEPARATED
+    goal_setting.goal_bearing_bias_deg: NO-PER-TOKEN-DATA families_run.py emits no per-token array for this metric (only longitudinal.distance_keeping._per_window is exported); a paired CI needs it
+  STRATEGIC: 0 components, 0 separated
   TACTICAL command adherence status COMPUTED: turn-active accuracy 0.8732; paired vs comparator {"point": -0.0034347399411187437, "ci95": [-0.006205398834847833, -0.0006928270343084022], "separated": true}; goal-setting: NOT COMPUTABLE (REFe has no tactical goal head, and NAVSIM carries no manoeuvre label ... n=12146)
   TACTICAL selection quality (C1's set, table): regret ship 6.7982 [6.1675, 7.4755] ens 6.8170 [6.1991, 7.4765]; paired regret +0.0187 [-0.0825, +0.1158]; top1 ship 0.4781 ens 0.4765 paired -0.0016 [-0.0042, +0.0010]
   STRATEGIC (in full) paired ENS1_minus_C1: S_DEC turn-active accuracy delta {"point": -0.0034347399411187437, "ci95": [-0.006205398834847833, -0.0006928270343084022], "separated": true} n=4076.0
@@ -16,9 +83,9 @@ M4 families (executed_tracked, arm - comparator; separated = CI excludes 0; n pe
     S_GOAL STRAIGHT n=8070: endpoint_error_m {"point": 0.006882866489545947, "ci95": [-0.0065753384931541365, 0.02061711802442869], "separated": false, "n_undefined_resamples": 0}  route_progress_ratio {"point": 0.0001407434741207414, "ci95": [-0.0007654589314019855, 0.0010137302553775587], "separated": false, "n_undefined_resamples": 0}
     S_GOAL RIGHT n=1575: endpoint_error_m {"point": -0.030522023269924148, "ci95": [-0.0590797941000734, 0.0015843514211177174], "separated": false, "n_undefined_resamples": 0}  route_progress_ratio {"point": -0.0056304999577205805, "ci95": [-0.008137795725679863, -0.0030329591213803467], "separated": true, "n_undefined_resamples": 0}
     S_GOAL TURN_ACTIVE n=4076: endpoint_error_m {"point": 0.01016957773589322, "ci95": [-0.01295323313033887, 0.03314148860265684], "separated": false, "n_undefined_resamples": 0}  route_progress_ratio {"point": -0.0033180044580718437, "ci95": [-0.004603480399878413, -0.001988648347603017], "separated": true, "n_undefined_resamples": 0}
-M5 (descriptive): {"n": 12146, "switch_k_ens_ne_k_ship": 1881, "switch_rate_k_ens": 0.1548657994401449, "member_alone_k_b_only_ne_k_ship": 3518, "member_alone_rate": 0.2896426807179318, "k_b_only_def": "argmax aggregate(p_B) on A's set (the dump's k_b_only)", "table_pdms_k_b_only": {"level": {"point": 92.53347561651474, "lo": 91.81802362857727, "hi": 93.22878355848886}, "delta_vs_C1_table_at_k_ship": {"point": -0.02130236960333862, "lo": -0.1599434483452078, "hi": 0.13045403455479784}, "label": "descriptive; splits 'other heads' from 'averaging'; NEVER adoptable (selection on noise, C1r card 4c)"}, "table_pdms_k_ens_delta_vs_k_ship": {"point": -0.01871119092389525, "lo": -0.1158440553507928, "hi": 0.08251690476728618}, "transitions_on_switched_tokens": {"n_switched": 1881, "def": "ship (k_ship) -> ENS (k_ens) on the banked C1 table tracked values; pass = value == 1", "by_metric": {"nc": {"up": 10, "down": 8, "same": 1863, "pass_to_fail": 8, "fail_to_pass": 10}, "dac": {"up": 9, "down": 8, "same": 1864, "pass_to_fail": 8, "fail_to_pass": 9}, "ttc": {"up": 31, "down": 31, "same": 1819, "pass_to_fail": 31, "fail_to_pass": 31}, "ep": {"up": 449, "down": 595, "same": 837}, "c": {"up": 0, "down": 0, "same": 1881}, "ddc": {"up": 30, "down": 28, "same": 1823}, "pdms": {"up": 458, "down": 607, "same": 816}}}, "unsafe_as_planned": {"DEFINITION_NOTE": "STAND-IN, not the D-REFE-HEADATTR-1 text (not found in the tip export, repo checkout or mirror): a pick is 'unsafe as planned' if its tracked NC, DAC or TTC < 1 while some proposal of the 64 has all three == 1 (a miss = a safe proposal existed and was not picked)", "tokens_with_a_safe_proposal": 12116, "misses_k_ship": 743, "misses_k_ens": 741, "misses_k_b_only": 734, "fixed_by_ens_(ship_miss_and_ens_safe)": 37, "created_by_ens_(ship_ok_and_ens_miss)": 35}}
+M5 (descriptive): {"n": 12146, "switch_k_ens_ne_k_ship": 1881, "switch_rate_k_ens": 0.1548657994401449, "member_alone_k_b_only_ne_k_ship": 3518, "member_alone_rate": 0.2896426807179318, "k_b_only_def": "argmax aggregate(p_B) on A's set (the dump's k_b_only)", "table_pdms_k_b_only": {"level": {"point": 92.53347561651474, "lo": 91.81802362857727, "hi": 93.22878355848886}, "delta_vs_C1_table_at_k_ship": {"point": -0.02130236960333862, "lo": -0.1599434483452078, "hi": 0.13045403455479784}, "label": "descriptive; splits 'other heads' from 'averaging'; NEVER adoptable (selection on noise, C1r card 4c)"}, "table_pdms_k_ens_delta_vs_k_ship": {"point": -0.01871119092389525, "lo": -0.1158440553507928, "hi": 0.08251690476728618}, "transitions_on_switched_tokens": {"n_switched": 1881, "def": "ship (k_ship) -> ENS (k_ens) on the banked C1 table tracked values; pass = value == 1", "by_metric": {"nc": {"up": 10, "down": 8, "same": 1863, "pass_to_fail": 8, "fail_to_pass": 10}, "dac": {"up": 9, "down": 8, "same": 1864, "pass_to_fail": 8, "fail_to_pass": 9}, "ttc": {"up": 31, "down": 31, "same": 1819, "pass_to_fail": 31, "fail_to_pass": 31}, "ep": {"up": 449, "down": 595, "same": 837}, "c": {"up": 0, "down": 0, "same": 1881}, "ddc": {"up": 30, "down": 28, "same": 1823}, "pdms": {"up": 458, "down": 607, "same": 816}}}, "unsafe_as_planned": {"definition": "PLAN_REFE_9455.md \u00a71.2 (D-REFE-HEADATTR-1): safety miss = pick fails NC/DAC/TTC/DDC tracked while an all-pass proposal exists; unsafe as planned = it also fails a tracked-failing term on the planned (tp) trajectory; else tracker-induced", "tokens_with_a_safe_proposal": 12012, "safety_misses": {"k_ship": 1222, "k_ens": 1217, "k_b_only": 1218}, "unsafe_as_planned": {"k_ship": 952, "k_ens": 942, "k_b_only": 938}, "tracker_induced": {"k_ship": 270, "k_ens": 275, "k_b_only": 280}, "unsafe_as_planned_fixed_by_ens": 39, "unsafe_as_planned_created_by_ens": 34}}
 M6 Brier (p_A, p_B, p_ens vs banked C1 table tracked, all 64 proposals): {"nc": {"p_A": 0.052568947261499306, "p_B": 0.052754434666395664, "p_ens": 0.05252245297571572}, "dac": {"p_A": 0.05414290454397464, "p_B": 0.05438874208059913, "p_ens": 0.05411457752146973}, "ttc": {"p_A": 0.08724536044738807, "p_B": 0.08765485881238082, "p_ens": 0.08724175744871959}}
-CONTROLS: CTRL-TBL-SHA=PASS  CTRL-SET-CSV=PASS  CTRL-M1-REPRO=PASS  CTRL-SET=PASS  CTRL-ID=PASS  CTRL-DET=PASS  CTRL-DET-B=PASS  CTRL-RED=PASS  CTRL-REACH=PASS  CTRL-SUB=PASS  CTRL-SEAM=PASS  CTRL-CFG=PASS  CTRL-CODE=PASS  CTRL-DET-RUN=PASS  CTRL-SHA=PASS  CTRL-CODE-STAGE=PASS  CTRL-CODE-DUMP=PASS  CTRL-SHARD=PASS  CTRL-SHARD-REGRESSION=PASS  CTRL-SMOKE=PASS  CTRL-T-b=PENDING  CTRL-T-c=PASS  CTRL-PASS1-ROWS=PENDING
+CONTROLS: CTRL-TBL-SHA=PASS  CTRL-SET-CSV=PASS  CTRL-M1-REPRO=PASS  CTRL-SET=PASS  CTRL-ID=PASS  CTRL-DET=PASS  CTRL-DET-B=PASS  CTRL-RED=PASS  CTRL-REACH=PASS  CTRL-SUB=PASS  CTRL-SEAM=PASS  CTRL-CFG=PASS  CTRL-CODE=PASS  CTRL-DET-RUN=PASS  CTRL-SHA=PASS  CTRL-CODE-STAGE=PASS  CTRL-CODE-DUMP=PASS  CTRL-SHARD=PASS  CTRL-SHARD-REGRESSION=PASS  CTRL-SMOKE=PASS  CTRL-T-b=PASS  CTRL-T-c=PASS  CTRL-PASS1-ROWS=PASS
   CTRL-TBL-SHA: {"pass": true, "status": "PASS", "per_shard": {"0": true, "1": true}}
   CTRL-SET-CSV: {"pass": true, "status": "PASS", "csv_lines": 12148, "n_valid": 12146, "tokens_equal_comparator_and_tables": true, "comparator_csv_sha_equal_card": true}
   CTRL-M1-REPRO: {"pass": true, "status": "PASS", "max_abs_diff": 0.0, "expected": "ENS1-C1 = -0.0187 [-0.1158, +0.0825] (m1_csv_ENS1_vs_C1.json)"}
@@ -39,6 +106,7 @@ CONTROLS: CTRL-TBL-SHA=PASS  CTRL-SET-CSV=PASS  CTRL-M1-REPRO=PASS  CTRL-SET=PAS
   CTRL-SHARD: {"pass": true, "status": "PASS", "log": "E:/Projects/TanitAD-artifacts/ensscore/work/logs/ctrl_shard.log"}
   CTRL-SHARD-REGRESSION: {"pass": true, "status": "PASS", "log": "E:/Projects/TanitAD-artifacts/ensscore/work/logs/ctrl_shard_regression.log"}
   CTRL-SMOKE: {"pass": true, "status": "PASS", "json": "E:/Projects/TanitAD-artifacts/ensscore/work/smoke/ctrl_smoke.json"}
-  CTRL-T-b: {"pass": null, "status": "PENDING", "items": {}, "note": "harness CSV == pass-1 tracked rows to 1e-6 (p5c_read_prep identity); pass-1 not run => PENDING"}
+  CTRL-T-b: {"pass": true, "status": "PASS", "items": {"ENS1": {"verdict": "PASS", "n": 12146, "n_over_bar": 0, "bar": 1e-06, "max_abs_diff": 2.5355273436389325e-11}, "C1": {"verdict": "PASS", "n": 12146, "n_over_bar": 0, "bar": 1e-06, "max_abs_diff": 2.5355273436389325e-11}}, "note": "harness CSV == pass-1 tracked rows to 1e-6 (p5c_read_prep identity); pass-1 not run => PENDING"}
   CTRL-T-c: {"pass": true, "status": "PASS", "max_abs_table_at_k_ens_vs_arm_csv": 2.5355273436389325e-11, "n": 12146, "bar": 1e-06}
-  CTRL-PASS1-ROWS: {"pass": null, "status": "PENDING", "reason": "pass-1 rows not present"}
+  CTRL-PASS1-ROWS: {"pass": true, "status": "PASS", "n": 12146}
+  (extra, not judged) CTRL-REUSE: {"max_abs_diff_comparator_rows_vs_C1r_read_pass1": 0.0, "pass": true, "extra": true}

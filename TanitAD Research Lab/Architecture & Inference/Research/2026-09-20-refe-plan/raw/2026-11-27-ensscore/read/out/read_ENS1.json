@@ -3,7 +3,7 @@
  "card": "PREREG_ENSSCORE.md 7423cf9dabe92915a8a4c4532878a68a813591fc7fd14ab083c8a98c33466d63; AMENDMENT_1.md",
  "arm": "ENS1",
  "comparator": "C1",
- "run_stamp": "PROVISIONAL (controls pending: CTRL-T-b,CTRL-PASS1-ROWS)",
+ "run_stamp": "VALID",
  "outcome": "NULL",
  "outcome_rule": "card section 5",
  "tier": "T1 (NAVSIM v1.1, LQR-tracked), pinned harness CSV",
@@ -346,9 +346,24 @@
    "json": "E:/Projects/TanitAD-artifacts/ensscore/work/smoke/ctrl_smoke.json"
   },
   "CTRL-T-b": {
-   "pass": null,
-   "status": "PENDING",
-   "items": {},
+   "pass": true,
+   "status": "PASS",
+   "items": {
+    "ENS1": {
+     "verdict": "PASS",
+     "n": 12146,
+     "n_over_bar": 0,
+     "bar": 1e-06,
+     "max_abs_diff": 2.5355273436389325e-11
+    },
+    "C1": {
+     "verdict": "PASS",
+     "n": 12146,
+     "n_over_bar": 0,
+     "bar": 1e-06,
+     "max_abs_diff": 2.5355273436389325e-11
+    }
+   },
    "note": "harness CSV == pass-1 tracked rows to 1e-6 (p5c_read_prep identity); pass-1 not run => PENDING"
   },
   "CTRL-T-c": {
@@ -359,17 +374,1915 @@
    "bar": 1e-06
   },
   "CTRL-PASS1-ROWS": {
-   "pass": null,
-   "status": "PENDING",
-   "reason": "pass-1 rows not present"
+   "pass": true,
+   "status": "PASS",
+   "n": 12146
   }
  },
  "controls_extra": {
-  "CTRL-REUSE": null
+  "CTRL-REUSE": {
+   "max_abs_diff_comparator_rows_vs_C1r_read_pass1": 0.0,
+   "pass": true,
+   "extra": true
+  }
  },
  "M4_families": {
-  "longitudinal_lateral_components_fam_ci": {},
-  "families_note": "NOT RUN: out/families_ens1/famci_ENS1_vs_C1.json absent (pass-1 and p5c_families are stage 2)",
+  "longitudinal_lateral_components_fam_ci": {
+   "executed_tracked": {
+    "longitudinal": {
+     "headway_min_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.007244531643868848,
+       "lo": -0.011489283618321083,
+       "hi": 0.0242142746231167
+      },
+      "n_tokens": 6204,
+      "n_logs": 131,
+      "separated": false
+     },
+     "time_gap_min_s": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0006814965282368091,
+       "lo": -0.005247059564100619,
+       "hi": 0.0065782118217717735
+      },
+      "n_tokens": 5671,
+      "n_logs": 131,
+      "separated": false
+     },
+     "min_ttc_s": {
+      "diff_arm_minus_cmp": {
+       "point": 0.011259582048172222,
+       "lo": -0.020496196624672638,
+       "hi": 0.04285539041528938
+      },
+      "n_tokens": 6204,
+      "n_logs": 131,
+      "separated": false
+     },
+     "lead_viol": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004662004662004662,
+       "lo": -0.001434942409234916,
+       "hi": 0.0005516870187933258
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_at_risk": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_progress_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010416801448736592,
+       "lo": -0.0029036633920820933,
+       "hi": 0.0010957511962900967
+      },
+      "n_tokens": 5331,
+      "n_logs": 132,
+      "separated": false
+     },
+     "speed_mae_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0005605043130290088,
+       "lo": -0.0021446021590421694,
+       "hi": 0.003325162919648474
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "speed_bias_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.004402245464508514,
+       "lo": -0.008196009803762274,
+       "hi": -0.0007781574205484591
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": true
+     },
+     "speed_rmse_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.001378349218939423,
+       "lo": -0.0017701877503925989,
+       "hi": 0.004765791591735319
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_0.5_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 4.116581590646318e-05,
+       "lo": -0.0015859813258145643,
+       "hi": 0.0018096181537891926
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_1.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00030874361929844607,
+       "lo": -0.0019252005092333516,
+       "hi": 0.0013047849601684008
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_2.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0002675778033921494,
+       "lo": -0.0012785582003871949,
+       "hi": 0.0007165329789065169
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0013740708479168529,
+       "lo": -0.002604054833987318,
+       "hi": 0.005454130476218809
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.004305904726668808,
+       "lo": -0.009677813389744315,
+       "hi": 0.0008798558785242427
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_final_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.007957786210764484,
+       "lo": -0.021872709070694468,
+       "hi": 0.005398120974568931
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "accel_mae_mps2": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00040637022756906394,
+       "lo": -0.0008344366213982712,
+       "hi": 0.0016598589177899768
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_ratio_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.002000571526649342,
+       "lo": -0.0034007627262010952,
+       "hi": -0.0006590753409068679
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "ego_progress.progress_ratio_median": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010187259461909015,
+       "lo": -0.002607942725874107,
+       "hi": 4.538114020391267e-06
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_error_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00042337340618825436,
+       "lo": -0.0017367366071206834,
+       "hi": 0.0007536608340401605
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.under_progress_rate": {
+      "diff_arm_minus_cmp": {
+       "point": 0.001991205509001892,
+       "lo": -0.0003378395502010315,
+       "hi": 0.0042377462882167176
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.gt_progress_mean_m": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     },
+     "ego_progress.t0_axis_gt_self_ratio": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     }
+    },
+    "lateral": {
+     "heading_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.006752242651765439,
+       "lo": -0.008754495650411098,
+       "hi": 0.02285071000635153
+      },
+      "n_tokens": 12100,
+      "n_logs": 136,
+      "separated": false
+     },
+     "yaw_rate_mae_degps": {
+      "diff_arm_minus_cmp": {
+       "point": -1.9329116520694356e-05,
+       "lo": -0.008531447107486646,
+       "hi": 0.008940024359232834
+      },
+      "n_tokens": 11947,
+      "n_logs": 136,
+      "separated": false
+     },
+     "curvature_mae_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": 5.0114068064033984e-05,
+       "lo": 7.308942530376891e-06,
+       "hi": 9.072266777196353e-05
+      },
+      "n_tokens": 11947,
+      "n_logs": 136,
+      "separated": true
+     },
+     "curvature_bias_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": -2.5783289615528642e-05,
+       "lo": -7.180617983442953e-05,
+       "hi": 1.7019004858679083e-05
+      },
+      "n_tokens": 11947,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0005503485795348428,
+       "lo": -0.0015792023642588152,
+       "hi": 0.002540088973064608
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.000829411597971362,
+       "lo": -0.0015679803254214722,
+       "hi": 0.003220142313270013
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_final_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0006716189706788,
+       "lo": -0.007229390610493918,
+       "hi": 0.005588392717205825
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "last_pose_heading_err_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00881733065613588,
+       "lo": -0.024237619781048658,
+       "hi": 0.04264641078458095
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     }
+    },
+    "tactical": {
+     "lateral_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0009056479499424119,
+       "lo": -0.0022598366452381198,
+       "hi": 0.00046591223971407473
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0018070812862397423,
+       "lo": -0.004292383373729325,
+       "hi": 0.0006755756353117842
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00026609898882390404,
+       "lo": -0.0014349029411659692,
+       "hi": 0.001983894689414345
+      },
+      "n_tokens": 7516,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0015160215721031767,
+       "lo": -0.002926216568268586,
+       "hi": -6.358616845147381e-05
+      },
+      "n_tokens": 7353,
+      "n_logs": 136,
+      "separated": true
+     },
+     "lateral_decision.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0024902170046247063,
+       "lo": -0.0051588659242939065,
+       "hi": 0.0
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00026899526451573674,
+       "lo": -0.002889411868985353,
+       "hi": 0.0034447536893197368
+      },
+      "n_tokens": 3005,
+      "n_logs": 108,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0032985156679493643,
+       "lo": -0.0070467899771094605,
+       "hi": 0.0
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0009713616402388103,
+       "lo": -0.005060845166683756,
+       "hi": 0.0027235546544461258
+      },
+      "n_tokens": 1855,
+      "n_logs": 104,
+      "separated": false
+     },
+     "longitudinal_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0019759591635106766,
+       "lo": -8.620356001932116e-05,
+       "hi": 0.0041326212080914386
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0029598438701314844,
+       "lo": -0.00012940638126133496,
+       "hi": 0.006175732225229131
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0016336056009335076,
+       "lo": -0.0019061137386524789,
+       "hi": 0.0055046593378038485
+      },
+      "n_tokens": 4285,
+      "n_logs": 127,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0019326887193095166,
+       "lo": -0.0007108608888955342,
+       "hi": 0.004814054608776266
+      },
+      "n_tokens": 4456,
+      "n_logs": 129,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.steady.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0050000000000000044,
+       "lo": 0.0002686226043345938,
+       "hi": 0.009690483278638508
+      },
+      "n_tokens": 4000,
+      "n_logs": 125,
+      "separated": true
+     },
+     "longitudinal_decision.per_class.steady.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00850359280313695,
+       "lo": 0.002618431356027662,
+       "hi": 0.01479423560746588
+      },
+      "n_tokens": 2036,
+      "n_logs": 129,
+      "separated": true
+     },
+     "longitudinal_decision.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0007770007770008247,
+       "lo": -0.0027442371020856005,
+       "hi": 0.0013158154637318115
+      },
+      "n_tokens": 3861,
+      "n_logs": 133,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00010171095912536732,
+       "lo": -0.001956014409235249,
+       "hi": 0.0017477300433314566
+      },
+      "n_tokens": 5819,
+      "n_logs": 133,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00041165815906463177,
+       "lo": -0.0014833425503262636,
+       "hi": 0.002500645605888729
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0006199946677736268,
+       "lo": -0.001791596687108182,
+       "hi": 0.0032693947844841223
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.005882352941176505,
+       "lo": -0.0004863872400049221,
+       "hi": 0.012478793154567644
+      },
+      "n_tokens": 2040,
+      "n_logs": 122,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00913309683994501,
+       "lo": 0.002109871429624852,
+       "hi": 0.01736834203242263
+      },
+      "n_tokens": 1113,
+      "n_logs": 117,
+      "separated": true
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0024902170046247063,
+       "lo": -0.0051588659242939065,
+       "hi": 0.0
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00026899526451573674,
+       "lo": -0.002889411868985353,
+       "hi": 0.0034447536893197368
+      },
+      "n_tokens": 3005,
+      "n_logs": 108,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0032985156679493643,
+       "lo": -0.0070467899771094605,
+       "hi": 0.0
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0009713616402388103,
+       "lo": -0.005060845166683756,
+       "hi": 0.0027235546544461258
+      },
+      "n_tokens": 1855,
+      "n_logs": 104,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0040000000000000036,
+       "lo": 0.0,
+       "hi": 0.008843557470157906
+      },
+      "n_tokens": 1750,
+      "n_logs": 124,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.002157319306709593,
+       "lo": -0.005241014461302515,
+       "hi": 0.001070664559562242
+      },
+      "n_tokens": 2703,
+      "n_logs": 131,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00026838432635534204,
+       "lo": -0.0038889206712432677,
+       "hi": 0.00365329224861952
+      },
+      "n_tokens": 3726,
+      "n_logs": 121,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0026745095126319285,
+       "lo": -7.007775474302532e-05,
+       "hi": 0.005800310727835927
+      },
+      "n_tokens": 3613,
+      "n_logs": 124,
+      "separated": false
+     },
+     "goal_setting.goal_point_error_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.005620452510992635,
+       "lo": -0.005298042727187224,
+       "hi": 0.016813734985000436
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_long_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00795778633145483,
+       "lo": -0.021872709242221844,
+       "hi": 0.005398120824524382
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_lat_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00197853936234668,
+       "lo": -0.00467132447916634,
+       "hi": 0.008702387737764692
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_bearing_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.008712795158315245,
+       "lo": -0.012695336638949705,
+       "hi": 0.028959397762082426
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_range_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0019865424590741476,
+       "lo": -0.003401060025735053,
+       "hi": -0.0006453084976361786
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "goal_setting.goal_bearing_bias_deg": {
+      "status": "NO-PER-TOKEN-DATA",
+      "reason": "families_run.py emits no per-token array for this metric (only longitudinal.distance_keeping._per_window is exported); a paired CI needs it"
+     }
+    },
+    "strategic": {}
+   },
+   "executed_transparent": {
+    "longitudinal": {
+     "headway_min_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.009801155376530915,
+       "lo": -0.011080607169376649,
+       "hi": 0.029680417597353858
+      },
+      "n_tokens": 6179,
+      "n_logs": 132,
+      "separated": false
+     },
+     "time_gap_min_s": {
+      "diff_arm_minus_cmp": {
+       "point": -0.005154670179386623,
+       "lo": -0.014755714977150445,
+       "hi": 0.0033385528671083234
+      },
+      "n_tokens": 5677,
+      "n_logs": 132,
+      "separated": false
+     },
+     "min_ttc_s": {
+      "diff_arm_minus_cmp": {
+       "point": -0.011726776923358622,
+       "lo": -0.057478608148431864,
+       "hi": 0.031166862102984916
+      },
+      "n_tokens": 6179,
+      "n_logs": 132,
+      "separated": false
+     },
+     "lead_viol": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004662004662004662,
+       "lo": -0.0017025250252936462,
+       "hi": 0.0008220529643069564
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_at_risk": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_progress_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.001921574862546801,
+       "lo": -0.004116969771400477,
+       "hi": 0.0004939874374038143
+      },
+      "n_tokens": 5331,
+      "n_logs": 132,
+      "separated": false
+     },
+     "speed_mae_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0010063374568700656,
+       "lo": -0.0017634568942539812,
+       "hi": 0.003909262885825245
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "speed_bias_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.004609413657852057,
+       "lo": -0.008605269994826989,
+       "hi": -0.0007776483038573149
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": true
+     },
+     "speed_rmse_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0018456259486594462,
+       "lo": -0.0014731501228287148,
+       "hi": 0.005438638385665733
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_0.5_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0005763214226905955,
+       "lo": -0.0007790850339182323,
+       "hi": 0.0020007641015348837
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_1.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0008438992260826339,
+       "lo": -0.002357881909215273,
+       "hi": 0.0006175380308919144
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_2.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0003190350732752423,
+       "lo": -0.001362551466845918,
+       "hi": 0.000649351967133363
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0027024536845212666,
+       "lo": -0.001423385105811098,
+       "hi": 0.006912044007683943
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.004518011456673521,
+       "lo": -0.010191658949990402,
+       "hi": 0.0011260868257759115
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_final_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.009731537611072705,
+       "lo": -0.024737836847585088,
+       "hi": 0.004844022422025134
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "accel_mae_mps2": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0004287436487950824,
+       "lo": -0.0009159971167580549,
+       "hi": 0.0017806036928101228
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_ratio_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0020849237937041742,
+       "lo": -0.003686370891555635,
+       "hi": -0.0005578611111883743
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "ego_progress.progress_ratio_median": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0009444137569343258,
+       "lo": -0.0025490170924314104,
+       "hi": 0.00043936777857654885
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_error_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004035514398437745,
+       "lo": -0.0017259620270536028,
+       "hi": 0.0008419036800169754
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.under_progress_rate": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0033186758483365053,
+       "lo": 0.0010506126095631938,
+       "hi": 0.005507553917116799
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "ego_progress.gt_progress_mean_m": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     },
+     "ego_progress.t0_axis_gt_self_ratio": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     }
+    },
+    "lateral": {
+     "heading_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.010962784562023487,
+       "lo": -0.006492317469435371,
+       "hi": 0.029022075697619835
+      },
+      "n_tokens": 12091,
+      "n_logs": 136,
+      "separated": false
+     },
+     "yaw_rate_mae_degps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.010835596921780155,
+       "lo": -0.0032694540565630812,
+       "hi": 0.024515312122814385
+      },
+      "n_tokens": 11839,
+      "n_logs": 136,
+      "separated": false
+     },
+     "curvature_mae_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00019493794216101507,
+       "lo": -1.7333802008846933e-05,
+       "hi": 0.00038320429796213164
+      },
+      "n_tokens": 11839,
+      "n_logs": 136,
+      "separated": false
+     },
+     "curvature_bias_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": -7.906055403147905e-05,
+       "lo": -0.00020524803542417786,
+       "hi": 5.16923572648516e-05
+      },
+      "n_tokens": 11839,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00020352467023038168,
+       "lo": -0.002418830214812752,
+       "hi": 0.0019473570389467593
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0001258915900396139,
+       "lo": -0.0022409930343233637,
+       "hi": 0.0024951873218390214
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_final_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.002945020090625583,
+       "lo": -0.009484824893328353,
+       "hi": 0.0033125865713252763
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "last_pose_heading_err_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.007944897206276558,
+       "lo": -0.02024378394530597,
+       "hi": 0.037311743728363565
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     }
+    },
+    "tactical": {
+     "lateral_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004939897908776691,
+       "lo": -0.0022078451024389128,
+       "hi": 0.0013212798217944906
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010645600994416693,
+       "lo": -0.004067749247873192,
+       "hi": 0.00208496411228948
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0006652474720596491,
+       "lo": -0.0016229814193297165,
+       "hi": 0.003219414619717503
+      },
+      "n_tokens": 7516,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010099863972817813,
+       "lo": -0.002297774767305616,
+       "hi": 0.0002517086715689422
+      },
+      "n_tokens": 7196,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010672358591248265,
+       "lo": -0.0030241935483870134,
+       "hi": 0.0006560447172868953
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0015829719573264844,
+       "lo": -0.005221581686104593,
+       "hi": 0.002081499288573995
+      },
+      "n_tokens": 3008,
+      "n_logs": 110,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0043980208905992635,
+       "lo": -0.00868239227246114,
+       "hi": -0.000461212217820784
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": true
+     },
+     "lateral_decision.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0019300161735704702,
+       "lo": -0.0030189827796561043,
+       "hi": 0.007670162769030483
+      },
+      "n_tokens": 2029,
+      "n_logs": 107,
+      "separated": false
+     },
+     "longitudinal_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0016466326362588601,
+       "lo": -0.0003837316951432884,
+       "hi": 0.0037387168272803987
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0024516366393170785,
+       "lo": -0.0005742855051658707,
+       "hi": 0.005594377586864793
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.002567094515752655,
+       "lo": -0.0011413310724883747,
+       "hi": 0.006546227000924426
+      },
+      "n_tokens": 4285,
+      "n_logs": 127,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.001300253557210973,
+       "lo": -0.0013625896736993853,
+       "hi": 0.003982241566567332
+      },
+      "n_tokens": 4443,
+      "n_logs": 128,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.steady.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.003750000000000031,
+       "lo": -0.0007474167963910538,
+       "hi": 0.008015000986929715
+      },
+      "n_tokens": 4000,
+      "n_logs": 125,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.steady.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.008476286523190213,
+       "lo": 0.001961493208463994,
+       "hi": 0.015609213292192437
+      },
+      "n_tokens": 1975,
+      "n_logs": 126,
+      "separated": true
+     },
+     "longitudinal_decision.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0015540015540016494,
+       "lo": -0.0035705789279726727,
+       "hi": 0.0005463137638995778
+      },
+      "n_tokens": 3861,
+      "n_logs": 133,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0005155930563455202,
+       "lo": -0.002204131342733673,
+       "hi": 0.0011017368137750192
+      },
+      "n_tokens": 5896,
+      "n_logs": 133,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": -0.0019148363298987087,
+       "hi": 0.0021083888678676607
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 2.0007658132592532e-05,
+       "lo": -0.0023629872653777944,
+       "hi": 0.002656730314487536
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.002450980392156854,
+       "lo": -0.0035057296890011443,
+       "hi": 0.008326890034364228
+      },
+      "n_tokens": 2040,
+      "n_logs": 122,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00526921090926169,
+       "lo": -0.004304423522427009,
+       "hi": 0.01576135581141141
+      },
+      "n_tokens": 1096,
+      "n_logs": 114,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010672358591248265,
+       "lo": -0.0030241935483870134,
+       "hi": 0.0006560447172868953
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0015829719573264844,
+       "lo": -0.005221581686104593,
+       "hi": 0.002081499288573995
+      },
+      "n_tokens": 3008,
+      "n_logs": 110,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0043980208905992635,
+       "lo": -0.00868239227246114,
+       "hi": -0.000461212217820784
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": true
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0019300161735704702,
+       "lo": -0.0030189827796561043,
+       "hi": 0.007670162769030483
+      },
+      "n_tokens": 2029,
+      "n_logs": 107,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": -0.003954697828397249,
+       "hi": 0.004315701268912438
+      },
+      "n_tokens": 1750,
+      "n_logs": 124,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.003741870711142292,
+       "lo": -0.006738681975911337,
+       "hi": -0.0006708151367879594
+      },
+      "n_tokens": 2714,
+      "n_logs": 131,
+      "separated": true
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0016103059581320522,
+       "lo": -0.0031520930355206146,
+       "hi": 0.00684370021481056
+      },
+      "n_tokens": 3726,
+      "n_logs": 121,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.002713593845663942,
+       "lo": -0.0003165590420962344,
+       "hi": 0.005898488764248019
+      },
+      "n_tokens": 3464,
+      "n_logs": 122,
+      "separated": false
+     },
+     "goal_setting.goal_point_error_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.008078313885911292,
+       "lo": -0.003158907793116893,
+       "hi": 0.0197133728541514
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_long_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.009731537514765964,
+       "lo": -0.024737836776497896,
+       "hi": 0.004844022476985571
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_lat_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0008030406018985914,
+       "lo": -0.005656406532006053,
+       "hi": 0.00734940772694425
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_bearing_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0011941047601005117,
+       "lo": -0.027182694705908818,
+       "hi": 0.027856178367136848
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_range_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0020835767388260873,
+       "lo": -0.0036791753060049725,
+       "hi": -0.0005723490851292924
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "goal_setting.goal_bearing_bias_deg": {
+      "status": "NO-PER-TOKEN-DATA",
+      "reason": "families_run.py emits no per-token array for this metric (only longitudinal.distance_keeping._per_window is exported); a paired CI needs it"
+     }
+    },
+    "strategic": {}
+   },
+   "reference": {
+    "longitudinal": {
+     "headway_min_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.010831885973145446,
+       "lo": -0.009913411257955734,
+       "hi": 0.030637848624548738
+      },
+      "n_tokens": 6170,
+      "n_logs": 132,
+      "separated": false
+     },
+     "time_gap_min_s": {
+      "diff_arm_minus_cmp": {
+       "point": -0.005095243910863549,
+       "lo": -0.014874970364467487,
+       "hi": 0.0036196162094611676
+      },
+      "n_tokens": 5666,
+      "n_logs": 132,
+      "separated": false
+     },
+     "min_ttc_s": {
+      "diff_arm_minus_cmp": {
+       "point": 0.006153485017008236,
+       "lo": -0.03719873866105302,
+       "hi": 0.04760251810662364
+      },
+      "n_tokens": 6170,
+      "n_logs": 132,
+      "separated": false
+     },
+     "lead_viol": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004662004662004662,
+       "lo": -0.0017025250252936462,
+       "hi": 0.0008220529643069564
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_at_risk": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "n_tokens": 6435,
+      "n_logs": 133,
+      "separated": false
+     },
+     "lead_progress_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0018888716971442881,
+       "lo": -0.004076776085148145,
+       "hi": 0.0005255000763054275
+      },
+      "n_tokens": 5331,
+      "n_logs": 132,
+      "separated": false
+     },
+     "speed_mae_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0010245039543206325,
+       "lo": -0.0017496026802746312,
+       "hi": 0.003928419598958808
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "speed_bias_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.004604132470279021,
+       "lo": -0.008599239322290323,
+       "hi": -0.0007712160419321241
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": true
+     },
+     "speed_rmse_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00184854232790288,
+       "lo": -0.0014714329499529888,
+       "hi": 0.005442942851622106
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_0.5_mps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0003396179812283906,
+       "lo": -0.001072191641993521,
+       "hi": 0.001785276086384202
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_1.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0008336077721060597,
+       "lo": -0.002313146243253594,
+       "hi": 0.0005884096912311839
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "target_speed_acc.within_2.0_mps": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00016466326362596373,
+       "lo": -0.0011958291605225295,
+       "hi": 0.0008219175855754321
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0027115011964071734,
+       "lo": -0.0014168538284631048,
+       "hi": 0.006920563198954065
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00451762006318579,
+       "lo": -0.0101900427888899,
+       "hi": 0.0011308827254968923
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "along_final_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.009731537611072705,
+       "lo": -0.024737836847585088,
+       "hi": 0.004844022422025134
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "accel_mae_mps2": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00045005595024749656,
+       "lo": -0.0008970579722362453,
+       "hi": 0.0018076801592483954
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_ratio_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.002084923793687077,
+       "lo": -0.0036863708915532757,
+       "hi": -0.0005578611111716154
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "ego_progress.progress_ratio_median": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0009444137569343258,
+       "lo": -0.0025490170924314104,
+       "hi": 0.00043936777857654885
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.progress_error_mean": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00040355143986131603,
+       "lo": -0.001725962027111945,
+       "hi": 0.0008419036799993992
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "ego_progress.under_progress_rate": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0033186758483365053,
+       "lo": 0.0010506126095631938,
+       "hi": 0.005507553917116799
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "ego_progress.gt_progress_mean_m": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     },
+     "ego_progress.t0_axis_gt_self_ratio": {
+      "status": "HUMAN-ONLY",
+      "reason": null
+     }
+    },
+    "lateral": {
+     "heading_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.010813458416990773,
+       "lo": -0.006400267194279064,
+       "hi": 0.028694182331923543
+      },
+      "n_tokens": 12091,
+      "n_logs": 136,
+      "separated": false
+     },
+     "yaw_rate_mae_degps": {
+      "diff_arm_minus_cmp": {
+       "point": 0.011002829353540022,
+       "lo": -0.002648264533759925,
+       "hi": 0.024093945537270917
+      },
+      "n_tokens": 11844,
+      "n_logs": 136,
+      "separated": false
+     },
+     "curvature_mae_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00017927518937003312,
+       "lo": -1.9237497648876777e-05,
+       "hi": 0.0003575713128017287
+      },
+      "n_tokens": 11844,
+      "n_logs": 136,
+      "separated": false
+     },
+     "curvature_bias_1pm": {
+      "diff_arm_minus_cmp": {
+       "point": -9.785102000665731e-05,
+       "lo": -0.00022714148336326737,
+       "hi": 3.125970723821168e-05
+      },
+      "n_tokens": 11844,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00020707962327087825,
+       "lo": -0.0024229844421810058,
+       "hi": 0.0019436491491598314
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00012504793798827352,
+       "lo": -0.002245034256635468,
+       "hi": 0.0024947396866133466
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "cross_final_mae_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0029450200904339585,
+       "lo": -0.00948482489139395,
+       "hi": 0.0033125865686420616
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "last_pose_heading_err_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.007944897206276558,
+       "lo": -0.02024378394530599,
+       "hi": 0.0373117437283627
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     }
+    },
+    "tactical": {
+     "lateral_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 8.233163181292635e-05,
+       "lo": -0.0016089519021454668,
+       "hi": 0.0018995102885388901
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": -7.731426224300009e-05,
+       "lo": -0.0030497450580172472,
+       "hi": 0.0030800180203734754
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0014635444385311391,
+       "lo": -0.0007058487808725394,
+       "hi": 0.003965381356530569
+      },
+      "n_tokens": 7516,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0008267035681652768,
+       "lo": -0.002110294542275723,
+       "hi": 0.00041445310921721926
+      },
+      "n_tokens": 7211,
+      "n_logs": 136,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010672358591249376,
+       "lo": -0.003024193548387122,
+       "hi": 0.0006560447172870035
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004235583751878158,
+       "lo": -0.003826868370135994,
+       "hi": 0.0030805249234834103
+      },
+      "n_tokens": 3005,
+      "n_logs": 109,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.003848268279274314,
+       "lo": -0.007932025376368815,
+       "hi": 0.0
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": false
+     },
+     "lateral_decision.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0028588709677418445,
+       "lo": -0.0020699579233508345,
+       "hi": 0.008773622391454954
+      },
+      "n_tokens": 2018,
+      "n_logs": 107,
+      "separated": false
+     },
+     "longitudinal_decision.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0014819693726330074,
+       "lo": -0.0004665213472103968,
+       "hi": 0.0035406502436932065
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 0.002208754384517231,
+       "lo": -0.000694482227335838,
+       "hi": 0.005278848945570925
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00210035005834297,
+       "lo": -0.0014844320280618217,
+       "hi": 0.005941236907572079
+      },
+      "n_tokens": 4285,
+      "n_logs": 127,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0013663064440322392,
+       "lo": -0.0011899632240043253,
+       "hi": 0.003998670989544772
+      },
+      "n_tokens": 4422,
+      "n_logs": 128,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.steady.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.003750000000000031,
+       "lo": -0.000544151067025128,
+       "hi": 0.007943555114921003
+      },
+      "n_tokens": 4000,
+      "n_logs": 125,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.steady.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.007239956438444883,
+       "lo": 0.0009120049486222276,
+       "hi": 0.01410272847393604
+      },
+      "n_tokens": 1998,
+      "n_logs": 126,
+      "separated": true
+     },
+     "longitudinal_decision.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0015540015540015384,
+       "lo": -0.0035705789279726727,
+       "hi": 0.000546313763899575
+      },
+      "n_tokens": 3861,
+      "n_logs": 133,
+      "separated": false
+     },
+     "longitudinal_decision.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.00041376298411466284,
+       "lo": -0.0020321267477022256,
+       "hi": 0.001221172814132447
+      },
+      "n_tokens": 5891,
+      "n_logs": 133,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.accuracy": {
+      "diff_arm_minus_cmp": {
+       "point": 0.00024699489543877906,
+       "lo": -0.0016412559408785692,
+       "hi": 0.002302227673214018
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.kappa": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0003431623979582854,
+       "lo": -0.0020404073440173946,
+       "hi": 0.0029328620708619266
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0034313725490195957,
+       "lo": -0.0023283905280056553,
+       "hi": 0.009130445435106651
+      },
+      "n_tokens": 2040,
+      "n_logs": 122,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.lane_keep.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.005002373388834136,
+       "lo": -0.004390179827424891,
+       "hi": 0.015267832751248328
+      },
+      "n_tokens": 1116,
+      "n_logs": 114,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0010672358591249376,
+       "lo": -0.003024193548387122,
+       "hi": 0.0006560447172870035
+      },
+      "n_tokens": 2811,
+      "n_logs": 102,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_left.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0004235583751878158,
+       "lo": -0.003826868370135994,
+       "hi": 0.0030805249234834103
+      },
+      "n_tokens": 3005,
+      "n_logs": 109,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.recall": {
+      "diff_arm_minus_cmp": {
+       "point": -0.003848268279274314,
+       "lo": -0.007932025376368815,
+       "hi": 0.0
+      },
+      "n_tokens": 1819,
+      "n_logs": 92,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.turn_right.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0028588709677418445,
+       "lo": -0.0020699579233508345,
+       "hi": 0.008773622391454954
+      },
+      "n_tokens": 2018,
+      "n_logs": 107,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0,
+       "lo": -0.003954697828397249,
+       "hi": 0.004315701268912438
+      },
+      "n_tokens": 1750,
+      "n_logs": 124,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.accelerate.precision": {
+      "diff_arm_minus_cmp": {
+       "point": -0.0039512273061956815,
+       "lo": -0.006944444444444422,
+       "hi": -0.0008528010465499003
+      },
+      "n_tokens": 2714,
+      "n_logs": 131,
+      "separated": true
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.recall": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0016103059581320522,
+       "lo": -0.0030572558002854634,
+       "hi": 0.006774724522333019
+      },
+      "n_tokens": 3726,
+      "n_logs": 121,
+      "separated": false
+     },
+     "maneuver_5way_collapsed.per_class.brake_stop.precision": {
+      "diff_arm_minus_cmp": {
+       "point": 0.002717257320344335,
+       "lo": -0.00036448287700185933,
+       "hi": 0.00587702185837028
+      },
+      "n_tokens": 3460,
+      "n_logs": 122,
+      "separated": false
+     },
+     "goal_setting.goal_point_error_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.008078313885881983,
+       "lo": -0.0031589077931561283,
+       "hi": 0.019713372854140286
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_long_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": -0.009731537514765964,
+       "lo": -0.024737836776497896,
+       "hi": 0.004844022476985571
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_lat_bias_m": {
+      "diff_arm_minus_cmp": {
+       "point": 0.000803040601859057,
+       "lo": -0.005656406532396897,
+       "hi": 0.00734940772711593
+      },
+      "n_tokens": 12146,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_bearing_mae_deg": {
+      "diff_arm_minus_cmp": {
+       "point": 0.0011941047950836392,
+       "lo": -0.027182694714100196,
+       "hi": 0.0278561784044233
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": false
+     },
+     "goal_setting.goal_range_ratio": {
+      "diff_arm_minus_cmp": {
+       "point": -0.002083576738825199,
+       "lo": -0.003679175306003568,
+       "hi": -0.000572349085128876
+      },
+      "n_tokens": 12053,
+      "n_logs": 136,
+      "separated": true
+     },
+     "goal_setting.goal_bearing_bias_deg": {
+      "status": "NO-PER-TOKEN-DATA",
+      "reason": "families_run.py emits no per-token array for this metric (only longitudinal.distance_keeping._per_window is exported); a paired CI needs it"
+     }
+    },
+    "strategic": {}
+   }
+  },
+  "families_note": null,
   "tactical_command_adherence": {
    "status": "COMPUTED",
    "invalid": [],
@@ -3321,13 +5234,25 @@
    }
   },
   "unsafe_as_planned": {
-   "DEFINITION_NOTE": "STAND-IN, not the D-REFE-HEADATTR-1 text (not found in the tip export, repo checkout or mirror): a pick is 'unsafe as planned' if its tracked NC, DAC or TTC < 1 while some proposal of the 64 has all three == 1 (a miss = a safe proposal existed and was not picked)",
-   "tokens_with_a_safe_proposal": 12116,
-   "misses_k_ship": 743,
-   "misses_k_ens": 741,
-   "misses_k_b_only": 734,
-   "fixed_by_ens_(ship_miss_and_ens_safe)": 37,
-   "created_by_ens_(ship_ok_and_ens_miss)": 35
+   "definition": "PLAN_REFE_9455.md \u00a71.2 (D-REFE-HEADATTR-1): safety miss = pick fails NC/DAC/TTC/DDC tracked while an all-pass proposal exists; unsafe as planned = it also fails a tracked-failing term on the planned (tp) trajectory; else tracker-induced",
+   "tokens_with_a_safe_proposal": 12012,
+   "safety_misses": {
+    "k_ship": 1222,
+    "k_ens": 1217,
+    "k_b_only": 1218
+   },
+   "unsafe_as_planned": {
+    "k_ship": 952,
+    "k_ens": 942,
+    "k_b_only": 938
+   },
+   "tracker_induced": {
+    "k_ship": 270,
+    "k_ens": 275,
+    "k_b_only": 280
+   },
+   "unsafe_as_planned_fixed_by_ens": 39,
+   "unsafe_as_planned_created_by_ens": 34
   },
   "M6_brier": {
    "per_term": {
