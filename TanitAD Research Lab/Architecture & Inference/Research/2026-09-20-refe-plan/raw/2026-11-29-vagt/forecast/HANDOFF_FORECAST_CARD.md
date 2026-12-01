@@ -13,7 +13,8 @@
    - The card's bars must be set against a0m cells (+2.349 agg32 / +2.806 prog, dac_nc_ttc), never d0m.
 3. **Navtest frames:**
    - t0 − 0.5 s is done (`NTPREV_RESULT.md`: 12,140 / 12,146; 6 tokens are OpenScene release gaps).
-   - t0 − 1.0 s is extracting (`THREE_FRAME_COVERAGE.md`, ETA ~16:00Z). Its MANIFEST lists every gap token.
+   - t0 − 1.0 s is DONE at 11:50Z (`NTPREV10_RESULT.md`): **12,134 / 12,146 tokens have all three frames**.
+   - The 12 gap tokens (6 per offset) come from the same 6 unreleased keyframes.
 4. **Trainval coverage without a download:** 3-frame-ready keys POOL50 34,199 / 49,841 (68.6 %), HC40 2,330 / 3,482 (66.9 %) (`probe/pred_probe10.out`).
    - The card declares this training-pool restriction.
    - Full coverage = a fresh archive stream (~680 GB). That needs a PI go; the go has NOT been given.
