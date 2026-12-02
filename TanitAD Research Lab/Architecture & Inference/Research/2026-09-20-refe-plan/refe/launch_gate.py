@@ -1459,6 +1459,11 @@ PROFILES.update(VDG.profiles())
 import vagt_gate as VAG  # noqa: E402
 PROFILES.update(VAG.profiles())
 
+# LEVEL 2 (PREREG_LEVEL2.md, FROZEN sha256 fb33a40a): the scorer-stack trainer refe/l2_train.py on C1's frozen visual_ctx.  Profiles refe_l2_s0 / _s1 / _red (+ _s0red: s0 and red in one trunk pass),
+# rules and checks live in refe/l2_gate.py (runner "l2").  NEW dicts: no existing profile's fingerprint moves.
+import l2_gate as L2G  # noqa: E402
+PROFILES.update(L2G.profiles())
+
 
 def parse_args_string(s: str) -> list:
     return GT.argv_from_string(s)
@@ -1545,6 +1550,8 @@ def profile_refusals(prof: dict, argv: list) -> list:
         out += VDG.refusals(prof, argv)
     if prof.get("vagt_rules"):                           # VAGT-TRK agent-head trainer
         out += VAG.refusals(prof, argv)
+    if prof.get("l2_rules"):                             # Level 2 scorer trainer: the exact flag set, G-DVB coverage of every parser dest, a fresh --out
+        out += L2G.refusals(prof, argv)
     if prof.get("field_arm"):
         got = GT.flag_values(argv, "--w-field")
         try:
@@ -2195,6 +2202,10 @@ def run_checks(prof: dict, argv: list, pkg: Path, out_dir: Path, *, only=None, a
         return status
     if prof.get("runner") == "vagt":                     # vagt/build/vagt_train.py (VAGT-TRK head): its own BUILD / SMOKE runs and checks, vagt_gate.py
         VAG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
+                       suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
+        return status
+    if prof.get("runner") == "l2":                       # refe/l2_train.py (Level 2 scorer stack): its own BUILD / SMOKE runs and checks, refe/l2_gate.py
+        L2G.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
                        suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
         return status
     b_argv, s_argv = derived_argvs(prof, argv, work, gate_sets, gate_pdm, gate_bank)
