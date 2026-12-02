@@ -96,3 +96,13 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DI
   * Far: the unpooled grid reads +0.092, inside the permutation draws, and the same as its pooled form (-0.008), so pooling is not where the far cue is lost.
 * So the lead-gap scope above is unchanged: ENCODED-BEYOND-EGO under 30 m, and no linear read of this frozen encoder finds it from 30 m out, now at native resolution, unpooled, and with power on the mid bin.
 * Next on the encoding: the zero-training reads this card named are used up. The committed levers are a trained distance read (B2-style) and the front tele camera, and both need the PI.
+
+## Update 2026-12-02 (1): a trained read of the lead's distance from 30 m out (row 248)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DINOv3 ViT-L/16, the only thing trained is the read, family LONGITUDINAL only.
+
+* Card ADD171 (the PI's go "B2 trained distance read") trained a boosted-tree read of the frozen tokens on the EGO ridge's residual, seeds 0 and 1, on the mid bin (30 to 60 m, 146 clips) and the far bin (60 m and over, 25 clips), for the deployed frame and for the native-resolution crop. Names: all four arms `B2-<arm>-INSTRUMENT-LIMITED` (row 248); every other control passes.
+  * The read reads at or below zero beyond ego on every arm and both seeds (mid deployed frame -0.017 and -0.013, mid crop -0.073 and -0.015, far -0.064 to -0.006).
+  * The planted check failed on every arm, so these are not a negative about the tokens. A diagnostic beside the names shows why: even a ridge handed the planted feature itself reads +0.084 on the mid deployed frame and +0.124 on the mid crop, so the bar sits at the ceiling an oracle reaches with 146 clips. On the mid deployed frame the read also falls about 0.15 below that oracle, fitting clip-level structure it cannot carry out of fold.
+* So the lead-gap scope above stands: ENCODED-BEYOND-EGO under 30 m, and from 30 m out neither a linear nor this trained read finds it, at a power where a cue of the planted size is not recoverable.
+* Next on the encoding (committed, card section 7): power. A mid label build from `obstacle.offline` on more of the 4,719 pool clips, and a far label build beyond 60 m, both CPU only and zero training, each a new card; the same read then reruns unchanged. After them: encoder fine-tuning with a distance loss or the front tele camera, both the PI's.
