@@ -45,3 +45,34 @@
 **Execution.**
 * Run 2's status files are kept as `C:/Users/Admin/deepbank/*_run2.*`, and its records in `run_logs/`.
 * The prelaunch and train chain are relaunched as run 3. Both GPU smokes are reused (PASS, same argv). k-reach runs all six modes again, from `count` on T6_s0.
+
+## AM4 revision (2026-12-02 ~18:43Z; run 4 launched 18:44:37Z): the lift wraps `DaggerBank.coverage`, never `COVERAGE_MIN`
+
+**What happened (MEASURED).** Sources: `run_logs/t6_kreach_run3/KREACH_only3.json` and `run_logs/T6_PRELAUNCH_run3.json`.
+* Prelaunch run 3:
+  * k-reach T6_s0 `count` PASS again, with the same counts (1: 23, 2: 15, 3: 7).
+  * `only3` was refused again before its selfcheck, for a new reason: `bank matching constants sha256 8f94b3b5e35f != this tree's eff62464da6c`.
+* `COVERAGE_MIN` is one of the matching constants. `v8f_dagger.constants()` includes it, the bank header records the hash of those constants, and the trainer compares the two.
+* So lowering the constant in the process changed the tree's hash and broke the bank match. The first AM4 test never computed that hash.
+
+**Change.** `lifted_floor` now wraps `DG.DaggerBank.coverage` for the two masked modes, and restores the method on exit.
+* The real fraction is computed as before.
+* `blocked` is read against 0.0.
+* The record keeps the arm's floor and verdict as `arm_min` and `arm_blocked`, and marks `probe_floor_lifted: true`.
+* `COVERAGE_MIN` and `constants()` are never touched.
+* The k-reach record adds `constants_sha256`. `coverage_floor_restored` now also requires that the method is restored and the constants hash is unchanged.
+
+**Controls.**
+* The fixture test now also asserts, inside the block:
+  * the real fraction is 0.25;
+  * `arm_blocked` is true;
+  * `COVERAGE_MIN` is unchanged and `constants_sha256()` is unchanged.
+* After the block, `coverage()` reads blocked again.
+* Green: 10 passed.
+* Red:
+  * new mutant `const` (the first AM4 form, which lowers `COVERAGE_MIN`) fails;
+  * `floor` fails 2 tests;
+  * `count` fails 4;
+  * `mask` fails 2.
+* Results: `kit3/green_run_kreach_am4.txt`, `kit3/red_run_kreach_am4.txt`. The first form is kept as `run_logs/db_kreach_am4_first_form.py`.
+* Prelaunch run 4 relaunched with the revision.

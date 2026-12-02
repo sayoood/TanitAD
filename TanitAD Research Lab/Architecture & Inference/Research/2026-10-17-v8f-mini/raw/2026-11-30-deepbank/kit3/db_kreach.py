@@ -5,9 +5,12 @@ usage: db_kreach.py <argv.json> <out_dir> <result.json> --mode count|only3|drop3
   count : bank unchanged.   PASS = selfcheck passed AND drawn tick-3 > 0.
   only3 : every non-tick-3 record marked not-OK in THIS PROCESS (the bank files are never written). PASS = selfcheck passed AND drawn > 0 AND every drawn row is tick 3.
   drop3 : tick-3 records marked not-OK (control and red arm). PASS = drawn tick-3 == 0 AND kreach_verdict(counts) == FAIL.
-AM4 (2026-12-02): in the two MASKED modes the arm-launch coverage floor (v8f_dagger.COVERAGE_MIN, 0.5) is set to 0.0 in THIS PROCESS only, and restored after.
+AM4 (2026-12-02): in the two MASKED modes the arm-launch coverage floor (0.5) is lifted to 0.0 in THIS PROCESS only, and restored after.
   The mask itself removes eligible states (only3 on the real T6_s0 bank: coverage 0.3091), so the trainer refused before its selfcheck ran. The floor is the
   arm's launch guard, not part of k-reach's criterion; `count` keeps it (the arm's real path, coverage 0.807). The probe's coverage is recorded.
+  AM4 revision: the lift wraps DaggerBank.coverage (the real fraction is computed; `blocked` is read against 0.0 and the arm's verdict kept as `arm_blocked`).
+  It does NOT touch v8f_dagger.COVERAGE_MIN: that constant enters constants() and so the bank's matching-constants sha256, and changing it made the trainer
+  refuse the bank (run 3: "bank matching constants sha256 8f94b3b5e35f != this tree's eff62464da6c").
 Env DB_KREACH_TREE = the code tree (default C:/Users/Admin/lever3/tree_cdb). The trainer's selfcheck.json lands in <out_dir>; <result.json> is the driver's record."""
 import json
 import os
@@ -71,17 +74,23 @@ def probe_floor(mode):
 
 
 class lifted_floor:
-    """Context manager: sets DG.COVERAGE_MIN to probe_floor(mode) inside the block (no-op for count) and always restores the original."""
+    """Context manager: inside the block DG.DaggerBank.coverage returns the real coverage read against probe_floor(mode) (no-op for count), keeping the arm's
+    floor and verdict as `arm_min` / `arm_blocked`. DG.COVERAGE_MIN and constants() are never touched. Always restores the original method."""
     def __init__(self, DG, mode):
-        self.DG, self.floor, self.orig = DG, probe_floor(mode), DG.COVERAGE_MIN
+        self.DG, self.floor, self.orig = DG, probe_floor(mode), DG.DaggerBank.coverage
 
     def __enter__(self):
         if self.floor is not None:
-            self.DG.COVERAGE_MIN = self.floor
+            orig, floor = self.orig, self.floor
+
+            def coverage(bank, wins):
+                c = orig(bank, wins)
+                return {**c, "min": floor, "blocked": bool(c["fraction"] < floor), "arm_min": c["min"], "arm_blocked": c["blocked"], "probe_floor_lifted": True}
+            self.DG.DaggerBank.coverage = coverage
         return self
 
     def __exit__(self, *exc):
-        self.DG.COVERAGE_MIN = self.orig
+        self.DG.DaggerBank.coverage = self.orig
         return False
 
 
@@ -139,7 +148,7 @@ def main():
     DG.DaggerSwap.apply = _rec_apply
     if mode != "count":
         DG.DaggerBank.__init__ = _masked_init
-    res = {"mode": mode, "argv": argv_p, "out": out_dir, "coverage_floor_arm": DG.COVERAGE_MIN}
+    res = {"mode": mode, "argv": argv_p, "out": out_dir, "coverage_floor_arm": DG.COVERAGE_MIN, "constants_sha256": DG.constants_sha256()}
     lf = lifted_floor(DG, mode)
     res["coverage_floor_probe"] = DG.COVERAGE_MIN if lf.floor is None else lf.floor
     try:
@@ -167,7 +176,7 @@ def main():
         res["probe_coverage"] = (((s.get("info") or {}).get("dagger") or {}).get("coverage") or {}).get("fraction")
         sc_ok = res["rc"] == 0 and not res["refused"] and bool(res["dagger_probe_pass"])
     res["selfcheck_ok"] = sc_ok
-    res["coverage_floor_restored"] = DG.COVERAGE_MIN == res["coverage_floor_arm"]
+    res["coverage_floor_restored"] = DG.COVERAGE_MIN == res["coverage_floor_arm"] and DG.DaggerBank.coverage is lf.orig and DG.constants_sha256() == res["constants_sha256"]
     res["counts_by_tick"] = {str(k): v for k, v in sorted(rec["counts"].items())}
     res["bank_ticks_seen"] = rec["seen_bank_ticks"]
     res["n_apply_calls"] = rec["n_apply"]

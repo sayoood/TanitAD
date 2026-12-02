@@ -1,6 +1,6 @@
 """CPU synthetic tests of db_kreach (counting, masks, verdict, and the REAL DaggerBank.pick / DaggerSwap.apply selection path on a tiny bank).
 DaggerSwap.apply is the real method; only ``swap_rows`` (the tensor rebuild, needs a full batch) is stubbed, so the draw / pick / record_idx path is real.
-Env DB_KREACH_MUTATE=count|mask|floor mutates for the red run."""
+Env DB_KREACH_MUTATE=count|mask|floor|const mutates for the red run."""
 import os
 import sys
 import unittest.mock as mk
@@ -26,6 +26,20 @@ if MUT == "mask":       # a drop3 mask that leaves tick-3 rows OK
     K.mask_reason = lambda reason, tick, mode: _m(reason, tick, "count" if mode == "drop3" else mode)
 if MUT == "floor":      # AM4 mutant: the masked modes keep the arm's coverage floor
     K.probe_floor = lambda mode: None
+if MUT == "const":      # AM4-revision mutant: the first AM4 form, which lowered COVERAGE_MIN (it changes the matching-constants sha256)
+    class _ConstLift:
+        def __init__(self, DG, mode):
+            self.DG, self.orig, self.floor = DG, DG.COVERAGE_MIN, K.probe_floor(mode)
+
+        def __enter__(self):
+            if self.floor is not None:
+                self.DG.COVERAGE_MIN = self.floor
+            return self
+
+        def __exit__(self, *exc):
+            self.DG.COVERAGE_MIN = self.orig
+            return False
+    K.lifted_floor = _ConstLift
 
 SCALARS = ("ci", "t0", "tick", "j", "r", "e_lat", "dpsi", "reason")
 
@@ -142,9 +156,14 @@ def test_only3_low_coverage_runs_under_lifted_floor_only():
     b = low_tick3_bank("only3")
     cov = b.coverage(WINS)
     assert abs(cov["fraction"] - 0.25) < 1e-12 and cov["blocked"] is True      # the real-bank refusal, reproduced: the trainer raises on blocked
+    sha0 = G.constants_sha256()
     with K.lifted_floor(G, "only3"):
-        assert b.coverage(WINS)["blocked"] is False
+        c = b.coverage(WINS)
+        assert c["blocked"] is False and abs(c["fraction"] - 0.25) < 1e-12           # the real fraction, read against the probe floor
+        assert c["arm_blocked"] is True and c["arm_min"] == orig                    # the arm's verdict is kept in the record
+        assert G.COVERAGE_MIN == orig and G.constants_sha256() == sha0             # the bank's matching constants are untouched (run 3's refusal)
     assert G.COVERAGE_MIN == orig                                                  # restored
+    assert b.coverage(WINS)["blocked"] is True                                     # the method is restored too
     try:
         with K.lifted_floor(G, "only3"):
             raise SystemExit(1)                                                     # the trainer refusing inside the block

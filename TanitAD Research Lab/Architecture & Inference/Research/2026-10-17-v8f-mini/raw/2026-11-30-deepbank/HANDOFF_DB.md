@@ -79,3 +79,8 @@
 - Deleted lever 3's banks `C:/Users/Admin/lever3/bank/s0` and `s1` (2.13 GB each) at 18:32Z per the go (DELETIONS.log). Neither the identity control nor the read reads them (grep of `read/`).
 - 18:38:36Z run 3 launched (prelaunch + train chain, WMI detached). Both smokes reused. At launch the lock was held by another session's `vdactrk-hc40-dump`. Watcher restarted.
 - NEXT unchanged: after t6_chain DONE, identity controls, read, four families + U, C, F, registers, land.
+
+## 2026-12-02 18:46Z (UTC) -- run 3: only3 refused on the bank's constants hash; AM4 revision; run 4 launched
+- Run 3: k-reach T6_s0 `count` PASS (1: 23, 2: 15, 3: 7); `only3` refused before its selfcheck: "bank matching constants sha256 8f94b3b5e35f != this tree's eff62464da6c". AM4's first form lowered `v8f_dagger.COVERAGE_MIN`, which is one of the matching constants hashed into the bank header.
+- AM4 revision (appended to `PREREG_V8F_DEEPBANK_AM4.md`): the lift wraps `DaggerBank.coverage` (real fraction; blocked read against 0.0; arm floor and verdict kept as `arm_min` / `arm_blocked`); `COVERAGE_MIN` and `constants()` untouched. Tests 10 passed; mutants count / mask / floor / const RED (const = the first form). First form kept as `run_logs/db_kreach_am4_first_form.py`; run-3 records in `run_logs/t6_kreach_run3/`, `T6_PRELAUNCH_run3.json`.
+- 18:44:37Z run 4 launched (both smokes reused; k-reach waits for the lock, held by another session's `vdactrk-hc40-dump`). Watcher restarted.
