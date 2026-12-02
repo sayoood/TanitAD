@@ -336,7 +336,9 @@ class RealHistCtx:
         sl = rec.slots[s]
         img = self.fr.load(sl.log, sl.key) if self.kind == "train" else self._decode_navtest(sl.refs)
         with torch.no_grad(), self.amp():
-            return self.VT.visual_ctx(self.src.planner.model, torch.from_numpy(img)[None].to(self.device), self._calib(sl.log))
+            # MM 2026-12-02 ~23:08Z: the TRAINER-LOADED trunk (forecast_train.py:455 VT.load_trunk), not the planner's instance: identical weights, yet on cuda
+            # bf16 the planner instance differs by up to 0.0156 (vagt/dump/diag/ctx_diag_cuda.json).  Same instance as the current-frame ctx (vagt_dump._trainer_model).
+            return self.VT.visual_ctx(self.src._trainer_model(self.device), torch.from_numpy(img)[None].to(self.device), self._calib(sl.log))
 
 
 # ============================================================================================ the dump loop

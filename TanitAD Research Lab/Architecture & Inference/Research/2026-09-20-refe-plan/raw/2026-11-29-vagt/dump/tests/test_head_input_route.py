@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np  # noqa: E402
 import pytest
 
 DUMP = Path(__file__).resolve().parents[1]
@@ -29,8 +30,25 @@ def route_ok(records_src: str) -> bool:
 
 
 def helper_ok(src: str) -> bool:
-    return "VT.visual_ctx(self.planner.model, img.to(device), cal)" in src and "torch.no_grad()" in src and "(self.amp or contextlib.nullcontext)()" in src \
-        and src.index("torch.no_grad()") < src.index("visual_ctx")
+    """MM 2026-12-02 ~23:00Z: the head ctx runs on the TRAINER-LOADED trunk (m = self._trainer_model(device)), never on self.planner.model
+    (diag/ctx_diag_cuda.json: identical weights, yet the planner instance differs on cuda by up to 0.0156)."""
+    return "m = self._trainer_model(device)" in src and "VT.visual_ctx(m, img.to(device), cal)" in src and "self.planner.model" not in src \
+        and "torch.no_grad()" in src and "(self.amp or contextlib.nullcontext)()" in src and src.index("torch.no_grad()") < src.index("visual_ctx")
+
+
+def test_trainer_model_uses_the_trainers_loader_and_checks_the_shapes():
+    src = inspect.getsource(D._TrainerRouteMixin._trainer_model)
+    assert "self.VT.load_trunk(" in src and "raise Refused" in src and "state_dict()" in src
+
+
+def test_regression_head_ctx_on_the_planner_instance_fails():
+    src = inspect.getsource(D._TrainerRouteMixin._trainer_ctx)
+    assert not helper_ok(src.replace("VT.visual_ctx(m, img.to(device), cal)", "VT.visual_ctx(self.planner.model, img.to(device), cal)"))
+
+
+def test_finish_log_moves_the_trainer_trunk_off_the_gpu():
+    for cls in (D.NavtestSource, D.Hc40Source):
+        assert "self._trunk_to_cpu()" in inspect.getsource(cls.finish_log)
 
 
 SOURCES = (D.NavtestSource, D.Hc40Source)
@@ -88,16 +106,43 @@ def test_runmeta_records_the_route():
     assert 'head_input_route' in inspect.getsource(D.dump_set)
 
 
-def test_per_sample_calib_without_calib_is_refused():
+class _Cal:                                                    # a CalibTable stand-in holding one log
+    logs = {"in_table": None}
+
+    def get(self, log):
+        return np.full((1, 16), 2.0)
+
+
+def _route(psc, table):
+    import torch
+
     class P:
-        per_sample_calib = True
-        class model:  # noqa: N801
-            class cfg:
-                cameras = ("a",)
+        per_sample_calib = psc
+        _calib_cache = {}
+
+        @classmethod
+        def _calib_for(cls, log):
+            cls._calib_cache[log] = torch.full((1, 1, 16), 7.0, dtype=torch.float64)
     s = D._TrainerRouteMixin()
-    s.calib_path = None
-    with pytest.raises(D.Refused):
-        s._setup_trainer_route(P)
+    s.planner, s._calib, s._psc, s.calib_sources = P, (_Cal() if table else None), psc, {}
+    return s
+
+
+def test_calib_route_table_when_the_table_holds_the_log_else_the_planners_own():
+    """MM 2026-12-02: calib_table_564.json holds 0 of the 136 navtest logs; a table-only route raised there.  Table row when present, else the planner's per-log calib."""
+    s = _route(True, True)
+    assert float(s._trainer_cal("in_table", "cpu")[0, 0, 0]) == 2.0 and s.calib_sources["in_table"] == "table"
+    assert float(s._trainer_cal("navtest_log", "cpu")[0, 0, 0]) == 7.0 and s.calib_sources["navtest_log"] == "planner"
+    s2 = _route(True, False)                                  # no table at all (forecast_dump builds the sources without one): the planner's calib everywhere
+    assert float(s2._trainer_cal("in_table", "cpu")[0, 0, 0]) == 7.0
+    s3 = _route(False, False)                                 # a non-per-sample checkpoint: no calib, as RealTrainerCtx
+    assert s3._trainer_cal("x", "cpu") is None and s3.calib_sources["x"] == "none"
+
+
+def test_regression_table_only_route_raises_on_a_navtest_log():
+    s = _route(True, True)
+    with pytest.raises(KeyError):
+        np.asarray(s._calib.logs["navtest_log"])           # what the pre-fix table-only route did (CalibTable.get -> self.logs[log])
 
 
 def test_functional_casting_amp_trainer_route_vs_fp32_tap():
@@ -112,7 +157,8 @@ def test_functional_casting_amp_trainer_route_vs_fp32_tap():
     class Probe(D._TrainerRouteMixin):
         pass
     p = Probe()
-    p.VT, p._calib = src.VT, None
+    p.VT, p._calib, p._psc, p.calib_sources = src.VT, None, False, {}
+    p._tr_model = src.model                                 # the trainer-loaded trunk (here the fixture trunk; load_trunk is not called)
     p.planner = type("PL", (), {"model": src.model})()
     p.amp = lambda: torch.autocast("cpu", dtype=torch.bfloat16)
     img = src._img("logA", "t1")

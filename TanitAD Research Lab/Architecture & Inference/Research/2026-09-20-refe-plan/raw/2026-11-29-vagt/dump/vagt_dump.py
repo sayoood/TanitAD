@@ -302,23 +302,64 @@ class _TrainerRouteMixin:
     """the head-input context by the TRAINER's function (amendment 2026-12-02): VT.visual_ctx under no_grad + the trainer amp (as RealTrainerCtx.__call__)."""
     amp = None                                                  # set by the driver (dump_set / _cmd_ctrlctx)
     calib_path = None
-    HEAD_INPUT_ROUTE = "trainer_visual_ctx_on_planner_model"
+    HEAD_INPUT_ROUTE = "trainer_visual_ctx_on_trainer_loaded_trunk"
+    TRUNK_BACKBONE = "vitl16"                                    # the trainer's --backbone (run_vagt_dump.sh ctrlctx; REFePlanner(backbone="vitl16"))
 
     def _setup_trainer_route(self, planner):
         _, VT, _ = _boot()
         cams = tuple(planner.model.cfg.cameras)
-        self.VT, self._calib = VT, None
-        psc = bool(getattr(planner, "per_sample_calib", False))
-        if psc and not self.calib_path:
-            raise Refused("the checkpoint was trained per-sample-calibrated and --calib is not named")
+        self.VT, self._calib, self._tr_model = VT, None, None
+        self._psc = bool(getattr(planner, "per_sample_calib", False))
+        self.calib_sources = {}                                  # log -> "table" | "planner" | "none" (reported in the per-log report)
         if self.calib_path:
             self._calib = VT.CalibTable(self.calib_path, cams)
 
+    def _trainer_cal(self, log, device):
+        """MM 2026-12-02 ~22:45Z: the trainer's CalibTable row when the table holds the log; else, for a per-sample-calibrated C1, the planner's OWN per-log calib
+        (float64 [1, n_cam, 16], what the tap fed the model).  Why: calib_table_564.json holds 0 of the 136 navtest logs (MEASURED), so a table-only route would
+        raise on every navtest log; and the planner's calib equals the table on HC40 (cpu diag: tap == trainer ctx EXACTLY; diag/calib_equal_hc40.json: all 40 logs)."""
+        import torch
+        if self._calib is not None and log in self._calib.logs:
+            self.calib_sources[log] = "table"
+            return torch.from_numpy(self._calib.get(log))[None].to(device)
+        if self._psc:
+            pl = self.planner
+            if log not in pl._calib_cache:
+                pl._calib_for(log)
+            self.calib_sources[log] = "planner"
+            return pl._calib_cache[log].to(device)
+        self.calib_sources[log] = "none"
+        return None
+
+    def _trainer_model(self, device):
+        """MM 2026-12-02 ~23:00Z: the C1 trunk loaded by the TRAINER's loader (VT.load_trunk, as RealTrainerCtx / vagt_train), not the planner's instance.
+        Why (MEASURED, diag/ctx_diag_cuda.json): the two instances have identical state dicts (643 tensors, max |diff| 0.0) and each repeats bit-exactly, yet on cuda
+        under the same bf16 autocast they differ by up to 0.0156 on 41 % of ctx elements; the trainer-loaded instance on the planner's image equals the reference
+        EXACTLY.  Loaded lazily on cpu (the ckpt sha is checked by load_trunk), moved to the device per log, back to cpu in finish_log."""
+        if self._tr_model is None:
+            meta = getattr(self, "_meta", None) or {}
+            ck = getattr(self, "ckpt", None) or meta.get("ckpt")
+            sha = meta.get("ckpt_sha256") or getattr(self, "c1_sha256", None)
+            if not ck or not sha:
+                raise Refused("trainer-loaded trunk: no ckpt / ckpt_sha256 on the source")
+            m, _, _ = self.VT.load_trunk(types.SimpleNamespace(ckpt=ck, ckpt_sha256=sha, backbone=self.TRUNK_BACKBONE), "cpu", None)
+            a = {k: tuple(v.shape) for k, v in m.state_dict().items()}
+            b = {k: tuple(v.shape) for k, v in self.planner.model.state_dict().items()}
+            if a != b:
+                raise Refused(f"trainer-loaded trunk and planner model differ in parameter names/shapes ({len(a)} vs {len(b)})")
+            self._tr_model = m
+        return self._tr_model.to(device)
+
     def _trainer_ctx(self, log, img, device):
         import torch
-        cal = torch.from_numpy(self._calib.get(log))[None].to(device) if self._calib is not None else None
+        cal = self._trainer_cal(log, device)
+        m = self._trainer_model(device)
         with torch.no_grad(), (self.amp or contextlib.nullcontext)():
-            return self.VT.visual_ctx(self.planner.model, img.to(device), cal)   # MM: as RealTrainerCtx (img .to(device)); the planner's img may be on cpu
+            return self.VT.visual_ctx(m, img.to(device), cal)   # MM: as RealTrainerCtx (img .to(device)); the planner's img may be on cpu
+
+    def _trunk_to_cpu(self):
+        if getattr(self, "_tr_model", None) is not None:
+            self._tr_model.to("cpu")
 
 
 class NavtestSource(_TrainerRouteMixin):
@@ -401,6 +442,7 @@ class NavtestSource(_TrainerRouteMixin):
     def finish_log(self, device):
         self.planner.model.to("cpu")
         self.planner.device = "cpu"
+        self._trunk_to_cpu()
 
 
 class Hc40Source(_TrainerRouteMixin):
@@ -476,6 +518,7 @@ class Hc40Source(_TrainerRouteMixin):
     def finish_log(self, device):
         self.planner.model.to("cpu")
         self.planner.device = "cpu"
+        self._trunk_to_cpu()
 
 
 # ============================================================================================ CTRL-PLAN references
@@ -600,7 +643,8 @@ def dump_set(src, heads, infos, out_dir, *, device="cpu", use_lock=False, refs=(
                 arrs[f"{n}__{k}"] = np.stack(v)
         failed = require_bit_identical and not cp["pass_bit_identical"]
         VD.save_npz_det(os.path.join(out_dir, "failed", f"{log}.npz") if failed else outp, **arrs)
-        json.dump({"log": log, "asked": len(toks), "records": len(rec["token"]), "seconds": round(time.time() - t0, 1), "ctrl_plan": cp, "ctx_tap_vs_trainer_max_abs_diff_DIAGNOSTIC": tapdiff},
+        json.dump({"log": log, "asked": len(toks), "records": len(rec["token"]), "seconds": round(time.time() - t0, 1), "ctrl_plan": cp, "ctx_tap_vs_trainer_max_abs_diff_DIAGNOSTIC": tapdiff,
+                   "calib_source": getattr(src, "calib_sources", {}).get(log)},
                   open(os.path.join(out_dir, f"{log}.report.json"), "w"), indent=0)
         print(f"ZZVAGTDUMP {log} records {len(rec['token'])}/{len(toks)} ctrl_plan_bit_identical={cp['pass_bit_identical']} {time.time() - t0:.0f} s", flush=True)
         if failed:
