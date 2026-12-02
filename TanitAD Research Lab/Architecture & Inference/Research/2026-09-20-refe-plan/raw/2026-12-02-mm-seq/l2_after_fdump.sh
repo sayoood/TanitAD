@@ -6,14 +6,14 @@
 # How: F:/l2_run/inputs/HOLD (l2_train_chain.sh `hold`, called right before training, l.57/143/171; the early CPU mint is not braked)
 # is written NOW, so there is no race at CHAIN.DONE. It is removed when ANY of these holds:
 #   F:/vagt_forecast_run/markers/FDUMP_ALL.DONE | any F:/vagt_forecast_run/markers/*.FAILED | any F:/vagt_fcst_run/markers/*.FAILED (no dump will come)
-#   | a post_fcst result stop (F:/vagt_forecast_run/post/markers/{POST_FCST.FAILED,*.STOP}) | the post_fcst driver (cmd 68220) gone without FDUMP_ALL.DONE.
+#   | a post_fcst result stop (F:/vagt_forecast_run/post/markers/{POST_FCST.FAILED,*.STOP}) | the post_fcst driver (cmd 29472, relaunched 22:36Z; first run cmd 68220) gone without FDUMP_ALL.DONE.
 # Log: mm/seq/l2_after_fdump.log (UTC).
 LOG=/e/Projects/TanitAD-artifacts/mm/seq/l2_after_fdump.log
 H=/f/l2_run/inputs/HOLD
 FM=/f/vagt_forecast_run/markers
 PM=/f/vagt_forecast_run/post/markers
 CM=/f/vagt_fcst_run/markers
-DRV=68220
+DRV=29472
 say() { echo "[$(date -u +%FT%TZ)] L2HOLD $*" >> $LOG; }
 alive() { tasklist //FI "PID eq $1" 2>/dev/null | grep -qw "$1"; }
 anyf() { ls $1 > /dev/null 2>&1; }

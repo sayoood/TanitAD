@@ -88,7 +88,7 @@ if [ ! -f $M/DUMP_HC40.DONE ]; then
   memgate vagt_hc40
   say "HC40 DUMP start"
   vagt_env; unset CUDA_VISIBLE_DEVICES
-  run $PYD $VAGT_DUMP dump --set hc40 --job $PLAN/job_hc40.json --c1-sha256 $C1SHA $HEADS $EXPS --out-dir $RUN/dump_hc40 --require-bit-identical --ctrlctx-report $CCR --jobname vagt-hc40-dump >> $LG/dump_hc40.log 2>&1
+  run $PYD $VAGT_DUMP dump --set hc40 --job $PLAN/job_hc40.json --c1-sha256 $C1SHA --calib F:/vdactrk_meta/calib_table_564.json $HEADS $EXPS --out-dir $RUN/dump_hc40 --require-bit-identical --ctrlctx-report $CCR --jobname vagt-hc40-dump >> $LG/dump_hc40.log 2>&1
   rc=$?
   if [ "$DRY" != 1 ]; then
     [ $rc -eq 0 ] || fail "HC40 DUMP rc $rc (2 refused, 4 CTRL-PLAN not bit-identical): $(tail -2 $LG/dump_hc40.log | tr '\n' ' ' | cut -c1-300)" HC40 $rc
@@ -113,7 +113,7 @@ if [ ! -f $M/DUMP_NT.DONE ]; then
   memgate vagt_nt
   say "NAVTEST DUMP start"
   vagt_env; unset CUDA_VISIBLE_DEVICES
-  run $PYD $VAGT_DUMP dump --set navtest --job $NTJOB --ckpt $C1 --c1-sha256 $C1SHA $HEADS $EXPS --out-dir $RUN/dump_nt --require-bit-identical --ctrlctx-report $CCR --jobname vagt-nt-dump >> $LG/dump_nt.log 2>&1
+  run $PYD $VAGT_DUMP dump --set navtest --job $NTJOB --ckpt $C1 --c1-sha256 $C1SHA --calib F:/vdactrk_meta/calib_table_564.json $HEADS $EXPS --out-dir $RUN/dump_nt --require-bit-identical --ctrlctx-report $CCR --jobname vagt-nt-dump >> $LG/dump_nt.log 2>&1
   rc=$?
   if [ "$DRY" != 1 ]; then
     [ $rc -eq 0 ] || fail "NAVTEST DUMP rc $rc (2 refused, 3 C1 sha, 4 CTRL-PLAN not bit-identical): $(tail -2 $LG/dump_nt.log | tr '\n' ' ' | cut -c1-300)" NT $rc
@@ -130,7 +130,7 @@ if [ ! -f $M/DUMP_NT_DET.DONE ]; then
   memgate vagt_det
   say "CTRL-DET pass (first 100 sorted navtest tokens)"
   vagt_env; unset CUDA_VISIBLE_DEVICES
-  run $PYD $VAGT_DUMP dump --set navtest --job $NTJOB --ckpt $C1 --c1-sha256 $C1SHA $HEADS $EXPS --out-dir $RUN/dump_nt_det --first-sorted 100 --require-bit-identical --ctrlctx-report $CCR --jobname vagt-det-dump >> $LG/dump_det.log 2>&1
+  run $PYD $VAGT_DUMP dump --set navtest --job $NTJOB --ckpt $C1 --c1-sha256 $C1SHA --calib F:/vdactrk_meta/calib_table_564.json $HEADS $EXPS --out-dir $RUN/dump_nt_det --first-sorted 100 --require-bit-identical --ctrlctx-report $CCR --jobname vagt-det-dump >> $LG/dump_det.log 2>&1
   rc=$?
   if [ "$DRY" != 1 ]; then
     [ $rc -eq 0 ] || fail "CTRL-DET DUMP rc $rc: $(tail -2 $LG/dump_det.log | tr '\n' ' ' | cut -c1-300)" NT_DET $rc
