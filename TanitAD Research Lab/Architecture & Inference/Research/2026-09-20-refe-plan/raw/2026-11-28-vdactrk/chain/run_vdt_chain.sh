@@ -74,14 +74,14 @@ if [ ! -f $M/DUMP.DONE ]; then
          "PYTHONPATH=$DZ/nuplan-devkit;$DZ/src" REFE_SIM_HZ=10 OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 TANITAD_NAVSIM_ROOT=F:/Archive/devbox-C/navsim TANITAD_REFE_PKG="$PKG"
   unset CUDA_VISIBLE_DEVICES
   say "DUMP start"
-  $PYD $PKG/raw/2026-11-28-vdactrk/vdt_dump.py --job $RUN/plan/job_navtest.json --ckpt $C1 --expect-sha256 $C1SHA \
+  $PYD "$PKG/raw/2026-11-28-vdactrk/vdt_dump.py" --job $RUN/plan/job_navtest.json --ckpt $C1 --expect-sha256 $C1SHA \
      --head s0=$RUN/train_s0/aux_drv.pt --head s1=$RUN/train_s1/aux_drv.pt --head shuf=$RUN/train_shuf/aux_drv.pt --out-dir $RUN/dump_nt --require-bit-identical --jobname vdactrk-dump >> $RUN/logs/dump_nt.log 2>&1
   rc=$?
   if [ $rc -ne 0 ]; then echo "rc $rc" > $M/DUMP.FAILED; die "DUMP rc $rc (4 = CTRL-PLAN not bit-identical): $(tail -2 $RUN/logs/dump_nt.log | tr '\n' ' ' | cut -c1-300)"; fi
   date -u +%FT%TZ > $M/DUMP.DONE; say "DUMP DONE"
 fi
 if [ ! -f $M/ASSEMBLE.DONE ]; then
-  $PYD $PKG/raw/2026-11-28-vdactrk/vdt_dump.py --assemble $RUN/dump_nt --trk-glob "F:/vdactrk_trk_c1/full/trk_*of2_part*.npz" --assemble-out $RUN/nt.npz > $RUN/logs/assemble.log 2>&1 || die "assemble failed: $(tail -1 $RUN/logs/assemble.log | cut -c1-300)"
+  $PYD "$PKG/raw/2026-11-28-vdactrk/vdt_dump.py" --assemble $RUN/dump_nt --trk-glob "F:/vdactrk_trk_c1/full/trk_*of2_part*.npz" --assemble-out $RUN/nt.npz > $RUN/logs/assemble.log 2>&1 || die "assemble failed: $(tail -1 $RUN/logs/assemble.log | cut -c1-300)"
   $PYD $CH/verify_nt.py "$PKG/raw/2026-11-28-vdactrk" $RUN/nt.npz $RUN/nt_verify.json >> $RUN/logs/assemble.log 2>&1 || die "nt.npz FAILED the vdt_read loader check: $(tail -1 $RUN/logs/assemble.log | cut -c1-300)"
   date -u +%FT%TZ > $M/ASSEMBLE.DONE; say "ASSEMBLE DONE: $(tail -1 $RUN/logs/assemble.log | cut -c1-200)"
 fi
