@@ -33,6 +33,28 @@ def free_commit_mb():
     return m.ullAvailPageFile // (1024 * 1024)
 
 
+# MM 2026-12-02 ~19:05Z: an MM brake. While BRAKE exists, every gate whose floor >= the number on its first line
+# waits exactly as if the floor were not met (rc 75 after max_wait; the drivers loop and wait again). Gates below
+# that floor are unaffected. Absent file = the old behaviour, byte for byte. A malformed file brakes floors >= 5000.
+# Written and removed by mm/seq/fcst_first.sh: it keeps the 5.5 GB family-chain harness runs from starting inside a
+# forecast training arm's commit ramp (memory devbox-commit-limit-oom).
+BRAKE = "E:/Projects/TanitAD-artifacts/mm/commitlog/CGATE_BRAKE"
+
+
+def brake_floor():
+    try:
+        with open(BRAKE, encoding="utf-8") as fh:
+            first = fh.readline().split()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return 5000
+    try:
+        return int(first[0])
+    except (IndexError, ValueError):
+        return 5000
+
+
 def main(argv):
     if len(argv) < 4 or argv[2] != "--":
         print(__doc__, file=sys.stderr)
@@ -43,8 +65,11 @@ def main(argv):
     ok = 0
     while True:
         f = free_commit_mb()
-        ok = ok + 1 if f >= floor else 0
-        print("cgate: free commit %d MB, floor %d MB, ok %d/3" % (f, floor, ok), file=sys.stderr, flush=True)
+        b = brake_floor()
+        braked = b is not None and floor >= b
+        ok = ok + 1 if (f >= floor and not braked) else 0
+        print("cgate: free commit %d MB, floor %d MB, ok %d/3%s" % (f, floor, ok, " BRAKE (gates with floor >= %d MB wait: %s)" % (b, BRAKE) if braked else ""),
+              file=sys.stderr, flush=True)
         if ok >= 3:
             break
         if time.time() >= t_end:

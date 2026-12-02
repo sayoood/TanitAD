@@ -364,9 +364,31 @@ def partition(hist, set_name, logs, ready_set=None):
             if rec is None:
                 miss.setdefault(log, []).append(t)
             else:
+                ctrl_frame_record(rec)
                 ready.setdefault(log, []).append(t)
                 recs[(log, t)] = rec
     return ready, miss, recs
+
+
+# MM 2026-12-02 ~19:40Z: CTRL-FRAME (card sec 6) per run, on exactly the READY records this dump feeds the heads. Before this, it ran only
+# offline (NAVTEST_SWEEP.json on navtest; ERRATUM_1's HC40 list), never on the dumped records (build agent's HANDOFF, named blocker for ADOPT).
+# Every READY record must pass HF.check_frame_record at the card's 60 ms bound, and its deliberate regression (slots -0.5 s <-> -1.0 s swapped)
+# must FAIL wherever the record carries anything the check can catch it by (timestamps / targets / pickle-order positions); a FAIL refuses the dump.
+CTRL_FRAME = {"n_checked": 0, "n_swap_caught": 0, "n_swap_uncatchable": 0, "tol_us": HF.TOL_US}
+
+
+def ctrl_frame_record(rec):
+    c = HF.check_frame_record(rec, tol_us=HF.TOL_US)
+    if not c["ok"]:
+        raise Refused(f"CTRL-FRAME FAIL {rec.log}/{rec.token}: {c['problems']}")
+    CTRL_FRAME["n_checked"] += 1
+    catchable = any(sl.target_us is not None or sl.ts_us is not None or sl.seq_pos is not None for sl in rec.slots)
+    if not catchable:
+        CTRL_FRAME["n_swap_uncatchable"] += 1
+        return
+    if HF.check_frame_record(HF.swap_history_slots(rec), tol_us=HF.TOL_US)["ok"]:
+        raise Refused(f"CTRL-FRAME regression NOT caught on {rec.log}/{rec.token}: swapped history slots pass the check")
+    CTRL_FRAME["n_swap_caught"] += 1
 
 
 def dump_forecast(src, hist, heads, infos, modes, out_dir, *, set_name, ready_set=None, partner=None, device="cpu", use_lock=False, refs=(None, None), require_bit_identical=False,
@@ -395,6 +417,9 @@ def dump_forecast(src, hist, heads, infos, modes, out_dir, *, set_name, ready_se
     hctx = hist_ctx_factory(src, amp_use)
     logs = src.logs()
     ready, miss, recs = partition(hist, set_name, logs, ready_set)
+    cf = {**CTRL_FRAME, "set": set_name, "population": getattr(hist, "population", "?"), "n_ready": sum(len(v) for v in ready.values()), "pass": True}
+    json.dump(cf, open(os.path.join(out_dir, f"ctrl_frame_{set_name}.json"), "w"), indent=0)
+    print(f"ZZCTRLFRAME {json.dumps(cf, sort_keys=True)}", flush=True)
     if first_sorted:                                                    # CTRL-DET: the first N sorted READY tokens
         keep = set(sorted(t for ts in ready.values() for t in ts)[:first_sorted])
         ready = {lg: [t for t in ts if t in keep] for lg, ts in ready.items()}
