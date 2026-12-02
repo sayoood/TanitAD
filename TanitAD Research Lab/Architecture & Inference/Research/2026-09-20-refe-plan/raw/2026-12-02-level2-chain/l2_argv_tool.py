@@ -3,8 +3,9 @@
 
   profiles <refe dir>                        the four l2 profiles are registered AND mintable in the EXPORTED launch_gate  -> ZZL2_B_OK
   paths <index csv>                          every npz + frame file the sealed index names exists                          -> ZZL2_PATHS_OK
-  precision <ctrl_repro.json> <out json>     Amendment 1 sec 2.3: the FIRST declared setting that passes CTRL-REPRO (a: trunk bf16/scorer fp32, then b: trunk fp32/scorer fp32)
-                                             -> writes <out json>, prints ZZL2_PRECISION_OK <trunk> <scorer> | ZZL2_PRECISION_NONE (INVALID)
+  precision <ctrl_repro.json> <out json>     Amendment 1 sec 2.3 + Amendment 2 sec 3: the FIRST setting in the ordered list that passes CTRL-REPRO
+                                             (a) trunk bf16/scorer fp32 TF32 on b4, (b) fp32/fp32 TF32 on b4, (c) fp32/fp32 TF32 off b4, (d) fp32/fp32 TF32 off b1
+                                             -> writes <out json> (trunk_precision, scorer_precision, tf32, batch), prints ZZL2_PRECISION_OK <trunk> <scorer> <tf32> <batch> | ZZL2_PRECISION_NONE (INVALID)
   str <name> <RUN> <PRECISION.json>          the registered launch argv of a training invocation, ONE line.  name: s0red (seed 0, arms s0,red) | s1 (seed 1, arm s1)
   check <refe dir> <RUN> <PRECISION.json>    both argvs against the EXPORTED l2_gate profile: exact flag set, every registered value, parser dests all covered  -> ZZL2_ARGV_OK
   assert_train <dir> <arms> <steps>          post-train asserts on a finished run dir                                       -> ZZL2_TRAIN_OK
@@ -22,7 +23,12 @@ IDX = BUILD + "/index_l2/index_l2.csv"
 C1_SHA = "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4"
 C1 = os.environ.get("L2_C1", "F:/safehead_cache/ckpt/C1/model_final.pt")
 CALIB = "F:/vdactrk_meta/calib_table_564.json"
-ORDER = (("bf16", "fp32"), ("fp32", "fp32"))                  # Amendment 1 sec 2.3, in this order
+ORDER = (("bf16", "fp32", "on", 4), ("fp32", "fp32", "on", 4), ("fp32", "fp32", "off", 4), ("fp32", "fp32", "off", 1))     # Amendment 1 sec 2.3 + Amendment 2 sec 3, (a) (b) (c) (d) in this order
+LETTER = "abcd"
+
+
+def combo_key(t, s, tf32, batch):                                # == l2_repro.combo_key (tests/test_l2_tf32.py pins the two together)
+    return f"trunk_{t}_scorer_{s}_tf32{tf32}_b{int(batch)}"
 RUNS = {"s0red": ("l2_seed0", "0", "s0,red"), "s1": ("l2_seed1", "1", "s1")}
 SAVE = "0,250,500,1000,2000"
 
@@ -60,22 +66,37 @@ def cmd_paths(idx):
     return 0
 
 
+def _combo(r, t, s, tf32, batch):
+    """The report's record of one setting.  A report from Amendment 1's run (before --tf32 existed) keys its two settings `trunk_<t>_scorer_<s>`: that run was TF32 on (the torch default) at batch 4,
+    so the legacy key answers (a) and (b) only; a record that states its own tf32 / batch must agree with the setting it is read as."""
+    c = r["combos"].get(combo_key(t, s, tf32, batch))
+    if c is None and tf32 == "on" and int(batch) == 4:
+        c = r["combos"].get(f"trunk_{t}_scorer_{s}")
+    if c is not None and (c.get("tf32", tf32) != tf32 or int(c.get("batch", batch)) != int(batch)):
+        return None
+    return c
+
+
 def cmd_precision(repro_json, out_json):
     r = json.loads(Path(repro_json).read_text(encoding="utf-8"))
     chosen, seen = None, {}
-    for t, s in ORDER:
-        c = r["combos"].get(f"trunk_{t}_scorer_{s}")
-        seen[f"{t}/{s}"] = None if c is None else {"pass": c["pass"], "agree": c["argmax_agg32_agreement"], "median_max_abs": c["median_max_abs_dlogit"]}
+    for i, (t, s, tf32, batch) in enumerate(ORDER):
+        c = _combo(r, t, s, tf32, batch)
+        seen[f"({LETTER[i]}) {t}/{s}/tf32{tf32}/b{batch}"] = None if c is None else {"pass": c["pass"], "agree": c["argmax_agg32_agreement"], "median_max_abs": c["median_max_abs_dlogit"]}
         if c is not None and c["pass"] and chosen is None:
-            chosen = (t, s)
+            chosen = (i, t, s, tf32, batch)
     ok = chosen is not None and bool(r.get("trunk_unchanged"))
-    doc = {"chosen": None if not ok else {"trunk_precision": chosen[0], "scorer_precision": chosen[1]}, "calib": "table", "declared_order": [f"{t}/{s}" for t, s in ORDER], "seen": seen,
-           "trunk_unchanged": r.get("trunk_unchanged"), "declared_in_run": r.get("declared"), "source": "Amendment 1 sec 2.3: the first declared setting that PASSes CTRL-REPRO; none = INVALID"}
+    ch = None if not ok else {"trunk_precision": chosen[1], "scorer_precision": chosen[2], "tf32": chosen[3], "batch": chosen[4]}
+    doc = {"chosen": ch, "setting": None if not ok else LETTER[chosen[0]], "calib": "table", "declared_order": [f"({LETTER[i]}) {t}/{s}/tf32{tf32}/b{batch}" for i, (t, s, tf32, batch) in enumerate(ORDER)], "seen": seen,
+           "trunk_unchanged": r.get("trunk_unchanged"), "declared_in_run": r.get("declared"),
+           "source": "Amendment 1 sec 2.3 + Amendment 2 sec 3: the first setting of (a)-(d) that PASSes CTRL-REPRO; none = INVALID"}
+    if ok:
+        doc.update(ch)                                           # PRECISION.json carries trunk_precision, scorer_precision, tf32, batch at the top level (and under `chosen`, which the chains read)
     Path(out_json).write_text(json.dumps(doc, indent=1), encoding="utf-8")
     if not ok:
         print("ZZL2_PRECISION_NONE", json.dumps(seen))
         return 3
-    print("ZZL2_PRECISION_OK", chosen[0], chosen[1], "(first declared setting that passes)" if chosen != ORDER[0] else "(declared setting a)")
+    print("ZZL2_PRECISION_OK", chosen[1], chosen[2], chosen[3], chosen[4], f"(setting {LETTER[chosen[0]]}: first in list order that passes)")
     return 0
 
 
@@ -84,7 +105,7 @@ def argv_for(name, run, prec_json):
     out, seed, arms = RUNS[name]
     a = ["--index", IDX, "--ckpt", C1, "--ckpt-sha256", C1_SHA, "--calib-table", CALIB, "--calib", "table", "--out", f"{run}/runs/{out}", "--seed", seed, "--arms", arms, "--steps", "2000",
          "--lr", "5e-05", "--warmup", "50", "--weight-decay", "0.01", "--batch", "8", "--gamma", "2.0", "--save-steps", SAVE, "--red-seed", "20261127",
-         "--trunk-precision", p["trunk_precision"], "--scorer-precision", p["scorer_precision"], "--io-threads", "6", "--device", "cuda"]
+         "--trunk-precision", p["trunk_precision"], "--scorer-precision", p["scorer_precision"], "--tf32", p["tf32"], "--io-threads", "6", "--device", "cuda"]
     return a
 
 

@@ -2,7 +2,7 @@
 # LEVEL 2 chain A: the two real-C1 CONTROLS (CTRL-REPRO, CTRL-PASS) in the GPU-idle window after the dumps.  Build agent 2026-12-02.  Run dir F:/l2_run.  Log: $RUN/CHAIN.log (UTC).
 # Order: 0 START (inputs/TIP_COMMIT -> tip export -> checks a-d)            -> START_PRE.DONE
 #        1 wait for the GPU dump sequencer (mm/seq/after_shuf_seq.DONE; inputs/SKIP_SEQ_WAIT skips; inputs/HOLD_PRE is the brake)
-#        2 CTRL-REPRO: commit memgate -> GPU lock -> l2_repro.py (declared bf16/fp32, --sweep) -> release lock -> precision pick (Amendment 1 sec 2.3)   -> REPRO.DONE | REPRO.FAILED
+#        2 CTRL-REPRO: commit memgate -> GPU lock -> l2_repro.py (declared (a) bf16/fp32 TF32 on b4, --sweep = (a)-(d) of Amendments 1+2) -> release lock -> precision pick (Amendment 1 sec 2.3)   -> REPRO.DONE | REPRO.FAILED
 #        3 CTRL-PASS : commit memgate -> GPU lock -> l2_controls.py pass -> release lock (the lock is FREE between the two controls: the VDAC DET pass uses the GPU then)  -> PASS_CTRL.DONE | PASS_CTRL.FAILED
 #        4 PRE.DONE (both controls ran to a verdict; the verdicts are the two markers above)
 # Markers ($RUN/markers): TIP_EXPORT.DONE START_PRE.DONE SEQ_WAIT.DONE REPRO.DONE|REPRO.FAILED  PASS_CTRL.DONE|PASS_CTRL.FAILED  PRE.DONE | PRE.FAILED (a crash: not a verdict; delete it to resume)
@@ -53,7 +53,7 @@ hold() { [ "$DRY" = 1 ] && return 0; local n=0; while [ -f $RUN/inputs/HOLD_PRE 
 
 R=$PKG/refe
 # ============================================================ 2. CTRL-REPRO  (MM_COMMANDS step 1; PASS iff argmax-agg32 agreement >= 99 % and median per-token max|dlogit| <= 0.01 for the declared combination; exit 0 PASS, 3 FAIL)
-REPRO_ARGS="--index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --trunk-precision bf16 --scorer-precision fp32 --n-tokens 300 --batch 4 --device cuda --sweep --also-per-source 50 --out $CT/ctrl_repro.json"
+REPRO_ARGS="--index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --trunk-precision bf16 --scorer-precision fp32 --tf32 on --n-tokens 300 --batch 4 --device cuda --sweep --also-per-source 50 --out $CT/ctrl_repro.json"
 if [ ! -f $M/REPRO.DONE ] && [ ! -f $M/REPRO.FAILED ]; then
   if [ "$DRY" = 1 ]; then
     memgate pre_repro
@@ -61,13 +61,13 @@ if [ ! -f $M/REPRO.DONE ] && [ ! -f $M/REPRO.FAILED ]; then
     dry "take_lock pre_repro   # holder now: $(cat "$LOCK" 2>/dev/null | cut -c1-80)"
     dry "(cd $R && $PYD l2_repro.py $REPRO_ARGS > $RUN/logs/repro.log)   # rc 0 PASS / 3 FAIL; then release_lock; then l2_argv_tool.py precision $CT/ctrl_repro.json $RUN/inputs/PRECISION.json -> REPRO.DONE | REPRO.FAILED"
     dry "release_lock"
-    # the precision pick, rehearsed on three SYNTHETIC reports (a passes / a fails and b passes / none passes): these are not C1 results
-    for cs in a_pass:1:0 a_fail_b_pass:0:1 none:0:0; do
-      nm=${cs%%:*}; rest=${cs#*:}; pa=${rest%%:*}; pb=${rest##*:}
+    # the precision pick, rehearsed on SYNTHETIC reports, pass flags of (a):(b):(c):(d) (a passes / a fails and b passes / only c / only d / none): these are not C1 results
+    for cs in a_pass:1:0:0:0 b_pass:0:1:0:0 c_pass:0:0:1:0 d_only:0:0:0:1 none:0:0:0:0; do
+      nm=${cs%%:*}; rest=${cs#*:}; IFS=: read pa pb pc pd <<< "$rest"
       $PYD -I -c "
 import json
 mk=lambda p:{'pass':bool(p),'argmax_agg32_agreement':0.995 if p else 0.5,'median_max_abs_dlogit':0.001 if p else 0.5}
-json.dump({'combos':{'trunk_bf16_scorer_fp32':mk($pa),'trunk_fp32_scorer_fp32':mk($pb)},'trunk_unchanged':True,'declared':{'trunk_precision':'bf16','scorer_precision':'fp32'}},open(r'$RUN/logs/dry_synth_repro_$nm.json','w'))"
+json.dump({'combos':{'trunk_bf16_scorer_fp32_tf32on_b4':mk($pa),'trunk_fp32_scorer_fp32_tf32on_b4':mk($pb),'trunk_fp32_scorer_fp32_tf32off_b4':mk($pc),'trunk_fp32_scorer_fp32_tf32off_b1':mk($pd)},'trunk_unchanged':True,'declared':{'trunk_precision':'bf16','scorer_precision':'fp32','tf32':'on','batch':4}},open(r'$RUN/logs/dry_synth_repro_$nm.json','w'))"
       out=$($PYD -I $CH/l2_argv_tool.py precision $RUN/logs/dry_synth_repro_$nm.json $RUN/logs/dry_synth_prec_$nm.json 2>&1); prc=$?; say "DRY: precision pick on SYNTHETIC '$nm': rc $prc -> $(echo "$out" | tail -1)"
     done
   else
@@ -86,7 +86,7 @@ json.dump({'combos':{'trunk_bf16_scorer_fp32':mk($pa),'trunk_fp32_scorer_fp32':m
     pr=$($PYD -I $CH/l2_argv_tool.py precision $CT/ctrl_repro.json $RUN/inputs/PRECISION.json 2>&1 | tail -1)
     case "$pr" in
       ZZL2_PRECISION_OK*) date -u +%FT%TZ > $M/REPRO.DONE
-          [ $rc -eq 3 ] && echo "declared setting (a) FAILED; Amendment 1 sec 2.3 picks the next declared setting that passes: $pr" > $M/REPRO.NOTE
+          [ $rc -eq 3 ] && echo "declared setting (a) FAILED; Amendments 1+2 pick the first of (b) (c) (d) that passes: $pr" > $M/REPRO.NOTE
           say "REPRO DONE: $pr (repro rc $rc)";;
       *) echo "rc $rc; $pr" > $M/REPRO.FAILED; say "REPRO FAILED (INVALID per Amendment 1 sec 2.3): $pr";;
     esac

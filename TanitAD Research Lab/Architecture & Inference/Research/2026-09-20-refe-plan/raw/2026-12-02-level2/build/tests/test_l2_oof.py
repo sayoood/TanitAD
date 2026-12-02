@@ -36,7 +36,7 @@ def trained(tmp_path, monkeypatch):
     monkeypatch.delenv(T.ARM_ENV)
     argv = ["--index", str(idx), "--ckpt", "d.pt", "--ckpt-sha256", "0" * 64, "--calib-table", "d.json", "--calib", "baked", "--out", str(tmp_path / "run"), "--seed", "0", "--arms", "s0,red",
             "--steps", "2000", "--lr", "0.01", "--warmup", "1", "--weight-decay", "0.01", "--batch", "8", "--gamma", "2.0", "--save-steps", "0,2,4", "--red-seed", "20261127",
-            "--trunk-precision", "fp32", "--scorer-precision", "fp32", "--io-threads", "1", "--device", "cpu", "--smoke-steps", "4"]
+            "--trunk-precision", "fp32", "--scorer-precision", "fp32", "--tf32", "off", "--io-threads", "1", "--device", "cpu", "--smoke-steps", "4"]
     assert T.main(argv) == 0
     return {"idx": idx, "model": model, "run": tmp_path / "run", "tmp": tmp_path}
 

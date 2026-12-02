@@ -11,6 +11,8 @@ Checks: G-HYG, G-DVB, G-LIVE, G-EVAL, G-CKPT, G-SUITE (G-CLOCK NA: the label cac
 (tests/test_l2_gate.py proves every one):
   G-HYG   l2_hyg_cfg_guard_removed | l2_hyg_undeclared_read
   G-DVB   l2_lr_drift (optimiser at 2x lr) | l2_warmup_off | l2_wd_off | l2_gamma_off | l2_red_identity (the derangement is the identity) | l2_row_dropped (a trained module outside an optimiser) | l2_dvb_new_flag
+          | l2_tf32_flipped (AMENDMENT 2: the opposite TF32 mode is applied, so torch's read-back flags differ from --tf32)
+  (l2_tf32_late = TF32 applied after the model build: not a gate arm, only tests/test_l2_tf32.py reads it, to prove the apply-before-build ORDER)
   G-LIVE  l2_trunk_leak (the trunk gets a gradient: the zero control reads non-zero) | l2_row_dropped (ZG: a param never gets an exp_avg) | l2_fold_leak (a fold model trains on its held-out fold)
   G-EVAL  l2_eval_loads_c1 (the OOF loader ignores the saved file)
   G-CKPT  l2_ckpt_nondet (two identical runs differ)
@@ -49,7 +51,7 @@ CONTROL_FLAGS = ("--smoke-steps", "--build-only")
 # against what the trainer built; the MM pins them in the profile by a dated amendment once CTRL-REPRO has chosen them.
 REGISTERED = {"--steps": "2000", "--lr": "5e-05", "--warmup": "50", "--weight-decay": "0.01", "--batch": "8", "--gamma": "2.0", "--save-steps": "0,250,500,1000,2000", "--red-seed": "20261127",
               "--ckpt-sha256": C1_SHA256}
-FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--io-threads", "--device")
+FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--tf32", "--io-threads", "--device")
 ARM_ARGV = {"refe_l2_s0": {"--seed": "0", "--arms": "s0"}, "refe_l2_s1": {"--seed": "1", "--arms": "s1"}, "refe_l2_red": {"--seed": "0", "--arms": "red"},
             "refe_l2_s0red": {"--seed": "0", "--arms": "s0,red"}}
 CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT", "G-SUITE")
@@ -61,7 +63,7 @@ SUITE = [{"script": "test_l2_train.py", "args": ["--fast"], "token": "ZZL2TRAIN_
 # G-DVB: EVERY parser dest of l2_train.py's train parser and how it is judged.  built = the argv value must equal what the trainer BUILT (built.json) | data = bound by sha256 in the token's data manifest
 # | output = where it writes (fresh) | control = gate-only switch, FORBIDDEN in a launch argv | free = no effect on the arithmetic of the result (thread count, device), judged by nothing but its presence
 DVB = {"index": "data", "ckpt": "data", "calib_table": "data", "ckpt_sha256": "built", "out": "output", "seed": "built", "arms": "built", "steps": "built", "lr": "built", "warmup": "built",
-       "weight_decay": "built", "batch": "built", "gamma": "built", "save_steps": "built", "red_seed": "built", "trunk_precision": "built", "scorer_precision": "built", "calib": "built",
+       "weight_decay": "built", "batch": "built", "gamma": "built", "save_steps": "built", "red_seed": "built", "trunk_precision": "built", "scorer_precision": "built", "tf32": "built", "calib": "built",
        "io_threads": "free", "device": "free", "smoke_steps": "control", "build_only": "control"}
 REGISTERED_BUILT = {"optimizer": "AdamW", "betas": [0.9, 0.999], "eps": 1e-8, "loss": "qfocal"}
 N_FOLDS = 5
@@ -182,10 +184,13 @@ def dvb_reasons(prof: dict, ns, b: dict, index_logs: list, index_n_tokens: int, 
         reasons.append(f"parser flag(s) {sorted(dests - set(DVB))} have no G-DVB entry: REFUSED (a new lever arrives with its check)")
     arms = [x for x in ns.arms.split(",") if x]
     want = {"seed": ns.seed, "steps": ns.steps, "batch": ns.batch, "gamma": ns.gamma, "warmup": ns.warmup, "lr": ns.lr, "weight_decay": ns.weight_decay, "arms": arms,
-            "save_steps": list(T._ints(ns.save_steps)), "trunk_precision": ns.trunk_precision, "scorer_precision": ns.scorer_precision, "calib": ns.calib}
+            "save_steps": list(T._ints(ns.save_steps)), "trunk_precision": ns.trunk_precision, "scorer_precision": ns.scorer_precision, "tf32": ns.tf32, "calib": ns.calib}
     for k, v in want.items():
         if b.get(k) != v:
             reasons.append(f"G-DVB {k}: argv {v!r} != built {b.get(k)!r}")
+    want_tf32 = l2_common.expected_tf32(ns.tf32)                           # AMENDMENT 2: the flags torch HELD when the trainer built (read back), against what --tf32 asks for
+    if b.get("tf32_applied") != want_tf32:
+        reasons.append(f"G-DVB tf32: --tf32 {ns.tf32} means {want_tf32}, the trainer built with torch holding {b.get('tf32_applied')!r}")
     if b.get("optimizer") != REGISTERED_BUILT["optimizer"] or b.get("loss") != REGISTERED_BUILT["loss"]:
         reasons.append(f"G-DVB optimiser/loss {b.get('optimizer')}/{b.get('loss')} != registered {REGISTERED_BUILT['optimizer']}/{REGISTERED_BUILT['loss']}")
     if list(b.get("betas") or []) != REGISTERED_BUILT["betas"] or b.get("eps") != REGISTERED_BUILT["eps"]:

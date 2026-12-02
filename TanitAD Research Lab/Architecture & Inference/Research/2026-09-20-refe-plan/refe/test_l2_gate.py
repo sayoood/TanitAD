@@ -41,7 +41,7 @@ def env(tmp_path, monkeypatch):
 def argv_for(env, out, arms="s0,red", seed=0, **over):
     a = {"--index": str(env["idx"]), "--ckpt": "dummy.pt", "--ckpt-sha256": SHA, "--calib-table": "dummy.json", "--calib": "baked", "--out": str(out), "--seed": str(seed), "--arms": arms,
          "--steps": "2000", "--lr": "5e-05", "--warmup": "50", "--weight-decay": "0.01", "--batch": "8", "--gamma": "2.0", "--save-steps": "0,250,500,1000,2000", "--red-seed": "20261127",
-         "--trunk-precision": "fp32", "--scorer-precision": "fp32", "--io-threads": "1", "--device": "cpu"}
+         "--trunk-precision": "fp32", "--scorer-precision": "fp32", "--tf32": "off", "--io-threads": "1", "--device": "cpu"}
     a.update(over)
     return [x for kv in a.items() for x in kv]
 
@@ -125,7 +125,7 @@ def test_dvb_new_flag_without_an_entry_is_refused(env, monkeypatch):
 
 def test_dvb_catches_a_wrong_argv_value_and_a_wrong_pin(env, monkeypatch):
     out, argv = run(env, "b_val", monkeypatch)
-    for flag, bad in (("--lr", "6e-05"), ("--batch", "16"), ("--warmup", "10"), ("--weight-decay", "0.0"), ("--gamma", "1.0"), ("--seed", "3"), ("--trunk-precision", "bf16"), ("--calib", "table")):
+    for flag, bad in (("--lr", "6e-05"), ("--batch", "16"), ("--warmup", "10"), ("--weight-decay", "0.0"), ("--gamma", "1.0"), ("--seed", "3"), ("--trunk-precision", "bf16"), ("--tf32", "on"), ("--calib", "table")):
         a2 = list(argv)
         a2[a2.index(flag) + 1] = bad
         assert dvb(env, out, a2), flag

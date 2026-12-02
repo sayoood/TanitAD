@@ -237,3 +237,33 @@ def load_c1(ckpt: str, ckpt_sha256: str, device: str = "cpu", test_cfg: str | No
     meta: dict = {}
     ckpt_io.load_for_inference(model, ckpt, map_location=device, backbone="vitl16", meta_out=meta)
     return freeze_trunk(model), meta
+
+
+# ---- TF32 (PREREG_LEVEL2 AMENDMENT 2): the numeric mode of the frozen trunk's convolutions / matmuls, REQUIRED by every entry point that runs the trunk (no default decides it)
+TF32_MODES = ("on", "off")
+
+
+def read_tf32() -> dict:
+    """The flags AS TORCH HOLDS THEM now (read back, never echoed from argv)."""
+    import torch
+    return {"cudnn_allow_tf32": bool(torch.backends.cudnn.allow_tf32), "matmul_allow_tf32": bool(torch.backends.cuda.matmul.allow_tf32)}
+
+
+def expected_tf32(mode: str) -> dict:
+    """What `--tf32 <mode>` means.  off = BOTH torch flags False.  on = the torch defaults made EXPLICIT: cudnn True (the ViT patch-embedding conv runs in TF32), matmul False (MEASURED in the VAGT dump process,
+    PK/raw/2026-11-29-vagt/dump/diag/ctx_diag_cuda.json)."""
+    if mode not in TF32_MODES:
+        raise SystemExit(f"REFUSED: --tf32 {mode!r} is not one of {TF32_MODES}")
+    return {"cudnn_allow_tf32": mode == "on", "matmul_allow_tf32": False}
+
+
+def apply_tf32(mode: str) -> dict:
+    """Set both flags for `mode`, read them back, and REFUSE if torch does not hold what was asked.  Call it at process start, BEFORE the model is built and before any forward.  -> the read-back flags."""
+    import torch
+    want = expected_tf32(mode)
+    torch.backends.cudnn.allow_tf32 = want["cudnn_allow_tf32"]
+    torch.backends.cuda.matmul.allow_tf32 = want["matmul_allow_tf32"]
+    got = read_tf32()
+    if got != want:
+        raise SystemExit(f"REFUSED: --tf32 {mode} asked for {want}, torch holds {got}")
+    return got

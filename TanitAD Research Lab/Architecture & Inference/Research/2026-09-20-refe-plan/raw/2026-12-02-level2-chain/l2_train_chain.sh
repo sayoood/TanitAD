@@ -69,7 +69,7 @@ if [ ! -f $M/START_GATE.DONE ]; then
   say "START GATE: commit ${L2_COMMIT:-?}"
   start_checks
   [ -n "$FAILS" ] && die "START GATE: $FAILS"
-  if [ "$DRY" = 1 ] && [ ! -f $PREC ]; then cp $RUN/logs/dry_synth_prec_a_pass.json $PREC 2>/dev/null && say "DRY: $PREC taken from the SYNTHETIC a_pass rehearsal (l2_pre DRY) - not a C1 result"; fi
+  if [ "$DRY" = 1 ] && { [ ! -f $PREC ] || ! grep -q '"tf32"' $PREC; }; then cp $RUN/logs/dry_synth_prec_a_pass.json $PREC 2>/dev/null && say "DRY: $PREC taken from the SYNTHETIC a_pass rehearsal (l2_pre DRY) - not a C1 result"; fi
   [ -f $PREC ] || die "no PRECISION.json (l2_pre writes it with REPRO.DONE)"
   # ship manifest (binds the exported tree to the commit)
   if [ "$DRY" = 1 ]; then
@@ -158,8 +158,8 @@ TR s0red l2_seed0 s0,red
 TR s1 l2_seed1 s1
 
 # ============================================================ 5. OOF (one trunk pass, all saved steps of both runs; GPU)
-PCH=$($PYD -I -c "import json;d=json.load(open(r'$PREC'))['chosen'];print(d['trunk_precision'],d['scorer_precision'])" 2>/dev/null); TP=${PCH% *}; SP=${PCH#* }
-OOF_ARGS="oof --runs $RUN/runs/l2_seed0,$RUN/runs/l2_seed1 --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --oof-batch 8 --oof-steps 0,250,500,1000,2000 --trunk-precision ${TP:-bf16} --scorer-precision ${SP:-fp32} --io-threads 6 --device cuda --out $RUN/oof"
+PCH=$($PYD -I -c "import json;d=json.load(open(r'$PREC'))['chosen'];print(d['trunk_precision'],d['scorer_precision'],d['tf32'],d['batch'])" 2>/dev/null); read TP SP TF BT <<< "$PCH"
+OOF_ARGS="oof --runs $RUN/runs/l2_seed0,$RUN/runs/l2_seed1 --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --oof-batch ${BT:?no batch in PRECISION.json} --oof-steps 0,250,500,1000,2000 --trunk-precision ${TP:-bf16} --scorer-precision ${SP:-fp32} --tf32 ${TF:?no tf32 in PRECISION.json} --io-threads 6 --device cuda --out $RUN/oof"
 if [ ! -f $M/OOF.DONE ]; then
   [ -f $M/OOF.FAILED ] && die "OOF.FAILED present from an earlier run"
   if [ "$DRY" = 1 ]; then
