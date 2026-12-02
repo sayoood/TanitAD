@@ -55,3 +55,20 @@
 - 19:12Z run 2 stopped by me (cmd tree 3696; no db_chain.rc). Shard 2 had banked chunk 2700, shard 3 chunk 3700 (118,400 windows, nothing lost). Relaunched with the patched driver (marker line in db_chain.out): shards 0/1 skipped, shard 2 resumed at chunk 2700.
 - Pre-AM3 backup deleted after a blob check against 73c937d4 (DELETIONS.log).
 - Next unchanged: the watcher (bmyyrgpef) fires on done_db/repro_s1.done or db_chain.rc; then T6 render, selfcheck, k-reach, mint, train, read.
+
+## 2026-12-02 14:33Z (UTC) -- both banks + k-bank-repro PASS; T6 prelaunch and train chain launched
+- bank_s0 DONE 03:32:45Z, sha256 416b8733...; bank_s1 DONE 14:27:04Z, sha256 1b377293... Both: 2,955,144 records, coverage 0.807, stock BANK_CHECK PASS, L3_BANK_CHECK PASS.
+- k-bank-repro PASS both seeds (`bank/sK/K_BANK_REPRO.json`): 1,970,096 tick-1/2 rows per seed compared with lever 3's bank, 0 not bitwise equal on all 12 fields; tick3_bad_j 0; tick-3 ok share 0.4649 (s0) / 0.4508 (s1).
+- T6 argvs rendered + `db_argv.py verify` PASS (`C:/Users/Admin/lever3/runs/T6_sK/argv.json`).
+- Detached (WMI) `kit3/run_t6_prelaunch.cmd` -> `C:/Users/Admin/deepbank/prelaunch.out`, `prelaunch/PRELAUNCH.json`, `prelaunch.rc`: GPU smoke per arm (`--sc-dir runs/T6_sK/selfcheck`), then k-reach count/only3/drop3 per seed under one GPU lock. At launch the lock was held by another session's `vdactrk-dump` (it re-takes it between dumps); the smoke waits up to 7,200 s.
+- Detached `kit3/run_t6_train_chain.cmd` -> `t6_chain.out`, `done_t6/`, `t6_chain.rc`: waits for prelaunch.rc, requires PASS, mints T6_s0/T6_s1 (`db_chk.py mint`), trains T6_s0 then T6_s1 (`db_arm_run.py`, takes the lock itself).
+- The bank chain (db_chain) is in `wait_commit("identity", 12.5 GiB)`; then identity, identity mutant, pytest_read.
+- Watcher `kit3/watch_t6_chain.sh` (background) fires on t6_chain.rc or db_chain.rc.
+- NEXT after t6_chain DONE: delete lever 3's banks (`C:/Users/Admin/lever3/bank/s0`, `s1`), logged; check identity controls; then `cd deepbank/read; python -I db_read_seq.py` (12 GiB gate; not concurrently with the identity step); four families + U, C, F; registers; land.
+
+## 2026-12-02 18:35Z (UTC) -- T6 prelaunch run 1 BLOCKED on the GPU lock; run 2 polls every 2 s
+- Run 1: T6_s0 GPU smoke PASS at 16:23:46Z (57.6 s, peak 64 MiB allocated; selfcheck declared_vs_built PASS, dagger and acc probes PASS) after ~1.9 h waiting for the lock. T6_s1's smoke waited its full 7,200 s and ended BLOCKED (rc 3) at 18:23:47Z. The lock holder was another session's `vdactrk-dump`, which releases between logs and re-takes within seconds; a 30 s poll missed the gaps. Train chain ended `ZZ T6 CHAIN FAIL ZZ prelaunch not PASS` (nothing minted or trained). Logs banked in `run_logs/t6_*run1*`, `T6_PRELAUNCH_run1.json`, `T6_s0_GPU_SMOKE.json`.
+- Fix (execution only; no arm, argv, control or read change): `kit3/fastlock_run.py` runs a script with lever 3's `l3_gpulock` polling every 2 s (FASTLOCK_POLL_S). Lock file, O_EXCL create, chain marker, wait limit and release rule are unchanged; nothing on disk in lever 3's kit is edited. Test `kit3/test_fastlock.py` on a mock lock held by another job: fast gives up after 6.0 s at wait 5, the stock control after 30.0 s; a free lock is taken at once and release removes only our own (`kit3/FASTLOCK_TEST_RESULT.txt`).
+- `run_t6_prelaunch.py`: smoke and k-reach take the lock through the fast poll; lock wait 43,200 s; a smoke already PASS on the same argv (selfcheck.json newer than argv.json) is reused, so T6_s0's is reused; run 1's record kept as `prelaunch/PRELAUNCH_run1.json`. `run_t6_train_chain.py`: `db_arm_run.py` runs through `fastlock_run.py`.
+- 18:29:41Z run 2 launched (WMI, detached): prelaunch (pid 47272 cmd) and train chain (pid 80080 cmd). Status files of run 1 renamed `*_run1.*` in `C:/Users/Admin/deepbank/`. Watcher restarted (fires on t6_chain.rc or db_chain.rc).
+- NEXT unchanged: after t6_chain DONE, delete lever 3's banks, logged; identity controls; read; four families + U, C, F; registers; land.
