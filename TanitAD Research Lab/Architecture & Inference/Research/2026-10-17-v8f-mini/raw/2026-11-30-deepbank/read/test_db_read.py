@@ -641,3 +641,38 @@ def test_frozen_command_continues_past_the_accepted_aged_q1_and_stops_otherwise(
     assert st["q3_aged"]["rc"] == 2 and st["q3_aged"]["accepted"] is True and "beside-only" in st["q3_aged"]["why"], st
     fail_other["x"] = "q4_planted_regression"
     assert RD.main() == 2                                                                # the same exit with another failing control: stop
+
+
+def test_identity_compare_am5_inventory_rule():
+    """AM5: the identity read stages T6 (:= D9K) and D9K beside, so `runs` / `n_dumps` / `n_files` must be lever 3's plus EXACTLY the D9K arm; `note` is skipped.
+    Any other inventory, and every number, stays a difference."""
+    import copy
+    import db_identity_compare as IC
+    l3 = {"note": "primary = age cost", "s": {"runs": ["D9K_F", "D3K_F", "RH_F"], "c": {"n_files": 6, "pass": True},
+                                                "h": {"n_dumps": 12, "D": -0.769}}}
+    good = {"note": "primary = aged T6 - D3K", "s": {"runs": ["T6_F", "D3K_F", "RH_F", "D9K_F"], "c": {"n_files": 8, "pass": True},
+                                                       "h": {"n_dumps": 16, "D": -0.769}}}
+    st = IC.compare(l3, good)
+    assert st["diff"] == [] and len(st["inventory"]) == 3 and "/note" in st["skipped"]
+    same = copy.deepcopy(good)                                    # lever 3's own inventory (renamed) is exact, so it passes too, without an inventory entry
+    same["s"]["runs"], same["s"]["c"]["n_files"], same["s"]["h"]["n_dumps"] = ["T6_F", "D3K_F", "RH_F"], 6, 12
+    st = IC.compare(l3, same)
+    assert st["diff"] == [] and "inventory" not in st
+    per_run = {"runs": {"D9K_F_s0": {"rows": 1271}}, "restriction": {"I10D9K_F_s0": {"n_files": 141}}}   # a per-run dict called `runs`; a per-run count
+    ok_new = {"runs": {"T6_F_s0": {"rows": 1271}}, "restriction": {"I10T6_F_s0": {"n_files": 141}}}
+    assert IC.compare(per_run, ok_new)["diff"] == []
+    bad = copy.deepcopy(ok_new); bad["runs"]["T6_F_s0"]["rows"] = 1270
+    assert len(IC.compare(per_run, bad)["diff"]) == 1
+    bad = copy.deepcopy(ok_new); bad["restriction"]["I10T6_F_s0"]["n_files"] = 188       # = 141 x 4 / 3, but per run: compared exactly, so a difference
+    assert len(IC.compare(per_run, bad)["diff"]) == 1
+    for mut in ("extra_run", "count_off", "wrong_order", "number"):
+        bad = copy.deepcopy(good)
+        if mut == "extra_run":
+            bad["s"]["runs"] = ["T6_F", "D3K_F", "RH_F", "D9K_F", "D9K_F"]
+        elif mut == "count_off":
+            bad["s"]["h"]["n_dumps"] = 15
+        elif mut == "wrong_order":
+            bad["s"]["runs"] = ["D9K_F", "T6_F", "D3K_F", "RH_F"]
+        else:
+            bad["s"]["h"]["D"] = 0.769
+        assert len(IC.compare(l3, bad)["diff"]) == 1, mut
