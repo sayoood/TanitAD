@@ -24,7 +24,15 @@ done
 got=$(md5sum "$THETA_DEC" | cut -c1-32)
 [ "$got" = "$THETA_DEC_MD5" ] || { echo "ZZREFUSE_theta_dec_md5 $got"; exit 12; }
 echo "theta_DEC md5 OK $got"
+# Sharing (SHARING.md, agreed with TanitADRuled 2026-12-02): announce the GPU stage, wait up to 30 min for other streams to finish their
+# current unit and EXIT (the kit refuses if any compute app is on the GPU), then roll; the file is removed when the GPU stage ends.
+PRI=/workspace/locks/PRIORITY_refcv9
+echo "refcv9 pod_k0 (K0-POD roll, ~20-40 min GPU) waiting since $(date -u +%FT%TZ)" > $PRI
+trap 'rm -f /workspace/locks/PRIORITY_refcv9' EXIT
+for i in $(seq 1 90); do [ "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | wc -l)" = 0 ] && break; sleep 20; done
+echo "GPU free check done after $i polls $(date -u +%FT%TZ)"
 bash $K/x2x3_roll_sample.sh a0pod "$THETA_DEC" R8_LEGAL,R8_LEGAL_s1
+rm -f $PRI
 for A in R8_LEGAL R8_LEGAL_s1; do
   [ -e $X23/sample/a0pod/bridge/READY_$A ] || { echo "ZZREFUSE_no_ready_$A"; exit 16; }
 done

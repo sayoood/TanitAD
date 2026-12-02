@@ -15,8 +15,12 @@ grep -q "ZZK0POD_DONE" $X23/pod_k0.out 2>/dev/null || { echo ZZREFUSE_no_k0pod; 
 ( cd / && md5sum -c --quiet /workspace/r8ns/x2x3kit/a1_md5.txt ) || { echo ZZREFUSE_ckpt_md5; exit 12; }
 echo "pod_sel start $(date -u +%FT%TZ); A1 checkpoints md5 OK vs Thor"
 cd $X23
+PRI=/workspace/locks/PRIORITY_refcv9   # sharing protocol (see pod_k0.sh): held only during each kind's GPU rolls
+trap 'rm -f /workspace/locks/PRIORITY_refcv9' EXIT
 STEPS="1560 3120 6239 9359 12478"
 for kind in ema raw; do
+  echo "refcv9 pod_sel $kind rolls (~1-1.5 h GPU) waiting since $(date -u +%FT%TZ)" > $PRI
+  for i in $(seq 1 90); do [ "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | wc -l)" = 0 ] && break; sleep 20; done
   for s in $STEPS; do
     if [ $kind = ema ]; then ck=$A1RUN/ckpt_ema_$s.pt; else ck=$A1RUN/ckpt_$s.pt; fi
     bash $K/x2x3_roll_sample.sh $kind$s $ck R8_LEGAL,R8_LEGAL_s1
@@ -24,6 +28,7 @@ for kind in ema raw; do
       [ -e $X23/sample/$kind$s/bridge/READY_$a ] || { echo "ZZREFUSE_roll_${kind}${s}_$a"; exit 16; }
     done
   done
+  rm -f $PRI   # GPU stage of this kind done; scoring is CPU
   for s in $STEPS; do
     for a in R8_LEGAL R8_LEGAL_s1; do bash $K/x2x3_score_sample.sh $kind$s $a; done
   done
