@@ -85,7 +85,7 @@ HF_KEYS_SHA256 = "91903bac9ab48c0c8095ae0e8f236f798bf035ad362b092daf3bc1395f80c1
 HF_POOL_KEYS = 15571                                  # its key count over 237 logs
 HF_CTX_DIM = 256                                      # the head's ctx width (REGISTERED --vagt-ctx-dim)
 ARMS_HF = {"refe_vagt_hf8": (8, 0, 0, 3, "true", 1), "refe_vagt_hf8_s1": (8, 1, 0, 3, "true", 1), "refe_vagt_hf8_rep": (8, 0, 0, 3, "repeat", 1)}   # name -> (fut, seed, derange, hist_frames, hist_mode, hist_ego)
-MINTABLE_HF = ()                                      # card sec 9 PENDING-GO (PI GPU go for three head trainings).  The MM sets ("refe_vagt_hf8", "refe_vagt_hf8_s1", "refe_vagt_hf8_rep") when the go is given.
+MINTABLE_HF = ("refe_vagt_hf8", "refe_vagt_hf8_s1", "refe_vagt_hf8_rep")   # card sec 9: the PI GPU go for the three head trainings is given ("after the D7 dumps"); flipped by the MM
 HF_DATA_FLAGS = DATA_FLAGS + ("--vagt-hist-keys",)
 HF_CARD = ("vagt/forecast/PREREG_VAGT_FORECAST.md sha256 12f583f7f1726a490e579a3171f5b55efb306274335bb7a1612d4125eb61aecc (FROZEN 2026-12-01) + ERRATUM_1_FORECAST.md "
            "sha256 f3b563ecfc4a870682cc9ceb042176dc1348084f25ca161b8ec885c383279a6f")
@@ -126,7 +126,8 @@ def profiles(ckpt_sha256: str = C1_SHA256, exclude_sha256: str = HC40_SHA256, hc
     for name, (fut, seed, derange, hf, hmode, hego) in ARMS_HF.items():          # B-F3: NEW dicts only; the loop above is untouched
         req = {**{f: None for f in HF_DATA_FLAGS + OUTPUT_FLAGS + ("--vagt-frames",)}, **REGISTERED, "--vagt-ckpt-sha256": ckpt_sha256, "--vagt-exclude-sha256": exclude_sha256,
                "--vagt-include-sha256": include_sha256, "--vagt-frame-index-sha256": frame_index_sha256, "--vagt-fut-steps": str(fut), "--vagt-w-fut": "0.1", "--vagt-seed": str(seed),
-               "--vagt-label-derange": str(derange), "--vagt-hist-frames": str(hf), "--vagt-hist-mode": hmode, "--vagt-hist-ego": str(hego), "--vagt-hist-keys-sha256": hf_keys_sha256}
+               "--vagt-label-derange": str(derange), "--vagt-hist-frames": str(hf), "--vagt-hist-mode": hmode, "--vagt-hist-ego": str(hego), "--vagt-hist-keys-sha256": hf_keys_sha256,
+               "--vagt-workers": "1"}   # MM 2026-12-02: throughput-only lever (PREREG_VAGT_TRK.md l.172 "free (throughput only)"); 1 worker, same for all three HF arms: HF batches are 566 MB (3x the parent), 3 workers ESTIMATED ~18 GB commit vs ~12.6 GB at 1; loader supply 2.9 s/batch/worker (MEASURED) < ~11 s/update GPU (ESTIMATED). Parent profiles keep 3.
         out[name] = {"name": name, "runner": "vagt", "vagt_rules": True, "vagt_fut": fut, "vagt_seed": seed, "vagt_derange": derange, "trainer": "vagt/forecast/build/forecast_train.py",
                      "parser_module": "forecast_train", "trainer_src": "forecast_train.py", "config_cls": "ForecastTrainConfig", "vagt_hist": {"frames": hf, "mode": hmode, "ego": hego},
                      "namespace_funcs": ("build_config", "run"), "live_terms": LIVE_TERMS[fut], "data_flags": HF_DATA_FLAGS, "output_flags": OUTPUT_FLAGS, "forbidden_flags": CONTROL_FLAGS,

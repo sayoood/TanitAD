@@ -206,7 +206,7 @@ def main():
         names = ("refe_vagt_f0", "refe_vagt_f8", "refe_vagt_f8_s1", "refe_vagt_f8_shuf")
         Ps = {n: prof_for(F, VG.ARMS[n][0], name=n) for n in names}
         check("ARMS four profiles registered; f8, f8_s1, f8_shuf mintable True (frozen card), f0 mintable False",
-              sorted(VG.profiles()) == sorted(names) and all(Ps[n]["mintable"] is (n != "refe_vagt_f0") for n in names) and VG.MINTABLE == names[1:])
+              sorted(VG.profiles()) == sorted(names + tuple(getattr(VG, "ARMS_HF", {}))) and all(Ps[n]["mintable"] is (n != "refe_vagt_f0") for n in names) and VG.MINTABLE == names[1:])
         check("ARMS every profile names the frozen card by its sha256", all("3379186499a17de2f9ee1688ae93ab2f779d88f5ca09866940adbb2e3e001145" in p["card"] for p in Ps.values()))
         check("ARMS s0 unchanged: refe_vagt_f8 pins seed 0, derange 0, 5000 updates, w-fut 0.1; refe_vagt_f0 likewise at fut 0",
               Ps["refe_vagt_f8"]["required_flags"]["--vagt-seed"] == "0" and Ps["refe_vagt_f8"]["required_flags"]["--vagt-label-derange"] == "0" and Ps["refe_vagt_f8"]["required_flags"]["--vagt-max-updates"] != "x"

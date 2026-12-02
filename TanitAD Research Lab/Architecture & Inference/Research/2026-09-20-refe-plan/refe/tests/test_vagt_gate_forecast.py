@@ -144,7 +144,7 @@ def test_three_forecast_profiles_registered_with_the_card_levers():
         assert (rf["--vagt-hist-frames"], rf["--vagt-hist-mode"], rf["--vagt-hist-ego"], rf["--vagt-seed"], rf["--vagt-label-derange"]) == (str(hf), mode, str(ego), str(seed), "0")
         assert rf["--vagt-hist-keys-sha256"] == "91903bac9ab48c0c8095ae0e8f236f798bf035ad362b092daf3bc1395f80c1f9" and rf["--vagt-hist-keys"] is None
         assert "--vagt-hist-keys" in p["data_flags"] and p["pool_keys"] == 15571 and p["head_params"] == 2398757 == 2396965 + 768 + 1024
-        assert p["parser_module"] == "forecast_train" and p["config_cls"] == "ForecastTrainConfig" and p["mintable"] is False and "12f583f7" in p["card"]
+        assert p["parser_module"] == "forecast_train" and p["config_cls"] == "ForecastTrainConfig" and p["mintable"] is True and "12f583f7" in p["card"]
     assert (VG.ARMS_HF["refe_vagt_hf8"][3:], VG.ARMS_HF["refe_vagt_hf8_s1"][1], VG.ARMS_HF["refe_vagt_hf8_rep"][4]) == ((3, "true", 1), 1, "repeat")
     rf = {n: P[n]["required_flags"] for n in HF}
     diff = lambda a, b: sorted(k for k in rf[a] if rf[a][k] != rf[b][k])      # noqa: E731
