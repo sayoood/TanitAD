@@ -5,6 +5,9 @@ usage: db_kreach.py <argv.json> <out_dir> <result.json> --mode count|only3|drop3
   count : bank unchanged.   PASS = selfcheck passed AND drawn tick-3 > 0.
   only3 : every non-tick-3 record marked not-OK in THIS PROCESS (the bank files are never written). PASS = selfcheck passed AND drawn > 0 AND every drawn row is tick 3.
   drop3 : tick-3 records marked not-OK (control and red arm). PASS = drawn tick-3 == 0 AND kreach_verdict(counts) == FAIL.
+AM4 (2026-12-02): in the two MASKED modes the arm-launch coverage floor (v8f_dagger.COVERAGE_MIN, 0.5) is set to 0.0 in THIS PROCESS only, and restored after.
+  The mask itself removes eligible states (only3 on the real T6_s0 bank: coverage 0.3091), so the trainer refused before its selfcheck ran. The floor is the
+  arm's launch guard, not part of k-reach's criterion; `count` keeps it (the arm's real path, coverage 0.807). The probe's coverage is recorded.
 Env DB_KREACH_TREE = the code tree (default C:/Users/Admin/lever3/tree_cdb). The trainer's selfcheck.json lands in <out_dir>; <result.json> is the driver's record."""
 import json
 import os
@@ -56,6 +59,30 @@ def mode_pass(mode, counts, selfcheck_ok):
     if mode == "drop3":
         return bool(n3 == 0 and v == "FAIL")
     raise ValueError(mode)
+
+
+def probe_floor(mode):
+    """The coverage floor the probe runs under: None (unchanged) for count, 0.0 for the masked modes (AM4). Pure."""
+    if mode == "count":
+        return None
+    if mode in ("only3", "drop3"):
+        return 0.0
+    raise ValueError(mode)
+
+
+class lifted_floor:
+    """Context manager: sets DG.COVERAGE_MIN to probe_floor(mode) inside the block (no-op for count) and always restores the original."""
+    def __init__(self, DG, mode):
+        self.DG, self.floor, self.orig = DG, probe_floor(mode), DG.COVERAGE_MIN
+
+    def __enter__(self):
+        if self.floor is not None:
+            self.DG.COVERAGE_MIN = self.floor
+        return self
+
+    def __exit__(self, *exc):
+        self.DG.COVERAGE_MIN = self.orig
+        return False
 
 
 def _setf(t, f, vals):
@@ -112,9 +139,12 @@ def main():
     DG.DaggerSwap.apply = _rec_apply
     if mode != "count":
         DG.DaggerBank.__init__ = _masked_init
-    res = {"mode": mode, "argv": argv_p, "out": out_dir}
+    res = {"mode": mode, "argv": argv_p, "out": out_dir, "coverage_floor_arm": DG.COVERAGE_MIN}
+    lf = lifted_floor(DG, mode)
+    res["coverage_floor_probe"] = DG.COVERAGE_MIN if lf.floor is None else lf.floor
     try:
-        rc = T.main(argv)
+        with lf:
+            rc = T.main(argv)
         res["rc"] = 0 if rc in (None, 0) else int(rc)
         res["refused"] = False
     except SystemExit as e:
@@ -134,8 +164,10 @@ def main():
     if res["selfcheck"]:
         s = json.load(open(sc))
         res["dagger_probe_pass"] = (s.get("dagger_probe") or {}).get("pass")
+        res["probe_coverage"] = (((s.get("info") or {}).get("dagger") or {}).get("coverage") or {}).get("fraction")
         sc_ok = res["rc"] == 0 and not res["refused"] and bool(res["dagger_probe_pass"])
     res["selfcheck_ok"] = sc_ok
+    res["coverage_floor_restored"] = DG.COVERAGE_MIN == res["coverage_floor_arm"]
     res["counts_by_tick"] = {str(k): v for k, v in sorted(rec["counts"].items())}
     res["bank_ticks_seen"] = rec["seen_bank_ticks"]
     res["n_apply_calls"] = rec["n_apply"]

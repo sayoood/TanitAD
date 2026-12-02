@@ -1,6 +1,6 @@
 """CPU synthetic tests of db_kreach (counting, masks, verdict, and the REAL DaggerBank.pick / DaggerSwap.apply selection path on a tiny bank).
 DaggerSwap.apply is the real method; only ``swap_rows`` (the tensor rebuild, needs a full batch) is stubbed, so the draw / pick / record_idx path is real.
-Env DB_KREACH_MUTATE=count|mask mutates for the red run."""
+Env DB_KREACH_MUTATE=count|mask|floor mutates for the red run."""
 import os
 import sys
 import unittest.mock as mk
@@ -24,6 +24,8 @@ if MUT == "count":      # a counter that ignores tick 3
 if MUT == "mask":       # a drop3 mask that leaves tick-3 rows OK
     _m = K.mask_reason
     K.mask_reason = lambda reason, tick, mode: _m(reason, tick, "count" if mode == "drop3" else mode)
+if MUT == "floor":      # AM4 mutant: the masked modes keep the arm's coverage floor
+    K.probe_floor = lambda mode: None
 
 SCALARS = ("ci", "t0", "tick", "j", "r", "e_lat", "dpsi", "reason")
 
@@ -113,3 +115,44 @@ def test_not_ok_rows_never_drawn():
     b = bank("count")
     _, idx = run_swap(b)
     assert all(b.reason[i] == 0 for i in idx if i >= 0)
+
+
+def low_tick3_bank(mode):
+    """AM4 fixture: tick-3 records are OK only at r == 40, so only3 leaves 3 of 12 windows eligible (coverage 0.25 < 0.5); count keeps all 12."""
+    a = dict(make_arrays())
+    a["reason"] = np.array(a["reason"], copy=True)
+    a["reason"][(a["tick"] == 3) & (a["r"] >= 50)] = G.END_EDGE
+    a["reason"] = K.mask_reason(a["reason"], a["tick"], mode)
+    return G.DaggerBank(a, {"clips": {}})
+
+
+WINS = [(ci, r) for ci in range(3) for r in (40, 50, 60, 70)]
+
+
+def test_probe_floor_values():
+    assert K.probe_floor("count") is None
+    assert K.probe_floor("only3") == 0.0 and K.probe_floor("drop3") == 0.0
+    with pytest.raises(ValueError):
+        K.probe_floor("other")
+
+
+def test_only3_low_coverage_runs_under_lifted_floor_only():
+    orig = G.COVERAGE_MIN
+    assert orig == 0.5
+    b = low_tick3_bank("only3")
+    cov = b.coverage(WINS)
+    assert abs(cov["fraction"] - 0.25) < 1e-12 and cov["blocked"] is True      # the real-bank refusal, reproduced: the trainer raises on blocked
+    with K.lifted_floor(G, "only3"):
+        assert b.coverage(WINS)["blocked"] is False
+    assert G.COVERAGE_MIN == orig                                                  # restored
+    try:
+        with K.lifted_floor(G, "only3"):
+            raise SystemExit(1)                                                     # the trainer refusing inside the block
+    except SystemExit:
+        pass
+    assert G.COVERAGE_MIN == orig                                                  # restored after a raise too
+    with K.lifted_floor(G, "count"):
+        assert G.COVERAGE_MIN == orig                                              # count: the arm's floor, unchanged
+    c, _ = run_swap(b)
+    assert set(c) == {3} and K.mode_pass("only3", c, True)                         # and the draw path still reads tick 3 only
+    assert low_tick3_bank("count").coverage(WINS)["blocked"] is False              # the unmasked bank is above the floor
