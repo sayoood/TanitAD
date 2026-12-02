@@ -4,7 +4,7 @@ NTD=$R/nt; A1RUN=$NTD/runs/nt-a1-s0; X23=$NTD/x2x3                       # X23 =
 GPU_LOCK=/home/nvidia/refcv7_post/thor_gpu.lock
 PY=/home/nvidia/venvs/tanitad-train/bin/python
 CFG=$R/ckpt/config.json                                                  # the BRIDGE config (A1 keeps the architecture; PREREG K0 note)
-THETA_DEC=$R/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt; THETA_DEC_MD5=dad4cb5b4fb316922b4e9a7e85cee8f8   # A0
+THETA_DEC=$R/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt; THETA_DEC_MD5=dad4cb5b5fb316922b4e9a7e85cee8f8   # A0
 R8_EMA=$R/ckpt/ckpt_ema_48852.pt; R8_EMA_MD5=b4364029b68f29a33eeb4aebbbbd002b
 SAMPLE=$N/NAVTRAIN_SAMPLE_TOKENS.json; SAMPLE_INP=$N/inputs/navtrain_sample_inputs.json.gz; SAMPLE_BANK=$N/frame_bank; SAMPLE_LOGS=$N/navsim_logs/trainval
 E3_SUMMARY=$R/r9e3/runs/r9e3-K2DC02/summary.json                         # E3 done-marker: "done": true, "final_step": 73280

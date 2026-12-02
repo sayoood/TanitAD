@@ -19087,3 +19087,24 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - A consumer must REFUSE a missing input, never rebuild it under the same name.
 - Same family as "a tool reporting success is not evidence its output is right".
 
+
+## 2026-12-02 — R-X2X3-MD5-1: the X2/X3 kit pinned A0 (theta_DEC) to an md5 one hex digit off the file's real md5 (Master Mind)
+
+**What was wrong:**
+- `x2x3_env.sh` (`THETA_DEC_MD5`) and `RUNBOOK_X2X3.md` (lines 18 and 99), landed in 80f30ed8, carried `dad4cb5b4fb316922b4e9a7e85cee8f8`.
+- The file is `dad4cb5b5fb316922b4e9a7e85cee8f8`. That value is MEASURED by md5sum on Thor and again on the pod after the B_POD copy (`podxfer/run2/md5_{thor,pod}.txt`). It also matches `WISEFT_MOD2_BUILD.json` `outputs.DEC.md5` (readback_bitexact true) and both banked A0 seam manifests.
+
+**How it was found:**
+- The MM compared the transfer log's md5 with the kit constant on 2026-12-02. No number had been produced at that point.
+- `pod_k0.sh` and the Thor preflight assert the constant, so either would have REFUSED A0 instead of rolling a wrong file.
+- The navtest A0 call passes the literal as `--ckpt-md5`.
+
+**Fix:**
+- Both files are corrected.
+- `tests/test_kit_md5_pins.py` pins the kit's two md5 constants and every runbook md5 literal to the build record. It does not pin them to each other.
+- Mutation: the unfixed kit FAILS 2 of 3, the fixed kit PASSES 3 of 3.
+
+**Class / rule: A HAND-TYPED IDENTIFIER (hash, md5, sha, step number) COPIED INTO AN INSTRUMENT INSTEAD OF READ FROM ITS BANKED RECORD.**
+- A one-character transcription error survives review because the prefix (`dad4cb5b`) matches, and prefixes are what humans compare.
+- Every identifier constant in a kit carries a test against the record that produced the file.
+- Pin to the RECORD, not to a sibling file: a typo copied into both files passes a consistency check.

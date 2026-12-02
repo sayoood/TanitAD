@@ -15,7 +15,7 @@ Tier of every number produced: NAVSIM v1.1 PDMS, non-reactive open-loop plan sco
 | A1 run dir | `/home/nvidia/r8ns/nt/runs/nt-a1-s0/`, `summary.json`: `done: true`, `final_step 12478`, `zerograd_gate PASS` (re-gate 2026-10-26 21:29) | MEASURED |
 | A1 snapshots present | `ckpt_ema_{0,1560,3120,5000,6239,9359,12478}.pt` and RAW `ckpt_{0,1560,3120,5000,6239,9359,12478}.pt` (403 MB each). **`5000` is NOT in the prereg set: ignore it.** | MEASURED |
 | A1r (seed 1) | **not trained** (only `nt-a1-s0` exists). Needed only under PREREG 4.3 (boundary band) | MEASURED |
-| A0 = theta_DEC | `/home/nvidia/r8ns/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt` (md5 `dad4cb5b4fb316922b4e9a7e85cee8f8`; the file's md5 is checked by the scripts) | MEASURED path, md5 INHERITED from PREREG 2 |
+| A0 = theta_DEC | `/home/nvidia/r8ns/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt` (md5 `dad4cb5b5fb316922b4e9a7e85cee8f8`; the file's md5 is checked by the scripts) | MEASURED path, md5 INHERITED from PREREG 2 |
 | refcv8 EMA-48,852 | `/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt` (md5 `b4364029b68f29a33eeb4aebbbbd002b`); banked navtest read `r8nt_s48852e_R8_LEGAL{,_s1}` under `/home/nvidia/r8ns/navtest_read/full/scores_navtest/` | MEASURED |
 | E3 done-marker | `/home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02/summary.json` has `"done": true`, `"final_step": 73280` (`stack/ops/r9e3_read/r9e3_read_env.thor.sh:8`) | READ from source |
 | K1 / K2 on the FINAL labels | `/home/nvidia/r8ns/nt/labels/a1_controls/CONTROLS_B_final.json`: `K1 true, K2 true, ALL_OK true`, mutation arms recorded | MEASURED |
@@ -96,7 +96,7 @@ Write `snaps.json` `{"ema": {"1560": [s0, s1], ...}}` and run `python nt_decide_
 ## Step 8. The ONE navtest read of A1 and of A0 (GPU)  [ESTIMATED 1.4 h each = 24,292 fwd x 0.19 s + overhead; 2.8 h both. Rows ~49 MB per arm MEASURED -> ~0.2 GB]
 ```bash
 bash $K/x2x3_navtest_read.sh a1 $A1RUN/ckpt_ema_<chosen>.pt <md5> none FULL      # -> ZZNAVTESTDONE_a1   (inference seeds 0 and 1 = arms R8_LEGAL, R8_LEGAL_s1)
-bash $K/x2x3_navtest_read.sh a0 $THETA_DEC dad4cb5b4fb316922b4e9a7e85cee8f8 none FULL   # -> ZZNAVTESTDONE_a0
+bash $K/x2x3_navtest_read.sh a0 $THETA_DEC dad4cb5b5fb316922b4e9a7e85cee8f8 none FULL   # -> ZZNAVTESTDONE_a0
 ```
 Refused without the ACK, without md5 equality, on non-idle GPU, < 15 GB free, or if the post-gate finds a stand-in row, a partial seam, KPR != PASS or a non-LEGAL feed. **No second navtest read of A1** (PREREG 5) except A1r under 4.3.
 
