@@ -28,11 +28,11 @@ if [ ! -f $M/DET_DUMP.DONE ]; then
          "PYTHONPATH=$DZ/nuplan-devkit;$DZ/src" REFE_SIM_HZ=10 OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 TANITAD_NAVSIM_ROOT=F:/Archive/devbox-C/navsim TANITAD_REFE_PKG="$PKG"
   unset CUDA_VISIBLE_DEVICES
   say "DET dump start (2 logs, 238 tokens)"
-  $PYD $PKG/raw/2026-11-28-vdactrk/vdt_dump.py --job $J --ckpt $C1 --expect-sha256 $C1SHA \
+  $PYD "$PKG/raw/2026-11-28-vdactrk/vdt_dump.py" --job $J --ckpt $C1 --expect-sha256 $C1SHA \
      --head s0=$RUN/train_s0/aux_drv.pt --head s1=$RUN/train_s1/aux_drv.pt --head shuf=$RUN/train_shuf/aux_drv.pt --out-dir $RUN/dump_nt_det --require-bit-identical --jobname vdactrk-det >> $RUN/logs/dump_nt_det.log 2>&1
   rc=$?
   [ $rc -eq 0 ] || fail "DET dump rc $rc: $(tail -2 $RUN/logs/dump_nt_det.log | tr '\n' ' ' | cut -c1-300)"
   date -u +%FT%TZ > $M/DET_DUMP.DONE; say "DET dump DONE"
 fi
-$PYD $PKG/raw/2026-11-28-vdactrk/vdt_dump.py --assemble $RUN/dump_nt_det --trk-glob "F:/vdactrk_trk_c1/full/trk_*of2_part*.npz" --assemble-out $RUN/nt_det.npz > $RUN/logs/assemble_det.log 2>&1 || fail "DET assemble failed: $(tail -1 $RUN/logs/assemble_det.log | cut -c1-300)"
+$PYD "$PKG/raw/2026-11-28-vdactrk/vdt_dump.py" --assemble $RUN/dump_nt_det --trk-glob "F:/vdactrk_trk_c1/full/trk_*of2_part*.npz" --assemble-out $RUN/nt_det.npz > $RUN/logs/assemble_det.log 2>&1 || fail "DET assemble failed: $(tail -1 $RUN/logs/assemble_det.log | cut -c1-300)"
 date -u +%FT%TZ > $M/DET.DONE; say "DET DONE: $RUN/nt_det.npz ($(tail -1 $RUN/logs/assemble_det.log | cut -c1-200))"
