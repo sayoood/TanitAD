@@ -164,18 +164,46 @@ for age in ("aged", "fresh"):
             break
 
 # ---- 4. the reads
+# MM 2026-12-02: the identity control's aged read was killed at 0.02 GiB free when other sessions' jobs started 11 s after it. The two
+# heavy reads now run guarded; a read stopped by memory (guard kill below --kill-gib, or MemoryError / "Unable to allocate" in its own log
+# since this attempt) is "not yet run": wait MEM_COOL_S, pass the gate again, rerun, up to MEM_TRIES. Any other rc is returned as before.
+MEM_TRIES, MEM_COOL_S = 6, 600
+
+
+def host_oom(out):
+    if "CUDA out of memory" in out:
+        return False
+    return any(ln.strip() == "MemoryError" or ln.startswith("MemoryError:") or "_ArrayMemoryError" in ln or "Unable to allocate" in ln
+               for ln in out.splitlines())
+
+
+def run_mem(step, cmd, logf):
+    for attempt in range(1, MEM_TRIES + 1):
+        n0 = len(tail(logf, 10**9))
+        r = run(step, cmd, logf, guard=True)
+        rc, killed = r[0], r[1]
+        oom = rc != 0 and host_oom(tail(logf, 10**9)[n0:][-8000:])
+        if not (killed or oom):
+            return r
+        rec["steps"].append({"step": step, "attempt": attempt, "rc": rc, "killed": killed, "host_oom": oom, "wall_s": r[2], "min_free_gib": r[3],
+                             "start_free_gib": r[4], "retry_in_s": MEM_COOL_S}); dump()
+        log(f"{step} attempt {attempt}: stopped by memory (killed {killed}, host OOM {oom}); retry in {MEM_COOL_S} s")
+        time.sleep(MEM_COOL_S)
+    finish(f"STOP_MEMORY_{MEM_TRIES}X {step}")
+
+
 lf = HERE + "/read_seq_reads.log"
 STG = HERE + "/work/stage"
 rc, *_ = run("stage", [PY, "-I", HERE + "/db_read.py", "stage", "--stage", STG, "--t6-t1", OUT_T1], lf)
 rec["steps"].append({"step": "stage", "rc": rc, "pass": rc == 0}); dump()
 if rc:
     finish("STOP_STAGE")
-rc, _, w, *_ = run("aged_read", [PY, "-I", HERE + "/db_read.py", "aged", "--stage", STG, "--out", HERE + "/RESULT_AGED.json"], lf)
+rc, _, w, *_ = run_mem("aged_read", [PY, "-I", HERE + "/db_read.py", "aged", "--stage", STG, "--out", HERE + "/RESULT_AGED.json"], lf)
 rec["steps"].append({"step": "aged_read", "rc": rc, "wall_s": w, "out": "read/RESULT_AGED.json", "pass": rc == 0}); dump()
 if rc:
     finish("STOP_AGED_READ rc %d (2 = a control failed)" % rc)
 FZ = HERE + "/work/frozen"
-rc, _, w, *_ = run("frozen_read", [PY, "-I", HERE + "/db_read.py", "frozen", "--t1-root", STG, "--out-dir", FZ, "--run"], lf)
+rc, _, w, *_ = run_mem("frozen_read", [PY, "-I", HERE + "/db_read.py", "frozen", "--t1-root", STG, "--out-dir", FZ, "--run"], lf)
 rec["steps"].append({"step": "frozen_read", "rc": rc, "wall_s": w, "pass": rc == 0}); dump()
 if rc:
     finish("STOP_FROZEN_READ")
