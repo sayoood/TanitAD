@@ -84,3 +84,13 @@
 - Run 3: k-reach T6_s0 `count` PASS (1: 23, 2: 15, 3: 7); `only3` refused before its selfcheck: "bank matching constants sha256 8f94b3b5e35f != this tree's eff62464da6c". AM4's first form lowered `v8f_dagger.COVERAGE_MIN`, which is one of the matching constants hashed into the bank header.
 - AM4 revision (appended to `PREREG_V8F_DEEPBANK_AM4.md`): the lift wraps `DaggerBank.coverage` (real fraction; blocked read against 0.0; arm floor and verdict kept as `arm_min` / `arm_blocked`); `COVERAGE_MIN` and `constants()` untouched. Tests 10 passed; mutants count / mask / floor / const RED (const = the first form). First form kept as `run_logs/db_kreach_am4_first_form.py`; run-3 records in `run_logs/t6_kreach_run3/`, `T6_PRELAUNCH_run3.json`.
 - 18:44:37Z run 4 launched (both smokes reused; k-reach waits for the lock, held by another session's `vdactrk-hc40-dump`). Watcher restarted.
+
+## 2026-12-02 18:52Z (UTC) -- the lock gap is 2.0 s; poll 0.05 s; run 5 launched
+- Run 4's k-reach waited from 18:44:37Z; another session's `vdactrk-hc40-dump` re-took the lock at 18:48:55Z and our 2 s poll missed the gap. A 5 ms probe of the lock file (`run_logs/lockgap_fast_2026-12-02.out`) measured that job's release-to-retake gap: **2.0016 s** (18:50:36 -> 18:50:38). Its per-log loop writes the log's npz, loads the next log and passes a 1.5 GB commit gate between `release` and `take_lock`.
+- I stopped run 4 (cmd trees 39780 and 45696; it had done no GPU work, no rc written; partial log `run_logs/t6_prelaunch_run4_stopped.out`), set `FASTLOCK_POLL_S=0.05` in `kit3/run_t6_prelaunch.cmd` and `run_t6_train_chain.cmd` (lock semantics unchanged), and relaunched at 18:50:52Z as run 5.
+
+## 2026-12-02 19:05Z (UTC) -- run 5: prelaunch PASS; mint + training started; read driver launched
+- Run 5 (0.05 s poll) took the lock at 18:53:13Z, 0.026 s after the other session's dump released it. k-reach PASS in all six runs (`run_logs/T6_PRELAUNCH_run5.json`, `run_logs/t6_kreach_run5/`): s0 count 1: 23 / 2: 15 / 3: 7, only3 3: 17 (probe coverage 0.3091, constants sha256 unchanged), drop3 1: 27 / 2: 18; s1 count 25 / 19 / 8, only3 3: 24, drop3 32 / 20. Lock released 19:02:45Z.
+- 19:02:52Z the train chain read PRELAUNCH PASS and started `mint_T6_s0`; then mint_T6_s1, train_T6_s0, train_T6_s1 (`db_arm_run.py` through `fastlock_run.py`, poll 0.05 s).
+- 18:56:44Z launched `kit3/run_t6_read_after.cmd` (detached): waits for t6_chain DONE + both ARM_DONE, then db_chain DONE with done_db identity / identity_mutant_red / pytest_read, then runs `read/db_read_seq.py` (cwd read, CUDA hidden) -> `C:/Users/Admin/deepbank/read_seq.out`; status `read_after.out` / `read_after.rc`.
+- GOALS_AND_CLAIMS progress row appended (hold h).
