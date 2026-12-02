@@ -901,6 +901,8 @@ def _cmd_ctrlctx(a) -> int:
             VD.take_lock(me)
         try:
             tr = RealTrainerCtx(a, a.device, amp_use)
+            for h in heads.values():   # MM 2026-12-02 ~22:05Z: mirror the dump (l.512), heads on the device under the trainer's autocast. Left on cpu (_load_heads),
+                h.to(a.device)         # the cuda-autocast ctx reached cpu weights: "mat1 and mat2 must have the same dtype, BFloat16 and Float" (21:57:02Z).
             src.setup(a.device)
             cache = {}
             for lg, tk, _ in src.logs():
