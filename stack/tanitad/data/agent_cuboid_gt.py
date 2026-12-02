@@ -295,6 +295,11 @@ CZ_KEY = "cz"
 H_KEY = "h"
 
 
+def _compose_zh(vals) -> dict:
+    ids, cz, h = vals
+    return {t: (float(c), float(v)) for t, c, v in zip(ids.tolist(), cz.tolist(), h.tolist())}
+
+
 class AgentJoin3D:
     """``(clip_id, frame) -> {track_id: (cz, h)}`` read from a 3-D agent join.
 
@@ -312,10 +317,23 @@ class AgentJoin3D:
 
     def __init__(self, path, index, n_lines: int, n_agents: int):
         self.path = str(path)
-        self._idx = index
         self.n_lines = int(n_lines)
         self.n_agents = int(n_agents)
         self.n_clips = len({k[0] for k in index})
+        # ⭐ refcv9 E3 (MEASURED 2026-12-02): a dict of dicts of (float, float) tuples is ~84 Python objects per
+        # record, and a forked DataLoader worker copies a page for each one it reads (refcount write). Packed
+        # into flat arrays (tanitad.data.packed_records); `_idx.get(key)` still returns {track_id: (cz, h)}.
+        try:
+            from tanitad.data.packed_records import PackedMap
+            self._idx = PackedMap(
+                index,
+                ((lambda per: np.asarray(list(per), dtype=object), "str", None),
+                 (lambda per: np.fromiter((v[0] for v in per.values()), np.float64, len(per)), "num", None),
+                 (lambda per: np.fromiter((v[1] for v in per.values()), np.float64, len(per)), "num", None)),
+                _compose_zh)
+        except (TypeError, ValueError) as ex:
+            print(f"[join3d] _idx: not packed ({ex}); kept as a dict (workers pay copy-on-write per record)", flush=True)
+            self._idx = index
 
     @classmethod
     def open(cls, path, clips=None) -> "AgentJoin3D":

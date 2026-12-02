@@ -442,6 +442,7 @@ class JoinFileReader:
                 n_lines += 1
         if self.with_rates:
             _drain()
+        self._pack_storage()
         self.n_records = n_lines
         self.n_clips = len(self._clip_of_uid)
         if n_lines == 0:
@@ -451,6 +452,28 @@ class JoinFileReader:
                    f" for the {len(self.episode_ids)} requested episode ids "
                    f"({self.n_records_filtered_out} filtered out) -- that is "
                    f"the WRONG JOIN for this corpus, not an empty file"))
+
+    def _pack_storage(self) -> None:
+        """Move the per-record dicts into flat numpy arrays (``tanitad.data.packed_records``).
+
+        ⭐ WHY (refcv9 E3, MEASURED 2026-12-02): one Python object per record (an ndarray, an object array of str,
+        a tuple of arrays) made every DataLoader worker COPY a page per DISTINCT record it read (reading an object
+        writes its refcount, so a forked worker un-shares the page): +1.10 GiB per 1,000 steps over 6 workers
+        until the kernel OOM-killed the trainer. Same keys, same values, dtypes and shapes; ``lookup*`` still
+        return a fresh array per call. A shape this cannot pack keeps the dict (printed, never silent)."""
+        from tanitad.data.packed_records import PackedMap
+        spec = (("_by_clip", ((lambda r: r, "num", 6),), None),
+                ("_cls_by_clip", ((lambda r: r, "str", None),), None),
+                ("_tid_by_clip", ((lambda r: r, "str", None),), None),
+                ("_rates_by_clip", ((lambda r: r[0], "num", 3), (lambda r: r[1], "num", None)), tuple))
+        for name, cols, compose in spec:
+            d = getattr(self, name)
+            if not d:
+                continue
+            try:
+                setattr(self, name, PackedMap(d, cols, compose))
+            except (TypeError, ValueError) as ex:
+                print(f"[join] {name}: not packed ({ex}); kept as a dict (workers pay copy-on-write per record)", flush=True)
 
     def defect_stats(self) -> dict | None:
         """The ``defect_masks`` counters (rows removed / masked) for config.json, or ``None`` when no mask was given."""
