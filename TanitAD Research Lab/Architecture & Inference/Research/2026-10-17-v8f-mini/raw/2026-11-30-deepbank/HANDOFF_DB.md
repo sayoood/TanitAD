@@ -138,8 +138,21 @@
 - Next lever (card): recovery label. Its precondition is tested first: `next_recov/PREREG_OFFSET_PROBE.md` (H-ST-OFFSETOBS-1), zero training. CPU replays of the aged T6_s0/s1 runs record own and logged pre-roll tracks: `next_recov/run_replays.py` (launched 00:34Z by `run_replays.cmd`, WMI), records `next_recov/replay/REC_T6_sK.npz`, status `next_recov/run_replays.rc`. Smoke (2 clips, 18 windows): C1 exact, replay against banked max abs d dpos 1.9e-4 m.
 - Then: `next_recov/offset_probe.py` on the two records, name per the prereg; land; report.
 
-## 2026-12-03 01:30Z (UTC) -- H-ST-OFFSETOBS-1 READ: OFFSET-RECOVERABLE
+## 2026-12-03 01:22Z (UTC) -- H-ST-OFFSETOBS-1 READ: OFFSET-RECOVERABLE
 - Replays: T6_s0 00:34-00:46Z, T6_s1 00:46-01:00Z, CPU, 1,271 windows each (`next_recov/run_replays.out`). Records `next_recov/replay/REC_T6_sK.npz` (3.1 MB each, F: only, re-creatable by `run_replays.cmd`).
 - Probe `next_recov/offset_probe.py` -> `next_recov/RESULT_OFFSET_PROBE.json`: OFFSET-RECOVERABLE. M = e_psi R2 0.767 [0.722, 0.817]; e_y 0.480, e_x 0.890. D_15 with no fit explains 0.79 / 0.49 / 0.88. All controls PASS. Pose-only ADE 8.25 m [7.30, 9.30] (beside).
 - Self-tests (`next_recov/selftest/`): the first run exposed a rounding-noise leak in exactly-equal synthetic tracks (R2 0.23 on an independent target); fixed in the synthetic (curving paths plus jitter) before the real read, recorded in Amendment 1.
 - Next (prereg): port the label route (agent/v8f-rollhist-cdb-20261120 cf27dbb7..4097a89e) and pre-register recov_v1; training needs a PI go (about 2 x 0.45 GPU-h, dev box). Open sufficiency question first, cheap: do T6's frame features carry the logged motion over the window? (replace the oracle logged odometry with a frame-feature estimate, cross-fitted by clip).
+
+## 2026-12-03 01:28Z (UTC) -- next lever: recov_v1 build started (CPU); card drafted; training needs a PI go
+- Sonnet build agent (background): `tree_recov` = T6 tree + label route 97fe0a56..4097a89e + `--dagger-label recovery_v1` (the verbatim `recovery_label`, human polyline moved into the own NOW frame), tests (zero-offset identity, planted offset, reachability with an exact-zero control, mutation RED, default), kept fraction on bank s0, a DRAFT G-DVB entry. Output under `F:/TanitAD-scratch/rollhist/recov/`, note `recov/BUILD_NOTE.md`.
+- Card draft `next_recov/PREREG_RECOV_V1_DRAFT.md`: T7_sK = T6_sK argv + recovery_v1; primary aged T7 - T6 tactical; names RECOV-HELPS / NO-GAIN / COST / HARMS / BLOCKED.
+- On the agent's return: review the diff and tests (the MM checks the install line and the frame convention in source), freeze the card with the tree and cache sha, land, then ask the PI for the training go.
+- Deleted own replay outputs (DELETIONS.log). Kept: `next_recov/replay/REC_T6_sK.npz`.
+
+## 2026-12-03 02:05Z (UTC) -- recov_v1 built and reviewed; card frozen for design; waiting on the PI go
+- Build (Sonnet agent): `F:/TanitAD-scratch/rollhist/recov/tree_recov/` (re-creatable: tree_db + the 20 files of 4097a89e + the 5 files in `recov_kit/tree_files/`, sha256 in the card). All route and recov_v1 tests pass (counts in the card); mutation RED. Kit banked: `recov_kit/` (BUILD_NOTE, DRAFT_GDVB_recov_v1.md, census, logs).
+- MM review in source: the label frame is right (own frame = sample frame after the re-anchor); `swap_rows` unchanged. D1 decided: labels on ok + off-route (`RECOV_REASONS = (0, 1, 2)`).
+- Card `next_recov/PREREG_RECOV_V1.md` (renamed from the draft): T7_sK = T6_sK argv + `--dagger-label recov_v1 --dagger-label-cache <cache_sK>`.
+- On the PI go, the launch steps (CPU first, then GPU under the lock): (1) the recov_v1 label caches for banks s0 and s1 (trainer load path, or a standalone call of `recov_label_bank` + the cache writer), (2) the gate patch from `recov_kit/DRAFT_GDVB_recov_v1.md` (checker pins only; run all launch-gate test files after it), (3) a G-SUITE run on tree_recov, (4) mint via the lever-3 kit as T6 was minted, (5) train T7_s0 / T7_s1 3,000 steps, (6) 4 CPU rollouts + the DEEPBANK read with the pair T7 - T6.
+- The tree is NOT in the repo's stack/: it is a trainer tree like tree_db. Landing it on a branch is a separate integration step; the kit holds every changed byte.
