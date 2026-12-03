@@ -164,3 +164,4 @@
 - Agent B (brief `next_recov/BRIEF_T7_READ.md`) -> `next_recov/read7/`: the T7 - T6 read, identity + mutant controls on T6 dumps, tests, waiting driver, `read7/HANDOFF_READ7.md`.
 - Box at 19:50Z: free commit 4.3 GB; GPU lock held by another session's ac156 smoke. C: 33 GB, F: 24 GB free.
 - NEXT: on both hand-backs, check their controls and logs in source, land kit7 + read7 + AM1 + briefs in one hold, and watch t7_chain.rc / read7 READ_SEQ.done.
+- 20:05Z `next_recov/PREREG_REPR_PROBE.md` (H-ST-OFFSETREPR-1) frozen: does the model's own state at t0 carry the carried offset (PCA-64 of the head's input, GBM OOF R2 by clip, B 2000; names REPR-CARRIES / PARTIAL / BLIND / BLOCKED on heading R2). Runs now on T6 (CPU), later on T7. Scope stated for every report: T1-kin replays logged frames, so the offset is sensed only as an odometry vs frame-motion mismatch; a positive recov_v1 or probe result is a T1-kin result (re-perception T2 is not provisioned).
