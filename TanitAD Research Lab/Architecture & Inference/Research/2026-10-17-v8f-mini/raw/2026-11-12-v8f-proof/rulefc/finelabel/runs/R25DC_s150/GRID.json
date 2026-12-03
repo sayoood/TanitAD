@@ -1,0 +1,249 @@
+{
+ "card": "PREREG_V8F_PROOF_ADD172",
+ "label": "coarse",
+ "tier": "T0 (a head on cached tokens of logged frames); never driving performance",
+ "arm": "G25DC",
+ "cfg": {
+  "H": 25,
+  "dil": [
+   1,
+   2,
+   4
+  ],
+  "splits": [
+   40,
+   32
+  ],
+  "token_slice": [
+   0,
+   72
+  ]
+ },
+ "controls": {
+  "c5_store_bytes": {
+   "from": "BUILD.json",
+   "PASS": true
+  },
+  "c2_disjoint": {
+   "fit_and_held_out": 0,
+   "fit_and_eval": 0,
+   "PASS": true
+  },
+  "c6_window": {
+   "H": 25,
+   "PASS": true
+  },
+  "k3_token_slice": {
+   "slice": [
+    0,
+    72
+   ],
+   "tokens": 72,
+   "PASS": true
+  },
+  "c8_label_reached_loss": {
+   "label": "coarse",
+   "windows": 64,
+   "targets_equal_declared": true,
+   "d_differs_from_coarse": 0,
+   "frames_both_finite": 18,
+   "PASS": true
+  },
+  "c7_d_trained": {
+   "grad_abs_d_row": 2.2117092609405518,
+   "grad_abs_other_rows": 0.0,
+   "PASS": true
+  },
+  "c1_run": {
+   "steps_done": 30000,
+   "PASS": true
+  },
+  "c4_checkpoint": {
+   "sha256_at_save": "a7acff8e7e175fae0513d3e9189ed826590eb0c5fbe189eae9050befa122cf0b",
+   "sha256_at_read": "a7acff8e7e175fae0513d3e9189ed826590eb0c5fbe189eae9050befa122cf0b",
+   "PASS": true
+  },
+  "c3_planted_read": {
+   "S": 1.0,
+   "A": 1.0,
+   "PASS": true
+  }
+ },
+ "timing": {
+  "load_fit_s": 12.7,
+  "read_held_out_s": 286.9,
+  "read_eval_s": 66.6
+ },
+ "sha256": {
+  "train_grid_fl.py": "27f44fe15655ac017318f720fa98278720894f1450203ee1c898af2e915c644a",
+  "finelabel.py": "96d287870b35ed51a61e806d99e992d3de3a62fa5e7e8d1b0bdeeef822fa48a3",
+  "grid.py": "e7076e69f484d87c8b1efe19b2e76e483ef72397ef7c3be61a20de37bbc6b7a9",
+  "leadacc.py": "d45dc5a5a17837f0b23e429ae9e04f26ea0165b5e2cd6dbd36324cf3befdec2f"
+ },
+ "store": {
+  "manifest_sha256": "edbd097a6b399c9303831aacd1f8706de4eaa64d79bd4b52f7a717b7ce4bc8ad",
+  "build_controls": {
+   "eval_md5": true,
+   "src_train_bytes_md5": true,
+   "k1_token_order": true,
+   "k2_complete": true,
+   "c5_store_bytes": true
+  }
+ },
+ "seeds": {
+  "split": 148,
+  "train": 150
+ },
+ "split": {
+  "fit_used": 3984,
+  "held_out": 443,
+  "eval": 141
+ },
+ "guard": {
+  "commit_avail_at_start_GB": 17.68,
+  "need_GB": 7.46,
+  "violations": 0
+ },
+ "train_label_digest": "f09fb3eb75de321ceececdf1c08e867b17225a5931d6575da1880a2edcd1b998",
+ "n_params": 197253,
+ "train": {
+  "steps": 30000,
+  "windows_fit": 366304,
+  "seconds": 18229.1,
+  "s_per_step": 0.6076,
+  "loss_first1000": 0.6257,
+  "loss_last1000": 0.1838,
+  "d_loss_first1000": 0.0776,
+  "d_loss_last1000": 0.0554,
+  "finite": true,
+  "ckpt_sha256": {
+   "10000": "7350f0946dcb22ac383892b529d3df3621948de76cfb71dad43fd86541c1d0a5",
+   "20000": "dec7045c1867a2ea04ae97e4bedc77a06cc2a9596f80a0f5c4d65f3b2bcc4630",
+   "30000": "a7acff8e7e175fae0513d3e9189ed826590eb0c5fbe189eae9050befa122cf0b"
+  }
+ },
+ "ref": {
+  "ckpt": "D:/tanitad/finelabel/tools/ref/K25D_s148.pt",
+  "sha256": "40433c9b4416dfe30cd34f3957f7ef785146f798839861c873c2ee5472910270",
+  "arm": "K25D (card ADD153), 4x10 tokens = store tokens 0..39"
+ },
+ "held_out": {
+  "S": 0.6061108322165063,
+  "A": 0.3825878336042857,
+  "A_derived": 0.3142141719051069,
+  "A_floor": 0.27815511691588435,
+  "A_rel": 0.361253853002861,
+  "A_lab2": 0.810361315372447,
+  "n_S": 11623,
+  "n_A": 10325,
+  "n_A_lab2": 10325,
+  "gap_mae_m": 5.288484748935341,
+  "presence_auc": 0.9215054016027224
+ },
+ "dA_floor_held_out": {
+  "diff": 0.10443271668840137,
+  "ci95": [
+   0.07058788123105307,
+   0.13748046108677792
+  ],
+  "n_clips": 443,
+  "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 151; another draw of clips, one training run per arm"
+ },
+ "paired_vs_K25D_held_out": {
+  "S_ref": 0.5050122955277528,
+  "A_ref": 0.35883438251222693,
+  "dS": {
+   "diff": 0.10109853668875346,
+   "ci95": [
+    0.030058379937740427,
+    0.17955686894160028
+   ],
+   "n_clips": 443,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  },
+  "dA": {
+   "diff": 0.023753451092058786,
+   "ci95": [
+    -0.0015570591361157044,
+    0.05095902231451692
+   ],
+   "n_clips": 443,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  }
+ },
+ "eval141": {
+  "S": 0.5608300639360587,
+  "A": 0.30523123668305263,
+  "A_derived": 0.2651203607029595,
+  "A_floor": 0.2108976415313526,
+  "A_rel": 0.293317397530505,
+  "A_lab2": 0.7536037785437384,
+  "n_S": 3430,
+  "n_A": 3035,
+  "n_A_lab2": 3035,
+  "gap_mae_m": 4.538075028588883,
+  "presence_auc": 0.8986835910479868
+ },
+ "dA_floor_eval141": {
+  "diff": 0.09433359515170003,
+  "ci95": [
+   0.029050430810437143,
+   0.1774842048473738
+  ],
+  "n_clips": 141,
+  "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 151; another draw of clips, one training run per arm"
+ },
+ "paired_vs_K25D_eval141": {
+  "S_ref": 0.5239166440901862,
+  "A_ref": 0.2598652897306119,
+  "dS": {
+   "diff": 0.0369134198458726,
+   "ci95": [
+    -0.1380968790577153,
+    0.20477057629988166
+   ],
+   "n_clips": 141,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  },
+  "dA": {
+   "diff": 0.04536594695244073,
+   "ci95": [
+    -0.00973953261587309,
+    0.10042269245270867
+   ],
+   "n_clips": 141,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  }
+ },
+ "held_out_halves": [
+  {
+   "S": 0.6456665509354728,
+   "A": 0.46368461353567286,
+   "A_derived": 0.3834170159837648,
+   "A_floor": 0.3532883496880479,
+   "A_rel": 0.4057410596997131,
+   "A_lab2": 0.8331852788296416,
+   "n_S": 6240,
+   "n_A": 5574,
+   "n_A_lab2": 5574,
+   "gap_mae_m": 4.7001030296370745,
+   "presence_auc": 0.9303694028346452
+  },
+  {
+   "S": 0.5675998163252043,
+   "A": 0.2870831352531385,
+   "A_derived": 0.23434863402871517,
+   "A_floor": 0.18593028550978832,
+   "A_rel": 0.3189508277467715,
+   "A_lab2": 0.7835550675788078,
+   "n_S": 5383,
+   "n_A": 4751,
+   "n_A_lab2": 4751,
+   "gap_mae_m": 5.967539231856624,
+   "presence_auc": 0.9118041057237074
+  }
+ ],
+ "controls_all_pass": true,
+ "name": "FINELABEL-CARRIED",
+ "eval141_name": "FINELABEL-CARRIED"
+}
