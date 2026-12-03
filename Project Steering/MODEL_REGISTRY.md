@@ -6101,6 +6101,7 @@ Raw: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-11-r7base-fourfamily/raw/l
 | tier / estimator | T1-family, NAVSIM v1.1 PDMS, non-reactive OPEN loop, n 12,146; paired log-cluster bootstrap B 2000 seed 0, 136 logs; RunPod A5000 roll + pod CPU scorer (B_POD, K0-POD PASS) |
 | families | A1 - A0 ADE -0.66 m; speed MAE -0.35 m/s; cross-track -0.19 m; heading -1.5 deg; tactical lat +7.6 pp, lon +15.4 pp; distance keeping and STRATEGIC UNAVAILABLE (n 0). `results/x2_pod/families/` |
 | verdict | **UNDERTRAINED** (PREREG_NT_DECIDE 4.1, L_D 84.5): next lever = extend to 4 epochs (PI compute). D 0.697, D_M 0.918 ("keep the refc trunk, port the PDM scorer first"). One training seed. |
+| X3 (bev_wp gate knockout) | **LOAD-BEARING**: zeroing the 4 `bev_wp` gates at load costs **23.37** PDMS (83.28 -> 59.91 two-seed mean; DAC 93.0 -> 71.2, EP 78.6 -> 56.7), separated at log and drive level at both seeds; refcv8 EMA-48,852 costs 14.02. MEASURED, `results/x3_pod/verdict/X3_VERDICT.json` (PREREG_X3, T1-family NAVSIM v1.1, B_POD). |
 ### nt-a1-s0 -- ■ TRAINING COMPLETE 2026-10-26 18:50 Berlin (step 12,478 = steps requested); ZERO-GRADIENT GATE **FAIL** -> NO done-marker (MM, ~20:22)
 
 | | |
