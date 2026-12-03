@@ -17,7 +17,7 @@ if [ "$DRY" = 1 ]; then export L2_RUN=${L2_RUN:-E:/Projects/TanitAD-artifacts/le
 NAVD=E:/Projects/TanitAD-artifacts/level2/navtest
 source E:/Projects/TanitAD-artifacts/level2/chain/l2_env.sh            # RUN, PYD, C1, C1_SHA, LOCK, ART, L2DIR, memgate, fm, say, dry (read-only reuse)
 L2_JOB=l2-navtest
-need_mb() { case "$1" in seam) echo 7700;; score*|read*|arms) echo 6000;; *) echo 4000;; esac; }
+need_mb() { case "$1" in seam) echo 7700;; score*) echo 6400;; read*|arms) echo 6000;; *) echo 4000;; esac; }   # score: MEASURED peak ~3,385 MB (stage2_sft harness, ENS1 + ENS-MIN 12-01, 2-min commit log) + 3,000 (v8proof fork, 12-03)
 export PYTHONDONTWRITEBYTECODE=1 L2_BUILD=$L2DIR/build
 W=$RUN/navtest; M=$W/markers; OUT=$W/out; LG=$W/logs; SD=$W/seam_c1pass
 mkdir -p "$M" "$OUT" "$LG" "$SD" "$RUN/tmp"
