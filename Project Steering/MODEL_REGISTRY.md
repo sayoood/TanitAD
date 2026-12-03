@@ -6096,7 +6096,7 @@ Raw: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-11-r7base-fourfamily/raw/l
 
 | field | value |
 |---|---|
-| snapshot | `ckpt_ema_12478.pt` (md5 e3190a46b908fcbbf296f1918240f5d6), chosen by the registered selection rule on the navtrain sample (two-seed EMA means 80.57 / 85.43 / 88.49 / 89.22 / **89.57**; F_inf 0.1923; plateau rule FAILS, gap 1.08 > 1.0). `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-02-nt-a1-navtest-read/results/selection_pod/SELECTION.json` |
+| snapshot | `ckpt_ema_12478.pt` (md5 0dcb5056cde01233cb43185d52cb0118; CORRECTED 2026-12-03, R-A1-MD5-1: this cell carried e3190a46..., the RAW ckpt_12478.pt md5), chosen by the registered selection rule on the navtrain sample (two-seed EMA means 80.57 / 85.43 / 88.49 / 89.22 / **89.57**; F_inf 0.1923; plateau rule FAILS, gap 1.08 > 1.0). `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-02-nt-a1-navtest-read/results/selection_pod/SELECTION.json` |
 | navtest PDMS (x100) | **83.2801** = mean of s0 83.3449 / s1 83.2153; A0 (theta_DEC) 70.1513; A1 - A0 +13.26 [12.16, 14.40] (s0), +12.99 [11.85, 14.19] (s1), separated at log and drive level. MEASURED, `results/x2_pod/verdict/X2_VERDICT.json` |
 | tier / estimator | T1-family, NAVSIM v1.1 PDMS, non-reactive OPEN loop, n 12,146; paired log-cluster bootstrap B 2000 seed 0, 136 logs; RunPod A5000 roll + pod CPU scorer (B_POD, K0-POD PASS) |
 | families | A1 - A0 ADE -0.66 m; speed MAE -0.35 m/s; cross-track -0.19 m; heading -1.5 deg; tactical lat +7.6 pp, lon +15.4 pp; distance keeping and STRATEGIC UNAVAILABLE (n 0). `results/x2_pod/families/` |

@@ -19108,3 +19108,25 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - A one-character transcription error survives review because the prefix (`dad4cb5b`) matches, and prefixes are what humans compare.
 - Every identifier constant in a kit carries a test against the record that produced the file.
 - Pin to the RECORD, not to a sibling file: a typo copied into both files passes a consistency check.
+
+
+## 2026-12-03 — R-A1-MD5-1: the A1 chosen snapshot was recorded with the RAW checkpoint's md5, the adjacent line of the same list (Master Mind)
+
+**What was wrong:**
+- `MODEL_REGISTRY.md` sec. 18 (nt-a1-s0 NAVTEST READ, landed c5c01626) and `fanhead/PREREG_A1_FAN_HEADROOM.md` sec. 2 (landed b58440d7) gave `ckpt_ema_12478.pt` the md5 `e3190a46b908fcbbf296f1918240f5d6`.
+- That is `ckpt_12478.pt`, the RAW checkpoint. The EMA file is `0dcb5056cde01233cb43185d52cb0118`. MEASURED by the X2 roll's own seam manifests (`results/x2_pod/seams/a1_seam_R8_LEGAL{,_s1}.manifest.json` `ckpt_md5`), by `results/selection_pod/sel_chain.log` (line 9 EMA, line 14 RAW), and by `md5sum` on the pod.
+
+**How it was found:**
+- `pod_fanhead.sh --dry` refused with `ZZREFUSE_ckpt_md5` before any fan was dumped.
+- No number is affected. Every X2 / X3 roll read the md5 from the pod's list by FILE NAME, and the seam manifests carry the right value.
+
+**Fix:**
+- The registry cell is corrected in place, with the correction marked.
+- The prereg body stays sealed. `PREREG_A1_FAN_HEADROOM.AMENDMENT-1.md` corrects the identifier, before any fan exists.
+- The runner constant is `0dcb5056...`. `fanhead/tests/test_md5_pin.py` pins it to the X2 seam manifest. Mutation: the RAW md5 FAILS the test, the EMA md5 PASSES.
+
+**Class / rule: A HAND-TYPED IDENTIFIER COPIED INSTEAD OF READ FROM ITS BANKED RECORD — second instance in two days (after R-X2X3-MD5-1), new variant: the ADJACENT ROW.**
+- An md5 list prints `ckpt_12478.pt` and `ckpt_ema_12478.pt` a few lines apart, with the same step number.
+- A copy by eye picks the right step and the wrong file. The prefix check humans do ("12478, yes") passes.
+- Read the md5 out of the record that names the file (the roll's manifest), never out of a listing.
+- An instrument that asserts md5 BY FILE NAME at run time is what caught both instances before they cost a number. Keep that assertion in every runner.
