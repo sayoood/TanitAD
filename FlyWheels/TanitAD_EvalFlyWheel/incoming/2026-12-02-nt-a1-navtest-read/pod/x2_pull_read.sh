@@ -7,13 +7,13 @@
 #           md5 pod vs local for every file.
 #   read  : x2_read.py read -> $W/X2/X2_VERDICT.json ; paired_families_navsim.py for A1 - A0 (s0, s1) and A1 - PRIOR_ha0p (s0, s1).
 # exit 0 = phase done | 2 = refusal / missing input | 6 = pull or md5 failure
-set -u
+set -u -o pipefail
 PH=${1:?phase kit|pull|read}
 W=E:/Projects/TanitAD-artifacts/mm/x2pod
 M=C:/Users/Admin/tanitad-push
 PY=C:/Users/Admin/venvs/tanitad/Scripts/python.exe
 KEY="$HOME/.ssh/tanitad_pod"
-POD="ssh -o ConnectTimeout=20 -i $KEY -p 22056 root@69.30.85.198"
+POD="ssh -n -o ConnectTimeout=20 -i $KEY -p 22056 root@69.30.85.198"
 KIT=FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-02-nt-a1-navtest-read
 FAM=FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-21-refcv8-wiseft/families/code/paired_families_navsim.py
 B8=FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-19-refcv8-navsim/code/navsim_bars8.py
@@ -43,8 +43,8 @@ pull)
   L="$L workspace/r8ns/nt/x2x3/navtest/prior/bridge_navtest/seam_PRIOR_ha0p.npz workspace/r8ns/nt/x2x3/navtest/prior/bridge_navtest/seam_PRIOR_ha0p.manifest.json"
   for s in r8sel_pod_STOP r8sel_a1blind_R8_BLIND r8sel_a1wrongtoken_R8_LEGAL; do L="$L workspace/r8ns/nt/x2x3/sample/scores/$s"; done
   for f in K0_weights.json K0_weights_MUTATE.json K7.json K7_MUTATE.json K6.json K5.json pod_ctrl.out pod_nt.out pod_pipe.out pod_sel.out pod_k0.out; do L="$L workspace/r8ns/nt/x2x3/$f"; done
-  timeout 1200 $POD -n "cd / && tar cf - $L" | tar xf - -C "$NV" || { say "tar pull failed"; exit 6; }
-  timeout 300 $POD -n "cd / && find $L -type f -exec md5sum {} +" | tr -d '\r' | sort -k2 > "$NV/md5_pod.txt"
+  timeout 1200 $POD "cd / && tar cf - $L" | tar xf - -C "$NV" || { say "tar pull failed"; exit 6; }
+  timeout 300 $POD "cd / && find $L -type f -exec md5sum {} +" | tr -d '\r' | sort -k2 > "$NV/md5_pod.txt"
   ( cd "$NV" && find workspace -type f -exec md5sum {} + | sed 's# \*# #' | sort -k2 ) > "$NV/md5_local.txt"
   if diff -q <(awk '{print $1, $2}' "$NV/md5_pod.txt") <(awk '{print $1, $2}' "$NV/md5_local.txt") > /dev/null; then say "pulled $(wc -l < "$NV/md5_local.txt") files, md5 equal"; else say "MD5 MISMATCH"; exit 6; fi
   exit 0 ;;

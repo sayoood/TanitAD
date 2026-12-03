@@ -1,0 +1,183 @@
+{
+ "id": "X2_VERDICT",
+ "prereg": "PREREG_NT_DECIDE.md sec. 3/4/6/7 + AMENDMENT1 + AMENDMENT_ACK_NT (L_D 84.5) + AMENDMENT_ACK_X2X3 (R2, R4)",
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, Thor CUDA roll / Thor CPU scorer (never closed loop)",
+ "estimator": {
+  "name": "paired_navsim_log_cluster_bootstrap",
+  "aggregation": "single_stage_token_mean",
+  "B": 2000,
+  "seed": 0,
+  "cluster": "log_name",
+  "sensitivity": "nuplan_drive",
+  "n_logs": 136,
+  "n_tokens": 12146,
+  "answers": "another draw of LOGS only; inference = F_inf; training = A1r (H-ESTIM-SEED-1)"
+ },
+ "inputs": {
+  "a1": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL/r8nt_a1_R8_LEGAL.csv",
+    "sha256": "bc7eacacf5b4ae061fef3a4c978df5c84642e2d38971fb3373e977f3d2b4615b"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL_s1/r8nt_a1_R8_LEGAL_s1.csv",
+    "sha256": "a84a72e78fed43209600d3c66ccd25f53aab647691f07c6f4583172c6a9da0c7"
+   }
+  },
+  "a0": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.csv",
+    "sha256": "63807bfca2b8ce5ed0a32c8896f27d79d24ba181138de11a903e14f377a88975"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.csv",
+    "sha256": "b7e238f0ec3d4a37ffc6f4338275423bb19113c179214866aa68dfff6bd0fadb"
+   }
+  },
+  "refe_p2": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/readkit/8b9b622d/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/p2_readout/p2_full/arm/refe_stage2_p2_full.csv",
+    "sha256": "61073a61e44a3dcf41fad6dc8c5b261ce97eb8f8d8b49c1adc077dd7c04b61e6"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/readkit/8b9b622d/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/p2_readout/p2s1_full/arm/refe_stage2_p2s1_full.csv",
+    "sha256": "9883e863a31d7499fe0064fed6140443d2fb13b92d6a6199ca3499a7a4765785"
+   }
+  },
+  "prior": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.csv",
+    "sha256": "b44a98112e5dbf0b52617ff768bcb94685eaa50c558c1111bfef4a2524e497a4"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.csv",
+    "sha256": "b44a98112e5dbf0b52617ff768bcb94685eaa50c558c1111bfef4a2524e497a4"
+   }
+  },
+  "inputs_json": {
+   "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz",
+   "sha256": "b0dc05f3037d0daf4a3a3844f8f1a4c897aa788176b022eddf31abdf3139a990"
+  }
+ },
+ "status": "STOPPED_CONTROL_FAILED",
+ "failed_controls": [
+  "K0_A0_sample_reads_76.36_75.68"
+ ],
+ "verdict": null,
+ "note": "PREREG sec. 6: a control did not read its known value -- no verdict is written",
+ "controls": {
+  "checked": {
+   "K6_self_pair_zero": {
+    "pass": true,
+    "delta_x100": 0.0,
+    "log_ci": [
+     0.0,
+     0.0
+    ],
+    "drive_ci": [
+     0.0,
+     0.0
+    ],
+    "known": "exactly 0.0 with CI [0, 0]"
+   },
+   "K6_shuffled_pairing_widens": {
+    "pass": true,
+    "log_ci": [
+     -1.5395,
+     1.5492
+    ],
+    "known": "token-shuffled self-pairing: interval widens to lo < 0 < hi (a [0, 0] here = blind to a mis-joined pair)"
+   },
+   "identical_tokens_all_arms": {
+    "pass": true,
+    "n": 12146,
+    "note": "read_arm refused any set that differs from the inputs' token set"
+   },
+   "scorer_count_guards": {
+    "pass": true,
+    "guards": {
+     "a1_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL/r8nt_a1_R8_LEGAL.counts.json",
+      "status": "PASS"
+     },
+     "a1_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL_s1/r8nt_a1_R8_LEGAL_s1.counts.json",
+      "status": "PASS"
+     },
+     "a0_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.counts.json",
+      "status": "PASS"
+     },
+     "a0_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.counts.json",
+      "status": "PASS"
+     },
+     "refe_p2_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/readkit/8b9b622d/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/p2_readout/p2_full/arm/refe_stage2_p2_full.counts.json",
+      "status": "PASS"
+     },
+     "refe_p2_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/readkit/8b9b622d/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/p2_readout/p2s1_full/arm/refe_stage2_p2s1_full.counts.json",
+      "status": "PASS"
+     },
+     "prior_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+      "status": "PASS"
+     },
+     "prior_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+      "status": "PASS"
+     },
+     "stop": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_STOP/r8nt_pod_STOP.counts.json",
+      "status": "PASS"
+     }
+    },
+    "bad": {},
+    "unverified": []
+   },
+   "REFe_P2_reads_88.99": {
+    "pass": true,
+    "read": 88.9839,
+    "constant": 88.99,
+    "tol": 0.01
+   },
+   "K0_A0_sample_reads_76.36_75.68": {
+    "pass": false,
+    "read": [
+     76.52,
+     75.75
+    ],
+    "known": [
+     76.36,
+     75.68
+    ],
+    "tol": 0.01,
+    "scope": "PDMS values only; the BIT-IDENTITY of the rows is K0_BRIDGE.json on Thor"
+   },
+   "K5_blind_below_STOP": {
+    "pass": true,
+    "read": 23.06,
+    "known": "< STOP 67.57"
+   },
+   "K5_wrong_token_lowers_turn_cell": {
+    "pass": true,
+    "chosen_turn": 88.0811,
+    "wrong_token_turn": 69.738,
+    "n_turn": 645,
+    "known": "wrong_token turn-cell PDMS < unmutated chosen turn-cell PDMS"
+   }
+  },
+  "not_checked_by_this_reader": {
+   "REFe_method_reads_84.46": "refe_method CSV not supplied",
+   "K1_train_eq_inference_feed": "pre-launch, on Thor: nt/labels/a1_controls/CONTROLS_B_final.json",
+   "K2_independent_targets": "pre-launch, CONTROLS_B_final.json",
+   "K3_exclusion": "pre-launch, CONTROLS_B_final.json",
+   "K4_map_off": "pre-launch smoke grads, trainer side",
+   "K7_trunk_trained": "needs checkpoints + metrics.jsonl: nt_controls.py k7-trunk -> K7.json (Thor / dev box CPU)",
+   "K8_launch_gate": "PASS token file nt/gate_009d1cbad678_nt-a1-s0/PASS_009d1cbad678.json",
+   "K0_row_bit_identity": "rows live on Thor: K0_BRIDGE.json (ZZK0_PASS)"
+  },
+  "all_checked_pass": false
+ }
+}
