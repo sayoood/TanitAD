@@ -19176,3 +19176,26 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - A selection record carries both numbers side by side: pickles read, logs kept.
 - The prose took the bigger, adjacent one. This is the same family as R-A1-MD5-1 (the adjacent row of the same listing).
 - Quote a count from the field that names it (n_logs), never from a neighbouring field that counts the input.
+
+
+## 2026-12-03 — R-GATEK-DRIVEFLOOR-1: the E-GATE-K prereg required drive-level separation on a sample with 7 drives, below the drive bootstrap's floor of 8, so only INCONCLUSIVE was reachable (Master Mind)
+
+**What was wrong:**
+- `gatek/PREREG_A1_GATE_SCALE.md` sec. 4 (sealed d449a8fb) requires separation at both inference seeds at log AND drive level for UNDER-USED and AT-OPTIMUM.
+- The 2,089-token selection sample spans 30 logs and 7 nuplan drives.
+- The paired drive-level bootstrap refuses below 8 clusters (`CANNOT-RULE`, "7 drives < floor 8").
+- So both decisive outcomes were unreachable before a single token was rolled. The read could only return INCONCLUSIVE, and it did.
+
+**How it was found:**
+- The verdict printed `nuplan_drive: CANNOT-RULE` for every arm and seed.
+- At the log level, every k != 1 was separated worse at both seeds.
+
+**Impact:**
+- The sealed outcome stands as INCONCLUSIVE, reported as written.
+- The log-level pattern, both neighbours of k = 1 worse, is reported beside it as a reading, not as an outcome.
+- No decision depended on it. Both readings say "no gate edit", and the next lever (a training pair) needs a PI go either way.
+
+**Class / rule: A BAR THE SAMPLE CANNOT MEET.**
+- Before sealing a multiplicity guard that names a cluster unit, count the clusters the sample actually has and compare them with the estimator's floor.
+- The same day's R-FANHEAD-LOGS-1 had the cluster count wrong (38 vs 30). This one never counted the drives at all.
+- Every prereg's estimator section states n per cluster level, read from the sample file, beside the estimator's floor.
