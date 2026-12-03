@@ -1,0 +1,176 @@
+{
+ "flags_at_build": {
+  "cudnn_allow_tf32": true,
+  "matmul_allow_tf32": false,
+  "float32_matmul_precision": "highest",
+  "sdp_flash": true,
+  "sdp_mem_eff": true,
+  "sdp_math": true,
+  "cudnn_sdp": true,
+  "thread": "MainThread"
+ },
+ "flags_at_step": [
+  {
+   "u": 0,
+   "cudnn_allow_tf32": true,
+   "matmul_allow_tf32": false,
+   "float32_matmul_precision": "highest",
+   "sdp_flash": true,
+   "sdp_mem_eff": true,
+   "sdp_math": true,
+   "cudnn_sdp": true,
+   "thread": "MainThread"
+  },
+  {
+   "u": 1,
+   "cudnn_allow_tf32": true,
+   "matmul_allow_tf32": false,
+   "float32_matmul_precision": "highest",
+   "sdp_flash": true,
+   "sdp_mem_eff": true,
+   "sdp_math": true,
+   "cudnn_sdp": true,
+   "thread": "MainThread"
+  },
+  {
+   "u": 2,
+   "cudnn_allow_tf32": true,
+   "matmul_allow_tf32": false,
+   "float32_matmul_precision": "highest",
+   "sdp_flash": true,
+   "sdp_mem_eff": true,
+   "sdp_math": true,
+   "cudnn_sdp": true,
+   "thread": "MainThread"
+  }
+ ],
+ "steps": [
+  {
+   "u": 0,
+   "step_call_s": 123.6753511428833
+  },
+  {
+   "u": 1,
+   "step_call_s": 133.61530375480652
+  },
+  {
+   "u": 2,
+   "step_call_s": 123.09950017929077
+  }
+ ],
+ "profile": {
+  "wall_s": 133.61530375480652,
+  "cuda_kernel_total_s": 122.50937020599736,
+  "gpu_idle_fraction": 0.08311872395387676,
+  "class_s": {
+   "tf32_tensorcore": 0,
+   "sgemm_simt_non_tf32": 106.94722421699942,
+   "attention": 58.15114070499993,
+   "conv": 0,
+   "elementwise_other": -42.58899471600199
+  },
+  "top20": [
+   {
+    "name": "fmha_cutlassB_f32_aligned_64x64_k64_sm80(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm80, float, true, false, false, 64, 64, 64, false>::Par",
+    "self_cuda_s": 41.477185912000046,
+    "calls": 1920
+   },
+   {
+    "name": "void cutlass::Kernel2<cutlass_80_simt_sgemm_256x128_8x4_nn_align1>(cutlass_80_simt_sgemm_256x128_8x4_nn_align1::Params)",
+    "self_cuda_s": 20.138705334999976,
+    "calls": 11600
+   },
+   {
+    "name": "ampere_sgemm_128x64_tn",
+    "self_cuda_s": 18.18568504399985,
+    "calls": 10080
+   },
+   {
+    "name": "fmha_cutlassF_f32_aligned_64x64_rf_sm80(PyTorchMemEffAttention::AttentionKernel<float, cutlass::arch::Sm80, true, 64, 64, 64, true, true>::Params)",
+    "self_cuda_s": 15.74880181299996,
+    "calls": 2560
+   },
+   {
+    "name": "ampere_sgemm_128x128_tn",
+    "self_cuda_s": 8.86148149700001,
+    "calls": 1920
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::arr",
+    "self_cuda_s": 3.765097817999257,
+    "calls": 43896
+   },
+   {
+    "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFu",
+    "self_cuda_s": 2.201991478999691,
+    "calls": 22880
+   },
+   {
+    "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<4u>, unsigned int, 4, 64, 64>(at::native::(anonymous n",
+    "self_cuda_s": 1.4568154169997514,
+    "calls": 11440
+   },
+   {
+    "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFun",
+    "self_cuda_s": 1.0762967130000554,
+    "calls": 7760
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluBackwardCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator(",
+    "self_cuda_s": 1.0575511229998855,
+    "calls": 2320
+   },
+   {
+    "name": "fmha_cutlassB_f32_aligned_64x64_k32_sm80(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm80, float, true, false, false, 64, 64, 32, false>::Par",
+    "self_cuda_s": 0.9251529799999266,
+    "calls": 640
+   },
+   {
+    "name": "void at::native::(anonymous namespace)::layer_norm_grad_input_kernel_vectorized<float, float>(float const*, float const*, float const*, float const*, float cons",
+    "self_cuda_s": 0.817799110000329,
+    "calls": 4800
+   },
+   {
+    "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::opera",
+    "self_cuda_s": 0.7953129840002477,
+    "calls": 19040
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<ch",
+    "self_cuda_s": 0.7235294649995143,
+    "calls": 8000
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<float>, std::array<char*, 1ul> >(int, at::native::FillFunctor<float>, std::array<char*",
+    "self_cuda_s": 0.7097633539999291,
+    "calls": 20732
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() cons",
+    "self_cuda_s": 0.7065470339999707,
+    "calls": 2320
+   },
+   {
+    "name": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<float, float>(int, float, float const*, float const*, float const*, float*, float*, float*)",
+    "self_cuda_s": 0.4943541239996146,
+    "calls": 4880
+   },
+   {
+    "name": "Memcpy DtoD (Device -> Device)",
+    "self_cuda_s": 0.3814360820004777,
+    "calls": 5600
+   },
+   {
+    "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() ",
+    "self_cuda_s": 0.36861259999952284,
+    "calls": 7600
+   },
+   {
+    "name": "ampere_sgemm_128x32_tn",
+    "self_cuda_s": 0.31091974599959327,
+    "calls": 3920
+   }
+  ],
+  "n_kernel_names": 73
+ }
+}
