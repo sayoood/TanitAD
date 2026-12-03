@@ -1,0 +1,282 @@
+{
+ "card": "PREREG_LEVEL2.md 4.2 / 6 (CTRL-DET, identity)",
+ "labels": [
+  "s0",
+  "s1"
+ ],
+ "CTRL-DET": {
+  "pass": true,
+  "status": "PASS",
+  "n": 20,
+  "per_check": {
+   "tokens": {
+    "equal": true,
+    "shape": [
+     [
+      20
+     ],
+     [
+      20
+     ]
+    ],
+    "max_abs_diff": null
+   },
+   "fingerprint": {
+    "equal": true,
+    "shape": [
+     [
+      20
+     ],
+     [
+      20
+     ]
+    ],
+    "max_abs_diff": null
+   },
+   "seam_poses": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      8,
+      3
+     ],
+     [
+      20,
+      8,
+      3
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "proposals_8pose": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      64,
+      8,
+      3
+     ],
+     [
+      20,
+      64,
+      8,
+      3
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "planner_logits": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      64,
+      6
+     ],
+     [
+      20,
+      64,
+      6
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "planner_pick": {
+    "equal": true,
+    "shape": [
+     [
+      20
+     ],
+     [
+      20
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "pick20": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      20,
+      3
+     ],
+     [
+      20,
+      20,
+      3
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "dump_tokens": {
+    "equal": true,
+    "shape": [
+     [
+      20
+     ],
+     [
+      20
+     ]
+    ],
+    "max_abs_diff": null
+   },
+   "dump_k_ship_vs_banked_pick": {
+    "equal": true,
+    "shape": [
+     [
+      20
+     ],
+     [
+      20
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "dump_planner_score_vs_banked_logits": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      64,
+      6
+     ],
+     [
+      20,
+      64,
+      6
+     ]
+    ],
+    "max_abs_diff": 0.0
+   },
+   "dump_props20_at_banked_pick_vs_banked_pick20": {
+    "equal": true,
+    "shape": [
+     [
+      20,
+      20,
+      3
+     ],
+     [
+      20,
+      20,
+      3
+     ]
+    ],
+    "max_abs_diff": 0.0
+   }
+  },
+  "note": "bit-for-bit (np.array_equal), no tolerance; MEASURED across two independent banked runs (stage2_p5c_c1 vs stage2_ens_ens1.proposals): proposals and logits equal"
+ },
+ "CTRL-IDENTITY": {
+  "pass": true,
+  "status": "PASS",
+  "n": 20,
+  "n_pick_mismatch": 0,
+  "first_mismatch_rows": [],
+  "max_abs_dlogit_vs_banked": 0.0,
+  "logit_tol": 1e-05,
+  "logits_within_tol": true,
+  "binding": "pick equality on every token (card 4.2 / task: identity must reproduce C1's banked pick on every token)"
+ },
+ "CTRL-N": {
+  "pass": true,
+  "status": "PASS",
+  "n": 20,
+  "expected": 20
+ },
+ "picks": {
+  "s0": {
+   "dump_k_equals_recomputed": true,
+   "n_switch_vs_c1": 20,
+   "switch_rate": 1.0
+  },
+  "s1": {
+   "dump_k_equals_recomputed": true,
+   "n_switch_vs_c1": 20,
+   "switch_rate": 1.0
+  }
+ },
+ "CTRL-PICK-RECOMPUTE": {
+  "pass": true,
+  "status": "PASS",
+  "per_arm": {
+   "s0": {
+    "dump_k_equals_recomputed": true,
+    "n_switch_vs_c1": 20,
+    "switch_rate": 1.0
+   },
+   "s1": {
+    "dump_k_equals_recomputed": true,
+    "n_switch_vs_c1": 20,
+    "switch_rate": 1.0
+   }
+  },
+  "note": "the pick recomputed from the stored float32 logits (safehead_data.select) equals the pick the launcher took in-process"
+ },
+ "dump_meta": {
+  "n": 20,
+  "id_pick_match": 20,
+  "wrapped_rc": 0,
+  "code": {
+   "fixture": "dry_fixture.py"
+  },
+  "argv": [
+   "E:/Projects/TanitAD-artifacts/level2/navtest/dry/dry_fixture.py",
+   "seam",
+   "--fx",
+   "E:/Projects/TanitAD-artifacts/level2/navtest/dry/fx",
+   "--out",
+   "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/navtest/seam_c1pass",
+   "--scorer",
+   "s0=E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed0/ckpt/step00500.pt::s0",
+   "--scorer",
+   "s1=E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed1/ckpt/step00250.pt::s1",
+   "--scorer-precision",
+   "fp32"
+  ],
+  "cuda_max_mem_mb": 0.0,
+  "seconds": 0.5,
+  "written": "2026-12-03T11:44:40Z",
+  "scorers": {
+   "s0": {
+    "ckpt": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed0/ckpt/step00500.pt",
+    "arm": "s0",
+    "step": 500,
+    "ckpt_sha256": "32ee6c69aaea9e533e28accd85b9ad85736c600f869b9a484fd1e981b75b3c41"
+   },
+   "s1": {
+    "ckpt": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed1/ckpt/step00250.pt",
+    "arm": "s1",
+    "step": 250,
+    "ckpt_sha256": "635a403340d3c9f84e09cde0fe07c47f3481727aacbce5fd3293202de67f6439"
+   }
+  },
+  "caches_cleared_before_first_forward": 0,
+  "scorer_precision": "fp32",
+  "device": "cpu",
+  "tf32_read_back": {
+   "cudnn_allow_tf32": true,
+   "matmul_allow_tf32": false
+  }
+ },
+ "stage": "PASS",
+ "built": {
+  "s0": {
+   "seam": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s0.npz",
+   "proposals": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s0.proposals.npz",
+   "report": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s0.report.json",
+   "seam_sha256": "eceeb35158dd7bd10230e80b5b1a7c0ac45e47e7f91e7ccd1f2b08f7f56dd5f9",
+   "proposals_sha256": "92e40d8776b989dbaa6c33165389822bb2365770fd0079fbf0897b61a4cb866b"
+  },
+  "s1": {
+   "seam": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s1.npz",
+   "proposals": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s1.proposals.npz",
+   "report": "E:\\Projects\\TanitAD-artifacts\\level2\\navtest\\dry\\data\\seams\\stage2_l2_s1.report.json",
+   "seam_sha256": "ebbccae981a0aca3eeb04da67c68e0a8f0db0e153640f8ce832ccea882897846",
+   "proposals_sha256": "5330f492bc5333ca83f269244c7ee9bf5d7ffe8c540fd6bf89fc60d96eb41b58"
+  }
+ }
+}
