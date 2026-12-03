@@ -156,3 +156,11 @@
 - Card `next_recov/PREREG_RECOV_V1.md` (renamed from the draft): T7_sK = T6_sK argv + `--dagger-label recov_v1 --dagger-label-cache <cache_sK>`.
 - On the PI go, the launch steps (CPU first, then GPU under the lock): (1) the recov_v1 label caches for banks s0 and s1 (trainer load path, or a standalone call of `recov_label_bank` + the cache writer), (2) the gate patch from `recov_kit/DRAFT_GDVB_recov_v1.md` (checker pins only; run all launch-gate test files after it), (3) a G-SUITE run on tree_recov, (4) mint via the lever-3 kit as T6 was minted, (5) train T7_s0 / T7_s1 3,000 steps, (6) 4 CPU rollouts + the DEEPBANK read with the pair T7 - T6.
 - The tree is NOT in the repo's stack/: it is a trainer tree like tree_db. Landing it on a branch is a separate integration step; the kit holds every changed byte.
+
+## 2026-12-03 19:55Z (UTC) -- PI go for recov_v1; AM1 written; two Sonnet agents building the T7 chain and the read
+- PI go first-hand ~19:40Z: "Go" (caches, gate pins, G-SUITE on tree_recov, mint, T7_s0/T7_s1 3,000 steps, 4 CPU rollouts, read T7 - T6). Logged in memory pi-go-log.
+- `next_recov/PREREG_RECOV_V1_AM1.md` (execution only): the go; flag value `recov_v1` where the card writes `recovery_v1`; caches via the trainer's own load path on CPU. Card sha256 411d792f... unchanged.
+- Agent A (brief `next_recov/BRIEF_T7_LAUNCH.md`) -> `kit7/`: caches, checker kind T7, pod-side records re-made on tree_recov, tests, chain, detached launch, `kit7/HANDOFF_T7.md`.
+- Agent B (brief `next_recov/BRIEF_T7_READ.md`) -> `next_recov/read7/`: the T7 - T6 read, identity + mutant controls on T6 dumps, tests, waiting driver, `read7/HANDOFF_READ7.md`.
+- Box at 19:50Z: free commit 4.3 GB; GPU lock held by another session's ac156 smoke. C: 33 GB, F: 24 GB free.
+- NEXT: on both hand-backs, check their controls and logs in source, land kit7 + read7 + AM1 + briefs in one hold, and watch t7_chain.rc / read7 READ_SEQ.done.
