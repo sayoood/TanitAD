@@ -233,7 +233,7 @@ def argv_for(env, out, arms="s0,red", seed=0, **over):
     a = {"--index": str(env["idx"]), "--ckpt": "dummy.pt", "--ckpt-sha256": SHA, "--calib-table": "dummy.json", "--calib": "baked", "--out": str(out), "--seed": str(seed), "--arms": arms,
          "--steps": "2000", "--lr": "5e-05", "--lora-lr": "5e-05", "--warmup": "50", "--weight-decay": "0.01", "--lora-weight-decay": "0.0", "--train-scene-proj": "0", "--batch": "8",
          "--micro-batch": "2", "--grad-ckpt": "0", "--gamma": "2.0", "--save-steps": "0,250,500,1000,2000", "--red-seed": "20261127", "--trunk-precision": "fp32", "--scorer-precision": "fp32",
-         "--tf32": "off", "--io-threads": "1", "--device": "cpu"}
+         "--tf32": "off", "--io-threads": "1", "--device": "cpu", "--state-every": "40", "--unit-steps": "80"}
     a.update(over)
     return [x for kv in a.items() for x in kv]
 
@@ -258,15 +258,16 @@ def dvb(env, out, argv, extra=()):
 
 
 LEVERS = {"--lr": "6e-05", "--lora-lr": "3e-05", "--lora-weight-decay": "0.5", "--train-scene-proj": "0", "--micro-batch": "2", "--grad-ckpt": "0", "--weight-decay": "0.5", "--warmup": "20",
-          "--gamma": "1.0", "--batch": "4"}
+          "--gamma": "1.0", "--batch": "4", "--state-every": "20", "--unit-steps": "40"}
 
 
 def test_c_every_flag_reaches_the_built_model_and_a_wrong_value_is_caught(env, monkeypatch):
     over = {"--lr": "3e-05", "--lora-lr": "7e-05", "--lora-weight-decay": "0.02", "--train-scene-proj": "1", "--micro-batch": "4", "--grad-ckpt": "1", "--weight-decay": "0.02", "--warmup": "10",
-            "--gamma": "1.5", "--batch": "8"}
+            "--gamma": "1.5", "--batch": "8", "--state-every": "30", "--unit-steps": "60"}
     out, argv = run_main(env, "b1", monkeypatch, **over)
     b = json.load(open(out / "built.json"))
     assert (b["lr"], b["lora_lr"], b["lora_weight_decay"], b["train_scene_proj"], b["micro_batch"], b["grad_ckpt"], b["weight_decay"], b["warmup"], b["gamma"]) == (3e-05, 7e-05, 0.02, 1, 4, 1, 0.02, 10, 1.5)
+    assert (b["state_every"], b["unit_steps"]) == (30, 60)
     assert b["lora_rank"] == 2 and b["lora_placement"] == ["q", "v"] and b["n_lora_modules"] == 2 * b["backbone_depth"] and b["base_trunk_params_requiring_grad"] == 0
     assert all(v > 0 for v in b["n_scene_params_in_optimizer_per_model"].values()) and not b["lora_tensors_shared_across_models"]
     assert dvb(env, out, argv) == []
@@ -277,7 +278,7 @@ def test_c_every_flag_reaches_the_built_model_and_a_wrong_value_is_caught(env, m
         assert dvb(env, out, a2), flag
 
 
-@pytest.mark.parametrize("arm", ["l3_lora_lr_drift", "l3_lora_wd_drift", "l3_scene_flag_ignored", "l3_ckpt_flag_ignored", "l3_lora_shared", "l3_trunk_leak", "l2_lr_drift", "l2_wd_off", "l2_gamma_off", "l2_warmup_off"])
+@pytest.mark.parametrize("arm", ["l3_lora_lr_drift", "l3_lora_wd_drift", "l3_scene_flag_ignored", "l3_ckpt_flag_ignored", "l3_lora_shared", "l3_trunk_leak", "l3_state_every_ignored", "l3_unit_steps_ignored", "l2_lr_drift", "l2_wd_off", "l2_gamma_off", "l2_warmup_off"])
 def test_c_dvb_regression_arms_turn_it_red(env, monkeypatch, arm):
     over = {"--train-scene-proj": "1", "--grad-ckpt": "1", "--lora-weight-decay": "0.0"}
     out, argv = run_main(env, "r_" + arm, monkeypatch, arm=arm, **over)

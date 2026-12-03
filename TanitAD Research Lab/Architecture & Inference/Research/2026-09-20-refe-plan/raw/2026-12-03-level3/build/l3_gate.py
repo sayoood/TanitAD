@@ -5,7 +5,7 @@ Derived from refe/l2_gate.py (same structure, same checks) for the LoRA-trunk tr
 Profiles (NEW dicts; no existing profile's fingerprint moves), routed by `runner == "l3"`:
   refe_level3_s0 (`--seed 0 --arms s0`)   refe_level3_s1 (`--seed 1 --arms s1`)   refe_level3_red (`--seed 0 --arms red`)   refe_level3_s0red (`--seed 0 --arms s0,red`; no shared trunk pass here: only the batch order is shared)
 Checks: G-HYG, G-DVB, G-LIVE, G-EVAL, G-CKPT, G-SUITE (G-CLOCK NA).  NEW in Level 3 (each with a deliberate-regression arm that must turn its check RED, tests/test_l3_gate.py):
-  G-DVB   l3_lora_lr_drift | l3_lora_wd_drift | l3_scene_flag_ignored | l3_ckpt_flag_ignored | l3_lora_shared (adapters aliased across models: a CV leak) | l3_trunk_leak (base ViT-L armed)
+  G-DVB   l3_lora_lr_drift | l3_lora_wd_drift | l3_scene_flag_ignored | l3_ckpt_flag_ignored | l3_lora_shared (adapters aliased across models: a CV leak) | l3_trunk_leak (base ViT-L armed) | l3_state_every_ignored | l3_unit_steps_ignored (the resume levers)
   G-LIVE  l3_lora_dropped (adapters outside the optimiser: ZG + zero adapter state) | l3_term_dropped (a per-term loss row deleted: that score_head row gets EXACTLY 0.0 gradient) | l3_trunk_leak
   G-EVAL  l3_ckpt_lora_lost (the saved checkpoint drops the trained adapters) | l2_eval_loads_c1
   plus every Level 2 arm that still applies (l2_fold_leak, l2_row_dropped, l2_lr_drift, l2_warmup_off, l2_wd_off, l2_gamma_off, l2_red_identity, l2_ckpt_nondet, l2_tf32_flipped, l2_ep_hard).
@@ -48,7 +48,7 @@ REGISTERED = {"--steps": "2000", "--lr": "5e-05", "--warmup": "50", "--weight-de
               "--ckpt-sha256": C1_SHA256,
               # Level 3 levers (PROPOSED by the build; the MM fixes them in PREREG_LEVEL3): LoRA lr = the scorer's lr (SCORER-FT used one lr 5e-5 for everything), NO weight decay on C1's trained adapters, scene_proj frozen
               "--lora-lr": "5e-05", "--lora-weight-decay": "0.0", "--train-scene-proj": "0"}
-FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--tf32", "--io-threads", "--device", "--micro-batch", "--grad-ckpt")
+FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--tf32", "--io-threads", "--device", "--micro-batch", "--grad-ckpt", "--state-every", "--unit-steps")
 REGISTERED_LORA = {"lora_rank": 32, "lora_placement": ["q", "v"]}          # SCORER-FT T's placement: rank 32 on Q and V of every block (model.py:91, :308-310); read back from the BUILT adapters
 ARM_ARGV = {"refe_level3_s0": {"--seed": "0", "--arms": "s0"}, "refe_level3_s1": {"--seed": "1", "--arms": "s1"}, "refe_level3_red": {"--seed": "0", "--arms": "red"},
             "refe_level3_s0red": {"--seed": "0", "--arms": "s0,red"}}
@@ -62,7 +62,7 @@ SUITE = [{"script": "test_l3_train.py", "args": ["--fast"], "token": "ZZL2TRAIN_
 # | output = where it writes (fresh) | control = gate-only switch, FORBIDDEN in a launch argv | free = no effect on the arithmetic of the result (thread count, device), judged by nothing but its presence
 DVB = {"index": "data", "ckpt": "data", "calib_table": "data", "ckpt_sha256": "built", "out": "output", "seed": "built", "arms": "built", "steps": "built", "lr": "built", "warmup": "built",
        "weight_decay": "built", "batch": "built", "gamma": "built", "save_steps": "built", "red_seed": "built", "trunk_precision": "built", "scorer_precision": "built", "tf32": "built", "calib": "built",
-       "lora_lr": "built", "lora_weight_decay": "built", "train_scene_proj": "built", "micro_batch": "built", "grad_ckpt": "built",
+       "lora_lr": "built", "lora_weight_decay": "built", "train_scene_proj": "built", "micro_batch": "built", "grad_ckpt": "built", "state_every": "built", "unit_steps": "built",
        "io_threads": "free", "device": "free", "smoke_steps": "control", "build_only": "control"}
 REGISTERED_BUILT = {"optimizer": "AdamW", "betas": [0.9, 0.999], "eps": 1e-8, "loss": "qfocal"}
 N_FOLDS = 5
@@ -185,7 +185,8 @@ def dvb_reasons(prof: dict, ns, b: dict, index_logs: list, index_n_tokens: int, 
     arms = [x for x in ns.arms.split(",") if x]
     want = {"seed": ns.seed, "steps": ns.steps, "batch": ns.batch, "gamma": ns.gamma, "warmup": ns.warmup, "lr": ns.lr, "weight_decay": ns.weight_decay, "arms": arms,
             "save_steps": list(T.L2._ints(ns.save_steps)), "trunk_precision": ns.trunk_precision, "scorer_precision": ns.scorer_precision, "tf32": ns.tf32, "calib": ns.calib,
-            "lora_lr": ns.lora_lr, "lora_weight_decay": ns.lora_weight_decay, "train_scene_proj": ns.train_scene_proj, "micro_batch": ns.micro_batch, "grad_ckpt": ns.grad_ckpt}
+            "lora_lr": ns.lora_lr, "lora_weight_decay": ns.lora_weight_decay, "train_scene_proj": ns.train_scene_proj, "micro_batch": ns.micro_batch, "grad_ckpt": ns.grad_ckpt,
+            "state_every": ns.state_every, "unit_steps": ns.unit_steps}
     for k, v in want.items():
         if b.get(k) != v:
             reasons.append(f"G-DVB {k}: argv {v!r} != built {b.get(k)!r}")

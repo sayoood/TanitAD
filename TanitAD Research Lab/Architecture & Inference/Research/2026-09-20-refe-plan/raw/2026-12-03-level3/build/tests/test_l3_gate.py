@@ -17,7 +17,7 @@ def argv_for(out, arms="s0", seed=0, **over):
     a = {"--index": "idx.csv", "--ckpt": "dummy.pt", "--ckpt-sha256": SHA, "--calib-table": "dummy.json", "--calib": "table", "--out": str(out), "--seed": str(seed), "--arms": arms,
          "--steps": "2000", "--lr": "5e-05", "--lora-lr": "5e-05", "--warmup": "50", "--weight-decay": "0.01", "--lora-weight-decay": "0.0", "--train-scene-proj": "0", "--batch": "8",
          "--micro-batch": "1", "--grad-ckpt": "1", "--gamma": "2.0", "--save-steps": "0,250,500,1000,2000", "--red-seed": "20261127", "--trunk-precision": "bf16", "--scorer-precision": "fp32",
-         "--tf32": "on", "--io-threads": "6", "--device": "cuda"}
+         "--tf32": "on", "--io-threads": "6", "--device": "cuda", "--state-every": "40", "--unit-steps": "80"}
     a.update(over)
     return [x for kv in a.items() for x in kv]
 
@@ -28,7 +28,7 @@ def test_profiles_and_parser_coverage():
     dests = {x.dest for x in T3.build_train_parser()._actions if x.dest != "help"}
     assert dests == set(G.DVB)
     assert all(P[n]["required_flags"]["--ckpt-sha256"] == SHA and P[n]["runner"] == "l3" and P[n]["l3_rules"] for n in P)
-    new = {"lora_lr", "lora_weight_decay", "train_scene_proj", "micro_batch", "grad_ckpt"}
+    new = {"lora_lr", "lora_weight_decay", "train_scene_proj", "micro_batch", "grad_ckpt", "state_every", "unit_steps"}
     assert new <= set(G.DVB) and all(G.DVB[k] == "built" for k in new)                              # every Level 3 lever has a G-DVB entry, judged against what the trainer BUILT
 
 

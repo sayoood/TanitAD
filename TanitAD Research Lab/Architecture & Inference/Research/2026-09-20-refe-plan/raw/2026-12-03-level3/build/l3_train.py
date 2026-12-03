@@ -22,8 +22,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -45,8 +47,11 @@ LOSS_NAME = L2.LOSS_NAME
 OPT = L2.OPT
 TERMS = L2.TERMS
 FORMAT = "l3-v1"
+STATE_FORMAT = "l3-state-v1"
+STATE_DIR = "state"
 REGRESSION_ARMS = tuple(L2.REGRESSION_ARMS) + ("l3_lora_dropped", "l3_lora_shared", "l3_trunk_leak", "l3_term_dropped", "l3_ckpt_lora_lost", "l3_lora_lr_drift", "l3_lora_wd_drift",
-                                              "l3_scene_flag_ignored", "l3_ckpt_flag_ignored")
+                                              "l3_scene_flag_ignored", "l3_ckpt_flag_ignored", "l3_state_every_ignored", "l3_unit_steps_ignored",
+                                              "l3_resume_opt_lost", "l3_resume_rng_lost")
 
 
 @dataclasses.dataclass(slots=True)
@@ -80,6 +85,8 @@ class L3Config:
     device: str
     smoke_steps: int
     build_only: bool
+    state_every: int
+    unit_steps: int
 
 
 def build_train_parser() -> argparse.ArgumentParser:
@@ -92,6 +99,8 @@ def build_train_parser() -> argparse.ArgumentParser:
     t.add_argument("--train-scene-proj", type=int, choices=(0, 1), required=True, help="1 = scene_proj also trains (a private copy per model); 0 = only LoRA + scorer")
     t.add_argument("--micro-batch", type=int, required=True, help="tokens per trunk forward/backward (4 cameras each); gradient accumulation up to --batch")
     t.add_argument("--grad-ckpt", type=int, choices=(0, 1), required=True, help="1 = recompute each ViT block in the backward (memory only; the arithmetic is the same)")
+    t.add_argument("--state-every", type=int, required=True, help="write a full resumable state (all models, optimisers, RNG, schedule step) every N steps; 0 = never (then --unit-steps must be 0 too)")
+    t.add_argument("--unit-steps", type=int, required=True, help="run at most N steps in THIS process, save the full state, exit 0 (the next invocation auto-resumes); 0 = all remaining steps")
     return t
 
 
@@ -105,13 +114,16 @@ def build_oof_parser() -> argparse.ArgumentParser:
 def build_config(a) -> L3Config:
     base = L2.build_config(a)
     kw = {f.name: getattr(base, f.name) for f in dataclasses.fields(L2.L2Config)}
-    return L3Config(**kw, lora_lr=a.lora_lr, lora_weight_decay=a.lora_weight_decay, train_scene_proj=int(a.train_scene_proj), micro_batch=a.micro_batch, grad_ckpt=int(a.grad_ckpt))
+    return L3Config(**kw, lora_lr=a.lora_lr, lora_weight_decay=a.lora_weight_decay, train_scene_proj=int(a.train_scene_proj), micro_batch=a.micro_batch, grad_ckpt=int(a.grad_ckpt),
+                    state_every=a.state_every, unit_steps=a.unit_steps)
 
 
 def check_config(cfg: L3Config) -> None:
     L2.check_config(cfg)
     if cfg.micro_batch < 1 or cfg.micro_batch > cfg.batch or cfg.lora_lr <= 0 or cfg.lora_weight_decay < 0:
         raise SystemExit("REFUSED: --micro-batch must be in [1, --batch]; --lora-lr > 0; --lora-weight-decay >= 0")
+    if cfg.state_every < 0 or cfg.unit_steps < 0 or (cfg.unit_steps > 0 and cfg.state_every == 0):
+        raise SystemExit("REFUSED: --state-every >= 0 and --unit-steps >= 0; a --unit-steps run needs --state-every > 0 (the unit ends by saving a state)")
 
 
 # ============================================================================================ the trunk with gradient
@@ -393,6 +405,145 @@ def reference_single_member(model, arm: str, m, *, steps: int, plan: list, get_i
     return tr.members[keep_key].state()
 
 
+# ============================================================================================ resumable state (PREREG_LEVEL3 sec 7: units of <= ~45 min under the pod GPU lock)
+class RunControl:
+    """The EFFECTIVE resume levers (what the run really uses; built.json records THESE, so G-DVB compares the argv to the object, not to itself).  A regression arm breaks one on purpose."""
+
+    def __init__(self, state_every: int, unit_steps: int, regress=None):
+        self.state_every = 0 if regress == "l3_state_every_ignored" else int(state_every)
+        self.unit_steps = 0 if regress == "l3_unit_steps_ignored" else int(unit_steps)
+
+    def stop_for(self, start: int, n_steps: int) -> int:
+        return n_steps if self.unit_steps <= 0 else min(n_steps, start + self.unit_steps)
+
+    def state_due(self, done: int, stop: int) -> bool:
+        return (self.state_every > 0 or self.unit_steps > 0) and ((self.state_every > 0 and done % self.state_every == 0) or done == stop)
+
+
+def argv_identity(argv: list) -> str:
+    """sha256 of the argv WITHOUT --unit-steps (the unit length may differ between invocations; every other lever must not)."""
+    out, skip = [], False
+    for t in argv:
+        if skip:
+            skip = False
+            continue
+        if t == "--unit-steps":
+            skip = True
+            continue
+        if t.startswith("--unit-steps="):
+            continue
+        out.append(t)
+    return hashlib.sha256(json.dumps(out).encode()).hexdigest()
+
+
+def _sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for ch in iter(lambda: fh.read(1 << 22), b""):
+            h.update(ch)
+    return h.hexdigest()
+
+
+def rng_snapshot() -> dict:
+    import torch
+    cuda = torch.cuda.get_rng_state_all() if (torch.cuda.is_available() and torch.cuda.is_initialized()) else None
+    return {"python": random.getstate(), "numpy": np.random.get_state(), "torch": torch.get_rng_state(), "cuda": cuda}
+
+
+def rng_restore(st: dict) -> None:
+    import torch
+    random.setstate(st["python"])
+    np.random.set_state(st["numpy"])
+    torch.set_rng_state(st["torch"])
+    if st.get("cuda") is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(st["cuda"])
+
+
+def full_state(tr: "L3Trainer", step: int) -> dict:
+    """EVERYTHING a resume needs: every model's trainable tensors (scorer, LoRA, scene_proj), every optimiser's state, the update counters, the RNGs.  The schedule step IS `step` (lr = f(step));
+    the data order is a pure function of (n, batch, steps, seed) via batch_plan, so the sampler position IS `step`."""
+    return {"format": STATE_FORMAT, "step": int(step), "members": {k: mb.state() for k, mb in tr.members.items()}, "opt": {k: o.state_dict() for k, o in tr.opts.items()},
+            "n_updates": dict(tr.n_updates), "rng": rng_snapshot()}
+
+
+def restore_full_state(tr: "L3Trainer", blob: dict, regress=None) -> int:
+    if blob.get("format") != STATE_FORMAT or set(blob["members"]) != set(tr.members):
+        raise SystemExit(f"REFUSED: the state is not an {STATE_FORMAT} state of these models")
+    for k, mb in tr.members.items():
+        mb.load_state(blob["members"][k])
+        if regress != "l3_resume_opt_lost":
+            tr.opts[k].load_state_dict(blob["opt"][k])
+    tr.n_updates = {k: int(v) for k, v in blob["n_updates"].items()}
+    if regress != "l3_resume_rng_lost":
+        rng_restore(blob["rng"])
+    return int(blob["step"])
+
+
+def save_state(out: Path, step: int, tr: "L3Trainer", ident: str, trunk_sha: str, keep: int = 2) -> Path:
+    """ATOMIC: payload to a .tmp, os.replace, THEN the manifest (tmp + os.replace) carrying its sha256.  A state without a manifest whose sha matches is not complete and is never read."""
+    import torch
+    sd = Path(out) / STATE_DIR
+    sd.mkdir(parents=True, exist_ok=True)
+    pt, tmp = sd / f"state_{step:05d}.pt", sd / f"state_{step:05d}.pt.tmp"
+    torch.save({**full_state(tr, step), "argv_identity": ident, "trunk_state_sha256": trunk_sha}, tmp)
+    with open(tmp, "rb+") as fh:
+        os.fsync(fh.fileno())
+    os.replace(tmp, pt)
+    man = {"step": int(step), "sha256": _sha256_file(pt), "bytes": pt.stat().st_size, "argv_identity": ident, "trunk_state_sha256": trunk_sha, "format": STATE_FORMAT}
+    mtmp = sd / f"state_{step:05d}.json.tmp"
+    mtmp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    os.replace(mtmp, sd / f"state_{step:05d}.json")
+    done = sorted(int(p.stem.split("_")[1]) for p in sd.glob("state_*.json"))
+    for old in done[:-keep]:                                                    # this run's own superseded states (the newest `keep` stay)
+        for ext in (".json", ".pt"):
+            (sd / f"state_{old:05d}{ext}").unlink(missing_ok=True)
+    for t in sd.glob("*.tmp"):
+        if t not in (tmp, mtmp):
+            t.unlink(missing_ok=True)
+    return pt
+
+
+def latest_complete_state(out: Path, ident: str, trunk_sha: str):
+    """-> (step, blob) of the newest COMPLETE state (manifest + payload sha256 verified), or None.  A complete state of ANOTHER argv / trunk is REFUSED, never silently skipped."""
+    import torch
+    sd = Path(out) / STATE_DIR
+    if not sd.is_dir():
+        return None
+    for mf in sorted(sd.glob("state_*.json"), reverse=True):
+        man = json.loads(mf.read_text(encoding="utf-8"))
+        pt = mf.with_suffix(".pt")
+        if not pt.is_file() or pt.stat().st_size != man["bytes"] or _sha256_file(pt) != man["sha256"]:
+            print(f"RESUME: state step {man['step']} is INCOMPLETE or corrupt (sha256 mismatch): skipped", flush=True)
+            continue
+        if man["argv_identity"] != ident:
+            raise SystemExit(f"REFUSED: the state at step {man['step']} was written under a different argv (identity {man['argv_identity'][:12]} != {ident[:12]}): a resume never changes a lever")
+        if man["trunk_state_sha256"] != trunk_sha:
+            raise SystemExit("REFUSED: the state was written over a different C1 trunk (state sha256 mismatch)")
+        return int(man["step"]), torch.load(pt, map_location="cpu", weights_only=False)
+    return None
+
+
+def train_steps(tr: "L3Trainer", plan, get_inputs, props_t, Y_t, fold_t, start: int, stop: int, on_step) -> None:
+    """Steps start..stop-1 of `plan` (decode of step u+1 overlaps step u).  on_step(u, rec, step_s) after each."""
+    import torch
+    from concurrent.futures import ThreadPoolExecutor
+    if start >= stop:
+        return
+    pre = ThreadPoolExecutor(max_workers=1)
+    try:
+        nxt = pre.submit(get_inputs, plan[start])
+        for u in range(start, stop):
+            ts = time.time()
+            img, cal = nxt.result()
+            if u + 1 < stop:
+                nxt = pre.submit(get_inputs, plan[u + 1])
+            idx = torch.from_numpy(np.asarray(plan[u]))
+            rec = tr.step(u, img, cal, props_t[idx], {k: v[idx] for k, v in Y_t.items()}, fold_t[idx])
+            on_step(u, rec, time.time() - ts)
+    finally:
+        pre.shutdown(wait=True)
+
+
 # ============================================================================================ the run
 def require_token(argv: list) -> dict:
     import gate_token as GT
@@ -408,7 +559,7 @@ def require_token(argv: list) -> dict:
     return {"token": tok, "token_sha256": D.sha256_file(tok), "profile": prof, "binding": info.get("binding")}
 
 
-def built_record(cfg: L3Config, tr: L3Trainer, pool, red_info: dict, trunk_sha: str, regress, dry: dict) -> dict:
+def built_record(cfg: L3Config, tr: L3Trainer, pool, red_info: dict, trunk_sha: str, regress, dry: dict, ctl: "RunControl") -> dict:
     """built.json: what the BUILT objects hold (G-DVB compares each to its argv lever)."""
     k0 = tr.keys[0]
     g0 = tr.opts[k0].param_groups[0]
@@ -433,7 +584,8 @@ def built_record(cfg: L3Config, tr: L3Trainer, pool, red_info: dict, trunk_sha: 
             "red": red_info, "fold_of_log": {lg: int(f) for lg, f in sorted({(l, int(f)) for l, f in zip(pool.log, pool.fold)})},
             "n_train_tokens": int(pool.n), "n_logs": int(len(set(pool.log))), "trunk_state_sha256_before": trunk_sha, "trunk_precision": cfg.trunk_precision,
             "scorer_precision": cfg.scorer_precision, "tf32": cfg.tf32, "tf32_applied": C.read_tf32(), "calib": cfg.calib, "ckpt_sha256": cfg.ckpt_sha256, "arm": regress,
-            "dry_rows": dry.get("rows"), "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None), "format": FORMAT}
+            "dry_rows": dry.get("rows"), "state_every": ctl.state_every, "unit_steps": ctl.unit_steps,
+            "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None), "format": FORMAT}
 
 
 def save_blob(out: Path, step: int, snap: dict, argv: list, cfg_sha: str, regress):
@@ -462,8 +614,9 @@ def run_train(argv: list) -> int:
         tok = None
     out = Path(cfg.out)
     out.mkdir(parents=True, exist_ok=True)
-    if any(out.iterdir()):
-        raise SystemExit(f"REFUSED: --out {out} is not empty (a run never writes over another)")
+    if any(out.iterdir()) and (gate_mode or not (out / STATE_DIR).is_dir()):
+        raise SystemExit(f"REFUSED: --out {out} is not empty (a run never writes over another; only a run's own {STATE_DIR}/ makes it resumable)")
+    ctl = RunControl(cfg.state_every, cfg.unit_steps, regress)
     t0 = time.time()
     torch.set_num_threads(max(1, int(cfg.io_threads)))
     torch.manual_seed(cfg.seed)
@@ -493,7 +646,7 @@ def run_train(argv: list) -> int:
     dry_rows = C.spread_rows(pool, n_dry) if n_dry else None
     if n_dry:
         dry = {"rows": [int(i) for i in dry_rows]}
-    built = built_record(cfg, tr, pool, red_info, trunk_sha, regress, dry)
+    built = built_record(cfg, tr, pool, red_info, trunk_sha, regress, dry, ctl)
     (out / "built.json").write_text(json.dumps(built, indent=1), encoding="utf-8")
     if cfg.build_only:
         print("ZZL3_BUILD_OK", flush=True)
@@ -505,34 +658,52 @@ def run_train(argv: list) -> int:
         sub = L2.batch_plan(len(dry_rows), min(cfg.batch, len(dry_rows)), n_steps, cfg.seed)
         plan = [dry_rows[b] for b in sub]
     get_inputs = L2.make_get_inputs(pool, (model.cfg.img_h, model.cfg.img_w), (C.CalibTable(cfg.calib_table) if cfg.calib == "table" else None), cfg.calib, cfg.io_threads)
-    (out / "ckpt").mkdir()
+    (out / "ckpt").mkdir(exist_ok=True)
     props_t, Y_t, fold_t = torch.from_numpy(pool.props), {k: torch.from_numpy(v) for k, v in Yarm.items()}, torch.from_numpy(pool.fold)
-    if 0 in save:
+    ident = argv_identity(argv)
+    start, resumed = 0, None
+    if not gate_mode:
+        resumed = latest_complete_state(out, ident, trunk_sha)
+    if resumed is not None:
+        start = restore_full_state(tr, resumed[1], regress)
+        del resumed
+        if not 0 <= start <= n_steps:
+            raise SystemExit(f"REFUSED: the state's step {start} is outside 0..{n_steps}")
+        print(f"RESUME from step {start}/{n_steps}", flush=True)
+    stop = n_steps if gate_mode else ctl.stop_for(start, n_steps)
+    if 0 in save and start == 0:
         save_blob(out, 0, tr.snapshot(), argv, cfg.ckpt_sha256, regress)
-    mf = open(out / "metrics.jsonl", "w", encoding="utf-8")
-    from concurrent.futures import ThreadPoolExecutor
-    pre = ThreadPoolExecutor(max_workers=1)
-    nxt = pre.submit(get_inputs, plan[0])
+    mpath = out / "metrics.jsonl"
+    keep = []
+    if start > 0 and mpath.is_file():                                                             # a crash between a state and the next write may have left lines past the state: drop them
+        keep = [ln for ln in mpath.read_text(encoding="utf-8").splitlines() if ln.strip() and json.loads(ln)["step"] <= start]
+    mf = open(mpath, "w", encoding="utf-8")
+    for ln in keep:
+        mf.write(ln + "\n")
     peak = {"cuda_max_gb": 0.0}
-    for u in range(n_steps):
-        ts = time.time()
-        img, cal = nxt.result()
-        if u + 1 < n_steps:
-            nxt = pre.submit(get_inputs, plan[u + 1])
-        idx = torch.from_numpy(np.asarray(plan[u]))
-        rec = tr.step(u, img, cal, props_t[idx], {k: v[idx] for k, v in Y_t.items()}, fold_t[idx])
+
+    def on_step(u, rec, step_s):
         cuda_gb = float(torch.cuda.max_memory_allocated() / 2 ** 30) if dev.type == "cuda" else 0.0
         peak["cuda_max_gb"] = max(peak["cuda_max_gb"], cuda_gb)
-        mf.write(json.dumps({"step": u + 1, "models": rec, "trunk_grad_abs": max(r.get("frozen_trunk_grad_abs", 0.0) for r in rec.values()), "step_s": round(time.time() - ts, 3), "cuda_max_gb": cuda_gb}) + "\n")
+        mf.write(json.dumps({"step": u + 1, "models": rec, "trunk_grad_abs": max(r.get("frozen_trunk_grad_abs", 0.0) for r in rec.values()), "step_s": round(step_s, 3), "cuda_max_gb": cuda_gb}) + "\n")
         if not all(r.get("finite", True) for r in rec.values()):
             mf.close()
             raise SystemExit(f"FAILED: non-finite loss or gradient at step {u + 1}")
         if (u + 1) in save:
             save_blob(out, u + 1, tr.snapshot(), argv, cfg.ckpt_sha256, regress)
-        if (u + 1) % 10 == 0 or cfg.smoke_steps:
+        if (u + 1) % 10 == 0 or cfg.smoke_steps or (u + 1) == stop:
             mf.flush()
             print(f"step {u + 1}/{n_steps} {time.time() - t0:.0f}s", flush=True)
+        if not gate_mode and ctl.state_due(u + 1, stop):
+            mf.flush()
+            save_state(out, u + 1, tr, ident, trunk_sha)
+
+    train_steps(tr, plan, get_inputs, props_t, Y_t, fold_t, start, stop, on_step)
     mf.close()
+    if stop < n_steps:                                                                            # a UNIT ended: the full state is saved, the next invocation resumes
+        (out / "unit_status.json").write_text(json.dumps({"step": stop, "n_steps": n_steps, "complete": False, "seconds": round(time.time() - t0, 1)}), encoding="utf-8")
+        print(f"ZZL3_UNIT_DONE step {stop}/{n_steps} ({time.time() - t0:.1f} s)", flush=True)
+        return 0
     if cfg.smoke_steps:
         (out / "probe.json").write_text(json.dumps(smoke_probe(model, tr, pool, get_inputs, out, n_steps, regress, dev, cfg, dry_rows), indent=1), encoding="utf-8")
     zg = tr.zero_gradient_probe()
@@ -543,7 +714,8 @@ def run_train(argv: list) -> int:
               "optimizer_param_ids_in_trunk": int(sum(id(p) in trunk_ids for o in tr.opts.values() for g in o.param_groups for p in g["params"]))}
     (out / "ctrl_frozen.json").write_text(json.dumps({"frozen": frozen, "zg": zg}, indent=1), encoding="utf-8")
     (out / "run.json").write_text(json.dumps({"argv": list(argv), "built": built, "seconds": round(time.time() - t0, 1), "token": tok, "n_updates": tr.n_updates, "red": red_info, "peak": peak,
-                                              "evidence": "MEASURED (this run)"}, indent=1, default=str), encoding="utf-8")
+                                              "resumed_from": start, "evidence": "MEASURED (this run)"}, indent=1, default=str), encoding="utf-8")
+    (out / "unit_status.json").write_text(json.dumps({"step": n_steps, "n_steps": n_steps, "complete": True}), encoding="utf-8")
     print(f"ZZL3_TRAIN_DONE steps {n_steps} unchanged={frozen['unchanged']} zg_all_nonzero={zg['all_nonzero']} ({time.time() - t0:.1f} s)", flush=True)
     return 0
 
