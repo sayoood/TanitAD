@@ -19154,3 +19154,25 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 **Class / rule: A FLAG'S NAME READ AS ITS MECHANISM.**
 - "wp-index" sounds like DD's waypoint-indexed sampling. The gap analysis's "--wp-index never run" was true, but it was carried into a claim about WHICH mechanism is missing.
 - Before naming a flag as a lever, read its module header and the hop where it enters the forward pass. This is the same family as "built, tested and unreachable": the claim "X exists and is unexercised" needs the trace, not the name.
+
+
+## 2026-12-03 — R-FANHEAD-LOGS-1: two preregs quoted the selection sample as "38 logs"; it has 30. 38 is the number of metadata pickles SCANNED (Master Mind)
+
+**What was wrong:**
+- `fanhead/PREREG_A1_FAN_HEADROOM.md` (lines 17 and 30) and `gatek/PREREG_A1_GATE_SCALE.md` (line 17, marked INHERITED) say the 2,089-token navtrain selection sample spans 38 logs and that the bootstrap runs over 38 logs.
+- The sample spans **30** logs. `navtrain/NAVTRAIN_SAMPLE_TOKENS.json` reads n_logs 30, log_names 30, and n_metadata_pickles_read 38. The inputs manifest reads n_logs 30.
+- The rule that fixed the sample (D-R8-CKPT-RULE (1) + AMENDMENT 1) reads the logs in name order and stops at the first log that reaches 2,000 tokens. It opened 38 pickles and kept 30 logs.
+
+**How it was found:**
+- The E-NS-HEAD verdict printed n_sample_logs 30 and n_clusters 30.
+- The MM traced both counts to the sample file on the pod before banking the result.
+
+**Impact:** none on any number.
+- Both readers take the clusters from the data (`fan_headroom.py`, `gatek_read.py`). No code holds 38 (grep).
+- H, its intervals and the gate-scale reads are what the data give.
+- The two prereg texts stay as sealed. This entry and the E-NS-HEAD README carry the correction.
+
+**Class / rule: A COUNT OF WHAT WAS SCANNED QUOTED AS A COUNT OF WHAT WAS KEPT.**
+- A selection record carries both numbers side by side: pickles read, logs kept.
+- The prose took the bigger, adjacent one. This is the same family as R-A1-MD5-1 (the adjacent row of the same listing).
+- Quote a count from the field that names it (n_logs), never from a neighbouring field that counts the input.

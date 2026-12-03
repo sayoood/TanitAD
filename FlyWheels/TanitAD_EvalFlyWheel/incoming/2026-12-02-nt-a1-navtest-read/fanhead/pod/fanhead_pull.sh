@@ -14,7 +14,7 @@ L="$B/verdict $B/roll_fh12478/bridge/seam_R8_LEGAL.npz $B/roll_fh12478/bridge/se
 L="$L $B/roll_fh12478/bridge/seam_R8_LEGAL.manifest.json $B/roll_fh12478/bridge/seam_R8_LEGAL_s1.manifest.json $B/roll_fh12478/bridge/fan_dump_record.json"
 L="$L $B/roll_fh12478/bridge/fan_R8_LEGAL.npz $B/roll_fh12478/bridge/fan_R8_LEGAL_s1.npz $B/scores_s0 $B/scores_s1"
 L="$L $B/FANID.json $B/FANID.log $B/FANID_MUTATE.json $B/FANID_mutate.log $B/smoke_score.out $B/score_s0.out $B/score_s1.out"
-L="$L workspace/r8ns/nt/x2x3/pod_fanhead.out workspace/r8ns/nt/x2x3/fanhead_chain.out"
+L="$L workspace/r8ns/nt/x2x3/pod_fanhead.out workspace/r8ns/nt/x2x3/pod_fanhead_r2.out workspace/r8ns/nt/x2x3/fanhead_chain.out"
 timeout 1800 $POD "cd / && tar cf - $L" | tar xf - --no-same-owner -C "$O" || { say "tar pull failed"; exit 6; }
 timeout 600 $POD "cd / && find $L -type f -exec md5sum {} +" | tr -d '\r' | sort -k2 > "$O/md5_pod.txt" || { say "pod md5 failed"; exit 6; }
 ( cd "$O" && find $L -type f -exec md5sum {} + | sed 's# \*# #' | sort -k2 ) > "$O/md5_local.txt"

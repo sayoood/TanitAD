@@ -86,6 +86,8 @@ def load_harness_csv(path: str) -> dict:
     out = {}
     with open(path, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
+            if r.get("token") == "average":           # NAVSIM's appended aggregate row, not a token (navsim_bars8.read_scores_csv drops it
+                continue                              # the same way). MM 2026-12-03: K5 first failed on it (2,090 vs 2,089); disclosed.
             try:
                 out[r["token"]] = float(r["score"]) if str(r.get("valid", "True")).lower() == "true" else float("nan")
             except (KeyError, ValueError) as e:

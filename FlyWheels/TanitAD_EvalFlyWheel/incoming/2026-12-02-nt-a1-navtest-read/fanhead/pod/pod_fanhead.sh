@@ -93,7 +93,7 @@ pc_assert_grep 'ZZFANHEAD ' $FHD/verdict/read.out ZZFAIL_read
 pc_do "grep ZZFANHEAD $FHD/verdict/read.out"
 # families (BESIDE, never deciding): own seam (a) vs oracle seam (b), both seeds.  The tool hard-codes D = D:/Projects/TanitAD; rewrite it to the tree
 # (the readkit pattern of x2_pull_read.sh).  Best effort: a failure here prints a marker and never touches the verdict.
-FAM=$C/tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-21-refcv8-wiseft/families/code/paired_families_navsim.py
+FAM=$FHK/paired_families_navsim.py   # MM 2026-12-03: shipped with the kit (the pod tree has no refcv8-wiseft families code); D is rewritten to $C/tree below
 mk_fam() {
   local tgt=$FHD/verdict/paired_families_navsim.fh.py
   if [ $DRY = 1 ]; then echo "DRY_CMD: sed -e \"s#^D = .*#D = '$C/tree'#\" $FAM > $tgt"; return 0; fi
