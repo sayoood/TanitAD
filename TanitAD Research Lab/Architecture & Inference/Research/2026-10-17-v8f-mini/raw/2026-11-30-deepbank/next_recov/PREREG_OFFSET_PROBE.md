@@ -95,3 +95,21 @@ statement about the model.
 
 Evidence class of the result: MEASURED (replay records plus this script). Tier: T1-kin/hb0.2, aged P30 grid.
 Estimator: out-of-fold R² with an episode-cluster bootstrap.
+
+## Amendment 1 (2026-12-03 ~00:58Z, MM). Written before any probe statistic; the replay records exist and none has been read.
+
+1. **A self-test of the probe script.** `offset_probe.py --selftest visible|hidden` uses synthetic records: 141 clips, 2,538
+   windows. In both, own motion is logged motion plus a yaw-rate bias plus small per-step jitter.
+   * `visible`: the bias acts over the whole pre-roll, so the window shows it. This must name OFFSET-RECOVERABLE.
+   * `hidden`: the bias acts only in the first 15 steps, before the window. This must name OFFSET-TIER-LIMIT.
+   * Deliberate regression: `--mutant prewindow` reads rows 0-15 instead of the window. It must turn `hidden` into
+     OFFSET-RECOVERABLE.
+   * C2 has no banked run in a self-test and is not judged there.
+   * Why the jitter: the first self-test, run without it, scored R² 0.23 on a target that was independent by construction.
+     Own and logged features then differed only by rounding (6e-14), and that noise depends on the absolute heading, so
+     the quantile bins of the boosted trees could read it. Real runs never match exactly, and the jitter reproduces that.
+2. **Beside, which names nothing: POSE-ONLY ADE.** For each window, the 30-knot ADE of a planner that perfectly executes
+   the human's relative future, started from the carried pose: `mean_k |e_xy + R(e_psi) H_k - H_k|`, with H = `gt[t0]`
+   in the logged t0 frame. It is reported as a mean over windows with an episode-cluster bootstrap CI (B 2000), next to
+   the aged and fresh T6 tactical levels. It measures how much error the offset alone forces on a perfect relative
+   planner.
