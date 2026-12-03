@@ -19130,3 +19130,27 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - A copy by eye picks the right step and the wrong file. The prefix check humans do ("12478, yes") passes.
 - Read the md5 out of the record that names the file (the roll's manifest), never out of a listing.
 - An instrument that asserts md5 BY FILE NAME at run time is what caught both instances before they cost a number. Keep that assertion in every runner.
+
+
+## 2026-12-03 — R-X3-WPINDEX-1: the X3 result named refc's `--wp-index` as DiffusionDrive's waypoint-indexed BEV grounding lever; it indexes the sparse AGENT tokens (Master Mind)
+
+**What was wrong:**
+- The X3 GOALS row "H-NT-DECIDE-1 X3 READ" and `results/x3_pod/README.md` were landed in 2370970c.
+- Both named `--wp-index` ("waypoint-indexed spatial cross-attention, DD v1 Table 3 ID-3") as the never-run next lever for stronger grounding.
+- `--wp-index` actually biases the cross-attention into the SPARSE AGENT tokens (`stack/tanitad/refs/refc_wp_index.py` header: "the waypoint-indexed cross-attention into the SPARSE agent tokens"). A1's agent gates are about 0.02.
+- refc's port of DD's waypoint-indexed BEV sampling is `bev_wp` (`--bev-coupling`), the very branch X3 knocked out. It is already in A1.
+
+**How it was found:**
+- A Sonnet scoping agent traced the flag argparse -> loss (`stack/scripts/refc_v3_train.py:13118` -> `refc.py:1657`).
+- It found the agent-token address.
+- The MM confirmed it from the module header about 20 minutes after the landing.
+- No experiment, GPU-hour or number depended on the wrong pointer.
+
+**Fix:**
+- Both cells are corrected in place and marked CORRECTED.
+- The next lever now reads: strengthen the grounding A1 already has. The cheapest probe scales the 4 trained `bev_wp` gates at inference; then a matched fine-tune pair, which needs a PI go.
+- The scoping note is banked at `.../2026-12-02-nt-a1-navtest-read/wpindex/WPINDEX_NOTE.md`.
+
+**Class / rule: A FLAG'S NAME READ AS ITS MECHANISM.**
+- "wp-index" sounds like DD's waypoint-indexed sampling. The gap analysis's "--wp-index never run" was true, but it was carried into a claim about WHICH mechanism is missing.
+- Before naming a flag as a lever, read its module header and the hop where it enters the forward pass. This is the same family as "built, tested and unreachable": the claim "X exists and is unexercised" needs the trace, not the name.

@@ -46,8 +46,10 @@ The grounded BEV branch carries a large share of both models' driving: removing 
 drivable-area compliance and progress. Its gates are SMALL (|g| 0.02-0.08, weight-level reach 0.03-0.09 of the content
 cross-attention, `D-REFC-DDGAP-1`), so **a small gate is not an unused branch**: the earlier "nearly shut" reading measured weight
 magnitude, not function. A1 leans on it MORE than refcv8 (+23.4 vs +14.0). This is an ablation of a trained model, not a claim
-that a stronger branch would score higher; that is the next lever's question (DD v1 Table 3: waypoint-indexed spatial
-cross-attention +32 PDMS in DD's own ablation, PUBLISHED, `dd1.pdf` p.7; refc's `--wp-index` has never been run).
+that a stronger branch would score higher; that is the next lever's question. `bev_wp` IS refc's port of DD v1's waypoint-indexed BEV sampling (DD Table 3
+ID-3: +32 PDMS over an ungrounded decoder in DD's own ablation, PUBLISHED, `dd1.pdf` p.7), here behind a zero-init gate;
+the cheapest probe scales the 4 trained gates at inference. CORRECTED 2026-12-03 (R-X3-WPINDEX-1): this paragraph first
+named refc's `--wp-index` as that mechanism; it is not -- it indexes the sparse AGENT tokens (`../../wpindex/WPINDEX_NOTE.md`).
 
 Inputs: knocked arms re-rolled on the pod (P3/P4); the A1-off arm is X2's `a1` (same snapshot, same backend); refcv8-off re-rolled
 on the pod (never paired with Thor rows). Pull: `pod/x3_pull_read.sh` (51 files, md5 equal pod vs dev box, `provenance/md5_pod_x3.txt`).
