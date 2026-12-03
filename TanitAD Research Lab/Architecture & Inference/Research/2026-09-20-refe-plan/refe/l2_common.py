@@ -51,6 +51,32 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def clear_model_caches(model) -> int:
+    """AMENDMENT 3: empty every dict cache on every module; -> the number of entries dropped.
+    model.py keys _pos3d_cache on the INPUT dtype and the rig, not on the autocast state (model.py:621/639): a frustum built under bf16 autocast
+    (its `cam_pts @ R.T`, model.py:672, runs in bf16) is reused by every later fp32 forward of the same instance.  MEASURED on the tiny real REFe
+    (level2/diag_route/POS3D_CPU_MECH.json): fp32-after-bf16 != fresh fp32, and clearing restores bit-exactness."""
+    n = 0
+    for m in model.modules():
+        for k, v in vars(m).items():
+            if "cache" in k.lower() and isinstance(v, dict):
+                n += len(v)
+                v.clear()
+    return n
+
+
+def spread_rows(pool, n: int = 16, n_folds: int = N_FOLDS):
+    """AMENDMENT 3: the CTRL-PASS fixture spanning EVERY fold (the first rows of each fold in pool order; 16 over 5 folds = 4,3,3,3,3), so every fold
+    model trains on its own subset.  The built fixture (the first 16 sorted rows) is ALL fold 0: its f0 models never update."""
+    per = [n // n_folds + (1 if f < n % n_folds else 0) for f in range(n_folds)]
+    out = []
+    for f in range(n_folds):
+        out += [i for i in range(pool.n) if int(pool.fold[i]) == f][:per[f]]
+    if len(out) != n:
+        raise ValueError(f"spread_rows: {len(out)} rows, want {n} (a fold has too few rows)")
+    return np.asarray(out, dtype=np.int64)
+
+
 def state_sha256(module) -> str:
     """sha256 over a module's state_dict in sorted-key order (tensor bytes, shape and dtype named): the CTRL-FROZEN 'trunk state before == after'."""
     import torch

@@ -102,15 +102,17 @@ def main(argv=None) -> int:
            "tf32_applied_at_start": applied_at_start, "combos": {}, "evidence": "MEASURED (real C1, real frames)"}
     for t, s, tf, bt in combos:
         applied = C.apply_tf32(tf)                                               # this setting's TF32 mode (read back), before its first forward
+        n_cleared = C.clear_model_caches(model)                                  # AMENDMENT 3: no setting reuses a frustum another setting built
         z = score_tokens(model, pool, first, get_inputs, batch=bt, device=a.device, trunk_precision=t, scorer_precision=s)
         applied_after = C.read_tf32()
         m = repro_metrics(z, pool.logits[first], pool.pick[first])
-        m.update({"trunk_precision": t, "scorer_precision": s, "tf32": tf, "batch": int(bt), "tf32_applied": applied, "tf32_applied_after": applied_after})
+        m.update({"trunk_precision": t, "scorer_precision": s, "tf32": tf, "batch": int(bt), "tf32_applied": applied, "tf32_applied_after": applied_after, "caches_cleared_before": n_cleared})
         m["pass"] = bool(m["pass"] and applied == applied_after == C.expected_tf32(tf))        # a combo whose flags moved mid-measurement is not a measurement of that combo
         m["by_source"] = {src: repro_metrics(z[[i for i in range(len(first)) if pool.rows[i]["src"] == src]], pool.logits[first][[i for i in range(len(first)) if pool.rows[i]["src"] == src]],
                                              pool.pick[first][[i for i in range(len(first)) if pool.rows[i]["src"] == src]]) for src in ("parent", "x150") if any(pool.rows[i]["src"] == src for i in first)}
         res["combos"][combo_key(t, s, tf, bt)] = m
     C.apply_tf32(a.tf32)                                                         # back to the declared mode for the descriptive extras
+    C.clear_model_caches(model)                                                  # AMENDMENT 3
     if a.also_per_source:
         extra = []
         for src in ("parent", "x150"):

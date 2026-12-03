@@ -94,7 +94,7 @@ json.dump({'combos':{'trunk_bf16_scorer_fp32_tf32on_b4':mk($pa),'trunk_fp32_scor
 fi
 
 # ============================================================ 3. CTRL-PASS  (MM_COMMANDS step 2; the GPU lock is released above: the VDAC DET pass may have it now)
-PASS_ARGS="pass --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --device cuda --out $CT/ctrl_pass_real.json"
+PASS_ARGS="pass --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --device cuda --deterministic on --fixture spread --out $CT/ctrl_pass_real.json"   # AMENDMENT 3
 if [ ! -f $M/PASS_CTRL.DONE ] && [ ! -f $M/PASS_CTRL.FAILED ]; then
   if [ "$DRY" = 1 ]; then
     memgate pre_pass
@@ -109,7 +109,7 @@ if [ ! -f $M/PASS_CTRL.DONE ] && [ ! -f $M/PASS_CTRL.FAILED ]; then
     memgate pre_pass
     say "CTRL-PASS start"
     [ -e $CT/ctrl_pass_real.json ] && mv "$CT/ctrl_pass_real.json" "$CT/ctrl_pass_real.json.aside_$(date -u +%H%M%S)"
-    (cd "$R" && $PYD l2_controls.py $PASS_ARGS > $RUN/logs/ctrl_pass.log 2>&1)
+    (cd "$R" && CUBLAS_WORKSPACE_CONFIG=:4096:8 $PYD l2_controls.py $PASS_ARGS > $RUN/logs/ctrl_pass.log 2>&1)
     rc=$?
     release_lock
     say "CTRL-PASS rc $rc: $(grep -a ZZL2_CTRL_PASS $RUN/logs/ctrl_pass.log | tail -1 | cut -c1-300)"

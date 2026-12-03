@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -121,18 +122,26 @@ def main(argv=None) -> int:
     p = sub.add_parser("pass", help="CTRL-PASS on the REAL C1 and the first 16 sorted pool tokens (frames decoded live)")
     for f in ("--index", "--ckpt", "--ckpt-sha256", "--calib-table", "--calib", "--device", "--out"):
         p.add_argument(f, required=True)
+    p.add_argument("--deterministic", required=True, choices=("on", "off"), help="AMENDMENT 3: on = torch.use_deterministic_algorithms(True); needs CUBLAS_WORKSPACE_CONFIG=:4096:8 set before CUDA initialises")
+    p.add_argument("--fixture", required=True, choices=("first", "spread"), help="AMENDMENT 3: first = the first 16 sorted pool rows (all fold 0); spread = l2_common.spread_rows (every fold)")
     a = ap.parse_args(argv)
     import torch
-    pool = C.Pool(a.index, verify_sha=True, limit=16)
+    if a.deterministic == "on":
+        if os.environ.get("CUBLAS_WORKSPACE_CONFIG") not in (":4096:8", ":16:8"):
+            raise SystemExit("REFUSED: --deterministic on needs CUBLAS_WORKSPACE_CONFIG=:4096:8 in the environment before CUDA initialises")
+        torch.use_deterministic_algorithms(True)
+    pool = C.Pool(a.index, verify_sha=True, limit=(16 if a.fixture == "first" else None))
+    rows = np.arange(16) if a.fixture == "first" else C.spread_rows(pool, 16)
     model, _ = C.load_c1(a.ckpt, a.ckpt_sha256, a.device)
     get_inputs = T.make_get_inputs(pool, (model.cfg.img_h, model.cfg.img_w), (C.CalibTable(a.calib_table) if a.calib == "table" else None), a.calib, 4)
-    img, cal = get_inputs(np.arange(16))
-    Y = pool.label_array()
+    img, cal = get_inputs(rows)
+    Y = pool.label_array()[rows]
     arms = ("s0", "red")
     Yarm = {x: T.red_labels(Y, C.RED_SEED)[0] if C.ARMS[x]["red"] else Y for x in arms}
     tr = T.L2Trainer(model, arms, lr=5e-5, warmup=50, weight_decay=0.01, gamma=2.0, device=a.device)
     plan = T.batch_plan(16, 8, 2, 0)
-    props_t, fold_t = torch.from_numpy(pool.props), torch.from_numpy(pool.fold)
+    fx_props, fx_fold = np.ascontiguousarray(pool.props[rows]), np.ascontiguousarray(pool.fold[rows])
+    props_t, fold_t = torch.from_numpy(fx_props), torch.from_numpy(fx_fold)
     for u in range(2):
         idx = torch.from_numpy(plan[u])
         T.shared_step(model, tr, u, img[idx], None if cal is None else cal[idx], props_t[idx], {k: torch.from_numpy(v)[idx] for k, v in Yarm.items()}, fold_t[idx], device=a.device)
@@ -140,11 +149,13 @@ def main(argv=None) -> int:
     for k in tr.keys:
         arm, m = k.split("/")
         ref = T.reference_single_run(model, arm, "full" if m == "full" else int(m[1:]), steps=2, plan=plan, get_inputs=lambda idx: (img[torch.from_numpy(idx)], None if cal is None else cal[torch.from_numpy(idx)]),
-                                     Y_arm=Yarm[arm], tok_fold_all=pool.fold, pool_props=pool.props, lr=5e-5, warmup=50, weight_decay=0.01, gamma=2.0, device=a.device)
+                                     Y_arm=Yarm[arm], tok_fold_all=fx_fold, pool_props=fx_props, lr=5e-5, warmup=50, weight_decay=0.01, gamma=2.0, device=a.device)
         got = tr.scorers[k].state_dict()
         if not all(torch.equal(got[n], ref[n]) for n in ref):
             mism.append(k)
-    res = {"pass": not mism, "n_models": len(tr.keys), "mismatched_models": mism, "evidence": "MEASURED (real C1, 16 tokens, 2 steps)"}
+    res = {"pass": not mism, "n_models": len(tr.keys), "mismatched_models": mism, "evidence": "MEASURED (real C1, 16 tokens, 2 steps)",
+           "deterministic": a.deterministic, "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(), "cublas_workspace_config": os.environ.get("CUBLAS_WORKSPACE_CONFIG"),
+           "fixture": a.fixture, "rows": [int(r) for r in rows], "folds": [int(f) for f in fx_fold], "n_updates": {k: int(tr.n_updates[k]) for k in tr.keys}}
     Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8")
     print("ZZL2_CTRL_PASS", json.dumps(res))
     return 0 if res["pass"] else 3
