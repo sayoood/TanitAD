@@ -577,6 +577,16 @@ def test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE(tmp_path):
         "w_box_depth": R9_AUX + ["--r9-box-depth-aux"],
         "w_box_persp": R9_AUX + ["--r9-box-persp-aux"],
         "w_box_bev2": R9_AUX + ["--r9-box-bev2-aux"],
+        # refcv9 F1 (fcf69ab5), the same shape again: `--w-map-pv-aux` REFUSES without `--r9-map-pv-aux`, which needs
+        # `--r9-map-fpn`, which needs `--r9-map-banded` (with `--map-hires-near-lift-m 10`, its own band length) and
+        # `--map-hires on` (in R9_AUX). The F1 wiring landed without this row, so the probe found no admissible value and
+        # this test was RED at the tip (MEASURED 2026-12-04 by the A1X-C dev-box pinned gate at dad105ba). Every refusal in
+        # the chain is correct; the row satisfies them.
+        "w_map_pv_aux": R9_AUX + ["--r9-map-banded", "--map-hires-near-lift-m", "10", "--r9-map-fpn", "--r9-map-pv-aux"],
+        # refcv9 FAM-1 (`tanitad/train/fam1_levers.py`), same defect class: `--w-trunk-l2sp` REFUSES without
+        # `--r9-trunk-l2sp-ref` ("no theta_0 to anchor to") and with `--r9-perc-rig` (no L2-SP term in the rig's loss), so
+        # its row names a ref and stays OFF the R9_AUX rig. The path is not read at the pin.
+        "w_trunk_l2sp": ["--r9-trunk-l2sp-ref", "theta0.pt"],
     }
     # Candidates, tried in order: a knob with a DOMAIN (a mount height must be
     # a plausible height) takes the first admissible one. A per-knob table of
