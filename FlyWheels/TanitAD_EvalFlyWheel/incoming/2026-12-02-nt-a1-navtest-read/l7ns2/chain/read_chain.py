@@ -1,5 +1,6 @@
 """read_chain.py (MM 2026-12-04): the L7-NS-2 READ, fired by itself when the inputs exist (no model turn polls).
 Waits for S6b.DONE (bank scored, K7 pass) and S7.DONE (dev-box sample evaluation set), then, sequentially (dev-box RAM is shared):
+ (order since 05:00Z: R3 first, as soon as S6b is done; then R1 + R2 once S7 is done)
  R1  DECIDING read, --evaluation-set devbox (K5 routed the decision to the dev box): bank = the 4060 bank fans/q + dev-box bank scores; sample = the 4060 sample
      fans/q at s0 (S5) and s1 (S7) + scores from the DEV-BOX sample metric cache (S7); --devsample-coverage controls/DEVSAMPLE_coverage.json  -> W/read_devbox
  R2  the four families on R1's training-seed-0 picks, s0 + s1 (devfam/devfam.py, CPU)                                                 -> W/read_devbox/families
@@ -45,15 +46,15 @@ def fail(why, rc):
     sys.exit(rc)
 
 
-def wait_inputs(max_h=30.0):
+def wait_inputs(needs, max_h=72.0):
     t0 = time.time()
-    while not (has("S6b.DONE") and has("S7.DONE")):
+    while not all(has(n) for n in needs):
         bad = [m for m in STOP_MARKERS if has(m)]
         if bad:
             fail(f"upstream stopped: {bad}", 50)
         if time.time() - t0 > max_h * 3600:
-            fail("inputs not ready in 30 h", 51)
-        status(f"READ waiting: S6b.DONE={has('S6b.DONE')} S7.DONE={has('S7.DONE')}")
+            fail(f"inputs {needs} not ready in {max_h} h", 51)
+        status(f"READ waiting: " + " ".join(f"{n}={has(n)}" for n in needs))
         time.sleep(120)
 
 
@@ -111,10 +112,13 @@ def main():
     h = hashlib.sha256(open(PREREG, "rb").read()).hexdigest()
     if not h.startswith(PREREG_SHA256_PREFIX):
         fail(f"prereg sha256 {h[:12]} != sealed {PREREG_SHA256_PREFIX}", 55)
-    wait_inputs()
+    # MM 2026-12-04 05:00Z: the 4060 is held by another session's 2,000-step training (measured ~113 s/step), so S7's seed-1 dump can be days away.
+    # The REPORTED pod read needs only the bank (S6b) and runs first; the DECIDING dev-box read waits for S7.
+    wait_inputs(["S6b.DONE"])
+    run_read("pod")
+    wait_inputs(["S6b.DONE", "S7.DONE"])
     run_read("devbox")
     run_fam()
-    run_read("pod")
     marker("READ.DONE", "devbox (deciding) + families + pod (reported)")
     status("READ DONE")
 
