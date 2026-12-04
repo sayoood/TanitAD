@@ -1,0 +1,18 @@
+[   50.8s] loaded bank 5000 tokens, sample [2089, 2089]; d=384
+[   51.6s] in-sample check: SHIFT {'own_pdms_x100': -2.8223960241543438, 'H': 2.36551619970208, 'spearman': 0.022174814577265722}
+[   58.6s] features built (745000, 407) + [(311261, 407), (311261, 407)] float64 in 6.5s
+[   58.6s] no-fit controls: K1=PASS, K2=PASS, K3=PASS, K4=PASS, K5=PASS, K6=PASS, K7=PASS, DEVSAMPLE_identity=PASS, C5_s0=PASS, Q3_s0=PASS, C1_s0=PASS, C1_MUT_s0=PASS, C5_s1=PASS, Q3_s1=PASS, C1_s1=PASS, C1_MUT_s1=PASS, Q3_bank=PASS, C5_bank=PASS, K2_recheck_disjoint=PASS, bank_logs_equal_log_names=PASS, C4_features=PASS
+[   60.4s] C4 leak arm (true pdms as the 408th feature; training seed 0, evaluated on the sample s0)
+[  106.2s]   leak arm G=9.8773 H=9.8820
+[  106.2s] CONTROLS BEFORE OUTCOME: all_pass=True failing=[]
+[  197.6s]   fit main(all bank tokens) seed=0 train_tok=5000 91.3s
+[  290.4s]   fit main(all bank tokens) seed=1 train_tok=5000 92.8s
+[  290.8s]   train0_s0: G=-0.4620 lo=-2.0012 H=9.8820 changed=0.775 G2-G1=-1.0919768282989386
+[  291.1s]   train0_s1: G=0.9950 lo=-0.3082 H=10.1993 changed=0.780 G2-G1=-0.41312459069841384
+[  291.4s]   train1_s0: G=-0.1867 lo=-1.5006 H=9.8820 changed=0.775 G2-G1=-1.0520858191713414
+[  291.8s]   train1_s1: G=0.5004 lo=-0.5611 H=10.1993 changed=0.786 G2-G1=-0.15048966446580242
+[  385.1s]   fit q-only seed=0 train_tok=5000 93.4s
+[  478.2s]   fit q-only seed=1 train_tok=5000 92.6s
+[  518.1s]   fit curve 25% (50 logs) seed=0 train_tok=1250 39.3s
+[  573.9s]   fit curve 50% (100 logs) seed=0 train_tok=2500 55.4s
+ZZL7NS2 {"outcome": "FAIL", "status": "DRAWN", "evaluation_set": "devbox", "outcome_if_deciding": null, "G": {"train0_s0": -0.462, "train0_s1": 0.995, "train1_s0": -0.1867, "train1_s1": 0.5004}, "controls_all_pass": true, "failing_controls": [], "in_sample": "SHIFT", "curve_mean_delta": -0.04880685321790512, "next_lever": "TRAIN the selection head with the PDMS target (A1 fine-tune; architecture + compute = PI go)"}

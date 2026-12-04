@@ -53,16 +53,24 @@ def acquire():
     while True:
         if time.time() - t0 > 24 * 3600:
             fail("24 h without an idle GPU / lock", 71)
-        need_free("S7-wait", 1.0)
-        rc, txt = sh([PY, BUILD + "/code/wait_idle_l7ns2.py"], NAME, timeout=1500)
+        # MM 2026-12-04 07:20Z: a transient C: dip (10.3 GB at 07:17Z, back to 17 GB minutes later, not this stage's writes) killed the stage
+        # WHILE WAITING via need_free(). Waiting holds nothing, so a low reading now waits; the floor still stops the dump itself (gpu_stage).
+        if free_gb() < MIN_FREE_GB + 1.0:
+            status(f"S7 waiting: C: free {free_gb():.1f} GB < {MIN_FREE_GB + 1.0:.0f} GB (not taking the lock)")
+            time.sleep(60)
+            continue
         n += 1
-        status(f"S7 waiting for the GPU (poll {n}): wait_idle rc={rc}")
-        if rc == 0 and mem_gb()[1] >= 5.0:
-            tok = gpu_lock.acquire("l7ns2-devsample-s1", 0, log=lambda m: None)
+        # MM 2026-12-04 06:00Z: the wait_idle pre-check (4 idle polls) + a 300 s sleep lost the lock to three other jobs in a row. gpu_lock.acquire
+        # itself only takes the lock when it is ABSENT and NO other python computes on the card (re-checked after creation), which is the
+        # never-pre-empt rule; it is now called directly with a 15 s poll.
+        status(f"S7 waiting for the GPU lock (round {n}, gpu_lock.acquire poll 15 s)")
+        if mem_gb()[1] >= 5.0:
+            tok = gpu_lock.acquire("l7ns2-devsample-s1", 600, poll_s=15, log=lambda m: None)
             if tok:
                 log(f"S7 lock acquired {tok}", NAME)
                 return gpu_lock, tok
-        time.sleep(300)
+        else:
+            time.sleep(60)
 
 
 def dump(step, toks, out, tok, ds):
