@@ -1191,11 +1191,22 @@ def _nt_x4_profile(kind: str) -> dict:
         "--steps": "A1 extension: 4 epochs = 24,956 steps at batch 16 (PREREG sec. 4.2 UNDERTRAINED next lever)",
         "--snapshot-steps": "A1 extension: the 0.25-epoch grid continued to 4 epochs" + (" (new steps only: a resume writes no step-0 / 12,478)" if kind == "x4c" else ""),
         "--grad-share-at": "A1 extension: K7 readings at multiples of --grad-share-every 50"})
+    #: MM 2026-12-04 (A1X-C Thor suite kit; the B5 precedent of refcv9-warm below): A1X-C's commit ships a stack-only tree to
+    #: Thor that carries the v8f-mini tests (and later ones) that fail there for ENV reasons; the shared list (168 ids, 35 files)
+    #: lacks them, so judge_suite_verdict would read them as failures OUTSIDE the pin. x4c therefore takes refcv8-mapft's OWN pin
+    #: -- the SAME file and sha256 literal (394 ids, 53 files; MEASURED a superset of the shared list's 168 ids and 35 files, same
+    #: flaky record) -- and refcv8-mapft's one registered dev-box skip, exactly as refcv9-warm does. x4f (open) keeps the shared list.
+    pin = {} if kind != "x4c" else dict(
+        suite_env_failures=("stack/ops/launch_gate_thor_env_failures_mapft.json",
+                            "ee360bfb92ed61e4d440413432d555a9b4e2b5aeefb69ee7ca8b85db468b0906"),
+        suite_pinned_skip_ok=tuple(base["suite_pinned_skip_ok"]) + (
+            (r"tests\.test_v8f_kindx_s1::test_the_running_kscore_chain_is_the_one_in_the_tree",
+             r"^(the export the running chain was launched from is gone|box2_ship is not on this machine)$"),))
     return dict(base, name="refcv8-nt-" + kind,
                 # MM 2026-12-03: AMENDMENT2 registers ONLY the continuation (A1X-C), so the blob closes x4c alone; x4f (fresh) stays
                 # open until its own amendment exists -- the PI chose "Warm-restart continue", not a fresh 4-epoch run.
                 open_items=tuple(base.get("open_items") or ()) + (_NT_X4_OPEN if (_NT_X4_AMENDMENT_BLOB is None or kind != "x4c") else ()),
-                required_values=vals, required_values_why=why)
+                required_values=vals, required_values_why=why, **pin)
 
 
 PROFILES["refcv8-nt-x4c"] = _nt_x4_profile("x4c")
