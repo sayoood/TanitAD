@@ -117,3 +117,14 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DI
   * Learning curve on mid: the top-two slope is +0.062 [-0.030, +0.151] (seed 0) and +0.083 [+0.011, +0.158] (seed 1), the level stays near or below 0, so the committed stop rule does not stop: stage 2 runs.
 * So the lead-gap scope above stands, and no negative about the encoder is stated: the names are withheld because the controls are not carried.
 * Next on the encoding (committed, card section 9): stage 2 power at 2 x the clips (292 mid, 50 far with the 60 m cap lifted), the same read and controls; it lands as row 252. After a stage-2 NOT with passing controls: the front tele camera or encoder fine-tuning with a distance loss, both the PI's.
+
+## Update 2026-12-04 (2): the trained read with a fixed-share planted control, stage 2 power (row 252)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DINOv3 ViT-L/16 deployed-frame tokens, the only thing trained is the read, family LONGITUDINAL only (LATERAL, TACTICAL and STRATEGIC are outside this card's scope; none is paused).
+
+* Card ADD173 stage 2 reruns the same read, controls and names at 2 x the clips: 292 mid clips (30 to 60 m, 5,625 rows) and 50 far clips (60 m and over, 736 rows, the 60 m label cap lifted by a copy of the rule). Names: `B2F2-MID-DEP-8x20-WITHHELD` and `B2F2-FAR-DEP-8x20-WITHHELD`.
+  * The read is at or just below the EGO ridge: mid -0.0099 [-0.0209, +0.0008] and -0.0134 [-0.0327, +0.0056], far -0.0225 [-0.0617, +0.0156] and +0.0153 [-0.0549, +0.0891] (clip-cluster bootstrap, 2,000 resamples). The mid upper bounds sit far below the 0.10 bar.
+  * Mid controls: sanity-B passes (+0.164 [+0.088, +0.231]), planted-B fails (-0.022 [-0.080, +0.029]) and null-B fails (-0.066 [-0.107, -0.026]): the oracle recovers a 0.20-share cue, the read does not carry it out of fold.
+  * Far is withheld twice over: the frozen kF text (cap-lifted rule against eval-141's labels within 1e-6) fails at 3.78e-6 m, exact after a float32 round trip, so the cause is the reference's float32 storage and the ruling keeps the frozen text binding; and planted-B, sanity-B and null-B all fail at 50 clips.
+* So the lead-gap scope above stands, and no negative about the encoder is stated: stage 2 did not find the lead's distance in the deployed tokens beyond ego, and the instrument is limited.
+* Next on the encoding (committed, card section 9), both the PI's: the front tele camera or encoder fine-tuning with a distance loss. The world-model-side lever already in flight is ADD174 (row 251). For the far bin a kF2 pre-registered at the reference's storage precision, in a later card.
