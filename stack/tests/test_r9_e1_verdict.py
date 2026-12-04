@@ -412,7 +412,7 @@ def _design_arm_names():
 
 
 def test_mapping_has_every_design_arm():
-    assert DESIGN_ROWS <= set(V.ARMS) and set(V.ARMS) - DESIGN_ROWS == {"B3p", "T1s", "T1h", "T1hs", "T1v", "M1N20", "M3N20", "M3N20L64", "BXDN", "BXL6", "BXDNL6", "BXQ"}   # BXDN / BXL6 / BXDNL6 / BXQ = BOX1-LEVER (PREREG_BOX1_LEVER_2026-11-30, not design rows); M1N20 = E1-NEAR20 (PREREG_M1_NEAR20, not a design row); M3N20 = E1-M3N20 (PREREG_M3: M3 on M1N20's near band, not a design row); B3p = the table's "B3'" (the argv name); T1s = D3's shuffled control; T1h / T1hs = REFCV9_E1_T1H_PREREG.md
+    assert DESIGN_ROWS <= set(V.ARMS) and set(V.ARMS) - DESIGN_ROWS == {"B3p", "T1s", "T1h", "T1hs", "T1v", "M1N20", "M3N20", "M3N20L64", "BXDN", "BXL6", "BXDNL6", "BXQ", "F1N20", "F1N20W10"}   # F1N20 / F1N20W10 = refcv9 F1 map lever (fcf69ab5, PREREG_F1_MAP_LEVER_2026-11-30, not design rows); BXDN / BXL6 / BXDNL6 / BXQ = BOX1-LEVER (PREREG_BOX1_LEVER_2026-11-30, not design rows); M1N20 = E1-NEAR20 (PREREG_M1_NEAR20, not a design row); M3N20 = E1-M3N20 (PREREG_M3: M3 on M1N20's near band, not a design row); B3p = the table's "B3'" (the argv name); T1s = D3's shuffled control; T1h / T1hs = REFCV9_E1_T1H_PREREG.md
     names = _design_arm_names()
     if names is None:
         pytest.skip("REFCV9_DESIGN.md is not in this checkout")
@@ -425,7 +425,7 @@ def test_mapping_not_computable_primaries_carry_reason_and_cure():
     # metrics (lane tolerance-IoU, boundary recall) are too: nothing in the table is NOT-COMPUTABLE any more
     assert nc == []
     d3 = {(a, m["id"]): (m["keys"], m["clause3"], m["role"]) for a, s in V.ARMS.items() for m in s["metrics"] if m["id"].endswith((".beside.lane", ".beside.edge"))}
-    assert d3 == {(a, "%s.beside.%s" % (a, t)): ((k,), False, "beside") for a in ("M1", "M1N20", "M3", "M3N20", "M3N20L64")      # E1-M3N20: M3 / M3N20 carry M1 / M1N20's two D3 beside rows (clause3=False)
+    assert d3 == {(a, "%s.beside.%s" % (a, t)): ((k,), False, "beside") for a in ("M1", "M1N20", "M3", "M3N20", "M3N20L64", "F1N20", "F1N20W10")      # E1-M3N20: M3 / M3N20 carry M1 / M1N20's two D3 beside rows (clause3=False); F1N20 / F1N20W10 carry them too (fcf69ab5 _f1_metrics)
                   for t, k in (("lane", "lane_tiou05_0_20"), ("edge", "drv_bnd_rec03_0_20"))}
     assert not {a for a, _ in nc} & {"M2a", "M2b", "M3", "A1", "F1", "M1-FROZEN", "B2", "B2c", "T1", "T1s", "T1h", "T1hs"}
     for a, m in nc:
@@ -463,7 +463,10 @@ def test_mapping_keys_are_emitted_by_the_evaluator_and_cited_lines_exist():
     assert {k for k in d3 if k.startswith(("lane_tiou05_", "drv_bnd_rec03_"))} == {"%s_%s" % (t, b) for t in ("lane_tiou05", "drv_bnd_rec03", "drv_bnd_rec03_cells")
                                                                                  for b in ("0_5", "5_10", "10_20", "20_40", "0_20")}
     assert not [k for k in edge if k.startswith(("lane_tiou05_", "drv_bnd_rec03_"))]               # ... and only then
-    emitted = set(E.box_stats(cl)) | legacy | masked | edge | d3
+    import r9_e1_drv_iou as DI                                                                      # fcf69ab5 (refcv9 F1): the drv IoU veto keys are emitted by r9_e1_drv_iou.iou_stat, NOT by r9_e1_eval
+    drv_iou = set(DI.iou_stat([np.ones((len(DI.BANDS), 3))]))
+    assert drv_iou == set(V.F1_DRV_KEYS)
+    emitted = set(E.box_stats(cl)) | legacy | masked | edge | d3 | drv_iou
     for a, s in V.ARMS.items():
         for m in s["metrics"]:
             for k in m["keys"]:

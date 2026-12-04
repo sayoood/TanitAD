@@ -99,7 +99,10 @@ BANDED_NEW = {"BANDED_SCHEMA", "BANDED_CHANNEL_CLASS", "BANDED_CHANNELS", "BANDE
               "NEAR_M_FLAG", "argv_banded_near_m", "check_near_vs_argv",
               # refcv9 E1-M3N20L64 (e5cd251b): the own 64-ch encoder flag and its argv-only resolution (only --banded reaches them; main is unchanged).
               # Missing here, this test failed the K2DC dev-box pinned run at 3ef7016e (2026-11-13) and every pinned run after e5cd251b.
-              "OWN_ENC_L64_FLAG", "resolve_own_enc_lift64"}
+              "OWN_ENC_L64_FLAG", "resolve_own_enc_lift64",
+              # refcv9 F1 (fcf69ab5, 2026-11-30, PREREG_F1_MAP_LEVER): the FPN / image-plane-aux argv flags and their argv-only resolution (only --banded reaches them;
+              # main is unchanged). Missing here, this test failed the launch gate's pinned suite at faa9ce4a.
+              "F1_FPN_FLAG", "F1_PV_FLAG", "resolve_f1"}
 
 
 def _key(n):
