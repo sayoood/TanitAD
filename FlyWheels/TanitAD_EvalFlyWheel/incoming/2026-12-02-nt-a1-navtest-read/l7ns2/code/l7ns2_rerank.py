@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import gc
 import glob
+import hashlib
 import json
 import os
 import re
@@ -272,6 +273,60 @@ def load_k_records(controls_dir: str) -> dict:
     return out
 
 
+#: MM 2026-12-04: the two evaluation sets of PREREG_L7NS2 K5. "pod" = the banked E-NS-HEAD sample fans + scores; "devbox" = the dev-box sample fans (both
+#: seeds) re-scored with a dev-box sample metric cache. K5's record routes the DECISION; the prereg reports BOTH when K5 routes to the dev box.
+EVAL_SETS = ("pod", "devbox")
+REPORTED_NOT_DECIDING = "REPORTED_NOT_DECIDING_K5_DEVBOX"
+
+
+def k5_routing(k5: dict, evaluation_set: str) -> dict:
+    """K5 routes the decision (prereg sec. K5): a passing record => the POD set decides; a failing record that names ``evaluation_set: devbox`` => the DEV-BOX
+    set decides and both are reported.  Here K5 passes iff THIS read is on the routed set.  A missing / unreadable / unrouted record routes nowhere (fails
+    in both modes)."""
+    k5 = dict(k5)
+    routed = None
+    if k5.get("status") == "RECORD":
+        routed = "pod" if k5.get("pass") is True else k5.get("evaluation_set")
+    k5["record_pass"] = k5.get("pass")
+    k5["routed_to"] = routed
+    k5["this_read"] = evaluation_set
+    k5["pass"] = bool(routed in EVAL_SETS and routed == evaluation_set)
+    if k5["pass"]:
+        k5["role"] = "this read is the DECIDING evaluation"
+    elif routed in EVAL_SETS:
+        k5["role"] = f"REPORTED, NOT DECIDING: K5 routed the decision to the {routed} set"
+    else:
+        k5["role"] = "K5 record missing / unreadable / names no evaluation set: no read decides"
+    return k5
+
+
+def _md5(path: str) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def devsample_identity(cov_path: str, fan_paths: dict) -> dict:
+    """devbox read: the dev-box sample set's coverage record (chain/s7_devsample.py: every token x 149 candidates scored and finite, every token cached) must
+    pass, per seed, and name exactly the fan files this read loads (md5)."""
+    if not cov_path or not os.path.exists(cov_path):
+        return {"pass": False, "reason": f"no dev-box sample coverage record at {cov_path!r}"}
+    try:
+        rec = load_json(cov_path)
+    except Exception as e:  # noqa: BLE001
+        return {"pass": False, "reason": f"unreadable coverage record: {e!r}"[:200]}
+    ok = rec.get("pass") is True
+    rows = {}
+    for sd, p in fan_paths.items():
+        r = (rec.get("per_seed") or {}).get(sd) or {}
+        m = _md5(p) if os.path.exists(p) else None
+        rows[sd] = {"fan": p, "md5": m, "record_md5": r.get("fan_md5"), "md5_equal": bool(m is not None and m == r.get("fan_md5")), "record_pass": r.get("pass")}
+        ok = ok and rows[sd]["md5_equal"] and r.get("pass") is True
+    return {"record": cov_path, "record_sha256": FH.sha256_file(cov_path), "record_pass": rec.get("pass"), "rows": rows, "pass": bool(ok)}
+
+
 # =====================================================================================================================
 # small controls computed here
 # =====================================================================================================================
@@ -352,7 +407,7 @@ def run(args) -> dict:
     bank_log_order = list(bank_doc["log_names"])              # the sampled order (rank 0 first): the learning curve's "first logs"
     R0._ensure_taniteval_importable(args.navsim_ci)
     ci = FH.load_navsim_ci(args.navsim_ci)
-    res = {"prereg": PREREG, "prereg_sha256": FH.sha256_file(args.prereg) if args.prereg else None, "smoke": smoke,
+    res = {"prereg": PREREG, "prereg_sha256": FH.sha256_file(args.prereg) if args.prereg else None, "smoke": smoke, "evaluation_set": args.evaluation_set,
            "inherits": "PREREG_L7NS1_QRERANK.md + AMENDMENT-1 (features, HGB, controls), PREREG_L7NS0_RERANK.md + AMENDMENT-1 (outcome table)",
            "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, Stage A: scorer trained on the navtrain-TRAIN fan bank, scored on the navtrain selection sample "
                    "on which A1 was chosen; not a navtest number",
@@ -380,7 +435,11 @@ def run(args) -> dict:
     ts_check = {k: v[chk_idx] for k, v in ts_bank_all.items()}
     repro = sample_reproduction(sample_stats)
     res["sample_reproduction"] = repro
-    if not repro["pass"] and not smoke:
+    if args.evaluation_set == "devbox":
+        # the dev-box sample is a different device's fans: it is not expected to reproduce E-NS-HEAD's pod statistics; its identity is checked instead
+        # (DEVSAMPLE_identity, a no-fit control below) and this comparison is reported
+        repro["role"] = "INFORMATIONAL (evaluation set = dev box, K5): the dev-box sample s0 vs E-NS-HEAD's pod statistics; not a refusal"
+    elif not repro["pass"] and not smoke:
         raise FH.ReadRefused(f"the sample s0 statistics do not reproduce E-NS-HEAD's: {json.dumps(repro['rows'])[:600]}")
     check_logs = [bank["logs"][i] for i in chk_idx]
     delta = unpaired_log_bootstrap(ts_check, check_logs, ts_sample, s0["logs"])
@@ -393,6 +452,9 @@ def run(args) -> dict:
     log(f"in-sample check: {in_sample['verdict']} {in_sample['delta']}")
     # ---- (2) no-fit controls
     controls = dict(load_k_records(args.controls_dir))
+    controls["K5"] = k5_routing(controls["K5"], args.evaluation_set)
+    if args.evaluation_set == "devbox":
+        controls["DEVSAMPLE_identity"] = devsample_identity(args.devsample_coverage, {"s0": args.fan_s0, "s1": args.fan_s1})
     for sd in INF_SEEDS:
         d = data[sd]
         controls[f"C5_{sd}"] = R0.c5_counts(d["tokens"], d["sub"], args.expected_n, sd)
@@ -430,7 +492,10 @@ def run(args) -> dict:
     res["inputs_sha256"]["l7ns0_rerank.py"] = FH.sha256_file(R0.__file__)
     res["inputs_sha256"]["l7ns1_rerank.py"] = FH.sha256_file(R1.__file__)
     res["inputs_sha256"]["l7ns2_rerank.py"] = FH.sha256_file(os.path.abspath(__file__))
-    if not res["controls_all_pass_no_fit"] and not args.compute_anyway:
+    # a POD read after K5 routed the decision to the dev box is still computed: the prereg reports BOTH evaluations (this one not deciding)
+    reported_only = bool(args.evaluation_set == "pod" and controls["K5"].get("routed_to") == "devbox"
+                         and [k for k, v in controls.items() if not v["pass"]] == ["K5"])
+    if not res["controls_all_pass_no_fit"] and not args.compute_anyway and not reported_only:
         failing = [k for k, v in controls.items() if not v["pass"]]
         res.update({"controls_all_pass": False, "failing_controls": failing, "outcome": None, "outcome_status": "NO_OUTCOME_DRAWN_CONTROL_FAILED", "G": {},
                     "stopped_before_fits": True, "wall_s": round(time.time() - t_start, 1)})
@@ -493,6 +558,9 @@ def run(args) -> dict:
         write_picks(out, name, d["tokens"], pick, d["sel"])
         cr = {"training_seed": ts, "inference_seed": sd, "n_tokens": len(d["tokens"]), **{k: v for k, v in cs.items() if k != "gap"}, "gap_vector_mean": float(cs["gap"].mean())}
         cr["paired_vs_l7ns1"] = paired_vs_l7ns1(args.l7ns1_picks, name, d, pick, cs["gap"], ci)
+        if args.evaluation_set == "devbox":
+            cr["paired_vs_l7ns1"]["evaluation_set_note"] = ("L7-NS-1's picks were made on the POD fans; here their candidate INDICES are scored on the dev-box fans "
+                                                            "and scores (same anchors up to the K5 device difference)")
         cellres[name] = cr
         log(f"  {name}: G={cs['G']:.4f} lo={lo[(ts, sd)]} H={cs['H_same_tokens']:.4f} changed={cs['frac_pick_ne_own']:.3f} "
             f"G2-G1={cr['paired_vs_l7ns1'].get('mean_diff_G2_minus_G1')}")
@@ -522,6 +590,9 @@ def run(args) -> dict:
         res["outcome_if_it_were_a_full_read_UNADMISSIBLE"] = od["outcome"]
     elif res["controls_all_pass"]:
         res["outcome"], res["outcome_status"] = od["outcome"], "DRAWN"
+    elif reported_only and res["failing_controls"] == ["K5"]:
+        res["outcome"], res["outcome_status"] = None, REPORTED_NOT_DECIDING
+        res["outcome_if_deciding"] = od["outcome"]
     else:
         res["outcome"], res["outcome_status"] = None, "NO_OUTCOME_DRAWN_CONTROL_FAILED"
         res["outcome_if_controls_had_passed_UNADMISSIBLE"] = od["outcome"]
@@ -587,6 +658,9 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-q-only", action="store_true")
     ap.add_argument("--skip-curve", action="store_true")
     ap.add_argument("--compute-anyway", action="store_true", help="run the fits even when a no-fit control failed (numbers are then UNADMISSIBLE, no outcome)")
+    ap.add_argument("--evaluation-set", choices=EVAL_SETS, default="pod",
+                    help="pod = the banked E-NS-HEAD sample fans/scores; devbox = the dev-box sample fans (both seeds) + dev-box cache scores (K5 routes which decides)")
+    ap.add_argument("--devsample-coverage", default="", help="devbox: controls/DEVSAMPLE_coverage.json from chain/s7_devsample.py (fan md5s per seed)")
     ap.add_argument("--expected-n", type=int, default=2089)
     ap.add_argument("--expect-d", type=int, default=Q_DIM)
     args = ap.parse_args(argv)
@@ -599,7 +673,8 @@ def main(argv=None) -> int:
     with open(os.path.join(args.out, "L7NS2_VERDICT.json"), "w", encoding="utf-8") as fh:
         json.dump(res, fh, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
     lc = res.get("learning_curve", {})
-    line = "ZZL7NS2 " + json.dumps({"outcome": res["outcome"], "status": res.get("outcome_status"), "G": {k: round(v, 4) for k, v in res["G"].items()},
+    line = "ZZL7NS2 " + json.dumps({"outcome": res["outcome"], "status": res.get("outcome_status"), "evaluation_set": res.get("evaluation_set"),
+                                    "outcome_if_deciding": res.get("outcome_if_deciding"), "G": {k: round(v, 4) for k, v in res["G"].items()},
                                     "controls_all_pass": res.get("controls_all_pass"), "failing_controls": res.get("failing_controls"),
                                     "in_sample": (res.get("in_sample_check") or {}).get("verdict"),
                                     "curve_mean_delta": (lc.get("rule") or {}).get("mean_delta"),

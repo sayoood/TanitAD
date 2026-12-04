@@ -375,3 +375,83 @@ def test_bank_token_not_in_log_map_refused(world, ref_matches_sample, tmp_path):
     json.dump(doc, open(os.path.join(w["root"], "bank_tokens.json"), "w"))
     out = tmp_path / "out"
     assert L2.main(_argv(w, out)) == 2
+
+
+# ------------------------------------------------------------------------------------------------ K5 routing: the two evaluation sets (MM 2026-12-04)
+def _k5(**kw):
+    return dict({"status": "RECORD"}, **kw)
+
+
+def test_k5_routing_unit():
+    # K5 passed -> the pod set decides
+    assert L2.k5_routing(_k5(**{"pass": True, "evaluation_set": "pod"}), "pod")["pass"]
+    r = L2.k5_routing(_k5(**{"pass": True, "evaluation_set": "pod"}), "devbox")
+    assert not r["pass"] and r["routed_to"] == "pod" and "NOT DECIDING" in r["role"]
+    # K5 failed and routed to the dev box -> the dev-box set decides, the pod read is reported only
+    r = L2.k5_routing(_k5(**{"pass": False, "evaluation_set": "devbox"}), "devbox")
+    assert r["pass"] and r["record_pass"] is False and r["routed_to"] == "devbox"
+    r = L2.k5_routing(_k5(**{"pass": False, "evaluation_set": "devbox"}), "pod")
+    assert not r["pass"] and r["routed_to"] == "devbox"
+    # must-fail: an unrouted failing record, a missing record, a truthy-string pass
+    assert not L2.k5_routing(_k5(**{"pass": False}), "devbox")["pass"]
+    assert not L2.k5_routing(_k5(**{"pass": False}), "pod")["pass"]
+    assert not L2.k5_routing({"status": "MISSING", "pass": False}, "devbox")["pass"]
+    assert not L2.k5_routing(_k5(**{"pass": "true", "evaluation_set": "devbox"}), "pod")["pass"]
+
+
+def _devbox_world(world, tmp_path, cov_pass=True, bad_md5=False):
+    w = dict(world, root=str(tmp_path / "w"))
+    shutil.copytree(world["root"], w["root"])
+    kd = os.path.join(w["root"], "controls")
+    for f in os.listdir(kd):
+        if f.startswith("K5"):
+            os.remove(os.path.join(kd, f))
+    json.dump({"pass": False, "evaluation_set": "devbox"}, open(os.path.join(kd, "K5_synthetic.json"), "w"))
+    per = {sd: {"fan_md5": ("0" * 32 if bad_md5 and sd == "s1" else L2._md5(os.path.join(w["root"], f"fan_{sd}.npz"))), "pass": True} for sd in ("s0", "s1")}
+    cov = os.path.join(kd, "DEVSAMPLE_coverage.json")
+    json.dump({"pass": cov_pass, "per_seed": per}, open(cov, "w"))
+    return w, cov
+
+
+def test_devbox_read_decides_without_pod_reproduction(world, tmp_path):
+    w, cov = _devbox_world(world, tmp_path)                                         # SAMPLE_REF NOT patched: the synthetic sample is not E-NS-HEAD's
+    out = tmp_path / "out"
+    rc = L2.main(_argv(w, out) + ["--evaluation-set", "devbox", "--devsample-coverage", cov, "--skip-q-only", "--skip-curve"])
+    v = json.load(open(out / "L7NS2_VERDICT.json"))
+    assert rc == 0 and v["evaluation_set"] == "devbox" and v["outcome_status"] == "DRAWN" and v["outcome"] in ("PASS", "WEAK", "FAIL")
+    assert v["sample_reproduction"]["pass"] is False and v["sample_reproduction"]["role"].startswith("INFORMATIONAL")
+    assert v["controls"]["K5"]["pass"] and v["controls"]["K5"]["routed_to"] == "devbox" and v["controls"]["DEVSAMPLE_identity"]["pass"]
+    assert len(list(out.glob("picks_*.npz"))) == 4
+    assert json.loads(open(out / "read.out").read()[8:])["evaluation_set"] == "devbox"
+
+
+def test_pod_read_after_k5_devbox_is_reported_not_deciding(world, ref_matches_sample, tmp_path):
+    w, _ = _devbox_world(world, tmp_path)
+    out = tmp_path / "out"
+    rc = L2.main(_argv(w, out) + ["--skip-q-only", "--skip-curve"])                  # default --evaluation-set pod, no --compute-anyway
+    v = json.load(open(out / "L7NS2_VERDICT.json"))
+    assert rc == 0 and v["outcome"] is None and v["outcome_status"] == L2.REPORTED_NOT_DECIDING and v["outcome_if_deciding"] in ("PASS", "WEAK", "FAIL")
+    assert v["failing_controls"] == ["K5"] and "UNADMISSIBLE" not in json.dumps({k: 1 for k in v})
+    assert len(list(out.glob("picks_*.npz"))) == 4
+
+
+def test_devbox_identity_must_fail(world, tmp_path):
+    w, cov = _devbox_world(world, tmp_path, bad_md5=True)
+    out = tmp_path / "out"
+    rc = L2.main(_argv(w, out) + ["--evaluation-set", "devbox", "--devsample-coverage", cov])
+    v = json.load(open(out / "L7NS2_VERDICT.json"))
+    assert rc == 3 and v["outcome"] is None and v["failing_controls"] == ["DEVSAMPLE_identity"] and not list(out.glob("picks_*.npz"))
+    w2, cov2 = _devbox_world(world, tmp_path / "b", cov_pass=False)
+    out2 = tmp_path / "out2"
+    assert L2.main(_argv(w2, out2) + ["--evaluation-set", "devbox", "--devsample-coverage", cov2]) == 3
+    out3 = tmp_path / "out3"                                                        # no coverage record at all
+    assert L2.main(_argv(w2, out3) + ["--evaluation-set", "devbox"]) == 3
+
+
+def test_devbox_read_when_k5_passed_is_refused(world, tmp_path):
+    w, cov = _devbox_world(world, tmp_path)
+    json.dump({"pass": True, "evaluation_set": "pod"}, open(os.path.join(w["root"], "controls", "K5_synthetic.json"), "w"))
+    out = tmp_path / "out"
+    rc = L2.main(_argv(w, out) + ["--evaluation-set", "devbox", "--devsample-coverage", cov])
+    v = json.load(open(out / "L7NS2_VERDICT.json"))
+    assert rc == 3 and v["failing_controls"] == ["K5"] and v["controls"]["K5"]["routed_to"] == "pod"
