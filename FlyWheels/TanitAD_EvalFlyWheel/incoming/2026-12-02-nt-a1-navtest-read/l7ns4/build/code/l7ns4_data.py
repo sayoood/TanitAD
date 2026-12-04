@@ -110,7 +110,8 @@ def build_features_topk(fan: dict, q: np.ndarray, idx: np.ndarray, chunk: int = 
     out = np.empty((T, idx.shape[1], R2.N_FEATURES), np.float32)
     for a in range(0, T, chunk):
         b = min(T, a + chunk)
-        sub = {k: np.asarray(fan[k])[a:b] for k in R2.R0.FAN_KEYS_USED}
+        # "token" too: R2.build_X32 takes its row count from fan["token"] (MM fix 2026-12-04: the first real mint died on KeyError 'token').
+        sub = {k: np.asarray(fan[k])[a:b] for k in ("token",) + tuple(R2.R0.FAN_KEYS_USED)}
         X, names = R2.build_X32(sub, np.asarray(q)[a:b])
         assert len(names) == R2.N_FEATURES
         out[a:b] = gather(X.reshape(b - a, N_CAND, -1), idx[a:b]).astype(np.float32)

@@ -104,3 +104,20 @@ def test_oracle_terms_selection_reaches_the_ceiling_on_a_synthetic_bank():
     S = H.expected_pdms(Y[..., :5].astype(np.float64))
     pos = H.pick_positions(S, np.ones((T, K), bool), 0.0, np.zeros(T, np.int64))
     assert (Y[np.arange(T), pos, 6] == Y[..., 6].max(1)).all()
+
+
+def test_build_features_topk_runs_on_a_real_shaped_fan():
+    """Reachability (MM 2026-12-04): the first real mint died inside build_features_topk on KeyError 'token' -- no test called it.
+    A fan with exactly the re-dump's keys and shapes must build [T, k, N_FEATURES] finite features; dropping 'token' must fail."""
+    R2, _ = D.kit()
+    rng = np.random.default_rng(0)
+    T, k = 3, 32
+    fan = {"token": np.asarray([f"t{i:015d}" for i in range(T)]), "anchor_traj": rng.normal(size=(T, 149, 8, 2)).astype(np.float32) * 5,
+           "sel_score": rng.normal(size=(T, 149)).astype(np.float32), "refined_logits": rng.normal(size=(T, 149)).astype(np.float32),
+           "reach_keep": np.ones((T, 149), bool), "sel_idx": rng.integers(0, 149, size=T).astype(np.int64)}
+    q = rng.normal(size=(T, 149, 384)).astype(np.float32)
+    idx = np.argsort(-fan["sel_score"], axis=1)[:, :k]
+    X = D.build_features_topk(fan, q, idx)
+    assert X.shape == (T, k, R2.N_FEATURES) and np.isfinite(X).all()
+    with pytest.raises(KeyError):
+        D.build_features_topk({kk: v for kk, v in fan.items() if kk != "token"}, q, idx)
