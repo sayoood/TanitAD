@@ -106,3 +106,14 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DI
   * The planted check failed on every arm, so these are not a negative about the tokens. A diagnostic beside the names shows why: even a ridge handed the planted feature itself reads +0.084 on the mid deployed frame and +0.124 on the mid crop, so the bar sits at the ceiling an oracle reaches with 146 clips. On the mid deployed frame the read also falls about 0.15 below that oracle, fitting clip-level structure it cannot carry out of fold.
 * So the lead-gap scope above stands: ENCODED-BEYOND-EGO under 30 m, and from 30 m out neither a linear nor this trained read finds it, at a power where a cue of the planted size is not recoverable.
 * Next on the encoding (committed, card section 7): power. A mid label build from `obstacle.offline` on more of the 4,719 pool clips, and a far label build beyond 60 m, both CPU only and zero training, each a new card; the same read then reruns unchanged. After them: encoder fine-tuning with a distance loss or the front tele camera, both the PI's.
+
+## Update 2026-12-04 (1): the trained read with a fixed-share planted control, stage 1 (row 250)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DINOv3 ViT-L/16 deployed-frame tokens, the only thing trained is the read, family LONGITUDINAL only (LATERAL, TACTICAL and STRATEGIC are outside this card's scope; none is paused).
+
+* Card ADD173 stage 1 reruns ADD171's read unchanged on the same 146 mid clips (30 to 60 m) and 25 far clips (60 m and over) with a new planted control of fixed recoverable share 0.20 (share check passes on every fold), a null control and a learning curve. Names: `B2F-MID-DEP-8x20-WITHHELD` and `B2F-FAR-DEP-8x20-WITHHELD`.
+  * The read is at or below the EGO ridge on both bins: mid -0.0394 [-0.1301, +0.0399] and -0.0045 [-0.0438, +0.0338], far -0.0610 and -0.0639 (clip-cluster bootstrap, 2,000 resamples).
+  * Planted-B fails on both (mid -0.092 [-0.224, +0.012], far +0.233 [-0.069, +0.564]) and null-B fails on both (the read overfits a token-free label out of fold). The oracle sanity control passes on mid (+0.282 [+0.124, +0.423]) and fails on far at 25 clips (+0.042), so the far bin cannot carry the check at this n.
+  * Learning curve on mid: the top-two slope is +0.062 [-0.030, +0.151] (seed 0) and +0.083 [+0.011, +0.158] (seed 1), the level stays near or below 0, so the committed stop rule does not stop: stage 2 runs.
+* So the lead-gap scope above stands, and no negative about the encoder is stated: the names are withheld because the controls are not carried.
+* Next on the encoding (committed, card section 9): stage 2 power at 2 x the clips (292 mid, 50 far with the 60 m cap lifted), the same read and controls; it lands as row 252. After a stage-2 NOT with passing controls: the front tele camera or encoder fine-tuning with a distance loss, both the PI's.
