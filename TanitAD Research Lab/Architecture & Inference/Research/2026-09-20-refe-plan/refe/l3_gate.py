@@ -362,6 +362,24 @@ def check_eval(prof: dict, smoke: Path, r, arm=None, rehearsal=False) -> dict:
     return C.verdict("G-EVAL", reasons, det, arm=arm, rehearsal=rehearsal)
 
 
+# G-CKPT determinism compares metrics.jsonl CONTENT, not bytes: these keys are resource measurements (wall clock, allocator peak), never training
+# content, and can never repeat.  MM 2026-12-04: the pod mint FAILED G-CKPT on `step_s` alone (12/12 model states bit-identical at steps 2 and 4;
+# the tiny test model steps in < 1 ms so `round(step_s, 3)` read 0.0 in both runs and the tests never saw it).  Pinned by test_l3_gate.py.
+VOLATILE_METRIC_KEYS = ("step_s", "cuda_max_gb")
+
+
+def metrics_content(path: Path) -> list:
+    """metrics.jsonl as parsed rows with the top-level VOLATILE_METRIC_KEYS removed; every other field (losses, gradients, counts) compared exactly."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            for k in VOLATILE_METRIC_KEYS:
+                r.pop(k, None)
+            rows.append(r)
+    return rows
+
+
 def _state_sha(path: Path, key: str) -> str:
     """sha256 over one member's FULL saved state (scorer + LoRA + scene_proj), sorted keys."""
     import torch
@@ -394,7 +412,7 @@ def check_ckpt(prof: dict, argv: list, work: Path, arm=None, rehearsal=False) ->
     shA1 = {k: _state_sha(runs["A1"] / "ckpt" / "step00004.pt", k) for k in keys}
     shA2 = {k: _state_sha(runs["A2"] / "ckpt" / "step00004.pt", k) for k in keys}
     det["n_models"] = len(keys)
-    if shA1 != shA2 or (runs["A1"] / "metrics.jsonl").read_bytes() != (runs["A2"] / "metrics.jsonl").read_bytes():
+    if shA1 != shA2 or metrics_content(runs["A1"] / "metrics.jsonl") != metrics_content(runs["A2"] / "metrics.jsonl"):
         reasons.append("determinism: two runs of the same argv differ")
     if any(_state_sha(runs["A1"] / "ckpt" / "step00002.pt", k) != _state_sha(runs["B"] / "ckpt" / "step00002.pt", k) for k in keys):
         reasons.append("prefix: the step-2 models of a 4-step run are not the final models of a 2-step run")

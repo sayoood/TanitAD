@@ -85,6 +85,34 @@ def test_launch_gate_profile_refusals_are_clean_for_every_registered_argv():
     for t in G.profiles()["refe_level3_s0"]["live_terms"]:
         assert f'"{t}"' in src, t
 
+
+def _metrics(path, rows):
+    import json
+    path.write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    return path
+
+
+def test_ckpt_determinism_compares_content_not_wall_clock(tmp_path):
+    """MM 2026-12-04: the pod mint FAILED G-CKPT because metrics.jsonl carries `step_s` (wall clock).  The compare drops ONLY the declared
+    resource keys; a change in any training field (a loss, a gradient, a nested model key, a step count) must still read as a difference."""
+    assert G.VOLATILE_METRIC_KEYS == ("step_s", "cuda_max_gb")
+    base = {"step": 1, "models": {"s0/f0": {"loss": 0.25, "grad_abs": 3.5}}, "trunk_grad_abs": 0.0, "step_s": 2003.039, "cuda_max_gb": 0.0}
+    a = _metrics(tmp_path / "a.jsonl", [base])
+    b = _metrics(tmp_path / "b.jsonl", [dict(base, step_s=1971.967, cuda_max_gb=4.5)])
+    assert G.metrics_content(a) == G.metrics_content(b)
+    for over in ({"trunk_grad_abs": 1e-9}, {"step": 2}, {"models": {"s0/f0": {"loss": 0.25000001, "grad_abs": 3.5}}},
+                 {"models": {"s0/f0": {"loss": 0.25, "grad_abs": 3.5, "step_s": 1.0}}}):
+        c = _metrics(tmp_path / "c.jsonl", [dict(base, **over)])
+        assert G.metrics_content(a) != G.metrics_content(c), over
+    assert G.metrics_content(a) != G.metrics_content(_metrics(tmp_path / "d.jsonl", [base, base]))
+
+
+def test_ckpt_check_uses_the_content_compare():
+    import inspect
+    src = inspect.getsource(G.check_ckpt)
+    assert 'metrics_content(runs["A1"] / "metrics.jsonl") != metrics_content(runs["A2"] / "metrics.jsonl")' in src
+    assert "read_bytes()" not in src
+
 if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (`python test_l3_gate.py --fast`, l3_gate.SUITE) and needs rc 0 + the token on stdout
     _rc = pytest.main(["-q", "-p", "no:cacheprovider", __file__])
     if _rc == 0:
