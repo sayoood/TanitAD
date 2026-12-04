@@ -1,7 +1,9 @@
-# PREREG L7-NS-4: a TRAINED selection head on A1 with per-term NAVSIM sub-score targets (DRAFT, UNSEALED)
+# PREREG L7-NS-4: a TRAINED selection head on A1 with per-term NAVSIM sub-score targets (SEALED 2026-12-04T22:08:01Z)
 
-* **Status: DRAFT. NOT SEALED. NOTHING RUN.** Drafted 2026-12-04 by a design agent for the Master Mind. The MM reviews, fills the
-  items in sec. 15, seals by sha256 and lands. Every bar below is numeric and fixed at seal; none may move after any L7-NS-4 number.
+* **Status: SEALED by the MM, 2026-12-04T22:08:01Z, sha256 `0eacfe751096e7c5497d5c067ac7ab2aea6c0e2f52df32aa153e5479d5527424`**
+  (the hash of this file before this header edit; `PREREG_L7NS4_TRAINHEAD.sha256.txt`). No Stage A fit, read or number existed
+  at seal. Drafted 2026-12-04 by a design agent; the MM closed sec. 15 items 1, 2 and 4 and deferred items 3 and 5 with a rule.
+  Every bar below is numeric and fixed at seal; none may move after any L7-NS-4 number.
 * **PI go, 2026-12-04, verbatim "Go"** to "Go for the trained selection head (A1 fine-tune with a PDMS target)?". It covers the
   architecture change and its compute. It does NOT cover a new pod, displacing Thor's queue, or a navtest decision read before a
   sealed card.
@@ -42,8 +44,8 @@ features; Stage B (a trainable copy of A1's emitting decoder pass reading A1's f
 | where the regret sits | own pick gated (NC x DAC < 1) on 7.84 % of tokens, and those tokens carry **7.59 of H 13.02**; ungated 5.43 | MEASURED, same |
 | per-term gap (oracle minus own) | EP +16.87, DAC +6.02, TTC +5.92, NC +1.89, C 0.00 (raw sub-score means x100) | MEASURED, same |
 | A1's own ranking | within-token Spearman sel_score vs PDMS 0.493 (sample: 0.499); sel_score vs EP 0.495; path length vs EP **0.215** | MEASURED, same; sample value MEASURED `results/fanhead_pod/README.md` |
-| A1's own masks | argmax(sel_score) = sel_idx on only **89.5 %** of bank tokens: A1's ceiling/emission masks (`ceil_keep`, `r8_emit_keep`, `refc.py:3928-3990`, `:4044-4081`) are applied but not dumped; `reach_keep` is all-true (149 survivors) | MEASURED, same; code read |
-| top-K headroom by sel_score (unmasked) | H inside top-8 8.68, **top-16 10.54 (81 %)**, top-32 11.87 (91 %), all 13.02; uniform random pick inside top-16 **-6.59**, inside all 149 **-36.99** | MEASURED, `BANK_TOPK_KNOWN.json` |
+| A1's own masks and rank key | *(corrected at seal, MM 2026-12-04, PRESEAL note 1)* The 89.5 % was the RANK KEY, not the masks. A1 emits `sel_idx = argmax(e9_rank(sel_score_v3))` (`refc_v3.py:2757-2784`); argmax of the base `sel_score` agrees on 89.5 % (bank) / 91.8 % (sample s0) / 91.2 % (s1). The mask re-dump stores `ceil_keep`, `r8_emit_keep`, `reach_keep`: they keep **all 149 candidates on every token** of the bank and both sample seeds (survivors_min 149), so masked = unmasked on A1 | MEASURED, `l7ns4_work/redump/{bank,sample_s0,sample_s1}/C_MASK.json`, 2026-12-04T22:02Z |
+| top-K headroom by A1's rank key `sel_score_v3` (masked = unmasked) | H inside top-8 8.80, **top-16 10.48**, top-32 11.81, all 13.02; own pick inside top-16 on 100 % of tokens; uniform random pick inside top-16 **-6.38**, inside all 149 **-36.99**. By the base `sel_score` (the draft's key): top-16 10.54, random-in-top-16 -6.59 | MEASURED, `MASKED_KNOWN.json` (`masked_known.py` on the re-dump, 5,000 bank tokens); draft values `BANK_TOPK_KNOWN.json` |
 | zero-training re-rankers | HGB on 407 features (23 fan + 384-d q), PDMS target: in-pool out-of-fold G +1.193 [+0.634, +1.728] / +0.803 [+0.164, +1.399] (training seeds 0 / 1); on the held-out sample G -0.46 / +1.00 / -0.19 / +0.50; L7-NS-1 bought TTC +3.9..+4.4 with EP -2.0..-2.7; every human-log family row separated worse | MEASURED, `results/l7ns3/L7NS3_VERDICT.json`, `results/l7ns2/devbox/L7NS2_VERDICT.json`, `results/l7ns1/README.md` |
 | A1 already holds four X1h "sub-score" critics | `SubScoreHeads` (Hydra-style MLP on [q, phi, 8 geometry features]) trained on IMITATION targets (direction class, progress within 10 %, heading within 15 deg, hypothesis tag), never on NAVSIM sub-scores; combined into sel_score by zero-init weights | code read, `stack/tanitad/refs/refcv8_conditioning.py:514-559`; A1 argv `--w-r8-subscore 0.5` |
 | REFe, absolute vs gain target | an absolute-PDMS target learns scene difficulty (C1 delta -0.45, picks changed 4,385 / 6,251); a gain target with switch threshold switches 14 / 6,251 (no signal) | MEASURED by REFe, `GOALS_AND_CLAIMS.md` D-REFE-SRERANK-1 [INHERITED here] |
@@ -65,9 +67,10 @@ features; Stage B (a trainable copy of A1's emitting decoder pass reading A1's f
 * **Aggregator (fixed, not learned):** S_k = p_NC,k x p_DAC,k x (5 p_TTC,k + 2 p_C,k + 5 e_EP,k) / 12, the expected PDMS under
   independent calibrated terms. No inference weights (Hydra-MDP's W is a named next arm, sec. 9.3).
 * **Pick:** among A1's survivors (`ceil_keep` AND `r8_emit_keep` AND `reach_keep`, the exact set A1's argmax ranks over), take
-  the top-16 by A1's `sel_score`; c* = argmax S over those 16; **switch from A1's own pick to c* only if
+  the top-16 by A1's rank key `sel_score_v3` (the e9 ranking A1's own argmax uses; corrected at seal from `sel_score`, sec. 2);
+  c* = argmax S over those 16; **switch from A1's own pick to c* only if
   S(c*) - S(own) > m**, else keep own. m is selected by in-pool CV from {0, 0.02, 0.05} (sec. 7); m = +inf is the identity arm.
-  Ties in S go to the better sel_score rank.
+  Ties in S go to the better `sel_score_v3` rank.
 
 ### 3.2 Why not the alternatives
 
@@ -232,10 +235,10 @@ reported as anything but its row.
 | control | what | must read |
 |---|---|---|
 | C-ID | m = +inf (pick = own) | G = 0.0 EXACTLY on every token of every read |
-| C-MASK | argmax of sel_score over the dumped survivors (`ceil_keep` AND `r8_emit_keep` AND `reach_keep`) vs A1's `sel_idx` | 100 % agreement (bank, sample, navtest); MUT: drop the masks -> agreement <= 0.90 (unmasked bank reads 0.895, MEASURED) |
+| C-MASK | argmax of `e9_rank(sel_score_v3)` over the dumped survivors (`ceil_keep` AND `r8_emit_keep` AND `reach_keep`) vs A1's `sel_idx` (definition corrected at seal, sec. 2) | 100 % agreement (bank, sample, navtest; MEASURED 1.0 on bank / s0 / s1 at the re-dump). MUT: the WRONG rank key (argmax of the base `sel_score` over the survivors) -> agreement <= 0.95 (MEASURED 0.895 / 0.918 / 0.912). The draft's mutation (drop the masks) cannot go red on A1, because the masks keep all 149 candidates (MEASURED 1.0 with the masks dropped); it is reported, not judged |
 | C-FAN | the mask re-dump vs the banked fan and q | `anchor_traj`, `sel_idx`, `sel_score`, `refined_logits`, q bit-exact on 100 % of tokens on the same device class; MUT: a changed inference seed must FAIL |
-| C-FORM | the aggregator on the TRUE sub-scores | reproduces PDMS within 1e-6 on all rows (MEASURED 3.97e-8); the ORACLE-TERMS arm (true sub-scores as predictions, m = 0) reaches >= 0.8 x H_top16 (H_top16 = 10.54 unmasked) |
-| C-RED | labels permuted across tokens by a Sattolo derangement (seed 20261204), whole label sets kept | the sec. 7 rule chooses identity (no eligible cell); its m = 0, last-step G_cv has CI-hi < 0 (known value near random-in-top-16, -6.59 unmasked) |
+| C-FORM | the aggregator on the TRUE sub-scores | reproduces PDMS within 1e-6 on all rows (MEASURED 3.97e-8); the ORACLE-TERMS arm (true sub-scores as predictions, m = 0) reaches >= 0.8 x H_top16 (H_top16 = 10.48, rank key `sel_score_v3`, masked = unmasked, MEASURED `MASKED_KNOWN.json`) |
+| C-RED | labels permuted across tokens by a Sattolo derangement (seed 20261204), whole label sets kept | the sec. 7 rule chooses identity (no eligible cell); its m = 0, last-step G_cv has CI-hi < 0 (known value near random-in-top-16, -6.38 by `sel_score_v3`, MEASURED `MASKED_KNOWN.json`) |
 | C-UNTR | head at initialisation (Stage B: copy at step 0 + fresh head), m = 0 | G_cv CI-hi < 0; per-term within-token AUC reported |
 | C-REACH | reachability, from the actual trainer argv | (i) every new parameter group: finite, NON-ZERO gradient on a real 20-token smoke; (ii) ZERO control: every A1 parameter (Stage B: trunk, perception, map, agents, A1's own decoder) reads gradient EXACTLY 0.0 and holds no optimiser state; Stage A's features are non-grad leaves; (iii) MUTATION: deleting the per-term loss line, or a default-0 loss weight not named in the argv, must turn G-LIVE RED; (iv) every lever flag whose default disables it is named in the argv |
 | C-STEP0 (B) | the copy at step 0, fed the emitting pass's own input waypoints, vs A1's dumped q | max abs <= 1e-5 on 200 bank tokens, both seeds; MUT: candidate rows permuted -> FAIL |
@@ -299,14 +302,19 @@ contended: cgroup quota 7.65 cores, memory limit 50 GB (MEASURED `cpu.max` 76500
 REFe's `l3_train.py` held ~5.5 cores and 17.3 GB RSS at the read. Label building therefore uses <= 3 workers.
 
 ## 15. Open items the MM closes before sealing
-1. Re-compute every known value of sec. 2 / sec. 10 on the MASKED survivors after the mask re-dump (H_top16, random-in-top-16,
-   the 0.895 mutation level) and write them here. K = 16 and the top-32 training subset stay fixed whatever they read.
-2. Pin the L7-NS-3 HGB re-run (code blob `l7ns3/code/l7ns3_bankcv.py`) as the A-CV (c) comparator.
-3. Pin Stage B's copied module list and its forward from `refc.py` (sec. 6.2), and the exact cached tensors (BUILD_PLAN B0).
-4. Decide whether Stage A, a fit on cached features of the same class as L7-NS-0..3 (which ran without a token), is gated; this
-   draft gates it (sec. 13).
-5. Confirm the Stage B frame source: read-only copy of 600 logs' v2ep files from Thor (as L7-NS-2 S1a did; no GPU, no queue
-   change) or a pod-side public OpenScene download (a PI decision, as REFe Level 3 had).
+*Closed by the MM at seal, 2026-12-04 (items 1, 2, 4), or deferred with a rule (items 3, 5):*
+1. **CLOSED.** Re-dump finished 2026-12-04T22:02:53Z (`REDUMP_DONE.json`): C-FAN bit-exact on bank (5,000), sample s0 (2,089)
+   and s1 (2,089), sel_idx agreement 1.0, max endpoint difference 0.0 m; C-MASK 1.0 on all three. Known values on the masked
+   survivors (masked = unmasked: every token keeps 149): H_top16 **10.48**, random-in-top-16 **-6.38**, own-in-top-16 100 %,
+   H all 13.02, own 85.98, by A1's rank key `sel_score_v3`. The 0.895 level is the wrong-rank-key mutation, not a mask effect
+   (sec. 2, sec. 10 C-MASK). K = 16 and the top-32 training subset stay fixed, as written.
+2. **CLOSED.** The A-CV (c) comparator is pinned in code at blob `fb9baeb26bd293cf3a40f93319b750bd43961d2f`.
+3. **DEFERRED, with a rule.** Stage B's module list and forward from `refc.py` (sec. 6.2) and the exact cached tensors are
+   pinned in a dated amendment to this card BEFORE any Stage B training step runs. Stage A does not depend on them.
+4. **CLOSED: Stage A is gated** (sec. 13); every arm-seed runs from a launch-gate PASS token.
+5. **DEFERRED, with a rule.** Stage B's frames default to a read-only copy of the 600 logs' v2ep files from Thor once Thor's
+   scored E3 read has ended (no GPU, no queue change). A pod-side download would need the PI's decision. Either is fixed
+   in the same amendment as item 3, before any Stage B data.
 
 ## 16. What this does not answer
 One A1 training seed (H-ESTIM-SEED-1); in-pool reads carry no inference floor; the sample is a reused evaluation set with

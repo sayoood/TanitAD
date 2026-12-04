@@ -244,7 +244,7 @@ def finalize(ds):
     cm["control"], cm["dataset"] = "C-MASK", ds["name"]
     json.dump(cf, open(f"{fin}/C_FAN.json", "w"), indent=1)
     json.dump(cm, open(f"{fin}/C_MASK.json", "w"), indent=1)
-    say(f"{ds['name']}: C-FAN bit_exact={cf['pass_bit_exact']} sel_agree={cf['sel_idx_agreement']} | C-MASK agreement={cm['masked_agreement']} mutation={cm['mutation_unmasked_agreement']}")
+    say(f"{ds['name']}: C-FAN bit_exact={cf['pass_bit_exact']} sel_agree={cf['sel_idx_agreement']} | C-MASK agreement={cm['masked_agreement']} mutation_v3_unmasked={cm['mutation_v3_unmasked_agreement']} survivors_min={cm['survivors_min']}")
     return cf, cm
 
 
