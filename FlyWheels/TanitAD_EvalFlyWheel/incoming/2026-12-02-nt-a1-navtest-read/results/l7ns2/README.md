@@ -51,9 +51,19 @@ Every computable row is separated WORSE on both inference seeds (paired episode-
 
 ## Reading and next lever
 
-A scorer trained on A1's own training tokens learns a feature-to-PDMS relation that does not hold on held-out logs: on its training
-tokens A1's own pick scores 2.8 points lower and leaves 2.4 points more headroom than on the sample it was selected on, and doubling the
-bank does not help. This eliminates the zero-training re-ranker fitted on a train bank (after L7-NS-0 FAIL and L7-NS-1 WEAK).
-**Next lever (sealed sec. 8): TRAIN the selection head with the PDMS target (an A1 fine-tune) — architecture + compute = PI go.**
-The SHIFT adds a design constraint: the head's training tokens must be out-of-sample for the model being trained (held-out logs, or a
-cross-fitted A1), otherwise it learns the in-sample relation that failed here.
+The scorer fitted on the 5,000-token train bank does not transfer to the held-out sample, and doubling the bank does not help
+(learning curve -0.05). This eliminates the train-bank re-ranker at this scale on this sample (after L7-NS-0 FAIL and L7-NS-1 WEAK).
+
+**CORRECTED 2026-12-04 (`RETRACTION_LOG.md` R-L7NS2-SHIFTDIR-1).** The first version of this section read the SHIFT as in-sample
+overfitting and named only the learning-curve clause of sealed sec. 8. Both were wrong:
+* The SHIFT does not point the way memorization would. On its own training tokens A1's own pick scores 2.82 points LOWER (unpaired
+  log-cluster bootstrap [-5.44, -0.21]); its within-token ranking is only +0.022 better ([-0.0005, +0.044]); H +2.37 is not separated
+  ([-0.18, +4.89]). Winner's curse on the sample (A1 was chosen on it, which inflates its own PDMS there) and log difficulty over 30
+  logs explain it at least as well. So out-of-sample training tokens for a trained head are a precaution, not a measured requirement.
+* With SHIFT and FAIL, sealed sec. 8 names a zero-training lever as well: a bank from held-out logs or from a less-trained snapshot.
+  A1 snapshots exist at steps 1,560 / 3,120 / 6,239 / 9,359 / 12,478 (pod `nt/runs/nt-a1-s0`; one epoch is ~6,208 steps, ESTIMATED
+  from 12,478 steps = 2.01 epochs). A bank from held-out logs needs sensor data we do not hold.
+
+**Next levers, in order:** (1) a pre-registered zero-training test that separates "the train-bank scorer does not transfer at all"
+from "the sample is the wrong evaluation set", or the sealed SHIFT clause's less-trained-snapshot bank (A1 untouched, dev-box
+compute); (2) TRAIN the selection head with the PDMS target (an A1 fine-tune), which needs a PI go for architecture and compute.

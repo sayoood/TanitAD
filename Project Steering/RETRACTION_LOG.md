@@ -19199,3 +19199,21 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - Before sealing a multiplicity guard that names a cluster unit, count the clusters the sample actually has and compare them with the estimator's floor.
 - The same day's R-FANHEAD-LOGS-1 had the cluster count wrong (38 vs 30). This one never counted the drives at all.
 - Every prereg's estimator section states n per cluster level, read from the sample file, beside the estimator's floor.
+
+## 2026-12-04 — R-L7NS2-SHIFTDIR-1: the L7-NS-2 read called its SHIFT in-sample overfitting and reported only one of sealed sec. 8's two next-lever clauses; the SHIFT points the other way (Master Mind)
+
+**What was wrong:**
+- `results/l7ns2/README.md` and the GOALS row "L7-NS-2 READ" (landed 10f780de) said the SHIFT means a trained head's training tokens "must be out-of-sample" (held-out logs or a cross-fitted A1), and that the zero-training re-ranker on a train bank is eliminated.
+- The in-sample check's own numbers (`results/l7ns2/devbox/L7NS2_VERDICT.json`, `in_sample_check`, unpaired log-cluster bootstrap, 84 vs 30 logs): A1's own pick scores 2.82 points LOWER on its training tokens [-5.44, -0.21]; within-token Spearman +0.022 [-0.0005, +0.044]; H +2.37 [-0.18, +4.89]. Memorization would raise A1's own PDMS on its training tokens, not lower it.
+- Sealed sec. 8 has two clauses and both fired: the learning curve (mean -0.05 < 0.5, so the trained head) and SHIFT with FAIL (a bank from held-out logs or a less-trained snapshot, no A1 training). Only the first was reported. The PI was then asked for a go on the costlier lever, with a requirement the data do not support.
+
+**How it was found:**
+- The MM re-read sec. 8 to find which next lever needs no PI go, then read the sign and interval of each in-sample delta.
+
+**Impact:**
+- The FAIL outcome and every number stand. Only the reading and the next-lever line change.
+- The 12-04 ~08:50Z PI ask overstated the trained head's cost; corrected in chat the same day.
+
+**Class / rule: A LABEL READ AS A CAUSE.**
+- A pre-registered label such as SHIFT ("any delta outside its band") does not say which way the data moved. Before attaching a mechanism to it, check that each delta's sign is the one the mechanism predicts.
+- When a sealed section has several clauses, report every clause that fired, not the one that matches the story.
