@@ -70,7 +70,12 @@ class StepFail(Exception):
 OOM_RETRIES, OOM_COOLDOWN_S = 6, 600
 
 
-def step(name, argv, log_path, need, check=None, gpu=False, extra_env=None):
+_T0 = {}   # step name -> wall time its (last) attempt started; a check can refuse records older than its own run
+
+
+def step(name, argv, log_path, need, check=None, gpu=False, extra_env=None, ok_rc=(0,)):
+    """ok_rc: the return codes after which `check` decides (default 0 only). The dry mint REFUSES by design (rc 1: no --merge-record, so C-MERGE and C-MD5
+    cannot pass there), so its step passes ok_rc=(0, 1) and lets dry_ok read checks.json (fresh, written by this attempt) to decide."""
     if os.path.isfile(f"{DONE}/{name}.done"):
         say(f"step {name}: done already, skipped")
         return
@@ -86,6 +91,7 @@ def step(name, argv, log_path, need, check=None, gpu=False, extra_env=None):
         wait_commit(name, need)
         say(f"step {name}: {' '.join(argv)}" + (f" (out-of-memory retry {attempt})" if attempt else ""))
         start = os.path.getsize(log_path) if os.path.isfile(log_path) else 0
+        _T0[name] = time.time()
         with open(log_path, "a", encoding="utf-8") as fh:
             rc = subprocess.run([PY, "-u"] + argv, env=env, stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
         if rc != 0 and host_oom(log_path, start) and attempt < OOM_RETRIES:
@@ -93,11 +99,13 @@ def step(name, argv, log_path, need, check=None, gpu=False, extra_env=None):
             time.sleep(OOM_COOLDOWN_S)
             continue
         break
-    bad = check() if (check and rc == 0) else None
-    if rc != 0 or bad:
+    if rc != 0 and not check:
+        ok_rc = (0,)                       # a non-zero rc is accepted only when a check decides
+    bad = check() if (check and rc in ok_rc) else None
+    if rc not in ok_rc or bad:
         raise StepFail(f"{name} rc={rc} {bad or ''} (log {log_path})")
     open(f"{DONE}/{name}.done", "w").write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
-    say(f"step {name}: rc 0")
+    say(f"step {name}: rc {rc}" + (" (accepted by its check)" if rc else ""))
 
 
 def rec_ok(name):
@@ -191,7 +199,8 @@ def main():
         for s in (0, 1):
             arm = f"T7_s{s}"
             gd = f"{L3}/runs/{arm}/gate/dry_check"
-            step(f"dry_{arm}", [KIT7 + "/t7_chk.py", "mint", arm, "--no-merge-record", "--dry-gate-dir", gd], f"{LOGS}/dry_{arm}.log", 6.0, check=lambda gd=gd, arm=arm: dry_ok(gd, arm))
+            step(f"dry_{arm}", [KIT7 + "/t7_chk.py", "mint", arm, "--no-merge-record", "--dry-gate-dir", gd], f"{LOGS}/dry_{arm}.log", 6.0,
+                 check=lambda gd=gd, arm=arm: dry_ok(gd, arm, _T0.get(f"dry_{arm}")), ok_rc=(0, 1))
         for s in (0, 1):
             arm = f"T7_s{s}"
             tok = f"{L3}/runs/{arm}/gate/gate_gatetok.json"
@@ -207,12 +216,22 @@ def main():
     return 0
 
 
-def dry_ok(gd, arm):
-    """the dry mint (no C-MERGE) wrote checks.json: every required check passes except C-MERGE and C-MD5 (C-MD5 accepts the union md5 only when C-MERGE passed; both belong to the real mint)"""
+def dry_ok(gd, arm, t0=None):
+    """the dry mint (no C-MERGE) wrote checks.json: every required check passes except C-MERGE and C-MD5 (C-MD5 accepts the union md5 only when C-MERGE passed; both belong to the real mint).
+    Since 2026-12-04 (the step now accepts the dry mint's by-design rc 1): checks.json must be written by THIS attempt (mtime >= t0, when t0 is given), and C-MERGE / C-MD5 may fail
+    ONLY in their no-merge-record form: C-MERGE's sole problem is the missing --merge-record, C-MD5's union_md5 is null and its sole problem is the train md5 outside the corpus/tenk set."""
     p = f"{gd}/checks.json"
     if not os.path.isfile(p):
         return f"no {p}"
+    if t0 is not None and os.path.getmtime(p) < t0 - 1.0:
+        return f"{p} is older than this attempt (stale record)"
     ck = json.load(open(p, encoding="utf-8"))
+    cm, c5 = ck.get("C-MERGE") or {}, ck.get("C-MD5") or {}
+    if not cm.get("pass") and cm.get("problems") != ["no --merge-record: C-MERGE not run (pod-side)"]:
+        return f"dry mint: C-MERGE failed for another reason: {cm.get('problems')}"
+    if not c5.get("pass") and not (c5.get("union_md5") is None and len(c5.get("problems") or []) == 1 and "is not in the accepted set" in c5["problems"][0]
+                                   and sorted(c5.get("accepted_roles") or []) == ["corpus", "tenk"]):
+        return f"dry mint: C-MD5 failed for another reason: {c5.get('problems')}"
     sys.path.insert(0, KIT7)
     import importlib.util
     spec = importlib.util.spec_from_file_location("chk_t7_chain", KIT7 + "/dscale10k_check_t7.py")
