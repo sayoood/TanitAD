@@ -1,0 +1,25 @@
+[a1x-suite] C   faa9ce4a3682c4abf9b98e9def604fbf34b4f677
+[a1x-suite] TIP 820011c2142ec1f4253358e3281b28946c5f68dc  (REFe Level 3: mint 2 PASS (all six checks); seed 0 training on the pod at ~124.9 s/step)
+[a1x-suite] branch tip check: agent/arch-inf-20260803
+[a1x-suite] plan: TIP 820011c2142e (826+7 test files), CAND faa9ce4a3682 (826+7), overlay 1 file(s) -> C:\Users\Admin\a1x_suite_work\plan_faa9ce4a3682
+[check_plan] tip files 3590 | cand files 3590 | overlay ['stack/scripts/launch_gate.py'] | cand-stage test files 826+7 | tip-stage 826+7
+[check_plan] CHECK_PLAN: PASS
+[local blob] 701535763ae7b0d7fa7c96fd05780a4f211bbb0b  tree_tip.tar
+[local blob] 9038708c85a959935fbd54c3dbac7b0320a1aac1  overlay.tar
+[local blob] 5ae9ad3df3e2dfe5dd399ed7f698dbecd8c8c1fc  plan_thor.json
+[local blob] aef42b5ba553f95a8eb88be6b1cd347732b78b88  thor_gate_runner2.py
+[local blob] 92eb6da672ad35fd3a539895bfb8cb70dcc18a12  gate_verdict.py
+[local blob] b41d94ff84aed8dc56bf68e46a4108527c575e1f  a1x_gsuite_precheck.py
+[local blob] e930a66329e20a52e4b8e0bd6016dbefa4b51ba6  a1x_thor_suite_run.sh
+[a1x-suite] bytes: 468490240 tree_tip.tar    829440 overlay.tar     66074 plan_thor.json      6119 thor_gate_runner2.py      3084 gate_verdict.py      1867 a1x_gsuite_precheck.py      5376 a1x_thor_suite_run.sh 469402200 total 
+[a1x-suite] NOTE (dry run continues; a REAL run would REFUSE): the E3 read (pid 104607: bash /home/nvidia/r8ns/r9e3/read_tree_10f780de90ba_e3/stack/ops/r9e3_read/r9e3_roll.sh) is alive: the suite would load a busy box
+[a1x-suite] Thor / free 22 GB; runner md5 287a6a7c40158c515d7bd45077c02f37 equals the launch tree's; E3 read ALIVE; folder free
+[a1x-suite] Thor commands (in order):
+  ssh tanitad-thor-wifi 'mkdir /home/nvidia/r8ns/nt/suite_faa9ce4a3682'                                              # no -p: fails if it exists
+  scp tree_tip.tar overlay.tar plan_thor.json thor_gate_runner2.py gate_verdict.py a1x_gsuite_precheck.py a1x_thor_suite_run.sh  tanitad-thor-wifi:/home/nvidia/r8ns/nt/suite_faa9ce4a3682/                                             # from the plan dir
+  ssh tanitad-thor-wifi 'cd /home/nvidia/r8ns/nt/suite_faa9ce4a3682 && for f in tree_tip.tar overlay.tar plan_thor.json thor_gate_runner2.py gate_verdict.py a1x_gsuite_precheck.py a1x_thor_suite_run.sh; do echo "$(git hash-object --no-filters $f)  $f"; done'   # must equal the local blob list above
+  ssh tanitad-thor-wifi 'cd /home/nvidia/r8ns/nt/suite_faa9ce4a3682 && nohup setsid bash a1x_thor_suite_run.sh > run.out 2>&1 < /dev/null &'
+  # on Thor the run script then does: runner (nice 19, CUDA hidden, THOR_GATE_WORKERS=3) -> gate_verdict.py v -> launch_gate.py suite-bind -> a1x_gsuite_precheck.py
+[a1x-suite] DRY RUN COMPLETE: nothing was written on Thor
+ZZA1XSUITE-DRY-OKZZ
+[a1x-suite] scratch C:/Users/Admin/a1x_suite_work deleted
