@@ -130,8 +130,25 @@ if [ "$D1" = 1 ]; then      # the role mapping is written INTO the output: every
   fi
 fi
 
+# >>> argv-paths (ARGV-GUARD, 2026-12-04)
+# The loaders REPLAY a checkpoint's config.json argv, so every absolute path string in it must still exist.  MEASURED 2026-12-04: the R8 roll died 7 s in, after R9 had rolled 2 h 42 min,
+# because R8's argv names a launch_tree/ that a disk sweep had deleted.  The tree is re-creatable from git: <run>/gate_exec_1.json field "commit" names the launch commit.
+check_argv_paths() {   # $1 = run label (R9|R8), $2 = run dir ; a real run aborts on the first MISSING set, a dry run only prints PRESENT/MISSING per path
+  local lab="$1" rd="$2" cfg="$2/config.json" p miss="" n=0
+  if [ ! -s "$cfg" ]; then [ "$DRY" = 1 ] && echo "[dry] require argv paths of $lab exist  (NOT CHECKED: $cfg absent)"; return 0; fi
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    n=$((n+1))
+    if [ -e "$p" ]; then [ "$DRY" = 1 ] && echo "[dry] require argv path $lab PRESENT $p"
+    else miss="$miss $p"; [ "$DRY" = 1 ] && echo "[dry] require argv path $lab MISSING $p"; fi
+  done < <(grep -oE '"/[A-Za-z0-9_.-]+/[^" ]*"' "$cfg" | tr -d '"' | sort -u)
+  [ -z "$miss" ] || [ "$DRY" = 1 ] || abort ARGV-PATH-MISSING "run $lab ($rd): the config.json argv names path(s) that do not exist:$miss -- the loader replays that argv.  REMEDY: restore the tree from the run's launch commit (field \"commit\" in $rd/gate_exec_1.json): git export of that commit, blob-verified (the MM tool restore_tree_thor.sh <commit> <dest>); never from the tip"
+  return 0
+}
+# <<< argv-paths
 # ---- inputs, checked BEFORE the GPU lock is taken ----------------------------------------------------------------------------------------
 for R in "$RUN0" "$RUN2"; do need "$R/$CK" "$CKLAB"; need "$R/config.json" "run config"; done
+check_argv_paths K0 "$RUN0"; check_argv_paths K2 "$RUN2"      # every absolute path in each run's argv must exist (before the lock)
 need "$SPLIT" "DEV_HOLD_SPLIT.json"
 need "$S2" "s2_windows.json"
 need "$R9E2_REMAP" "Thor remap json ({})"

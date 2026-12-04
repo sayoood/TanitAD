@@ -34,6 +34,7 @@
 #   R9E3_FLOOR_TABLE (the CORRECTED-CLOCK ego-only-floor table, FLOOR_S2_eval139_corrclock.npz; DEFAULT /home/nvidia/r8ns/r9e3/floor_table/FLOOR_S2_eval139_corrclock.npz; absent => abort FLOOR-MISSING, sha256 != the pin => abort FLOOR-SHA, both BEFORE the lock)
 #   R9E3_FLOOR_DUMP_ROOT (OUTPUT dir of the floor dump the roll builds, s0/ and s1/ in battery-dump format; DEFAULT $R9E3_OUT/floor_dump)
 #   R9E3_V72_LABELS (v7.2 labels jsonl.gz for the strategic rows)   R9E3_MIN_FREE_GB   R9E3_DRY
+# ARGV GUARD (2026-12-04): before the lock, every absolute path string in each run's config.json must exist (exit 3 ARGV-PATH-MISSING naming path, run and remedy); --dry prints PRESENT/MISSING per path.
 # EXIT: 0 PASS | 1 verdict not PASS | 2 judge REFUSED | 3 harness abort (ROLL_ABORTED written) | 4 refused to start (pins / tree) | 5 rolls done, AWAITING the off-Thor inputs | 6 E3 not done / GPU busy / disk.
 # TRAPS (TRAPS.md): no `pgrep -f` on a pattern this command line contains; detach with `nohup setsid ... < /dev/null &`; the Thor python needs `-X utf8`.
 set -u
@@ -166,8 +167,25 @@ if [ "$DRY" = 1 ]; then echo "[dry] require $T.commit starting with $R9E3_COMMIT
 fi
 ev START "dry=$DRY r9=$RUN9 r8=$RUN8 out=$OUT tree=$T commit=$R9E3_COMMIT split=$SPLIT seeds=0,1 extra=${EXTRA_NAME:-none} e3_done=$E3_DONE"
 
+# >>> argv-paths (ARGV-GUARD, 2026-12-04)
+# The loaders REPLAY a checkpoint's config.json argv, so every absolute path string in it must still exist.  MEASURED 2026-12-04: the R8 roll died 7 s in, after R9 had rolled 2 h 42 min,
+# because R8's argv names a launch_tree/ that a disk sweep had deleted.  The tree is re-creatable from git: <run>/gate_exec_1.json field "commit" names the launch commit.
+check_argv_paths() {   # $1 = run label (R9|R8), $2 = run dir ; a real run aborts on the first MISSING set, a dry run only prints PRESENT/MISSING per path
+  local lab="$1" rd="$2" cfg="$2/config.json" p miss="" n=0
+  if [ ! -s "$cfg" ]; then [ "$DRY" = 1 ] && echo "[dry] require argv paths of $lab exist  (NOT CHECKED: $cfg absent)"; return 0; fi
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    n=$((n+1))
+    if [ -e "$p" ]; then [ "$DRY" = 1 ] && echo "[dry] require argv path $lab PRESENT $p"
+    else miss="$miss $p"; [ "$DRY" = 1 ] && echo "[dry] require argv path $lab MISSING $p"; fi
+  done < <(grep -oE '"/[A-Za-z0-9_.-]+/[^" ]*"' "$cfg" | tr -d '"' | sort -u)
+  [ -z "$miss" ] || [ "$DRY" = 1 ] || abort ARGV-PATH-MISSING "run $lab ($rd): the config.json argv names path(s) that do not exist:$miss -- the loader replays that argv.  REMEDY: restore the tree from the run's launch commit (field \"commit\" in $rd/gate_exec_1.json): git export of that commit, blob-verified (the MM tool restore_tree_thor.sh <commit> <dest>); never from the tip"
+  return 0
+}
+# <<< argv-paths
 # ---- inputs, checked BEFORE the GPU lock -------------------------------------------------------------------------------------------------
 for R in "$RUN9" "$RUN8"; do need "$R/$CK" "run checkpoint (EMA)"; need "$R/config.json" "run config"; done
+check_argv_paths R9 "$RUN9"; check_argv_paths R8 "$RUN8"      # every absolute path in each run's argv must exist (before the lock)
 [ -z "$EXTRA_NAME" ] || { need "$EXTRA_CKPT" "extra-arm checkpoint"; EXTRA_CFG="$(dirname "$EXTRA_CKPT")/config.json"; [ "$DRY" = 1 ] || [ -s "$EXTRA_CFG" ] || EXTRA_CFG="$RUN9/config.json"; }
 need "$SPLIT" "DEV_HOLD_SPLIT.json"; need "$S2" "s2_windows.json"; need "$R9E3_REMAP" "Thor remap json"
 need "$PF_R8_CODE/r8_repoint.py" "PF_R8_CODE"; need "$R9E3_PF_CODE/roll_seed_r8_pf.py" "R9E3_PF_CODE"; need "$CB_SCRIPT" "camblind_roll_r9.py"
