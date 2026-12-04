@@ -247,16 +247,27 @@ def loss_without_dac(cfg, logits, Y, valid):
 
 
 def clock_check(tokens_fan: list, tokens_q: list, tokens_lab: list, seeds: np.ndarray, ref_seeds: np.ndarray | None, traj: np.ndarray, ep: np.ndarray, shifted: bool = False) -> dict:
-    """G-CLOCK: features and labels are the SAME token at the SAME inference seed, and a one-token shift of the label index is DETECTED (within-token Spearman of path length vs EP
-    must be higher aligned than shifted by >= 0.08)."""
+    """G-CLOCK (exact form, MM 2026-12-04): features and labels are the SAME token at the SAME inference seed.
+    ``tokens_lab`` = the token STORED INSIDE each label file, read in the order the label matrix is built; it must equal the fan's and q's token order.
+    The regression arm shifts the label index by one token and must FAIL on that comparison.
+    The within-token Spearman of path length vs EP is REPORTED, never judged: on the real bank it does not separate aligned from shifted labels
+    (100 tokens: 0.158 vs 0.133, MEASURED at the first real mint at c0bb2698), because candidate k follows a similar template in every scene.
+    The earlier form judged that statistic (margin >= 0.08); it passed only on the synthetic test fixture, where EP was built from path length."""
     ev = {"check": "G-CLOCK", "status": "PASS", "reasons": []}
-    if list(tokens_fan) != list(tokens_q) or list(tokens_fan) != list(tokens_lab):
-        _fail(ev, "fan / q / label token order differs")
+    tl = [str(t) for t in tokens_lab]
+    if shifted:
+        tl = tl[-1:] + tl[:-1]
+        ep = np.roll(ep, 1, axis=0)
+    tf = [str(t) for t in tokens_fan]
+    if tf != [str(t) for t in tokens_q]:
+        _fail(ev, "fan / q token order differs")
+    if tf != tl:
+        bad = sum(a != b for a, b in zip(tf, tl)) + abs(len(tf) - len(tl))
+        _fail(ev, f"the label files' stored tokens differ from the fan's token order on {bad} of {len(tf)} tokens")
+    ev["n_tokens_checked"] = len(tf)
     if ref_seeds is not None and not np.array_equal(seeds, ref_seeds):
         _fail(ev, "the fan's per-token inference seeds differ from the banked s0 seeds")
-    if shifted:
-        ep = np.roll(ep, 1, axis=0)
-    seg = np.linalg.norm(np.diff(np.concatenate([np.zeros_like(traj[:, :, :1]), traj], 2), axis=2), axis=-1).sum(-1)
+    seg =np.linalg.norm(np.diff(np.concatenate([np.zeros_like(traj[:, :, :1]), traj], 2), axis=2), axis=-1).sum(-1)
 
     def sp(a, b):
         out = []
@@ -268,9 +279,7 @@ def clock_check(tokens_fan: list, tokens_q: list, tokens_lab: list, seeds: np.nd
         return float(np.mean(out))
 
     al, sh = sp(seg, ep), sp(seg, np.roll(ep, 1, axis=0))
-    ev["spearman_aligned"], ev["spearman_one_token_shift"] = al, sh
-    if not al - sh >= 0.08:
-        _fail(ev, f"a one-token label shift is not detected (aligned {al:.3f}, shifted {sh:.3f})")
+    ev["spearman_aligned_diagnostic"], ev["spearman_one_token_shift_diagnostic"] = al, sh
     return ev
 
 
@@ -368,7 +377,9 @@ def run_checks(prof: dict, argv: list, tests_dir: str, py: str, data: dict | Non
         ref = os.environ.get("L7NS4_BANKED_FAN", "C:/Users/Admin/l7ns2_work/fans/bank/fan_R8_LEGAL.npz")
         ref_seeds = np.load(ref)["seed"][:n] if os.path.exists(ref) else None
         data = {"X": P["X"], "Y": P["Ytr"], "valid": P["valid"], "own_pos": P["own_pos"],
-                "clock": dict(tokens_fan=list(B["side"]["tokens"][:n]), tokens_q=list(B["side"]["qtok"][:n]), tokens_lab=list(B["side"]["tokens"][:n]),
+                # tokens_lab: the token stored INSIDE each label file (the earlier form passed the fan's own list here, so the comparison was vacuous).
+                "clock": dict(tokens_fan=list(B["side"]["tokens"][:n]), tokens_q=list(B["side"]["qtok"][:n]),
+                              tokens_lab=[str(np.load(os.path.join(ns.bank_scores, f"{t}.npz"), allow_pickle=False)["token"]) for t in B["side"]["tokens"][:n]],
                               seeds=np.asarray(B["fan"]["seed"])[:n], ref_seeds=ref_seeds, traj=np.asarray(B["fan"]["anchor_traj"])[:n], ep=B["L"][:n, :, 4])}
     X, Y, valid, own = data["X"], data["Y"], data["valid"], data["own_pos"]
     out["G-LIVE"] = live_probe(cfg, X, Y, valid)

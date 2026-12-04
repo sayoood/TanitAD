@@ -99,3 +99,19 @@ def test_mint_verify_roundtrip_and_tamper(tmp_path, tests_dir):
 
 def _data_real_shape(argv):
     return _data()
+
+
+def test_clock_is_exact_on_stored_label_tokens_and_the_statistic_does_not_decide():
+    """G-CLOCK exact form (MM 2026-12-04): the real bank's Spearman did not separate aligned from shifted labels (0.158 vs 0.133), so the
+    check now compares the token stored in each label file with the fan's order.  Uncorrelated EP must still PASS when tokens align;
+    one wrong stored token must FAIL; the one-token shift must FAIL."""
+    d = _data()
+    rng = np.random.default_rng(1)
+    clk = dict(d["clock"], ep=rng.random(d["clock"]["ep"].shape).astype(np.float32))
+    ok = G.clock_check(**clk)
+    assert ok["status"] == "PASS" and "spearman_aligned_diagnostic" in ok
+    assert G.clock_check(**clk, shifted=True)["status"] == "FAIL"
+    bad = list(clk["tokens_lab"])
+    bad[3] = "t_not_this_token"
+    r = G.clock_check(**dict(clk, tokens_lab=bad))
+    assert r["status"] == "FAIL" and "1 of" in r["reasons"][0]
