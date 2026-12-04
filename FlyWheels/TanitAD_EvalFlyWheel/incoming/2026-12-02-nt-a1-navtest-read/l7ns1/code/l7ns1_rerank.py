@@ -14,6 +14,7 @@ optional, never an outcome.  A q file carrying a ``synthetic`` key is REFUSED ou
 from __future__ import annotations
 
 import argparse
+import gc
 import inspect
 import json
 import os
@@ -40,6 +41,26 @@ LEAK_NAME = R0.LEAK_NAME
 
 def q_names(d: int) -> list:
     return [f"q_{i:03d}" for i in range(int(d))]
+
+
+_FIT_PREDICT_ORIG = R0.fit_predict
+
+
+def _fit_predict_retry(*a, **k):
+    """MM 2026-12-03: the dev box is shared (other sessions' jobs hold >15 GB of commit), and two full reads died of MemoryError
+    inside an HGB fit. A fixed-seed HGB fit is deterministic, so refitting from scratch after a MemoryError changes no number.
+    Retries up to 30 x 60 s per fit, then re-raises."""
+    for attempt in range(1, 31):
+        try:
+            return _FIT_PREDICT_ORIG(*a, **k)
+        except MemoryError as e:  # numpy's _ArrayMemoryError subclasses MemoryError
+            gc.collect()
+            print(f"[mem] MemoryError in fit (attempt {attempt}/30): {str(e)[:120]}; retry in 60 s", flush=True)
+            time.sleep(60)
+    raise MemoryError("fit_predict: 30 consecutive MemoryError retries")
+
+
+R0.fit_predict = _fit_predict_retry          # R0.cv_predictions resolves fit_predict through its module globals at call time
 
 
 def build_q_features(q) -> np.ndarray:
@@ -187,6 +208,10 @@ def run(args) -> dict:
         d["X"], d["names"] = X, names
         if sd == "s0":
             controls["C4_features"] = c4_features_q(names, d["q"].shape[-1])
+        # MM 2026-12-03: the first full read died of MemoryError at d = 384 (dev-box commit limit). Only q.shape[-1] is used after
+        # this point, so drop the raw q (~0.48 GB per seed) once X is built. Numerics unchanged (X stays float64 as designed).
+        d["q"] = d["q"][:1].copy()
+        gc.collect()
         pdms, ss = d["sub"]["pdms"], np.asarray(d["fan"]["sel_score"], np.float64)
         d["pdms"], d["ss"] = pdms, ss
         controls[f"C1_{sd}"] = R0.c1_identity(ss, d["sel"], pdms, variant="amendment1")
@@ -220,7 +245,8 @@ def run(args) -> dict:
                                "ratio": g_leak / h_here if h_here else None, "bar": R0.LEAK_FRAC, "n_tokens": int(held_l.sum()),
                                "pass": bool(g_leak >= R0.LEAK_FRAC * h_here)}
     log(f"  leak arm G={g_leak:.4f} H={h_here:.4f}")
-    del Xleak
+    del Xleak, pred_l
+    gc.collect()
     res["controls"] = controls
     res["controls_all_pass"] = bool(all(c["pass"] for c in controls.values()))
     res["diagnostics"] = diag
