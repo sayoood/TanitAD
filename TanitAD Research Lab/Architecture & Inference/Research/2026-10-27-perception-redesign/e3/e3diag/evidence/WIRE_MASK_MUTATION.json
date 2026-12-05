@@ -1,0 +1,88 @@
+{
+ "schema": "e3diag-wire-mask-mutation-v1",
+ "stack": "C:\\Users\\Admin\\e3read_work\\code_10f780de90ba\\stack",
+ "geom": [
+  {
+   "name": "near",
+   "x0": 0.0,
+   "x1": 20.0,
+   "cell": 0.1,
+   "rows": 200,
+   "cols": 600,
+   "weight": 1.0
+  },
+  {
+   "name": "mid",
+   "x0": 20.0,
+   "x1": 40.0,
+   "cell": 0.25,
+   "rows": 80,
+   "cols": 240,
+   "weight": 1.0
+  },
+  {
+   "name": "far",
+   "x0": 40.0,
+   "x1": 100.0,
+   "cell": 0.5,
+   "rows": 120,
+   "cols": 120,
+   "weight": 0.5
+  }
+ ],
+ "results": {
+  "W-MAP-1 critic_feature_banded": {
+   "unobs_perturbation_bit_identical": true,
+   "observed_perturbation_changes_output": true
+  },
+  "W-MAP-2 channels_1m": {
+   "unobs_perturbation_bit_identical": true,
+   "observed_perturbation_changes_output": true
+  },
+  "REGRESSION channels_1m without obs weighting": {
+   "unobs_perturbation_bit_identical": false,
+   "observed_perturbation_changes_output": true
+  },
+  "scorer planes_from_banded (read commit)": {
+   "unobs_perturbation_bit_identical": false,
+   "observed_perturbation_changes_output": true
+  },
+  "scorer planes_from_banded + PROPOSED mask": {
+   "unobs_perturbation_bit_identical": true,
+   "observed_perturbation_changes_output": true
+  },
+  "MAP-5 count on the synthetic raster (read-commit adapter)": 352270,
+  "MAP-5 count on the synthetic raster (PROPOSED masked adapter)": 0
+ },
+ "expected": {
+  "W-MAP-1 critic_feature_banded": {
+   "unobs_identity": true,
+   "observed_changes": true
+  },
+  "W-MAP-2 channels_1m": {
+   "unobs_identity": true,
+   "observed_changes": true
+  },
+  "REGRESSION channels_1m without obs weighting": {
+   "unobs_identity": false,
+   "observed_changes": true
+  },
+  "scorer planes_from_banded (read commit)": {
+   "unobs_identity": false,
+   "observed_changes": true
+  },
+  "scorer planes_from_banded + PROPOSED mask": {
+   "unobs_identity": true,
+   "observed_changes": true
+  }
+ },
+ "all_as_expected": true,
+ "per_check": {
+  "W-MAP-1 critic_feature_banded": true,
+  "W-MAP-2 channels_1m": true,
+  "REGRESSION channels_1m without obs weighting": true,
+  "scorer planes_from_banded (read commit)": true,
+  "scorer planes_from_banded + PROPOSED mask": true,
+  "MAP-5 synthetic: read commit > 0, fix == 0": true
+ }
+}

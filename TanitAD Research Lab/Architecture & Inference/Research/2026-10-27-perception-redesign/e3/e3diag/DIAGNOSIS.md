@@ -144,17 +144,83 @@ Pre-registered in `PREREG_E3_MASKFIX_DRAFT.md` with both outcomes:
 Ranking rule: Rule Zero 5, the largest MEASURED effect first. Rank 1 covers four failing bars with one lever and is the only
 lever with a measured effect of the needed size on a sibling model; its E3-window size is experiment C.
 
-## 5. Status of the gated CPU runs (MM rule: python only at ≥ 10 GB free commit)
+## 5. Results of the gated CPU runs (2026-12-05; chain rc 0 for smoke, mutation, full)
 
-The dev box read 4.1-6.6 GB free commit throughout this session (other sessions' gate suites; `run/smoke/gate.log`), so the
-three data runs were LAUNCHED behind a memory gate and had not started when this file was written. They need nothing else:
+Artifacts: `evidence/E3DIAG_MAP5_W1.json` (tool sha256 dc96b866...; wall 217.7 s), `evidence/WIRE_MASK_MUTATION.json`, per-step logs
+`evidence/logs/`. Sealed prereg = `PREREG_E3_MASKFIX.md` (sha256 5f372274..., landed dafd085e); its section C outcome rules and section F bind.
+Tiers: part 1 = T0 (label level, HOLD 2,357 rasters, MEASURED); parts 2-3 = T1 self-action OPEN LOOP on logged eval139 frames, not driving
+performance (MEASURED). Estimator of every interval: paired episode-cluster bootstrap B 2000 seed 0 (`taniteval/ci.py`); it answers "another draw of
+EPISODES" only. **One training run per arm, one inference seed per block (H-ESTIM-SEED-1).** Nothing here changes the E3 verdict; MAP-5 and W1 stay FAILED as written.
 
-| run | command | output | status |
-|---|---|---|---|
-| smoke (40 rasters) | `bash scripts/run_gated.sh C:/Users/Admin/e3diag_work/run/smoke 1800 scripts/e3diag_map5_w1.py --out .../run/smoke/smoke.json --limit 40` | `run/smoke/` | see `run/smoke/gate.log` |
-| full | same, `--out package/evidence/E3DIAG_MAP5_W1.json` | `evidence/E3DIAG_MAP5_W1.json` | see `run/full/gate.log` |
-| wire mutation | `python scripts/wire_mask_mutation.py evidence/WIRE_MASK_MUTATION.json` | `evidence/WIRE_MASK_MUTATION.json` | see `HANDOFF.md` |
+**Controls (read first): ALL PASS, so the numbers are quotable.** part1: MAP-5 sidewalk 49,428,782, edge 1,097,989, unobs cells 149,926,541 and
+corridor 0-5 m precision 0.6623034110503746 equal `EVAL_R9.json` exactly. seed0 and seed1: `FD_reproduces_w12` and `MD_reproduces_w12` pass (delta, lo, n_windows
+equal the banked `w12_s<S>.json`; s0 FD +0.1233 [0.0716, 0.1768] n 1,857). Join to the HOLD rasters: 1,820 of 3,668 S6 windows, 69 episodes; `v0` check max abs diff 0.0 m/s.
 
-Controls built into the full run (it must reproduce banked numbers before any of its own numbers is quotable): MAP-5 totals ==
-`EVAL_R9.json` (49,428,782 / 1,097,989 / 149,926,541); corridor 0-5 m precision == 0.6623034110503746; refcv9 − refcv8+H2cn FD /
-MD delta, lo and n == `w12_s<S>.json` (s0 FD +0.1233 [0.0716, 0.1768] n 1,857).
+### 5.1 Part 1: what the 49.4 M flags are (MEASURED, T0)
+
+* **Where.** By band: 0-5 m 24.10 M (48.8 %), 5-10 m 16.66 M (33.7 %), 10-20 m 8.67 M (17.5 %), 20-100 m ZERO (no unobs cells there). By lateral zone:
+  outer 10-30 m 39.28 M (79.5 %), mid 3-10 m 9.85 M (19.9 %), corridor < 3 m only 0.29 M (0.6 %). Largest single cells: 0-5 m outer 15.69 M, 5-10 m outer 14.92 M,
+  0-5 m mid 8.12 M. The flags are a flank phenomenon outside the driving corridor, which is why MAP-2 at 5-20 m is not touched (section 1).
+* **psw histogram on unobs cells (u8, n 149,926,541).** NOT a max-entropy spike: u8 120-135 holds 6.2 % (112-143: 12.3 %); the mass is spread over the whole range
+  (deciles of u8: 15.6, 14.6, 12.9, 11.9, 10.8, 8.8, 6.8, 5.6, 5.3, 6.7 %), 19.9 % below 32, 7.8 % at 224 or above, 33.0 % at or above 128. The head is decisive on blind cells.
+* **Precision against GT on GT-seen unobs cells (91.3 % of unobs cells are GT-seen)**: refcv9's sidewalk flags are **0.683** precise (n 46.61 M flags, recall 0.678) versus **0.659** on observed
+  cells (n 362.9 M, recall 0.716). GT sidewalk prevalence is the same either side (34.3 % unobs-seen, 34.2 % observed-seen). **refcv8** on the same cells: 15.12 M flags on unobs (vs 49.43 M),
+  precision 0.625 (n 14.47 M), recall 0.192, versus 0.717 / 0.560 on observed cells.
+* **Reading.** The flags are not max-entropy hallucination. They look like the T1v training signal at work: refcv9 flags sidewalk where GT has sidewalk on cells it cannot lift, at observed-cell precision, and
+  has 3.5x the unobs recall of refcv8 (0.678 vs 0.192). Section 1 headline item 1 resolves to the T1v branch ("trained to inpaint there on purpose"). MAP-5 as written (flags on unobs = 0) conflates
+  inpainting with leakage; the adapter mask is still the right writer identity, but zeroing the flags removes a map capability, not a defect in the planner.
+  (Per-cell tables: `E3DIAG_MAP5_W1.json` part1.cells. "GT-seen" and "GT sidewalk" are the script's `unobs_seen` / `gt7` fields.)
+
+### 5.2 Part 2: W1 attribution, prereg section C (MEASURED, T1 open loop, both seeds)
+
+FD = false-deceleration rate on the S6 ceiling-compliant GT-cruise windows (n 1,857, 135 episodes); MD = missed deceleration (n 637, 79 episodes). Judged on refcv9's GT.
+
+| row | seed 0 | seed 1 |
+|---|---|---|
+| FD refcv9 | 0.1842 | 0.1885 |
+| FD refcv8 RAW | 0.1389 | 0.1400 |
+| FD refcv8 + H2cn | 0.0609 | 0.0609 |
+| FD floor ha0ext | 0.1782 | 0.1782 |
+| FD r9 - r8+H2cn | +0.1233 [0.0716, 0.1768] separated | +0.1276 [0.0753, 0.1817] separated |
+| FD r9 - r8 RAW | **+0.0452 [0.0200, 0.0722] separated worse** | **+0.0485 [0.0213, 0.0751] separated worse** |
+| FD r8 RAW - r8+H2cn (stage effect) | +0.0781 [0.0387, 0.1238] | +0.0792 [0.0399, 0.1239] |
+| stage share of r9 gap | 63.3 % | 62.1 % |
+| FD r9 - floor | +0.0059 [-0.0536, 0.0664] not separated | +0.0102 [-0.0499, 0.0712] not separated |
+| MD r9 / r8 RAW / r8+H2cn | 0.4568 / 0.4725 / 0.5353 | 0.4553 / 0.4804 / 0.5353 |
+| MD r9 - r8+H2cn | -0.0785 [-0.1708, 0.0178] not separated | -0.0801 [-0.1738, 0.0141] not separated |
+| MD r9 - r8 RAW | -0.0157 [-0.0479, 0.0212] not separated | -0.0251 [-0.0619, 0.0112] not separated |
+
+**Outcome rule applied (prereg C, quoted):** C1 = "|FD(refcv8 RAW) - FD(refcv8+H2cn)| >= 0.5 x FD(refcv9 - refcv8+H2cn) and FD(refcv9 - refcv8 RAW) is NOT separated worse";
+C2 = "FD(refcv9 - refcv8 RAW) separated WORSE". The first clause of C1 holds at both seeds (0.0781 >= 0.0617; 0.0792 >= 0.0638), but the second fails at both (lo 0.0200 / 0.0213 > 0).
+**Both seeds read C2** (they agree, so not seed-dependent). Per C2 and section F1: refcv9's raw planner adds false decelerations beyond the missing stage; H2cn9 alone is not expected to clear W1;
+the next lever the prereg names is the TRAINED progress residual over `ha0_ext` (FAIL branch of `H-R9-W5-LEVER-1`), an architecture change = **PI decision**. H2cn9 still runs under its own prereg (F1).
+Quantitatively (ESTIMATED, subtraction of two separate paired deltas, not a single registered test): the stage supplies ~62-63 % of the gap and the raw-planner term ~37-38 %; a stage-only fix would leave
+FD about +0.045 above refcv8+H2cn, i.e. at the refcv8 RAW level plus the refcv9 excess. MD is not separated for any pair (direction only: the stage costs refcv8 about +0.06 MD).
+S6 proxies beside (not the registered FAM rows; JSON `s6_proxies_beside`): along-track abs final r9 - r8 RAW +0.9965 m [0.6256, 1.3782] (s0), last-second speed error +0.2517 m/s [0.1338, 0.3754], lon-class-correct -0.0316 [-0.0518, -0.0123]; cross-track final not separated.
+Clock caveat (prereg): refcv8 plans are on the unshifted pose clock and judged on refcv9's corrected GT; the conservative CI is the sealed instrument's, this read uses the raw paired CI.
+
+### 5.3 Part 3: correlation with the refcv8 placebo (MEASURED, T1 open loop; 930 windows, 68 episodes)
+
+Registered feature `u_sw_c05` (own sidewalk flags on unobs cells, 0-5 m corridor), Pearson r, episode-cluster percentile CI:
+
+| r | seed 0 | seed 1 |
+|---|---|---|
+| FD refcv9 ~ feature | +0.098 [-0.106, 0.277] | +0.116 [-0.088, 0.303] |
+| FD refcv8 RAW (placebo) ~ feature | +0.094 [-0.071, 0.248] | +0.101 [-0.060, 0.254] |
+| dFD (r9 - r8 RAW) ~ feature | +0.013 [-0.103, 0.118] | +0.031 [-0.107, 0.151] |
+
+**Prereg rule (residue iff ALL three):** the first condition (r for refcv9 CI excludes 0, positive) FAILS at both seeds, so **NO residue declared**. The placebo r is as large as refcv9's (0.094 vs 0.098), the
+scene-confounding signature the placebo exists to catch. **Not registered, beside only:** a wider feature `u_sw_n020_10m` (unobs flags, 0-10 m) gives dFD r +0.092 [0.009, 0.161] (s0) / +0.099 [0.007, 0.180] (s1)
+with FD refcv9 r +0.168 [-0.0005, 0.328] (s0): only the difference CI excludes 0, on a post-hoc feature among six per arm; a lead to check, not a finding, and at odds with the source result (section 2: the planner reads no flags).
+
+### 5.4 Wire mutation on real functions, synthetic tensors (MEASURED, identity-level)
+
+`all_as_expected = TRUE` (all 6 per-check entries true). W-MAP-1 critic feature and W-MAP-2 `channels_1m`: unobs-cell logit perturbation (+/-40) leaves them bit-identical and the same perturbation on observed cells changes them;
+the deliberate regression (`channels_1m` without observed weighting) FAILS the identity as it must; the read-commit scorer adapter `planes_from_banded` FAILS (leaks) and the adapter with the PROPOSED mask HOLDS; synthetic MAP-5 count
+352,270 (read-commit adapter) versus 0 (masked adapter). This is the weak form of prereg A (synthetic tensors); A on the real E3 forward is NOT yet run.
+
+### 5.5 What follows (by sealed prereg row)
+
+* **A (synthetic form):** consistent with A-PASS; real-forward A still owed. **B:** not run here; section 5.1 predicts B1 holds for the writer.
+* **C: C2 at both seeds.** Do not rank H2cn9 as the whole W1 lever (F1 keeps its launch). The refcv9 raw-planner term (+0.045 / +0.049 FD vs refcv8 RAW) needs its own lever: a PI architecture decision (trained progress residual).
+* **Part 3: no residue.** MAP-5's flags are not the W1 mechanism at the registered feature; MAP-5 is a writer defect plus a specification question (inpainting vs identity), not a driving defect.
