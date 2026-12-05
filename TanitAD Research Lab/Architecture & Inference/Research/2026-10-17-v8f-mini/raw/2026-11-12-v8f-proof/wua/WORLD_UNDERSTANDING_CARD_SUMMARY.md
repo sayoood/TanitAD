@@ -128,3 +128,12 @@ Appended; the text above is left as written. MEASURED (ours), tier T0, frozen DI
   * Far is withheld twice over: the frozen kF text (cap-lifted rule against eval-141's labels within 1e-6) fails at 3.78e-6 m, exact after a float32 round trip, so the cause is the reference's float32 storage and the ruling keeps the frozen text binding; and planted-B, sanity-B and null-B all fail at 50 clips.
 * So the lead-gap scope above stands, and no negative about the encoder is stated: stage 2 did not find the lead's distance in the deployed tokens beyond ego, and the instrument is limited.
 * Next on the encoding (committed, card section 9), both the PI's: the front tele camera or encoder fine-tuning with a distance loss. The world-model-side lever already in flight is ADD174 (row 251). For the far bin a kF2 pre-registered at the reference's storage precision, in a later card.
+
+## Update 2026-12-05: encoder fine-tuning with a distance loss, read by the same instrument (row 253)
+
+Appended; the text above is left as written. MEASURED (ours), tier T0, DINOv3 ViT-L/16 with a LoRA trained only on a lead-distance loss (1,200 clips disjoint from every read clip), re-encoded deployed 8 x 20 tokens, read by ADD173's stage-2 instrument on the 292 mid clips; family LONGITUDINAL only (LATERAL, TACTICAL and STRATEGIC are outside this card's scope; none is paused).
+
+* The frozen encoder read -0.0099 [-0.0209, +0.0008] over the EGO ridge (E0, reproduced exactly). After the distance-loss LoRA: E1_s0 +0.2465 [+0.1724, +0.3128] and E1_s1 +0.3132 [+0.2442, +0.3741]; E1 minus E0 +0.2565 [+0.1847, +0.3201] and +0.3232 [+0.2581, +0.3830]. The permuted-label arm EP_s0 reads about E0 (+0.0003 [-0.0116, +0.0113]) and loses ego speed (-0.089); E1 does not.
+* Names: E1_s0 `B2F2-MID-E1_s0-ENCODED`; E1_s1 `B2F2-MID-E1_s1-WITHHELD` (its null-B control reads -0.0151 [-0.0288, -0.0011], the interval must contain 0; null-B reads below 0 on every arm); E0 and EP_s0 WITHHELD; FAR beside, all WITHHELD. The committed verdict is UNDECIDED: PRIMARY needs ENCODED at both encoder seeds.
+* So the scope above changes in one respect: the lead's distance at 30 to 60 m can be exposed in the deployed tokens by a distance-supervised encoder (measured lift, large against the control arm), but the lever claim is not named at both seeds. Nothing here is a driving result.
+* Next (committed, card section 7 and the row): a third encoder seed under the same recipe; the integration card (re-encode the v8f cache with an E1 encoder, retrain stage B) needs the PI's compute go.
