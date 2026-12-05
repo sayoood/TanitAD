@@ -1,0 +1,59 @@
+--- a/stack/scripts/launch_gate.py
++++ b/stack/scripts/launch_gate.py
+@@ -1214,6 +1214,45 @@
+ 
+ 
+ # --------------------------------------------------------------------------------------------- #
++# r10bev: R10-BEV = A1X-C's argv + EXACTLY ONE lever, the BEV semantic head on the planner BEV (L3) #
++# --------------------------------------------------------------------------------------------- #
++#: PREP (2026-12-05, PI-approved architecture + S2 arms; REFCV10_PLAN 4.2 branch F: E3 failed). `r10bev` is `refcv8-nt-x4c` (same required literals, same
++#: suites, same warm-restart resume of A1's ckpt.pt) plus the lever's flags. Open items keep every token from being PASS until they are CLOSED:
++#:   R10B-PREREG   the MM seals PREREG_R10BEV.md (LEVER-PASS + CAP GUARD + the dose) and writes its git blob into `_R10B_PREREG_BLOB`;
++#:   R10B-LABELS   the NAVSIM BEV-semantic label store exists for EVERY train token (build + devkit-parity control on the launch host's NAVSIM build),
++#:                 its path and md5 are filled in the argv (the gate refuses unfilled `@@FILL:` literals), and it is staged on Thor.
++_R10B_PREREG_BLOB: str | None = None
++_R10B_OPEN = ({"id": "R10B-PREREG",
++               "what": "the MM seals PREREG_R10BEV.md (S2 LEVER-PASS + CAP GUARD, all four outcomes, the dose, the named next arm for NULL); closing it = writing "
++                       "that file's git blob into _R10B_PREREG_BLOB",
++               "owner": "the Master Mind"},
++              {"id": "R10B-LABELS",
++               "what": "the NAVSIM BEV-semantic label store for ALL 99,824 train tokens (scripts/build_r10_bev_labels.py on a NAVSIM build; ~0.1-0.2 GB, ~3 CPU-h "
++                       "ESTIMATED), its devkit-parity control (tools: bevsem_devkit_parity.py) read on the launch host's NAVSIM, `@@FILL:r10_bev_labels@@` / "
++                       "`@@FILL:r10_bev_labels_md5@@` filled in the argv, the store staged on Thor; G-LIVE's r10_bev_n_labelled == the batch on every row",
++               "owner": "the Master Mind"})
++
++
++def _r10bev_profile() -> dict:
++    base = PROFILES["refcv8-nt-x4c"]
++    vals = dict(base["required_values"], **{"--w-r10-bev-sem": "1.0"})
++    why = dict(base["required_values_why"], **{
++        "--w-r10-bev-sem": "R10-BEV: the lever's dose, named in the argv (the flag defaults to 0.0 = off). PROPOSED 1.0, sealed by the MM in PREREG_R10BEV sec. 7"})
++    flags = tuple(base["required_flags"]) + ("--r10-bev-sem", "--r10-bev-labels", "--r10-bev-labels-md5")
++    fwhy = dict(base.get("required_flags_why") or {}, **{
++        "--r10-bev-sem": "R10-BEV: THE lever (default off: A1X-C's argv is unchanged without it)",
++        "--r10-bev-labels": "R10-BEV: the NAVSIM BEV-semantic label store the head trains on",
++        "--r10-bev-labels-md5": "R10-BEV: binds the exact label file"})
++    return dict(base, name="r10bev",
++                open_items=tuple(base.get("open_items") or ()) + (_R10B_OPEN if _R10B_PREREG_BLOB is None else _R10B_OPEN[1:]),
++                required_flags=flags, required_flags_why=fwhy, required_values=vals, required_values_why=why,
++                required_positive=tuple(base["required_positive"]) + ("--w-r10-bev-sem",))
++
++
++PROFILES["r10bev"] = _r10bev_profile()
++
++
++# --------------------------------------------------------------------------------------------- #
+ # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
+ # --------------------------------------------------------------------------------------------- #
+ #: The PI, 2026-10-26 (option (a), cap 6 Thor-hours): "fine-tune ONLY the map-only modules (refine + near +
+@@ -5447,6 +5486,10 @@
+                       ("r8_listwise",), 1.0, "refcv8 listwise selection CE (X1)"),
+     "w_r8_subscore": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_subscore") > 0,
+                       ("r8_subscore",), 1.0, "refcv8 sub-score critics (X1h)"),
++    # refcv10 R10-BEV: the BEV semantic head's CE. `r10_bev_sem` is written by `refcv10_bevsem.loss_term` (the UNWEIGHTED CE, attached) on EVERY training step once the head is
++    # built (an all-unlabelled batch writes the attached exact zero), so it must be present and finite on every logged smoke row; the labelled-window count rides beside it.
++    "w_r10_bev_sem": (lambda a: bool(getattr(a, "r10_bev_sem", False)) and _w(a, "w_r10_bev_sem") > 0,
++                      ("r10_bev_sem", "r10_bev_n_labelled", "r10_bev_n_cells"), 1.0, "refcv10 R10-BEV: the BEV semantic head's cross-entropy on the pooled planner BEV"),
+     "w_r8_drivable": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_drivable") > 0
+                       and bool(getattr(a, "r8_critic_drivable", False))
+                       and str(getattr(a, "map_hires", "off")) == "on", ("r8_drv",), 1.0,
