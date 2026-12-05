@@ -1,0 +1,85 @@
+{
+ "tool": "regret_l2.py",
+ "index_csv": "E:/Projects/TanitAD-artifacts/level2/build/index_l2/index_l2.csv",
+ "index_sha256": "55b07a8ec41e91f3d51a38b86660f65f96c053867887259ff6ee6106ce1a326e",
+ "label": "C1 reference on the Level 2 navtrain pool",
+ "definition": "PLAN_REFE_9455 sec 1.2 / oracle_decomp.py: first worse term in order nc, dac, ddc, ttc, ep, c; tol 1e-9; oracle = first argmax tracked PDMS",
+ "oracle_pdms_x100": 99.40547654539654,
+ "reference_C1": {
+  "pick_pdms_x100": 94.63539702299329,
+  "n": 7760,
+  "logs": 107,
+  "mean_regret_x100": 4.770079522403245,
+  "tokens_with_regret": 3830,
+  "by_first_worse_term": {
+   "nc": {
+    "tokens": 48,
+    "regret_x100": 0.5973657124589399,
+    "share": 0.12523181419792706
+   },
+   "dac": {
+    "tokens": 96,
+    "regret_x100": 1.2039069324424587,
+    "share": 0.25238718281071976
+   },
+   "ddc": {
+    "tokens": 202,
+    "regret_x100": 0.15222559577410982,
+    "share": 0.03191259077739988
+   },
+   "ttc": {
+    "tokens": 134,
+    "regret_x100": 0.7379901474437762,
+    "share": 0.1547123363410857
+   },
+   "ep": {
+    "tokens": 3349,
+    "regret_x100": 2.076443367704903,
+    "share": 0.4353058178490819
+   },
+   "c": {
+    "tokens": 1,
+    "regret_x100": 0.0021477665790577524,
+    "share": 0.0004502580237856647
+   },
+   "none": {
+    "tokens": 0,
+    "regret_x100": 0.0,
+    "share": 0.0
+   }
+  },
+  "groups": {
+   "safety": {
+    "tokens": 480,
+    "regret_x100": 2.691488388119285,
+    "share": 0.5642439241271324
+   },
+   "progress": {
+    "tokens": 3349,
+    "regret_x100": 2.076443367704903,
+    "share": 0.4353058178490819
+   },
+   "comfort": {
+    "tokens": 1,
+    "regret_x100": 0.0021477665790577524,
+    "share": 0.0004502580237856647
+   }
+  },
+  "ep_share": 0.4353058178490819,
+  "ep_share_ci95_logboot": [
+   0.38758028142475326,
+   0.4902876106254723
+  ],
+  "safety_share_ci95_logboot": [
+   0.5096114310950645,
+   0.6117760851245568
+  ],
+  "ep_decision": "EP-HEAD-L2 ELIGIBLE (EP share >= 25 %)",
+  "bootstrap": {
+   "B": 2000,
+   "seed": 0,
+   "cluster": "log",
+   "note": "information only; the frozen decision is on the point"
+  }
+ }
+}

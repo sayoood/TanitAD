@@ -1,0 +1,41 @@
+REFUSED: check C-ARGV did not pass: {"pass": false, "problems": ["T7 argv does not name --dagger-label", "T7 argv does not name --dagger-label-cache", "--out ['C:/Users/Admin/lever3/runs/T6_s0/train'] is not the arm's own (must differ from the template's and name /T7_s0/)", "T7 --dagger-label reads None, the arm's only label is ['recov_v1'] (absent = the trainer's default `human` runs T6 under this name)", "T7 --dagger-label-cache reads [], the only cache for this arm is ['C:/Users/Admin/deepbank/t7_dry_plumbing/s0_recov_v1.npz']"; check C-MD5 did not pass: {"pass": false, "problems": ["--v9-train-md5 '9881b170a889f743c5b0894f9ad13f1d' is not in the accepted set ['395221440e3a3c20f17dd381297af4f0', '83e30bd3791f0767707eade5f4671759']"], "accepted_roles": ["corpus", "tenk"], "union_md5": null}; check C-MERGE did not pass: {"pass": false, "problems": ["no --merge-record: C-MERGE not run (pod-side)"]}; check C-RH-PAIR did not pass: {"pass": false, "problems": ["flags only on the T7 side: [], expected exactly ['--dagger-label', '--dagger-label-cache']", "the arm's --out ['C:/Users/Admin/lever3/runs/T6_s0/train'] does not name /T7_s0/", "the pair has the same --out as the arm"], "readout_token": "causal_g1x", "pair_argv_sha256": "89d7aedae4ad57da65689762b8d5724e23017ed0cb2339cd24e648a439447a71", "pair_check_sha256": null, "pair_form": "D3K<->D9K: --steps and --out only"}; check C-T7-PINS did not pass: {"pass": false, "problems": ["T7 --dagger-label reads None, the arm's only label is ['recov_v1'] (absent = the trainer's default `human` runs T6 under this name)", "T7 --dagger-label-cache reads [], the only cache for this arm is ['C:/Users/Admin/deepbank/t7_dry_plumbing/s0_recov_v1.npz']", "the cache file '' does not exist", "levers.dagger.dagger_label_cache_sha256 reads ['1863bc40fd13e81a46cc55dad9a6276f1f95d8335a85f83613ccecbe31094f85'], the cache file hashes to None", "levers.dagger.dagger_l
+REFUSED: check C-MD5 did not pass: {"pass": false, "problems": ["--v9-train-md5 '9881b170a889f743c5b0894f9ad13f1d' is not in the accepted set ['395221440e3a3c20f17dd381297af4f0', '83e30bd3791f0767707eade5f4671759']"], "accepted_roles": ["corpus", "tenk"], "union_md5": null}; check C-MERGE did not pass: {"pass": false, "problems": ["no --merge-record: C-MERGE not run (pod-side)"]}; check C-T7-PINS did not pass: {"pass": false, "problems": ["the trainer tree 'C:/Users/Admin/deepbank/tree_db' is not tree_recov (tree_db's trainer under the T7 name is refused)", "stack/scripts/v8f_mini_train.py under the tree does not hash to the card's bc0847b6...", "stack/tanitad/data/v8f_dagger.py under the tree does not hash to the card's 8d5d3217...", "stack/tanitad/data/v8f_recovery.py under the tree does not hash to the card's af0add3f...", "the cache header's dagger_sha256 is not this tree's stack/tanitad/data/v8f_
+REFUSED: check C-MD5 did not pass: {"pass": false, "problems": ["--v9-train-md5 '9881b170a889f743c5b0894f9ad13f1d' is not in the accepted set ['395221440e3a3c20f17dd381297af4f0', '83e30bd3791f0767707eade5f4671759']"], "accepted_roles": ["corpus", "tenk"], "union_md5": null}; check C-MERGE did not pass: {"pass": false, "problems": ["no --merge-record: C-MERGE not run (pod-side)"]}; check C-T7-PINS did not pass: {"pass": false, "problems": ["levers.dagger.dagger_label_cache_sha256 reads ['0000000000000000000000000000000000000000000000000000000000000000'], the cache file hashes to '1863bc40fd13e81a46cc55dad9a6276f1f95d8335a85f83613ccecbe31094f85'"], "tree_root": "C:/Users/Admin/deepbank/tree_recov", "cache_sha256": "1863bc40fd13e81a46cc55dad9a6276f1f95d8335a85f83613ccecbe31094f85"}
+REFUSED: binding: --dagger-label-cache 'C:/Users/Admin/deepbank/t7_dry_plumbing/s0_recov_v1.npz' is not a file; check C-MD5 did not pass: {"pass": false, "problems": ["--v9-train-md5 '9881b170a889f743c5b0894f9ad13f1d' is not in the accepted set ['395221440e3a3c20f17dd381297af4f0', '83e30bd3791f0767707eade5f4671759']"], "accepted_roles": ["corpus", "tenk"], "union_md5": null}; check C-MERGE did not pass: {"pass": false, "problems": ["no --merge-record: C-MERGE not run (pod-side)"]}; check C-T7-PINS did not pass: {"pass": false, "problems": ["the cache file 'C:/Users/Admin/deepbank/t7_dry_plumbing/s0_recov_v1.npz' does not exist", "levers.dagger.dagger_label_cache_sha256 reads ['1863bc40fd13e81a46cc55dad9a6276f1f95d8335a85f83613ccecbe31094f85'], the cache file hashes to None", "the selfcheck's cache sha256 1863bc40fd13 != the file's None"], "tree_root": "C:/Users/Admin/deepbank/tree_recov", "cache_sha256": null}
+{
+ "t6_argv_under_t7_name": {
+  "rc": 1,
+  "failing": [
+   "C-ARGV",
+   "C-MD5",
+   "C-MERGE",
+   "C-RH-PAIR",
+   "C-T7-PINS"
+  ]
+ },
+ "tree_db_under_t7_name": {
+  "rc": 1,
+  "failing": [
+   "C-MD5",
+   "C-MERGE",
+   "C-T7-PINS"
+  ]
+ },
+ "cache_sha_differs": {
+  "rc": 1,
+  "failing": [
+   "C-MD5",
+   "C-MERGE",
+   "C-T7-PINS"
+  ]
+ },
+ "missing_cache": {
+  "rc": 1,
+  "failing": [
+   "C-MD5",
+   "C-MERGE",
+   "C-T7-PINS"
+  ]
+ }
+}
+ZZ DRY PLUMBING mutants PASS

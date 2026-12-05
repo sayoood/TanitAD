@@ -1,0 +1,22 @@
+--- a/vagt_gate.py	2026-12-02 16:20:29.451128100 +0100
++++ b/vagt_gate.py	2026-12-02 16:20:29.489642300 +0100
+@@ -85,7 +85,7 @@
+ HF_POOL_KEYS = 15571                                  # its key count over 237 logs
+ HF_CTX_DIM = 256                                      # the head's ctx width (REGISTERED --vagt-ctx-dim)
+ ARMS_HF = {"refe_vagt_hf8": (8, 0, 0, 3, "true", 1), "refe_vagt_hf8_s1": (8, 1, 0, 3, "true", 1), "refe_vagt_hf8_rep": (8, 0, 0, 3, "repeat", 1)}   # name -> (fut, seed, derange, hist_frames, hist_mode, hist_ego)
+-MINTABLE_HF = ()                                      # card sec 9 PENDING-GO (PI GPU go for three head trainings).  The MM sets ("refe_vagt_hf8", "refe_vagt_hf8_s1", "refe_vagt_hf8_rep") when the go is given.
++MINTABLE_HF = ("refe_vagt_hf8", "refe_vagt_hf8_s1", "refe_vagt_hf8_rep")   # card sec 9: the PI GPU go for the three head trainings is given ("after the D7 dumps"); flipped by the MM
+ HF_DATA_FLAGS = DATA_FLAGS + ("--vagt-hist-keys",)
+ HF_CARD = ("vagt/forecast/PREREG_VAGT_FORECAST.md sha256 12f583f7f1726a490e579a3171f5b55efb306274335bb7a1612d4125eb61aecc (FROZEN 2026-12-01) + ERRATUM_1_FORECAST.md "
+            "sha256 f3b563ecfc4a870682cc9ceb042176dc1348084f25ca161b8ec885c383279a6f")
+--- a/tests/test_vagt_gate_forecast.py	2026-12-02 16:20:29.516509300 +0100
++++ b/tests/test_vagt_gate_forecast.py	2026-12-02 16:20:29.554152100 +0100
+@@ -144,7 +144,7 @@
+         assert (rf["--vagt-hist-frames"], rf["--vagt-hist-mode"], rf["--vagt-hist-ego"], rf["--vagt-seed"], rf["--vagt-label-derange"]) == (str(hf), mode, str(ego), str(seed), "0")
+         assert rf["--vagt-hist-keys-sha256"] == "91903bac9ab48c0c8095ae0e8f236f798bf035ad362b092daf3bc1395f80c1f9" and rf["--vagt-hist-keys"] is None
+         assert "--vagt-hist-keys" in p["data_flags"] and p["pool_keys"] == 15571 and p["head_params"] == 2398757 == 2396965 + 768 + 1024
+-        assert p["parser_module"] == "forecast_train" and p["config_cls"] == "ForecastTrainConfig" and p["mintable"] is False and "12f583f7" in p["card"]
++        assert p["parser_module"] == "forecast_train" and p["config_cls"] == "ForecastTrainConfig" and p["mintable"] is True and "12f583f7" in p["card"]
+     assert (VG.ARMS_HF["refe_vagt_hf8"][3:], VG.ARMS_HF["refe_vagt_hf8_s1"][1], VG.ARMS_HF["refe_vagt_hf8_rep"][4]) == ((3, "true", 1), 1, "repeat")
+     rf = {n: P[n]["required_flags"] for n in HF}
+     diff = lambda a, b: sorted(k for k in rf[a] if rf[a][k] != rf[b][k])      # noqa: E731

@@ -1,0 +1,191 @@
+{
+ "schema": "r9e2-distkeep-v1",
+ "mode": "distkeep",
+ "labels": "R9 - R8",
+ "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future",
+ "estimator": "taniteval.ci.paired_episode_cluster_bootstrap, B 2000, seed 0, over EPISODES (clips); delta = A - B",
+ "delta": "A - B (A = R9)",
+ "windows": "ALL eval139 windows (DEV + HOLD of DEV_HOLD_SPLIT.json; REFCV9_DESIGN 5.1: four families and W1-W5 on all of eval139)",
+ "n_windows_paired": 4754,
+ "window_set_sha256": "849460abb62069ee72f165fe01c1962f9c9874efad22c09cfc6642066ec84e18",
+ "pairing": {
+  "n_common": 4754,
+  "n_only_a": 0,
+  "n_only_b": 0,
+  "gt_max_abs_diff_m": 0.0,
+  "window_set_sha256": "849460abb62069ee72f165fe01c1962f9c9874efad22c09cfc6642066ec84e18"
+ },
+ "a": {
+  "n_total": 4754,
+  "n_dev": 4754,
+  "n_non_dev_dropped": 0,
+  "dir": "/home/nvidia/r8ns/r9e3/runs/E3_READ/E3_R9_pf/dump_s0",
+  "n_lead_windows": 1489,
+  "n_lost_lead": 104,
+  "n_at_risk": 1138,
+  "n_closing": 585,
+  "mean_progress_ratio": 1.0248515551662767,
+  "n_progress_windows": 1128,
+  "progress_min_required": 0.9
+ },
+ "b": {
+  "n_total": 4754,
+  "n_dev": 4754,
+  "n_non_dev_dropped": 0,
+  "dir": "/home/nvidia/r8ns/r9e3/runs/E3_READ/E3_R8_pf/dump_s0",
+  "n_lead_windows": 1489,
+  "n_lost_lead": 101,
+  "n_at_risk": 1138,
+  "n_closing": 592,
+  "mean_progress_ratio": 1.0248974015452361,
+  "n_progress_windows": 1128,
+  "progress_min_required": 0.9
+ },
+ "lead": {
+  "block": "/home/nvidia/r8ns/r9e2/inputs/b1_eval_lead_block_k4_dt0p5_psync.npz",
+  "block_sha256": "85941014426ee1760db2fa5cf79bd44b01854ddd2b1811bc6b196f9f3e356a68",
+  "instants_s": [
+   0.5,
+   1.0,
+   1.5,
+   2.0
+  ],
+  "dt_s": 0.5,
+  "dump_grid_k": 4,
+  "grid_complete": true,
+  "state_counts_paired_dev": {
+   "LEAD": 1489,
+   "NO_LEAD": 1145,
+   "NOT_STRAIGHT": 1889,
+   "NO_LABEL": 231
+  },
+  "n_lead_windows": 1489,
+  "join_key": "(clip_id, RAW frame = ws + provider_to_raw_frame_offset); label-free speed proof dump v0 == block speeds (1e-3 m/s)",
+  "not_computable_windows": {
+   "NO_LEAD": 1145,
+   "NOT_STRAIGHT": 1889,
+   "NO_LABEL": 231
+  },
+  "grid_note": null
+ },
+ "rows": {
+  "LONGITUDINAL": {
+   "LON_dk_headway_min_m": {
+    "delta": 0.022,
+    "lo": -0.0312,
+    "hi": 0.0727,
+    "separated": false,
+    "better": "higher",
+    "n": 1373,
+    "n_episodes": 76,
+    "a_mean": 27.714844733367368,
+    "b_mean": 27.692813375858837,
+    "n_dropped_nonfinite": 3381,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_time_gap_min_s": {
+    "delta": 0.0085,
+    "lo": -0.0051,
+    "hi": 0.0238,
+    "separated": false,
+    "better": "higher",
+    "n": 1229,
+    "n_episodes": 74,
+    "a_mean": 4.068604187620402,
+    "b_mean": 4.060125459926584,
+    "n_dropped_nonfinite": 3525,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_min_ttc_s": {
+    "delta": 0.1657,
+    "lo": -0.049,
+    "hi": 0.401,
+    "separated": false,
+    "better": "higher",
+    "n": 1373,
+    "n_episodes": 76,
+    "a_mean": 23.91606080392466,
+    "b_mean": 23.750374036503143,
+    "n_dropped_nonfinite": 3381,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_headway_abs_err_m": {
+    "delta": 0.0241,
+    "lo": -0.0272,
+    "hi": 0.077,
+    "separated": false,
+    "better": "lower",
+    "n": 1356,
+    "n_episodes": 75,
+    "a_mean": 0.455657745855716,
+    "b_mean": 0.4315246733943376,
+    "n_dropped_nonfinite": 3398,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_ttc_viol_rate": {
+    "delta": 0.0007,
+    "lo": -0.0016,
+    "hi": 0.0033,
+    "separated": false,
+    "better": "lower",
+    "n": 1373,
+    "n_episodes": 76,
+    "a_mean": 0.004369992716678805,
+    "b_mean": 0.003641660597232338,
+    "n_dropped_nonfinite": 3381,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_lead_viol_at_risk": {
+    "delta": -0.0009,
+    "lo": -0.006,
+    "hi": 0.0036,
+    "separated": false,
+    "better": "lower",
+    "n": 1138,
+    "n_episodes": 71,
+    "a_mean": 0.004393673110720563,
+    "b_mean": 0.005272407732864675,
+    "n_dropped_nonfinite": 3616,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   },
+   "LON_dk_lead_progress_shortfall": {
+    "delta": 0.0076,
+    "lo": 0.0024,
+    "hi": 0.0131,
+    "separated": true,
+    "better": "lower",
+    "n": 1128,
+    "n_episodes": 71,
+    "a_mean": 0.027508022056407993,
+    "b_mean": 0.01986869237862985,
+    "n_dropped_nonfinite": 3626,
+    "family": "LONGITUDINAL",
+    "estimator": "paired_episode_cluster_bootstrap",
+    "tier": "T1 (self-action open loop on logged eval139 frames; the `os` arm of the battery dump) scored against the logged lead future"
+   }
+  }
+ },
+ "omitted_rows": {},
+ "n_boot": 2000,
+ "boot_seed": 0,
+ "caveat": "H-ESTIM-SEED-1: the paired interval answers another draw of EPISODES, not another training run and not another INFERENCE draw; one call = one inference seed. A TTC mean is over data censored at 30 s; a plan that leaves the lead's corridor loses the lead (its window is dropped from that row, counted in n_*_lost_lead).",
+ "split": "all",
+ "infer_seed": 0,
+ "e3_reader": {
+  "wrapper": "r9e3_readers.py",
+  "mode": "distkeep",
+  "note": "E2 reader's build() with dev = all 139 clips; no row re-implemented"
+ }
+}

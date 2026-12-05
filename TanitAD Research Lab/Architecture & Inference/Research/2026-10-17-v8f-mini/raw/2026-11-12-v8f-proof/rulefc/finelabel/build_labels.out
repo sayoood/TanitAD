@@ -1,0 +1,110 @@
+{
+ "card": "PREREG_V8F_PROOF_ADD172 section 1 + AM1",
+ "files": {
+  "lead_train4572.npz": {
+   "path": "C:/Users/Admin/AppData/Local/Temp/claude/4ac3a056b343bb35/32aa99af-8277-4d82-acbe-4ffdf34dacb0/scratchpad/fl_src/lead_train4572.npz",
+   "sha256": "25494fd9b490c2e4195ea50de95b02c03fc3bb48ca355c2af053a306d718d77d"
+  },
+  "lead_eval139.npz": {
+   "path": "C:/Users/Admin/AppData/Local/Temp/claude/4ac3a056b343bb35/32aa99af-8277-4d82-acbe-4ffdf34dacb0/scratchpad/fl_src/lead_eval139.npz",
+   "sha256": "d59e1c74654f6279e9c578a5a2940dc6e0420e3c57f2431d06273e844022546f"
+  },
+  "join_eval141.npz": {
+   "path": "F:/TanitAD-scratch/v8proof/rhacc10k/pins/join_eval141.npz",
+   "sha256": "f0ea722f59c1a4d8ba81ce7f9b204dd3a28950fc1c16778f63c2962786e5206a"
+  },
+  "STORE_MANIFEST.jsonl (ADD158)": {
+   "path": "../grid_b2/runs/STORE_MANIFEST.jsonl",
+   "sha256": "edbd097a6b399c9303831aacd1f8706de4eaa64d79bd4b52f7a717b7ce4bc8ad"
+  },
+  "finelabel.py": {
+   "sha256": "96d287870b35ed51a61e806d99e992d3de3a62fa5e7e8d1b0bdeeef822fa48a3"
+  }
+ },
+ "controls": {
+  "l1_identity": {
+   "clips": 4427,
+   "differing": 0,
+   "first_differing": [],
+   "PASS": true
+  },
+  "l2_eval_agreement": {
+   "clips": 139,
+   "frames": 14035,
+   "presence_equal_frac": 1.0,
+   "frames_present_both": 3986,
+   "gap_equal_frac": 1.0,
+   "rule": "amendment 1: presence 1.000, gap >= 0.99",
+   "PASS": true
+  },
+  "l3_label_moved": {
+   "fit_frames_both_finite": 108653,
+   "fine_d_differs": 104590,
+   "frac": 0.96261,
+   "PASS": true,
+   "note": "the coarse arm's zero control is c8 in the trainer"
+  },
+  "l4_coverage": {
+   "held_out": 0.98948,
+   "eval_clips_with_fine_rows": 0.98213,
+   "note": "fraction of the coarse label's A frames (label side) that also have a fine A frame",
+   "PASS": true
+  }
+ },
+ "counts": {
+  "train_file": {
+   "rows": 849263,
+   "clips": 4427,
+   "odd_k_rows": 424719
+  },
+  "eval_file": {
+   "rows": 26394,
+   "clips": 139,
+   "odd_k_rows": 13198
+  },
+  "per_split": {
+   "fit": {
+    "clips": 3984,
+    "clips_with_rows": 3984,
+    "frames": 402160,
+    "S_coarse": 122373,
+    "S_fine": 121362,
+    "A_coarse": 110155,
+    "A_fine": 108653,
+    "A_both": 108653
+   },
+   "held_out": {
+    "clips": 443,
+    "clips_with_rows": 443,
+    "frames": 44721,
+    "S_coarse": 12453,
+    "S_fine": 12376,
+    "A_coarse": 11123,
+    "A_fine": 11006,
+    "A_both": 11006
+   },
+   "eval": {
+    "clips": 141,
+    "clips_with_rows": 139,
+    "frames": 14237,
+    "S_coarse": 3719,
+    "S_fine": 3684,
+    "A_coarse": 3301,
+    "A_fine": 3242,
+    "A_both": 3242,
+    "A_coarse_no_fine_rows": 0,
+    "clips_no_fine_rows": [
+     "204b15b4-bd0a-4155-b01e-572c55197d0e",
+     "38fe80c1-caf1-45ea-810b-2681ea488c6d"
+    ]
+   }
+  }
+ },
+ "label_facts": {
+  "r_d_coarse_vs_fine_fit": 0.9567908613814807,
+  "sd_d_coarse_fit": 1.0675410068850602,
+  "sd_d_fine_fit": 1.032724055878474,
+  "note": "label-side facts only (the 1 s change of the closing); no head is read"
+ },
+ "fine_label_digest_fit": "67ad432220215a1b024c9144bce99c5b1a6869da93c9db8380429522f77860aa"
+}

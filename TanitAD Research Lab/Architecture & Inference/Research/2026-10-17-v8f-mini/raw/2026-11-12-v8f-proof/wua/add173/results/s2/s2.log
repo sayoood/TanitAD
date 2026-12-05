@@ -1,0 +1,67 @@
+2026-12-04T16:16:04Z NEED 13466 MiB (MID rows 5625, FAR rows 736)
+2026-12-04T16:16:04Z gate read 21015 MiB (need 9955, open reads 1): build
+2026-12-04T16:17:04Z gate read 20995 MiB (need 9955, open reads 2): build
+2026-12-04T16:17:04Z build start
+2026-12-04T16:17:42Z pulled 1/304 2s
+2026-12-04T16:17:57Z pulled 26/304 17s
+2026-12-04T16:18:12Z pulled 51/304 32s
+2026-12-04T16:18:27Z pulled 76/304 48s
+2026-12-04T16:18:42Z pulled 101/304 62s
+2026-12-04T16:18:57Z pulled 126/304 77s
+2026-12-04T16:19:12Z pulled 151/304 92s
+2026-12-04T16:19:27Z pulled 176/304 107s
+2026-12-04T16:19:41Z pulled 201/304 122s
+2026-12-04T16:19:56Z pulled 226/304 136s
+2026-12-04T16:20:11Z pulled 251/304 151s
+2026-12-04T16:20:26Z pulled 276/304 166s
+2026-12-04T16:20:40Z pulled 301/304 181s
+{
+ "n": 304,
+ "md5_equal": 304,
+ "bytes": 6351067504,
+ "n_unique_clips": 304,
+ "rows": {
+  "MID": 5625,
+  "FAR": 736,
+  "REPRO": 4179
+ },
+ "PASS": true,
+ "kE2": {
+  "all_finite": {
+   "MID": true,
+   "FAR": true,
+   "REPRO": true
+  },
+  "repro_egoh_equals_ADD171_rows_exactly": true,
+  "PASS": true
+ },
+ "manifest_md5_checked_each": true
+}
+2026-12-04T16:22:07Z build done PASS True kE2 True
+2026-12-04T16:22:26Z gate read 20167 MiB (need 9955, open reads 1): repro
+2026-12-04T16:23:26Z gate read 20250 MiB (need 9955, open reads 2): repro
+{"n": 4179, "kR2_abs_diff": 2.220446049250313e-16, "kR2_PASS": true, "kX2_this_delta": -0.14848406942085424, "kX2_ref": -0.14848338308416698, "kX2_abs_diff": 6.863366872611465e-07, "kX2_PASS": true, "seconds": 148.9, "peak_wset_MB": 8476.1}
+2026-12-04T16:25:55Z gate read 21048 MiB (need 9955, open reads 1): arm_FAR-DEP-8x20
+2026-12-04T16:26:55Z gate read 21099 MiB (need 9955, open reads 2): arm_FAR-DEP-8x20
+2026-12-04T16:26:55Z arm_FAR-DEP-8x20 start
+FAR-DEP-8x20 kX linear -0.0043 vs -0.0237 40s peak 8476.1
+FAR-DEP-8x20 token features done 63s peak 8476.1
+FAR-DEP-8x20 seed0 read-vs-ridge -0.0225 [-0.0617, +0.0156] read-vs-egoread -0.0410 [-0.1148, +0.0352] 69s
+FAR-DEP-8x20 seed1 read-vs-ridge +0.0153 [-0.0549, +0.0891] read-vs-egoread -0.0142 [-0.1354, +0.0955] 74s
+FAR-DEP-8x20 perm max +0.1810 144s
+{"arm": "FAR-DEP-8x20", "computed_name": "NOT", "seed_labels": {"0": "NOT-ENCODED", "1": "NOT-ENCODED"}, "ego_read_gate": false, "seconds": 154.7, "peak_wset_MB": 8476.1}
+FAR-DEP-8x20 planted-B +0.0151 [-0.12639135037816682, 0.13613790257564518] sanity-B +0.0796 [-0.12785089920524287, 0.22243770263866675] null-B -0.1815 [-0.33799563706810853, -0.05010908836963543] 202s
+{"arm": "FAR-DEP-8x20", "computed_name": "NOT", "section6": {"share_check": true, "planted_B": false, "sanity_B": false, "null_B": false}, "peak": 8476.1, "s": 202.2}
+2026-12-04T16:30:17Z gate read 21143 MiB (need 13466, open reads 1): arm_MID-DEP-8x20
+2026-12-04T16:31:17Z gate read 21102 MiB (need 13466, open reads 2): arm_MID-DEP-8x20
+2026-12-04T16:31:17Z arm_MID-DEP-8x20 start
+MID-DEP-8x20 kX linear -0.1471 vs -0.1485 180s peak 11005.2
+MID-DEP-8x20 token features done 245s peak 11005.2
+MID-DEP-8x20 seed0 read-vs-ridge -0.0099 [-0.0209, +0.0008] read-vs-egoread -0.0204 [-0.0366, -0.0053] 256s
+MID-DEP-8x20 seed1 read-vs-ridge -0.0134 [-0.0327, +0.0056] read-vs-egoread -0.0218 [-0.0489, +0.0042] 267s
+MID-DEP-8x20 perm max -0.0000 434s
+{"arm": "MID-DEP-8x20", "computed_name": "NOT", "seed_labels": {"0": "NOT-ENCODED", "1": "NOT-ENCODED"}, "ego_read_gate": false, "seconds": 458.4, "peak_wset_MB": 11005.2}
+MID-DEP-8x20 planted-B -0.0216 [-0.07965912866935741, 0.02876648935865951] sanity-B +0.1638 [0.08760572457231577, 0.23070141063529329] null-B -0.0659 [-0.10666653941587301, -0.026401694211881876] 577s
+{"arm": "MID-DEP-8x20", "computed_name": "NOT", "section6": {"share_check": true, "planted_B": false, "sanity_B": true, "null_B": false}, "peak": 11005.2, "s": 577.1}
+ZZS2-DONE 2026-12-04T16:40:54Z
+ZZRC 0

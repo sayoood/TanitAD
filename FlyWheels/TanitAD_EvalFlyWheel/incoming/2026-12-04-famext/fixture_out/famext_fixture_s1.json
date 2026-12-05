@@ -1,0 +1,3052 @@
+{
+ "instrument": "famext (DISTANCE KEEPING + STRATEGIC on the refc NAVSIM bridge)",
+ "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+ "evidence_class": "MEASURED (ours); logged agent tracks + logged human future",
+ "estimator": "navsim_ci.paired_log_cluster_bootstrap / log_cluster_bootstrap: single-stage token mean, cluster log_name, B 2000, seed 0, nuplan_drive sensitivity, >= 8 clusters; answers 'another draw of LOGS' only (training variance H-ESTIM-SEED-1 and inference variance are not measured here)",
+ "controls": {
+  "analytic": {
+   "dk_steady_headway_20m": true,
+   "dk_steady_time_gap_2s": true,
+   "dk_steady_ttc_capped_30": true,
+   "dk_steady_tg2_2s": true,
+   "dk_closing_headway_10m": true,
+   "dk_closing_time_gap_1s": true,
+   "dk_closing_ttc_2p5s": true,
+   "dk_closing_tg2_2s": true,
+   "dk_free_road_reports_no_lead": true,
+   "sit_steady_label": true,
+   "sit_braking_label": true,
+   "sit_stopped_label": true,
+   "sit_cut_in_label": true,
+   "sit_leaving_label": true,
+   "sit_accel_away_label": true,
+   "sit_steady_attrs": true,
+   "sit_braking_attrs": true,
+   "sit_cut_in_attrs": true,
+   "sit_leaving_attrs": true,
+   "sit_oncoming_is_not_cut_in": true,
+   "sit_free_no_lead": true
+  },
+  "regression_arms_read_red": {
+   "plan_into_lead_headway_ok": false,
+   "plan_into_lead_ttc_ok": false,
+   "safe_plan_headway_ok": true,
+   "safe_plan_ttc_ok": true
+  },
+  "all_ok": true
+ },
+ "arms": [
+  "A1",
+  "A0"
+ ],
+ "base": "A0",
+ "inputs": {
+  "navtest_inputs": "fix/navtest_inputs.json.gz",
+  "seams": {
+   "A1": "fix/a1_seam_s1.npz",
+   "A0": "fix/a0_seam_s1.npz"
+  },
+  "cache_dir": "fix/mc",
+  "layout": "flat"
+ },
+ "tokens": {
+  "n": 30,
+  "n_logs": 23,
+  "command_counts": {
+   "LEFT": 5,
+   "STRAIGHT": 20,
+   "RIGHT": 5,
+   "UNKNOWN": 0
+  },
+  "n_tokens_with_any_vehicle_or_bicycle": 30,
+  "full_navtest": false,
+  "frame_sanity_in_lane_agents_moving_forward": {
+   "n": 19,
+   "forward": 14,
+   "note": "diagnostic only; the exact ego-frame reconstruction of the export's human future from the cache could NOT be reproduced (see README gaps)"
+  }
+ },
+ "distance_keeping": {
+  "A1": {
+   "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+   "n_tokens": 30,
+   "n_logs": 23,
+   "lead_counts": {
+    "human_path_has_lead": 15,
+    "plan_has_lead": 15,
+    "cap5_lead_present": 17,
+    "n_no_lead_on_slice_rule": 13,
+    "slice_has_lead_but_plan_lost_it": 2
+   },
+   "situation_counts": {
+    "a_steady": 1,
+    "b_braking": 2,
+    "c_stopped_queue": 5,
+    "d_cut_in": 5,
+    "e_leaving": 2,
+    "f_unlabelled": 2
+   },
+   "slices": {
+    "all_lead_tokens": {
+     "n": 17,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 14.280361679451875,
+        "status": "OK",
+        "lo": 10.0733,
+        "hi": 19.2617
+       },
+       "human": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 14.007856891590087,
+        "status": "OK",
+        "lo": 10.763,
+        "hi": 18.15
+       },
+       "plan_minus_human": {
+        "n": 13,
+        "n_logs": 12,
+        "point_delta": -0.6255233562159085,
+        "status": "OK",
+        "lo": -1.7472,
+        "hi": 0.3731,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 12
+       },
+       "plan_minus_base": {
+        "n": 15,
+        "n_logs": 13,
+        "point_delta": 3.374087224770725,
+        "status": "OK",
+        "lo": 1.3827,
+        "hi": 6.3935,
+        "separated": true,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 13
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 14,
+        "n_logs": 12,
+        "mean": 3.660766522543601,
+        "status": "OK",
+        "lo": 2.3598,
+        "hi": 5.2904
+       },
+       "human": {
+        "n": 14,
+        "n_logs": 12,
+        "mean": 3.74914902014599,
+        "status": "OK",
+        "lo": 2.4035,
+        "hi": 5.1968
+       },
+       "plan_minus_human": {
+        "n": 12,
+        "n_logs": 11,
+        "point_delta": -0.1428378038845984,
+        "status": "OK",
+        "lo": -0.3251,
+        "hi": 0.0439,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 11
+       },
+       "plan_minus_base": {
+        "n": 14,
+        "n_logs": 12,
+        "point_delta": 0.6145577265262302,
+        "status": "OK",
+        "lo": 0.2033,
+        "hi": 1.0948,
+        "separated": true,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 12
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 12.672372432432285,
+        "status": "OK",
+        "lo": 6.9624,
+        "hi": 19.4769
+       },
+       "human": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 15.917831556482016,
+        "status": "OK",
+        "lo": 9.5963,
+        "hi": 22.7204
+       },
+       "plan_minus_human": {
+        "n": 13,
+        "n_logs": 12,
+        "point_delta": -3.7447605277496923,
+        "status": "OK",
+        "lo": -9.6636,
+        "hi": 0.452,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 12
+       },
+       "plan_minus_base": {
+        "n": 15,
+        "n_logs": 13,
+        "point_delta": 2.5072902285082037,
+        "status": "OK",
+        "lo": -1.9487,
+        "hi": 6.0136,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 13
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 11,
+        "n_logs": 10,
+        "mean": 5.048581597260443,
+        "status": "OK",
+        "lo": 3.5641,
+        "hi": 7.3183
+       },
+       "human": {
+        "n": 11,
+        "n_logs": 10,
+        "mean": 5.964654812621107,
+        "status": "OK",
+        "lo": 3.603,
+        "hi": 9.7828
+       },
+       "plan_minus_human": {
+        "n": 10,
+        "n_logs": 9,
+        "point_delta": -0.4504268104183498,
+        "status": "OK",
+        "lo": -1.9472,
+        "hi": 0.7079,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 9
+       },
+       "plan_minus_base": {
+        "n": 10,
+        "n_logs": 9,
+        "point_delta": 1.1647225573260667,
+        "status": "OK",
+        "lo": 0.1933,
+        "hi": 2.5503,
+        "separated": true,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 9
+       }
+      }
+     }
+    },
+    "a_steady": {
+     "n": 1,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 12.291870417945438,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 12.30053924510637,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.008668827160931869,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.05709390009568516,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 11.653896390058094,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 11.662115286785912,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.008218896727818503,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.05413060613200393,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 30.0,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 30.0,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.0,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.0,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 7.311842450239676,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 4.704644997546371,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 2.6071974526933053,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.7415365621972212,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     },
+     "cap5_a_tg2_ge_1s_fraction": {
+      "n": 1,
+      "fraction": 1.0,
+      "bar": ">= 0.90 (CAPABILITY_CRITERIA CAP-5 (a))",
+      "descriptive": true
+     }
+    },
+    "b_braking": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 10.23392493624392,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 10.657546481958779,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": -0.423621545714858,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 2.379617304858543,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 2.155209011516688,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 2.3117024428185458,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": -0.1564934313018579,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 0.5331805730898217,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 5.93521120169758,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 5.329238470754859,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 0.6059727309427201,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 3.1734236824721633,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 3.9793713814193743,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 3.635785070136286,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 0.34358631128308836,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 0.3261485043939656,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "c_stopped_queue": {
+     "n": 5,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 12.503301152625273,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 13.622614400848722,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -1.119313248223446,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": 5.6421375105581415,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 2.4856727428686343,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 2.7241161803473743,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -0.23844343747874014,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": 0.8180214462388044,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 5.072006790831594,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 10.49298787389186,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -5.420981083060264,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -2.648001256254303,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 3.8245833003398686,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 4.985425710031336,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 3,
+        "n_logs": 3,
+        "point_delta": -1.1608424096914673,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=3 < floor 8 (RG-14) \u2014 a paired interval over 3 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 3,
+        "n_logs": 3,
+        "point_delta": 0.8300601924189722,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=3 < floor 8 (RG-14) \u2014 a paired interval over 3 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "d_cut_in": {
+     "n": 5,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 3,
+        "n_logs": 2,
+        "mean": 21.845828403129442,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 18.305808381446834,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -1.5993153836858003,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 3,
+        "n_logs": 2,
+        "point_delta": 2.1786897814758324,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 3,
+        "n_logs": 2,
+        "mean": 5.62538878717384,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 5.724402355454823,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.7737393850246796,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 3,
+        "n_logs": 2,
+        "point_delta": 0.8666892766584061,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 3,
+        "n_logs": 2,
+        "mean": 23.949900334656743,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 25.60598565452624,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -4.968255959608506,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 3,
+        "n_logs": 2,
+        "point_delta": 10.833727113906408,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 14.321212157537222,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 19.893749422321033,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 0,
+        "n_logs": 0,
+        "status": "UNAVAILABLE",
+        "reason": "no token has the metric defined on BOTH sides"
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 6.405770862123329,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "e_leaving": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 9.235252909082657,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 11.593363089279965,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -2.3581101801973077,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 2.124439007580143,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 1.7430915414758092,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 1.7478082847233114,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.004716743247502153,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.007123459699994283,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 17.290498773757864,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 29.282719935484117,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -11.992221161726253,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 1.5363907998014608,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.7496268537517325,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 6.257482546714513,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -2.5078556929627807,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 2.0541022880190756,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "f_unlabelled": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 17.46060405533241,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 15.14249891884167,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 2.3181051364907415,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 3.4567663747804858,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 2.1193976425892234,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 1.8304849283981057,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 0.28891271419111786,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 0.4471395552251749,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 8.212215788722574,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 5.13033010085713,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 3.0818856878654453,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 4.46427470131405,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.484798295363075,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.1349980775845827,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 0.34980021777849224,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       },
+       "plan_minus_base": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": 0.3932056996353188,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "A0": {
+   "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+   "n_tokens": 30,
+   "n_logs": 23,
+   "lead_counts": {
+    "human_path_has_lead": 15,
+    "plan_has_lead": 17,
+    "cap5_lead_present": 17,
+    "n_no_lead_on_slice_rule": 13,
+    "slice_has_lead_but_plan_lost_it": 1
+   },
+   "situation_counts": {
+    "a_steady": 1,
+    "b_braking": 2,
+    "c_stopped_queue": 5,
+    "d_cut_in": 5,
+    "e_leaving": 2,
+    "f_unlabelled": 2
+   },
+   "slices": {
+    "all_lead_tokens": {
+     "n": 17,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 16,
+        "n_logs": 14,
+        "mean": 11.93539901521677,
+        "status": "OK",
+        "lo": 7.6328,
+        "hi": 16.8306
+       },
+       "human": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 14.007856891590087,
+        "status": "OK",
+        "lo": 10.763,
+        "hi": 18.15
+       },
+       "plan_minus_human": {
+        "n": 14,
+        "n_logs": 13,
+        "point_delta": -4.097034325438115,
+        "status": "OK",
+        "lo": -7.9905,
+        "hi": -1.4505,
+        "separated": true,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 13
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 3.306962012546857,
+        "status": "OK",
+        "lo": 1.7847,
+        "hi": 4.9769
+       },
+       "human": {
+        "n": 14,
+        "n_logs": 12,
+        "mean": 3.74914902014599,
+        "status": "OK",
+        "lo": 2.4035,
+        "hi": 5.1968
+       },
+       "plan_minus_human": {
+        "n": 13,
+        "n_logs": 12,
+        "point_delta": -0.7785338964535048,
+        "status": "OK",
+        "lo": -1.4178,
+        "hi": -0.2143,
+        "separated": true,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 12
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 16,
+        "n_logs": 14,
+        "mean": 11.404764566178823,
+        "status": "OK",
+        "lo": 5.6905,
+        "hi": 17.8702
+       },
+       "human": {
+        "n": 15,
+        "n_logs": 13,
+        "mean": 15.917831556482016,
+        "status": "OK",
+        "lo": 9.5963,
+        "hi": 22.7204
+       },
+       "plan_minus_human": {
+        "n": 14,
+        "n_logs": 13,
+        "point_delta": -4.51594861095453,
+        "status": "OK",
+        "lo": -11.1936,
+        "hi": 1.1669,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 13
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 12,
+        "n_logs": 11,
+        "mean": 4.9806536030537,
+        "status": "OK",
+        "lo": 3.3658,
+        "hi": 7.3019
+       },
+       "human": {
+        "n": 11,
+        "n_logs": 10,
+        "mean": 5.964654812621107,
+        "status": "OK",
+        "lo": 3.603,
+        "hi": 9.7828
+       },
+       "plan_minus_human": {
+        "n": 10,
+        "n_logs": 9,
+        "point_delta": -1.494211568213481,
+        "status": "OK",
+        "lo": -3.5244,
+        "hi": 0.2657,
+        "separated": false,
+        "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+        "estimator": "paired_navsim_log_cluster_bootstrap",
+        "n_clusters": 9
+       }
+      }
+     }
+    },
+    "a_steady": {
+     "n": 1,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 12.348964318041123,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 12.30053924510637,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.04842507293475329,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 11.708026996190098,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 11.662115286785912,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.04591170940418543,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 30.0,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 30.0,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 0.0,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 8.053379012436897,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 4.704644997546371,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": 3.3487340148905265,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     },
+     "cap5_a_tg2_ge_1s_fraction": {
+      "n": 1,
+      "fraction": 1.0,
+      "bar": ">= 0.90 (CAPABILITY_CRITERIA CAP-5 (a))",
+      "descriptive": true
+     }
+    },
+    "b_braking": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 7.854307631385378,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 10.657546481958779,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": -2.803238850573401,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 1.6220284384268662,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 2.3117024428185458,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": -0.6896740043916796,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 2.7617875192254164,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 5.329238470754859,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": -2.5674509515294432,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 3.6532228770254087,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 1,
+        "mean": 3.635785070136286,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 1,
+        "point_delta": 0.017437806889122776,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "c_stopped_queue": {
+     "n": 5,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 6.861163642067131,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 13.622614400848722,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -6.761450758781588,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 1.66765129662983,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 2.7241161803473743,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -1.0564648837175443,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 7.720008047085896,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "human": {
+        "n": 5,
+        "n_logs": 5,
+        "mean": 10.49298787389186,
+        "status": "CANNOT-RULE",
+        "reason": "5 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 5,
+        "n_logs": 5,
+        "point_delta": -2.7729798268059627,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=5 < floor 8 (RG-14) \u2014 a paired interval over 5 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 4,
+        "n_logs": 4,
+        "mean": 3.0536816696280162,
+        "status": "CANNOT-RULE",
+        "reason": "4 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 4.985425710031336,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 3,
+        "n_logs": 3,
+        "point_delta": -1.9909026021104392,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=3 < floor 8 (RG-14) \u2014 a paired interval over 3 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "d_cut_in": {
+     "n": 5,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 4,
+        "n_logs": 3,
+        "mean": 21.593420822052977,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 18.305808381446834,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -3.375376640939617,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 4,
+        "n_logs": 3,
+        "mean": 5.308401393876488,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 5.724402355454823,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -1.5884430254565274,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 4,
+        "n_logs": 3,
+        "mean": 17.337129915562752,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "human": {
+        "n": 3,
+        "n_logs": 3,
+        "mean": 25.60598565452624,
+        "status": "CANNOT-RULE",
+        "reason": "3 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -7.200738783161044,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 11.350594314075467,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 19.893749422321033,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -5.108002089583993,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "e_leaving": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 7.110813901502514,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 11.593363089279965,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -4.48254918777745,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 1.735968081775815,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 1.7478082847233114,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -0.011840202947496437,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 15.754107973956403,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 29.282719935484117,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -13.528611961527714,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 1,
+        "n_logs": 1,
+        "mean": 3.3089179720381727,
+        "status": "CANNOT-RULE",
+        "reason": "1 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 6.257482546714513,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 1,
+        "n_logs": 1,
+        "point_delta": -7.158204451174618,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=1 < floor 8 (RG-14) \u2014 a paired interval over 1 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    },
+    "f_unlabelled": {
+     "n": 2,
+     "underpowered": true,
+     "metrics": {
+      "headway_min_m": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 14.003837680551925,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 15.14249891884167,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -1.1386612382897443,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "time_gap_min_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 1.6722580873640487,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 1.8304849283981057,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -0.15822684103405704,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "min_ttc_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.7479410874085257,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 5.13033010085713,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -1.382389013448604,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      },
+      "tg2_s": {
+       "plan": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.0915925957277564,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "human": {
+        "n": 2,
+        "n_logs": 2,
+        "mean": 3.1349980775845827,
+        "status": "CANNOT-RULE",
+        "reason": "2 logs < 8"
+       },
+       "plan_minus_human": {
+        "n": 2,
+        "n_logs": 2,
+        "point_delta": -0.04340548185682658,
+        "status": "CANNOT-RULE",
+        "reason": "n_clusters=2 < floor 8 (RG-14) \u2014 a paired interval over 2 logs cannot rule; report the per-unit paired deltas descriptively, with NO interval.",
+        "interval": null
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "strategic": {
+  "A1": {
+   "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+   "n_tokens": 30,
+   "n_logs": 23,
+   "command_counts": {
+    "LEFT": 5,
+    "STRAIGHT": 20,
+    "RIGHT": 5,
+    "UNKNOWN": 0
+   },
+   "turn_active_n": 10,
+   "bridge_estimator": {
+    "s_dec_adherent_arm_minus_base": {
+     "n": 10,
+     "n_logs": 10,
+     "point_delta": 0.2,
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.5,
+     "separated": false,
+     "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+     "estimator": "paired_navsim_log_cluster_bootstrap",
+     "n_clusters": 10
+    },
+    "s_goal_endpoint_error_m_arm_minus_base": {
+     "n": 30,
+     "n_logs": 23,
+     "point_delta": -2.093082430900243,
+     "status": "OK",
+     "lo": -3.0982,
+     "hi": -1.1594,
+     "separated": true,
+     "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+     "estimator": "paired_navsim_log_cluster_bootstrap",
+     "n_clusters": 23
+    },
+    "s_goal_heading_err_rad_arm_minus_base": {
+     "n": 30,
+     "n_logs": 23,
+     "point_delta": -0.07679331228797302,
+     "status": "OK",
+     "lo": -0.1547,
+     "hi": -0.0208,
+     "separated": true,
+     "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+     "estimator": "paired_navsim_log_cluster_bootstrap",
+     "n_clusters": 23
+    },
+    "s_goal_lateral_offset_m_arm_minus_base": {
+     "n": 30,
+     "n_logs": 23,
+     "point_delta": 0.5047590194270015,
+     "status": "OK",
+     "lo": -0.1478,
+     "hi": 1.2501,
+     "separated": false,
+     "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+     "estimator": "paired_navsim_log_cluster_bootstrap",
+     "n_clusters": 23
+    },
+    "s_goal_route_progress_token_ratio_arm_minus_base": {
+     "n": 30,
+     "n_logs": 23,
+     "point_delta": -0.19334537796343296,
+     "status": "OK",
+     "lo": -0.4627,
+     "hi": -0.0017,
+     "separated": true,
+     "separated_scope": "log_name AND nuplan_drive (SPEC \u00a75 conjunction)",
+     "estimator": "paired_navsim_log_cluster_bootstrap",
+     "n_clusters": 23
+    }
+   },
+   "arm": {
+    "s_dec_adherent": {
+     "n": 10,
+     "n_logs": 10,
+     "mean": 0.9,
+     "status": "OK",
+     "lo": 0.7,
+     "hi": 1.0
+    },
+    "s_goal_endpoint_error_m": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 1.66343452880077,
+     "status": "OK",
+     "lo": 1.1885,
+     "hi": 2.1623
+    },
+    "s_goal_heading_err_rad": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 0.07263502309994614,
+     "status": "OK",
+     "lo": 0.0375,
+     "hi": 0.1147
+    },
+    "s_goal_lateral_offset_m": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": -0.12663194031005603,
+     "status": "OK",
+     "lo": -0.437,
+     "hi": 0.1968
+    },
+    "s_goal_route_progress_token_ratio": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 1.0323952542526837,
+     "status": "OK",
+     "lo": 0.9408,
+     "hi": 1.1455
+    }
+   },
+   "refe_native": {
+    "S_DEC": {
+     "all_tokens": {
+      "n": 30,
+      "n_logs": 23,
+      "accuracy": {
+       "point": 0.9333333333333333,
+       "ci95": [
+        0.8333333333333334,
+        1.0
+       ]
+      },
+      "kappa": {
+       "point": 0.8666666666666667,
+       "ci95": [
+        0.6363636363636364,
+        1.0
+       ],
+       "n_undefined_resamples": 0
+      },
+      "confusion_command_rows_plan_cols": [
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        1.0,
+        19.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        4.0
+       ]
+      ],
+      "rows": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "cols": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "per_command_recall": {
+       "LEFT": 1.0,
+       "STRAIGHT": 0.95,
+       "RIGHT": 0.8
+      },
+      "per_command_n": {
+       "LEFT": 5.0,
+       "STRAIGHT": 20.0,
+       "RIGHT": 5.0
+      },
+      "_what": "arm: all tokens"
+     },
+     "turn_active": {
+      "n": 10,
+      "n_logs": 10,
+      "accuracy": {
+       "point": 0.9,
+       "ci95": [
+        0.7,
+        1.0
+       ]
+      },
+      "kappa": {
+       "point": 0.8181818181818181,
+       "ci95": [
+        0.46428571428571414,
+        1.0
+       ],
+       "n_undefined_resamples": 12
+      },
+      "confusion_command_rows_plan_cols": [
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        4.0
+       ]
+      ],
+      "rows": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "cols": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "per_command_recall": {
+       "LEFT": 1.0,
+       "STRAIGHT": null,
+       "RIGHT": 0.8
+      },
+      "per_command_n": {
+       "LEFT": 5.0,
+       "STRAIGHT": 0.0,
+       "RIGHT": 5.0
+      },
+      "_what": "arm: turn-active (LEFT u RIGHT commands) = HEADLINE"
+     },
+     "per_class": {
+      "LEFT": {
+       "n": 5,
+       "n_logs": 5,
+       "adherence": {
+        "point": 1.0,
+        "ci95": [
+         1.0,
+         1.0
+        ]
+       },
+       "executed_direction_counts": [
+        5.0,
+        0.0,
+        0.0
+       ]
+      },
+      "STRAIGHT": {
+       "n": 20,
+       "n_logs": 17,
+       "adherence": {
+        "point": 0.95,
+        "ci95": [
+         0.8571428571428571,
+         1.0
+        ]
+       },
+       "executed_direction_counts": [
+        1.0,
+        19.0,
+        0.0
+       ]
+      },
+      "RIGHT": {
+       "n": 5,
+       "n_logs": 5,
+       "adherence": {
+        "point": 0.8,
+        "ci95": [
+         0.4,
+         1.0
+        ]
+       },
+       "executed_direction_counts": [
+        0.0,
+        1.0,
+        4.0
+       ]
+      }
+     }
+    },
+    "S_GOAL": {
+     "LEFT": {
+      "n": 5,
+      "n_logs": 5,
+      "endpoint_error_m": {
+       "point": 1.148192680784874,
+       "ci95": [
+        0.7225770570784043,
+        1.6304714578666217
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.11989385295395835,
+       "ci95": [
+        0.10179945245647977,
+        0.13784743807291713
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9674535057882123,
+       "ci95": [
+        0.9162833821584392,
+        1.0293343102730355
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.24213758085414222,
+       "ci95": [
+        -1.0733058562323325,
+        0.31134932325914366
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 0.5790685996254371,
+       "ci95": [
+        0.19294862791401793,
+        1.219138333839487
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 0.9680691243240235,
+       "n_defined": 5,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "STRAIGHT": {
+      "n": 20,
+      "n_logs": 17,
+      "endpoint_error_m": {
+       "point": 1.7410374356436331,
+       "ci95": [
+        1.1076626698103396,
+        2.4005655057217585
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.03048275892635886,
+       "ci95": [
+        0.008904585764535516,
+        0.06300721075007541
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9730075124337372,
+       "ci95": [
+        0.9325237886549687,
+        1.027328898078123
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": 0.007830217361021746,
+       "ci95": [
+        -0.2898330657598411,
+        0.3554185663330193
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 0.34102267236562955,
+       "ci95": [
+        0.11041826457107683,
+        0.6343489747270658
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 1.0819656441099457,
+       "n_defined": 20,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "RIGHT": {
+      "n": 5,
+      "n_logs": 5,
+      "endpoint_error_m": {
+       "point": 1.868264749445214,
+       "ci95": [
+        0.650117277193734,
+        3.4117408855742353
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.19398524994028304,
+       "ci95": [
+        0.056485749689284236,
+        0.4221535888301354
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9138863524398172,
+       "ci95": [
+        0.7768079638726688,
+        0.9787114482648146
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.5489749304502809,
+       "ci95": [
+        -1.9566049969017272,
+        0.6859657687612973
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 1.1856279237055816,
+       "ci95": [
+        0.41315037988924885,
+        2.163894796076131
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 0.8984398247522982,
+       "n_defined": 5,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "TURN_ACTIVE": {
+      "n": 10,
+      "n_logs": 10,
+      "endpoint_error_m": {
+       "point": 1.508228715115044,
+       "ci95": [
+        0.8473278244852673,
+        2.3647218008649364
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.1569395514471207,
+       "ci95": [
+        0.0856590200764704,
+        0.2727129592530982
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9392945568659611,
+       "ci95": [
+        0.8705436982602516,
+        0.9885934855009396
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.39555625565221153,
+       "ci95": [
+        -1.1634844157883206,
+        0.288891371407989
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 0.8823482616655095,
+       "ci95": [
+        0.38534479253704884,
+        1.4814963325035757
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 0.9332544745381609,
+       "n_defined": 10,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     }
+    },
+    "labeller_provenance": {
+     "n": 30,
+     "n_heading_held_from_last_moving_step": 4,
+     "n_never_moved": 0,
+     "dt_s": 0.5,
+     "n_poses": 8
+    },
+    "estimator": "paired log-cluster bootstrap over the navtest logs, 10,000 resamples, 95 %, seed 20260927: the resample stream of proxy_eval.boot (command_adherence.resample_weights), arm and base on identical tokens and identical resamples; per-token means = resampled sum / resampled count, route-progress = resampled sum of plan arc / resampled sum of logged arc. It answers 'another draw of LOGS'; training variance (one seed per arm, H-ESTIM-SEED-1) is unmeasured; inference is deterministic. A separated interval is necessary, not sufficient, for a lever claim.",
+    "authority": "NONE. STRATEGIC is a REPORTED family (PI 2026-11-16: not paused). It is not a decision bar and carries no authority over any PREREG; PREREG_P5C froze its bars before the ruling. Quote it only with the estimator and n.",
+    "paired_arm_minus_base": {
+     "S_DEC": {
+      "all_tokens": {
+       "n": 30.0,
+       "n_logs": 23,
+       "accuracy_delta": {
+        "point": 0.06666666666666667,
+        "ci95": [
+         0.0,
+         0.16666666666666666
+        ],
+        "separated": false
+       },
+       "kappa_delta": {
+        "point": 0.1523809523809524,
+        "ci95": [
+         0.0,
+         0.3925317089452603
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       }
+      },
+      "turn_active": {
+       "n": 10.0,
+       "n_logs": 10,
+       "accuracy_delta": {
+        "point": 0.2,
+        "ci95": [
+         0.0,
+         0.5
+        ],
+        "separated": false
+       },
+       "kappa_delta": {
+        "point": 0.2797202797202797,
+        "ci95": [
+         0.0,
+         0.625
+        ],
+        "separated": false,
+        "n_undefined_resamples": 12
+       }
+      },
+      "per_class": {
+       "LEFT": {
+        "point": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "separated": false
+       },
+       "STRAIGHT": {
+        "point": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "separated": false
+       },
+       "RIGHT": {
+        "point": 0.4,
+        "ci95": [
+         0.0,
+         0.8
+        ],
+        "separated": false
+       }
+      }
+     },
+     "S_GOAL": {
+      "LEFT": {
+       "n": 5,
+       "n_logs": 5,
+       "endpoint_error_m": {
+        "point": -1.9124018753285446,
+        "ci95": [
+         -2.610803977587585,
+         -1.358502829539956
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": -0.1423761665832445,
+        "ci95": [
+         -0.2617677461896493,
+         -0.0333284164122615
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": -0.07154839408375868,
+        "ci95": [
+         -0.23252670892120708,
+         0.027886627718713197
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.9301050662994386,
+        "ci95": [
+         -0.8020616054534913,
+         2.662271738052368
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": -1.6186110081888794,
+        "ci95": [
+         -2.1791939000464815,
+         -0.9985563562934644
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       }
+      },
+      "STRAIGHT": {
+       "n": 20,
+       "n_logs": 17,
+       "endpoint_error_m": {
+        "point": -1.8970602519092252,
+        "ci95": [
+         -3.4299395376786794,
+         -0.5094076889198232
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": -0.0159739952500885,
+        "ci95": [
+         -0.03896720910685471,
+         0.00011329237317774872
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": -0.05597899163674147,
+        "ci95": [
+         -0.17012651704158283,
+         0.035558566043623605
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.14534848118200905,
+        "ci95": [
+         0.0021281547481304917,
+         0.32580621939352056
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": -0.15693036581486225,
+        "ci95": [
+         -0.3850414147777333,
+         -0.008142932416572731
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       }
+      },
+      "RIGHT": {
+       "n": 5,
+       "n_logs": 5,
+       "endpoint_error_m": {
+        "point": -3.0578517024360163,
+        "ci95": [
+         -4.372522793278588,
+         -1.7431806115934485
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": -0.2544877261442396,
+        "ci95": [
+         -0.6727285606188376,
+         0.02109231014603772
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": -0.015346973371437422,
+        "ci95": [
+         -0.20396594882864127,
+         0.1256612303946678
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 1.5170551255345346,
+        "ci95": [
+         -1.9603102058172226,
+         5.371081735193729
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": -2.5274437748780443,
+        "ci95": [
+         -4.269539566771832,
+         -0.8037281215190888
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       }
+      },
+      "TURN_ACTIVE": {
+       "n": 10,
+       "n_logs": 10,
+       "endpoint_error_m": {
+        "point": -2.485126788882282,
+        "ci95": [
+         -3.324876016482624,
+         -1.697962584389971
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": -0.1984319463637421,
+        "ci95": [
+         -0.41230996006651005,
+         -0.04377434869889141
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": -0.04200467491497417,
+        "ci95": [
+         -0.16340104702523794,
+         0.058398548817721885
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 1.2235800959169865,
+        "ci95": [
+         -0.6897255768626928,
+         3.275486539062112
+        ],
+        "separated": false,
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": -2.073027391533462,
+        "ci95": [
+         -3.110846914925763,
+         -1.1438347190727576
+        ],
+        "separated": true,
+        "n_undefined_resamples": 0
+       }
+      }
+     }
+    }
+   }
+  },
+  "A0": {
+   "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+   "n_tokens": 30,
+   "n_logs": 23,
+   "command_counts": {
+    "LEFT": 5,
+    "STRAIGHT": 20,
+    "RIGHT": 5,
+    "UNKNOWN": 0
+   },
+   "turn_active_n": 10,
+   "bridge_estimator": {},
+   "arm": {
+    "s_dec_adherent": {
+     "n": 10,
+     "n_logs": 10,
+     "mean": 0.7,
+     "status": "OK",
+     "lo": 0.4,
+     "hi": 1.0
+    },
+    "s_goal_endpoint_error_m": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 3.756516959701013,
+     "status": "OK",
+     "lo": 2.6455,
+     "hi": 5.0383
+    },
+    "s_goal_heading_err_rad": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 0.1494283353879192,
+     "status": "OK",
+     "lo": 0.0734,
+     "hi": 0.245
+    },
+    "s_goal_lateral_offset_m": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": -0.6313909597370574,
+     "status": "OK",
+     "lo": -1.3545,
+     "hi": 0.0892
+    },
+    "s_goal_route_progress_token_ratio": {
+     "n": 30,
+     "n_logs": 23,
+     "mean": 1.2257406322161168,
+     "status": "OK",
+     "lo": 0.9655,
+     "hi": 1.588
+    }
+   },
+   "refe_native": {
+    "S_DEC": {
+     "all_tokens": {
+      "n": 30,
+      "n_logs": 23,
+      "accuracy": {
+       "point": 0.8666666666666667,
+       "ci95": [
+        0.7419354838709677,
+        0.967741935483871
+       ]
+      },
+      "kappa": {
+       "point": 0.7142857142857143,
+       "ci95": [
+        0.4161061578405919,
+        0.9324009324009325
+       ],
+       "n_undefined_resamples": 0
+      },
+      "confusion_command_rows_plan_cols": [
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        1.0,
+        19.0,
+        0.0
+       ],
+       [
+        0.0,
+        3.0,
+        2.0
+       ]
+      ],
+      "rows": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "cols": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "per_command_recall": {
+       "LEFT": 1.0,
+       "STRAIGHT": 0.95,
+       "RIGHT": 0.4
+      },
+      "per_command_n": {
+       "LEFT": 5.0,
+       "STRAIGHT": 20.0,
+       "RIGHT": 5.0
+      },
+      "_what": "arm: all tokens"
+     },
+     "turn_active": {
+      "n": 10,
+      "n_logs": 10,
+      "accuracy": {
+       "point": 0.7,
+       "ci95": [
+        0.4,
+        1.0
+       ]
+      },
+      "kappa": {
+       "point": 0.5384615384615384,
+       "ci95": [
+        0.25,
+        1.0
+       ],
+       "n_undefined_resamples": 10
+      },
+      "confusion_command_rows_plan_cols": [
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        3.0,
+        2.0
+       ]
+      ],
+      "rows": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "cols": [
+       "LEFT",
+       "STRAIGHT",
+       "RIGHT"
+      ],
+      "per_command_recall": {
+       "LEFT": 1.0,
+       "STRAIGHT": null,
+       "RIGHT": 0.4
+      },
+      "per_command_n": {
+       "LEFT": 5.0,
+       "STRAIGHT": 0.0,
+       "RIGHT": 5.0
+      },
+      "_what": "arm: turn-active (LEFT u RIGHT commands) = HEADLINE"
+     },
+     "per_class": {
+      "LEFT": {
+       "n": 5,
+       "n_logs": 5,
+       "adherence": {
+        "point": 1.0,
+        "ci95": [
+         1.0,
+         1.0
+        ]
+       },
+       "executed_direction_counts": [
+        5.0,
+        0.0,
+        0.0
+       ]
+      },
+      "STRAIGHT": {
+       "n": 20,
+       "n_logs": 17,
+       "adherence": {
+        "point": 0.95,
+        "ci95": [
+         0.8571428571428571,
+         1.0
+        ]
+       },
+       "executed_direction_counts": [
+        1.0,
+        19.0,
+        0.0
+       ]
+      },
+      "RIGHT": {
+       "n": 5,
+       "n_logs": 5,
+       "adherence": {
+        "point": 0.4,
+        "ci95": [
+         0.0,
+         0.8
+        ]
+       },
+       "executed_direction_counts": [
+        0.0,
+        3.0,
+        2.0
+       ]
+      }
+     }
+    },
+    "S_GOAL": {
+     "LEFT": {
+      "n": 5,
+      "n_logs": 5,
+      "endpoint_error_m": {
+       "point": 3.0605945561134185,
+       "ci95": [
+        2.691386713213833,
+        3.412156955091196
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.26227001953720286,
+       "ci95": [
+        0.13333513795420748,
+        0.385138170490296
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 1.039001899871971,
+       "ci95": [
+        0.9349583982570014,
+        1.205471690104813
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -1.1722426471535807,
+       "ci95": [
+        -2.8677206109327984,
+        0.6820322525497039
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 2.1976796078143166,
+       "ci95": [
+        1.3903904565955558,
+        2.8677206109327984
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 1.0756225127243828,
+       "n_defined": 5,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "STRAIGHT": {
+      "n": 20,
+      "n_logs": 17,
+      "endpoint_error_m": {
+       "point": 3.6380976875528583,
+       "ci95": [
+        2.063092204034113,
+        5.373273380459896
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.04645675417644736,
+       "ci95": [
+        0.011974425957852185,
+        0.08895054670232154
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 1.0289865040704786,
+       "ci95": [
+        0.9098356996900017,
+        1.1817382587611611
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.1375182638209873,
+       "ci95": [
+        -0.5989898448604614,
+        0.3143039966592773
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 0.4979530381804918,
+       "ci95": [
+        0.12956738502819912,
+        0.9632202480464923
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 1.3327095469689039,
+       "n_defined": 20,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "RIGHT": {
+      "n": 5,
+      "n_logs": 5,
+      "endpoint_error_m": {
+       "point": 4.926116451881231,
+       "ci95": [
+        3.126551811324803,
+        6.304998756954991
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.44847297608452263,
+       "ci95": [
+        0.049186278203044644,
+        0.8549294425700538
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9292333258112546,
+       "ci95": [
+        0.728980064597053,
+        1.131707729886638
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -2.0660300559848155,
+       "ci95": [
+        -5.060051689904289,
+        1.6578607813801582
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 3.713071698583626,
+       "ci95": [
+        1.572823142180692,
+        5.73270559628744
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 0.9479830926967047,
+       "n_defined": 5,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     },
+     "TURN_ACTIVE": {
+      "n": 10,
+      "n_logs": 10,
+      "endpoint_error_m": {
+       "point": 3.993355503997326,
+       "ci95": [
+        3.0263776367464237,
+        5.016148304889668
+       ],
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": 0.3553714978108628,
+       "ci95": [
+        0.1516043973779266,
+        0.5961197461747283
+       ],
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.9812992317809353,
+       "ci95": [
+        0.862021022169889,
+        1.108974323066836
+       ],
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -1.6191363515691979,
+       "ci95": [
+        -3.4818773164463948,
+        0.2991412941331023
+       ],
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 2.9553756531989714,
+       "ci95": [
+        1.8597426666152468,
+        4.137843426961903
+       ],
+       "n_undefined_resamples": 0
+      },
+      "descriptive_mean_token_ratio": {
+       "mean_per_token_ratio": 1.0118028027105437,
+       "n_defined": 10,
+       "n_excluded_gt_arc_below_min": 0,
+       "min_gt_arc_m": 1.0,
+       "descriptive_only": true
+      }
+     }
+    },
+    "labeller_provenance": {
+     "n": 30,
+     "n_heading_held_from_last_moving_step": 2,
+     "n_never_moved": 0,
+     "dt_s": 0.5,
+     "n_poses": 8
+    },
+    "estimator": "paired log-cluster bootstrap over the navtest logs, 10,000 resamples, 95 %, seed 20260927: the resample stream of proxy_eval.boot (command_adherence.resample_weights), arm and base on identical tokens and identical resamples; per-token means = resampled sum / resampled count, route-progress = resampled sum of plan arc / resampled sum of logged arc. It answers 'another draw of LOGS'; training variance (one seed per arm, H-ESTIM-SEED-1) is unmeasured; inference is deterministic. A separated interval is necessary, not sufficient, for a lever claim.",
+    "authority": "NONE. STRATEGIC is a REPORTED family (PI 2026-11-16: not paused). It is not a decision bar and carries no authority over any PREREG; PREREG_P5C froze its bars before the ruling. Quote it only with the estimator and n."
+   }
+  }
+ },
+ "status": "OK-SUBSET (a fixture, not the navtest read: the bars need the FULL split)",
+ "seconds": 51.4
+}

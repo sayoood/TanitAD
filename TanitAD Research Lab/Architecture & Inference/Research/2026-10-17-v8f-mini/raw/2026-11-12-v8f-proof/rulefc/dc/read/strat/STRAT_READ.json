@@ -1,0 +1,509 @@
+{
+ "controls": {
+  "s4": {
+   "pass": true,
+   "checks": [
+    {
+     "name": "line: labels at the first logged steps reaching 30/50/80 m",
+     "ok": true
+    },
+    {
+     "name": "line: checkpoint on the label -> pos 0, lat 0, head 0",
+     "ok": true
+    },
+    {
+     "name": "line: checkpoint 1.5 m sideways -> lat 1.5, pos 1.5, along unchanged",
+     "ok": true
+    },
+    {
+     "name": "line: checkpoint 4 m along the track -> along +4, lat 0",
+     "ok": true
+    },
+    {
+     "name": "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+     "ok": true
+    },
+    {
+     "name": "circle R=100: label positions equal the analytic ones to the step",
+     "ok": true
+    },
+    {
+     "name": "short track: 30 and 50 valid, 80 invalid",
+     "ok": true
+    },
+    {
+     "name": "join label: known pose and label -> analytic world position and heading",
+     "ok": true
+    },
+    {
+     "name": "join label: validity passes through (third arc invalid), a step outside the clip's label rows reads invalid",
+     "ok": true
+    },
+    {
+     "name": "join label: checkpoint on its label -> pos 0, head 0, along 0; invalid arc reads NaN",
+     "ok": true
+    },
+    {
+     "name": "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0",
+     "ok": true
+    }
+   ],
+   "all_checks_hold": true,
+   "planted_fault_fails": true,
+   "planted_fault_checks_failed": [
+    "line: labels at the first logged steps reaching 30/50/80 m",
+    "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+    "circle R=100: label positions equal the analytic ones to the step",
+    "short track: 30 and 50 valid, 80 invalid"
+   ],
+   "planted_fault_2_checks_failed": [
+    "join label: known pose and label -> analytic world position and heading",
+    "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0"
+   ]
+  },
+  "s1": {
+   "max_dxy_m": 6.996529623393144e-05,
+   "max_dpsi_rad": 5.175722677108752e-07,
+   "per_file": {
+    "H_RQ50KHBX_s0": [
+     6.719544171573943e-05,
+     4.544854164123535e-07
+    ],
+    "H_RQ50KHBX_s1": [
+     6.996529623393144e-05,
+     4.0978193283081055e-07
+    ],
+    "H_RQ50KHBX_s2": [
+     5.2714516357355024e-05,
+     5.026711065170275e-07
+    ],
+    "H_RQ50KV1X_s0": [
+     6.719544171573943e-05,
+     4.544854164123535e-07
+    ],
+    "H_RQ50KV1X_s1": [
+     6.996529623393144e-05,
+     4.0978193283081055e-07
+    ],
+    "H_RQ50KV1X_s2": [
+     5.252139482081475e-05,
+     5.175722677108752e-07
+    ],
+    "H_RQ50KHB_s0": [
+     6.719544171573943e-05,
+     4.337532359954821e-07
+    ],
+    "H_RQ50KHB_s1": [
+     6.996529623393144e-05,
+     4.0978193283081055e-07
+    ],
+    "H_RQ50KHB_s2": [
+     5.252139482081475e-05,
+     4.6634952610702385e-07
+    ],
+    "H_RQ50KV1_s0": [
+     6.719544171573943e-05,
+     4.337532359954821e-07
+    ],
+    "H_RQ50KV1_s1": [
+     6.996529623393144e-05,
+     5.101216871139513e-07
+    ],
+    "H_RQ50KV1_s2": [
+     5.252139482081475e-05,
+     4.6634952610702385e-07
+    ],
+    "H_RQ50KE1_s0": [
+     6.719544171573943e-05,
+     4.337532359954821e-07
+    ],
+    "H_RQ50KE1_s1": [
+     6.996529623393144e-05,
+     4.0978193283081055e-07
+    ],
+    "H_RQ50KE1_s2": [
+     5.252139482081475e-05,
+     4.6634952610702385e-07
+    ]
+   },
+   "pass": true
+  },
+  "s2": {
+   "max_first_tick_anchor_dist_m": 0.0,
+   "n_rows_anchor_not_t0": 0,
+   "files": [
+    "H_RQ50KHBX_s0",
+    "H_RQ50KHBX_s1",
+    "H_RQ50KHBX_s2",
+    "H_RQ50KV1X_s0",
+    "H_RQ50KV1X_s1",
+    "H_RQ50KV1X_s2",
+    "H_RQ50KHB_s0",
+    "H_RQ50KHB_s1",
+    "H_RQ50KHB_s2",
+    "H_RQ50KV1_s0",
+    "H_RQ50KV1_s1",
+    "H_RQ50KV1_s2",
+    "H_RQ50KE1_s0",
+    "H_RQ50KE1_s1",
+    "H_RQ50KE1_s2"
+   ],
+   "pass": true
+  },
+  "s6": {
+   "per_file": {
+    "H_RQ50KHBX_s0": true,
+    "H_RQ50KHBX_s1": true,
+    "H_RQ50KHBX_s2": true,
+    "H_RQ50KV1X_s0": true,
+    "H_RQ50KV1X_s1": true,
+    "H_RQ50KV1X_s2": true,
+    "H_RQ50KHB_s0": true,
+    "H_RQ50KHB_s1": true,
+    "H_RQ50KHB_s2": true,
+    "H_RQ50KV1_s0": true,
+    "H_RQ50KV1_s1": true,
+    "H_RQ50KV1_s2": true,
+    "H_RQ50KE1_s0": true,
+    "H_RQ50KE1_s1": true,
+    "H_RQ50KE1_s2": true
+   },
+   "pass": true
+  },
+  "s9": {
+   "pass": true,
+   "n_files": 15,
+   "missing": []
+  },
+  "s3": {
+   "pass": true,
+   "computable": true,
+   "windows": 2399,
+   "max_abs_diff_pos_m": 5.161236021899995e-14,
+   "max_abs_diff_head_deg": 2.842170943040401e-14,
+   "same_rows_invalid": true,
+   "n_valid_per_arc": [
+    2322,
+    2319,
+    2294
+   ],
+   "known_value_from": "F:\\TanitAD-scratch\\v8proof\\rhacc10k/tree\\taniteval\\taniteval\\v8f_consistency.py",
+   "note": "Amendment 1 of the card; differences only"
+  },
+  "episode_map": {
+   "all_windows_mapped": true,
+   "n_episodes": 141,
+   "n_windows": 2399
+  },
+  "s5": {
+   "pass": true,
+   "largest_difference": 0.0,
+   "n_comparisons": 48,
+   "note": "first-tick cells equal across the runs of one model that start from the logged state (pre-rolled runs excluded); n_comparisons 0 means no group had two such runs (not judged)"
+  }
+ },
+ "inputs": {
+  "H_RQ50KHBX_s0": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHBX_s0\\ticks\\ticks_H_RQ50KHBX_s0_m10_causal_heads.npz",
+   "sha256": "dcfd9d65de2104fa333bad1b396616c7e36f84c4f42a2e45923acfe4c3971367"
+  },
+  "H_RQ50KHBX_s1": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHBX_s1\\ticks\\ticks_H_RQ50KHBX_s1_m10_causal_heads.npz",
+   "sha256": "348239c9979e142a17af08726830d7c3bc8f38d1e028f0d0da3e295f096577c5"
+  },
+  "H_RQ50KHBX_s2": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHBX_s2\\ticks\\ticks_H_RQ50KHBX_s2_m10_causal_heads.npz",
+   "sha256": "179d60040a578d332d85d4c323ab38ac46dd75fff4308ba1906c66272bed479a"
+  },
+  "H_RQ50KV1X_s0": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1X_s0\\ticks\\ticks_H_RQ50KV1X_s0_m10_causal_heads.npz",
+   "sha256": "8745fc36a17ab43ba5a9f4174374b1e4360ff972daf2893c102c302e86410521"
+  },
+  "H_RQ50KV1X_s1": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1X_s1\\ticks\\ticks_H_RQ50KV1X_s1_m10_causal_heads.npz",
+   "sha256": "903379e0cb8005dc2e14ff6095bfc204183e2fae6bd7bd7837b308cc28e428d3"
+  },
+  "H_RQ50KV1X_s2": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1X_s2\\ticks\\ticks_H_RQ50KV1X_s2_m10_causal_heads.npz",
+   "sha256": "a53993b7d4f53efa1effab7ed5962e4e7e7fd20cc963f327df6098227e363e51"
+  },
+  "H_RQ50KHB_s0": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHB_s0\\ticks\\ticks_H_RQ50KHB_s0_m10_causal_heads.npz",
+   "sha256": "7c1df5a0d953d6e590de55bd7577debe714507f6c6e88a49b36faf99e49558dc"
+  },
+  "H_RQ50KHB_s1": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHB_s1\\ticks\\ticks_H_RQ50KHB_s1_m10_causal_heads.npz",
+   "sha256": "b0fc2cb21e8518d0481578a5ad76233adffe5e0800368cc3c31df6fb9b0a1a23"
+  },
+  "H_RQ50KHB_s2": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KHB_s2\\ticks\\ticks_H_RQ50KHB_s2_m10_causal_heads.npz",
+   "sha256": "4b80c5b50ec85055c52445e79dcb436881d29b75a1d811549748969019b3d761"
+  },
+  "H_RQ50KV1_s0": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1_s0\\ticks\\ticks_H_RQ50KV1_s0_m10_causal_heads.npz",
+   "sha256": "c14072321852cff86ee5546b023db7d9934abdb5cd0502e5d05c2e42ed42c75f"
+  },
+  "H_RQ50KV1_s1": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1_s1\\ticks\\ticks_H_RQ50KV1_s1_m10_causal_heads.npz",
+   "sha256": "ec7fd9acffa298d2bb79fdc47b5dd731b124ecd4dc2cbb230ad1a8ef14c077da"
+  },
+  "H_RQ50KV1_s2": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KV1_s2\\ticks\\ticks_H_RQ50KV1_s2_m10_causal_heads.npz",
+   "sha256": "6ee3836f1fc2e02f2e953f55ba353ec9373fe7be5d45d119f1e5f9d805e32473"
+  },
+  "H_RQ50KE1_s0": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KE1_s0\\ticks\\ticks_H_RQ50KE1_s0_m10_causal_heads.npz",
+   "sha256": "d57ddf68dd203368bf1b0e0be6469155c258f4e206746ef2c2b31aa2ee0ae1ac"
+  },
+  "H_RQ50KE1_s1": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KE1_s1\\ticks\\ticks_H_RQ50KE1_s1_m10_causal_heads.npz",
+   "sha256": "f05172765fa15dfb919fc6eed1d9c7d929bb779440a04d49882a854be41f3c2f"
+  },
+  "H_RQ50KE1_s2": {
+   "path": "F:/TanitAD-scratch/v8proof/rulefc/hk/pull\\H_RQ50KE1_s2\\ticks\\ticks_H_RQ50KE1_s2_m10_causal_heads.npz",
+   "sha256": "3b885daabb459df2406b8c340fc884c1ba7ae7a3164a4a8b13afd65674a55e77"
+  }
+ },
+ "stage_A_pass": true,
+ "runs": [
+  "H_RQ50KHBX",
+  "H_RQ50KV1X",
+  "H_RQ50KHB",
+  "H_RQ50KV1",
+  "H_RQ50KE1"
+ ],
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "windows": null,
+ "pairs": {
+  "DX": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.00494173544119837,
+     "lo": -0.0010294579416670867,
+     "hi": 0.01124527238403938,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.0024039889554069312,
+      0.009672836766224492,
+      0.002747283435303169
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.009543703635717979,
+     "lo": 0.0010994509123231366,
+     "hi": 0.020251497542031212,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2299,
+      2299,
+      2299
+     ],
+     "per_seed": [
+      0.005309604771300491,
+      0.015452104126252749,
+      0.0078694020096007
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.016024516965719517,
+     "lo": 0.0023509723756255088,
+     "hi": 0.03371814768901052,
+     "verdict": "WORSE",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.009536804105662358,
+      0.02717663676485812,
+      0.011360110026638079
+     ]
+    }
+   ],
+   "reading": "MIXED"
+  },
+  "RV": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.008221272127512126,
+     "lo": -0.003214710305756718,
+     "hi": 0.02091929468529069,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.03933986208828901,
+      -0.0450987856814897,
+      0.03043619375436256
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.006161036814830663,
+     "lo": -0.014501439160785168,
+     "hi": 0.030174139080939234,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2299,
+      2299,
+      2299
+     ],
+     "per_seed": [
+      0.0369394014060498,
+      -0.051011706643284326,
+      0.03255541568172651
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": -0.003499485617917696,
+     "lo": -0.050827648192919614,
+     "hi": 0.04701053169932314,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.041691505633084776,
+      -0.05533889893839064,
+      0.003148936451552784
+     ]
+    }
+   ],
+   "reading": "NOT-SEPARATED"
+  },
+  "RB": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.008426765584920887,
+     "lo": -0.0029388810655103935,
+     "hi": 0.022718764032787712,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.03903394247649465,
+      -0.040386081473927346,
+      0.02664566842702958
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.009346460778914083,
+     "lo": -0.011001487036100627,
+     "hi": 0.036179080050647794,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2299,
+      2299,
+      2299
+     ],
+     "per_seed": [
+      0.03414872663929109,
+      -0.039475659535279074,
+      0.03336631523273024
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.006952677860418602,
+     "lo": -0.0400502492864284,
+     "hi": 0.05480768877906885,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.031201427841276996,
+      -0.018971348407741305,
+      0.00862795414772012
+     ]
+    }
+   ],
+   "reading": "NOT-SEPARATED"
+  },
+  "DO": {
+   "pos_30_50_80m_third_tick": [
+    {
+     "arc_m": 30.0,
+     "mean": 0.0047362419837896075,
+     "lo": -0.000522377639590142,
+     "hi": 0.010469580904748636,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2312,
+      2313,
+      2313
+     ],
+     "per_seed": [
+      0.0027099085672012825,
+      0.00496013255866214,
+      0.006537808762636147
+     ]
+    },
+    {
+     "arc_m": 50.0,
+     "mean": 0.006382295623768801,
+     "lo": -0.0009039163418218959,
+     "hi": 0.014815693062900535,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2300,
+      2299,
+      2299
+     ],
+     "per_seed": [
+      0.008171549119779025,
+      0.003916057018247492,
+      0.007058502458596973
+     ]
+    },
+    {
+     "arc_m": 80.0,
+     "mean": 0.00557235348738322,
+     "lo": -0.00846475295467028,
+     "hi": 0.02023959635221904,
+     "verdict": "NOT-SEPARATED",
+     "n_per_seed": [
+      2275,
+      2275,
+      2275
+     ],
+     "per_seed": [
+      0.02002688189747014,
+      -0.009190913765791219,
+      0.00588109233047074
+     ]
+    }
+   ],
+   "reading": "NOT-SEPARATED"
+  }
+ },
+ "stage_B_pass": true,
+ "ALL_PASS": true
+}
