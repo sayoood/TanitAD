@@ -117,6 +117,7 @@ from tanitad.train import plan_wires_flag as _pwf  # noqa: E402  refcv9 C8: --r9
 from tanitad.train import box_depth_aux_flag as _bda  # noqa: E402  refcv9 C3: --r9-box-depth-aux / --w-box-depth (OFF: nothing)
 from tanitad.refs import refcv10_bevsem as _r10b  # noqa: E402  refcv10 R10-BEV (the BEV semantic head on the planner BEV, NAVSIM labels): --r10-bev-sem / --w-r10-bev-sem / --r10-bev-labels(-md5) (OFF: nothing)
 from tanitad.refs import refcv10_bev_resume as _r10bres  # noqa: E402  refcv10 R10-BEV (the warm restart admitting the new head)
+from tanitad.train import bev_dose_ctl as _bdc  # noqa: E402  refcv10 R10-BEV dose: the K2DC share controller attached to the r10_bev_sem term (--r10-bev-share-*; OFF = target None: nothing built)
 from tanitad.train import persp3d_aux_flag as _p3f  # noqa: E402  refcv9 C4: --r9-box-persp-aux / --w-box-persp (B2) and --r9-box-bev2-aux / --w-box-bev2 (B2c) (OFF: nothing)
 from tanitad.train import bev_warp_flag as _bw  # noqa: E402  refcv9 T1: --r9-bev-warp / --r9-bev-warp-lags / --r9-bev-warp-shuffle (OFF: nothing)
 from tanitad.train import box_c5_flag as _bc5  # noqa: E402  refcv9 C5-REST (arm B4): --r9-box-layers (OFF: nothing)
@@ -205,6 +206,8 @@ _pwf.register_dvb_levers(_dvb.register)
 _bda.register_dvb_levers(_dvb.register)
 # refcv10 R10-BEV: --r10-bev-sem is a `built` lever (the head on the perception branch), --w-r10-bev-sem a `loss` lever (model._w_r10_bev_sem), the label path / md5 `elsewhere`
 _r10b.register_dvb_levers(_dvb.register)
+# refcv10 R10-BEV dose: --r10-bev-share-target / -every / -group / --r10-bev-w-bounds are `built` levers (the controller object model._r10_bev_dose_ctl)
+_bdc.register_dvb_levers(_dvb.register)
 # refcv9 C4: --r9-box-persp-aux / --r9-box-bev2-aux are `built` levers (the head on the perception branch), --w-box-persp / --w-box-bev2 `loss` levers
 _p3f.register_dvb_levers(_dvb.register)
 # refcv9 T1v: --r9-hist-supervise-geom (the geometry-only supervision mask, `built` lever: bev_warp_flag.dvb_check_hist_geom)
@@ -953,6 +956,7 @@ def _pin_refcv8(cfg, args) -> None:
     except ValueError as e:
         raise SystemExit(f"[refcv8] --grad-share-at: {e}")
     _mdc.pin_args(args)          # K2DC: --map-hires-share-*'s refusals (a no-op while --map-hires-share-target is unset)
+    _bdc.pin_args(args)          # refcv10 R10-BEV dose: --r10-bev-share-*'s refusals (target needs --r10-bev-sem and an initial weight inside the bounds; a no-op while --r10-bev-share-target is unset)
     _mgs.pin_args(args)          # --map-hires-trunk-grad-scale's refusals (outside [0, 1]; < 1 needs the banded head; a no-op at 1.0)
     _fam1.pin_args(args)         # FAM-1: FL1's detach (refused with --map-hires-share-target) and FL2's weight / ref pair; an unfilled @@FILL placeholder in a path flag (a no-op when all are off)
     if bool(getattr(args, "smoke_seed_ego_frames", False)) and int(getattr(args, "steps", 0) or 0) > 100:
@@ -5747,7 +5751,7 @@ def _ckpt_payload(model, opt, step, dpos, n_windows, args, ema, b1) -> dict:
                          "n": n_windows, "seed": int(args.seed),
                          "batch_size": int(args.batch)},
             "param_names": _opt_param_names(model, opt),
-            **_ema_ckpt_extra(ema, b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}
+            **_bdc.ckpt_extra(model), **_ema_ckpt_extra(ema, b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}
 
 
 def _ema_summary_extra(ema, b1) -> dict:
@@ -11278,6 +11282,12 @@ def train(args) -> dict:
     if _dose is not None:
         model._map_dose_ctl = _dose
         _dose_groups = _mdc.groups_for(model, _dose)
+    # refcv10 R10-BEV dose: the SECOND controller (the r10_bev_sem term; None = OFF: nothing attached, `--w-r10-bev-sem` stays a constant). Same place, same reason as K2DC's.
+    _bdose = _bdc.controller_for(args)
+    _bdose_groups = {}
+    if _bdose is not None:
+        setattr(model, _bdc.MODEL_ATTR, _bdose)
+        _bdose_groups = _bdc.groups_for(model, _bdose)
     _fam1.attach_weight(model, args)      # FAM-1 FL2: the weight / ref path the loss and G-DVB read (OFF: no attribute); the replays call the same hop
     _fam1.attach_anchor(model, args)      # FAM-1 FL2: theta_0 from --r9-trunk-l2sp-ref, frozen (train() only; OFF: nothing)
     _fam1.anchor_check(model, args)       # FAM-1 FL2: the anchor covers exactly the trainable core.encoder tensors, is frozen and is not in the state_dict
@@ -11290,6 +11300,7 @@ def train(args) -> dict:
         _resume_p10_guard(state, model)                              # v8F alpha-1: the same P10, or REFUSE
         _fam1.drop_dose_state(state, args)                           # FAM-1 FL1: its controller-ON source ckpt carries a controller state this launch deliberately drops (detach + no controller only; else nothing)
         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
+        _bdc.resume_guard(state, _bdose, warm_restart=bool(_r10b.is_on(args) and not _r10bres.state_has_new_keys(state)))     # R10-BEV dose: the same, with the ONE exemption of the head's own warm restart (A1's ckpt predates the controller)
         if _r10b.is_on(args) and not _r10bres.state_has_new_keys(state):
             # refcv10 R10-BEV: A1's ckpt.pt has no BEV semantic head -- the ONE declared exemption (refcv10_bev_resume), nothing else relaxes
             _r10b_warm = _r10bres.warm_resume(model, opt, state)
@@ -11349,6 +11360,8 @@ def train(args) -> dict:
     _dvb.refuse_on_mismatch(model, args, build_parser(), where="train")
     if _dose is not None:                       # K2DC: G-DVB read model._w_map_hires == argv's INITIAL weight; from here the run's weight is the controller's (a resume: the checkpoint's)
         model._w_map_hires = float(_dose.w_eff)
+    if _bdose is not None:                      # R10-BEV dose: G-DVB read model._w_r10_bev_sem == argv's INITIAL weight; from here the weight is the controller's (a resume: the checkpoint's)
+        setattr(model, _bdc.WEIGHT_ATTR, float(_bdose.w_eff))
     # ⛔ M18: the record is CHECKED before it is written. A knob that does not
     # reach config.json refuses the run here, not in an audit months later.
     _seams = _seam_stamp(cfg, args)
@@ -11958,6 +11971,11 @@ def train(args) -> dict:
             _dose, model, step + 1, _dose_groups,
             lambda: compute_losses_v3(model, batch, device, mode=args.mode,
                                       ablate_frames=args.ablate_frames, log_metrics=False), TRAJ_WEIGHT)
+        # R10-BEV dose hop 1: the second controller's own fp32 replay (bf16 trunk only; its own schedule, `dcbp_` prefix)
+        _bdose_replay = _bdc.probe_before_forward(
+            _bdose, model, step + 1, _bdose_groups,
+            lambda: compute_losses_v3(model, batch, device, mode=args.mode,
+                                      ablate_frames=args.ablate_frames, log_metrics=False), TRAJ_WEIGHT)
         losses = compute_losses_v3(model, batch, device, mode=args.mode,
                                    ablate_frames=args.ablate_frames,
                                    log_metrics=_logged_after(step, args.log_every, args.steps))
@@ -12045,6 +12063,8 @@ def train(args) -> dict:
                                       losses["loss"], _gs_groups)
         # K2DC hop 2: the controller's reading (BEFORE the backward, `autograd.grad` only) -> its decision `dc_*`; {} when not due / OFF
         _dose_row = _mdc.read_after_losses(_dose, model, losses, step + 1, _dose_groups, TRAJ_WEIGHT, _dose_replay)
+        # R10-BEV dose hop 2: the r10_bev_sem reading (BEFORE the backward) -> its decision `dcb_*`; {} when not due / OFF
+        _bdose_row = _bdc.read_after_losses(_bdose, model, losses, step + 1, _bdose_groups, TRAJ_WEIGHT, _bdose_replay)
         # ⚠️ `subtract` mode reads `.grad`, so it must run AFTER the backward
         # (and the backward must retain the graph for its one aux pass) and
         # BEFORE `clip_grad_norm_`, which rescales `.grad` in place.
@@ -12062,6 +12082,8 @@ def train(args) -> dict:
         # K2DC hop 3: AFTER this step's backward the solved weight becomes `model._w_map_hires`, the attribute `_map_hires_loss` /
         # `_map_banded_loss` multiply the map term by -- so it acts from the NEXT step (no firing: nothing happens)
         _mdc.apply_weight(_dose, model, _dose_row)
+        # R10-BEV dose hop 3: the solved weight becomes `model._w_r10_bev_sem`, the attribute `refcv10_bevsem.loss_term` multiplies the CE by -- from the NEXT step
+        _bdc.apply_weight(_bdose, model, _bdose_row)
         # D-TACGOAL-2: read the gradient HERE -- after backward,
         # before the global clip rescales it, and before the next
         # zero_grad wipes it.
@@ -12153,6 +12175,8 @@ def train(args) -> dict:
                 row.update(_gs_row)
             if _dose_row:                          # K2DC: the controller's probe + decision, exact (never rounded)
                 row.update(_dose_row)
+            if _bdose_row:                         # R10-BEV dose: the second controller's probe (`dcbp_*`) + decision (`dcb_*`), exact
+                row.update(_bdose_row)
             # ⛔ AFTER the rounding comprehension, for the same reason as
             # `_gp_row`: a conflict of -1e-8 rounded to 5 dp reads 0.0, which is
             # "no conflict" -- the exact misreading this instrument exists to
@@ -12219,7 +12243,7 @@ def train(args) -> dict:
                                      "batch_size": int(args.batch)},
                         # optimizer-id-ordered names: stack/scripts/zerograd_gate.py (post-training gate)
                         "param_names": _opt_param_names(model, opt),
-                        **_ema_ckpt_extra(_ema, _b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}, ck)
+                        **_bdc.ckpt_extra(model), **_ema_ckpt_extra(_ema, _b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}, ck)
             # the one line that makes the order VERIFIABLE from train.log
             print(f"[v3:{args.arm}] ckpt step {step} -> {ck.name}",
                   flush=True)
@@ -13975,6 +13999,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "--grad-share-every-th row (the tip's schedule). A reading costs ~16 min inside the fp32 "
                          "replay on Thor (MEASURED 2026-10-11), so a ladder arm reads only where its consumer looks.")
     _mdc.add_arguments(g8)       # K2DC: --map-hires-share-target / -every / -group / --map-hires-w-bounds (target unset = OFF)
+    _bdc.add_arguments(g8)       # refcv10 R10-BEV dose: --r10-bev-share-target / -every / -group / --r10-bev-w-bounds (target unset = OFF)
     _mgs.add_arguments(g8)       # --map-hires-trunk-grad-scale (default 1.0 = OFF: no op, the tip's graph)
     _fam1.add_arguments(g8)      # FAM-1: --r9-map-hires-detach-trunk (FL1), --w-trunk-l2sp / --r9-trunk-l2sp-ref (FL2); every default OFF
     g8.add_argument("--ema-decay", type=float, default=0.0,

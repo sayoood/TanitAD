@@ -15,7 +15,10 @@ R10-BEV = A1X-C's argv + ONE lever: a BEV semantic head (7 NAVSIM/TransFuser cla
 | `scripts/launch_gate.py` | CHANGED (+43) | `LIVE_WEIGHT_RULES["w_r10_bev_sem"]`, profile `r10bev` (x4c + the lever; 2 open items `R10B-PREREG`, `R10B-LABELS`) |
 | `tanitad/eval/refcv7_loader.py` | CHANGED (+1) | builds the head before the strict load (G-EVAL) |
 | `tests/test_r10_bevsem.py`, `tests/test_r10_bevsem_labels.py`, `tests/test_r10_bev_gate.py` | NEW | |
-| `tests/test_declared_vs_built.py` | CHANGED | registry count pin 342 -> 346 (355 if R10-SCR lands too) |
+| `tanitad/train/bev_dose_ctl.py` | NEW (v3) | the K2DC share controller attached to the `r10_bev_sem` term (design: `K2DC_R10BEV_DESIGN.md`) |
+| `tanitad/train/grad_share.py` | CHANGED (v3, +4) | `TERMS` gains `r10_bev_sem` (last), `weights_of` reads `_w_r10_bev_sem` |
+| `tests/test_r10_bev_dose_ctl.py` | NEW (v3) | reachability / update / static-weight control / mutations / G-DVB / gate / OFF |
+| `tests/test_declared_vs_built.py` | CHANGED | registry count pin 342 -> 350 (359 if R10-SCR lands too: +4 BEV head, +4 BEV dose) |
 | `ops/runs.d/nt-r10bev-s0.argv.json` | NEW | = `ARGV_r10bev_s0.json`; `ARGV_DIFF_vs_A1XC.txt` is the whole difference |
 | `tools/bevsem_devkit_parity.py` | NEW | the real-token fidelity control + the size / cost measurement (needs the NAVSIM install) |
 

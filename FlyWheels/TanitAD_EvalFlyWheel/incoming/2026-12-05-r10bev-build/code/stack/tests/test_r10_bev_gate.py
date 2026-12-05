@@ -25,7 +25,9 @@ TAU_RECORD = STACK / "tanitad/configs/refcv8_nav_compliance_tau_train4572.json"
 ACK_FILE = STACK / "tanitad/configs/refcv8_nt/AMENDMENT_ACK_NT.txt"
 ACK_PMAP = [("/home/nvidia/r8ns/nt/inputs", str(ACK_FILE.parent))]
 LEVER = ["--r10-bev-sem", "--w-r10-bev-sem", "1.0", "--r10-bev-labels", "@@FILL:r10_bev_labels@@",
-         "--r10-bev-labels-md5", "@@FILL:r10_bev_labels_md5@@"]
+         "--r10-bev-labels-md5", "@@FILL:r10_bev_labels_md5@@",
+         # the lever's dose controller (K2DC design on the r10_bev_sem term; target PROPOSED, the MM seals it in PREREG_R10BEV sec. 8)
+         "--r10-bev-share-target", "0.10", "--r10-bev-share-every", "250", "--r10-bev-share-group", "trunk", "--r10-bev-w-bounds", "0.1,10"]
 
 
 @pytest.fixture(scope="module")
@@ -80,7 +82,8 @@ def test_RED_a_lever_flag_missing_is_refused_by_name(LG, drop):
     assert any(drop in x for x in r), r
 
 
-@pytest.mark.parametrize("flag,val", [("--w-r10-bev-sem", "0.0"), ("--w-r10-bev-sem", "0.5")])
+@pytest.mark.parametrize("flag,val", [("--w-r10-bev-sem", "0.0"), ("--w-r10-bev-sem", "0.5"), ("--r10-bev-share-target", "0.05"),
+                                      ("--r10-bev-share-every", "500"), ("--r10-bev-share-group", "layer2"), ("--r10-bev-w-bounds", "1,25")])
 def test_RED_a_lever_literal_changed_is_refused(LG, flag, val):
     a = _argv(R10_ARGV)
     a[a.index(flag) + 1] = val

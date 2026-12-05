@@ -1,6 +1,6 @@
 {
  "run": "nt-r10bev-s0",
- "note": "R10-BEV (PREREG_R10BEV, DRAFT): A1X-C argv + ONE lever (the BEV semantic head on the pooled planner BEV, NAVSIM labels); same seed, same warm restart from A1 step-12,478 ckpt.pt staged into --out; profile r10bev",
+ "note": "R10-BEV (PREREG_R10BEV, DRAFT): A1X-C argv + ONE lever, DOSED by the K2DC-design controller on its term (target 0.10 PROPOSED, MM seals in PREREG sec. 8) (the BEV semantic head on the pooled planner BEV, NAVSIM labels); same seed, same warm restart from A1 step-12,478 ckpt.pt staged into --out; profile r10bev",
  "argv": [
   "--arm",
   "hier",
@@ -225,6 +225,14 @@
   "--r10-bev-labels",
   "@@FILL:r10_bev_labels@@",
   "--r10-bev-labels-md5",
-  "@@FILL:r10_bev_labels_md5@@"
+  "@@FILL:r10_bev_labels_md5@@",
+  "--r10-bev-share-target",
+  "0.10",
+  "--r10-bev-share-every",
+  "250",
+  "--r10-bev-share-group",
+  "trunk",
+  "--r10-bev-w-bounds",
+  "0.1,10"
  ]
 }

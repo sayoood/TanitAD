@@ -291,7 +291,7 @@ def stamp(model, args) -> dict | None:
             "upsample": head.upsample, "key_prefix": KEY_PREFIX, "classes": list(L.CLASS_NAMES), "frame": dataclasses.asdict(L.PLANNER_FRAME),
             "input": "out['perception']['bev_feats'] (the pooled planner BEV, NOT detached)", "loss": "mean CE over labelled windows, ignore_index 255, no class weights (TransFuser)",
             "training_only": "called by loss_term only; never by RefCV3Model.forward", "labels": getattr(args, LABELS_DEST, None), "labels_md5": getattr(args, MD5_DEST, None),
-            "dose": "fixed weight (the K2DC map-share controller is bound to the `map_hires` term and is NOT extended: see PREREG_R10BEV sec. 7)"}
+            "dose": "--w-r10-bev-sem is the weight (fixed), or the INITIAL weight when --r10-bev-share-target is set: then tanitad/train/bev_dose_ctl.py (the K2DC design on this term) holds the term's trunk-gradient share (PREREG_R10BEV sec. 7 item 5)"}
 
 
 # ------------------------------------------------------------------------------------------------------------------ #

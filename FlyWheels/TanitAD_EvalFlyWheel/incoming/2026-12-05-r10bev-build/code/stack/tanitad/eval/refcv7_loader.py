@@ -572,6 +572,11 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     if _dose is not None:
         model._map_dose_ctl = _dose
         rec["map_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._mdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
+    # ---- R10-BEV dose (refc_v3_train.py `_bdose = _bdc.controller_for(args)`): the second controller, built from argv exactly as train() builds it. OFF: nothing ----- #
+    _bdose = tr._bdc.controller_for(args)
+    if _bdose is not None:
+        setattr(model, tr._bdc.MODEL_ATTR, _bdose)
+        rec["r10_bev_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._bdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
     # ---- train():8995 -- G-DVB: ARGV against the BUILT model (the loader's OWN build) ----- #
     _dvb = tr._dvb
     _bad = list(_dvb.check(model, args, tr.build_parser()))

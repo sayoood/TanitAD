@@ -53,7 +53,7 @@ GRID = L.PLANNER_FRAME.shape                                     # (240, 128)
 # =========================================================================== #
 # the rig                                                                     #
 # =========================================================================== #
-def _build(seed: int = 0):
+def _build(seed: int = 0, grad_ckpt: bool = True):
     torch.manual_seed(seed)
     cfg = v3.refc_v3_smoke_config(hier=True)
     cfg.core.encoder = dc.replace(cfg.core.encoder, trunk="timm", trunk_name="resnet18.a1_in1k", trunk_pretrained=False, in_channels=9,
@@ -61,7 +61,7 @@ def _build(seed: int = 0):
     model = v3.RefCV3Model(cfg)
     model.core.encoder.enable_s8_tap()
     hcfg = H.MapHiresConfig(w_map_hires=1.0, x_max_m=float(EXTENT_V2.x_max_m), y_half_m=float(EXTENT_V2.y_half_m), d_lift=16, d_model=16, d_up=16,
-                            dilations=(1, 2), grad_ckpt=True, near_lift_x_m=20.0, near_refine_blocks=1)
+                            dilations=(1, 2), grad_ckpt=grad_ckpt, near_lift_x_m=20.0, near_refine_blocks=1)
     model._map_hires = H.build_map_hires_branch(model, hcfg)
     model._w_map_hires = 1.0
     h, wd = model.cfg.core.encoder.image_hw()
