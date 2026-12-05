@@ -33,5 +33,11 @@ evidence of better driving.
 actually is. POSE-DOMINATED => no T1-kin training lever is left on the age cost, and B or C decides. STATE-PART (>= 1 m) => a
 reachable, transferable lever exists, and it gets its own card.
 
+## Update 2026-12-05 ~06:25Z: the state-part result is in (MEASURED, `statepart/RESULT_STATEPART.json`)
+**STATE-PART** on T6: S +6.56 m [5.62, 7.58] (tactical band; all 30 steps +3.93 m [3.27, 4.63]); all controls pass. The aged error
+splits roughly into 8.9 m of carried pose (unreachable on T1-kin) and +6.6 m of worse planning relative to the model's own pose
+(reachable, and it would transfer). So B has a real target. Next, zero training: split that +6.6 m into along-track and cross-track
+parts, and check how much follows the own speed at t0 differing from the logged speed. That split gets its own card before it is read.
+
 ## The question
-A, B or C (B recommended), or wait for the state-part result first?
+A, B or C (B recommended: the reachable part is now measured at +6.6 m)?
