@@ -71,3 +71,27 @@ sha256 e40c02ca88334fab, ~05:37Z, relayed by the v8proof coordinator), confirmed
 5. `--kappa-max none` reproduces the old executor exactly (the same function object); it exists for overlap reads only.
    Contract: `stack/tests/test_v8f_t1_eval_hb.py` (identity where the bound cannot act, the analytic step, the seam, pass-through
    of positions and speeds, restore; deleting the bound line turns it red).
+
+## Amendment 2026-12-05 — aged T1-kin: the carried pose is a tier limit; own-pose cells are ADDED (PI, decision "B")
+
+**PI, verbatim:** *"B"* (in chat, 2026-12-05, choosing option B of
+`TanitAD Research Lab/Architecture & Inference/Research/2026-10-17-v8f-mini/raw/2026-11-30-deepbank/next_recov/PI_CARD_AFTER_RECOV.md`).
+
+1. **Why.** On T1-kin the camera frames are the logged ones. An own pose carried away from the logged pose during a pre-roll reaches
+   no input except as a mismatch between the own odometry and the motion the frames show, and a real car or T2 has no such mismatch.
+   MEASURED (deepbank T6, aged P30, grid_p30, readout K, `T1-kin/hb0.2`, episode-cluster bootstrap over 141 episodes):
+   aged tactical ADE 16.9 m. A perfect relative planner started from the carried pose scores 8.25 m on all 30 steps (8.9 m on the
+   tactical band); this is the POSE part. The model's error relative to its own pose exceeds its fresh error by +6.56 m
+   [5.62, 7.58] (H-ST-STATEPART-1); this is the STATE part. It splits into along-track +5.90 m [5.01, 6.86] and cross-track +1.35 m
+   [0.95, 1.83] (H-ST-STATEPART-2).
+2. **Rule.** Every aged (pre-rolled) T1-kin read ADDS the own-pose cells beside its aged family cells:
+   * `REL_tac`, the ADE of the scored trajectory against the human future carried to the model's own pose, on the tactical band;
+   * `S = REL_aged - fresh ADE`, with its along-track and cross-track split;
+   * each with the paired episode-cluster bootstrap.
+   Instruments: `next_recov/statepart/statepart.py` and `next_recov/statepart2/statepart2.py`. Nothing is replaced: the aged ADE
+   cells and the four families stay reported.
+3. **The pose part** (pose-only ADE) is reported as a tier limit of T1-kin with logged frames, not as a model defect. No training
+   lever on this tier is aimed at it. A lever that could lower it only through the odometry/frame mismatch (option A of the card)
+   is not run without a T2 check.
+4. **Training levers on the aged tier aim at the state part**, and their claims are read on the own-pose cells.
+5. From 2026-12-05. Reads frozen before this date keep their pre-registered cells and add the own-pose cells beside them.

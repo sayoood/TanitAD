@@ -52,3 +52,5 @@ too, and option B's next lever is a longitudinal input or target design (a PI ca
 
 ## The question
 A, B or C (B recommended: the reachable part is longitudinal, +5.9 m)?
+
+## DECIDED 2026-12-05 (PI, in chat, verbatim): "B". Recorded in EVAL_DOCTRINE.md (amendment 2026-12-05) and GOALS_AND_CLAIMS.md. Next: the speed-label arms on the own-pose cells (PREREG_STATEPART3.md, CPU only); any training arm needs its own go.
