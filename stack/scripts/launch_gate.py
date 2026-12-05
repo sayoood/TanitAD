@@ -4205,6 +4205,10 @@ def full_profile_live_reasons(prof: dict, launch_argv: list[str], run_argv: list
     if bdd.get("on"):
         det["r10bev_dose_controller"] = bdd
     reasons += bdr
+    llr, lld = r10light_live_reasons(launch_argv, rows)                   # R10-LIGHT (inert without --r10-light-labels)
+    if lld.get("on"):
+        det["r10_light"] = lld
+    reasons += llr
     return reasons, det
 
 
@@ -6944,6 +6948,40 @@ def r10bev_dose_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[
         pred_ok = isinstance(pred, (int, float)) and pred == pred
         if not (pred_ok and (abs(pred - target) <= 1e-6 or (isinstance(cl, (int, float)) and cl > 0.0))):
             out.append(f"DOSE-CTL-BEV: row {r.get('step')}: dcb_share_pred {pred!r} != target {target:g} (+-1e-6) and dcb_clamped is {cl!r}")
+    return out, det
+
+
+_R10L_FLAG, _R10L_MD5_FLAG = "--r10-light-labels", "--r10-light-labels-md5"
+_R10L_KEYS = ("r10_light_n_pos", "r10_light_n_sup", "r10_light_bce")
+
+
+def r10light_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[list[str], dict]:
+    """R10-LIGHT (refcv10 P7(d)), G-LIVE on the SMOKE's rows: inert without the two flags. The TL_RED goal cell (index 17) must be LIVE: every logged smoke row carries
+    `r10_light_n_pos` / `r10_light_n_sup` / `r10_light_bce` as finite numbers (an all-negative batch writes n_pos 0.0, never a missing key), the smoke's TOTAL n_pos
+    is > 0 (a positive reached the loss) and some row has n_sup > 0 (the class is not masked off: the dead-override defect reads n_sup 0 on every row). A missing
+    key, a non-finite value, n_pos == 0 over the smoke or n_sup == 0 over the smoke is a FAIL (declared and untested is a FAIL). The flags are mutually required."""
+    on_l, on_m = has_flag(launch_argv, _R10L_FLAG), has_flag(launch_argv, _R10L_MD5_FLAG)
+    if not (on_l or on_m):
+        return [], {"on": False}
+    if on_l != on_m:
+        return [f"R10-LIGHT: {_R10L_FLAG} and {_R10L_MD5_FLAG} are mutually required; only {_R10L_FLAG if on_l else _R10L_MD5_FLAG} is passed"], {"on": True}
+    det: dict[str, Any] = {"on": True, "n_rows": len(rows)}
+    if not rows:
+        return ["R10-LIGHT: the smoke has no logged row: the TL_RED term cannot be read (declared and untested is a FAIL)"], det
+    out: list[str] = []
+    for k in _R10L_KEYS:
+        bad = [r.get("step") for r in rows if not (isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and math.isfinite(r.get(k)))]
+        if bad:
+            out.append(f"R10-LIGHT: `{k}` is missing or non-finite on {len(bad)} of {len(rows)} smoke row(s) (steps {bad[:5]}): the TL_RED term is not wired into the loss telemetry")
+    if out:
+        return out, det
+    n_pos = sum(float(r["r10_light_n_pos"]) for r in rows)
+    n_sup = sum(float(r["r10_light_n_sup"]) for r in rows)
+    det.update({"n_pos_total": n_pos, "n_sup_total": n_sup})
+    if not n_sup > 0:
+        out.append("R10-LIGHT: `r10_light_n_sup` is 0 on every smoke row: the TL_RED cell carries no supervised weight (class masked off by the census, or w = 0): the override reaches nothing")
+    if not n_pos > 0:
+        out.append("R10-LIGHT: `r10_light_n_pos` totals 0 over the smoke: no red-light positive reached the loss, so the TL_RED term is live on negatives only")
     return out, det
 
 

@@ -117,6 +117,7 @@ from tanitad.train import map_own_enc_lift64_flag as _moe64  # noqa: E402  refcv
 from tanitad.train import map_f1_flag as _f1  # noqa: E402  refcv9 F1: --r9-map-fpn / --r9-map-pv-aux / --w-map-pv-aux (OFF: nothing)
 from tanitad.train import plan_wires_flag as _pwf  # noqa: E402  refcv9 C8: --r9-plan-map-channels / --r9-plan-box-tokens (OFF: nothing)
 from tanitad.train import box_depth_aux_flag as _bda  # noqa: E402  refcv9 C3: --r9-box-depth-aux / --w-box-depth (OFF: nothing)
+from tanitad.refs import refcv10_light as _r10l  # noqa: E402  refcv10 P7(d) R10-LIGHT (red-light LABELS for the TL_RED goal head on NAVSIM): --r10-light-labels / --r10-light-labels-md5 (OFF: nothing)
 from tanitad.refs import refcv10_bevsem as _r10b  # noqa: E402  refcv10 R10-BEV (the BEV semantic head on the planner BEV, NAVSIM labels): --r10-bev-sem / --w-r10-bev-sem / --r10-bev-labels(-md5) (OFF: nothing)
 from tanitad.refs import refcv10_bev_resume as _r10bres  # noqa: E402  refcv10 R10-BEV (the warm restart admitting the new head)
 from tanitad.train import bev_dose_ctl as _bdc  # noqa: E402  refcv10 R10-BEV dose: the K2DC share controller attached to the r10_bev_sem term (--r10-bev-share-*; OFF = target None: nothing built)
@@ -208,6 +209,8 @@ _pwf.register_dvb_levers(_dvb.register)
 _bda.register_dvb_levers(_dvb.register)
 # refcv10 R10-BEV: --r10-bev-sem is a `built` lever (the head on the perception branch), --w-r10-bev-sem a `loss` lever (model._w_r10_bev_sem), the label path / md5 `elsewhere`
 _r10b.register_dvb_levers(_dvb.register)
+# refcv10 P7(d) R10-LIGHT: --r10-light-labels is a `built` lever (model._r10_light: the TL_RED class TRAINABLE on the built model), the md5 `elsewhere`
+_r10l.register_dvb_levers(_dvb.register)
 # refcv10 R10-BEV dose: --r10-bev-share-target / -every / -group / --r10-bev-w-bounds are `built` levers (the controller object model._r10_bev_dose_ctl)
 _bdc.register_dvb_levers(_dvb.register)
 # refcv9 C4: --r9-box-persp-aux / --r9-box-bev2-aux are `built` levers (the head on the perception branch), --w-box-persp / --w-box-bev2 `loss` levers
@@ -937,6 +940,7 @@ def _pin_refcv8(cfg, args) -> None:
     _moe64.pin_args(args)        # refcv9 E1-M3N20L64: --r9-map-own-enc-lift64's refusals (needs --r9-map-banded, exclusive with --r9-map-own-enc; a no-op when off)
     _pwf.pin_args(args)          # refcv9 C8: the planner wires' refusals (a no-op when both flags are off)
     _bda.pin_args(args)          # refcv9 C3: --r9-box-depth-aux's refusals (needs the rig, --map-hires on, the join3d cuboids; a no-op when off)
+    _r10l.pin_args(args)         # refcv10 P7(d) R10-LIGHT: --r10-light-labels / -md5 refusals (mutually required; needs --tac-decoder-v6, --w-tac-v6 > 0, the v9 release; a no-op when both are unset)
     _r10b.pin_args(args)         # refcv10 R10-BEV: --r10-bev-sem's refusals, BOTH directions (switch <-> weight <-> labels <-> md5 <-> map-hires-pool; a no-op when all four are off)
     _p3f.pin_args(args)          # refcv9 C4: --r9-box-persp-aux / --r9-box-bev2-aux refusals (mutually exclusive; need the rig, --w-box3d > 0, the join3d cuboids; a no-op when off)
     _bc5.pin_args(args)          # refcv9 C5-REST: --r9-box-layers's refusals (needs --w-box3d > 0, no freeze; a no-op when unnamed)
@@ -5037,6 +5041,9 @@ class V3Dataset(RouteV21Dataset):
                 if self.tac_goal_targets:
                     item["tac_goal_y"] = _j8["v9_goal_y"]
                     item["tac_goal_w"] = _j8["v9_goal_w"] * (0.0 if _x8 else 1.0)
+                    # ---- refcv10 P7(d) R10-LIGHT (--r10-light-labels): goal cell 17 (TRAFFIC_LIGHT_REACT_RED) replaced from the md5-bound store, keyed by clip; OFF: ds._r10_light is unset ---- #
+                    if getattr(self, "_r10_light", None) is not None:
+                        item["tac_goal_y"], item["tac_goal_w"] = _r10l.override_goal(self._r10_light, int(ep.episode_id), item["tac_goal_y"], item["tac_goal_w"], _x8)
         # ---- refcv9 C3B (--r9-box-depth-aux): B1's depth targets are built HERE, in the DataLoader worker (off the step); OFF: ds._r9_bd is unset ---- #
         if getattr(self, "_r9_bd", None) is not None:
             item.update(_bda.item_targets(item, self._r9_bd))
@@ -6873,6 +6880,10 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
         extra["tacv6_total_weighted"] = _t6_tele["tac_total_weighted"]
         extra["tacv6_n_supervised_goal_cells"] = float(
             _t6_tele["n_supervised_goal_cells"])
+        if getattr(model, "_r10_light", None) is not None:
+            # refcv10 P7(d) R10-LIGHT: the TL_RED cell's own n_pos / n_sup / BCE, ALWAYS present on every logged row once the lever is on (G-LIVE reads them)
+            extra.update(_r10l.telemetry(batch["tac_goal_y"].to(device), batch["tac_goal_w"].to(device),
+                                         getattr(model, "_tac_goal_class_mask", None), out["tacv6_goal_logits"]))
         extra["tacv6_n_supervised_lat"] = float(_t6_tele["n_supervised_lat"])
         extra["tacv6_n_supervised_lon"] = float(_t6_tele["n_supervised_lon"])
         # ⚠️ `tacv6_n_scene` is the decoder's ATTENDED key count. A row that
@@ -10665,6 +10676,7 @@ def train(args) -> dict:
     ds.newest_row_only = bool(_r9rig_on and u8)      # refcv9 S1: the rig's loader decodes + ships the ONE row it reads (OFF: False, the tip's window)
     nav_stats = eval_nav_stats = v7_manifest = None
     tac_goal_stats = None                       # D-TACGOAL
+    _r10l_stats = {}                            # refcv10 P7(d) R10-LIGHT: the join census (set at the v9 goal census when --r10-light-labels is on)
     pose_sync_stats = eval_pose_sync_stats = None            # refcv8 X10 (opt-in)
     if getattr(args, "pose_sync_sidecar", None):
         pose_sync_stats = ds.enable_pose_sync(args.pose_sync_sidecar)
@@ -10882,11 +10894,15 @@ def train(args) -> dict:
             # ⛔ the goal pos_weight / class mask are re-derived FROM THE v9 TRAIN WINDOWS (never the v7.2
             # per-clip census): the BCE is now over v9's per-frame cells.
             _cen8 = r8train.v9_goal_census(_j8, _c8["rows"])
+            # ⛔ refcv10 P7(d) R10-LIGHT: the override must reach the CENSUS the class mask / pos_weight are derived from, or TL_RED (pos 0 on the NAVSIM release) is masked OFF and the label trains nothing
+            _r10l_stats = _r10l.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10l.is_on(args) else {})
+            _cen8 = _r10l.patch_census(_cen8, _r10l_stats)
             _msk8 = _tac_goal_head.mask_report(_cen8)
             _cap8 = float(_inspect.signature(v7l.goal_pos_weight).parameters["cap"].default)
             _pw8 = r8train.v9_goal_pos_weight(_cen8, v7l.TAC_GOAL_TOKENS, _cap8)
             model._tac_goal_pos_weight = torch.tensor(_pw8, dtype=torch.float32)
             model._tac_goal_class_mask = torch.tensor(_msk8["mask"], dtype=torch.float32)
+            _r10l.attach_model(model, args, _r10l_stats)        # refcv10 P7(d): what G-DVB reads (the TL_RED class is trainable on THIS model); OFF: nothing
             tac_goal_stats = {"source": "v9", "release_md5": _j8.manifest["md5"],
                               "n_trainable": int(_msk8["n_trainable"]), "n_total": int(_msk8["n_total"]),
                               "trainable": list(_msk8["trainable"]), "masked_why": _msk8["masked_why"],
@@ -11765,6 +11781,9 @@ def train(args) -> dict:
         # refcv10 R10-BEV: what the launch declares AND what was built (None when the switch is off: a default config.json is unchanged)
         "r10_bev_sem": (_r10b.stamp(model, args) if _r10b.is_on(args) else None),
         "r10_bev_labels": (_r10b_stats or None),
+        # refcv10 P7(d) R10-LIGHT: what the launch declares AND what was built (None when OFF: a default config.json is unchanged)
+        "r10_light_labels": (_r10l.stamp(model, args) if _r10l.is_on(args) else None),
+        "r10_light_census": (_r10l_stats or None),
         "r10_bev_warm_restart": _r10b_warm,
         "refcv9": (None if getattr(model, "r9_prog", None) is None else
                    dict(model.cfg.refcv9.to_dict(), n_params=_r9p.count_params(model.r9_prog), calib_stage=_r9_rec)),
@@ -13843,6 +13862,8 @@ def build_parser() -> argparse.ArgumentParser:
     # ---- refcv10 R10-BEV (PI 2026-12-04): a BEV semantic head on the planner's pooled BEV, NAVSIM labels. ALL DEFAULTS DISABLE IT (the zero-default invariant); the
     # launch profile `r10bev` REQUIRES the switch, a positive weight, the label store and its md5 in the argv, so the lever is always named.
     _r10b.add_arguments(g8)
+    # ---- refcv10 P7(d) R10-LIGHT (PI 2026-12-05): red-light LABELS for the TL_RED goal head on NAVSIM. ALL DEFAULTS DISABLE IT; the two flags are mutually required ---- #
+    _r10l.add_arguments(g8)
     g8.add_argument("--r8-critic-drivable", action="store_true",
                     help="MM 2026-10-04 (D6 P1'): a per-candidate DRIVABLE-AREA critic -- its feature read DETACHED "
                          "from the model's own 10 cm map head (vision only), trained by BCE on the SAM3 label of the "
