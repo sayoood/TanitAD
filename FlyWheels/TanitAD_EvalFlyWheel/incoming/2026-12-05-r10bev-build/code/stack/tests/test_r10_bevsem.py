@@ -16,6 +16,7 @@ REACHABILITY HOP TABLE (argparse -> model attribute -> forward -> loss -> backwa
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses as dc
 import inspect
 import sys
@@ -189,7 +190,7 @@ def test_class_signal_known_values():
 # the flag contract                                                           #
 # =========================================================================== #
 def test_the_default_parses_off_and_the_four_flags_exist_with_off_defaults():
-    a = T.build_parser().parse_args([])
+    a = T.build_parser().parse_args(["--arm", "hier", "--out", "z"])                                  # --arm and --out are required (as test_declared_vs_built._parse)
     assert (a.r10_bev_sem, a.w_r10_bev_sem, a.r10_bev_labels, a.r10_bev_labels_md5) == (False, 0.0, None, None)
     B.pin_args(a)                                                                                       # OFF + no orphan: nothing refused
 
@@ -279,8 +280,10 @@ def test_the_total_loss_contains_exactly_w_times_the_term():
     m, cfg = _build()
     B.attach(m, _args(w=2.5))
     bt = _batch(cfg)
-    on = _losses(m, bt)
-    m._w_r10_bev_sem = 0.0                                                                             # the dose at 0: the SAME model, the same RNG
+    sd = copy.deepcopy(m.state_dict())                                                                  # the train forward UPDATES core.lat_log_prior / core.lon_log_prior (an EMA the next cls loss reads):
+    on = _losses(m, bt)                                                                                 # a second call on the SAME model is a different state, so restore it (base-model behaviour, not the lever's)
+    m.load_state_dict(sd)
+    m._w_r10_bev_sem = 0.0                                                                             # the dose at 0: the SAME model, the same RNG, the same state
     off = _losses(m, bt)
     assert float(on["loss"] - off["loss"]) == pytest.approx(2.5 * float(on["r10_bev_sem"]), rel=1e-5, abs=1e-6)
 

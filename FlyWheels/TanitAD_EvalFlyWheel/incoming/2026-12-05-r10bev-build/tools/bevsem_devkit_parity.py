@@ -52,8 +52,11 @@ def main(argv=None) -> int:
     step = max(len(toks) // a.n, 1)
     pick = toks[::step][: a.n]
     cfg = TransfuserConfig()
-    tb = TransfuserTargetBuilder(trajectory_sampling=None, config=cfg)
-    rec = {"n_tokens_available": len(toks), "n": len(pick), "per_token": []}
+    # v2.0 builds it from (trajectory_sampling, config); the Thor v1.1 devkit takes (config) only -- bind by signature, never by version
+    _tb_params = inspect.signature(TransfuserTargetBuilder.__init__).parameters
+    tb = TransfuserTargetBuilder(trajectory_sampling=None, config=cfg) if "trajectory_sampling" in _tb_params else TransfuserTargetBuilder(config=cfg)
+    rec_devkit = {"navsim_file": str(Path(inspect.getsourcefile(TransfuserTargetBuilder))), "has_trajectory_sampling_arg": "trajectory_sampling" in _tb_params}
+    rec = {"n_tokens_available": len(toks), "n": len(pick), "devkit": rec_devkit, "per_token": []}
     mism, cpu_dev, cpu_mine, sizes, hist = 0, 0.0, 0.0, [], np.zeros(L.N_CLASSES, dtype=np.int64)
     nondet = 0
     for tok in pick:
