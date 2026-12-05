@@ -6232,3 +6232,21 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | rebuild vs pod, D3K − RH, tactical | +0.004 m at both ages, NOT-SEPARATED | as above |
 
 **Status:** read; `LEVER3-NO-GAIN`. A longer stage B is not a lever on the age cost at p 0.1. The recipe of record is unchanged (RH, 3,000 steps). The next lever is a deeper own-history bank (own states up to 6 s), which needs its own card. Full report: `raw/2026-11-28-lever3/RESULT_LEVER3.md`.
+
+## 21. nt-a1x-cont-s0 — A1X-C, A1's warm-restart continuation to 24,956 steps (PREREG_NT_DECIDE_AMENDMENT2) [NAVSIM navtrain · ONE SEED · TRAINING]
+
+### nt-a1x-cont-s0 — ▶ TRAINING since 2026-12-05 07:09:32Z on Thor, launched by the launch gate's PASS token (MM 4a3d05)
+
+| | |
+|---|---|
+| **Status** | ▶ TRAINING. Fire 3 printed `ZZNTFIRE-OKZZ` at 07:09:32Z. Supervisor `sup_refcv7.sh nt-a1x-cont-s0` (pid 1084682) and trainer `refc_v3_train.py` (pid 1084720) were live at 07:20:39Z by process listing. MEASURED. |
+| **Design** | PREREG_NT_DECIDE_AMENDMENT2 (A1X-C): A1 (§18) resumed from its own step-12,478 state and run on to `--steps 24956` (twice A1), warm-up 1000, the same cosine schedule. Runbook: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-03-a1x-build/RUNBOOK.md`. |
+| **Init** | A1's step-12,478 `ckpt.pt`, staged into the run dir (md5 `ab27768c…`). R1 (stage) and R2 (EMA shadow bit-exact against A1's EMA) passed before the supervisor started. |
+| **Gate** | `PASS_bde8fb192c0c.json` (md5 `b5462aac7866a829d944751a4d8d6a02`) on commit `bde8fb192c0c3cde7170d94ca212f41e60093a75`, profile `refcv8-nt-x4c`, `tree_sha256 5fd2b476…`, `argv_sha256 a8d88a96…`. `gate_verify_1.json` verdict **MATCH**. Copies: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-05-a1xc-suite-fix/fire3/`. |
+| **R3, the schedule at the first logged step (MEASURED, `…/fire3/a1x_r3.json`)** | **R3_PASS** at 07:17:32Z. First logged step 12,500. Logged lr 2.65694e-05 over the group-0 peak 5e-05 (A1's own row at step 1000) = factor **0.531387**; the schedule at step 12,500 is 0.531322. Factor at the resume step 0.532762 (registered 0.5328). Teacher-forcing ratio at the resume step 0.624985, COMPUTED (registered 0.625). |
+| **First rows (trainer log, T0; a curve watch, not a result)** | Step 12,500: train loss 33.20, traj 0.5217. Eval (8 batches): traj 0.7566; EMA traj 0.6936, box3d_ap2m 0.2097. |
+| **Watch alarms** | At the first eval: box3d conf_ratio 0.0177 and agent conf_ratio 0.0, both outside [0.5, 1.5]. **Not new:** A1's own `train.log` carries the same two alarms 25 times each (box3d 0.0059 / 0.00295, agent 0.0). A10 §15.3 classes them as Watch alarms, not stops. |
+| **Fire history** | Fire 1 was refused: the R2 tool crashed on a 0-dim tensor (fixed in 59c9958b). Fire 2 was stopped 60 s in by a false R3 failure: config.json was not written yet (fixed in 4577c3ec). Fire 3 succeeded. Evidence: `…/2026-12-05-a1xc-suite-fix/r2fix/`, `r3fix/`, `fire3/`. |
+| **Cost and disk** | ESTIMATED ~31.7 h for the 12,478 new steps at A1's MEASURED pace; cap 9.8 s/step (A1's PI cost approval). The live s/step is re-read from the logged rows. Snapshots at 15,598 / 18,717 / 21,837 / 24,956. A1's full run dir is 7.6 GB, and Thor had 31 GB free at the fire. |
+| **Location** | Thor `/home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/`; manifest `/home/nvidia/r8ns/nt/runs.d/nt-a1x-cont-s0.env`. |
+| **Not yet** | No result. The navtest read follows the amendment only after training ends, the zero-gradient gate passes, and the controls pass. Thor is not shared while this runs. |
