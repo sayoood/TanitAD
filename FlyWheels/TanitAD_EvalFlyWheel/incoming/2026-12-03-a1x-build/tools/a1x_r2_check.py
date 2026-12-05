@@ -47,8 +47,10 @@ def check(ckpt: dict, ema_only: dict, expect_step: int | None, allow_unmapped: i
             continue
         r = ref[name]
         a = t.detach().to(device="cpu", dtype=r.dtype)
-        if tuple(a.shape) != tuple(r.shape) or not torch.equal(a.contiguous().view(torch.uint8) if a.numel() else a,
-                                                               r.detach().contiguous().view(torch.uint8) if r.numel() else r):
+        # MM 2026-12-05: reshape(-1) BEFORE the byte view. A 0-dim tensor (a scalar parameter: A1's real checkpoint carries them) cannot be
+        # `.view(torch.uint8)` -- "self.dim() cannot be 0 to view Float as Byte" -- which crashed R2 at A1X-C's first fire (bde8fb19, 06:59Z).
+        if tuple(a.shape) != tuple(r.shape) or not torch.equal(a.contiguous().reshape(-1).view(torch.uint8) if a.numel() else a,
+                                                               r.detach().contiguous().reshape(-1).view(torch.uint8) if r.numel() else r):
             differ.append(name)
         else:
             n_ok += 1

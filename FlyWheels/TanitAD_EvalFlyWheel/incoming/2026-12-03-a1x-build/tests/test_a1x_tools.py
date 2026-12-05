@@ -88,7 +88,17 @@ def test_r1_fails_on_missing_a1_file_and_low_disk(tmp_path):
 torch = pytest.importorskip("torch")
 
 
-def _ema_pair(tmp, perturb=False, drop_ema=False, step=12478):
+class _Scalar(torch.nn.Module):
+    """a 0-dim float parameter, as A1's real checkpoint carries (the case that crashed R2's byte view at the first A1X-C fire)"""
+    def __init__(self):
+        super().__init__()
+        self.g = torch.nn.Parameter(torch.tensor(0.5))
+
+    def forward(self, x):
+        return x * self.g
+
+
+def _ema_pair(tmp, perturb=False, drop_ema=False, step=12478, scalar=False, perturb_scalar=False):
     sys.path.insert(0, str(STACK))
     try:
         from tanitad.train import weight_ema as W
@@ -96,6 +106,8 @@ def _ema_pair(tmp, perturb=False, drop_ema=False, step=12478):
         pytest.skip("stack/tanitad/train/weight_ema.py not importable (set A1X_STACK)")
     torch.manual_seed(0)
     m = torch.nn.Sequential(torch.nn.Linear(4, 3), torch.nn.BatchNorm1d(3), torch.nn.Linear(3, 2).to(torch.bfloat16))
+    if scalar:
+        m = torch.nn.Sequential(torch.nn.Linear(4, 3), _Scalar(), torch.nn.Linear(3, 2))
     ema = W.WeightEMA(m, 0.9998)
     for _ in range(5):
         with torch.no_grad():
@@ -109,6 +121,9 @@ def _ema_pair(tmp, perturb=False, drop_ema=False, step=12478):
         k = next(iter(ck["ema"]["shadow"]))
         ck["ema"]["shadow"][k] = ck["ema"]["shadow"][k].clone()
         ck["ema"]["shadow"][k].view(-1)[0] += 1e-7
+    if perturb_scalar:
+        k = next(n for n, t in ck["ema"]["shadow"].items() if t.dim() == 0)
+        ck["ema"]["shadow"][k] = ck["ema"]["shadow"][k].clone() + 1e-7
     torch.save(ck, tmp / "ckpt.pt")
     torch.save(only, tmp / "model_ema.pt")
     return tmp / "ckpt.pt", tmp / "model_ema.pt"
@@ -119,6 +134,22 @@ def test_r2_bit_exact_passes(tmp_path):
     r = _mod("a1x_r2_check").main(["--staged", str(c), "--a1-ema", str(e), "--out", str(tmp_path / "r2.json")])
     d = json.loads((tmp_path / "r2.json").read_text())
     assert r == 0 and d["verdict"] == "R2_PASS" and d["n_compared_bit_equal"] > 0 and d["n_differ"] == 0, d
+
+
+def test_r2_zero_dim_shadow_tensor_is_compared_and_passes(tmp_path):
+    """A1's real ckpt carries 0-dim float parameters; R2 must COMPARE them (the old byte view raised RuntimeError at the first fire)."""
+    c, e = _ema_pair(tmp_path, scalar=True)
+    ck = torch.load(c, map_location="cpu", weights_only=False)
+    assert any(t.dim() == 0 for t in ck["ema"]["shadow"].values()), "the fixture must carry a 0-dim shadow tensor, else this test is vacuous"
+    r = _mod("a1x_r2_check").main(["--staged", str(c), "--a1-ema", str(e), "--out", str(tmp_path / "r2.json")])
+    d = json.loads((tmp_path / "r2.json").read_text())
+    assert r == 0 and d["verdict"] == "R2_PASS" and d["n_differ"] == 0, d
+
+
+def test_r2_zero_dim_one_ulp_off_fails(tmp_path):
+    """MUST-FAIL: a 1e-7 change to the 0-dim tensor alone is caught bitwise."""
+    c, e = _ema_pair(tmp_path, scalar=True, perturb_scalar=True)
+    assert _mod("a1x_r2_check").main(["--staged", str(c), "--a1-ema", str(e)]) == 1
 
 
 def test_r2_one_ulp_off_fails(tmp_path):
