@@ -39,5 +39,16 @@ splits roughly into 8.9 m of carried pose (unreachable on T1-kin) and +6.6 m of 
 (reachable, and it would transfer). So B has a real target. Next, zero training: split that +6.6 m into along-track and cross-track
 parts, and check how much follows the own speed at t0 differing from the logged speed. That split gets its own card before it is read.
 
+## Update 2026-12-05 ~05:35Z UTC: the split is in (MEASURED, `statepart2/RESULT_STATEPART2.json`)
+**ALONG-DOMINATED**: along-track +5.90 m [5.01, 6.86], cross-track +1.35 m [0.95, 1.83]. Half the along excess (R2 0.51) follows
+the gap between the model's own speed and the logged speed at t0 (mean absolute gap 1.84 m/s). The reachable part is longitudinal:
+after ageing, the model does not recover speed and progress. recov_v1 targeted lateral and heading offsets, so its NO-GAIN does not
+test this part.
+The programme already trained two speed-recovery labels on the ROLLHIST banks: speed_v1 (RECLAB) and kin_v1 (KINLAB). Both were
+read only at T0 and T1, before this aged instrument existed. **Cheapest next step, zero training:** apply this aged state-part
+instrument to their banked arms (RL, RK against RH), if aged P30 dumps exist or can be rolled on CPU. If a speed label lowers the along
+part there, the lever is a dose or a combination on the T6 lineage. If not, the label route has been tried on the longitudinal part
+too, and option B's next lever is a longitudinal input or target design (a PI card of its own).
+
 ## The question
-A, B or C (B recommended: the reachable part is now measured at +6.6 m)?
+A, B or C (B recommended: the reachable part is longitudinal, +5.9 m)?
