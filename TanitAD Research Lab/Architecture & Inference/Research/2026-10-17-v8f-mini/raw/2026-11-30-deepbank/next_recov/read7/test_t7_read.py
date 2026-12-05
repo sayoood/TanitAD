@@ -868,7 +868,8 @@ def test_driver_dry_run_passes():
 def test_driver_checks_controls_before_waiting_and_runs_the_steps_in_the_brief_order():
     src = open(f"{HERE}/t7_read_seq.py", encoding="utf-8").read()
     order = ["waiting for the identity and mutant controls", "controls_green", "waiting for ARM_DONE", "reuse_premise", '"pytest"', "r7_roll.py", "offset_replay.py", '"stage"', '"aged_read"', '"frozen_read"', '"beside_cells"', '"names"']
-    pos = [src.index(t) for t in order]
+    body = src[src.index("def main("):]          # 2026-12-05: the STEP order lives in main(); the module docstring and inputs_table() name r7_roll.py / offset_replay.py / names earlier
+    pos = [body.index(t) for t in order]
     assert pos == sorted(pos), list(zip(order, pos))
     assert "ARM_DONE" in src and "READ_SEQ.done" in src and "READ_SEQ.json" in src
     assert 'for age in ("aged", "fresh")' in src                                  # aged rollouts first

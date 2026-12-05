@@ -34,6 +34,7 @@ def wait_free(floor_gib, max_wait_s, gap_s=60, reader=None, sleeper=None):
             v2 = reader()
             if v2 >= floor_gib:
                 return round(v2, 2), round(waited + gap_s)
+            sleeper(gap_s)      # 2026-12-05: a low SECOND reading also waits gap_s before the next first reading (as the test of this gate states; it re-read at once)
         else:
             sleeper(gap_s)
         waited = time.time() - t0
@@ -80,7 +81,9 @@ def run_mem(cmd, logf, cwd, floor_gib, kill_gib, max_wait_s, tries=6, cool_s=600
     for attempt in range(1, tries + 1):
         n0 = len(tail(logf, 10**9))
         r = runner(cmd, logf, cwd, floor_gib, kill_gib, max_wait_s, env=env, log=log)
-        oom = r["rc"] != 0 and host_oom(tail(logf, 10**9)[n0:][-8000:])
+        # 2026-12-05: host OOM only on rc 1 (the exit code of an uncaught MemoryError). Any other non-zero rc is an ordinary failure of the step and is returned, never
+        # retried, even when its log mentions memory (the gate's test: "an ordinary failure is returned, never retried"; it was rc != 0, as db_read_seq.py's run_mem).
+        oom = r["rc"] == 1 and host_oom(tail(logf, 10**9)[n0:][-8000:])
         if not (r["killed"] or oom):
             return r, retries
         entry = {"attempt": attempt, "rc": r["rc"], "killed": r["killed"], "host_oom": oom, "wall_s": r["wall_s"], "min_free_gib": r["min_free_gib"], "retry_in_s": cool_s}
