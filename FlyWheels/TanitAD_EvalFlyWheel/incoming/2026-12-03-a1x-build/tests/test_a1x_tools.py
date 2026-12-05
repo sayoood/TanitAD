@@ -203,6 +203,26 @@ def test_r3_wrong_steps_or_tf_fails_and_wait(tmp_path):
     assert R.main(a) == 3
 
 
+def test_r3_a_run_still_starting_is_WAIT_not_an_error(tmp_path):
+    """The A1X-C fire at 07:04Z: polled 60 s after the fire, the run dir held only ckpt.pt (the trainer was still building its datasets).
+    The old tool raised FileNotFoundError on config.json -> rc 2, and the chain's R3 loop stopped a healthy run. A missing config.json or
+    metrics.jsonl is WAIT (3)."""
+    R = _mod("a1x_r3_check")
+    (tmp_path / "ckpt.pt").write_bytes(b"x")
+    (tmp_path / "a1m.jsonl").write_text(json.dumps({"step": 1000, "lr": 5e-5}) + "\n", encoding="utf-8")
+    a = ["--run-dir", str(tmp_path), "--a1-metrics", str(tmp_path / "a1m.jsonl"), "--out", str(tmp_path / "r3.json")]
+    assert R.main(a) == 3 and json.loads((tmp_path / "r3.json").read_text())["verdict"] == "WAIT"
+    (tmp_path / "config.json").write_text(json.dumps({"argv": ["--steps", "24956", "--warmup", "1000"]}), encoding="utf-8")
+    assert R.main(a) == 3                                   # config written, metrics.jsonl not yet: still WAIT
+
+
+def test_r3_a_corrupt_config_is_still_an_error(tmp_path):
+    """CONTROL: the WAIT is for ABSENT files only; a present but unreadable config.json stays rc 2 (an error, not a wait)."""
+    R, a = _run(tmp_path)
+    (tmp_path / "config.json").write_text("{not json", encoding="utf-8")
+    assert R.main(a) == 2
+
+
 def test_r3_formulas_match_the_tree():
     sys.path.insert(0, str(STACK))
     try:

@@ -80,8 +80,19 @@ def main(argv=None) -> int:
     ap.add_argument("--resume-step", type=int, default=12478)
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
+    d = Path(a.run_dir)
+    # MM 2026-12-05: a run that has not yet WRITTEN its config.json / metrics.jsonl is still starting (dataset build takes minutes), so the
+    # answer is WAIT (3), never an IO error (2). Polled 60 s after the fire, the old code raised FileNotFoundError and the chain's R3 loop
+    # (which stops the run on any rc other than 3) killed a healthy A1X-C launch (07:05Z). A trainer that never writes them is still
+    # bounded by the caller's 40-min cap.
+    missing = [n for n in ("config.json", "metrics.jsonl") if not (d / n).exists()]
+    if missing:
+        res = {"verdict": "WAIT", "reasons": [f"the trainer has not written {' / '.join(missing)} yet (still starting)"], "schema": "a1x_r3/1"}
+        if a.out:
+            Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8", newline="\n")
+        print(json.dumps(res))
+        return 3
     try:
-        d = Path(a.run_dir)
         cfg = json.loads((d / "config.json").read_text(encoding="utf-8"))
         av = cfg["argv"]
         steps, warmup = int(_argval(av, "--steps")), int(_argval(av, "--warmup", 1000))
