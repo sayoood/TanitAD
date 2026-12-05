@@ -1,0 +1,18 @@
+# L7-NS-4 Stage B tests (2026-12-05). Run on the Jetson Thor CPU only (`CUDA_VISIBLE_DEVICES=`, `nice -n 19`, `OMP_NUM_THREADS=2`), work dir `nt/l7ns4b_test`, torch 2.13.0+cu130, trainer venv, pytest from `refcv8_audit/pyt`.
+Stack = the tip's `stack/` export (`tanitad.refs.refc`, `_refcv8_rig.py`); `L7NS4_LAUNCH_GATE_DIR` = the tip's `stack/scripts` (each test FILE run on its own, never `-k`).
+
+| file | rc | result | what it pins |
+|---|---|---|---|
+| test_cache_b.py | 0 | 4 passed | cache roundtrip (fp16 big fields, exact small), unfinished cache refused, non-finite / shape refused, A1 bytes/token 2.0-2.2 MB, capture-incomplete refusal |
+| test_scoredec_b.py | 0 | 10 passed | **B-STEP0 on a REAL decoder** (rig: F3+F4+r8+agents, split 117+32 style): max abs <= 1e-5; candidate-rows-permuted mutation RED; module-list pin; deep-copy / **C-FROZEN aliasing mutation RED**; wp_index/box_gate refused; from_state == from_module; every group non-zero gradient and the **detach mutation RED**; subset == full |
+| test_reach_b.py | 0 | 9 passed | C-REACH: every group and head row non-zero; DDC pick-path gradient exactly 0.0; dropped candidates' gradient exactly 0.0; mutations: DAC loss line deleted, cascade detach re-added, candidate dropout deleted (all RED); zero-weight lever RED; lever missing / default-off in argv RED; flag trace; every lever has a field and a literal |
+| test_train_b.py | 0 | 15 passed | **C-PASS** (shared pass == separate runs bit-identical; own-fold-update regression RED); fold membership; B-RED (Sattolo, whole label sets, same stream); B-ID (G == 0.0 exactly); B-UNTR (step 0 == source copy); **cv5m** on a synthetic OOF table (oracle cell chosen; permuted arm -> identity); dropout rate / survivor; warm-up and stream length (7,500); extended-bank fold rule; q-block by content; BCfg hygiene; `oof_all` == `predict_scores`; writer->reader->train pipeline; C-LEAKIN static |
+| test_gate_b.py | 0 | 8 passed | profiles' sealed literals; G-HYG / G-DVB / G-EVAL / G-CKPT / G-CLOCK each pass + their regression arm fails (DVB: lr, dropout, warm-up, heads); argv builder; `judge` flags a blind regression arm; **`run_checks` end to end: every check PASS, every regression arm FAIL** |
+| test_read_b.py | 0 | 5 passed | sec. 9.2 outcome table (every row), INVALID on any missing/failed control, B-CV floor 3.0, B-HO paired-over-A in 4 cells, C-STEP0 / C-FROZEN / C-PASS |
+| test_real_a1_weights_b.py | 0 | 3 passed | A1 EMA-12,478: md5 0dcb5056 pin; strict load of the pinned keys, **13,827,880 parameters (MEASURED)**; finite forward; **no parameter with zero gradient under A1's trained gates** |
+| Stage A files re-run (same tree): test_l7ns4_head 7, test_reach_a 6, test_train_cv 2, test_l7ns4_gate 4, test_stats_read 7 | 0 | all passed | Stage A is unedited (`l7ns4_head.py` byte-identical to the kit) |
+| test_l7ns4_data.py, test_fan_dump_mask.py | 2 | collection error | `No module named 'fan_dump'`: they need the L7-NS-1 kit directories (`E:/.../x2pod/...`), absent on Thor. Pre-existing Stage A dependence, not run here. |
+
+`l7ns4b_gate.py selftest` (import of the tip's launch_gate with every name it needs): `ZZL7NS4BGATE-IMPORT-OK`.
+NOT tested here (named): the capture hook on A1's REAL forward at 149 candidates with the BEV branch live (the rig decoder has no `bev_wp`; the BEV layer call is the same line as `_decode_ctrl`'s); `main` / `prepare_b` end to end; the real dev-box GPU path.
+**Measured side facts:** one single-width 149-candidate pass vs A1's two split passes differs by 1.1e-5 on the rig (|q| up to 57, 3 ulp; median 0): rounding, not a bug; the split form is the C-STEP0 route.
