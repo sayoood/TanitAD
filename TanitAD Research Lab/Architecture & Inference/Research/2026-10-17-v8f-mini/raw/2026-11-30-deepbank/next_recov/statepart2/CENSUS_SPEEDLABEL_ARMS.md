@@ -23,3 +23,13 @@ CPU-roll prerequisites present locally: reader R/lever3/read/inputs/lr16/TK16_s0
 1. Measurable now with statepart2 as is: none of RH/RL/RK/RA (no RR50E1 / RR50E1P30 dump, no replay record for any of them).
 2. Need CPU rollouts only: all 8 arm-seeds (ckpt local and sha-matched to HF for RH; pod sha list for the others), each needing fresh + aged rollouts (RR50E1, RR50E1P30 with reader TK16 and grid_p30) and then offset_replay.py on the aged argv; the reader/qmap/grid inputs are local. RL has no stored training argv.json (regenerate by rl_argv.py), the rest are in the repo.
 3. Not reachable: nothing blocking on this box; pod-only items (RH/RA banks, raw pod run dirs) are not needed for rollouts.
+
+## CORRECTION (2026-12-05, after the background find finished) -- supersedes the RH rows and conclusion above
+The first-pass find had not finished; it later found, locally:
+`F:/TanitAD-scratch/rollhist/lever3/read/rh_dumps/I10RH_{RR50E1P30,RR50E1}_s{0,1}/dump_*_m10_causal_heads/` -- each 141 ep*.npz, RUN_DONE.json rc 0 (found via `find ... -name "*RR50E1*" -o -name "*P30*"`; `ls` + RUN_DONE.json dump_files 141).
+argv.json (aged s0): form RR, executor rzgfhq, reader TK16_s0, `--preroll-steps 30`, grid pins/grid_p30.json, join_eval141, readout causal_g, replan 10, ckpt RH_s0, run on a D:/tanitad box (GPU, `--device cuda`, tag H_RQ50KE1_P30_s0; 2026-11-25). So the RH aged+fresh dumps are the right form and grid, made on box 2 (D: does not exist here; copies were pulled to F:).
+Still NONE locally: any RR50E1/RR50E1P30 dump for RL, RK, RA (only a falltrace test dir I10RLcKF5P30Hb20, a different RL = a lead-rule arm, not RL_s*). No replay record (REC_*.npz) exists for RH either: only REC_T6 and REC_T7.
+Updated conclusion:
+1. RH_s0/s1: dumps present; need only the CPU replay (offset_replay.py on the aged argv, paths remapped D:/tanitad -> local, ckpt F:/.../read/ckpts/RH_s{k}) to produce REC_RH_s{k}.npz. statepart2 would also need a DUMP_ROOT/REC entry for RH (keys I10RH_..., not I10T6_...).
+2. RL, RK, RA (s0,s1): CPU rollouts needed, fresh + aged, then replay (ckpts local).
+3. Nothing unreachable except box-2 raw run dirs (not needed).
