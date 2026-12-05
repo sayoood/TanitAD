@@ -34,8 +34,9 @@ Status: a PROPOSAL. Each effect below is ESTIMATED or HYPOTHESIS. Bars are propo
 | P2 | R10-SCR (approved, sealed): per-term scorer trained online on PDM verdicts; with P1, its DAC/NC heads read supervised waypoint features | 10.09 regret (sample) | REFe +3.79 (M) | waits for Thor disk (offload) | as sealed |
 | P3 | Waypoint-indexed agent access (`--wp-index`, built, never run) + a second frame (t-0.5 s) for agent velocity | agents ~5 % of effect; TTC blind | VAGT velocity collapse (M); T1h 0.392 -> 0.687 (M, not attributable) | build + probe | TTC >= +1.0 with CI-lo > 0; CAP-5 |
 | P4 | Drop (or wire) the unread box3d slots; hold every perception loss to a fixed trunk-gradient share with R10-BEV's dose controller; add a planning-loss path into the trunk | trunk ~86 % detection-trained | as above | code | share in [0.05, 0.15] every 500 steps; no family separated worse |
-| P5 | NAVSIM's own labels, audited. Today's navtrain mapping keeps vehicle / pedestrian / bicycle and ignores the rest, so static obstacles are not positives (TO CONFIRM). No SAM3 maps in the NAVSIM line. | static obstacles in NC / DAC | label join (code) | CPU | audit before any arm |
+| P5 | NAVSIM's own labels, audited. Today's navtrain mapping keeps vehicle / pedestrian / bicycle and ignores the rest, so static obstacles are not positives (CONFIRMED in code: `nt_common.py:60` CLASS_MAP, `nt_labels.py:75` "every other class dropped"; cones, barriers, czone signs and generic objects are never positives). No SAM3 maps in the NAVSIM line. | static obstacles in NC / DAC | label join (code) | CPU | audit before any arm |
 | P6 | Backbone by measured bound: frozen DINOv3 within the 300 M budget vs A1's trunk on waypoint drivable / occupancy probes | REFe on frozen features | REFe P6 (M) | pod ~2 GPU-h | swap only past a margin fixed in advance |
+| P7 | The light reaches the longitudinal decision, **labels first, inside the 08-03 ruling**. (b) Red-propagated standstill rows are labelled HOLD-now. Today "ACCELERATE" there means "departs within the look-ahead": red propagation ends 3 s before the stop does (`build_v9_labels.py:456`), so the red standstill labels split HOLD 46 % / ACCEL 43 %. (c) The unlabelled standstill tail gets a censored HOLD where the future stays <= 0.5 m/s (10,566 rows, 3,437 red-propagated). (d) On the NAVSIM line, the TL_RED goal head gets labels from OpenScene's per-lane `is_red`: today it is untrained, with 0 light-weighted rows in `v9_labels_nt_train.npz`; a reader exists, `cap_geom._light_slice`. NAVSIM has no yellow state. ⛔ (a) A light-logit -> lon input edge is NOT in this lever: the repo encodes the PI's ruling with TRAFFIC_LIGHT_* as situation outputs that may never be inputs to a goal or to selection (`refcv6_tactical.py:144-152`, `refc_v3.py:1563-1574`), and the lon posterior feeds the planner. It is a PI decision. | ACCELERATE at a red light: E3 says ACCELERATE on 50 of 96 GT TL_RED windows, and on 76.9 % of 130 standstill windows where its own TL_RED reads > 0.5 | E3 video v2 (M, T0): at standstill the lon head separates GT HOLD from ACCELERATE at AUROC 0.33, while the TL_RED goal reaches 0.84 from the same scene tokens; TRAIN standstill labels are 57.8 % ACCELERATE; `p7/` counts (M) | label build, CPU; no new input edge | proposed: red-standstill P(argmax ACCEL) <= 20 % (E3 76.9 %), standstill HOLD-vs-ACCEL AUROC >= 0.80 (T0, eval139 is UNDERPOWERED: 3 red-standstill clips), and a T1 stop-at-red / EPDMS TLC read. NAVSIM v1.1 PDMS does not score lights (`NAVSIM_PROTOCOL.md:80-107`); no family separated worse; a replicate arm |
 
 **Perception metrics that count from now on:**
 - per-waypoint drivable AUROC;
@@ -43,6 +44,23 @@ Status: a PROPOSAL. Each effect below is ESTIMATED or HYPOTHESIS. Bars are propo
 - the share of the true-scene ceiling recovered;
 - the sub-scores and the CAP rows.
 Box AP and map IoU are diagnostics only.
+
+## Seen on the E3 reel (PI remarks 12-05; T0 open loop, `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-05-e3-video-v2/`)
+
+- **Boxes are weak in two ways, not one.**
+  - Even at p >= 0.01, half of the visible front objects have no box within 2 m (recall 0.503, 590 GT over 262 frames).
+  - The presence score barely ranks real boxes over false ones: median 0.085 matched vs 0.057 unmatched.
+  - At the refcv8-fitted gate 0.2165 the reel drew 7.5 % of objects.
+  - This supports P4 and P1 / P3, not a new box head.
+- **The fine map exists and is not read.**
+  - E3 trains a 0.1 / 0.25 / 0.5 m banded map head.
+  - The planner reads only the 1 m `map_chan_1m` through a 576-parameter, detached, zero-init projection.
+  - Same rule as above: supervise where the plan reads.
+- **GT map range:**
+  - The GT ground is the ego path (no LiDAR).
+  - Coverage ends before 40 m in 2.1 % of eval frames, always at a clip end, and unseen cells are masked in the loss.
+  - A label-source limit, not an anomaly.
+- **Traffic light:** see P7. The same scene tokens carry the red (the TL_RED goal reaches AUROC 0.84 at standstill), so P7 first tries to teach the lon head to read them through corrected labels, without a new input edge.
 
 ## Zero-training measurements first
 
@@ -53,4 +71,4 @@ Box AP and map IoU are diagnostics only.
 
 ## Thor order (PI 12-05: refcv10 first)
 
-A1X-C (~12-06 15:00Z) -> R10-SCR (disk) -> R10-BEV as sealed (NULL -> R10-WPS) -> R10-WPS. P3 / P4 / P5 are built in parallel on the dev box.
+A1X-C (~12-06 15:00Z) -> R10-SCR (disk) -> R10-BEV as sealed (NULL -> R10-WPS) -> R10-WPS. P3 / P4 / P5 / P7 are built in parallel on the dev box.
