@@ -96,6 +96,12 @@ def planes_from_banded(mb: dict, *, x_max_m: float, y_half_m: float, thresholds:
     prob = {c: _to_raster([torch.sigmoid(z[:, ci[c]].detach().float()) for z in mb["logits"]], geom, x_max_m, y_half_m, 0.0)
             for c in MB.PROB_CHANNELS}
     un = _to_raster([u.float() for u in mb["unobs"]], geom, x_max_m, y_half_m, 1.0) > 0.5
+    # REFCV9_DESIGN 2.1 / MAP-5: `unobs` is NO EVIDENCE for every scorer -- never a sidewalk, never an edge, never a decided class.
+    # On unobs cells the head is unconstrained apart from a 1e-3 max-entropy pull to 0.5 (map_banded.py:466-469) and, under T1v, GT
+    # supervision it cannot see at inference: unmasked, a third of them read "sidewalk" (E3 HOLD: 49,428,782 of 149,926,541 cells).
+    for c in MB.PROB_CHANNELS:
+        if c != "drv":
+            prob[c] = prob[c].masked_fill(un, 0.0)
     drv, sw = prob["drv"] >= thr["drv"], (prob["sdw"] >= thr["sdw"]) & (prob["sdw"] > prob["drv"])
     code = torch.zeros(drv.shape, dtype=torch.long, device=drv.device)
     code[drv] = MB.C_DRIVABLE
@@ -103,6 +109,7 @@ def planes_from_banded(mb: dict, *, x_max_m: float, y_half_m: float, thresholds:
     for name, cc in (("hatch", MB.C_HATCH), ("xwalk", MB.C_XWALK), ("arrow", MB.C_ARROW), ("lane", MB.C_LANE)):
         code[(prob[name] >= thr[name]) & (code == MB.C_DRIVABLE)] = cc
     code[(prob["edge_h"] >= thr["edge_h"]) & (code != MB.C_SIDEWALK)] = MB.C_EDGE
+    code = code.masked_fill(un, 0)
     return MapPlanes(prob["drv"], prob["edge_h"], prob["sdw"], code, un, "refcv9", "head")
 
 

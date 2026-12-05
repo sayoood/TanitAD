@@ -441,6 +441,7 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     tr._p3f.attach(model, args)       # refcv9 C4 (B2 / B2c): the training-only perspective (or parameter-matched BEV) head, so the strict load reads the trained state_dict into the same build; NEVER called by the eval forward (OFF: nothing)
     tr._r9ph.attach(model, args)      # refcv9 C10: model._r9_photometric so G-DVB reads the same build as train(); the eval forward never augments (compute_losses_* augment only under model.training) (OFF: nothing)
     tr._bw.attach(model, args)        # refcv9 T1: the zero-init fuse on model._map_hires + the hook on its lift, so the strict load reads the trained fuse into the same build; the eval caller must stage the history (bev_warp_flag.stage) before model(...) (OFF: nothing)
+    tr._r10b.attach(model, args)      # refcv10 R10-BEV: the training-only BEV semantic head on model._perception, so the strict load reads the trained state_dict into the same build; NEVER called by the eval forward (OFF: nothing)
     # refcv9 GEVAL-AUXSTAMP: the trainer stamps `perception.branch_params` AFTER every attach (train(): `_bbf/_pwf/_bda/_p3f/_bc5.attach`, then
     # `"branch_params": model._perception.param_breakdown()`); `build_perception_block` stamped it BEFORE `_bda` / `_bc5` / `_p3f`, so every arm whose
     # attach adds parameters to `model._perception` (B1 depth head, B2 / B2c head, B4 decoder depth + pfq) failed G-EVAL's stamp check by exactly
@@ -536,6 +537,14 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     elif callable(getattr(tr._mof, "is_r9", None)) and tr._mof.is_r9(args):
         # refcv9 warm start (PI 2026-10-27): `--r9-train-only <sets>` -- the same replay, the named sets
         rec["r9_train_only"] = tr._mof.apply_train_only(model, tr._mof.r9_sets(args))
+    # ---- refcv10 R10-SCR: the per-term PDM heads, built from the SAME argv BEFORE the strict load (train() attaches them before the
+    # optimiser). OFF (A1X-C and every earlier arm): nothing is built. The labeller is a TRAINER object: this build is flagged so G-DVB's
+    # labeller-side rows (weight / backend / workers) are skipped here, while the heads' own rows are still read off the built module ---- #
+    from tanitad.refs import refcv10_scorer as _r10s
+    _r10_cfg = _r10s.attach(model, args)
+    if _r10_cfg.enabled:
+        model._r10_eval_build = True
+        rec["r10_scorer"] = _r10s.declared_stamp(model, args)
     # ---- the STRICT load (train():8979-8982 loads a checkpoint the same way -- strict, and
     # BEFORE its G-DVB check at 8995) -------------------------------------------------------- #
     anc_before = {k: v.detach().clone() for k, v in model.state_dict().items()
@@ -571,6 +580,11 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     if _dose is not None:
         model._map_dose_ctl = _dose
         rec["map_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._mdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
+    # ---- R10-BEV dose (refc_v3_train.py `_bdose = _bdc.controller_for(args)`): the second controller, built from argv exactly as train() builds it. OFF: nothing ----- #
+    _bdose = tr._bdc.controller_for(args)
+    if _bdose is not None:
+        setattr(model, tr._bdc.MODEL_ATTR, _bdose)
+        rec["r10_bev_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._bdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
     # ---- train():8995 -- G-DVB: ARGV against the BUILT model (the loader's OWN build) ----- #
     _dvb = tr._dvb
     _bad = list(_dvb.check(model, args, tr.build_parser()))

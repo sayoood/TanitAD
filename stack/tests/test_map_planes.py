@@ -123,3 +123,96 @@ def test_RED_an_adapter_that_drops_the_class_prior_turns_the_old_path_identity_r
     monkeypatch.setattr(MP, "planes_from_logits8", lambda z, cw, rule, lv=None: real(z, torch.ones(8), rule, lv))
     with pytest.raises(AssertionError):
         test_refcv8_planes_are_byte_identical_to_the_old_path()
+
+
+# ---- MAP-5 scorer-adapter fix (PREREG_E3_MASKFIX B.1 / F2): `unobs` is NO EVIDENCE for psw / pedge / code ------------------------------
+
+def _rand_banded(seed=0, B=2):
+    """Random logits and a ~30 % random unobs mask per band (so both populations, observed and unobserved, are large)."""
+    g = torch.Generator().manual_seed(seed)
+    logits, unobs = [], []
+    for b in MB.band_geometry(100.0, 30.0):
+        logits.append(torch.randn(B, MB.N_CHANNELS, b.rows, b.cols, generator=g) * 2.0)
+        unobs.append(torch.rand(B, b.rows, b.cols, generator=g) < 0.3)
+    return {"logits": logits, "unobs": unobs}
+
+
+def _perturb(mb, where, chans=("sdw", "edge_h", "drv"), amount=40.0):
+    """+-40 on the named channels, only on unobs cells (where='unobs') or only on observed cells (where='obs')."""
+    out = {"logits": [z.clone() for z in mb["logits"]], "unobs": mb["unobs"]}
+    for z, u in zip(out["logits"], mb["unobs"]):
+        m = u if where == "unobs" else ~u
+        for c in chans:
+            zc = z[:, MB.CHANNELS.index(c)]
+            zc[m] = zc[m] + (-amount if c == "drv" else amount)
+    return out
+
+
+def _planes_unpatched(mb, x_max_m=100.0, y_half_m=30.0, near_m=None):
+    """The adapter AS IT WAS before the fix (read commit e0a76f88): the same body with no unobs mask applied."""
+    if near_m is None:
+        near_m = round(int(mb["logits"][0].shape[-2]) * MB.BAND_CELL_M[0], 6)
+    geom = MB.band_geometry(x_max_m, y_half_m, near_m)
+    ci = {c: i for i, c in enumerate(MB.CHANNELS)}
+    thr = {c: 0.5 for c in MB.PROB_CHANNELS}
+    prob = {c: MP._to_raster([torch.sigmoid(z[:, ci[c]].detach().float()) for z in mb["logits"]], geom, x_max_m, y_half_m, 0.0)
+            for c in MB.PROB_CHANNELS}
+    un = MP._to_raster([u.float() for u in mb["unobs"]], geom, x_max_m, y_half_m, 1.0) > 0.5
+    drv, sw = prob["drv"] >= thr["drv"], (prob["sdw"] >= thr["sdw"]) & (prob["sdw"] > prob["drv"])
+    code = torch.zeros(drv.shape, dtype=torch.long, device=drv.device)
+    code[drv] = MB.C_DRIVABLE
+    code[sw] = MB.C_SIDEWALK
+    for name, cc in (("hatch", MB.C_HATCH), ("xwalk", MB.C_XWALK), ("arrow", MB.C_ARROW), ("lane", MB.C_LANE)):
+        code[(prob[name] >= thr[name]) & (code == MB.C_DRIVABLE)] = cc
+    code[(prob["edge_h"] >= thr["edge_h"]) & (code != MB.C_SIDEWALK)] = MB.C_EDGE
+    return MP.MapPlanes(prob["drv"], prob["edge_h"], prob["sdw"], code, un, "refcv9", "head")
+
+
+def _identity_on_unobs(fn):
+    """The MAP-5 identity: perturbing sdw / edge_h / drv on unobs cells leaves psw / pedge / code bit-identical."""
+    mb = _rand_banded()
+    a, b = fn(mb), fn(_perturb(mb, "unobs"))
+    assert int(a.unobs.sum()) > 0 and int((~a.unobs).sum()) > 0          # both populations exist, else the check is vacuous
+    for name in ("psw", "pedge", "code"):
+        assert torch.equal(getattr(a, name), getattr(b, name)), name
+
+
+def _patched(mb):
+    return MP.planes_from_banded(mb, x_max_m=100.0, y_half_m=30.0)
+
+
+def test_map5_unobs_logits_cannot_reach_psw_pedge_code():
+    _identity_on_unobs(_patched)
+    mb = _rand_banded(seed=3)
+    p = _patched(mb)
+    assert float(p.psw[p.unobs].abs().max()) == 0.0 and float(p.pedge[p.unobs].abs().max()) == 0.0
+    assert int(p.code[p.unobs].abs().max()) == 0                         # nocls = UNKNOWN on every unobs cell
+    sw_flags = (p.psw >= 127.5 / 255) & p.unobs                          # MAP-5's count: sidewalk calls on unobs cells
+    assert int(sw_flags.sum()) == 0
+    assert int(((_planes_unpatched(mb).psw >= 127.5 / 255) & p.unobs).sum()) > 0   # ... and the unpatched adapter had them
+
+
+def test_map5_CONTROL_the_same_perturbation_on_observed_cells_changes_them():
+    mb = _rand_banded()
+    a, b = _patched(mb), _patched(_perturb(mb, "obs"))
+    for name in ("psw", "pedge", "code"):
+        assert not torch.equal(getattr(a, name), getattr(b, name)), name  # the probe can see a change
+    assert torch.equal(a.psw[a.unobs], b.psw[a.unobs])                    # ... and only on the observed side
+
+
+def test_map5_RED_the_unpatched_adapter_fails_the_identity():
+    with pytest.raises(AssertionError):
+        _identity_on_unobs(_planes_unpatched)
+
+
+def test_map5_pdrv_is_untouched_by_the_mask():
+    """MAP-4's drivable IoU reads pdrv: patched == unpatched bit for bit (pdrv on unobs cells deliberately still follows the head)."""
+    for seed in range(3):
+        mb = _rand_banded(seed)
+        a, b = _patched(mb), _planes_unpatched(mb)
+        assert torch.equal(a.pdrv, b.pdrv) and torch.equal(a.unobs, b.unobs)
+        on_obs = ~a.unobs                                                 # observed cells: every plane is unchanged too
+        for name in ("psw", "pedge", "code"):
+            assert torch.equal(getattr(a, name)[on_obs], getattr(b, name)[on_obs]), name
+    pa, pb = _patched(_rand_banded()), _patched(_perturb(_rand_banded(), "unobs", chans=("drv",)))
+    assert not torch.equal(pa.pdrv, pb.pdrv)                              # pdrv still reads the head on unobs cells

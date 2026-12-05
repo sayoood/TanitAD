@@ -587,6 +587,13 @@ def test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE(tmp_path):
         # `--r9-trunk-l2sp-ref` ("no theta_0 to anchor to") and with `--r9-perc-rig` (no L2-SP term in the rig's loss), so
         # its row names a ref and stays OFF the R9_AUX rig. The path is not read at the pin.
         "w_trunk_l2sp": ["--r9-trunk-l2sp-ref", "theta0.pt"],
+        # refcv10 R10-BEV (`refcv10_bevsem.pin_args`), the same shape again: `--w-r10-bev-sem` REFUSES without `--r10-bev-sem`, which needs the labels + md5,
+        # `--map-hires on`, `--bev-source map_hires_pool` (which needs a BEV consumer: R9_AUX's `--w-box3d`) and `--v2-cache`. Each refusal is correct; the row satisfies them (the paths are not read at the pin).
+        "w_r10_bev_sem": R9_AUX + ["--v2-cache", "c.json", "--r10-bev-sem", "--r10-bev-labels", "l.npz", "--r10-bev-labels-md5", "0" * 32],
+        # refcv10 R10-SCR (`_pin_r10`): `--w-r10-scorer` REFUSES without `--online-pdm-scorer`, which needs `--refcv8`, `--v2-cache`, `--nt-token-table` and (pdm backend) a
+        # metric cache; the synthetic backend (the control) needs none.
+        "w_r10_scorer": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--v2-cache", "c.json", "--nt-token-table", "t.json", "--online-pdm-scorer",
+                                            "--r10-label-backend", "synthetic"],
     }
     # Candidates, tried in order: a knob with a DOMAIN (a mount height must be
     # a plausible height) takes the first admissible one. A per-knob table of

@@ -109,6 +109,7 @@ from tanitad.refs import refcv6_max_speed as v6ms
 from tanitad.refs import refcv6_selection as v6sel
 from tanitad.refs import refcv6_tactical as v6tac
 from tanitad.refs import refcv8_conditioning as r8c
+from tanitad.refs import refcv10_scorer as _r10s
 from tanitad.refs import refcv9_progress as r9p  # refcv9 R9-PF (--r9-progress-head; OFF builds nothing)
 # ⭐ refcv7 (PI 2026-09-19): DrivoR's proven planning heads on the refcv6 build.
 # Module scope for the same reason as the three above.
@@ -2754,6 +2755,9 @@ class RefCV3Model(nn.Module):
             _dlog, _dterm = self.r8_drv(_dfeat, fan)
             blended = blended + _dterm
             out["r8_drv_logit"], out["r8_drv_feat"] = _dlog, _dfeat
+        # ⭐ refcv10 R10-SCR: the per-term PDM heads' aggregate is the rank key at INFERENCE only (training: `blended` is returned
+        # UNCHANGED, the same object). No heads built (A1X-C): `out` has no `r10_term_logits` and this is the identity.
+        blended = _r10s.selection_override(out, blended, self.training)
         rank, e9_tele = e9_rank(blended, out)
         out.update(e9_tele)
         idx = rank.argmax(dim=1)
