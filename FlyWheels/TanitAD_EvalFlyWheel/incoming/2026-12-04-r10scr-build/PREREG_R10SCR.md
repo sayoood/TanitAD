@@ -1,4 +1,4 @@
-# PREREG R10-SCR — the joint online per-term PDM scorer (refcv10 L2b)  ·  **DRAFT, unsealed**
+# PREREG R10-SCR — the joint online per-term PDM scorer (refcv10 L2b)  ·  **SEALED 2026-12-05 by the Master Mind (pre-data; §8 amendments bind)**
 
 Drafted 2026-12-04 by the Architecture & Inference build agent for the Master Mind (MM). The MM seals it (writes its git blob into `launch_gate._R10_PREREG_BLOB`, closing open item `R10-PREREG`) before any launch. Nothing here has been run on Thor, a pod, or NAVSIM. Evidence classes: MEASURED (this build, `logs/`), INHERITED (plan / registry, not re-verified here), ESTIMATED, HYPOTHESIS.
 Sources: `REFCV10_PLAN.md` §3 L2 and §4.1 row S2 (PI-approved 2026-12-04), `CAPABILITY_CRITERIA.md` §0.5 (GUARD), REFe P6 (`SPEC_P6_PAPER_FAITHFUL.md`, `online_labeller.py`).
@@ -58,3 +58,38 @@ One navtest read of R10-SCR and A1X-C on the same 12,146 tokens, B_POD backend w
 * **Cheapest faithful variant if that is too slow (not built, the lever is unchanged):** hide the labeller behind the backward. Submit the labels right after the forward, run `backward` on the main loss, collect, then `backward` on the r10 term. Same lag-0 labels, same gradient (the sum of two backwards before the clip), ~60 % of the step is backward so most of the +2.6 s hides. It touches the trainer's step and the gradient-share/conflict readers (they read `losses["loss"]`), so it is a separate build, not done here. A labelled-subset variant (e.g. the top-32 survivors) cuts the label cost 4.6× but changes the lever; it is a different arm, not a silent edit.
 * **Environment (open item R10-LABEL-ENV):** the labeller needs NAVSIM v1.1 + nuplan-devkit + REFe's `navsim_pdm_targets.py` importable on the launch host (the 12-02 read scored on the pod; whether the stack exists on Thor's aarch64 is UNVERIFIED) AND a NAVSIM v1.1 metric cache for **every** train token (99,824 tokens, ~328 KB/token ≈ 33 GB; ESTIMATED ≈ 87 CPU-h to build unless REFe's navtrain cache can be reused, UNVERIFIED; Thor `/` had ~23 GB free on 12-03, INHERITED). A token without a cache is counted and masked, and a failure share above 2 % raises: the arm cannot silently train on a subset, but it can refuse to start.
 * One train-fan caveat (HYPOTHESIS to check at the first read): the labels are on the training forward's emitted fan (`anchor_traj`, the same tensor the existing X1h critics are trained against), while at inference the fan comes from the DDIM sampler. The G-EVAL / first-read pick-quality row (`r10_pick_pdms` vs `r10_oracle_pdms`, logged every step) is the in-run check.
+
+## 8. MM seal amendments (2026-12-05, PRE-DATA: no R10-SCR step has run anywhere). Where these and §1–§7 differ, these bind.
+
+**S1. The inference-seed floor `F_inf` is defined exactly, before data.**
+- Read A1X-C's final checkpoint on the same 12,146 navtest tokens at inference seeds 0 and 1, on the same backend as the arm reads.
+- `F_inf = |mean PDMS(seed 0) − mean PDMS(seed 1)|`, in PDMS points ×100, over all tokens.
+- LEVER-PASS's `mean Δ ≥ max(1.0, 2 × F_inf)` uses the mean of R10-SCR's two inference-seed Δs against A1X-C's matching seeds. It does not use the better seed.
+- If A1X-C's read at seed 1 does not exist when R10-SCR is read, it is run first. No R10-SCR verdict is written against an assumed floor.
+
+**S2. The labeller environment is MEASURED; the §7 INHERITED cost is replaced** (`D-R10SCR-ENV-1`; `env/R10_LABEL_ENV_VERIFIED.md`, 7799e96f).
+- Thor runs the production path. Settings:
+  - `--r10-label-python /home/nvidia/venvs/navsim-cpu/bin/python`
+  - `--r10-pdm-code-dir /home/nvidia/r8ns/nt/r10_code`
+- That folder holds the REFe files, a pinned taniteval, and symlinks to NAVSIM v1.1 and the rasterio stub.
+- **Label cost: 1.50 CPU-s per token for 149 candidates** (MEASURED), against the inherited 1.17.
+- Per step (batch 16): 16 × 1.50 + 1.84 (spline, MEASURED) = **25.8 CPU-s**.
+- **`--r10-label-workers 10`**, not 8 ⇒ +2.6 s ⇒ **≈ 11.7 s/step, ≈ 40.6 h for 12,478 steps (ESTIMATED)**. This is the same wall time the build estimated, now on the measured cost.
+- Known-value scan: PDM-Closed's own path through A1's spline matches PDM-Closed's metrics. NC agrees on 104 of 105 tokens, DAC on 102 of 105, EP median 1.0.
+- ⛔ Before the launch, the staged `taniteval/bench/navsim/bridge.py` must be byte-identical to the launch tree's copy.
+
+**S3. Pace guard (pre-registered; it moves no bar).**
+- G-LIVE logs the step time.
+- If the median `step_s / log_every` over steps 200–1,200 exceeds **13.0 s/step**, the arm is STOPPED there and reported as an ops result, not a lever result. The cheapest faithful variant (§7, "hide the labeller behind the backward"; same lag-0 labels, same gradient) is built and gated, then relaunched from the same warm state.
+- Both arms of the PI's ~70–80 Thor-h C1 envelope (R10-SCR plus R10-BEV) are tracked against that number. A projected overrun beyond 80 h goes to the PI before step 1,200, not after the run.
+
+**S4. Still OPEN; the gate stays shut on them:**
+1. **The navtrain metric cache** for the 99,400 pool tokens.
+   - Size: ~42 GB (421 KB/token, MEASURED); build: ~38.9 CPU-h on Thor.
+   - Thor has 37 GB free. The space needs a PI banking decision (the refcv9 E1/E2 checkpoints, asked 2026-12-05).
+   - The cache is built niced into a NEW directory and verified at **rows == tokens, 0 missing**.
+   - The failure guard is `n_no_parts / n_sets ≤ 2 %` (the build's own rule).
+2. The full stack suite on the closure commit.
+3. `launch_gate._R10_PREREG_BLOB` = this file's git blob. It lands with the stack copies after A1X-C launches.
+
+**S5. Nothing in §2 or §3 is changed.** The bars, the guard, the CAP GUARD and the four outcomes are sealed exactly as drafted.
