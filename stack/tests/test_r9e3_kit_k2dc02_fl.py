@@ -412,8 +412,14 @@ def _env(world, root, extra=None):
     fakebin = w / "fakebin"
     fakebin.mkdir(exist_ok=True)
     shm = (w / "fake_thor_shm").as_posix()
+    # MM 2026-12-05: the fake Thor's `df` ALSO answers for the Thor-root path (R9FL_TEST_THOR_FREE_GB, default 100 GB avail). Before this, the
+    # THORDISK guard (floors 22 in fl_restart.sh, 18 in fl_pinned_split.sh) read the REAL free space of the drive holding the test's temp dir:
+    # the A1X-C dev-box half at cf8a7513 FAILED 5 tests here with C: at 17 GB free, while Thor (35 GB) passed them. The local FDISK/WORKDISK
+    # guards still read the real temp drive (floors 10 and 6).
+    dfroot = (w / "dfroot").as_posix()
     (fakebin / "df").write_bytes(('#!/bin/bash\nfor a in "$@"; do [ "$a" = "%s" ] && { printf \' Used\\n  %%sG\\n\' "${R9FL_TEST_SHM_GB:-1}"; exit 0; }; done\n'
-                                  'exec /usr/bin/df "$@"\n' % shm).encode("utf-8"))
+                                  'for a in "$@"; do [ "$a" = "%s" ] && { printf \' Avail\\n  %%sG\\n\' "${R9FL_TEST_THOR_FREE_GB:-100}"; exit 0; }; done\n'
+                                  'exec /usr/bin/df "$@"\n' % (shm, dfroot)).encode("utf-8"))
     (fakebin / "df").chmod(0o755)                         # Linux (Thor's suite) execs by mode; git-bash ignores it
     fakessh = w / "fakessh.sh"
     # a PATH entry may not carry the drive colon of F:/..., so the fake ssh converts it with cygpath where one exists (git-bash); on Linux it is used as is
@@ -458,6 +464,16 @@ def test_THORSHM_fires_when_thor_shm_holds_more_than_5_GB(world):
     root = _fake_root(world["w"], "root_shm", rec12=world["B"][:12])
     out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_SHM_GB": "6"})
     assert _guards(out) == {"THORSHM"} and "'6' GB (> 5)" in out, out
+
+
+def test_THORDISK_fires_below_the_22_GB_floor_and_not_at_it(world):
+    """the deliberate-regression arm of the Thor disk guard, independent of the host's own free space: the fake Thor's / at 21 GB avail
+    lists THORDISK (and only it); at exactly 22 it does not."""
+    root = _fake_root(world["w"], "root_tdisk", rec12=world["B"][:12])
+    out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_THOR_FREE_GB": "21"})
+    assert _guards(out) == {"THORDISK"} and "free '21' GB < 22" in out, out
+    out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_THOR_FREE_GB": "22"})
+    assert "THORDISK" not in _guards(out), out
 
 
 def test_dry_changes_nothing_on_the_fake_thor(good, world):

@@ -1,0 +1,102 @@
+.......................................FF...........F.F..F......         [100%]
+================================== FAILURES ===================================
+__________ test_dry_on_a_complete_fake_root_has_zero_failing_guards ___________
+
+good = (WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/root_good'), '2026-12-05T0...ZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n')
+world = {'w': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0'), 'work': WindowsPat... 'thorgit': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/thor.git'), ...}
+
+    def test_dry_on_a_complete_fake_root_has_zero_failing_guards(good, world):
+        _, out = good
+>       assert "ZZFLRESTART-DRYENDZZ" in out and "0 failing guard(s)" in out, out
+E       AssertionError: 2026-12-05T03:39:19Z START (pid 3517433) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile refcv9-full-fl1 source capture
+E         2026-12-05T03:39:22Z ZZFLRESTART-THORDISKZZ Thor / free '17' GB < 22 (the Thor pinned half keeps an 18 GB floor; the explore smoke checkpoints are ~4 GB; sweep MY dead scratch first, never another session's)
+E         2026-12-05T03:39:22Z E3 tree state: INPLACE (E3 COMMIT eeeeeeeeeeee, launch_tree.commit eeeeeeeeeeee, preserved path C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/root_good/launch_tree_e3_eeeeeeeeeeee)
+E         2026-12-05T03:39:24Z ZZFLRESTART-DRYENDZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted
+E         
+E       assert ('ZZFLRESTART-DRYENDZZ' in '2026-12-05T03:39:19Z START (pid 3517433) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n' and '0 failing guard(s)' in '2026-12-05T03:39:19Z START (pid 3517433) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n')
+
+tests\test_r9e3_kit_k2dc02_fl.py:452: AssertionError
+____________ test_THORSHM_fires_when_thor_shm_holds_more_than_5_GB ____________
+
+world = {'w': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0'), 'work': WindowsPat... 'thorgit': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/thor.git'), ...}
+
+    def test_THORSHM_fires_when_thor_shm_holds_more_than_5_GB(world):
+        """the deliberate-regression arm of the shm guard: the same complete fake root, with the fake Thor's /dev/shm at 6 GB used, lists THORSHM (and only it)"""
+        root = _fake_root(world["w"], "root_shm", rec12=world["B"][:12])
+        out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_SHM_GB": "6"})
+>       assert _guards(out) == {"THORSHM"} and "'6' GB (> 5)" in out, out
+E       AssertionError: 2026-12-05T03:39:25Z START (pid 3517601) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile refcv9-full-fl1 source capture
+E         2026-12-05T03:39:28Z ZZFLRESTART-THORDISKZZ Thor / free '17' GB < 22 (the Thor pinned half keeps an 18 GB floor; the explore smoke checkpoints are ~4 GB; sweep MY dead scratch first, never another session's)
+E         2026-12-05T03:39:28Z ZZFLRESTART-THORSHMZZ Thor /dev/shm holds '6' GB (> 5): orphan torch_* segments starve the gate smoke; attribute and sweep first
+E         2026-12-05T03:39:28Z E3 tree state: INPLACE (E3 COMMIT eeeeeeeeeeee, launch_tree.commit eeeeeeeeeeee, preserved path C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/root_shm/launch_tree_e3_eeeeeeeeeeee)
+E         2026-12-05T03:39:30Z ZZFLRESTART-DRYENDZZ tip 756f0b3c6430 K2DC02_fl1_filled: 2 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted
+E         
+E       assert ({'THORDISK', 'THORSHM'} == {'THORSHM'}
+E         
+E         Extra items in the left set:
+E         'THORDISK'
+E         Use -v to get more diff)
+
+tests\test_r9e3_kit_k2dc02_fl.py:460: AssertionError
+_________ test_dry_names_the_tree_mismatch_and_notes_the_pause_stamp __________
+
+world = {'w': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0'), 'work': WindowsPat... 'thorgit': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/thor.git'), ...}
+
+    def test_dry_names_the_tree_mismatch_and_notes_the_pause_stamp(world):
+        root = _fake_root(world["w"], "root_tree", rec12=world["B"][:12], c_e3="e" * 40, pause=True)
+        (root / "launch_tree.commit").write_text("f" * 40 + "\n", encoding="utf-8")        # launch_tree is another commit and E3's tree is not preserved
+        out = _restart(world, root, world["C"], world["B"])
+        assert "TREEMISMATCH" in _guards(out), out
+        root2 = _fake_root(world["w"], "root_pause", rec12=world["B"][:12], pause=True)
+        out2 = _restart(world, root2, world["C"], world["B"])
+>       assert "NOTE" in out2 and "PAUSE_AT_STEP exists" in out2 and "0 failing guard(s)" in out2, out2
+E       AssertionError: 2026-12-05T03:40:24Z START (pid 3519725) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile refcv9-full-fl1 source capture
+E         2026-12-05T03:40:26Z ZZFLRESTART-THORDISKZZ Thor / free '17' GB < 22 (the Thor pinned half keeps an 18 GB floor; the explore smoke checkpoints are ~4 GB; sweep MY dead scratch first, never another session's)
+E         2026-12-05T03:40:26Z E3 tree state: INPLACE (E3 COMMIT eeeeeeeeeeee, launch_tree.commit eeeeeeeeeeee, preserved path C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/root_pause/launch_tree_e3_eeeeeeeeeeee)
+E         2026-12-05T03:40:27Z NOTE C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/root_pause/gate3/PAUSE_AT_STEP exists: REAL renames it aside (the chain would arm a pause at that step in the FL manifest)
+E         2026-12-05T03:40:28Z ZZFLRESTART-DRYENDZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted
+E         
+E       assert ('NOTE' in '2026-12-05T03:40:24Z START (pid 3519725) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n' and 'PAUSE_AT_STEP exists' in '2026-12-05T03:40:24Z START (pid 3519725) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n' and '0 failing guard(s)' in '2026-12-05T03:40:24Z START (pid 3519725) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n')
+
+tests\test_r9e3_kit_k2dc02_fl.py:506: AssertionError
+____________ test_MUTATION_dropping_the_capture_sha_guard_goes_red ____________
+
+world = {'w': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0'), 'work': WindowsPat... 'thorgit': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/thor.git'), ...}
+tmp_path = WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/test_MUTATION_dropping_the_cap0')
+
+    def test_MUTATION_dropping_the_capture_sha_guard_goes_red(world, tmp_path):
+        """The named mutation: a restart whose CAPSHA guard is neutralised no longer lists CAPSHA on a checkpoint whose bytes do not match the SHA256 file, so the guard test turns RED against it."""
+        root = _fake_root(world["w"], "root_mut", rec12=world["B"][:12], sha_ok=False)
+        orig = _restart(world, root, world["C"], world["B"])
+        assert "CAPSHA" in _guards(orig), orig                                              # the real script catches it
+        mut = _mutated(tmp_path, "fl_restart.sh", "|| bad CAPSHA ", "|| : CAPSHA ")
+        out = _restart(world, root, world["C"], world["B"], script=mut)
+        assert "CAPSHA" not in _guards(out), out                                            # the mutated one is blind: the assertion above would FAIL for it = RED
+>       assert "0 failing guard(s)" in out
+E       AssertionError: assert '0 failing guard(s)' in '2026-12-05T03:40:38Z START (pid 3520247) mode DRY tip 756f0b3c6430 REC 1d565dbbc650 arm K2DC02_fl1_filled profile ref...DZZ tip 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); E3 tree INPLACE; nothing preserved, shipped or restarted\n'
+
+tests\test_r9e3_kit_k2dc02_fl.py:534: AssertionError
+________________ test_pinned_split_dry_guards_and_the_memgate _________________
+
+world = {'w': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0'), 'work': WindowsPat... 'thorgit': WindowsPath('C:/Users/Admin/ntgate_tmp_a1x_cf8a7513f75e/pytest-of-Admin/pytest-32/flworld0/thor.git'), ...}
+
+    def test_pinned_split_dry_guards_and_the_memgate(world):
+        c = world["C"]
+        root = _fake_root(world["w"], "root_split", rec12=world["B"][:12], c_e3=c)
+        (root / "gate3" / "CHAIN_STATUS.txt").write_text("2026-12-05T00:00:00Z ZZ START commit %s tree x arms [K2DC02_fl1_filled]\n" % c[:12], encoding="utf-8")
+        out = _split(world, root, c)
+>       assert "ZZFLPINNED-DRYENDZZ" in out and "0 failing guard(s)" in out, out
+E       AssertionError: 2026-12-05T03:41:04Z START (pid 3521150) mode DRY C40 756f0b3c6430 arm K2DC02_fl1_filled
+E         2026-12-05T03:41:05Z ZZFLPINNED-THORDISKZZ Thor / free '17' GB < 18 (the Thor half's own floor; its ~14 GB archive is deleted at its end)
+E         2026-12-05T03:41:05Z ZZFLPINNED-DRYENDZZ 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); nothing started
+E         
+E       assert ('ZZFLPINNED-DRYENDZZ' in '2026-12-05T03:41:04Z START (pid 3521150) mode DRY C40 756f0b3c6430 arm K2DC02_fl1_filled\n2026-12-05T03:41:05Z ZZFLPI...s end)\n2026-12-05T03:41:05Z ZZFLPINNED-DRYENDZZ 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); nothing started\n' and '0 failing guard(s)' in '2026-12-05T03:41:04Z START (pid 3521150) mode DRY C40 756f0b3c6430 arm K2DC02_fl1_filled\n2026-12-05T03:41:05Z ZZFLPI...s end)\n2026-12-05T03:41:05Z ZZFLPINNED-DRYENDZZ 756f0b3c6430 K2DC02_fl1_filled: 1 failing guard(s); nothing started\n')
+
+tests\test_r9e3_kit_k2dc02_fl.py:581: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r9e3_kit_k2dc02_fl.py::test_dry_on_a_complete_fake_root_has_zero_failing_guards
+FAILED tests/test_r9e3_kit_k2dc02_fl.py::test_THORSHM_fires_when_thor_shm_holds_more_than_5_GB
+FAILED tests/test_r9e3_kit_k2dc02_fl.py::test_dry_names_the_tree_mismatch_and_notes_the_pause_stamp
+FAILED tests/test_r9e3_kit_k2dc02_fl.py::test_MUTATION_dropping_the_capture_sha_guard_goes_red
+FAILED tests/test_r9e3_kit_k2dc02_fl.py::test_pinned_split_dry_guards_and_the_memgate
+5 failed, 59 passed in 113.86s (0:01:53)
