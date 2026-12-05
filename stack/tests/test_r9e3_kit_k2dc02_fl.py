@@ -414,10 +414,12 @@ def _env(world, root, extra=None):
     shm = (w / "fake_thor_shm").as_posix()
     (fakebin / "df").write_bytes(('#!/bin/bash\nfor a in "$@"; do [ "$a" = "%s" ] && { printf \' Used\\n  %%sG\\n\' "${R9FL_TEST_SHM_GB:-1}"; exit 0; }; done\n'
                                   'exec /usr/bin/df "$@"\n' % shm).encode("utf-8"))
+    (fakebin / "df").chmod(0o755)                         # Linux (Thor's suite) execs by mode; git-bash ignores it
     fakessh = w / "fakessh.sh"
     # a PATH entry may not carry the drive colon of F:/..., so the fake ssh converts it with cygpath where one exists (git-bash); on Linux it is used as is
     fakessh.write_bytes(('#!/bin/bash\nB="%s"; command -v cygpath >/dev/null 2>&1 && B=$(cygpath -u "$B")\nPATH="$B:$PATH" exec bash -c "$1"\n'
                          % fakebin.as_posix()).encode("utf-8"))
+    fakessh.chmod(0o755)
     df = w / "dfroot"
     df.mkdir(exist_ok=True)
     e = {**os.environ, **_GITENV}

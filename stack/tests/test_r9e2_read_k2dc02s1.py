@@ -15,6 +15,7 @@
 import difflib
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -46,6 +47,10 @@ def _text(p):
 
 
 def _norm(t):
+    # MM 2026-12-05: this launcher pins the CURRENT r9e2_roll.sh (test_blob_pins_...; 934d453a moved it 03086b1a -> 4341567c),
+    # K2DC02's launcher is the frozen record of its own read: the roll pin is mapped back to K2DC02's before the diff
+    old_pin = re.search(r"ROLL_BLOB=[0-9a-f]{40}", _text(OLD)).group(0)
+    t = re.sub(r"ROLL_BLOB=[0-9a-f]{40}", old_pin, t)
     return t.replace(ARM, "K2DC02").replace(ARM.lower(), "k2dc02")
 
 

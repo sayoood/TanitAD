@@ -338,7 +338,10 @@ def test_the_hops_are_named_at_their_source_lines():
     assert loss_src.count("_bw.supervised_lift_valid(model, pout, lv, sel)") == 1
     assert loss_src.index("_bw.supervised_lift_valid(model, pout, lv, sel)") < loss_src.index("_mhr.map_hires_loss_row(") and \
         loss_src.index('if bool(getattr(model, "_map_lift_valid_mask", True))') < loss_src.index("_bw.supervised_lift_valid(")
-    assert "_bw.supervise_hist_on(model)" not in loss_src and loss_src.count("return _map_banded_loss(") == 1, "K2: the banded dispatch no longer refuses T1h"
+    assert "_bw.supervise_hist_on(model)" not in loss_src and loss_src.count("_bterm = _map_banded_loss(") == 1 and \
+        loss_src.count("return _f1.add_pv_aux(model, out, batch, device, extra, _bterm)") == 1 and \
+        loss_src.index("_bterm = _map_banded_loss(") < loss_src.index("return _f1.add_pv_aux("), \
+        "K2: the banded dispatch no longer refuses T1h (refcv9 F1 fcf69ab5: the banded term returns through _f1.add_pv_aux, identity when F1 is off)"
     assert inspect.getsource(T._map_banded_loss).count("_bw.supervised_banded_unobs(") == 1, "K2: the banded loss takes the OR itself (tests/test_r9_k2_bandhist.py proves it reaches the gradient)"
     mh_src = inspect.getsource(H.MapHiresBranch.forward)
     assert mh_src.count("take_hist_valid()") == 1 and mh_src.count('out["map_hires_hist_valid"] = hist') == 1

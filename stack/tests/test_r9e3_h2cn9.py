@@ -263,13 +263,13 @@ def test_step_script_dry_run_and_refusals():
         r = subprocess.run([b, sh, phase, "--dry"], env=_step_env(), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         assert r.returncode == 0, (phase, r.returncode, r.stderr[-400:])            # apply: gather is wired in (a dry run prints it, rc 0)
         assert "[dry]" in r.stdout, (phase, r.stdout[-300:])
-    r = subprocess.run([b, sh, "fit", "--dry"], env=_step_env({"R8_NO_POSE_SYNC": "1"}), capture_output=True, text=True, timeout=60)
+    r = subprocess.run([b, sh, "fit", "--dry"], env=_step_env({"R8_NO_POSE_SYNC": "1"}), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 4 and "CORRECTED" in r.stderr                                  # the clock pin
     env = _step_env()
     del env["H2_TREE"]
-    r = subprocess.run([b, sh, "fit", "--dry"], env=env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run([b, sh, "fit", "--dry"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 4 and "H2_TREE" in r.stderr
-    r = subprocess.run([b, sh, "nope"], env=_step_env(), capture_output=True, text=True, timeout=60)
+    r = subprocess.run([b, sh, "nope"], env=_step_env(), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 4
     # the step must not touch the roll
     assert "r9e3_h2cn9" not in (OPS / "r9e3_roll.sh").read_text(encoding="utf-8")

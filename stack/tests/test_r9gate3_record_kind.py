@@ -49,7 +49,8 @@ EXPECTED = {"B3": ("map", "box-b3"), "B3p": ("map", "box-b3"),
             "C0": ("map", "box"), "C1": ("map", "box"), "B1": ("map", "box"), "B2": ("map", "box"), "B2c": ("map", "box"),
             "T1": ("map", "box"), "T1s": ("map", "box"), "T1h": ("map", "box"), "T1hs": ("map", "box"),
             "BXDN": ("map", "box-b3"), "BXL6": ("map", "box-b3"), "BXDNL6": ("map", "box-b3"), "BXQ": ("map", "box-b3"),   # BOX1-LEVER (PREREG_BOX1_LEVER_2026-11-30): own-head box levers (B3's DN / quality, C5's `--r9-box-layers 6`): the /2-b3 record, like B3
-            "T1v": ("map", "box")}                                             # refcv9 E1 T1v (--r9-hist-supervise-geom): the T1 family's kinds -- the inherited /1 records bound to its OWN argv, stamped bev_warp_not_certified
+            "T1v": ("map", "box"),
+            "F1N20": ("map-banded", "box"), "F1N20W10": ("map-banded", "box")}    # refcv9 F1 (fcf69ab5): M1N20 + --r9-map-fpn/--r9-map-pv-aux; no own-head box flag                                             # refcv9 E1 T1v (--r9-hist-supervise-geom): the T1 family's kinds -- the inherited /1 records bound to its OWN argv, stamped bev_warp_not_certified
 MREC_OF = {"map": "run_map/g_map_overfit.json", "map-banded": "run_map-banded/g_map_overfit.json"}
 MCLO_OF = {"map": "map_closure.json", "map-banded": "map-banded_closure.json"}
 BREC_OF = {"box": "run_box/gbo_binding.json", "box-b3": "run_box-b3/gbo_binding.json"}

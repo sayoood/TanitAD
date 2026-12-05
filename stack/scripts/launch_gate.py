@@ -1196,9 +1196,13 @@ def _nt_x4_profile(kind: str) -> dict:
     #: lacks them, so judge_suite_verdict would read them as failures OUTSIDE the pin. x4c therefore takes refcv8-mapft's OWN pin
     #: -- the SAME file and sha256 literal (394 ids, 53 files; MEASURED a superset of the shared list's 168 ids and 35 files, same
     #: flaky record) -- and refcv8-mapft's one registered dev-box skip, exactly as refcv9-warm does. x4f (open) keeps the shared list.
+    #: MM 2026-12-05 (the A1X-C Thor suite at e56b7d72e079: 0 regressions, 14 failures OUTSIDE the mapft pin): x4c now takes its
+    #: OWN copy, stack/ops/launch_gate_thor_env_failures_x4c.json = mapft + 3 ENV ids (2 BX tests: no scipy; the FL kit's dev-box
+    #: split driver: host-bound) -> 397 ids / 55 files; the other 11 were real test defects, FIXED at the launch commit (the file's
+    #: 2026-12-05 amendments name them). mapft / refcv9-warm / refcv9-e1rig keep the mapft file, so their fingerprints do not move.
     pin = {} if kind != "x4c" else dict(
-        suite_env_failures=("stack/ops/launch_gate_thor_env_failures_mapft.json",
-                            "ee360bfb92ed61e4d440413432d555a9b4e2b5aeefb69ee7ca8b85db468b0906"),
+        suite_env_failures=("stack/ops/launch_gate_thor_env_failures_x4c.json",
+                            "ad26d51d8a1c155b82fab19db85f1ee9dd6078fe1ffebb0060312bd5ee5ee813"),
         suite_pinned_skip_ok=tuple(base["suite_pinned_skip_ok"]) + (
             (r"tests\.test_v8f_kindx_s1::test_the_running_kscore_chain_is_the_one_in_the_tree",
              r"^(the export the running chain was launched from is gone|box2_ship is not on this machine)$"),))
