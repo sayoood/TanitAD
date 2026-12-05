@@ -1,5 +1,5 @@
 {
- "start_utc": "2026-12-03T20:04:38Z",
+ "start_utc": "2026-12-05T03:44:21Z",
  "steps": [
   {
    "step": "controls_green",
@@ -22,6 +22,143 @@
     }
    },
    "pass": true
+  },
+  {
+   "step": "reuse_premise",
+   "reuse_T6_banked_dumps": true,
+   "env": {
+    "t6_first_done_utc": "2026-12-02T23:48:47Z",
+    "newest_venv_entry": "timm-1.0.29.dist-info",
+    "newest_venv_entry_utc": "2026-09-16T20:45:20Z",
+    "n_entries": 106
+   },
+   "pass": true
+  },
+  {
+   "step": "pytest",
+   "attempt": 1,
+   "rc": 0,
+   "summary": "110 passed in 18.99s",
+   "skips": [],
+   "wall_s": 25.0,
+   "start_free_gib": 15.44,
+   "min_free_gib": 13.58,
+   "pass": true,
+   "memory_guard_skip_only": false
+  },
+  {
+   "step": "roll_T7_s0_aged",
+   "rc": 0,
+   "killed": null,
+   "wall_s": 600.3,
+   "min_free_gib": 11.25,
+   "start_free_gib": 15.1,
+   "waited_s": 60,
+   "dump_line": "T7_s0 aged rc 0 dump_files 141 wall_s 523.1",
+   "pass": true
+  },
+  {
+   "step": "roll_T7_s1_aged",
+   "rc": 0,
+   "killed": null,
+   "wall_s": 550.1,
+   "min_free_gib": 12.14,
+   "start_free_gib": 15.52,
+   "waited_s": 60,
+   "dump_line": "T7_s1 aged rc 0 dump_files 141 wall_s 490.3",
+   "pass": true
+  },
+  {
+   "step": "roll_T7_s0_fresh",
+   "rc": 0,
+   "killed": null,
+   "wall_s": 495.1,
+   "min_free_gib": 11.05,
+   "start_free_gib": 15.67,
+   "waited_s": 60,
+   "dump_line": "T7_s0 fresh rc 0 dump_files 141 wall_s 486.8",
+   "pass": true
+  },
+  {
+   "step": "roll_T7_s1_fresh",
+   "rc": 0,
+   "killed": null,
+   "wall_s": 560.1,
+   "min_free_gib": 7.82,
+   "start_free_gib": 14.7,
+   "waited_s": 60,
+   "dump_line": "T7_s1 fresh rc 0 dump_files 141 wall_s 485.7",
+   "pass": true
+  },
+  {
+   "step": "replay_T7_s0",
+   "rc": 0,
+   "wall_s": 900.2,
+   "n_windows": 1271,
+   "pass": true
+  },
+  {
+   "step": "replay_T7_s1",
+   "rc": 0,
+   "wall_s": 820.2,
+   "n_windows": 1271,
+   "pass": true
+  },
+  {
+   "step": "stage",
+   "rc": 0,
+   "pass": true
+  },
+  {
+   "step": "aged_read",
+   "rc": 0,
+   "wall_s": 95.0,
+   "out": "RESULT_AGED.json",
+   "pass": true
+  },
+  {
+   "step": "frozen_read",
+   "rc": 0,
+   "wall_s": 30.4,
+   "pass": true
+  },
+  {
+   "step": "decide_fresh",
+   "rc": 0,
+   "q3": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/work/frozen/q3_fresh\\RESULT_Q3.json",
+   "hw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/work/frozen/hw_fresh\\RESULT_HEADWAY.json",
+   "out": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/RESULT_FRESH_DECIDE.json",
+   "pass": true
+  },
+  {
+   "step": "decide_aged",
+   "rc": 0,
+   "q3": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/work/frozen/q3_aged\\RESULT_Q3.json",
+   "hw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/work/frozen/hw_aged\\RESULT_HEADWAY.json",
+   "out": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/RESULT_AGED_DECIDE.json",
+   "pass": true
+  },
+  {
+   "step": "beside_cells",
+   "rc": 0,
+   "out": "BESIDE_CELLS.json",
+   "pass": true,
+   "note": "rc 2 = a beside control failed (flagged, names nothing)"
+  },
+  {
+   "step": "names",
+   "rc": 0,
+   "name": "RECOV-NO-GAIN",
+   "why": "aged tactical track error not separated",
+   "pass": true
   }
- ]
+ ],
+ "arms_ready_utc": "2026-12-05T03:44:21Z",
+ "arm_done": {
+  "T7_s0": "2026-12-04T20:05:56Z",
+  "T7_s1": "2026-12-04T22:16:01Z"
+ },
+ "reroll_t6": false,
+ "status": "READS_DONE",
+ "end_utc": "2026-12-05T05:13:44Z"
 }

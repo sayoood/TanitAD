@@ -1,0 +1,37 @@
+# PI card after recov_v1 (MM, 2026-12-05 ~05:40Z)
+
+## Where it stands (MEASURED, T1-kin/hb0.2, readout K, grid_p30; `read7/NAMES.json`)
+* `H-ST-RECOVERYLABEL-1` (T7 - T6) is **RECOV-NO-GAIN**. Aged tactical track error D +0.062 m [-0.078, +0.234], floor 0.719. All four
+  families are NOT-SEPARATED, aged and fresh, STRATEGIC included. The recovery label changed nothing measurable.
+* `H-ST-OFFSETREPR-2`: T6 and T7 are both **REPR-BLIND**. The planner head's input at t0 does not carry the offset the model has accumulated,
+  before or after the label.
+* Sizes (beside cells, MEASURED): aged tactical error 16.6-17.3 m per seed; age cost (aged - fresh) +13.3 m; a perfect relative planner
+  started from the carried pose still scores 8.25 m (the pose part). The carried offset at t0 is ~6.5 m and ~6 deg on average, unchanged by T7.
+
+## What the card's outcome map says
+T6 BLIND, T7 BLIND, RECOV-NO-GAIN => the next lever is **an input that exposes the odometry/frame mismatch**. That is an architecture change,
+so it needs your decision.
+
+## My concern with that lever (read before deciding)
+On T1-kin the camera frames are the LOGGED ones. The only trace of the offset is the mismatch between the model's own motion and the
+motion the logged frames show. `H-ST-OFFSETOBS-1` (MEASURED) found the offset recoverable almost entirely from that mismatch: the
+offset accrued inside the 15-step window, with no fit, explains R2 0.79 (heading), 0.49 (lateral), 0.88 (along). The logged scene
+alone explains 0.20 / ~0 / 0.06.
+On a real car, and on T2, the frames follow the car's own motion, so this mismatch is about zero, and the drift shows up in the
+frames themselves. **A mismatch input would teach a signal that exists only on this tier.** A T1-kin gain from it would not be
+evidence of better driving.
+
+## Options
+| | what | cost | my view |
+|---|---|---|---|
+| A | build the mismatch input (own-odometry minus visual-motion residual into the history encoder), new arm pair vs T6 | architecture + launch gate; ~2 x 0.5 GPU-h dev box (ESTIMATED from T6/T7: 17-24 min training each) | only together with a T2 check; not as the next step |
+| B | name the pose part a T1-kin tier limit: ADD an aged cell scored relative to the model's own pose (eval doctrine), and aim training levers at the state part | 0 GPU | **recommended**, once the state-part measurement below sizes the state part |
+| C | provision T2 (re-perception) so the pose part becomes a real, reachable capability | spend / compute | the only tier where the 8.25 m pose part means something |
+
+## Running now without a decision (zero training, CPU)
+`PREREG_STATEPART.md`: how much of the +13.3 m age cost is the STATE part, i.e. the model planning worse even relative to where it
+actually is. POSE-DOMINATED => no T1-kin training lever is left on the age cost, and B or C decides. STATE-PART (>= 1 m) => a
+reachable, transferable lever exists, and it gets its own card.
+
+## The question
+A, B or C (B recommended), or wait for the state-part result first?
