@@ -19,7 +19,7 @@ CODE, WORK, RUN, DONE, LOGS = f"{R}/code", f"{R}/work", f"{R}/run", f"{R}/done",
 FR_TRAIN, FR_READ = f"{R}/frames/train", f"{R}/frames/read"
 CACHE = "D:/tanitad/cache_full/train"
 BUDGET_H = 8.0
-ARMS = (("E1", 0), ("EP", 0), ("E1", 1))   # train order
+ARMS = (("E1", 0), ("EP", 0), ("E1", 1), ("E1", 2))   # train order; ("E1", 2) = note ADD175_N1 (81cd8f61), added after row 253
 ENV = {"PYTHONPATH": ";".join([CODE, f"{CODE}/src"]), "PYTHONIOENCODING": "utf-8"}
 
 # ----------------------------------------------------------------------------------------------------------- BOX-2 layer
