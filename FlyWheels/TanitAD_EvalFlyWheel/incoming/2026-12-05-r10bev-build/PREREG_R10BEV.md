@@ -1,4 +1,4 @@
-# PREREG R10-BEV — a BEV semantic head on the planner's own BEV, NAVSIM labels (refcv10 L3)  ·  **DRAFT 2026-12-05 (pre-data; NOT sealed)**
+# PREREG R10-BEV — a BEV semantic head on the planner's own BEV, NAVSIM labels (refcv10 L3)  ·  **SEALED 2026-12-05 by the MM (sec. 8; pre-data). The seal is this file's git blob in `launch_gate._R10B_PREREG_BLOB`.**
 
 Drafted 2026-12-05 by the Architecture & Inference build agent for the Master Mind (MM). The MM seals it (writes its git blob into `launch_gate._R10B_PREREG_BLOB`, closing open item `R10B-PREREG`) before any launch. Nothing here has been run on Thor, a pod, or NAVSIM-scale data, and the build's own tests have NOT been executed (`logs/STATUS.md`). Evidence classes: MEASURED (this build, `logs/`), INHERITED (plan / registry, not re-verified here), ESTIMATED, HYPOTHESIS.
 Sources: `REFCV10_PLAN.md` §3 L3, §4.1 row S2, §4.2 branch F (05101748; E3 FAILED, `D-E3-VERDICT-1`, so branch F applies); `CAPABILITY_CRITERIA.md` §0.5 (GUARD) and CAP-4 / CAP-9; the NAVSIM devkit `transfuser_features.py` / `transfuser_config.py` / `transfuser_model.py` (read on the dev box, v2.0).
@@ -83,5 +83,63 @@ One navtest read of R10-BEV and A1X-C on the same 12,146 tokens, B_POD backend w
 9. **Label build host and corpus:** the builder needs the OpenScene navtrain logs and the nuPlan maps on a NAVSIM build. Thor's v1.1 copy was not readable from here; the dev box has the v2.0 devkit and the maps and the navtest logs only. WHERE the navtrain logs live on Thor is UNVERIFIED (open item `R10B-LABELS`).
 10. **The old 8-class SAM3 head** (`--map-hires on --w-map-hires 1.0`, zero supervised cells under `--map-min-coverage 0.0`) is left exactly as A1X-C has it, dead. Re-using its refine head for NAVSIM labels would change the class set to SAM3's, not TransFuser's; not done.
 
-## 8. MM seal amendments
-*(empty; the MM adds its pre-data amendments here, as for R10-SCR.)*
+## 8. MM seal amendments (MM 4a3d05, 2026-12-05, pre-data: no R10-BEV training step, label or read exists)
+The MM seals this card with the amendments below. The seal is this file's git blob, written into `launch_gate._R10B_PREREG_BLOB` with the R10 stack land after A1X-C's launch (open item `R10B-PREREG`). Where sec. 1-7 and this section disagree, this section wins.
+
+**Since drafting (MEASURED, register `D-R10BEV-THOR-1`; v3 `d2af845d`):**
+* The build's tests pass on Thor CPU, including the K2DC extension (38 files, rc 0).
+* Devkit label parity: 0 mismatches at v1.1 and v2.0.
+* The navtrain logs and the nuPlan maps ARE on Thor. Open item 9 of sec. 7 is answered; `R10B-LABELS` now needs only the build itself.
+
+**S1. Bars.**
+* LEVER-PASS, the CAP GUARD, the four outcomes and the two predictions are sealed AS WRITTEN in sec. 2-3.
+* F_inf is as in `PREREG_R10SCR.md` sec. 8 S1, on A1X-C's final checkpoint. Its value is MEASURED from A1X-C's own read before R10-BEV's read is opened.
+* Every separated-worse row, on any slice with any n, goes to the PI.
+
+**S2. Dose: NOT the open 0.1-10 controller.**
+* Why: `H-R9-E2-DOSECTL` is REFUTED. At target 0.02 the dead-beat solve chased one-batch reading noise (sd ~0.02-0.03, as wide as the band); late shares were in band 3/13 and 1/13. Over a 0.1-10 range, "same design" inherits that failure.
+* The PI's fix there was a narrow clamp around a measured weight (K2DC02cl, [2.5, 3.5]). This card adopts that form, plus a calibration and a sealed validity check:
+  1. **Target:** 0.10 of the `trunk` gradient (K2DC's design band [0.05, 0.15]; sec. 7 item 5's source).
+  2. **Calibration (pre-launch, the minted argv and code, on real windows):**
+     - Start from A1's step-12,478 `ckpt.pt` (A1X-C's own start), at the FIXED initial weight 1.0 with the controller OFF.
+     - Take **6 `r10_bev_sem` share readings on 6 different batches**: the K7 instrument, group `trunk`, fp32 replay, exactly as the controller reads.
+     - s_cal = their MEAN. w_cal = the controller's own `solve` at target 0.10 from (s_cal, 1.0). This is the same function the controller runs, and a single deterministic call.
+     - w_cal is clipped into [0.1, 10] (the build's outer bounds; 10 = TransFuser's weight); report any clip.
+     - Report all 6 readings, their sd, s_cal and w_cal.
+     - Cost: ~6 x 500 s, ESTIMATED; read at the calibration.
+  3. **In-run:** the controller ON, `--w-r10-bev-sem w_cal` (initial), `--r10-bev-share-target 0.10`, `--r10-bev-share-group trunk`, **`--r10-bev-share-every 500`**.
+     - That is 25 firings on this warm restart, ~3.5 h ESTIMATED, half of 250's cost. 23 post-warm-up readings are enough for S2.4.
+     - **`--r10-bev-w-bounds` = [0.833 x w_cal, 1.167 x w_cal]** (K2DC02cl's 2.5 / 3.0 and 3.5 / 3.0), each rounded to 3 significant digits.
+     - These four values, and the initial weight, are written into the argv and the `r10bev` profile pin BEFORE the mint. If the pin moves a profile fingerprint, the profile's tests are re-run (memory: pin edits move fingerprints).
+  4. **DOSE-MEAN validity check (sealed):**
+     - Over the logged `dcb_share_read` rows after the first 2 firings, the MEAN share must lie in **[0.05, 0.15]**.
+     - Outside it, the arm is **INVALID-DOSE**: it did not test the registered dose. That is a launch/ops outcome like FAIL-BUILD, never a refutation. The next arm re-calibrates on 12 readings and relaunches (Rule Zero).
+     - Reported beside it:
+       - the fraction of readings in band;
+       - the `w_eff` trajectory;
+       - the number of firings at a clamp edge.
+       More than half the firings at one edge is reported as "the clamp, not the controller, set the dose", which is a finding, not a failure.
+
+**S3. Sec. 7 choices 1-4 and 6-10: ADOPTED as built.**
+* (1) The 60 m x ±16 m frame at 0.25 m.
+* (2) x2 upsample.
+* (3) Hidden 64.
+* (4) Camera-unobserved cells supervised; the masked variant stays the first NULL candidate.
+* (6) Unweighted CE.
+* (7) Attached to the trunk; the ADVERSE row reads CAP-1 / lateral first.
+* (8) Coverage floor 0.999.
+* (9) Labels built on Thor.
+* (10) The SAM3 head left dead.
+* Choice 5 is replaced by S2.
+
+**S4. The read.**
+* One navtest read of R10-BEV beside A1X-C's matched read on the same 12,146 tokens, B_POD with its K0-POD identity control, both inference seeds.
+* The estimator is the paired log-cluster bootstrap (B 2000, seed 0). It answers *another draw of tokens* only.
+* The PASS claim still waits for S3's training-seed replicate (`H-ESTIM-SEED-1`).
+* The knockout prediction (sec. 2, prediction 2) needs its own PI go. Without it, it is reported as NOT TESTED.
+
+**S5. Before a token can PASS:**
+* `R10B-LABELS` (built on Thor, coverage >= 0.999, md5 in the argv);
+* `R10B-PREREG` (this blob in `launch_gate`);
+* the S2.2 calibration record (its six readings and w_cal, banked);
+* G-LIVE reads `dcb_w_eff` inside the S2.3 bounds and the term's `s/step` (the PI cost approval is re-checked against it).
