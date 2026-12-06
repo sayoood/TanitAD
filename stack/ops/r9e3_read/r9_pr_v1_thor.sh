@@ -56,7 +56,7 @@ preflight() {
   chk /home/nvidia/data/refcv6_speed_max_v8_train.jsonl "train speed-max sidecar"
   chk /home/nvidia/refcv8_v9labels/release_train4572/v9_labels_train.npz "train v9 labels (md5 83e30bd3791f0767707eade5f4671759)"
   chk "$EVAL_WINDOWS_S0" "E3 read's eval139 windows"; chk "$R9E3_OUT/E3_R9_pf/dump_s0" "E3 raw S2 dump seed 0"; chk "$R9E3_OUT/E3_R9_pf/dump_s1" "E3 raw S2 dump seed 1"
-  chk "$CB_SCRIPT" "camblind_roll_r9.py"; chk "$R2OPS/camblind_roll_r9_e2.py" "its E2 launcher"; chk "$KIT/r9_pr_v1_train_inputs.py" "this kit (set V1_KIT to the dir holding r9_pr_v1*.py; the read tree is frozen)"
+  chk "$CB_SCRIPT" "camblind_roll_r9.py"; chk "$R2OPS/camblind_roll_r9_e2.py" "its E2 launcher"; chk "$KIT/r9_pr_v1_launch.py" "this kit's train launcher"; chk "$KIT/r9_pr_v1_train_inputs.py" "this kit (set V1_KIT to the dir holding r9_pr_v1*.py; the read tree is frozen)"
   chk "$R9E3_REMAP" "E3 read's remap"; chk "$LOCKF" "the Thor GPU lock file"; chk "$PY" "python"
   grep -Eq '"done": *true' "$RUN9/summary.json" 2>/dev/null && grep -Eq '"final_step": *73280([^0-9]|$)' "$RUN9/summary.json" 2>/dev/null || { echo "[v1] E3 is NOT done (summary.json)"; bad=1; }
   if [ -s "$RUN9/train.pid" ] && kill -0 "$(cat "$RUN9/train.pid" 2>/dev/null)" 2>/dev/null; then echo "[v1] a trainer of E3's dir is alive"; bad=6; fi
@@ -93,14 +93,18 @@ inputs() {
 LOCK_HELD=0
 take_lock() { if [ "$DRY" = 1 ]; then echo "[dry] flock -w $LOCK_MAX_S $LOCKF (ONE hold for all rolls of this phase)"; return 0; fi; command -v flock >/dev/null 2>&1 || { echo "[v1] no flock" >&2; return 1; }; exec 9>"$LOCKF" || return 1; flock -w "$LOCK_MAX_S" 9 || return 1; LOCK_HELD=1; }
 release_lock() { [ "$LOCK_HELD" = 1 ] && { exec 9>&-; LOCK_HELD=0; }; }
-roll_one() {   # $1 = label  $2 = cwd  $3 = config  $4 = windows json  $5 = bank out  $6 = dump dir  $7 = out json  $8 = seed  [$9... extra roll args]
+roll_one() {   # $1 = label  $2 = cwd  $3 = config  $4 = windows json  $5 = bank out  $6 = dump dir  $7 = out json  $8 = seed  [$9... extra camblind_roll_r9.py args, placed BEFORE the `--` (MM 2026-12-06: after it they reached the child roller and failed)]
   local lab="$1" cwd="$2" cfg="$3" win="$4" bank="$5" dump="$6" oj="$7" seed="$8"; shift 8
   if [ "$DRY" != 1 ] && [ -s "$oj" ] && [ -s "$dump/manifest.json" ] && [ -s "$bank" ]; then ev ROLL-SKIP "$lab: $oj exists"; return 0; fi
   ev ROLL-START "$lab seed $seed"
   X mkdir -p "$(dirname "$bank")" "$LOGS"
-  if [ "$DRY" = 1 ]; then echo "[dry] cd $cwd && renv ... $PY -X utf8 $R2OPS/camblind_roll_r9_e2.py --camblind-script $CB_SCRIPT --camera identity --ztac-out $bank --require-seal -- --ckpt $CK --config $cfg --seed $seed --dump-dir $dump --windows-json $win --device cuda --out-json $oj --os-only $*"; return 0; fi
-  ( cd "$cwd" && REMAP_FOR_ROLL="$cwd/$CB_REMAP_REL" renv "$PYPATH" "$PY" -X utf8 "$R2OPS/camblind_roll_r9_e2.py" --camblind-script "$CB_SCRIPT" --camera identity --ztac-out "$bank" --require-seal -- \
-      --ckpt "$CK" --config "$cfg" --seed "$seed" --dump-dir "$dump" --windows-json "$win" --device cuda --out-json "$oj" --os-only "$@" > "$LOGS/$lab.out" 2> "$LOGS/$lab.err" ); local rc=$?
+  if [ "$DRY" = 1 ]; then echo "[dry] cd $cwd && renv ... $PY -X utf8 $R2OPS/camblind_roll_r9_e2.py --camblind-script $CB_SCRIPT --camera identity --ztac-out $bank --require-seal $* -- --ckpt $CK --config $cfg --seed $seed --dump-dir $dump --windows-json $win --device cuda --out-json $oj --os-only"; return 0; fi
+  # V1 FIX (2026-12-06): a TRAIN roll goes through r9_pr_v1_launch.py, which points run_battery_r7.KIT_EVAL/KIT_LABELS at the train cache/labels named in the train remap
+  # (the child takes no --episodes, and r7_roll.py:396 refuses --episodes != targs.eval_cache).  The eval roll is unchanged (E3's stock remap, KIT_EVAL = eval139).
+  local lau=("$R2OPS/camblind_roll_r9_e2.py")
+  if [ "$cwd" = "$PRIV/cwd_train" ]; then lau=("$KIT/r9_pr_v1_launch.py" --remap-json "$PRIV/remap_train.json" --launcher "$R2OPS/camblind_roll_r9_e2.py" --); fi
+  ( cd "$cwd" && REMAP_FOR_ROLL="$cwd/$CB_REMAP_REL" renv "$PYPATH" "$PY" -X utf8 "${lau[@]}" --camblind-script "$CB_SCRIPT" --camera identity --ztac-out "$bank" --require-seal "$@" -- \
+      --ckpt "$CK" --config "$cfg" --seed "$seed" --dump-dir "$dump" --windows-json "$win" --device cuda --out-json "$oj" --os-only > "$LOGS/$lab.out" 2> "$LOGS/$lab.err" ); local rc=$?
   if [ "${SMOKE_RUN:-0}" = 1 ]; then [ -s "$bank" ] || { ev ROLL-FAIL "$lab rc=$rc: no bank (a smoke stop writes the bank and hard-exits; roll json / dump may be absent)"; return 3; }; ev ROLL-DONE "$lab rc=$rc (smoke)"; return 0; fi
   [ -s "$oj" ] && [ -s "$dump/manifest.json" ] && [ -s "$bank" ] || { ev ROLL-FAIL "$lab rc=$rc (read $LOGS/$lab.err)"; return 3; }
   ev ROLL-DONE "$lab rc=$rc"
@@ -110,15 +114,23 @@ smoke() {
   rm -rf "${OUT:?}/smoke" 2>/dev/null; SMOKE_RUN=1
   roll_one smoke_train "$PRIV/cwd_train" "$PRIV/config_train_md5.json" "$PRIV/windows_train300.json" "$OUT/smoke/ztac_smoke.npz" "$OUT/smoke/dump" "$OUT/smoke/roll.json" 0 --smoke-stop-after 12 || exit 3
   [ "$DRY" = 1 ] && return 0
-  "$PY" -X utf8 -c "
-import json,numpy as np,sys
+  # V1 FIX (2026-12-06): a smoke stop hard-exits BEFORE the dump manifest is written (MEASURED: smoke/dump holds only ABLATION.txt + decisions/), so the clips are read from the BANK:
+  # e_i indexes the manifest of the cache the roll opened (the train cache when the remap took), t is the window start (ws = t + W - 1, W = 8).
+  PYTHONPATH="$T/stack" "$PY" -X utf8 -c "
+import json,numpy as np
+from tanitad.data.v2_dataset import load_or_build_manifest
 z=np.load('$OUT/smoke/ztac_smoke.npz',allow_pickle=True)
 print('smoke: bank rows',len(z['t']),'z',z['z_tac'].shape)
+assert len(z['t'])>0, 'empty bank'
 ids=set(open('$PRIV/train300_ids.txt').read().split()); ev=set(open('$EVAL_IDS').read().split())
-import os; mp='$OUT/smoke/dump/manifest.json'
-assert os.path.exists(mp), 'no dump manifest after the smoke stop: verify the rolled clips by hand (V1_RUNBOOK)'; m=json.load(open(mp)); got={str(e['clip_id']) for e in m['episodes']}; assert got and got<=ids and not (got&ev), 'smoke dump clips are not train300 clips'
-print('smoke OK: every rolled clip is a train300 clip and none is an eval139 clip')
-" || { ev SMOKE-FAIL "clips are not train300 (the remap did not take) or the bank is empty"; exit 3; }
+cid=[str(c) for c in load_or_build_manifest('$TRAIN_CACHE', verbose=False)['clip_id']]
+got={cid[int(e)] for e in z['e_i']}
+assert got and got<=ids and not (got&ev), 'smoke bank clips are not train300 clips'
+w=json.load(open('$PRIV/windows_train300.json'))
+bad=[(int(e),int(t)) for e,t in zip(z['e_i'],z['t']) if int(t)+7 not in w[cid[int(e)]]]
+assert not bad, f'{len(bad)} banked windows are not in windows_train300: {bad[:3]}'
+print('smoke OK: %d rows, %d clip(s), every one a train300 clip, none an eval139 clip, every window in windows_train300' % (len(z['t']), len(got)))
+" || { ev SMOKE-FAIL "bank clips are not train300 (the remap did not take), a window is off-grid, or the bank is empty"; exit 3; }
   ev SMOKE-OK ""
 }
 roll() {

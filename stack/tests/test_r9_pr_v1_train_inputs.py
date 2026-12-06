@@ -14,10 +14,11 @@ import r9_pr_v1_train_inputs as T  # noqa: E402
 
 
 def test_ws_list_known_values():
-    assert T.ws_list(199)[0] == 7 and T.ws_list(199)[-1] == 177 and len(T.ws_list(199)) == 35        # the eval clip's own grid (control)
-    assert T.ws_list(203)[-1] == 177 and T.ws_list(204)[-1] == 182                                    # ws <= N - 22: 182 needs N >= 204 (MM fix: the test said 202)
+    # ws <= N - 24: the dataset index is t < N - W - 22 (MEASURED 2026-12-06: windows at N-22 / N-23 were refused by r7_roll's window check)
+    assert T.ws_list(199)[0] == 7 and T.ws_list(199)[-1] == 172 and len(T.ws_list(199)) == 34
+    assert T.ws_list(205)[-1] == 177 and T.ws_list(206)[-1] == 182
     assert T.ws_list(10) == []                                                                         # too short: no window
-    assert T.ws_list(199)[-1] != 182                                                                   # regression arm: an off-by-one tail would add ws 182
+    assert T.ws_list(199)[-1] != 177                                                                   # regression arm: the old N-22 tail would keep ws 177 (refused by the dataset)
 
 
 def test_build_windows_with_real_mmap_read(tmp_path):

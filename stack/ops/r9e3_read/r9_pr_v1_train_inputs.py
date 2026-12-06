@@ -4,8 +4,8 @@
 The roll reads TRAIN clips through the eval machinery exactly as refcv8's `roll_seed_r8_train.py` did: the loader's remap overrides point `--eval-cache`, `--eval-labels`,
 `--speed-max-sidecar-v6-eval`, `--r8-v9-labels-eval` at their TRAIN counterparts, and the run's `--r8-v9-eval-md5` is set to the train release's md5.  This file builds those three inputs:
 
-  windows  ids file + train cache dir -> windows json {clip_id: [ws ...]}: ws = 7, 12, ... <= N - 22 (t % 5 == 0, ws = t + W - 1, W = 8; the eval grid's own rule, INFERRED from one eval clip:
-           N 199 -> ws 7..177).  N is the clip's pose count, read with torch.load(mmap=True) (no 85 MB JPEG buffer is read).  The windows file holds RAW ids: it stays on Thor, never lands.
+  windows  ids file + train cache dir -> windows json {clip_id: [ws ...]}: ws = 7, 12, ... <= N - 24 (t % 5 == 0, ws = t + W - 1, W = 8).  The dataset index admits only ws <= N - 24 (MEASURED on the 300 train clips: every window at N-22 / N-23 was refused, none at N-24;
+           the banked eval139 grid also never exceeds N-24, but its first ws varies 7..11 per clip, so it is NOT this rule; train starts at ws 7 = t 0).  N is the clip's pose count, read with torch.load(mmap=True) (no 85 MB JPEG buffer is read).  The windows file holds RAW ids: it stays on Thor, never lands.
   remap    the E3 read's remap (REFCV8 eval remap, Thor) + the four train overrides -> a remap json.  Every file it names must exist (REFUSED otherwise); the v9 train file's md5 is checked.
   config   E3's config.json -> a copy with `--r8-v9-eval-md5` replaced by the train md5 (the ONLY edit; the diff is printed).  The checkpoint's own config.json is never modified.
 """
@@ -24,7 +24,7 @@ TRAIN_OVERRIDES = {
     "--speed-max-sidecar-v6-eval": "/home/nvidia/data/refcv6_speed_max_v8_train.jsonl",
     "--r8-v9-labels-eval": "/home/nvidia/refcv8_v9labels/release_train4572/v9_labels_train.npz",
 }
-W_OBS, STRIDE, FIRST_WS, TAIL = 8, 5, 7, 22
+W_OBS, STRIDE, FIRST_WS, TAIL = 8, 5, 7, 24   # TAIL 24 (was 22): MEASURED 2026-12-06 on Thor, 20 of train300's windows at ws = N-22 / N-23 were not in the dataset index (r7_roll.py:420); the index is t < N - W - 22 => ws <= N - 24
 
 
 def _fail(msg):
