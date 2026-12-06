@@ -590,6 +590,9 @@ def test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE(tmp_path):
         # refcv10 R10-BEV (`refcv10_bevsem.pin_args`), the same shape again: `--w-r10-bev-sem` REFUSES without `--r10-bev-sem`, which needs the labels + md5,
         # `--map-hires on`, `--bev-source map_hires_pool` (which needs a BEV consumer: R9_AUX's `--w-box3d`) and `--v2-cache`. Each refusal is correct; the row satisfies them (the paths are not read at the pin).
         "w_r10_bev_sem": R9_AUX + ["--v2-cache", "c.json", "--r10-bev-sem", "--r10-bev-labels", "l.npz", "--r10-bev-labels-md5", "0" * 32],
+        # refcv10 P1 R10-WPS (`refcv10_wps.pin_args`, 096d3ea4), the same shape again: `--w-r10-wps` REFUSES without `--r10-wps`, which needs the labels +
+        # md5, `--bev-coupling` (the `bev_wp` sampler it supervises) and `--v2-cache`. Each refusal is correct; the row satisfies them (paths not read at the pin).
+        "w_r10_wps": R9_AUX + ["--v2-cache", "c.json", "--bev-coupling", "--r10-wps", "--r10-wps-labels", "l.zip", "--r10-wps-labels-md5", "0" * 32],
         # refcv10 R10-SCR (`_pin_r10`): `--w-r10-scorer` REFUSES without `--online-pdm-scorer`, which needs `--refcv8`, `--v2-cache`, `--nt-token-table` and (pdm backend) a
         # metric cache; the synthetic backend (the control) needs none.
         "w_r10_scorer": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--v2-cache", "c.json", "--nt-token-table", "t.json", "--online-pdm-scorer",
