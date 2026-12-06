@@ -123,6 +123,7 @@ from tanitad.refs import refcv10_bevsem as _r10b  # noqa: E402  refcv10 R10-BEV 
 from tanitad.refs import refcv10_bev_resume as _r10bres  # noqa: E402  refcv10 R10-BEV (the warm restart admitting the new head)
 from tanitad.refs import refcv10_wps as _r10w  # noqa: E402  refcv10 P1 R10-WPS (waypoint scene supervision on the `bev_wp` samples, NAVSIM labels): --r10-wps / --w-r10-wps / --r10-wps-labels(-md5) (OFF: nothing)
 from tanitad.refs import refcv10_wps_resume as _r10wres  # noqa: E402  refcv10 P1 R10-WPS (the warm restart admitting the new heads)
+from tanitad.refs import refcv10_wpi_resume as _wpires  # noqa: E402  refcv10 P3 `--wp-index on` (the warm restart admitting the four `wp_index` bias heads; OFF: nothing)
 from tanitad.train import bev_dose_ctl as _bdc  # noqa: E402  refcv10 R10-BEV dose: the K2DC share controller attached to the r10_bev_sem term (--r10-bev-share-*; OFF = target None: nothing built)
 from tanitad.train import r10_dose_wire as _r10d  # noqa: E402  refcv10 P4 dose: the GENERAL share-dose controller over N named loss terms (--r10-dose-*; OFF = terms None: nothing built)
 from tanitad.train import persp3d_aux_flag as _p3f  # noqa: E402  refcv9 C4: --r9-box-persp-aux / --w-box-persp (B2) and --r9-box-bev2-aux / --w-box-bev2 (B2c) (OFF: nothing)
@@ -11442,6 +11443,7 @@ def train(args) -> dict:
     _r10_warm = None                      # refcv10 R10-SCR: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10b_warm = None                     # refcv10 R10-BEV: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10w_warm = None                     # refcv10 P1 R10-WPS: the exempt warm-restart record (None: strict resume, or a fresh start)
+    _wpi_warm = None                      # refcv10 P3 --wp-index: the exempt warm-restart record (None: strict resume, or a fresh start)
     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
     if ck.exists():
         state = torch.load(ck, map_location=device, weights_only=False)
@@ -11451,6 +11453,8 @@ def train(args) -> dict:
         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
         if _r10_cfg.enabled and _r10b.is_on(args):               # R10 stack merge: ONE warm-restart branch per launch; the two levers are separate arms
             raise SystemExit("[r10] --online-pdm-scorer (R10-SCR) and --r10-bev-sem (R10-BEV) are separate arms: launch ONE (the warm restart admits one head set)")
+        if str(getattr(args, "wp_index", "off")) != "off" and (_r10_cfg.enabled or _r10b.is_on(args) or _r10w.is_on(args)):               # refcv10 P3: the same rule -- `--wp-index on` is its own arm (the warm restart admits ONE head set)
+            raise SystemExit("[p3-wpi] --wp-index on is a separate arm from R10-SCR / R10-BEV / R10-WPS: launch ONE (the warm restart admits one head set)")
         if _r10w.is_on(args) and (_r10_cfg.enabled or _r10b.is_on(args)):               # refcv10 P1: the same rule, for the third head set
             raise SystemExit("[r10] --r10-wps is a separate arm from R10-SCR / R10-BEV: launch ONE (the warm restart admits one head set)")
         _bdc.resume_guard(state, _bdose, warm_restart=bool(_r10b.is_on(args) and not _r10bres.state_has_new_keys(state)))     # R10-BEV dose: the same, with the ONE exemption of the head's own warm restart (A1's ckpt predates the controller)
@@ -11471,6 +11475,11 @@ def train(args) -> dict:
             _r10w_warm = _r10wres.warm_resume(model, opt, state)
             print("[r10-wps] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
                 _r10w_warm["n_new_keys"], _r10wres.NEW_PREFIX), flush=True)
+        elif str(getattr(args, "wp_index", "off")) != "off" and not _wpires.state_has_new_keys(state):
+            # refcv10 P3: A1's ckpt.pt has no `wp_index` bias heads -- the ONE declared exemption (refcv10_wpi_resume), nothing else relaxes
+            _wpi_warm = _wpires.warm_resume(model, opt, state)
+            print("[p3-wpi] warm restart: %d new `*%s*` tensors admitted, optimiser re-keyed by position" % (
+                _wpi_warm["n_new_keys"], _wpires.MARK), flush=True)
         else:
             model.load_state_dict(state["model"])          # strict — resume exact
             opt.load_state_dict(state["opt"])
@@ -11844,6 +11853,7 @@ def train(args) -> dict:
         "r10_wps": (_r10w.stamp(model, args) if _r10w.is_on(args) else None),
         "r10_wps_labels": (_r10w_stats or None),
         "r10_wps_warm_restart": _r10w_warm,
+        "p3_wp_index_warm_restart": _wpi_warm,        # refcv10 P3: None unless the resume admitted the wp_index heads
         "r10_bev_labels": (_r10b_stats or None),
         # refcv10 P7(b)+(c) R10-REDHOLD: what the launch declares AND what was built (None when OFF)
         "r10_redhold_labels": (_r10rh.stamp(model, args) if _r10rh.is_on(args) else None),
@@ -12003,6 +12013,8 @@ def train(args) -> dict:
                     _ema_resume = _r10bres.extend_ema_state(_ema_resume, _ema, model)
                 if _r10w_warm is not None:                 # refcv10 P1 R10-WPS: the shadow gains the new heads (live init); everything else is the checkpoint's
                     _ema_resume = _r10wres.extend_ema_state(_ema_resume, _ema, model)
+                if _wpi_warm is not None:                  # refcv10 P3 --wp-index: the shadow gains the four bias heads (live init); everything else is the checkpoint's
+                    _ema_resume = _wpires.extend_ema_state(_ema_resume, _ema, model)
                 _ema.load_state_dict(_ema_resume, model)
             except _wema.EMAStateError as e:
                 raise SystemExit(f"[v3] ⛔ resume REFUSED: the checkpoint's EMA does not fit this run: {e}")
