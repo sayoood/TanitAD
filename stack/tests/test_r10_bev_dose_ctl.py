@@ -30,6 +30,7 @@ for _p in (str(HERE), str(HERE.parent), str(HERE.parent / "scripts")):
 
 import refc_v3_train as T  # noqa: E402
 import launch_gate as LG  # noqa: E402
+import r10_pin_state as H  # noqa: E402  (state-aware helpers: the calibration pins open or written)
 import test_r10_bevsem as R  # noqa: E402  (the rig: the real tiny RefCV3 model + the 10 cm branch + the BEV-semantic head)
 from tanitad.refs import refcv10_bevsem as B  # noqa: E402
 from tanitad.train import bev_dose_ctl as C  # noqa: E402
@@ -408,15 +409,21 @@ def _strip_dose(a):
     return out
 
 
-CAL_W, CAL_BOUNDS = "2.34", "1.95,2.73"                 # a STAND-IN calibration (PREREG_R10BEV sec. 8 S2.2/S2.3: w_cal and [0.833, 1.167] x w_cal at 3 sf); tests only
-BD_LO, BD_HI = 1.95, 2.73
+# The dose under test: the WRITTEN pin (`launch_gate._R10B_DOSE_CAL`) when the MM has filled it, else a STAND-IN calibration (PREREG_R10BEV sec. 8 S2.2/S2.3:
+# w_cal and [0.833, 1.167] x w_cal at 3 sf; tests only, never a measurement). The same assertions hold in both pin states.
+CAL_W, CAL_BOUNDS = H.bev_cal(LG)
+BD_LO, BD_HI = (float(x) for x in CAL_BOUNDS.split(","))
 
 
 def _arm_argv():
-    """The committed arm's argv with the label paths filled AND the two PENDING-CALIBRATION placeholders replaced by the stand-in calibration."""
+    """The committed arm's argv with the label paths filled AND the two dose flags at the calibration under test: the committed placeholders are replaced by the
+    stand-in while the pin is open; once the pin is written the committed argv must carry EXACTLY the pin (asserted) and is used as it is."""
     import json
     a = json.loads(R10_ARGV.read_text(encoding="utf-8"))["argv"]
-    assert a[a.index("--w-r10-bev-sem") + 1] == "PENDING-CALIBRATION" and a[a.index("--r10-bev-w-bounds") + 1] == "PENDING-CALIBRATION"
+    if LG._R10B_DOSE_CAL is None:
+        assert a[a.index("--w-r10-bev-sem") + 1] == "PENDING-CALIBRATION" and a[a.index("--r10-bev-w-bounds") + 1] == "PENDING-CALIBRATION"
+    else:
+        assert (a[a.index("--w-r10-bev-sem") + 1], a[a.index("--r10-bev-w-bounds") + 1]) == (CAL_W, CAL_BOUNDS)
     a = [(CAL_W if (i and a[i - 1] == "--w-r10-bev-sem") else CAL_BOUNDS if (i and a[i - 1] == "--r10-bev-w-bounds") else x) for i, x in enumerate(a)]
     return [x.replace("@@FILL:r10_bev_labels@@", "/x/labels.npz").replace("@@FILL:r10_bev_labels_md5@@", "0" * 32) for x in a]
 
@@ -437,12 +444,21 @@ def test_G_static_inert_without_the_flags_and_refuses_each_defect():
     assert LG.r10bev_dose_static_reasons(off) == ([], {"on": False})
     r, _ = LG.r10bev_dose_static_reasons([x for i, x in enumerate(a) if not (x == "--r10-bev-share-target" or (i and a[i - 1] == "--r10-bev-share-target"))])
     assert len(r) == 1 and "never built" in r[0]                                                          # the deliberate-regression arm: target unset
-    for flag, val, needle in (("--r10-bev-share-target", "1.5", "0 < target < 1"), ("--r10-bev-w-bounds", "3,2", "not LO,HI"),
-                              ("--r10-bev-w-bounds", "2.5,10", "outside --r10-bev-w-bounds"), ("--w-r10-bev-sem", "20", "outside --r10-bev-w-bounds")):
+    w = float(CAL_W)                                                                                      # every planted defect is DERIVED from the dose under test
+    for flag, val, needle in (("--r10-bev-share-target", "1.5", "0 < target < 1"), ("--r10-bev-w-bounds", f"{BD_HI},{BD_LO}", "not LO,HI"),
+                              ("--r10-bev-w-bounds", f"{1.5 * w:g},{5 * w:g}", "outside --r10-bev-w-bounds"), ("--w-r10-bev-sem", f"{10 * w:g}", "outside --r10-bev-w-bounds")):
         r, _ = LG.r10bev_dose_static_reasons(LG.set_flag(a, flag, [val]))
         assert len(r) == 1 and needle in r[0], (flag, r)
     r, _ = LG.r10bev_dose_static_reasons([x for x in a if x != "--r10-bev-sem"])
     assert any("without --r10-bev-sem" in x for x in r)
+
+
+def test_G_the_dose_under_test_follows_the_sealed_rule():
+    """The bounds are round3(0.833 w), round3(1.167 w) -- the stand-in and a written pin alike -- and the weight lies inside them."""
+    assert CAL_BOUNDS == H.bev_bounds(CAL_W) and H.r3(CAL_W) == CAL_W and BD_LO < float(CAL_W) < BD_HI
+    if LG._R10B_DOSE_CAL is not None:
+        a = _arm_argv()
+        assert LG.r10bev_dose_static_reasons(a)[0] == []
 
 
 def test_G_the_static_entry_point_carries_the_check():
@@ -462,8 +478,8 @@ def test_G_smoke_argv_makes_exactly_one_firing_inside_the_smoke():
     assert LG.r10bev_dc_reading_rows(a, 24956) == list(range(500, 24957, 500)) and LG.r10bev_dc_reading_rows(a, 100) == []
 
 
-def _row(step=100, w=2.34, pred=0.10, clamped=0.0):
-    return {"step": step, "loss": 1.0, "dcb_w_before": 2.34, "dcb_w_eff": w, "dcb_share_read": 0.2, "dcb_share_pred": pred, "dcb_clamped": clamped}
+def _row(step=100, w=float(CAL_W), pred=0.10, clamped=0.0):
+    return {"step": step, "loss": 1.0, "dcb_w_before": float(CAL_W), "dcb_w_eff": w, "dcb_share_read": 0.2, "dcb_share_pred": pred, "dcb_clamped": clamped}
 
 
 def test_G_G_LIVE_rows_pass_clamped_and_FAIL_without_a_dcb_row_or_with_a_bad_one():
@@ -474,7 +490,8 @@ def test_G_G_LIVE_rows_pass_clamped_and_FAIL_without_a_dcb_row_or_with_a_bad_one
     assert LG.r10bev_dose_live_reasons(a, [_row(w=BD_HI, pred=0.07, clamped=1.0)])[0] == []
     r, _ = LG.r10bev_dose_live_reasons(a, [{"step": 50, "loss": 1.0}, {"step": 100, "loss": 1.0}])
     assert len(r) == 1 and "never fired inside G-LIVE" in r[0]                                            # a firing line DELETED
-    for bad, needle in ((_row(pred=0.12), "!= target"), (_row(w=3.0), "inside [1.95, 2.73]"), (_row(w=1.5), "inside [1.95, 2.73]"), (_row(w=float("nan")), "inside")):
+    win = f"inside [{BD_LO:g}, {BD_HI:g}]"
+    for bad, needle in ((_row(pred=0.12), "!= target"), (_row(w=1.5 * BD_HI), win), (_row(w=0.5 * BD_LO), win), (_row(w=float("nan")), "inside")):
         r, _ = LG.r10bev_dose_live_reasons(a, [bad])
         assert len(r) == 1 and needle in r[0], (bad, r)
     assert "r10bev_dose_live_reasons(launch_argv, rows)" in inspect.getsource(LG.full_profile_live_reasons)
@@ -516,8 +533,12 @@ def test_G_the_profile_names_the_four_flags_with_values_and_x4c_is_not_moved():
     for f, v in (("--r10-bev-share-target", "0.10"), ("--r10-bev-share-every", "500"), ("--r10-bev-share-group", "trunk")):      # sealed (PREREG_R10BEV sec. 8 S2)
         assert p["required_values"][f] == v and f in p["required_values_why"]
         assert f not in LG.PROFILES["refcv8-nt-x4c"]["required_values"]
-    for f in ("--w-r10-bev-sem", "--r10-bev-w-bounds"):                    # MEASURED by the S2.2 calibration: named in the argv, pinned only once measured
-        assert f not in p["required_values"] and f in p["required_flags"] and f in p["required_values_why"] and f in p["forbidden_values"]
+    for f, v in zip(("--w-r10-bev-sem", "--r10-bev-w-bounds"), (CAL_W, CAL_BOUNDS)):  # MEASURED by the S2.2 calibration: named in the argv, pinned only once measured
+        assert f in p["required_flags"] and f in p["required_values_why"] and f in p["forbidden_values"]
+        if LG._R10B_DOSE_CAL is None:
+            assert f not in p["required_values"]
+        else:
+            assert p["required_values"][f] == v                                                           # written: the profile pins exactly the pin
 
 
 # =========================================================================== #

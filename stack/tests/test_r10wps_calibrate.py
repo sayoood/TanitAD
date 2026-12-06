@@ -31,6 +31,8 @@ for _p in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import launch_gate as LG  # noqa: E402
+import r10_pin_state as H  # noqa: E402  (state-aware helpers: the calibration pins open or written)
 import r10bev_calibrate as KB  # noqa: E402
 import r10wps_calibrate as K  # noqa: E402
 import r10wps_provider as P  # noqa: E402
@@ -296,8 +298,26 @@ def test_REAL_ZERO_CONTROLS_weight_zero_and_the_term_off_leave_no_reading_and_ar
 
 
 # ======================================================================================================================================== the provider: argv
-def _minted():
+def _committed():
     return json.loads(MINTED.read_text(encoding="utf-8"))["argv"]
+
+
+def _minted():
+    """The minted argv in its PENDING form, in BOTH pin states: the committed one while `_R10W_DOSE_CAL` is open, and a COPY with the placeholder planted once the
+    pin is written (the committed file then carries the measured value; the provider's rewrite arms are about the placeholder form and must keep reading it)."""
+    return H.wps_pending(_committed())
+
+
+def test_the_committed_minted_argv_matches_the_pin_state_and_the_provider_rewrites_it_either_way():
+    c = _committed()
+    if LG._R10W_DOSE_CAL is None:
+        assert c == _minted() and P.PENDING in c                                            # pin open: the committed argv IS the pending form
+    else:
+        assert P.PENDING not in c and H.val_of(c, "--w-r10-wps") == str(LG._R10W_DOSE_CAL["w"])
+        assert P.PENDING in _minted() and sum(1 for a, b in zip(c, _minted()) if a != b) == 1        # the planted copy differs ONLY at the dose value
+    for doc in (c, _minted()):                                                              # the provider's rewrite: no placeholder survives, the weight is the fixed 1.0, either way
+        argv, _ = P.trainer_argv(doc, out_dir="/s", env={})
+        assert not [t for t in argv if "@@FILL" in t or P.PENDING in t] and P.flag_value(argv, "--w-r10-wps") == "1.0"
 
 
 def _table(a):

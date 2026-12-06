@@ -29,6 +29,8 @@ for _p in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import launch_gate as LG  # noqa: E402
+import r10_pin_state as H  # noqa: E402  (state-aware helpers: the calibration pins open or written)
 import r10bev_calibrate as K  # noqa: E402
 import r10bev_provider as P  # noqa: E402
 import refc_v3_train as T  # noqa: E402
@@ -47,8 +49,28 @@ def _smoke(out, steps, *extra):
 
 
 # ============================================================================ the argv rewrite, on the REAL minted argv (no model)
-def _minted():
+def _committed():
     return json.loads(MINTED.read_text(encoding="utf-8"))["argv"]
+
+
+def _minted():
+    """The minted argv in its PENDING form, in BOTH pin states: the committed one while `_R10B_DOSE_CAL` is open, and a COPY with the placeholders planted once the
+    pin is written (the committed file then carries the measured values; the provider's rewrite arms are about the placeholder form and must keep reading it)."""
+    return H.bev_pending(_committed())
+
+
+def test_the_committed_minted_argv_matches_the_pin_state_and_the_provider_rewrites_it_either_way():
+    c = _committed()
+    if LG._R10B_DOSE_CAL is None:
+        assert c == _minted() and P.PENDING in c                                           # pin open: the committed argv IS the pending form
+    else:
+        assert P.PENDING not in c and H.val_of(c, "--w-r10-bev-sem") == str(LG._R10B_DOSE_CAL["w"]) and H.val_of(c, "--r10-bev-w-bounds") == str(LG._R10B_DOSE_CAL["bounds"])
+        assert c != _minted() and P.PENDING in _minted()      # the planted copy differs ONLY at the two dose values
+        assert sum(1 for a, b in zip(c, _minted()) if a != b) == 2
+    for doc in (c, _minted()):                                                             # the provider's rewrite: no placeholder survives, the weight is the fixed 1.0, either way
+        argv, _ = P.trainer_argv(doc, out_dir="/s", env=ENV_FILL)
+        assert not [t for t in argv if "@@FILL" in t or P.PENDING in t] and P.flag_value(argv, "--w-r10-bev-sem") == "1.0"
+        assert all(P._find(argv, f) < 0 for f in P.CTL_FLAGS)
 
 
 def test_rewrite_of_the_real_minted_argv_is_exactly_the_documented_departures_and_parses_with_the_trainers_own_parser():
