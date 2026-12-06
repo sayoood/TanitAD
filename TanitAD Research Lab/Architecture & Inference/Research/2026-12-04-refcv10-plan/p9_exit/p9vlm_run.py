@@ -39,19 +39,24 @@ def main():
     ap.add_argument("events"); ap.add_argument("frames"); ap.add_argument("out")
     ap.add_argument("--model", required=True); ap.add_argument("--arm", default="main", choices=("main", "shuffle", "noq"))
     ap.add_argument("--ids"); ap.add_argument("--lock-wait", action="store_true"); ap.add_argument("--max-seconds-per-event", type=float, default=15.0)
+    ap.add_argument("--lock", default="devbox", choices=("devbox", "none"), help="none: the caller (pod_chunk.sh) holds the pod flock /workspace/locks/gpu.lock")
+    ap.add_argument("--budget-s", type=float, default=0.0, help="exit cleanly after this many seconds of passes (0 = unlimited); resumable")
+    ap.add_argument("--yield-file", default="", help="exit cleanly after the event in hand when this file exists (PRIORITY_refcv9 / STOP)")
     a = ap.parse_args()
     z = np.load(a.events, allow_pickle=False); n = len(z["t0"]); os.makedirs(a.out, exist_ok=True)
     ids = [int(x) for x in a.ids.split(",")] if a.ids else list(range(n))
     partner = {}
     if a.arm == "shuffle":
         ids = L.shuffle_arm_ids(z["ref_label"]); partner = L.shuffle_partner(ids)
+    elif a.arm == "noq" and not a.ids:
+        ids = L.shuffle_arm_ids(z["ref_label"])                  # the same 300 events (prereg diagnostics)
     jl = os.path.join(a.out, f"results_{a.arm}.jsonl"); st = os.path.join(a.out, f"STATUS_{a.arm}.json")
     done = set()
     if os.path.exists(jl):
         for ln in open(jl):
             r = json.loads(ln); done.add((r["ev"], r["perm"]))
     todo = [(i, p) for i in ids for p in (0, 1) if (i, p) not in done]
-    lock = take_lock(f"p9vlm_{a.arm}", wait=a.lock_wait)
+    lock = take_lock(f"p9vlm_{a.arm}", wait=a.lock_wait) if a.lock == "devbox" else None
     try:
         import torch
         from PIL import Image
@@ -63,6 +68,8 @@ def main():
         assert len(set(lid)) == 4, lid
         t_start = time.time(); nd = 0; slow = 0
         for (i, p) in todo:
+            if (a.budget_s and time.time() - t_start > a.budget_s) or (a.yield_file and os.path.exists(a.yield_file)):
+                print("ZZYIELD done_this_chunk", nd); return
             src = partner.get(i, i)
             ims = [Image.open(os.path.join(a.frames, f"e{src:05d}_f{k}.jpg")).convert("RGB") for k in range(4)]
             msg = [{"role": "user", "content": [{"type": "image", "image": im} for im in ims]
@@ -85,7 +92,8 @@ def main():
                 raise SystemExit("THROUGHPUT STOP: >= 10 of the first 20 passes above %.0f s (WDDM spill?)" % a.max_seconds_per_event)
         json.dump({"arm": a.arm, "done": len(ids) * 2, "total": len(ids) * 2, "state": "DONE", "elapsed_s": round(time.time() - t_start)}, open(st, "w"))
     finally:
-        release_lock(lock)
+        if lock is not None:
+            release_lock(lock)
 
 
 if __name__ == "__main__":
