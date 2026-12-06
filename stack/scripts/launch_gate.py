@@ -1289,7 +1289,7 @@ R10B_LABELS_MD5 = "25dad256e424e31b4ec2a27018c793c3"
 #: into `_R10B_DOSE_CAL` (a reviewed code change, BEFORE the mint; re-run the r10bev / launch-gate tests, a pin edit moves profile fingerprints),
 #: which pins them as `required_values` and drops the R10B-CALIBRATION open item.
 R10B_PENDING_CAL = "PENDING-CALIBRATION"
-_R10B_DOSE_CAL: dict | None = None        # {"w": "<w_cal, 3 sf>", "bounds": "<lo>,<hi>"} once S2.2 has run; None = open
+_R10B_DOSE_CAL: dict | None = {"w": "59.3", "bounds": "49.4,69.2"}        # {"w": "<w_cal, 3 sf>", "bounds": "<lo>,<hi>"} once S2.2 has run; None = open
 _R10B_CAL_OPEN = {"id": "R10B-CALIBRATION",
                   "what": "PREREG_R10BEV sec. 8 S2.2: the calibration record (6 r10_bev_sem trunk-share readings at fixed weight 1.0, controller OFF, A1's step-12,478 "
                           "ckpt; s_cal, w_cal, the clip) is banked, and w_cal + [0.833, 1.167] x w_cal are written into `_R10B_DOSE_CAL` and the argv "
