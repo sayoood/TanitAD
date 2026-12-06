@@ -1,15 +1,17 @@
 """Tests for the P9 L-VLM v2 debias (CPU, synthetic): 4 cyclic shifts, contextual calibration, shift-average, argmax. Mutants must go RED."""
 import os, sys
 import numpy as np
+import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = None
-for up in (os.path.join(HERE, "..", ".."), "C:/Users/Admin/p9vlm_work/repo"):
-    d = os.path.join(up, "TanitAD Research Lab", "Architecture & Inference", "Research", "2026-12-04-refcv10-plan", "p9_exit")
-    if os.path.exists(os.path.join(d, "p9vlm_lib.py")):
-        PKG = d; break
-assert PKG, "p9vlm_lib.py not found"
-sys.path.insert(0, PKG)
-import p9vlm_lib as L  # noqa: E402
+# MM 2026-12-06: the package IN THIS TREE only (the old fallback to a local scratch copy, C:/Users/Admin/p9vlm_work/repo, could test a
+# different tree than the one under test); a stack-only tree (the G-SUITE Thor / dev-box exports) cannot hold it: skip ONLY then
+PKG = os.path.join(HERE, "..", "..", "TanitAD Research Lab", "Architecture & Inference", "Research", "2026-12-04-refcv10-plan", "p9_exit")
+_HAVE = os.path.exists(os.path.join(PKG, "p9vlm_lib.py"))
+pytestmark = pytest.mark.skipif(not _HAVE, reason="P9 L-VLM: research package outside stack/ is not in this tree: G-SUITE ships stack + taniteval only; the package's own tests run in a full checkout")
+L = None
+if _HAVE:
+    sys.path.insert(0, PKG)
+    import p9vlm_lib as L  # noqa: E402
 
 
 def test_shifts_are_a_latin_square_and_shift0_is_canonical():

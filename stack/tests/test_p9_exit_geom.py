@@ -7,6 +7,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _PK = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "TanitAD Research Lab", "Architecture & Inference", "Research", "2026-12-04-refcv10-plan", "p9_exit")
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
 L = F = R = V = None   # bound by _p9geom_modules: the package lives outside stack/, so nothing is imported at module load
+# MM 2026-12-06: a stack-only tree (the G-SUITE Thor / dev-box exports) cannot hold the package; skip ONLY then (the imports stay lazy)
+pytestmark = pytest.mark.skipif(not os.path.isdir(_PK), reason="P9 EXIT-GEOM: research package outside stack/ is not in this tree: G-SUITE ships stack + taniteval only; the package's own tests run in a full checkout")
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -92,7 +94,7 @@ def check_shuffle_reads_chance():
 def check_seal(tmp):
     p = os.path.join(tmp, "P.md"); body = b"# x\nbody\n\n## SEAL\n"
     h = hashlib.sha256(body).hexdigest()
-    open(p, "wb").write(body + f"sha256: {h}\n".encode()); open(p.replace(".md", ".sha256"), "w").write(h + "  P.md\n")
+    open(p, "wb").write(body + f"sha256: {h}\n".encode()); open(p.replace(".md", ".sha256"), "w", encoding="utf-8").write(h + "  P.md\n")
     assert L.verify_seal(p) == h
     open(p, "ab").write(b"")                                         # untouched stays valid
     b = open(p, "rb").read().replace(b"body", b"b0dy"); open(p, "wb").write(b)

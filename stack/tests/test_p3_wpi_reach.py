@@ -66,7 +66,7 @@ def test_1b_off_builds_nothing_and_is_the_default(T):
 def test_1c_the_A1X_C_argv_parses_with_the_flag_and_passes_the_effective_weights_check(T):
     import json
     import os
-    argv = json.load(open(os.path.join(os.path.dirname(REFC_PY), "..", "..", "ops", "runs.d", "nt-a1x-cont-s0.argv.json")))["argv"]
+    argv = json.load(open(os.path.join(os.path.dirname(REFC_PY), "..", "..", "ops", "runs.d", "nt-a1x-cont-s0.argv.json"), encoding="utf-8"))["argv"]
     base = T.build_parser().parse_args(argv)
     assert base.wp_index == "off" and base.agents == "head" and base.r9_plan_box_tokens is False    # the W-BOX mix is the one refused combination
     a = T.build_parser().parse_args(argv + ["--wp-index", "on"])
@@ -274,7 +274,13 @@ def test_8_the_trained_arms_address_can_be_knocked_out_at_inference_by_switching
     batch = batch_for(T, cfg)
     model.eval()
 
+    seen = []                         # the last decoder layer's AGENT CROSS-ATTENTION output, every call: WP-B's address enters there (refc.py _attend_agents)
+    hook = model.core.decoder.layers[-1].cross_agent.register_forward_hook(
+        lambda m, i, o: seen.append(torch.cat([t.detach().reshape(-1).float() for t in (o if isinstance(o, (tuple, list)) else (o,))
+                                               if torch.is_tensor(t)])))
+
     def loss(mode=None, zero_bias=False):
+        seen.clear()
         saved = [p.detach().clone() for ly in model.core.decoder.layers for p in ly.wp_index.mlp[2].parameters()]
         if mode:
             model.core.decoder.wp_index_cfg.mode = mode                      # ONE shared cfg object: every layer follows
@@ -293,7 +299,15 @@ def test_8_the_trained_arms_address_can_be_knocked_out_at_inference_by_switching
                 for p in ly.wp_index.mlp[2].parameters():
                     p.copy_(saved[i])
                     i += 1
-        return v
-    geom, shuf, const, zero = loss(), loss("shuffle"), loss("const"), loss(zero_bias=True)
-    assert not torch.equal(geom, shuf) and not torch.equal(geom, const) and not torch.equal(geom, zero)    # each knockout moves the plan's loss
-    assert torch.equal(loss(), geom)                                                                        # and the switch restores bitwise
+        return v, torch.cat(seen)
+    (geom, gp), (shuf, sp), (const, cp), (zero, zp) = loss(), loss("shuffle"), loss("const"), loss(zero_bias=True)
+    (geom2, gp2) = loss()
+    hook.remove()
+    # MM 2026-12-06: the observable is the DECODER STATE (the agent cross-attention the address biases), element-wise. The scalar loss was not robust: MEASURED on Thor
+    # (aarch64, torch 2.13) the shuffle knockout moved it by < 1 float32 ulp (23.398146 both), const by 5.7e-6, zero by 4.0e-5 (at this test's
+    # weights); x86 passed the old exact-inequality by rounding luck. CONTROL: the same mode twice is bit-identical, so an inequality below is the
+    # knockout and not nondeterminism.
+    assert gp.numel() > 0 and gp.shape == sp.shape == cp.shape == zp.shape and torch.equal(gp, gp2) and torch.equal(geom, geom2)
+    assert not torch.equal(gp, sp) and not torch.equal(gp, cp) and not torch.equal(gp, zp)     # each knockout moves the decoder state
+    assert not torch.equal(geom, zero)                                  # and the address reaches the plan's loss (zero: ~20 ulp on Thor)
+    assert torch.equal(geom2, geom) and torch.equal(gp2, gp)            # and the switch restores bitwise (geom2 / gp2 ran AFTER every knockout)

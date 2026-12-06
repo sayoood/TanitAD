@@ -14,6 +14,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 P9 = REPO / "TanitAD Research Lab" / "Architecture & Inference" / "Research" / "2026-12-04-refcv10-plan" / "p9_exit"
+# MM 2026-12-06: a stack-only tree (the G-SUITE Thor / dev-box exports) cannot hold the package; skip ONLY then (the loads stay lazy)
+pytestmark = pytest.mark.skipif(not P9.is_dir(), reason="P9 EXIT-V2 labels: research package outside stack/ is not in this tree: G-SUITE ships stack + taniteval only; the package's own tests run in a full checkout")
 BL, BR = 1 << 14, 1 << 15
 N = 199
 T = 0.24 + 0.1 * np.arange(N)
