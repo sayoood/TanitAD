@@ -1335,14 +1335,17 @@ PROFILES["r10bev"] = _r10bev_profile()
 # --------------------------------------------------------------------------------------------- #
 #: PREP (2026-12-06). `r10wps` is `refcv8-nt-x4c` (same required literals, same suites, same warm-restart resume of A1's ckpt.pt) plus the lever's four flags.
 #: PREREG_R10WPS.md (DRAFT) proposes a FIXED calibrated weight with the P4 generic controller OFF. Open items keep every token from being PASS until CLOSED:
-#:   R10W-PREREG       the MM seals PREREG_R10WPS.md and writes its git blob into `_R10W_PREREG_BLOB`;
+#:   R10W-PREREG       the MM seals PREREG_R10WPS.md and writes its git blob into `_R10W_PREREG_BLOB` (CLOSED 2026-12-06);
 #:   R10W-CALIBRATION  the sec. 2 DOSE calibration (6 `r10_wps` trunk-share readings at fixed weight 1.0 on A1's step-12,478 ckpt) is banked and w_cal (3 sf) is
 #:                     written into `_R10W_DOSE_CAL`; until then `--w-r10-wps` carries the literal `PENDING-CALIBRATION`, which THIS PROFILE REFUSES.
 #: The label store EXISTS and is verified (MEASURED, NAVTRAIN_FULL_V2.md: drv_def pdm_dac_cellcentre/2, 99,400 of 99,400 trainer tokens, 0 failed), so its md5 is a required VALUE; its path stays free
 #: (it is the launch host's path, like `--r10-bev-labels`). One lever: the profile forbids the other R10 levers and the P4 dose controller (the dose is the fixed weight).
 R10W_PENDING_CAL = "PENDING-CALIBRATION"
 R10W_LABELS_MD5 = "a47f58b5a04e81a23cb1480df5814daf"
-_R10W_PREREG_BLOB: str | None = None
+#: PREREG_R10WPS sec. 8 S2.2: the arm's grad-share instrument. Required VALUES for THIS profile only (the base `refcv8-nt-x4c` keeps `tac_v6,map_hires` / `18700,24950`).
+R10W_GS_TERMS = "tac_v6,map_hires,r10_wps"
+R10W_GS_AT = "13750,16250,18700,21250,23750,24950"
+_R10W_PREREG_BLOB: str | None = "457f20701327c699ec3dbebd6a5942ef328c156f"   # R10W-PREREG CLOSED 2026-12-06: PREREG_R10WPS.md as sealed by the MM (S1-S5 of its sec. 8, MM 4a3d05), git blob; pinned by tests/test_r10_wps_gate.py
 _R10W_OPEN = ({"id": "R10W-PREREG",
                "what": "the MM seals PREREG_R10WPS.md (LEVER-PASS + CAP GUARD, the four outcomes + INVALID-DOSE, the dose, the named next arm for NULL); closing it = writing "
                        "that file's git blob into _R10W_PREREG_BLOB",
@@ -1358,10 +1361,12 @@ _R10W_LEVER_FLAGS = ("--r10-wps", "--w-r10-wps", "--r10-wps-labels", "--r10-wps-
 
 def _r10wps_profile() -> dict:
     base = PROFILES["refcv8-nt-x4c"]
-    vals = dict(base["required_values"], **{"--r10-wps-labels-md5": R10W_LABELS_MD5})
+    vals = dict(base["required_values"], **{"--r10-wps-labels-md5": R10W_LABELS_MD5, "--grad-share-terms": R10W_GS_TERMS, "--grad-share-at": R10W_GS_AT})
     if _R10W_DOSE_CAL is not None:                       # the calibrated fixed weight, once measured
         vals["--w-r10-wps"] = str(_R10W_DOSE_CAL["w"])
     why = dict(base["required_values_why"], **{
+        "--grad-share-terms": "R10-WPS (PREREG_R10WPS sec. 8 S2.2): the gradient-share reading SEPARATES `r10_wps` (else it folds into `gs_*_rest` and DOSE-MEAN has no reading); an INSTRUMENT change, not a lever",
+        "--grad-share-at": "R10-WPS (PREREG_R10WPS sec. 8 S2.2): 6 DOSE-MEAN readings after the first 1,000 steps of the warm restart, incl. A1X-C's 18,700 and 24,950 (instrument change; control: tests/test_r10wps_gradshare_identity.py)",
         "--r10-wps-labels-md5": "R10-WPS: the exact label store (MEASURED, NAVTRAIN_FULL_V2.md: drv_def pdm_dac_cellcentre/2, 99,400 of 99,400 trainer tokens, 0 failed): md5 " + R10W_LABELS_MD5,
         "--w-r10-wps": "R10-WPS: the FIXED calibrated weight w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration (pinned from _R10W_DOSE_CAL once measured; PENDING-CALIBRATION is refused)"})
     fwhy = dict(base.get("required_flags_why") or {}, **{
