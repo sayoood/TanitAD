@@ -1,9 +1,9 @@
-"""refcv10 P1 / R10-WPS -- the OFFLINE builder of the waypoint-scene label store (`tanitad.r10_wps/1`, see tanitad/refs/refcv10_wps_labels.py).
+"""refcv10 P1 / R10-WPS -- the OFFLINE builder of the waypoint-scene label store (`tanitad.r10_wps/1`, `drv_def` pdm_dac_cellcentre/2, see tanitad/refs/refcv10_wps_labels.py).
 
     python build_r10_wps_labels.py --token-table <token_table_nt.json> --logs-dir <openscene navsim_logs/trainval|test> \
         --maps-root <nuplan maps> --out <store.zip> [--workers N] [--limit N] [--now-row 9]
 
-One record per NAVSIM token: the drivable mask (PDM's drivable layers) and the oriented boxes of every annotated object at the 8 future frames (t0 + 0.5 k s), in the t0 ego frame.
+One record per NAVSIM token: the drivable mask (PDM's DAC test at cell centres, `drv_def` pdm_dac_cellcentre/2) and the oriented boxes of every annotated object at the 8 future frames (t0 + 0.5 k s), in the t0 ego frame.
 The token table is the trainer's own `token_table_nt.json` (`{"rows": [{token, clip_id, log_name, ...}]}`), so the store is keyed by the SAME clip ids the trainer joins on.
 Reuses R10-BEV's loader / token-table plumbing (`build_r10_bev_labels.py`) and its rasteriser. Runs where a NAVSIM build + nuplan-devkit import (the Thor `navsim-cpu` venv or the
 dev-box `navsim-crun` venv). CPU only. Never imports torch.
@@ -37,6 +37,18 @@ from tanitad.refs import refcv10_wps_labels as L  # noqa: E402
 SLOT_FRAMES_AUDIT = (1, 2, 3, 4, 6, 8)           # the labelled waypoint slots' frames (V3_HORIZONS 0.5 / 1 / 1.5 / 2 / 3 / 4 s); pinned to refcv10_wps.SLOT_FRAMES by tests
 
 
+def drivable_from_objects(objs, layers, p0):
+    """The `drv` of one token from the map objects `get_proximal_map_objects` returned: `objs[layer]` -> objects with a `.polygon`; `layers` = the PDM-drivable layers
+    (`L.DRIVABLE_LAYERS`, resolved to the devkit's enum). -> (bool [240, 128], number of polygons with holes (handled: PDM's `contains` excludes a hole), number of polygons)."""
+    polys, holes = [], 0
+    for layer in layers:
+        for mo in objs[layer]:
+            for ext, hl in L.rings_of(mo.polygon):
+                holes += int(len(hl) > 0)
+                polys.append((ext, hl))
+    return L.drivable_mask(polys, p0), holes, len(polys)
+
+
 def label_scene(scene) -> dict:
     """-> {"drv": bool [240,128], "frames": [8 x (boxes5 float32, class codes uint8)], "ego_path": [(x, y) per audit slot], "n_holes": int, "dropped": {name: n}}."""
     from nuplan.common.actor_state.state_representation import Point2D
@@ -48,13 +60,7 @@ def label_scene(scene) -> dict:
     p0 = tuple(float(v) for v in f0.ego_status.ego_pose[:3])
     layers = [getattr(SemanticMapLayer, n) for n in L.DRIVABLE_LAYERS]
     objs = scene.map_api.get_proximal_map_objects(point=Point2D(p0[0], p0[1]), radius=float(L.FRAME.covering_radius_m + 1.0), layers=layers)
-    polys, holes = [], 0
-    for layer in layers:
-        for mo in objs[layer]:
-            g = BL._local(mo.polygon, p0)
-            holes += int(len(g.interiors) > 0)
-            polys.append(np.array(g.exterior.coords))
-    drv = L.rasterize_drivable(polys)
+    drv, holes, _ = drivable_from_objects(objs, layers, p0)
     frames, dropped, ego = [], {}, []
     for k in range(1, L.N_FRAMES + 1):
         fk = scene.frames[i0 + k]
@@ -150,12 +156,12 @@ def main(argv=None) -> int:
         cpu += c
     wall = time.time() - t0
     meta = {"now_row": a.now_row, "source": {"token_table": str(a.token_table), "logs_dir": str(a.logs_dir), "n_requested": len(rows)},
-            "builder": {"script": "scripts/build_r10_wps_labels.py", "labels": "tanitad/refs/refcv10_wps_labels.py", "drivable": "PDM drivable layers " + "/".join(L.DRIVABLE_LAYERS),
-                        "polygons_with_holes_ignored": int(holes[0]), "ego_path_audit": aud, "classes_dropped": dropped}}
+            "builder": {"script": "scripts/build_r10_wps_labels.py", "labels": "tanitad/refs/refcv10_wps_labels.py", "drivable": "PDM DAC drivable polygons " + "/".join(L.DRIVABLE_LAYERS) + " at cell centres (" + L.DRV_DEF + ")",
+                        "polygons_with_holes_handled": int(holes[0]), "ego_path_audit": aud, "classes_dropped": dropped}}
     info = L.write_store(a.out, toks, cids, drvs, boxes, meta)
     info.update(n_failed=len(fails), cpu_s=round(cpu, 1), wall_s=round(wall, 1), cpu_s_per_token=round(cpu / max(len(toks), 1), 4), bytes_per_token=round(info["bytes"] / max(len(toks), 1), 1),
                 ego_path_audit=aud, ego_path_drivable_frac=round(aud["drivable"] / max(aud["n"], 1), 4), ego_path_occupied_frac=round(aud["occupied"] / max(aud["n"], 1), 4),
-                polygons_with_holes_ignored=int(holes[0]), classes_dropped=dropped)
+                polygons_with_holes_handled=int(holes[0]), classes_dropped=dropped)
     Path(str(a.out) + ".build.json").write_text(json.dumps({**info, "failures": fails[:2000]}, indent=1), encoding="utf-8")
     print(json.dumps(info), flush=True)
     if len(fails) > a.allow_failures:

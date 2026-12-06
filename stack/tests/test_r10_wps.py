@@ -172,13 +172,12 @@ def test_relevant_drops_only_boxes_that_cannot_matter():
     assert L.relevant(far).tolist() == [False, True, True, False]
 
 
-def test_drivable_raster_known_value_and_pack_roundtrip():
-    pytest.importorskip("cv2")
-    poly = np.array([[0.0, -4.0], [20.0, -4.0], [20.0, 4.0], [0.0, 4.0], [0.0, -4.0]])       # x 0..20, y -4..4
-    a = L.rasterize_drivable([poly])
+def test_drivable_mask_known_value_and_pack_roundtrip():
+    poly = np.array([[0.0, -4.0], [20.0, -4.0], [20.0, 4.0], [0.0, 4.0], [0.0, -4.0]])       # x 0..20, y -4..4, ego frame (pose at the origin, heading 0)
+    a = L.drivable_mask([(poly, [])], (0.0, 0.0, 0.0))
     assert a.shape == L.FRAME.shape and a.dtype == bool
     assert a[10, 64] and a[70, 64 + 15] and not a[100, 64] and not a[10, 64 + 30] and not a[10, 64 - 30]
-    assert abs(int(a.sum()) - 20 * 8 / 0.25 ** 2) < 0.04 * 20 * 8 / 0.25 ** 2                 # the area, within cv2's one-cell edge convention
+    assert int(a.sum()) == 80 * 32                                                           # EXACT (cell centres, no fillPoly edge fattening; tests/test_r10_wps_drv.py)
     assert np.array_equal(L.unpack_drv(L.pack_drv(a)), a.astype(np.uint8))
     assert L.pack_drv(a).shape == (240 * 128 // 8,)
 

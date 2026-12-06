@@ -1,0 +1,35 @@
+mutation drv_reader_check_off: stack/tanitad/refs/refcv10_wps_labels.py
+OLD: if self.meta.get("drv_def") != DRV_DEF:
+NEW: if False:  # MUTATION: the reader no longer requires the drivable definition
+rc=1 (RED expected)
+failed tests: ['test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+.......sF                                                                [100%]
+================================== FAILURES ===================================
+_ test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5 _
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-3032/test_store_carries_drv_def_and0')
+
+    def test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5(tmp_path):
+        drv = [_drv(ROADBLOCK=[_rect(0, 20, -4, 4)])] * 2
+        fr = [(np.array([[10.0, 0.0, 0.0, 4.0, 2.0]], np.float32), np.array([0], np.uint8))] + [(np.zeros((0, 5), np.float32), np.zeros(0, np.uint8))] * 7
+        st = L.write_store(tmp_path / "new.zip", ["t0", "t1"], ["c0", "c1"], drv, [fr, fr], {"now_row": 9})
+        s = L.WpsStore(st["path"], st["md5"])
+        assert s.meta["drv_def"] == L.DRV_DEF
+        assert int(s.drivable("c0").sum()) == 80 * 32
+        old = pytest.MonkeyPatch()
+        try:
+            old.setattr(L, "DRV_DEF", "pdm_dac_cellcentre/OLD")                  # a store written under another definition (the real /1 store has no drv_def at all)
+            st2 = L.write_store(tmp_path / "old.zip", ["t0", "t1"], ["c0", "c1"], drv, [fr, fr], {"now_row": 9})
+        finally:
+            old.undo()
+>       with pytest.raises(SystemExit, match="drivable definition"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_wps_drv.py:150: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps_drv.py::test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5
+1 failed, 7 passed, 1 skipped in 5.90s

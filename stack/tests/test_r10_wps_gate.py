@@ -25,8 +25,8 @@ TAU_RECORD = STACK / "tanitad/configs/refcv8_nav_compliance_tau_train4572.json"
 ACK_FILE = STACK / "tanitad/configs/refcv8_nt/AMENDMENT_ACK_NT.txt"
 ACK_PMAP = [("/home/nvidia/r8ns/nt/inputs", str(ACK_FILE.parent))]
 PENDING = "PENDING-CALIBRATION"
-MD5 = "ceb7b71efd25380668620c55f7fab147"                 # MEASURED, NAVTRAIN_FULL.md / r10_wps_navtrain.build.json
-LABELS = "/home/nvidia/r8ns/nt/labels/r10_wps/r10_wps_navtrain.zip"
+MD5 = "a47f58b5a04e81a23cb1480df5814daf"                 # MEASURED, NAVTRAIN_FULL_V2.md / r10_wps_navtrain_v2.zip.build.json
+LABELS = "/home/nvidia/r8ns/nt/labels/r10_wps/r10_wps_navtrain_v2.zip"
 LEVER = ["--r10-wps", "--w-r10-wps", PENDING, "--r10-wps-labels", LABELS, "--r10-wps-labels-md5", MD5]
 CAL_W = "0.730"                                           # a stand-in calibration: tests only, never a measurement
 

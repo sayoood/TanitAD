@@ -21,6 +21,8 @@ WPS = "stack/tanitad/refs/refcv10_wps.py"
 LAB = "stack/tanitad/refs/refcv10_wps_labels.py"
 SAMPLER = "stack/tanitad/models/refc_bev_coupling.py"
 T = "test_"
+BLD = "stack/scripts/build_r10_wps_labels.py"
+DRVT = "tests/test_r10_wps_drv.py"
 #: name -> (file, exact old text (LF), new text, the tests that MUST fail)
 MUTATIONS = {
     "delete_loss_call": (
@@ -79,6 +81,34 @@ MUTATIONS = {
         "    if n_wp > 0 and not n_dp < n_wp:\n",
         "    if False:  # MUTATION\n",
         ("test_the_live_gate_reads_the_smoke_and_every_defect_fails_it",)),
+    # ---- 2026-12-06: the `drv` = PDM-DAC-at-cell-centres definition (tests/test_r10_wps_drv.py, numpy only) ----
+    "drv_layers_add_connector": (
+        LAB,
+        'DRIVABLE_LAYERS = ("ROADBLOCK", "INTERSECTION", "CARPARK_AREA")\n',
+        'DRIVABLE_LAYERS = ("ROADBLOCK", "ROADBLOCK_CONNECTOR", "INTERSECTION", "CARPARK_AREA")  # MUTATION: the connector polygon is drivable again\n',
+        ("test_layer_set_is_pdms_and_excludes_the_connector_polygon", "test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable"), DRVT),
+    "drv_builder_reads_every_layer": (
+        BLD,
+        "    for layer in layers:\n        for mo in objs[layer]:\n            for ext, hl in L.rings_of(mo.polygon):\n",
+        "    for layer in objs:  # MUTATION: every fetched layer (incl. ROADBLOCK_CONNECTOR) is unioned\n        for mo in objs[layer]:\n            for ext, hl in L.rings_of(mo.polygon):\n",
+        ("test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable",), DRVT),
+    "drv_predicate_overlap_not_centre": (
+        LAB,
+        "        m = points_in_polygon(cx, cy, loc[0], loc[1:])\n",
+        "        m = np.zeros(cx.size, bool)  # MUTATION: a cell is drivable if the polygon touches its square (the fillPoly edge fattening), not its centre\n"
+        "        for ox, oy in ((0.0, 0.0), (-.125, -.125), (.125, -.125), (-.125, .125), (.125, .125)):\n"
+        "            m |= points_in_polygon(cx + ox, cy + oy, loc[0], loc[1:])\n",
+        ("test_known_value_a_cell_aligned_rectangle_is_exact_no_edge_fattening", "test_a_cell_whose_centre_is_outside_but_whose_square_overlaps_is_not_drivable"), DRVT),
+    "drv_holes_ignored": (
+        LAB,
+        "        m = points_in_polygon(cx, cy, loc[0], loc[1:])\n",
+        "        m = points_in_polygon(cx, cy, loc[0], [])  # MUTATION: holes ignored (exteriors only, as the /1 build)\n",
+        ("test_intersection_and_carpark_are_drivable_and_a_hole_is_not",), DRVT),
+    "drv_reader_check_off": (
+        LAB,
+        '        if self.meta.get("drv_def") != DRV_DEF:\n',
+        "        if False:  # MUTATION: the reader no longer requires the drivable definition\n",
+        ("test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5",), DRVT),
 }
 
 
@@ -87,7 +117,8 @@ def _read(p: Path) -> bytes:
 
 
 def run_one(name: str, tree: Path, log_dir: Path) -> bool:
-    rel, old, new, must = MUTATIONS[name]
+    rel, old, new, must = MUTATIONS[name][:4]
+    test_file = MUTATIONS[name][4] if len(MUTATIONS[name]) > 4 else "tests/test_r10_wps.py"
     path = tree / rel
     raw = _read(path)
     crlf = b"\r\n" in raw
@@ -100,7 +131,7 @@ def run_one(name: str, tree: Path, log_dir: Path) -> bool:
     log = log_dir / f"mutation_{name}.log"
     try:
         env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1")
-        r = subprocess.run([sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_r10_wps.py"], cwd=str(tree / "stack"), env=env,
+        r = subprocess.run([sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", test_file], cwd=str(tree / "stack"), env=env,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         out = r.stdout + r.stderr
     finally:

@@ -7,8 +7,12 @@ The supervised objects are the BEV features the planner's `bev_wp` sampler reads
 SCENE the labels are functions of, and the trainer evaluates the label at the sampled address, online, in the t0 ego frame:
 
 * ``drv``    the drivable-area mask at the planner BEV frame (`refcv10_bevsem_labels.PLANNER_FRAME`: x 0..60 m, y +-16 m, 0.25 m -> 240 x 128, the SAME cell
-             convention as `bev_raster.BEVGrid`), bit-packed. DRIVABLE = the union of nuPlan ROADBLOCK, ROADBLOCK_CONNECTOR, INTERSECTION and CARPARK_AREA polygons,
-             i.e. the layers NAVSIM's PDM scorer builds its drivable-area map from (`pdm_occupancy_map.PDMDrivableMap.from_simulation`, read on the dev-box devkit).
+             convention as `bev_raster.BEVGrid`), bit-packed. **`drv_def` = `pdm_dac_cellcentre/2` (2026-12-06, replaces the `/1` definition): a cell is DRIVABLE iff its CENTRE
+             lies strictly inside a nuPlan ROADBLOCK, INTERSECTION or CARPARK_AREA polygon (holes respected), i.e. NAVSIM's PDM drivable-area test**:
+             `PDMDrivableMap.from_simulation` stores the ROADBLOCK / INTERSECTION / CARPARK_AREA polygons (+ the LANE / LANE_CONNECTOR interior edges, which the DAC index set
+             {ROADBLOCK, INTERSECTION, DRIVABLE_AREA, CARPARK_AREA} (`pdm_scorer.py:251-257`) does NOT count) and NEVER the ROADBLOCK_CONNECTOR polygon; DAC asks `points_in_polygons`
+             (shapely `contains`, boundary excluded). The `/1` store unioned ROADBLOCK_CONNECTOR too and rasterised with cv2.fillPoly (about one cell fat at every edge):
+             measured 99.06 % cell agreement with PDM, `pdm_parity/PDM_PARITY.md`. The predicate here is `drivable_mask` (numpy even-odd point-in-polygon at cell centres, no fillPoly).
              Not R10-BEV's `road` class (LANE + INTERSECTION), which is the TransFuser class and is narrower than what DAC scores.
 * ``boxes``  for each of the 8 future frames k = 1..8 (t0 + 0.5 k s: NAVSIM's 2 Hz OpenScene frames, 4 s), every annotated object's oriented box
              (x, y, yaw, length, width) in the **t0** ego frame, transformed from the frame's own ego frame by the two GLOBAL ego poses. All 7 annotated classes are kept
@@ -49,7 +53,10 @@ D_CLIP_M = 10.0
 EGO_HALF_WIDTH_M = 1.149                       # NAVSIM ego width 2.297 m / 2
 DEFAULT_NOW_ROW = 9                            # the trainer's raw row of t0 (v2ep `nt.raw_now_row`), as R10-BEV
 AGENT_CLASSES = ("vehicle", "pedestrian", "bicycle", "czone_sign", "barrier", "traffic_cone", "generic_object")
-DRIVABLE_LAYERS = ("ROADBLOCK", "ROADBLOCK_CONNECTOR", "INTERSECTION", "CARPARK_AREA")
+#: the nuPlan layers whose polygons PDM's DAC counts as drivable (`pdm_occupancy_map.py:130-176` stores ROADBLOCK / INTERSECTION / CARPARK_AREA polygons; ROADBLOCK_CONNECTOR is fetched but its polygon is never stored)
+DRIVABLE_LAYERS = ("ROADBLOCK", "INTERSECTION", "CARPARK_AREA")
+#: the `drv` definition stamped into every store header; the reader REFUSES a store that does not carry exactly this (a `/1` store has no `drv_def`)
+DRV_DEF = "pdm_dac_cellcentre/2"
 ARRAYS = ("token", "clip_id", "drv", "box_off", "boxes", "box_cls", "meta")
 
 
@@ -83,9 +90,65 @@ def relevant(boxes5: np.ndarray, frame: BL.FrameSpec = FRAME, d_clip: float = D_
     return (x > -r) & (x < frame.x_fwd_m + r) & (y > -frame.y_half_m - r) & (y < frame.y_half_m + r)
 
 
-def rasterize_drivable(polygons) -> np.ndarray:
-    """polygons: list of ego-frame (N, 2) exteriors (metres, t0 ego frame) -> bool [240, 128], through R10-BEV's own rasteriser (the devkit's orientation and truncation)."""
-    return BL.rasterize({1: ("polygon", list(polygons))}, FRAME) == 1
+def _closed(ring) -> np.ndarray:
+    a = np.asarray(ring, np.float64).reshape(-1, 2)
+    return a if len(a) == 0 or np.array_equal(a[0], a[-1]) else np.concatenate([a, a[:1]], 0)
+
+
+def rings_of(geom) -> list:
+    """A shapely-like Polygon / MultiPolygon (duck-typed: `.exterior.coords`, `.interiors[i].coords`, `.geoms`) -> [(exterior (N, 2), [hole (M, 2), ...])] in the geometry's own frame."""
+    if hasattr(geom, "geoms"):
+        return [r for g in geom.geoms for r in rings_of(g)]
+    return [(_closed(geom.exterior.coords), [_closed(h.coords) for h in geom.interiors])]
+
+
+def _odd_crossings(px: np.ndarray, py: np.ndarray, ring: np.ndarray) -> np.ndarray:
+    """bool [n]: the +x ray from each point crosses `ring` an odd number of times (even-odd rule). `ring` is closed."""
+    x1, y1, x2, y2 = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
+    out = np.zeros(px.size, bool)
+    step = max(1, 1_500_000 // max(len(x1), 1))
+    dy = np.where(y2 == y1, 1.0, y2 - y1)
+    for a in range(0, px.size, step):
+        X, Y = px[a:a + step, None], py[a:a + step, None]
+        hit = ((y1 > Y) != (y2 > Y)) & (X < x1 + (Y - y1) * (x2 - x1) / dy)
+        out[a:a + step] = (hit.sum(axis=1) & 1).astype(bool)
+    return out
+
+
+def points_in_polygon(px, py, exterior, holes=()) -> np.ndarray:
+    """bool [n]: the points lie inside the polygon (exterior minus holes). Even-odd over every ring, i.e. shapely's `contains` for a valid polygon, up to points that lie
+    EXACTLY on an edge (shapely excludes the boundary; here such a point is arbitrary: measure zero for cell centres in a rotated frame)."""
+    px, py = np.asarray(px, np.float64).reshape(-1), np.asarray(py, np.float64).reshape(-1)
+    ins = _odd_crossings(px, py, _closed(exterior))
+    for h in holes:
+        ins ^= _odd_crossings(px, py, _closed(h))
+    return ins
+
+
+def drivable_mask(polys, pose, frame: BL.FrameSpec = FRAME) -> np.ndarray:
+    """THE `drv` DEFINITION (`DRV_DEF`). polys: [(exterior (N, 2), [hole (M, 2), ...])] in the GLOBAL frame (one per PDM-drivable polygon: ROADBLOCK, INTERSECTION,
+    CARPARK_AREA -- never a ROADBLOCK_CONNECTOR); pose: the t0 rear-axle (x, y, heading) the cells hang on. -> bool [nx, ny]: cell (i, j) is True iff its CENTRE
+    ((i + .5) cell, -y_half + (j + .5) cell) in the t0 ego frame lies inside some polygon (the OR of PDM's `contains` over the polygons). No rasterisation: a cell whose
+    centre is outside a polygon is NOT drivable however much of its square the polygon covers."""
+    nx, ny = frame.shape
+    c, s = math.cos(float(pose[2])), math.sin(float(pose[2]))
+    out = np.zeros((nx, ny), bool)
+    for ext, holes in polys:
+        loc = []
+        for r in [ext] + list(holes):
+            d = _closed(r) - np.array([float(pose[0]), float(pose[1])])
+            loc.append(np.stack([c * d[:, 0] + s * d[:, 1], -s * d[:, 0] + c * d[:, 1]], 1))
+        e = loc[0]
+        i0, i1 = max(0, int(math.floor(e[:, 0].min() / frame.cell_m)) - 1), min(nx, int(math.ceil(e[:, 0].max() / frame.cell_m)) + 1)
+        j0, j1 = max(0, int(math.floor((e[:, 1].min() + frame.y_half_m) / frame.cell_m)) - 1), min(ny, int(math.ceil((e[:, 1].max() + frame.y_half_m) / frame.cell_m)) + 1)
+        if i0 >= i1 or j0 >= j1:
+            continue
+        ii, jj = np.meshgrid(np.arange(i0, i1), np.arange(j0, j1), indexing="ij")
+        cx, cy = (ii.reshape(-1) + 0.5) * frame.cell_m, -frame.y_half_m + (jj.reshape(-1) + 0.5) * frame.cell_m
+        m = points_in_polygon(cx, cy, loc[0], loc[1:])
+        sub = out[i0:i1, j0:j1]
+        sub |= m.reshape(i1 - i0, j1 - j0)
+    return out
 
 
 def pack_drv(a: np.ndarray) -> np.ndarray:
@@ -171,7 +234,7 @@ def write_store(path, tokens, clip_ids, drv_list, boxes_list, meta: dict) -> dic
     drv_cells = int(np.unpackbits(drv).sum()) if n else 0
     meta = dict(meta, schema=SCHEMA, n_tokens=n, k_max=int(k_max), n_boxes=int(len(boxes)), drv_cells=drv_cells, frame=dict(x_fwd_m=FRAME.x_fwd_m, y_half_m=FRAME.y_half_m, cell_m=FRAME.cell_m),
                 shape=list(FRAME.shape), n_frames=N_FRAMES, dt_frame_s=DT_FRAME_S, label_horizon_s=LABEL_HORIZON_S, d_clip_m=D_CLIP_M, ego_half_width_m=EGO_HALF_WIDTH_M,
-                classes=list(AGENT_CLASSES), drivable_layers=list(DRIVABLE_LAYERS), now_row=int(meta.get("now_row", DEFAULT_NOW_ROW)))
+                classes=list(AGENT_CLASSES), drivable_layers=list(DRIVABLE_LAYERS), now_row=int(meta.get("now_row", DEFAULT_NOW_ROW)), drv_def=DRV_DEF)
     arrs = {"token": np.asarray(tokens)[order] if n else np.zeros(0, "U1"), "clip_id": np.asarray(clip_ids)[order] if n else np.zeros(0, "U1"), "drv": drv,
             "box_off": np.asarray(off, np.int64), "boxes": boxes, "box_cls": box_cls, "meta": np.asarray(json.dumps(meta, sort_keys=True))}
     os.makedirs(os.path.dirname(os.path.abspath(str(path))), exist_ok=True)
@@ -186,7 +249,7 @@ def write_store(path, tokens, clip_ids, drv_list, boxes_list, meta: dict) -> dic
 
 
 class WpsStore:
-    """The md5-bound reader. Read-only, picklable, fork-safe. REFUSES a different file (md5), a wrong schema / frame, an empty store, a store with no drivable cell at all
+    """The md5-bound reader. Read-only, picklable, fork-safe. REFUSES a different file (md5), a wrong schema / `drv_def` / frame, an empty store, a store with no drivable cell at all
     and a store with no box at all (a head trained on constant labels would learn the prior and read as a result)."""
 
     def __init__(self, path, expect_md5):
@@ -203,6 +266,8 @@ class WpsStore:
         self.meta = json.loads(str(z["meta"]))
         if self.meta.get("schema") != SCHEMA:
             raise SystemExit(f"[r10-wps] {self.path}: schema {self.meta.get('schema')!r} != {SCHEMA!r}")
+        if self.meta.get("drv_def") != DRV_DEF:
+            raise SystemExit(f"[r10-wps] {self.path}: drivable definition {self.meta.get('drv_def')!r} != {DRV_DEF!r} (the pre-2026-12-06 store unioned ROADBLOCK_CONNECTOR and used fillPoly): a different label is a different experiment")
         fr = self.meta.get("frame") or {}
         if (float(fr.get("x_fwd_m", -1)), float(fr.get("y_half_m", -1)), float(fr.get("cell_m", -1))) != (FRAME.x_fwd_m, FRAME.y_half_m, FRAME.cell_m) \
                 or int(self.meta.get("n_frames", -1)) != N_FRAMES or float(self.meta.get("dt_frame_s", -1)) != DT_FRAME_S:
