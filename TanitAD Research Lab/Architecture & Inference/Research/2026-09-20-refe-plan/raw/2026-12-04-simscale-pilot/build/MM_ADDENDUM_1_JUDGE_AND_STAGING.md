@@ -42,6 +42,14 @@ CTRL-JUDGE-ALIGN passes when all of these hold:
 
 ⚠ The pod's `/workspace/refe/index_l2_pod.csv` still carries dev-box `F:\` paths in `file`. It is not a usable judge index.
 
+### `ssp_pod_mint.sh` (added 13:25Z, NOT EXECUTED)
+Level 3's `pod_mint.sh` adapted to the four SSPOOL arms (SS_S0RED, L2P_S0RED, SS_S1, L2P_S1 -> profiles refe_ss_* / refe_l2p_*).
+- `pkg <commit>`, `suite <ARM>`, `mint <ARM>` (CONFIRM_MINT=yes), `verify <ARM>`; tokens go to `$RUN/LAUNCH_TOKEN_<ARM>.json`, the names the chain reads.
+- The argv is read from the chain's own DRY output; it refuses unless exactly one TRAIN line matches the arm, and unless the landed `refe/ssp_chain.sh` equals the chain in `$RUN`.
+- It never deletes: a leftover gate dir from an earlier attempt is refused, not removed.
+
+**Chain DRY (MEASURED, dev box):** SS arms train on `index_ss_pod.csv` and L2p arms on `index_l2p_pod.csv`. All 20 OOF and all 6 CV invocations read `index_judge_pod.csv`. PRE checks all three indexes.
+
 ## 3. Next (in order)
 1. Relabel chain CHECK.
 2. SimScale labels.
