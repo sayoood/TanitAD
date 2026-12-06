@@ -188,4 +188,8 @@ def main(argv: list | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Run as a script this module is `__main__`, but the provider does `from r10bev_calibrate import Provider`: without the alias that
+    # imports a SECOND copy, its Provider is a different class, and _load_provider refuses a correct provider (MEASURED on Thor
+    # 2026-12-06 16:05Z: "r10bev_provider:provide did not return a r10bev_calibrate.Provider (got Provider)", BEV rc=1). One module.
+    sys.modules.setdefault("r10bev_calibrate", sys.modules[__name__])
     sys.exit(main())
