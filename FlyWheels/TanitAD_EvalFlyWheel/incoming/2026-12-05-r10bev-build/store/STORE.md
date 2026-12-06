@@ -21,7 +21,10 @@ devkit's own map filter casting NaN ids; no traceback, no failure.
 **Staged on Thor.** `/home/nvidia/r8ns/nt/labels/r10_bev/r10_bev_navtrain.npz` (+ `.build.json`), copied at nice 19 / ionice idle; md5 re-read on
 Thor = 25dad256... (match). The pod copy stays at `/workspace/r8ns/navtrain_full/bev/`.
 
-**Argv.** `stack/ops/runs.d/nt-r10bev-s0.argv.json`: the two `@@FILL:` placeholders now carry that Thor path and md5. Nothing else in the argv changed;
+**Argv (CORRECTED 2026-12-06, same day).** The argv in git KEEPS its two `@@FILL:` markers. `stack/scripts/r10bev_provider.py:15` fills them at launch
+from the env `R10BEV_LABELS` / `R10BEV_LABELS_MD5`, and `tests/test_r10_bev_gate.py::test_the_r10bev_argv_is_a1xc_plus_exactly_the_lever` pins the
+markers. The MM first landed the argv with the values filled in (5e85476f); that turned the test RED on the tip. It was reverted to the previous blob in the next commit.
+At the launch: `R10BEV_LABELS=/home/nvidia/r8ns/nt/labels/r10_bev/r10_bev_navtrain.npz R10BEV_LABELS_MD5=25dad256e424e31b4ec2a27018c793c3`.
 `--w-r10-bev-sem` / `--r10-bev-w-bounds` remain `PENDING-CALIBRATION` (S2.2 needs A1's checkpoint on a GPU).
 
 **Not settled.**
