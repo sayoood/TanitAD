@@ -48,6 +48,28 @@ No training-seed replicate of A1 exists here (one checkpoint), so the training-v
 **Provenance / crash note.** Chain `pod_ep2.sh` finished all stages (markers full0, full1, score, all; smoke PASS) at 08:06Z. Its own `ep2_read.py` then crashed (`BarsError: navsim_ci.py not found`, `results/pod_ep2.out`): it set `NAVSIM_CI_PATH` to a non-existent path (`.../taniteval/taniteval/adapters/...`). The MM corrected the path to `/workspace/r8ns/code/tree/taniteval/adapters/navsim_ci.py` (same git blob as tip, ecffa36c, per MM) in `ep2_read.py` and `ep2b_read.py` (verified present in `code/`), and re-ran the read at ~08:11Z (rc 0, `results/ep2_read_rerun.out`, EP2_RESULT.json). No score or roll was recomputed; only the CI/read step.
 Scoring integrity: both arms status PASS, 12,146 valid rows, shard C1 max abs delta 0.0 in all 8 shards (`results/ep2_scores/*/*.counts.json`).
 
-**Pending (not part of this deliverable).** Sensitivity arm `pod_ep2b.sh` (oracle at presence 0.3, seed 0) is queued for the GPU and not run; its read will use the fixed `ep2b_read.py`. README rule: if the two oracle arms differ by more than 1 PDMS, report "scale-dependent" and send both numbers to the MM.
+**Sensitivity arm (added 2026-12-06 by the MM).** `pod_ep2b.sh` (oracle at presence 0.3, seed 0) ran and was read with the fixed `ep2b_read.py`; the result is the last section of this file (SCALE-DEPENDENT). README rule: if the two oracle arms differ by more than 1 PDMS, report "scale-dependent" and send both numbers to the MM.
 
 **Next lever (RULE ZERO).** A refutation is not a deliverable: the cheapest next experiment is the pending presence-0.3 arm (~0.7 GPU-h ESTIMATED). If it also reads worse, the next lever is retraining/finetuning the agent-token path on oracle tokens (needs a PI go for compute).
+
+## Sensitivity arm EP2B: oracle agents at presence 0.3 (read 2026-12-06 by the MM, from the raw JSON)
+
+MEASURED, `results/EP2B_RESULT.json` (sha256 c16c4057c573...), read by the fixed `code/ep2b_read.py` (sha256 64b7f421...) with the sealed estimator `navsim_ci.py` (blob ecffa36c). Tier T1-family (NAVSIM v1.1 navtest PDM scorer, non-reactive, A1 EMA-12,478's own plan; the oracle is a CEILING, never a capability). 12,146 tokens, paired log-cluster bootstrap (136 logs; drive level 44 drives). **Seed 0 only.** Chain markers `ZZSENS_ROLLED`, `ZZEP2BREAD 0.0804`, `ZZEP2B_ALL_DONE 2026-12-06T09:02:56Z` (`results/pod_ep2b.out`).
+
+| paired delta x100 [95 % CI] | PDMS | NC | DAC | TTC | EP | C |
+|---|---|---|---|---|---|---|
+| presence 0.3 oracle - A1 own (s0) | **+0.0804 [-0.1264, +0.2904]** | -0.0535 [-0.2098, +0.0838] | +0.0988 [-0.1068, +0.2990] | +0.0659 [-0.1830, +0.3035] | -0.0331 [-0.2259, +0.1549] | 0.0 |
+| presence 0.3 oracle - presence 1.0 oracle (s0) | **+1.5990 [+1.0860, +2.1840]** | +0.6010 [+0.2933, +0.9673] | +1.0785 [+0.6744, +1.5659] | +0.8480 [+0.4491, +1.2991] | +1.4815 [+1.0162, +2.0298] | 0.0 |
+
+Every delta against A1's own plan is unseparated at both the log and the drive level. Every delta against the presence-1.0 oracle is separated better at both levels, except C, which is identically 0.
+
+**README rule applied.** The two oracle arms differ by 1.599 PDMS, which is more than 1, so the E-P2 reading is **SCALE-DEPENDENT**. Both numbers are in the table above.
+
+**What it settles.**
+1. The harm in E-P2 came from presence 1.0. Moved to A1's own presence scale, the same GT boxes stop hurting: +1.60 PDMS over the presence-1.0 arm, and NC, DAC, TTC and EP are all separated better. The off-distribution HYPOTHESIS in the main read above is SUPPORTED on seed 0.
+2. **At A1's own scale, perfect agents buy nothing measurable:** +0.08 PDMS, with an upper bound of +0.29, which is inside the 0.13 inference-seed gap of the own arm. So through the current wiring, the ceiling of a perfect agent detector is at most about +0.3 PDMS (s0). Better detection fed through the same slot tokens cannot be the route to a driving gain.
+3. The pre-committed E-P2 rule is unchanged, and both oracle arms now read below +1.0. "Agent WIRING is the defect (supports P3)" holds under either presence scale. It is no longer only the weak, mechanical reading that the presence-1.0 arm gave.
+
+**What it does not settle.** This is one inference seed and one training run (`H-ESTIM-SEED-1` is not answered). The 0.3 value came from the CPU smoke (A1's top-1 slot presence 0.2962/0.2947), and that was written down before any oracle score (README addendum). Tactical and strategic families are NOT COMPUTABLE from a PDM score file (n 12,146). Longitudinal and lateral are visible only through EP, TTC and DAC.
+
+**Next lever (RULE ZERO).** P3: waypoint-indexed agent access (`--wp-index`, built, never run) plus a second frame (t-0.5 s) for agent velocity (`../PERCEPTION_REFCV10.md`, row P3; bar TTC >= +1.0 with CI-lo > 0, CAP-5). The P3 build starts on the dev box, CPU only, 2026-12-06. Its training arm waits for the Thor order (R10 arms first).

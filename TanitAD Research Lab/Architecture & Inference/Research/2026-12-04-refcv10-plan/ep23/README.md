@@ -80,7 +80,7 @@ MEASURED, `results/EP2_RESULT.json` (sha256 4234a406...), tier T1-family (NAVSIM
 
 **Pre-committed rule applied:** seed-mean delta -1.4514 < +1.0 => "agent WIRING is the defect (supports P3)". The rule gives that reading mechanically. It is NOT "oracle agents are neutral": the oracle is
 separated WORSE on PDMS, NC, DAC, TTC and EP in both seeds (C unchanged at 100). Per the sub-score clause, these go to the PI. The README's own off-distribution caveat (oracle presence 1.0 vs A1's ~0.30)
-is a live competing explanation; the sensitivity arm that addresses it (presence 0.3, seed 0, `pod_ep2b.sh`) is PENDING on the GPU queue and will be read with the fixed `ep2b_read.py`. It decides nothing about the rule above.
+is a live competing explanation; the sensitivity arm that addresses it (presence 0.3, seed 0, `pod_ep2b.sh`) ran on 2026-12-06 (seed 0): presence-0.3 oracle - own **+0.0804 [-0.1264, +0.2904]** (unseparated), presence 0.3 - presence 1.0 **+1.5990 [+1.0860, +2.1840]** (separated) => **SCALE-DEPENDENT** under the rule in the addendum; full read in `EP2_READ.md`, last section (`results/EP2B_RESULT.json`). It decides nothing about the rule above.
 
 ### E-P3
 
