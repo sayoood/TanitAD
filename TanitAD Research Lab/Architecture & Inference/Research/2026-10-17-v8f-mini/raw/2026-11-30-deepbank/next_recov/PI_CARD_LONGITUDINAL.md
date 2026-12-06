@@ -49,3 +49,20 @@ A probe on the rows T8 trained on (`trainfit/`, pre-registered before data): doe
 
 ## The question
 Approve the arm the probe picks: D1 (two seeds, 3,000 steps, p 0.3) if NOT-LEARNED, or the L2 design and CPU build check if LEARNED?
+
+## RESULT of the probe (MEASURED 2026-12-06, `trainfit/RESULT_TRAINFIT.json`, pre-registered in `trainfit/PREREG_TRAINFIT.md` before data)
+* **LABEL-NOT-LEARNED.** On the 6 s rows T8 trained on, T8 fits its own speed_v1 target no better than T6: +0.283 m [+0.192, +0.368]
+  (T8 slightly worse), against a mean error of 12.48 m for T6. All controls PASS (identity exactly 0.0, labels bit for bit, the trainer's
+  per-age counts reproduced exactly, mutant RED).
+* Committed meaning: at p 0.1 the dose is the binding limit. The probe picks **D1**.
+
+## D1 as pre-registered (`PREREG_DOSE.md`, written before any D1 data)
+T9_s0 + T9_s1 = T8 with `--dagger-p 0.5` (about 40 % of training rows relabelled), nothing else moved. I raised the dose from the 0.3
+first written above to 0.5: a null at five times the dose rules the dose out, where a null at three times would leave "more dose" open.
+Cost (ESTIMATED from T8): about 1.1-1.5 dev-box GPU-h for both seeds, ~2 h CPU for the reads. Names DOSE-LOWERS / NO-EFFECT / RAISES, the
+same 1.0 m bar; the probe re-read on T9 says whether the dose taught the label; every fresh family cell where T9 drives worse is reported.
+My guess (HYPOTHESIS): the label is partly learned, the along gap moves by 0.3-1.5 m, so LOWERS is not the most likely name.
+Running now without a decision (CPU only): the T9 launch kit (checker kind with the dose pin, tests, mutants). Nothing trains or mints.
+
+## The question
+Run D1 (T9_s0 + T9_s1 at p 0.5)?
