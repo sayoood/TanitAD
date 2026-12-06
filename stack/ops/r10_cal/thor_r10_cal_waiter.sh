@@ -80,6 +80,16 @@ while :; do
   sleep "$POLL_S"
 done
 
+# ---- the shared Thor GPU lock (MM 2026-12-06): A1X-C's supervisor holds it for the whole run, and other sessions' GPU jobs
+# (e.g. the V1 roll, r9_pr_v1_thor.sh) queue on it. Hold it across BOTH calibrations; the python children inherit fd 8.
+GPU_LOCKF="${GPU_LOCKF:-/home/nvidia/refcv7_post/thor_gpu.lock}"
+if [ "$DRY" != "1" ]; then
+  exec 8>>"$GPU_LOCKF"
+  st "GPULOCK WAIT $GPU_LOCKF"
+  if ! flock -w 7200 8; then st "GPULOCK not acquired in 7200 s (another holder); nothing run"; st "ALLDONE"; exit 7; fi
+  st "GPULOCK HELD"
+fi
+
 # ---- pre-flight (report only; never deletes anything) ----
 free_kb=$(df -Pk "$WORK" | awk 'NR==2{print $4}')
 shm_used=$(df -Pk /dev/shm | awk 'NR==2{print $3}'); shm_n=$(ls -A /dev/shm 2>/dev/null | wc -l)
