@@ -19217,3 +19217,30 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 **Class / rule: A LABEL READ AS A CAUSE.**
 - A pre-registered label such as SHIFT ("any delta outside its band") does not say which way the data moved. Before attaching a mechanism to it, check that each delta's sign is the one the mechanism predicts.
 - When a sealed section has several clauses, report every clause that fired, not the one that matches the story.
+
+## 2026-12-06 — R-P4-TRAJSHARE-1: the refcv10 plan quoted the trajectory loss's trunk share on A1X-C as "about 1.1 %"; 1.1 % is a gradient NORM ratio, and the share on the controller's own statistic is ~0.02-0.03 % (Master Mind)
+
+**What was claimed.**
+- The refcv10 plan doc (P4, "Problem") said: "E-P1 measured the trajectory share on A1X-C at about 1.1 % (PARTIAL)".
+- That figure was then set against the P4 bar, a share band of [0.05, 0.15].
+
+**What is true (MEASURED from source; P4_AUDIT.md (d)).**
+- 1.1 % is `1 / (1 + 93)`.
+- The 93 is `grad_conflict`'s `ratio`, `|g_aux| / |g_traj|` (`stack/tanitad/train/grad_conflict.py:272`), so 1.1 % is a norm fraction.
+- The dose controllers use the projection share `<g_i, g> / |g|^2`. On that statistic the plan share is ~0.033 % (ESTIMATED from the inherited cos and ratio).
+- This agrees with P-GRAD's measured traj share of 0.02 %.
+- So the plan loss sits ~2 orders of magnitude below the band floor, not at a fifth of it.
+
+**How it was found.**
+- The P4 part-1 agent traced the telemetry field to its formula while building the generic controller.
+- The MM confirmed the `ratio` definition at `grad_conflict.py:272`.
+
+**Impact.**
+- No GPU-day was decided on it.
+- It changes P4's design: dosing alone cannot lift the plan share into the band, so the planning-loss path into the trunk and a deliberate w_hi are required.
+- The doc's P4 bullet is corrected.
+
+**Class / rule: A NORM RATIO READ AS A SHARE.**
+- Same family as "a correct formula applied under the wrong units".
+- Before comparing a gradient statistic with a band, name the formula of BOTH: the one the number came from and the one the band is defined on.
+- `ratio`, `cos`, `proj` and projection `share` are four different statistics that are all logged as fractions.
