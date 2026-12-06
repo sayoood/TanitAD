@@ -1,4 +1,4 @@
-# PREREG R10-WPS — waypoint scene supervision on the `bev_wp` samples, NAVSIM labels (refcv10 P1)  ·  **DRAFT 2026-12-06 — NOT SEALED. Sec. 8 is empty for the MM's seal.**
+# PREREG R10-WPS — waypoint scene supervision on the `bev_wp` samples, NAVSIM labels (refcv10 P1)  ·  **SEALED 2026-12-06 by the MM (sec. 8; pre-data). The seal is this file's git blob in `launch_gate._R10W_PREREG_BLOB`.**
 
 Drafted 2026-12-06 by the Architecture & Inference build agent for the Master Mind (MM). The MM seals it (writes its git blob into `launch_gate._R10W_PREREG_BLOB`, closing open item `R10W-PREREG`) before any launch. Nothing here has been trained, calibrated or read on NAVSIM; the label store is built and verified, the lever's code and tests are landed (b9ed1dce). Evidence classes: MEASURED (artifact named), INHERITED (plan / registry / another prereg, not re-verified here), ESTIMATED, HYPOTHESIS, PROPOSED (a choice for the MM to seal or overrule).
 Structure and bars are `PREREG_R10BEV.md` (sealed 2026-12-05) sec. 1-7, restated for this lever. LEVER-PASS, CAP GUARD and the reporting rules are copied from its sec. 2 (the plan's S2 row, `REFCV10_PLAN.md` §4.1); no new bar is invented here.
@@ -96,5 +96,44 @@ One navtest read of R10-WPS and A1X-C on the same 12,146 tokens, B_POD backend w
 9. **The SAM3 8-class map head and every other A1X-C term** are left exactly as A1X-C has them.
 10. **Fixed dose, controller OFF** (sec. 2, PROPOSED); A1X-C's grad-share argv is unchanged (OQ-1).
 
-## 8. MM seal amendments
-(Left EMPTY by the drafting agent. The MM seals here; the seal is this file's git blob, written into `launch_gate._R10W_PREREG_BLOB`, closing `R10W-PREREG`. Where sec. 1-7 and this section disagree, this section wins.)
+## 8. MM seal amendments (MM 4a3d05, 2026-12-06, pre-data: no R10-WPS training step, calibration reading or read exists)
+The MM seals this card with the amendments below. The seal is this file's git blob, written into `launch_gate._R10W_PREREG_BLOB` (open item `R10W-PREREG`). Where sec. 1-7 and this section disagree, this section wins.
+
+**Since drafting (MEASURED, all landed on `agent/arch-inf-20260803`):**
+* **The label store is v2** (`D-R10-WPS-STORE-2`, 61fe4a59): md5 `a47f58b5a04e81a23cb1480df5814daf`, 99,400 of 99,400 trainer tokens, 0 failed, ego audit 593,567 / 593,567 drivable. On Thor at `/home/nvidia/r8ns/nt/labels/r10_wps/r10_wps_navtrain_v2.zip`, md5 re-read on Thor. The v1 store (`ceb7b71e...`) quoted in sec. 7 is SUPERSEDED. The reader refuses it (no `drv_def`), and its Thor copy is deleted.
+* **`drv` now equals DAC's own drivable predicate** (`drv_def` = `pdm_dac_cellcentre/2`). A cell is drivable iff its centre lies strictly inside a ROADBLOCK, INTERSECTION or CARPARK_AREA polygon, holes respected. DAC's drivable index set in v1.1 `pdm_scorer.py:251-259` is {ROADBLOCK, INTERSECTION, DRIVABLE_AREA, CARPARK_AREA}; LANE / LANE_CONNECTOR feed only the multiple-lanes / on-route checks. The pre-registered parity re-run PASSED: agreement 1.0 over 64,174,080 cells on 2,089 fresh tokens, 0 disagreements (`PDM_PARITY_V2.md`). Sec. 2's CAP-4 text ("ROADBLOCK, ROADBLOCK_CONNECTOR, ...") and sec. 7 choice 4 are superseded by this definition.
+* **The calibration tool exists** (`D-R10-WPS-CAL-TOOL-1`, 00bd2254): `stack/scripts/r10wps_calibrate.py` + `r10wps_provider.py`. It uses the same `map_dose_ctl.solve` as every dose controller and never writes the argv. CPU-tested only.
+
+**S1. Bars.**
+* LEVER-PASS, the CAP GUARD, the five outcomes (PASS / NULL / ADVERSE / FAIL-BUILD / INVALID-DOSE) and the two predictions are sealed AS WRITTEN in sec. 2-3, with the definitions above.
+* F_inf is as in `PREREG_R10SCR.md` sec. 8 S1, MEASURED from A1X-C's own read before R10-WPS's read is opened.
+* Every separated-worse row, on any slice with any n, goes to the PI.
+* The named next arms are ADOPTED: NULL -> the four-corner ego-box drivable label; ADVERSE -> w_cal / 3; INVALID-DOSE -> re-calibrate on 12 readings.
+
+**S2. Dose: the FIXED calibrated weight, the P4 generic controller OFF (sec. 2's proposal, ADOPTED).**
+1. Calibration as sec. 2 items 1-4, with `r10wps_calibrate.py` on the minted argv and the v2 store, from A1's step-12,478 `ckpt.pt`. The record: 6 readings, sd, s_cal, w_cal (3 sf), the clip. It is banked in the repo before `_R10W_DOSE_CAL` is written.
+2. **OQ-1, decided: (b), with A1X-C's two rows kept.** Option (a) cannot work: with A1X-C's `--grad-share-terms tac_v6,map_hires` the `r10_wps` share is never separated (it folds into `gs_*_rest`), so the DOSE-MEAN check would have no reading at all. The arm's argv therefore names:
+   - `--grad-share-terms tac_v6,map_hires,r10_wps`;
+   - `--grad-share-at 13750,16250,18700,21250,23750,24950`. These are 6 rows after the first 1,000 steps of the warm restart from 12,478. They include A1X-C's 18,700 and 24,950, so those two stay paired with A1X-C's readings.
+   This is an INSTRUMENT change, not a lever. It is admissible only with this control: a CPU test that N training steps with and without an extra grad-share reading give bit-identical parameters. If they are not bit-identical (e.g. the replay consumes RNG), that is REPORTED: the arm then differs from A1X-C by the reading schedule as well as the lever. That difference is training-run noise, which the replicate floor (`H-ESTIM-SEED-1`) is there to bound. It is never hidden.
+   Cost: up to 4 readings more than A1X-C, ESTIMATED <= 500 s each (R10-BEV's figure), and READ at G-LIVE's cost row.
+3. **DOSE-MEAN validity (sealed):** the MEAN of the 6 `r10_wps` trunk-share readings must lie in [0.05, 0.15]; outside it the arm is INVALID-DOSE. Reported beside it: each reading and the fraction in band.
+
+**S3. Sec. 7 choices 1-3 and 5-9: ADOPTED as built.** Choice 4 is replaced by the v2 definition above. Choice 10 is replaced by S2.2.
+
+**S4. The read.**
+* One navtest read of R10-WPS beside A1X-C's matched read on the same 12,146 tokens, B_POD with its K0-POD identity control, both inference seeds, paired log-cluster bootstrap (B 2000, seed 0). It answers *another draw of tokens* only. The PASS claim waits for S3's training-seed replicate.
+* Prediction 2 (val `r10_wps_drv_auroc` >= 0.90 on the FINAL fan) is a perception read; NOT TESTED if not run.
+* **Mechanism read, registered now (from `D-EP3-P6-1`, before any R10-WPS data).** Re-run the landed E-P3 probe (`2026-12-04-refcv10-plan/ep23/code/`, same tokens, same probe, same seed) on R10-WPS's final trunk and on A1X-C's final trunk.
+  - Prediction: the drivable AUROC of R10-WPS minus A1X-C has paired CI-lo > 0.
+  - Secondary, reported, not a bar: how much of E-P3's +0.090 gap to frozen DINOv3 it closes.
+  - It is a mechanism read, never part of LEVER-PASS. It needs its own pod GPU time (~0.5 GPU-h, ESTIMATED from E-P3).
+
+**S5. Before a token can PASS, and the order.**
+* Before PASS:
+  - `R10W-PREREG` (this blob);
+  - `R10W-CALIBRATION` (the banked record; w_cal in `_R10W_DOSE_CAL` and the argv);
+  - the S2.2 profile and argv edit landed with its bit-identity test;
+  - the v2 store md5 in the argv (done in 61fe4a59);
+  - G-LIVE reads `r10_wps_n_labelled` == `r10_wps_n_windows` on every row, a non-zero gradient on the heads, `value_proj` and the BEV branch, and the term's `s/step`. The PI's cost approval is re-checked against that `s/step`.
+* **Order (PI, 2026-12-06: "build now, train after the approved S2 arms").** R10-WPS trains after R10-SCR and R10-BEV on Thor. Its calibration may run earlier, on any GPU slot that does not delay them.
