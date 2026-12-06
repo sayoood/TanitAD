@@ -1,0 +1,32 @@
+{
+ "check": "constant-acceleration identity of the LP position matrix",
+ "c_m_s2": 0.5,
+ "n_windows": 300,
+ "rows": [
+  {
+   "tag": "M0 unmutated (must PASS)",
+   "max_abs_diff_m": 2.842170943040401e-14,
+   "lp_failed": 0,
+   "pass": true
+  },
+  {
+   "tag": "M1 weight k-j (must FAIL)",
+   "max_abs_diff_m": 0.30000000000001137,
+   "lp_failed": 0,
+   "pass": false
+  },
+  {
+   "tag": "M2 base v0 k DT (must FAIL)",
+   "max_abs_diff_m": 5.244468999272215,
+   "lp_failed": 0,
+   "pass": false
+  },
+  {
+   "tag": "M3 speed rows off by one (names nothing unless speed binds)",
+   "max_abs_diff_m": 2.842170943040401e-14,
+   "lp_failed": 0,
+   "pass": true
+  }
+ ],
+ "verdict": "PASS (unmutated passes, M1 and M2 fail)"
+}

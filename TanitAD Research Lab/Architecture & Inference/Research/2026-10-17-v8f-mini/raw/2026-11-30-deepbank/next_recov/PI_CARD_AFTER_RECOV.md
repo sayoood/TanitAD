@@ -61,3 +61,7 @@ own-state addition read the same (beside). All four families NOT-SEPARATED, aged
 ~5.9 m. The card's next lever is a longitudinal input or target design, which is your call. Before writing that card, zero training:
 `PREREG_STATEPART4.md` measures how much of the 5.9 m any planner starting from the model's OWN speed (no harder than the humans) could
 still recover. The reference starts at the logged speed, so part of the along error may be forced by the carried speed, like the pose.
+
+## Update 2026-12-06 ~06:15Z UTC: STATEPART-4 is in (MEASURED, `statepart4/RESULT_STATEPART4.json`)
+**ALONG-REACHABLE**: +5.10 m [4.40, 5.86] of the along part is reachable from the model's own speed; 0.80 m is forced. The model keeps
+95 % of its speed gap. The next decision is on its own card: `PI_CARD_LONGITUDINAL.md`.

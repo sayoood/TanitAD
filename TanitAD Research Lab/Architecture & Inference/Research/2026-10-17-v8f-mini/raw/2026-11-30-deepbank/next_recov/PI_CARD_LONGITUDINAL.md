@@ -1,0 +1,29 @@
+# PI card: the longitudinal lever after decision B (MM, 2026-12-06)
+
+## Where it stands (MEASURED, T1-kin/hb0.2, aged P30 grid_p30, readout K, own-pose cells, episode-cluster bootstrap over 141 episodes)
+* The aged state part of T6 is mostly along-track: **+5.90 m [5.01, 6.86]** (H-ST-STATEPART-2).
+* **It is reachable** (H-ST-STATEPART-4, ALONG-REACHABLE): a planner starting from the model's own speed, accelerating no harder than the
+  humans of these windows, could remove **+5.10 m [4.40, 5.86]** of it; only 0.80 m [0.45, 1.26] is forced by the carried speed. With a
+  gentler envelope (human p5/p95) the reachable part is still +3.10 m [2.53, 3.70].
+* **Mechanism:** the model plans at its own speed. It keeps 95 % of its own-vs-logged speed gap through the 2-6 s band (beta 0.946, R2 0.65).
+* **The labels tried so far do not reach it** (H-ST-STATEPART-3, SPEEDLABEL-NO-EFFECT): speed_v1, kin_v1 and the own-state addition,
+  all trained on the ROLLHIST bank, whose own states are at 2 s and 4 s, while the read is at 6 s.
+
+## Options
+| | what | cost (ESTIMATED from T6/T7) | my view |
+|---|---|---|---|
+| L1 | speed_v1 on T6's deep bank (own states at 2, 4 and 6 s), T8_s0 + T8_s1, nothing else moved (`PREREG_SPEEDDB.md`) | ~0.8 dev-box GPU-h for both seeds; ~3 h CPU for rollouts, replays and the read | **recommended**: cheapest, reuses a label and a bank that exist, and tests the one gap the NO-EFFECT left open (the age) |
+| L2 | a longitudinal target design: a vision-predicted target speed (from the scene, never from the situation classifier) that conditions the planner | architecture + launch gate; several GPU-h | if L1 reads NO-EFFECT |
+| L3 | ego-speed input perturbation (the trainer's existing `ego_perturb`) | ~0.8 GPU-h | **not recommended**: it teaches the model to read its speed from frame motion, which on logged frames is the T1-kin-only mismatch (option A's concern) |
+
+## Caveat for L1, read before deciding
+On logged frames the camera moves at the LOGGED speed. A speed-recovery gain could come from reading that motion (a T1-kin-only signal)
+or from reading the scene (transferable). The pre-registered route read splits the plan's speed into own, camera and scene speed, and a
+gain carried by the camera term is not read as better driving.
+
+## Running now without a decision (CPU only)
+The T8 build check: whether T7's trainer tree carries RL's speed_v1 label byte for byte, whether it labels tick-3 rows of T6's bank, and
+the reachability proof (non-zero gradient with a zero control). Nothing trains, mints or launches.
+
+## The question
+Run L1 (T8_s0 + T8_s1, ~0.8 dev-box GPU-h, after the build check passes)?
