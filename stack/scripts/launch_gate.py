@@ -1331,6 +1331,62 @@ PROFILES["r10bev"] = _r10bev_profile()
 
 
 # --------------------------------------------------------------------------------------------- #
+# r10wps: R10-WPS = A1X-C's argv + EXACTLY ONE lever, waypoint scene supervision on bev_wp (P1)  #
+# --------------------------------------------------------------------------------------------- #
+#: PREP (2026-12-06). `r10wps` is `refcv8-nt-x4c` (same required literals, same suites, same warm-restart resume of A1's ckpt.pt) plus the lever's four flags.
+#: PREREG_R10WPS.md (DRAFT) proposes a FIXED calibrated weight with the P4 generic controller OFF. Open items keep every token from being PASS until CLOSED:
+#:   R10W-PREREG       the MM seals PREREG_R10WPS.md and writes its git blob into `_R10W_PREREG_BLOB`;
+#:   R10W-CALIBRATION  the sec. 2 DOSE calibration (6 `r10_wps` trunk-share readings at fixed weight 1.0 on A1's step-12,478 ckpt) is banked and w_cal (3 sf) is
+#:                     written into `_R10W_DOSE_CAL`; until then `--w-r10-wps` carries the literal `PENDING-CALIBRATION`, which THIS PROFILE REFUSES.
+#: The label store EXISTS and is verified (MEASURED, NAVTRAIN_FULL.md: 99,400 of 99,400 trainer tokens, 0 failed), so its md5 is a required VALUE; its path stays free
+#: (it is the launch host's path, like `--r10-bev-labels`). One lever: the profile forbids the other R10 levers and the P4 dose controller (the dose is the fixed weight).
+R10W_PENDING_CAL = "PENDING-CALIBRATION"
+R10W_LABELS_MD5 = "ceb7b71efd25380668620c55f7fab147"
+_R10W_PREREG_BLOB: str | None = None
+_R10W_OPEN = ({"id": "R10W-PREREG",
+               "what": "the MM seals PREREG_R10WPS.md (LEVER-PASS + CAP GUARD, the four outcomes + INVALID-DOSE, the dose, the named next arm for NULL); closing it = writing "
+                       "that file's git blob into _R10W_PREREG_BLOB",
+               "owner": "the Master Mind"},)
+_R10W_DOSE_CAL: dict | None = None        # {"w": "<w_cal, 3 sf>"} once the calibration has run; None = open
+_R10W_CAL_OPEN = {"id": "R10W-CALIBRATION",
+                  "what": "PREREG_R10WPS sec. 2 DOSE: the calibration record (6 r10_wps trunk-share readings at fixed weight 1.0, A1's step-12,478 ckpt; s_cal, sd, w_cal, "
+                          "the clip) is banked and w_cal (3 sf) is written into `_R10W_DOSE_CAL` and the argv (`--w-r10-wps` is `PENDING-CALIBRATION` until then, which "
+                          "this profile refuses)",
+                  "owner": "the Master Mind"}
+_R10W_LEVER_FLAGS = ("--r10-wps", "--w-r10-wps", "--r10-wps-labels", "--r10-wps-labels-md5")
+
+
+def _r10wps_profile() -> dict:
+    base = PROFILES["refcv8-nt-x4c"]
+    vals = dict(base["required_values"], **{"--r10-wps-labels-md5": R10W_LABELS_MD5})
+    if _R10W_DOSE_CAL is not None:                       # the calibrated fixed weight, once measured
+        vals["--w-r10-wps"] = str(_R10W_DOSE_CAL["w"])
+    why = dict(base["required_values_why"], **{
+        "--r10-wps-labels-md5": "R10-WPS: the exact label store (MEASURED, NAVTRAIN_FULL.md: 99,400 of 99,400 trainer tokens, 0 failed): md5 " + R10W_LABELS_MD5,
+        "--w-r10-wps": "R10-WPS: the FIXED calibrated weight w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration (pinned from _R10W_DOSE_CAL once measured; PENDING-CALIBRATION is refused)"})
+    fwhy = dict(base.get("required_flags_why") or {}, **{
+        "--r10-wps": "R10-WPS: THE lever (default off: A1X-C's argv is unchanged without it)",
+        "--w-r10-wps": "R10-WPS: the fixed dose is named in the argv (the flag defaults to 0.0 = off); its value is w_cal",
+        "--r10-wps-labels": "R10-WPS: the waypoint-scene label store the heads train on",
+        "--r10-wps-labels-md5": "R10-WPS: binds the exact label file"})
+    return dict(base, name="r10wps",
+                open_items=tuple(base.get("open_items") or ()) + (_R10W_OPEN if _R10W_PREREG_BLOB is None else ())
+                + (() if _R10W_DOSE_CAL is not None else (_R10W_CAL_OPEN,)),
+                required_flags=tuple(base["required_flags"]) + _R10W_LEVER_FLAGS, required_flags_why=fwhy,
+                required_values=vals, required_values_why=why,
+                required_positive=tuple(base["required_positive"]) + ("--w-r10-wps",),
+                forbidden_values=dict(base.get("forbidden_values") or {}, **{"--w-r10-wps": (R10W_PENDING_CAL,)}),
+                forbidden_values_why=dict(base.get("forbidden_values_why") or {}, **{
+                    "--w-r10-wps": "R10-WPS: the fixed weight is w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration; the argv still carries the placeholder, so the dose is unmeasured"}),
+                forbidden_levers=tuple(base.get("forbidden_levers") or ()) + ((
+                    ("--r10-bev-sem", "--online-pdm-scorer", "--r10-dose-terms"),
+                    "one lever per arm: R10-WPS is not stacked on R10-BEV / R10-SCR, and the dose is the FIXED weight, not the P4 controller (PREREG_R10WPS sec. 2)"),))
+
+
+PROFILES["r10wps"] = _r10wps_profile()
+
+
+# --------------------------------------------------------------------------------------------- #
 # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
 # --------------------------------------------------------------------------------------------- #
 #: The PI, 2026-10-26 (option (a), cap 6 Thor-hours): "fine-tune ONLY the map-only modules (refine + near +
