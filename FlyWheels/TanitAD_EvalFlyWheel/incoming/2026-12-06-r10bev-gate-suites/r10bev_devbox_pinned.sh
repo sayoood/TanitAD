@@ -50,7 +50,8 @@ echo "G-SUITE-PINNED $st"
 # ---- ship (PASS only): scp to .tmp, md5 every file (C-sorted), rename ----
 ssh -n -o BatchMode=yes "$HOST" "test -e $DEST -o -e $DEST.tmp" && { echo "ZZR10DEV-SHIP-REFUSED $DEST exists on Thor"; exit 7; }
 tar --force-local -c -C "$OUT" . | ssh -o BatchMode=yes "$HOST" "mkdir $DEST.tmp && tar -x -C $DEST.tmp" || { echo "ZZR10DEV-SHIP-SCPFAIL"; exit 7; }
-( cd "$OUT" && find . -type f -exec md5sum {} + | LC_ALL=C sort -k2 ) > "$TMPD/local.md5"
+# MM 2026-12-06: git-bash md5sum marks binary mode with "*" ("<md5> *./f"); Thor prints "<md5>  ./f". Normalise or every line differs.
+( cd "$OUT" && find . -type f -exec md5sum {} + | sed "s/ \*\./  ./" | LC_ALL=C sort -k2 ) > "$TMPD/local.md5"
 ssh -n -o BatchMode=yes "$HOST" "cd $DEST.tmp && find . -type f -exec md5sum {} + | LC_ALL=C sort -k2" | tr -d '\r' > "$TMPD/thor.md5"
 if cmp -s "$TMPD/local.md5" "$TMPD/thor.md5"; then
   ssh -n -o BatchMode=yes "$HOST" "mv $DEST.tmp $DEST" && echo "ZZR10DEV-SHIP-OK $(wc -l < "$TMPD/local.md5") files md5-verified -> $DEST"

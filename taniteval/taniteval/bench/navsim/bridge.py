@@ -309,7 +309,12 @@ def knots_to_navsim(knots_xy: np.ndarray, knot_t: tuple = KNOT_T_S,
     held value can never be unwrapped into a multi-turn drift). The axes need
     NO permutation: both systems are x-forward / y-left / CCW-positive
     (refb_labels.ego_frame; navsim convert_absolute_to_relative_se2_array)."""
-    from scipy.interpolate import CubicSpline
+    try:
+        from scipy.interpolate import CubicSpline
+    except ImportError as e:   # MM 2026-12-06: scipy is ABSENT from Thor's training venv. This runs in the NAVSIM venv (the bench; the
+        # R10-SCR labeller's worker, refcv10_labeller._pdm_init); the trainer's launch closure only reaches it through that lazy import.
+        # Failing here is loud and immediate, never a silent fallback to another spline.
+        raise RuntimeError("knots_to_navsim needs scipy (CubicSpline); this interpreter has none -- run it in the NAVSIM venv") from e
     k = np.asarray(knots_xy, dtype=np.float64)
     t = np.concatenate([[0.0], np.asarray(knot_t, dtype=np.float64)])
     if k.shape != (len(knot_t), 2):

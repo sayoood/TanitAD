@@ -202,6 +202,34 @@ def f1_exemptions(model) -> tuple:
     return warm_start_prefixes(model)
 
 
+def r10_exemptions(model) -> tuple:
+    """New key prefixes the source cannot carry for the refcv10 R10 levers (MM 2026-12-06): R10-BEV ``--r10-bev-sem`` -> ``_perception.r10_bev_sem.``,
+    R10-WPS ``--r10-wps`` -> ``_perception.r10_wps.``, R10-SCR ``--online-pdm-scorer`` -> ``core.decoder.r10_scr.`` (each ``refcv10_*.attach`` builds its
+    module BEFORE the warm start; neither A1's ckpt.pt nor theta_DEC carries it). The real run admits the SAME prefix as new when it resumes A1's ckpt.pt
+    (``refcv10_bev_resume`` / ``refcv10_wps_resume`` / ``refcv10_resume`` NEW_PREFIX, imported here so the two load paths can never disagree): in both
+    paths the new module starts from its own init. The launch gate's G-LIVE smoke has no ckpt.pt and comes through ``--init-from``, which refused them
+    (gate_20c412c71f7d_nt-r10bev-s0, 2026-12-06), so the gate could not run the arm it gates. NAMED by the built module; ``()`` unless built, so the
+    OFF warm start is the tip's, check for check; a module registered at another path refuses. (BEV / WPS are training-only; R10-SCR's heads feed the
+    inference selector, so for it step 0 is NOT the source's forward -- exactly as at its warm restart.)"""
+    from tanitad.refs.refcv10_bev_resume import NEW_PREFIX as bev_pfx
+    from tanitad.refs.refcv10_resume import NEW_PREFIX as scr_pfx
+    from tanitad.refs.refcv10_wps_resume import NEW_PREFIX as wps_pfx
+    out = []
+    for pfx in (bev_pfx, wps_pfx, scr_pfx):
+        mod = model
+        for part in pfx[:-1].split("."):
+            mod = getattr(mod, part, None)
+            if mod is None:
+                break
+        if mod is None:
+            continue
+        names = [n + "." for n, m in model.named_modules() if m is mod]
+        if names != [pfx]:
+            raise SystemExit(f"[r10-warm] a module is built at {pfx[:-1]!r} but is not registered there (named_modules: {names})")
+        out.append(pfx)
+    return tuple(out)
+
+
 def refcv9_warm_exemptions(model) -> tuple:
     """THE one list of what a refcv9 build may carry that the refcv8 source cannot -- used by BOTH ``--init-from`` warm starts
     (``warm_start_perc_rig`` here and ``refcv8_train.warm_start_from`` for the full model), so the two can never disagree about a lever.
@@ -216,6 +244,7 @@ def refcv9_warm_exemptions(model) -> tuple:
     new_pfx = tuple(new_pfx) + b3_exemptions(model) + own_enc_exemptions(model) + box_depth_exemptions(model) + persp_exemptions(model) + bev_warp_exemptions(model) + box_c5_exemptions(model)   # C5-REST deeper box decoder layers; B3 DN embeddings; C2 own encoder; C3 depth head; T1 fuse (NAMED; OFF: ())
     new_pfx += f1_exemptions(model)                        # F1 FPN tap / image-plane aux head (NAMED; OFF: ())
     new_pfx += plan_wires_exemptions(model)                # C8 plan wires (full model only; the rig and OFF: ())
+    new_pfx += r10_exemptions(model)                       # refcv10 R10-BEV / R10-WPS training-only heads (full model only; OFF: ())
     widen = None
     if own_enc_exemptions(model):                          # refcv9 C2 (--r9-map-own-enc); OFF: skipped
         from tanitad.train.map_own_enc_flag import apply_warm_start as widen
