@@ -8,8 +8,10 @@
 #   PACE.DONE                    a 20-step GPU smoke of each arm (gate-mode flags, no token): the measured s/step replaces the card's 0.55-1.0 guess (card section 8, UNVERIFIED there)
 #   GATE.OK                      the launch tokens exist (the MM mints them with launch_gate.py run from the landed pkg; this script NEVER writes or edits one)
 #   TRAIN_<ARM>.DONE             <ARM> in SS_S0RED L2P_S0RED (seed 0, arms s0,red) and, ONLY after the MM writes $M/S1_GO (R7), SS_S1 and L2P_S1 (Q3: L2P_S1 also needs $M/COMP_IS_L2P)
-#   OOF_<ARM>_STEP<S>.DONE       ssp_train.py oof on the REAL pod index only (the trainer REFUSES an index with a SimScale row)
-#   CV_<ARM>.DONE                l2_cv.py on the real index; CTRL-OOFREAL: the SS OOF tokens_sha256 == the L2p OOF tokens_sha256
+#   OOF_<ARM>_STEP<S>.DONE       ssp_train.py oof on the JUDGE pod index only (the trainer REFUSES an index with a SimScale row)
+#                                AMENDMENT_1_SSPOOL (MM 2026-12-06): IDX_L2P = index_l2md (metadata-route labels) TRAINS; IDX_JUDGE = the DB-route index_l2 pod index (ssp_stage_pod.py, over labels7760.npz) is what OOF and CV
+#                                read (l2_cv.py takes its labels from --index), checked in PRE by ssp_pod_check (vs index_l2.csv) and ssp_judge_align (CTRL-JUDGE-ALIGN)
+#   CV_<ARM>.DONE                l2_cv.py on the JUDGE index; CTRL-OOFREAL: the SS OOF tokens_sha256 == the L2p OOF tokens_sha256
 # GPU protocol (card section 8, /workspace/SHARING.md): every GPU process runs under `flock /workspace/locks/gpu.lock`, only while /workspace/locks/PRIORITY_refcv9 does not exist and nvidia-smi shows no compute app
 # (both re-checked INSIDE the lock).  A refused unit waits and retries; a unit that returned rc != 0 STOPS the chain (marker CHAIN.FAILED).  Never run two copies: $RUN/chain.lock.
 # Env knobs: STAGES (default all), ORDER ("ss l2p"), UNIT_STEPS (default 40, state saved every STATE_EVERY=20 and at the unit end; the argv carries both, ONE token covers every unit: never change them after the mint),
@@ -23,7 +25,8 @@ UNIT_STEPS=${UNIT_STEPS:-40}; STATE_EVERY=${STATE_EVERY:-20}; MAX_UNITS=${MAX_UN
 C1=${C1:-$R/ckpt/p5c/c1/model_final.pt}; C1_SHA=f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4
 CALIB=${CALIB:-$R/smoke/calib_table_564.json}
 IDX_SS=${IDX_SS:-$R/ssp/index_ss_pod.csv}; IDX_L2P=${IDX_L2P:-$R/ssp/index_l2p_pod.csv}; IDX_SSONLY=${IDX_SSONLY:-$R/ssp/index_ss_only_pod.csv}
-DEV_SS=${DEV_SS:-$R/ssp/dev/index_ss.csv}; DEV_L2=${DEV_L2:-$R/ssp/dev/index_l2.csv}
+DEV_SS=${DEV_SS:-$R/ssp/dev/index_ss.csv}; DEV_L2=${DEV_L2:-$R/ssp/dev/index_l2md.csv}
+IDX_JUDGE=${IDX_JUDGE:-$R/ssp/index_judge_pod.csv}; DEV_JUDGE=${DEV_JUDGE:-$R/ssp/dev/index_l2.csv}   # AMENDMENT_1: the judge reads DB-route labels only
 TRUNK_P=fp32; SCORER_P=fp32; TF32=on; CALIBM=table                    # setting (b): pinned by the profiles (card section 3), no sweep
 export PYTHONPATH=$CODE REFE_BACKBONE_ROOT=$R/smoke/empty_bb PYTHONUNBUFFERED=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 PYTORCH_NO_CUDA_MEMORY_CACHING=1
 [ "$DRY" = 1 ] || mkdir -p $M $LOGS $RUN
@@ -80,11 +83,15 @@ if want PRE && [ ! -f $M/PRE.DONE ]; then
     echo "DRY> $PY $CODE/ssp_pod_check.py --pod-index $IDX_L2P --dev-index $DEV_L2 --out $RUN/pre_check_l2p.json"
     echo "DRY> $PY $CODE/ssp_pod_check.py --pod-index $IDX_SS --dev-index $DEV_SS --l2p-pod-index $IDX_L2P --out $RUN/pre_check_ss.json"
     echo "DRY> $PY $CODE/ssp_union.py --ss-only-from $IDX_SS --out $IDX_SSONLY"
+    echo "DRY> $PY $CODE/ssp_pod_check.py --pod-index $IDX_JUDGE --dev-index $DEV_JUDGE --out $RUN/pre_check_judge.json"
+    echo "DRY> $PY $CODE/ssp_judge_align.py --judge $IDX_JUDGE --train $IDX_L2P --out $RUN/ctrl_judge_align.json"
   else
     $PY $CODE/ssp_pod_check.py --pod-index $IDX_L2P --dev-index $DEV_L2 --out $RUN/pre_check_l2p.json > $RUN/pre_check_l2p.out 2>&1; rc1=$?
     $PY $CODE/ssp_pod_check.py --pod-index $IDX_SS --dev-index $DEV_SS --l2p-pod-index $IDX_L2P --out $RUN/pre_check_ss.json > $RUN/pre_check_ss.out 2>&1; rc2=$?
-    cat $RUN/pre_check_l2p.out $RUN/pre_check_ss.out | tee -a $LOGS/ssp_chain.log
-    if [ $rc1 -ne 0 ] || [ $rc2 -ne 0 ]; then date -u +%FT%TZ > $M/PRE.FAILED; fail "PRE: pod index assertions failed (see $RUN/pre_check_*.out)"; fi
+    $PY $CODE/ssp_pod_check.py --pod-index $IDX_JUDGE --dev-index $DEV_JUDGE --out $RUN/pre_check_judge.json > $RUN/pre_check_judge.out 2>&1; rc3=$?
+    $PY $CODE/ssp_judge_align.py --judge $IDX_JUDGE --train $IDX_L2P --out $RUN/ctrl_judge_align.json > $RUN/ctrl_judge_align.out 2>&1; rc4=$?
+    cat $RUN/pre_check_l2p.out $RUN/pre_check_ss.out $RUN/pre_check_judge.out $RUN/ctrl_judge_align.out | tee -a $LOGS/ssp_chain.log
+    if [ $rc1 -ne 0 ] || [ $rc2 -ne 0 ] || [ $rc3 -ne 0 ] || [ $rc4 -ne 0 ]; then date -u +%FT%TZ > $M/PRE.FAILED; fail "PRE: pod index assertions failed (see $RUN/pre_check_*.out)"; fi
     $PY $CODE/ssp_union.py --ss-only-from $IDX_SS --out $IDX_SSONLY >> $LOGS/ssp_chain.log 2>&1 || fail "PRE: ss-only index"
     date -u +%FT%TZ > $M/PRE.DONE
   fi
@@ -151,14 +158,14 @@ if want TRAIN; then
   for A in $(arm_list); do train_arm $A; done
 fi
 
-# ------------------------------------------------------------------ OOF (REAL pod index only; one invocation per saved step) + CV (CPU) + CTRL-OOFREAL
+# ------------------------------------------------------------------ OOF (JUDGE pod index only, AMENDMENT_1; one invocation per saved step) + CV (CPU) + CTRL-OOFREAL
 if want OOF; then
   for A in $(arm_list); do
     [ "$DRY" = 1 ] || [ -f $M/TRAIN_$A.DONE ] || continue
     for S in 0 250 500 1000 2000; do
       [ -f $M/OOF_${A}_STEP$S.DONE ] && continue
       log "OOF $A step $S"
-      gpu_retry $LOGS/oof_$A.log $PY $CODE/ssp_train.py oof --runs $(out_of $A) --index $IDX_L2P --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib $CALIBM --oof-batch 4 --oof-steps $S \
+      gpu_retry $LOGS/oof_$A.log $PY $CODE/ssp_train.py oof --runs $(out_of $A) --index $IDX_JUDGE --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib $CALIBM --oof-batch 4 --oof-steps $S \
           --trunk-precision $TRUNK_P --scorer-precision $SCORER_P --tf32 $TF32 --io-threads 6 --device cuda --out $(oof_of $A); rc=$?
       [ "$DRY" = 1 ] || { [ $rc -eq 0 ] || fail "OOF $A step $S rc $rc"; date -u +%FT%TZ > $M/OOF_${A}_STEP$S.DONE; }
     done
@@ -168,7 +175,7 @@ if want CV; then
   for A in $(arm_list); do
     [ "$DRY" = 1 ] || [ -f $M/OOF_${A}_STEP2000.DONE ] || continue
     [ -f $M/CV_$A.DONE ] && continue
-    for X in $(arms_of $A | tr ',' ' '); do run $PY $CODE/l2_cv.py --index $IDX_L2P --oof-dir $(oof_of $A) --arm $X --out $RUN/cv_select_$(echo $A | tr 'A-Z' 'a-z')_$X.json || fail "CV $A $X"; done
+    for X in $(arms_of $A | tr ',' ' '); do run $PY $CODE/l2_cv.py --index $IDX_JUDGE --oof-dir $(oof_of $A) --arm $X --out $RUN/cv_select_$(echo $A | tr 'A-Z' 'a-z')_$X.json || fail "CV $A $X"; done
     [ "$DRY" = 1 ] || date -u +%FT%TZ > $M/CV_$A.DONE
   done
   # CTRL-OOFREAL: the two OOFs score the SAME real tokens in the same order (the SS OOF must not carry a SimScale row); S1 arms are read against the s0 OOF of their own pool
