@@ -1268,18 +1268,19 @@ PROFILES["r10scr"] = _r10scr_profile()
 #: PREP (2026-12-05, PI-approved architecture + S2 arms; REFCV10_PLAN 4.2 branch F: E3 failed). `r10bev` is `refcv8-nt-x4c` (same required literals, same
 #: suites, same warm-restart resume of A1's ckpt.pt) plus the lever's flags. Open items keep every token from being PASS until they are CLOSED:
 #:   R10B-PREREG   the MM seals PREREG_R10BEV.md (LEVER-PASS + CAP GUARD + the dose) and writes its git blob into `_R10B_PREREG_BLOB`;
-#:   R10B-LABELS   the NAVSIM BEV-semantic label store exists for EVERY train token (build + devkit-parity control on the launch host's NAVSIM build),
-#:                 its path and md5 are filled in the argv (the gate refuses unfilled `@@FILL:` literals), and it is staged on Thor.
+#:   R10B-LABELS   CLOSED 2026-12-06 (MM): the NAVSIM BEV-semantic label store covers EVERY trainer token (99,400 of 99,400, 0 failed, md5 25dad256...;
+#:                 incoming/2026-12-05-r10bev-build/store/STORE.md:16), devkit parity 0 mismatches at v1.1 and v2.0 on real navtest tokens (GOALS D-R10BEV-THOR-1),
+#:                 staged on Thor (md5 re-read = match). Its md5 is now a required VALUE of `--r10-bev-labels-md5` (`R10B_LABELS_MD5`, as R10-WPS); the PATH stays
+#:                 free and both are filled at the mint from env R10BEV_LABELS / R10BEV_LABELS_MD5 into a COPY (the gate refuses unfilled `@@FILL:` literals).
 _R10B_PREREG_BLOB: str | None = "f40878bd4ccfc2d809d228532c0653ab520a61fa"   # R10B-PREREG CLOSED 2026-12-05: PREREG_R10BEV.md as sealed by the MM (S1-S5 of its sec. 8, MM 4a3d05), git blob; pinned by tests/test_r10_bev_gate.py
 _R10B_OPEN = ({"id": "R10B-PREREG",
                "what": "the MM seals PREREG_R10BEV.md (S2 LEVER-PASS + CAP GUARD, all four outcomes, the dose, the named next arm for NULL); closing it = writing "
                        "that file's git blob into _R10B_PREREG_BLOB",
-               "owner": "the Master Mind"},
-              {"id": "R10B-LABELS",
-               "what": "the NAVSIM BEV-semantic label store for ALL 99,824 train tokens (scripts/build_r10_bev_labels.py on a NAVSIM build; ~0.1-0.2 GB, ~3 CPU-h "
-                       "ESTIMATED), its devkit-parity control (tools: bevsem_devkit_parity.py) read on the launch host's NAVSIM, `@@FILL:r10_bev_labels@@` / "
-                       "`@@FILL:r10_bev_labels_md5@@` filled in the argv, the store staged on Thor; G-LIVE's r10_bev_n_labelled == the batch on every row",
-               "owner": "the Master Mind"})
+               "owner": "the Master Mind"},)
+#: R10B-LABELS CLOSED 2026-12-06 (MM). MEASURED: 99,400 of 99,400 trainer tokens, 0 failed, 122,720,721 B, md5 below (incoming/2026-12-05-r10bev-build/store/STORE.md:16;
+#: the "99,824" in the old item text is NAVSIM's nominal navtrain count, the trainer's own token table has 99,400 rows); devkit parity 0 mismatches at v1.1 and v2.0 (GOALS D-R10BEV-THOR-1,
+#: cited at STORE.md:33). G-LIVE's r10_bev_n_labelled == batch is still read at the mint, as for every launch.
+R10B_LABELS_MD5 = "25dad256e424e31b4ec2a27018c793c3"
 #: PREREG_R10BEV sec. 8 S2 (MM seal): the dose is NOT the open 0.1-10 controller. The target (0.10), the group (trunk) and the cadence (500) are
 #: sealed and pinned below; the INITIAL weight (--w-r10-bev-sem = w_cal) and the clamp (--r10-bev-w-bounds = [0.833, 1.167] x w_cal, 3 significant
 #: digits) are MEASURED by the S2.2 calibration (stack/scripts/r10bev_calibrate.py: 6 readings on A1's step-12,478 ckpt, fixed weight 1.0, controller OFF)
@@ -1298,7 +1299,8 @@ _R10B_CAL_OPEN = {"id": "R10B-CALIBRATION",
 
 def _r10bev_profile() -> dict:
     base = PROFILES["refcv8-nt-x4c"]
-    vals = dict(base["required_values"], **{"--r10-bev-share-target": "0.10", "--r10-bev-share-every": "500", "--r10-bev-share-group": "trunk"})
+    vals = dict(base["required_values"], **{"--r10-bev-share-target": "0.10", "--r10-bev-share-every": "500", "--r10-bev-share-group": "trunk",
+                                                            "--r10-bev-labels-md5": R10B_LABELS_MD5})
     if _R10B_DOSE_CAL is not None:                       # S2.3: the calibrated initial weight and clamp, once measured
         vals["--w-r10-bev-sem"] = str(_R10B_DOSE_CAL["w"])
         vals["--r10-bev-w-bounds"] = str(_R10B_DOSE_CAL["bounds"])
@@ -1312,9 +1314,9 @@ def _r10bev_profile() -> dict:
     fwhy = dict(base.get("required_flags_why") or {}, **{
         "--r10-bev-sem": "R10-BEV: THE lever (default off: A1X-C's argv is unchanged without it)",
         "--r10-bev-labels": "R10-BEV: the NAVSIM BEV-semantic label store the head trains on",
-        "--r10-bev-labels-md5": "R10-BEV: binds the exact label file"})
+        "--r10-bev-labels-md5": "R10-BEV: binds the exact label file (MEASURED, STORE.md:16: 99,400 of 99,400 trainer tokens, 0 failed, devkit parity 0 mismatches, D-R10BEV-THOR-1): md5 " + R10B_LABELS_MD5})
     return dict(base, name="r10bev",
-                open_items=tuple(base.get("open_items") or ()) + (_R10B_OPEN if _R10B_PREREG_BLOB is None else _R10B_OPEN[1:])
+                open_items=tuple(base.get("open_items") or ()) + (_R10B_OPEN if _R10B_PREREG_BLOB is None else ())
                 + (() if _R10B_DOSE_CAL is not None else (_R10B_CAL_OPEN,)),
                 required_flags=flags + ("--w-r10-bev-sem", "--r10-bev-w-bounds"), required_flags_why=dict(fwhy, **{
                     "--w-r10-bev-sem": "R10-BEV: the initial dose is named in the argv (the flag defaults to 0.0 = off); its value is w_cal (sec. 8 S2.2)",

@@ -77,7 +77,8 @@ def test_profile_exists_and_carries_its_open_items(LG):
     p = LG.PROFILES["r10bev"]
     assert p["name"] == "r10bev"
     ids = {i["id"] for i in p["open_items"]}
-    assert "R10B-LABELS" in ids                                                         # no token can be PASS until the labels exist
+    assert "R10B-LABELS" not in ids                                                     # CLOSED 2026-12-06 (MM): 99,400/99,400 tokens, md5 pinned as a required value (STORE.md:16)
+    assert p["required_values"]["--r10-bev-labels-md5"] == LG.R10B_LABELS_MD5 == "25dad256e424e31b4ec2a27018c793c3"
     if LG._R10B_DOSE_CAL is None:                                                       # pin open: the dose is not measured, no token can be PASS
         assert "R10B-CALIBRATION" in ids
         assert "--w-r10-bev-sem" not in p["required_values"] and "--r10-bev-w-bounds" not in p["required_values"]     # unknown until calibrated
@@ -115,6 +116,21 @@ def test_RED_a_lever_literal_changed_is_refused(LG, flag, val):
     assert any(flag in x for x in r), (flag, r)
 
 
+def _filled_labels(argv, md5):
+    return [x.replace("@@FILL:r10_bev_labels@@", "/x/labels.npz").replace("@@FILL:r10_bev_labels_md5@@", md5) for x in argv]
+
+
+def test_RED_a_labels_md5_that_differs_from_the_pin_is_refused(LG):
+    pin = LG.R10B_LABELS_MD5
+    wrong = pin[:-1] + ("0" if pin[-1] != "0" else "1")                                 # derived from the pin: its last hex digit changed
+    base = H.bev_calibrated(LG, _argv(R10_ARGV))
+    good = _refusals(LG, LG.PROFILES["r10bev"], _filled_labels(base, pin))
+    assert _allowed_now(good) == [] and not [x for x in good if "labels-md5" in x]        # CONTROL: the exact pin is accepted, nothing mentions the md5
+    bad = _refusals(LG, LG.PROFILES["r10bev"], _filled_labels(base, wrong))
+    assert any("--r10-bev-labels-md5" in x for x in bad), bad                            # RED: the one-digit-off md5 is refused, by flag name
+    assert any("--r10-bev-labels-md5" in x for x in _refusals(LG, LG.PROFILES["r10bev"], _filled_labels(base, "0" * 32)))
+
+
 def test_RED_a1xc_argv_does_not_satisfy_r10bev_and_x4c_is_still_clean(LG):
     r = _allowed_now(_rules(LG, LG.PROFILES["r10bev"], _argv(X4C_ARGV)))
     assert any("--r10-bev-sem" in x for x in r)
@@ -126,9 +142,10 @@ def test_x4c_profile_is_not_moved_by_the_new_profile(LG):
     assert "--r10-bev-sem" not in LG.PROFILES["refcv8-nt-x4c"]["required_flags"]
     x, r = LG.PROFILES["refcv8-nt-x4c"], LG.PROFILES["r10bev"]
     diff = sorted(k for k in set(x) | set(r) if x.get(k) != r.get(k))
-    assert "open_items" in diff                                                          # R10B-LABELS stays open in BOTH pin states (x4c has none)
-    assert diff == ["forbidden_values", "forbidden_values_why", "name", "open_items", "required_flags", "required_flags_why", "required_positive",
-                    "required_values", "required_values_why"]
+    # open_items: R10B-CALIBRATION is the ONLY item left (PREREG and LABELS are closed), so it differs from x4c (none) exactly while the dose pin is open
+    assert ("open_items" in diff) == (LG._R10B_DOSE_CAL is None)
+    assert [k for k in diff if k != "open_items"] == ["forbidden_values", "forbidden_values_why", "name", "required_flags", "required_flags_why", "required_positive",
+                                                       "required_values", "required_values_why"]
 
 
 def test_glive_has_a_rule_for_every_registered_weight_including_the_new_one(LG):
