@@ -66,3 +66,7 @@ Running now without a decision (CPU only): the T9 launch kit (checker kind with 
 
 ## The question
 Run D1 (T9_s0 + T9_s1 at p 0.5)?
+
+## DECIDED 2026-12-06 (PI, in chat, verbatim): "Yes, run D1". The go covers T9_s0 + T9_s1 as pre-registered in PREREG_DOSE.md (p 0.5;
+smoke, per-tick check, mint, 3,000 steps each, rollouts, replays, the read and the trainfit re-read); not p 0.3 or another dose, a third
+seed, other step counts, L2, L3 or a T2 check.
