@@ -1,0 +1,616 @@
+{
+ "declared_vs_built": "PASS",
+ "live": {
+  "terms": {
+   "ckpt": 0.5262476801872253,
+   "goal": 0.03752394765615463,
+   "lat": 0.00468828808516264,
+   "lon": 0.42494699358940125,
+   "cons": 0.09124906361103058,
+   "ade": 1.8646085262298584,
+   "fde": 5.3506083488464355,
+   "acc": 0.003911146894097328,
+   "pen_SPEED": 0.09053055197000504,
+   "pens_SPEED": 0.4314752221107483,
+   "pen_STOP": 0.0,
+   "pens_STOP": 0.483096718788147,
+   "pen_TURN": 0.0,
+   "pens_TURN": 0.0,
+   "pen_LEAD": 0.2443382292985916,
+   "pens_LEAD": 0.01950676552951336,
+   "wm": 179.5963134765625,
+   "total": 20.446590423583984
+  },
+  "missing_terms": [],
+  "unexpected_terms": [],
+  "dead_params": [],
+  "declared_dead": [],
+  "unexpected_dead": [],
+  "declared_dead_but_alive": [],
+  "control_prior_grad_sum": 0.0,
+  "head_o_grad_step0": 245.62948656082153,
+  "n_trainable": 252,
+  "groups_grad": {
+   "adapter": 6110.644594192505,
+   "S": 979.3778488002717,
+   "T": 478.6942075090483,
+   "O": 4570.591774612665,
+   "head_s": 526.4514984190464,
+   "head_o": 1628.4601383805275,
+   "wm": 6236.327173662372
+  },
+  "pass": true
+ },
+ "code_mix_probe": {
+  "code_mix": "whole",
+  "p_gt": 0.5,
+  "n_labelled": 64,
+  "n_draws_samples": 256,
+  "n_partial": 0,
+  "n_all_gt": 118,
+  "n_all_own": 138,
+  "unit_gt_rate": {
+   "decisions": 0.4609375,
+   "speed": 0.4609375,
+   "angle": 0.4609375,
+   "tte": 0.4609375,
+   "timegap": 0.4609375,
+   "geom": 0.4609375,
+   "leadgap": 0.4609375
+  },
+  "pass": true
+ },
+ "o_interface_probe": {
+  "o_interface": "full",
+  "shift": 2.5,
+  "n_windows": 64,
+  "perturbations": {
+   "donor_code": {
+    "max_abs_dtraj60": 25.590091705322266,
+    "o_read_code_abs_max": 11.348908424377441,
+    "o_read_ck_minus_nominal_abs_max": 73.00891876220703,
+    "o_read_ck_ok_abs_max": 1.0
+   },
+   "gt_code": {
+    "max_abs_dtraj60": 4.379458427429199,
+    "o_read_code_abs_max": 4.651522159576416,
+    "o_read_ck_minus_nominal_abs_max": 73.00891876220703,
+    "o_read_ck_ok_abs_max": 1.0
+   },
+   "random_code": {
+    "max_abs_dtraj60": 24.826438903808594,
+    "o_read_code_abs_max": 0.9999334216117859,
+    "o_read_ck_minus_nominal_abs_max": 73.00891876220703,
+    "o_read_ck_ok_abs_max": 1.0
+   },
+   "shifted_checkpoints": {
+    "max_abs_dtraj60": 19.456222534179688,
+    "o_read_code_abs_max": 10.297544479370117,
+    "o_read_ck_minus_nominal_abs_max": 70.52649688720703,
+    "o_read_ck_ok_abs_max": 1.0,
+    "max_abs_d_ckpt": 2.500001907348633,
+    "t_reads_s_max_abs_dgoal_logits": 11.428719520568848
+   }
+  },
+  "pass": true
+ },
+ "acc_probe": {
+  "w_acc_declared": 49.6969,
+  "w_probe": 49.6969,
+  "acc": 0.005502353888005018,
+  "acc_at_zero_weight": 0.005502353888005018,
+  "total_w": 23.2220401763916,
+  "total_0": 22.948591232299805,
+  "contribution": 0.2734489440917969,
+  "w_x_acc": 0.2734499309367966,
+  "head_o_grad_diff": 160.886962890625,
+  "read_o_grad_diff": 348.3872985839844,
+  "control_repeat_total_diff": 0.0,
+  "control_repeat_grad_diff": 0.0,
+  "control_prior_grad_diff": 0.0,
+  "control_wm_grad_diff": 0.0,
+  "pass": true
+ },
+ "admissibility": {
+  "allowed": [
+   "a_s",
+   "a_t",
+   "act",
+   "base",
+   "feats",
+   "frame_ok",
+   "limit",
+   "limit_ok",
+   "nav",
+   "p10f",
+   "pose",
+   "pose_now",
+   "pose_s",
+   "pose_t"
+  ],
+  "read": [
+   "a_s",
+   "a_t",
+   "base",
+   "feats",
+   "frame_ok",
+   "limit",
+   "limit_ok",
+   "nav",
+   "p10f",
+   "pose_now",
+   "pose_s",
+   "pose_t"
+  ]
+ },
+ "levers": {
+  "navonly": false,
+  "consistency": true,
+  "wm": "b",
+  "cons_absent": "mask",
+  "code_mix": "whole",
+  "o_interface": "full",
+  "w_acc": 49.6969,
+  "launch_intent_w": 0.0,
+  "wm_idm_gamma": 100.0,
+  "kin_mode": "yaw",
+  "wm_ch1_scale": 0.4,
+  "p_gt_start": 0.2,
+  "p_gt_end": 0.2,
+  "hist": 4,
+  "hmax": 16,
+  "window_start": 3,
+  "prior_frozen": true,
+  "residual_zero_init": false,
+  "params": {
+   "adapter": 275712,
+   "cond": 25088,
+   "S": 1321737,
+   "T": 1463868,
+   "O": 2120216,
+   "WM": 2007874
+  },
+  "n_params_trainable": 7214495,
+  "w": {
+   "w_pen": 0.5,
+   "w_pen_self": 0.25,
+   "w_wm": 0.1,
+   "w_tac": 1.0,
+   "w_cons": 0.5
+  },
+  "ego_perturb": {
+   "ego_perturb_p": 0.0,
+   "ego_perturb_vscale": [
+    0.5,
+    1.0
+   ],
+   "ego_perturb_vmax": 8.0,
+   "ego_perturb_adrop": 1.5,
+   "ego_perturb_yawrate_std": 0.0,
+   "ego_perturb_seed": 0,
+   "kin_mode": "yaw",
+   "rebuilt": [
+    "p10f",
+    "base",
+    "kin3",
+    "p10_t",
+    "pose",
+    "pose_t",
+    "pose_s",
+    "nav"
+   ],
+   "kept": [
+    "feats",
+    "frame_ok",
+    "limit",
+    "limit_ok",
+    "a_t",
+    "a_s",
+    "pose_now"
+   ],
+   "record": [
+    "act"
+   ]
+  },
+  "dagger": {
+   "dagger_bank_readout": "causal_g1x",
+   "dagger_bank_kappa": "0.2",
+   "dagger_label": "speed_v1",
+   "dagger_label_cache": null,
+   "dagger_label_cache_sha256": null,
+   "dagger_kin_tb": 1.0,
+   "dagger_mode": "swap",
+   "dagger_base": "own",
+   "dagger_p": 0.5,
+   "dagger_seed": 1,
+   "dagger_bank": "C:\\Users\\Admin\\deepbank\\bank\\s1\\bank.json",
+   "dagger_bank_sha256": "1b37729304fd046deab79be219a5268bcf70f51ab1b8503cd386dfe7a5cbe302",
+   "kin_mode": "yaw",
+   "bank_hmax": 16,
+   "rebuilt": [
+    "p10f",
+    "base",
+    "kin3",
+    "p10_t",
+    "pose",
+    "pose_t",
+    "pose_s",
+    "nav"
+   ],
+   "kept": [
+    "feats",
+    "frame_ok",
+    "limit",
+    "limit_ok",
+    "a_t",
+    "a_s",
+    "pose_now"
+   ],
+   "record": [
+    "act"
+   ],
+   "labels_re_expressed": [
+    "lab_s.rc"
+   ],
+   "nav_rebuild_invalid": false,
+   "constants_sha256": "8f94b3b5e35f4457be51d695842457a340d1228ab48c5862f4db1e5063f3ffaf"
+  },
+  "dagger_p": 0.5,
+  "dagger_bank_sha256": "1b37729304fd046deab79be219a5268bcf70f51ab1b8503cd386dfe7a5cbe302",
+  "dagger_bank_sha256_declared": "1b37729304fd046deab79be219a5268bcf70f51ab1b8503cd386dfe7a5cbe302",
+  "recover": {
+   "recover_p": 0.0,
+   "recover_dev_law": "empirical",
+   "recover_dev_shape": "constant",
+   "recover_dev_bank": null,
+   "recover_dev_bank_sha256": null,
+   "recover_target": "rejoin",
+   "recover_rejoin_steps": 10,
+   "recover_seed": 0,
+   "kin_mode": "yaw",
+   "rebuilt": [
+    "p10f",
+    "base",
+    "kin3",
+    "p10_t",
+    "pose",
+    "pose_t",
+    "pose_s",
+    "nav",
+    "pose_now"
+   ],
+   "retargeted": [
+    "gt",
+    "lab_s.rc"
+   ]
+  },
+  "recover_table": null,
+  "ego_perturb_with_dagger": false,
+  "ego_perturb_stream": 0,
+  "ego_dagger_overlap_n": 0,
+  "launch_intent": {
+   "launch_intent_w": 0.0,
+   "v0_max": 6.0,
+   "dv": 1.0,
+   "dt": 0.2,
+   "knots": [
+    1,
+    12
+   ],
+   "axis": "along (x of the ego frame at NOW)",
+   "mask_from": "the LOGGED kin3[:, 0] and the GT future, taken before any ego stage"
+  },
+  "launch_n": 0,
+  "launch_eligible": 0,
+  "init_ckpt": {
+   "path": "C:\\Users\\Admin\\lever3\\init\\UE_s1\\A\\ckpt_last.pt",
+   "sha256": "f13df8ce026eed31e0d9d1df72de3e7b7977fefa6da3def2b411b7d74dbd4ebc",
+   "applied": true,
+   "skipped": null,
+   "n_tensors": 276,
+   "n_mismatch_after_load": 0,
+   "source_step": 61568,
+   "source_arm": "M2b",
+   "source_seed": 1,
+   "source_argv_sha": "fbcb4adc7192ea73"
+  },
+  "lr_schedule": {
+   "lr": 0.0001,
+   "warmup": 100,
+   "total": 3000
+  }
+ },
+ "steps_total": 3000,
+ "S_steps_per_epoch_100pct": 15392,
+ "info": {
+  "batch": 64,
+  "md5_overridden": false,
+  "n_clips": 14512,
+  "n_clips_expected": 14512,
+  "n_clips_all": 14512,
+  "n_excluded": 0,
+  "n_excluded_declared": 0,
+  "excluded_in_train": 0,
+  "excluded_sha256": null,
+  "train_sha256": "9844151fcb15504fe9e729fdc6235aebd3e31bfd363cb362994852931ada60f4",
+  "lru": 174,
+  "kin_mode": "yaw",
+  "n_windows_all_clips": 985048,
+  "n_windows": 985048,
+  "window_start": 3,
+  "window_t_min": 3,
+  "train_window_list_sha256": "c13477163d6515f75bbe8c18f64ff45b0dc33ae356706efa33df0b2f74448e60",
+  "p10_units": "pose_kappa",
+  "ds_window_start": 3,
+  "init_ckpt": {
+   "path": "C:\\Users\\Admin\\lever3\\init\\UE_s1\\A\\ckpt_last.pt",
+   "sha256": "f13df8ce026eed31e0d9d1df72de3e7b7977fefa6da3def2b411b7d74dbd4ebc",
+   "applied": true,
+   "skipped": null,
+   "n_tensors": 276,
+   "n_mismatch_after_load": 0,
+   "source_step": 61568,
+   "source_arm": "M2b",
+   "source_seed": 1,
+   "source_argv_sha": "fbcb4adc7192ea73"
+  },
+  "dagger": {
+   "bank_path": "C:\\Users\\Admin\\deepbank\\bank\\s1\\bank.json",
+   "bank_sha256": "1b37729304fd046deab79be219a5268bcf70f51ab1b8503cd386dfe7a5cbe302",
+   "n_records": 2955144,
+   "reason_counts": {
+    "ok": 1922194,
+    "off_lat": 359073,
+    "off_head": 46738,
+    "end_edge": 627139,
+    "nonfinite": 0
+   },
+   "coverage": {
+    "n_windows": 985048,
+    "n_eligible": 795424,
+    "fraction": 0.80749770569556,
+    "min": 0.5,
+    "blocked": false
+   },
+   "kb2": {
+    "ckpt_sha256": "f13df8ce026eed31e0d9d1df72de3e7b7977fefa6da3def2b411b7d74dbd4ebc",
+    "init_ckpt_sha256": "f13df8ce026eed31e0d9d1df72de3e7b7977fefa6da3def2b411b7d74dbd4ebc"
+   },
+   "kb3": {
+    "n_bank_clips": 14512,
+    "n_train_clips": 14512,
+    "n_eval_clips": 141,
+    "overlap_with_eval": 0,
+    "window_list_sha256": "c13477163d6515f75bbe8c18f64ff45b0dc33ae356706efa33df0b2f74448e60",
+    "eval_sources": {
+     "grid": 141,
+     "bank_header": 141
+    },
+    "n_eval_clips_checked": 141
+   },
+   "speed_label": {
+    "labeller_module": "tanitad/data/v8f_recovery.py",
+    "label": "speed_v1",
+    "status_counts": {
+     "emitted": 1211844,
+     "emitted_identity": 659223,
+     "refused_infeasible": 30366,
+     "path_exhausted": 20761
+    },
+    "n_labelled": 1922194,
+    "n_emitted": 1871067,
+    "n_eligible": 1922194,
+    "n_eligible_after": 1922194,
+    "census": {
+     "per_tick": {
+      "1": {
+       "ok": 832882,
+       "relabelled": 343358,
+       "identity": 474594,
+       "refused": {
+        "path_exhausted": 6863,
+        "refused_infeasible": 8067
+       },
+       "refused_by_term": {
+        "accel": 2298,
+        "curv": 5881,
+        "fric": 1289
+       }
+      },
+      "2": {
+       "ok": 645210,
+       "relabelled": 512632,
+       "identity": 111797,
+       "refused": {
+        "path_exhausted": 7470,
+        "refused_infeasible": 13311
+       },
+       "refused_by_term": {
+        "accel": 2684,
+        "curv": 10699,
+        "fric": 1148
+       }
+      },
+      "3": {
+       "ok": 444102,
+       "relabelled": 355854,
+       "identity": 72832,
+       "refused": {
+        "path_exhausted": 6428,
+        "refused_infeasible": 8988
+       },
+       "refused_by_term": {
+        "accel": 1771,
+        "curv": 6974,
+        "fric": 971
+       }
+      }
+     },
+     "abs_v_own_minus_u_h1": {
+      "p50": 1.193049378403824,
+      "p95": 8.782917806937657,
+      "n": 1922194
+     },
+     "abs_delta30": {
+      "p50": 0.13768504298573703,
+      "p95": 12.582052423719414,
+      "n": 1922194
+     },
+     "relabelled_share_of_ok": 0.6304483314379298
+    },
+    "wall_s": 634.2
+   }
+  }
+ },
+ "argv_sha": "80cfb713f511864d",
+ "ego_perturb_probe": {
+  "ego_perturb": "off",
+  "pass": true,
+  "skipped": "--ego-perturb-p 0: the perturbation is not applied; the default run is the pre-change run"
+ },
+ "dagger_probe": {
+  "p_declared": 0.5,
+  "n_rows": 64,
+  "n_eligible": 52,
+  "n_selected_at_p1": 52,
+  "keys_read": [
+   "a_s",
+   "a_t",
+   "base",
+   "feats",
+   "frame_ok",
+   "limit",
+   "limit_ok",
+   "nav",
+   "p10f",
+   "pose_now",
+   "pose_s",
+   "pose_t"
+  ],
+  "rows_changed": {
+   "p10f": 52,
+   "base": 52,
+   "kin3": 52,
+   "p10_t": 52,
+   "pose": 52,
+   "pose_t": 35,
+   "pose_s": 46,
+   "nav": 19
+  },
+  "selected_rows_bit_identical_exempt": 0,
+  "base_rows_at_rest_exempt": 0,
+  "rl_label_rows_changed": 34,
+  "rc_max_abs_err": 0.0,
+  "live_swapped": {
+   "pass": true,
+   "terms": {
+    "ckpt": 0.9708612561225891,
+    "goal": 0.06255125999450684,
+    "lat": 0.05122814327478409,
+    "lon": 0.7856444716453552,
+    "cons": 0.16119734942913055,
+    "ade": 7.064194202423096,
+    "fde": 16.864051818847656,
+    "acc": 0.7513527274131775,
+    "pen_SPEED": 3.4091782569885254,
+    "pens_SPEED": 3.5755484104156494,
+    "pen_STOP": 0.32010871171951294,
+    "pens_STOP": 0.16535703837871552,
+    "pen_TURN": 0.05183488130569458,
+    "pens_TURN": 0.0,
+    "pen_LEAD": 0.5847087502479553,
+    "pens_LEAD": 0.027756867930293083,
+    "wm": 179.35980224609375,
+    "total": 63.69347381591797
+   },
+   "control_prior_grad_sum": 0.0,
+   "groups_grad": {
+    "adapter": 7367.091964960098,
+    "S": 3066.0099490322173,
+    "T": 986.838803941384,
+    "O": 32676.661661058664,
+    "head_s": 503.03485457599163,
+    "head_o": 35037.494720458984,
+    "wm": 5931.782938414486
+   }
+  },
+  "total_logged": 23.152080535888672,
+  "total_swapped": 78.88665771484375,
+  "loss_diff": 55.73457717895508,
+  "grad_diff_all": 54249.66796875,
+  "grad_diff_by_group": {
+   "adapter": 2304.168212890625,
+   "e_ego": 880.2279663085938,
+   "read_s": 2128.513916015625,
+   "read_t": 579.1618041992188,
+   "read_o": 24239.060546875,
+   "head_s": 193.81825256347656,
+   "head_o": 22750.255859375,
+   "wm.": 0.0
+  },
+  "control_repeat_loss_diff": 0.0,
+  "control_repeat_grad_diff": 0.0,
+  "control_p0_same_object": true,
+  "control_p0_loss_diff": 0.0,
+  "control_p0_grad_diff": 0.0,
+  "control_prior_grad_diff": 0.0,
+  "control_wm_grad_diff": 0.0,
+  "loss_diff_replacing_only": {
+   "p10f": 35.95193099975586,
+   "base": 34.5241584777832,
+   "pose_t": -0.001911163330078125,
+   "pose_s": 0.11107063293457031,
+   "kin3": 0.0,
+   "p10_t": 0.0
+  },
+  "pass": true
+ },
+ "ego_dagger_compose_probe": {
+  "ego_dagger_compose": "off",
+  "pass": true,
+  "overlap": 0,
+  "skipped": "--ego-perturb-with-dagger not named: the two levers are not composed (the default run is the pre-change run)"
+ },
+ "recover_probe": {
+  "recover": "off",
+  "pass": true,
+  "skipped": "--recover-p 0: the perturbation is not applied; the default run is the pre-change run"
+ },
+ "t2bank_probe": {
+  "t2_bank": "off",
+  "pass": true,
+  "skipped": "--t2-bank-p 0: no row is swapped; the default run is the pre-change run"
+ },
+ "launch_intent_probe": {
+  "launch_intent": "off",
+  "pass": true,
+  "launch_n": 0,
+  "launch_eligible": 0,
+  "skipped": "--launch-intent-w not named: the term is not in the loss (the default run is the pre-change run)"
+ },
+ "otband_probe": {
+  "otband": "detach-only",
+  "stok_dim": 0,
+  "detach_upper": true,
+  "purity": {
+   "upper_grad_abs_sum": 0.0,
+   "head_o": 3.237364471424371,
+   "by_term": {
+    "ade": {
+     "upper_grad_abs_sum": 0.0,
+     "head_o": 140.11913588643074
+    },
+    "fde": {
+     "upper_grad_abs_sum": 0.0,
+     "head_o": 732.0285646915436
+    },
+    "acc": {
+     "upper_grad_abs_sum": 0.0,
+     "head_o": 3.237364471424371
+    }
+   }
+  },
+  "code_edge_max_dknot": 33.41964340209961,
+  "pass": true
+ }
+}
