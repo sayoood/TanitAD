@@ -64,3 +64,24 @@ features standardised with train mean/std, no tuning on test; geometry G = (x/40
 frames on the pod); test = navtest, every 2nd token of the sorted token list (6,073 tokens, ESTIMATED to halve GPU time). Only queries whose ground point projects
 inside the image above the 43 equalised bottom rows are used (the same set for both backbones). Bootstrap: resample test logs, B = 1000 (not 2000: AUROC on ~340k
 queries per draw), seed 0. A1's trunk features = the `fmap` tokens its agent head and decoder read (encoder output), sampled bilinearly at the query pixel.
+
+## Results
+
+### E-P2 -- A1 with oracle agents, NAVSIM navtest (filled 2026-12-06 by the E-P2 finishing agent; full read in `EP2_READ.md`)
+
+MEASURED, `results/EP2_RESULT.json` (sha256 4234a406...), tier T1-family (NAVSIM v1.1 navtest PDM scorer, non-reactive, the model's own plan; the oracle arm is a CEILING, never a capability).
+12,146 tokens, 136 log clusters; paired log-cluster bootstrap B=2000 seed 0; smoke gate PASS (C1 = 0.0, C2/C3/C4 changed 20/19/20 of 20 tokens).
+
+| seed | own PDMS | oracle PDMS | paired delta (oracle - own) x100 [95 % CI] |
+|---|---|---|---|
+| s0 | 83.3449 | 81.8262 | -1.5186 [-2.1915, -0.9047] |
+| s1 | 83.2153 | 81.8310 | -1.3843 [-2.0470, -0.7720] |
+| seed mean | 83.2801 | 81.8286 | **-1.4514** (CI per seed only; no seed-mean interval was computed) |
+
+**Pre-committed rule applied:** seed-mean delta -1.4514 < +1.0 => "agent WIRING is the defect (supports P3)". The rule gives that reading mechanically. It is NOT "oracle agents are neutral": the oracle is
+separated WORSE on PDMS, NC, DAC, TTC and EP in both seeds (C unchanged at 100). Per the sub-score clause, these go to the PI. The README's own off-distribution caveat (oracle presence 1.0 vs A1's ~0.30)
+is a live competing explanation; the sensitivity arm that addresses it (presence 0.3, seed 0, `pod_ep2b.sh`) is PENDING on the GPU queue and will be read with the fixed `ep2b_read.py`. It decides nothing about the rule above.
+
+### E-P3
+
+Already landed: see `EP3_READ.md` (P6 NOT supported).

@@ -4,7 +4,7 @@ Paired log-cluster bootstrap (navsim_ci.paired_log_cluster_bootstrap via navsim_
 The pre-committed reading (README.md, written before any oracle score existed) is applied mechanically to the seed-mean delta."""
 import json, os, sys
 sys.path.insert(0, "/workspace/r8ns/code/pkg/code")
-os.environ.setdefault("NAVSIM_CI_PATH", "/workspace/r8ns/code/tree/taniteval/taniteval/adapters/navsim_ci.py")
+os.environ.setdefault("NAVSIM_CI_PATH", "/workspace/r8ns/code/tree/taniteval/adapters/navsim_ci.py")
 import numpy as np
 import navsim_bars8 as B
 A1D = "/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest"

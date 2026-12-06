@@ -1,6 +1,6 @@
 import json, os, sys
 sys.path.insert(0, "/workspace/r8ns/code/pkg/code")
-os.environ.setdefault("NAVSIM_CI_PATH", "/workspace/r8ns/code/tree/taniteval/taniteval/adapters/navsim_ci.py")
+os.environ.setdefault("NAVSIM_CI_PATH", "/workspace/r8ns/code/tree/taniteval/adapters/navsim_ci.py")
 import navsim_bars8 as B
 INP = "/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz"; cfg = {**B.DEFAULT_CFG, "sub_intervals": True}
 ti = B.load_inputs(INP); toks = sorted(ti.index); cl = [str(x) for x in ti.loc[toks]["log"]]
