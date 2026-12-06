@@ -142,4 +142,7 @@ def test_the_gate_passes_the_amortized_term_to_the_judge():
     assert re.search(r"judge_new2_live\(ctx\.prof, run1, cfg1, argv1, gt,.{0,300}?"
                      r"ctl_cost=(?:dose_ctl_amortized\(ctx\.argv, train_rows\(rows1\)\)"
                      r"|merge_ctl_cost\(dose_ctl_amortized\(ctx\.argv, train_rows\(rows1\)\), "
-                     r"r10bev_dose_amortized\(ctx\.argv, train_rows\(rows1\)\)\))\)", src, re.S)        # R10-BEV: the two controllers' costs merge; each reads the LAUNCH argv
+                     r"r10bev_dose_amortized\(ctx\.argv, train_rows\(rows1\)\)\)"
+                     r"|merge_ctl_cost\(merge_ctl_cost\(dose_ctl_amortized\(ctx\.argv, train_rows\(rows1\)\), "
+                     r"r10bev_dose_amortized\(ctx\.argv, train_rows\(rows1\)\)\), "
+                     r"r10dose_amortized\(ctx\.argv, train_rows\(rows1\)\)\))\)", src, re.S)        # R10-BEV / P4: the controllers' costs merge; each reads the LAUNCH argv

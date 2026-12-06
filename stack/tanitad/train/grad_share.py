@@ -49,7 +49,8 @@ __all__ = ["TERMS", "GROUP_PREFIXES", "term_tensors", "param_groups", "measure",
 #: the named terms, in the order P-GRAD reports them; ``rest`` is derived
 #: ``r10_bev_sem`` (refcv10 R10-BEV, appended LAST so every earlier term keeps its place): weight 0.0 while the lever is off = "not a term", so an OFF run reads
 #: exactly the rows it read before; ON, ``--grad-share-terms`` may name it and ``bev_dose_ctl`` separates it for its own reading.
-TERMS = ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8", "r10_bev_sem")
+#: ``r10_wps`` (refcv10 P4 dose, appended after it): the R10-WPS waypoint-scene term -- weight 0.0 while the lever is off = "not a term", so an OFF run reads exactly the rows it read before.
+TERMS = ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8", "r10_bev_sem", "r10_wps")
 #: parameter groups (name prefix on ``model.named_parameters()``); P-GRAD's ``trunk`` = the encoder stem..temporal fuse
 #:
 #: ``layer2`` (added 2026-11-03, hold r9_gs_layer2) is E0j's decision group, the quantity the refcv9 map-weight design number
@@ -246,12 +247,13 @@ def measure(terms: Mapping[str, Tensor], total: Tensor, groups: Mapping[str, lis
 def weights_of(model, traj_weight: float) -> dict:
     """The weights each term enters ``loss`` with, read off the model the trainer set them on. ``r8`` is already the
     WEIGHTED refcv8 sum (``refcv8_train.r8_losses``), so it enters at 1.0."""
-    return {"traj": float(traj_weight), "agent": float(getattr(model, "_w_agent", 0.0) or 0.0),
+    return {"traj": float(getattr(model, "_w_traj", traj_weight)), "agent": float(getattr(model, "_w_agent", 0.0) or 0.0),
             "box3d": float(getattr(model, "_w_box3d", 0.0) or 0.0),
             "map_hires": float(getattr(model, "_w_map_hires", 0.0) or 0.0),
             "tac_v6": float(getattr(model, "_w_tac_v6", 0.0) or 0.0),
             "r8": 1.0 if bool(getattr(model, "r8_enabled", False)) else 0.0,
-            "r10_bev_sem": float(getattr(model, "_w_r10_bev_sem", 0.0) or 0.0)}
+            "r10_bev_sem": float(getattr(model, "_w_r10_bev_sem", 0.0) or 0.0),
+            "r10_wps": float(getattr(model, "_w_r10_wps", 0.0) or 0.0)}
 
 
 # ---------------------------------------------------------------------------------------------------------------- #

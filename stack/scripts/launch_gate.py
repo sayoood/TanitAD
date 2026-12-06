@@ -3623,6 +3623,7 @@ def profile_argv_rules(prof: dict, argv: list[str], options: dict | None = None,
     refusals += map_weight_reasons(prof, argv)[0]                  # refcv9-full family (inert otherwise)
     refusals += dose_controller_static_reasons(argv)[0]            # K2DC: --map-hires-share-* declared without a target / incoherent (inert without any of the four flags)
     refusals += r10bev_dose_static_reasons(argv)[0]                # R10-BEV dose: --r10-bev-share-* declared without a target / incoherent (inert without any of the four flags)
+    refusals += r10dose_static_reasons(argv)[0]                    # refcv10 P4 dose: --r10-dose-* declared without terms / incoherent (inert without any of the five flags)
     return refusals, pi_pending_reasons(prof, argv)
 
 
@@ -4205,6 +4206,10 @@ def full_profile_live_reasons(prof: dict, launch_argv: list[str], run_argv: list
     if bdd.get("on"):
         det["r10bev_dose_controller"] = bdd
     reasons += bdr
+    rdr, rdd = r10dose_live_reasons(launch_argv, rows)                    # refcv10 P4 dose (inert without the five --r10-dose-* flags)
+    if rdd.get("on"):
+        det["r10dose_controller"] = rdd
+    reasons += rdr
     llr, lld = r10light_live_reasons(launch_argv, rows)                   # R10-LIGHT (inert without --r10-light-labels)
     if lld.get("on"):
         det["r10_light"] = lld
@@ -5747,7 +5752,13 @@ def judge_live(terms: list[dict], problems: list[str], steps: list[dict], *,
                               if r.get("dcbp_fp32_replay") == 1.0)
     if bdc_replay_steps:
         det["bdc_fp32_replay_steps"] = bdc_replay_steps
+    # refcv10 P4 dose: the general controller's own fp32 replay (prefix `dosep_`), counted the same way, from the run's own record
+    rdc_replay_steps = sorted(int(r.get("step", -1)) for r in train_rows
+                              if r.get("dosep_fp32_replay") == 1.0)
+    if rdc_replay_steps:
+        det["r10dose_fp32_replay_steps"] = rdc_replay_steps
     dc_replay_steps = sorted(dc_replay_steps + bdc_replay_steps)
+    dc_replay_steps = sorted(dc_replay_steps + rdc_replay_steps)       # refcv10 P4 dose: its replay is an explained loss call too
     if len(steps) != expect_steps + len(replay_steps) + len(dc_replay_steps):
         reasons.append(f"{len(steps)} training loss calls observed, expected {expect_steps}"
                        + (f" + {len(replay_steps)} fp32 gradient-share replay(s) at {replay_steps}"
@@ -7071,6 +7082,224 @@ def r10wps_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[list[
 
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------- #
+# refcv10 P4 dose: the GENERAL share-dose controller over N loss terms (`tanitad/train/r10_dose_wire.py`, `tanitad/refs/refcv10_dose.py`). STATIC:  #
+# the five `--r10-dose-*` flags are coherent; G-LIVE: every declared term's `dose_<term>_share` is present, finite and NON-ZERO on a firing inside   #
+# the smoke; G-DVB: the controller attached with the trainer's own builder. Inert when the argv carries none of the five flags.                    #
+# ---------------------------------------------------------------------------------------------------------------------------------------- #
+_R10D_TERMS = "--r10-dose-terms"
+_R10D_FLAGS = (_R10D_TERMS, "--r10-dose-band", "--r10-dose-every", "--r10-dose-w-hi", "--r10-dose-damping")
+_R10D_ALL = ("traj", "agent", "box3d", "map_hires", "tac_v6", "r10_bev_sem", "r10_wps")
+_R10D_W_FLAG = {"agent": "--w-agent", "box3d": "--w-box3d", "map_hires": "--w-map-hires", "tac_v6": "--w-tac-v6", "r10_bev_sem": "--w-r10-bev-sem", "r10_wps": "--w-r10-wps"}
+_R10D_ENABLE = {"r10_bev_sem": "--r10-bev-sem", "r10_wps": "--r10-wps"}
+_R10D_TRAJ_W = 1.0           # refc_train.TRAJ_WEIGHT (pinned equal in tests/test_r10_dose_wire.py)
+_R10D_W_LO, _R10D_W_HI = 0.01, 100.0
+
+
+def _r10d_terms(argv: list[str]) -> list[str] | None:
+    v = flag_values(argv, _R10D_TERMS)
+    if not v:
+        return None
+    items = [x.strip() for x in str(v[0]).split(",") if x.strip()]
+    if not items or any(x not in _R10D_ALL for x in items) or len(set(items)) != len(items):
+        return None
+    return [t for t in _R10D_ALL if t in items]
+
+
+def _r10d_w_hi(argv: list[str], terms: list[str]) -> tuple[dict[str, float], set[str]] | None:
+    v = flag_values(argv, "--r10-dose-w-hi")
+    hi = {t: _R10D_W_HI for t in terms}
+    if not v:
+        return hi, set()
+    s = str(v[0]).strip()
+    try:
+        if "=" not in s:
+            x = float(s)
+            return ({t: x for t in terms}, set(terms)) if (x == x and 0.0 < x < float("inf")) else None
+        named: set[str] = set()
+        for part in s.split(","):
+            k, x = part.split("=")
+            k, x = k.strip(), float(x)
+            if k not in terms or not (x == x and 0.0 < x < float("inf")):
+                return None
+            hi[k] = x
+            named.add(k)
+        return hi, named
+    except ValueError:
+        return None
+
+
+def r10dose_static_reasons(argv: list[str]) -> tuple[list[str], dict]:
+    """refcv10 P4 dose, STATIC: inert when argv carries none of the five flags. A flag WITHOUT `--r10-dose-terms` is a controller declared and never built -> refused;
+    with the terms: every name is one of the seven (no repeat), `--r10-dose-band` is LO,HI with 0 < LO <= HI < 1, `--r10-dose-every` >= 1 and a multiple of `--log-every`
+    (and <= `--steps`), `--r10-dose-damping` in (0, 1], `traj` is named in `--r10-dose-w-hi`, a term never gets two controllers (K2DC on `map_hires`, R10-BEV dose on
+    `r10_bev_sem`), `r10_bev_sem` / `r10_wps` have their switch on, and every INITIAL weight lies inside [0.01, cap]."""
+    decl = [f for f in _R10D_FLAGS if has_flag(argv, f)]
+    if not decl:
+        return [], {"on": False}
+    det: dict[str, Any] = {"on": True, "declared": decl}
+    if not has_flag(argv, _R10D_TERMS):
+        return [f"DOSE-CTL-R10: {', '.join(decl)} declared but {_R10D_TERMS} is not passed -- the controller would be declared in argv and never built"], det
+    out: list[str] = []
+    terms = _r10d_terms(argv)
+    if terms is None:
+        return [f"DOSE-CTL-R10: {_R10D_TERMS} {(flag_values(argv, _R10D_TERMS) or [None])[0]!r} is not a comma list of distinct terms from {_R10D_ALL}"], det
+    det["terms"] = terms
+    try:
+        lo, hi = (float(x) for x in str((flag_values(argv, "--r10-dose-band") or ["0.05,0.15"])[0]).split(","))
+        if not (0.0 < lo <= hi < 1.0):
+            raise ValueError
+    except ValueError:
+        out.append(f"DOSE-CTL-R10: --r10-dose-band {(flag_values(argv, '--r10-dose-band') or ['0.05,0.15'])[0]!r} is not LO,HI with 0 < LO <= HI < 1")
+    try:
+        every = int((flag_values(argv, "--r10-dose-every") or ["250"])[0])
+        L = max(1, int((flag_values(argv, "--log-every") or ["50"])[0]))
+        steps = int((flag_values(argv, "--steps") or ["0"])[0])
+        if every < 1 or every % L != 0 or (steps and every > steps):
+            out.append(f"DOSE-CTL-R10: --r10-dose-every {every} must be >= 1, a multiple of --log-every {L} and <= --steps {steps}")
+    except ValueError:
+        out.append("DOSE-CTL-R10: --r10-dose-every / --log-every / --steps is not an integer")
+    try:
+        d = float((flag_values(argv, "--r10-dose-damping") or ["1.0"])[0])
+        if not (0.0 < d <= 1.0):
+            raise ValueError
+    except ValueError:
+        out.append(f"DOSE-CTL-R10: --r10-dose-damping {(flag_values(argv, '--r10-dose-damping') or ['1.0'])[0]!r} must be in (0, 1]")
+    wh = _r10d_w_hi(argv, terms)
+    if wh is None:
+        out.append(f"DOSE-CTL-R10: --r10-dose-w-hi {(flag_values(argv, '--r10-dose-w-hi') or [None])[0]!r} is not a positive number or name=value,... over the dosed terms")
+        wh = ({t: _R10D_W_HI for t in terms}, set())
+    caps, named = wh
+    if "traj" in terms and "traj" not in named:
+        out.append("DOSE-CTL-R10: `traj` is dosed but --r10-dose-w-hi does not NAME it (the plan share needs a deliberate cap, not the generic one)")
+    if "traj" in terms and has_flag(argv, "--r9-perc-rig"):
+        out.append("DOSE-CTL-R10: `traj` is dosed on the perception-only rig (--r9-perc-rig): no planner term exists there")
+    if "map_hires" in terms and has_flag(argv, _DC_TARGET):
+        out.append(f"DOSE-CTL-R10: `map_hires` is dosed AND {_DC_TARGET} is set: one term would get two controllers")
+    if "r10_bev_sem" in terms and has_flag(argv, _BDC_TARGET):
+        out.append(f"DOSE-CTL-R10: `r10_bev_sem` is dosed AND {_BDC_TARGET} is set: one term would get two controllers")
+    for t in terms:
+        sw = _R10D_ENABLE.get(t)
+        if sw is not None and not has_flag(argv, sw):
+            out.append(f"DOSE-CTL-R10: `{t}` is dosed but {sw} is not on: there is no such term to dose")
+        if t == "traj":
+            w = _R10D_TRAJ_W
+        else:
+            try:
+                w = float((flag_values(argv, _R10D_W_FLAG[t]) or ["0"])[0])
+            except ValueError:
+                w = float("nan")
+        if not (_R10D_W_LO <= w <= caps[t]):
+            out.append(f"DOSE-CTL-R10: `{t}`: the initial weight {w:g} ({_R10D_W_FLAG.get(t, 'TRAJ_WEIGHT')}) is outside [{_R10D_W_LO:g}, {caps[t]:g}]")
+    return out, det
+
+
+def r10dose_reading_rows(argv: list[str], steps: int | None = None) -> list[int]:
+    """The metrics rows on which the P4 controller fires (`--r10-dose-every` multiples up to `--steps`); [] when off."""
+    if not has_flag(argv, _R10D_TERMS):
+        return []
+    ev = flag_values(argv, "--r10-dose-every")
+    try:
+        every = int(ev[0]) if ev else 250
+        n = int(steps if steps is not None else ((flag_values(argv, "--steps") or ["0"])[0]))
+    except ValueError:
+        return []
+    return list(range(every, n + 1, every)) if every > 0 else []
+
+
+def r10dose_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[list[str], dict]:
+    """refcv10 P4 dose, G-LIVE (the SMOKE's rows): inert without the five flags. The controller ON with NO firing row is a FAIL (declared and untested); on every firing,
+    EVERY declared term's `dose_<term>_share` is present, finite and NON-ZERO (a zero share is a term wired in argv and unreachable from the trunk), `dose_<term>_w` is
+    finite and inside [0.01, cap], and `dose_<term>_clamped` is present and finite (a clamp is READ, never silently absorbed)."""
+    decl = [f for f in _R10D_FLAGS if has_flag(launch_argv, f)]
+    if not decl:
+        return [], {"on": False}
+    if not has_flag(launch_argv, _R10D_TERMS):
+        return [f"DOSE-CTL-R10: {', '.join(decl)} declared but {_R10D_TERMS} is not passed"], {"on": True}
+    terms = _r10d_terms(launch_argv)
+    if terms is None:
+        return [f"DOSE-CTL-R10: {_R10D_TERMS} is not a comma list of distinct known terms"], {"on": True}
+    wh = _r10d_w_hi(launch_argv, terms) or ({t: _R10D_W_HI for t in terms}, set())
+    caps = wh[0]
+    firing = [r for r in rows if "dose_norm_total" in r]
+    det: dict[str, Any] = {"on": True, "terms": terms, "n_firings": len(firing),
+                           "firings": [{**{"step": r.get("step")}, **{f"{t}_{k}": r.get(f"dose_{t}_{k}") for t in terms for k in ("share", "w", "clamped")}} for r in firing]}
+    if not firing:
+        return [f"DOSE-CTL-R10: the controller is ON (terms {terms}) but the smoke carries no `dose_norm_total` row -- it never fired inside G-LIVE (declared and untested is a FAIL)"], det
+
+    def _fin(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    out: list[str] = []
+    for r in firing:
+        for t in terms:
+            sh, w, cl = r.get(f"dose_{t}_share"), r.get(f"dose_{t}_w"), r.get(f"dose_{t}_clamped")
+            if not _fin(sh):
+                out.append(f"DOSE-CTL-R10: row {r.get('step')}: dose_{t}_share {sh!r} is missing or non-finite (the term was not read)")
+            elif sh == 0.0:
+                out.append(f"DOSE-CTL-R10: row {r.get('step')}: dose_{t}_share is EXACTLY 0: `{t}` is wired in argv and UNREACHABLE from the trunk")
+            if not (_fin(w) and _R10D_W_LO - 1e-9 <= w <= caps[t] + 1e-9):
+                out.append(f"DOSE-CTL-R10: row {r.get('step')}: dose_{t}_w {w!r} is not a finite weight inside [{_R10D_W_LO:g}, {caps[t]:g}]")
+            if not _fin(cl):
+                out.append(f"DOSE-CTL-R10: row {r.get('step')}: dose_{t}_clamped {cl!r} is missing or non-finite")
+    return out, det
+
+
+def r10dose_amortized(launch_argv: list[str], smoke_rows: list[dict]) -> dict | None:
+    """The P4 controller's reading cost, amortized over the run exactly as `r10bev_dose_amortized` does: mean measured reading seconds x readings in the run / run steps."""
+    run = r10dose_reading_rows(launch_argv)
+    if not run:
+        return None
+    try:
+        steps = int((flag_values(launch_argv, "--steps") or ["0"])[0])
+    except ValueError:
+        steps = 0
+    secs: list[float] = []
+    at: list[int] = []
+    for r in smoke_rows:
+        if "dose_norm_total" not in r:
+            continue
+        v = r.get("dosep_fp32_replay_s", r.get("dosep_measure_s"))
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0:
+            secs.append(float(v))
+            at.append(int(r.get("step", -1)))
+    out: dict[str, Any] = {"n_readings": len(run), "run_steps": steps, "smoke_reading_rows": at, "smoke_reading_s": [round(s, 2) for s in secs],
+                           "controller": "r10_dose:" + ",".join(_r10d_terms(launch_argv) or [])}
+    if not secs or steps <= 0:
+        return {**out, "reading_s_mean": None, "s_per_step": None,
+                "why": ("no controller firing in the smoke carries dosep_fp32_replay_s / dosep_measure_s" if not secs else "the launch argv carries no --steps")}
+    m = sum(secs) / len(secs)
+    return {**out, "reading_s_mean": round(m, 2), "s_per_step": round(len(run) * m / steps, 4)}
+
+
+@contextlib.contextmanager
+def r10dose_ctl_for_dvb(T, model, args):
+    """refcv10 P4 dose, G-DVB: `train()` attaches `model._r10_dose_ctl` past `trainer_capture`'s stop, so for the G-DVB judgement ONLY the controller is attached with the
+    TRAINER'S OWN builder (`T._r10d.controller_for(args, T.TRAJ_WEIGHT)`), and removed again on exit. Inert when OFF / already there / without a model. That `train()` really
+    makes the call and the controller fires is G-LIVE's job (`r10dose_live_reasons`)."""
+    det: dict[str, Any] = {"attached": False}
+    rd = getattr(T, "_r10d", None)
+    if model is None or args is None or not callable(getattr(rd, "controller_for", None)):
+        det["why"] = "no model / args, or the trainer has no _r10d.controller_for"
+    elif getattr(model, "_r10_dose_ctl", None) is not None:
+        det["why"] = "already on the captured model"
+    else:
+        ctl = rd.controller_for(args, T.TRAJ_WEIGHT)
+        if ctl is None:
+            det["why"] = "OFF: the argv declares no controller (or the trainer's builder built none)"
+        else:
+            model._r10_dose_ctl = ctl
+            det.update(attached=True, via="T._r10d.controller_for(args, TRAJ_WEIGHT): the trainer's own build hop, run past the capture point",
+                       terms=list(ctl.specs), every=ctl.every, damping=ctl.damping)
+    try:
+        yield det
+    finally:
+        if det.get("attached"):
+            try:
+                del model._r10_dose_ctl
+            except AttributeError:
+                pass
+
+
 def r10bev_dose_amortized(launch_argv: list[str], smoke_rows: list[dict]) -> dict | None:
     """The R10-BEV controller's reading cost, amortized over the run exactly as `dose_ctl_amortized` does K2DC's (the reading is part of the arm's
     training method, so its wall-clock belongs to the arm's s/step): mean measured reading seconds x readings in the run / run steps. None when off."""
@@ -7187,6 +7416,13 @@ def smoke_argv(base: list[str], steps: int, log_every: int, alarm_flag: str | No
         out = set_flag(out, "--r10-bev-share-every", [str(every_bdc)])
         dep["--r10-bev-share-every"] = (f"{(bde or ['250'])[0]} -> {every_bdc} (the largest multiple of --log-every {L} inside the {steps}-step smoke: "
                                         f"EXACTLY ONE controller firing, on the last logged row; its cost is excluded from s/step)")
+    if has_flag(base, _R10D_TERMS):
+        # refcv10 P4 dose: EXACTLY ONE firing inside the smoke, on the last logged row (the K2DC rule, for `--r10-dose-every`)
+        rde = flag_values(base, "--r10-dose-every")
+        every_rd = max(L, (int(steps) // L) * L)
+        out = set_flag(out, "--r10-dose-every", [str(every_rd)])
+        dep["--r10-dose-every"] = (f"{(rde or ['250'])[0]} -> {every_rd} (the largest multiple of --log-every {L} inside the {steps}-step smoke: "
+                                  f"EXACTLY ONE controller firing, on the last logged row; its cost is excluded from s/step)")
     if has_flag(base, _DC_TARGET):
         # K2DC: EXACTLY ONE controller firing inside the smoke. `--map-hires-share-every L` would fire at every multiple of L inside the smoke
         # (the smoke is >= 2 L long: rows L and 2 L), so the cadence is the largest multiple of L that fits -- the smoke's last logged row --
@@ -9779,12 +10015,14 @@ def job_model(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
             ev["inputs_read"]["gate:nav-tau-record"] = fingerprint(ctx.options["nav_tau_record"])
         D, why = import_optional(ctx, "tanitad.train.declared_vs_built", "missing_dvb_module")
         try:
-            with r10bev_dose_ctl_for_dvb(T, model, args) as _bdc_att:     # R10-BEV dose: the second controller, attached past the capture point too (outer, so K2DC's wrap below stays textually intact)
+            with r10dose_ctl_for_dvb(T, model, args) as _rdc_att:         # refcv10 P4 dose: the general controller, attached past the capture point too (outermost)
+              with r10bev_dose_ctl_for_dvb(T, model, args) as _bdc_att:     # R10-BEV dose: the second controller, attached past the capture point too (outer, so K2DC's wrap below stays textually intact)
                 with dose_ctl_for_dvb(T, model, args) as _dc_att:     # K2DC: train() attaches its controller PAST the capture point
                     reasons, det = judge_dvb(D, model, args, parser, argv, why,
                                              forbid_kinds=tuple(ctx.prof.get("dvb_forbid_kinds", ())))
             det["dose_ctl_attach"] = _dc_att
             det["r10bev_dose_ctl_attach"] = _bdc_att
+            det["r10dose_ctl_attach"] = _rdc_att
         except Exception as e:                            # noqa: BLE001 -- a crash is not a pass
             reasons, det = [f"G-DVB crashed: {type(e).__name__}: {e}"], {
                 "traceback": traceback.format_exc()[-2000:]}
@@ -10486,7 +10724,7 @@ def job_smoke(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
             r2, needs_pi, d2 = judge_new2_live(ctx.prof, run1, cfg1, argv1, gt,
                                                cuda=bool(torch.cuda.is_available()),
                                                approval=appr,
-                                               ctl_cost=merge_ctl_cost(dose_ctl_amortized(ctx.argv, train_rows(rows1)), r10bev_dose_amortized(ctx.argv, train_rows(rows1))))
+                                               ctl_cost=merge_ctl_cost(merge_ctl_cost(dose_ctl_amortized(ctx.argv, train_rows(rows1)), r10bev_dose_amortized(ctx.argv, train_rows(rows1))), r10dose_amortized(ctx.argv, train_rows(rows1))))
             det["map_hires"].update(d2)
             reasons += r2
         ev["details"].update(det)
