@@ -4209,6 +4209,10 @@ def full_profile_live_reasons(prof: dict, launch_argv: list[str], run_argv: list
     if lld.get("on"):
         det["r10_light"] = lld
     reasons += llr
+    rhr, rhd = r10redhold_live_reasons(launch_argv, rows)                 # R10-REDHOLD (inert without --r10-redhold-labels)
+    if rhd.get("on"):
+        det["r10_redhold"] = rhd
+    reasons += rhr
     wlr, wld = r10wps_live_reasons(launch_argv, rows)                     # R10-WPS (inert without its four flags)
     if wld.get("on"):
         det["r10_wps"] = wld
@@ -6989,6 +6993,38 @@ def r10light_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[lis
         out.append("R10-LIGHT: `r10_light_n_sup` is 0 on every smoke row: the TL_RED cell carries no supervised weight (class masked off by the census, or w = 0): the override reaches nothing")
     if not n_pos > 0:
         out.append("R10-LIGHT: `r10_light_n_pos` totals 0 over the smoke: no red-light positive reached the loss, so the TL_RED term is live on negatives only")
+    return out, det
+
+
+_R10RH_FLAG, _R10RH_MD5_FLAG, _R10RH_OS_FLAG = "--r10-redhold-labels", "--r10-redhold-labels-md5", "--r10-redhold-oversample"
+_R10RH_KEYS = ("r10_rh_n_hold", "r10_rh_n_lon_sup", "r10_rh_hold_nll")
+
+
+def r10redhold_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[list[str], dict]:
+    """R10-REDHOLD (refcv10 P7 b+c), G-LIVE on the SMOKE's rows: inert without any of its flags. The label and md5 flags are mutually required, and the oversample flag needs
+    the label flag. Every logged smoke row carries `r10_rh_n_hold` / `r10_rh_n_lon_sup` / `r10_rh_hold_nll` as finite numbers (a batch with no patched row writes n_hold 0.0,
+    never a missing key); the smoke's TOTAL n_hold is > 0 (a censored-HOLD row reached the lon loss) and the NLL is > 0 wherever n_hold > 0 (the term carries a gradient path)."""
+    on_l, on_m, on_o = has_flag(launch_argv, _R10RH_FLAG), has_flag(launch_argv, _R10RH_MD5_FLAG), has_flag(launch_argv, _R10RH_OS_FLAG)
+    if not (on_l or on_m or on_o):
+        return [], {"on": False}
+    if on_l != on_m or (on_o and not on_l):
+        return [f"R10-REDHOLD: {_R10RH_FLAG} and {_R10RH_MD5_FLAG} are mutually required and {_R10RH_OS_FLAG} needs {_R10RH_FLAG} (argv has label {on_l}, md5 {on_m}, oversample {on_o})"], {"on": True}
+    det: dict[str, Any] = {"on": True, "n_rows": len(rows)}
+    if not rows:
+        return ["R10-REDHOLD: the smoke has no logged row: the censored-HOLD term cannot be read (declared and untested is a FAIL)"], det
+    out: list[str] = []
+    for k in _R10RH_KEYS:
+        bad = [r.get("step") for r in rows if not (isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and math.isfinite(r.get(k)))]
+        if bad:
+            out.append(f"R10-REDHOLD: `{k}` is missing or non-finite on {len(bad)} of {len(rows)} smoke row(s) (steps {bad[:5]}): the censored-HOLD term is not wired into the loss telemetry")
+    if out:
+        return out, det
+    n_hold = sum(float(r["r10_rh_n_hold"]) for r in rows)
+    det.update({"n_hold_total": n_hold})
+    if not n_hold > 0:
+        out.append("R10-REDHOLD: `r10_rh_n_hold` totals 0 over the smoke: no censored-HOLD row reached the lon loss, the patch reaches nothing")
+    elif not any(float(r["r10_rh_n_hold"]) > 0 and float(r["r10_rh_hold_nll"]) > 0 for r in rows):
+        out.append("R10-REDHOLD: `r10_rh_hold_nll` is 0 on every row that carries a censored-HOLD row: the term is not a live -log p(HOLD)")
     return out, det
 
 

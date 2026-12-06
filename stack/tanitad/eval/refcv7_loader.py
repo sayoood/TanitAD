@@ -588,6 +588,8 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
         rec["r10_bev_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._bdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
     # ---- refcv10 P7(d) R10-LIGHT: model._r10_light from the run's stamp + the class mask derived from the STAMPED census above (no labels read at eval). OFF: nothing ----- #
     tr._r10l.attach_model_from_stamp(model, args, config)
+    # ---- refcv10 P7(b)+(c) R10-REDHOLD: model._r10_redhold from the run's stamp (no labels read at eval). OFF: nothing ----- #
+    tr._r10rh.attach_model_from_stamp(model, args, config)
     # ---- train():8995 -- G-DVB: ARGV against the BUILT model (the loader's OWN build) ----- #
     _dvb = tr._dvb
     _bad = list(_dvb.check(model, args, tr.build_parser()))
