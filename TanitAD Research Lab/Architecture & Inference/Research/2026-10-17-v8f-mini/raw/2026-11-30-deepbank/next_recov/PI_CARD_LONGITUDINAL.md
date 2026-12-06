@@ -27,3 +27,6 @@ the reachability proof (non-zero gradient with a zero control). Nothing trains, 
 
 ## The question
 Run L1 (T8_s0 + T8_s1, ~0.8 dev-box GPU-h, after the build check passes)?
+
+## DECIDED 2026-12-06 (PI, in chat, verbatim): "Yes run L1." The go covers T8_s0 + T8_s1 as pre-registered in PREREG_SPEEDDB.md (training,
+smoke, per-tick check, mint, rollouts, replays and the read); not a third seed, other doses or step counts, L2, L3 or a T2 check.
