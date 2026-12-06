@@ -334,3 +334,119 @@ def test_apply_cli_writes_cell_dumps(tmp_path):
     np.savez(tmp_path / "fit2.npz", pred_X=ds2)
     V.main(["apply", "--rows", str(tmp_path / "rows.npz"), "--fit", str(tmp_path / "fit2.npz"), "--out-root", str(tmp_path / "cells2"), "--arms", "X", "--s2-dump-s0", str(e0)])
     assert np.abs(np.load(tmp_path / "cells2" / "X" / "S2_s0" / "ep000.npz")["os"] - src["os"]).max() > 0.5
+
+
+# ====================================================================================================================== w1_fd_vs: the S6 CEILING-COMPLIANT mask, each side's OWN plan
+# (sealed PREREG_R9_PROGRESS_RESIDUAL sec 3: W1 is read with `r9_e3_w12.py` "W1/W2, S6 compliant").  Found on the first real run: the glue passed population="compliant" with no mask -> Refused.
+_W12_NEP, _W12_NWIN = 6, 6
+_GT = "CCDACD"
+
+
+def _lp(v0, v_last):
+    sp = np.linspace(v0, v_last, 6)
+    return np.stack([np.cumsum(sp), np.zeros(6)], axis=-1)
+
+
+def _vl(c, v0):
+    return {"C": v0, "D": v0 - 3.0, "A": v0 + 3.0}[c]
+
+
+def _s6_dump(root: Path, name: str, plan_cls: str, seed=0):
+    """Synthetic S6 dump: per episode 6 windows, GT classes `_GT`, plan classes `plan_cls` (C cruise / D decel / A accel)."""
+    d = root / name
+    d.mkdir(parents=True)
+    eps = []
+    for e in range(_W12_NEP):
+        v0 = np.array([8.0 + e + 0.5 * w for w in range(_W12_NWIN)])
+        G = np.stack([_lp(v0[w], _vl(_GT[w], v0[w])) for w in range(_W12_NWIN)])
+        P = np.stack([_lp(v0[w], _vl(plan_cls[w], v0[w])) for w in range(_W12_NWIN)])
+        np.savez(d / f"ep{e:03d}.npz", g=G, os=P, ws=np.arange(_W12_NWIN) + 10 * e, v0=v0)
+        eps.append({"file_index": e, "episode_index": e, "clip_id": f"clip-{e:03d}", "n_windows": _W12_NWIN})
+    (d / "manifest.json").write_text(json.dumps({"tiers": {"os": "T1"}, "grid": {"name": "6s", "dt_s": 1.0, "k": 6}, "episodes": eps, "inference_seed": {"seed": seed}}), encoding="utf-8")
+    return d
+
+
+def _mask_npz(root: Path, ref: Path, comp_per_ep: str, seed=0, name="mask.npz"):
+    """A DEPLOY8_POS-like npz: S6_compliant per window from `comp_per_ep` ('1'/'0' x 6), and a DECOY S6_pos (all-decel) that must NEVER become a plan."""
+    ws = np.concatenate([np.arange(_W12_NWIN) + 10 * e for e in range(_W12_NEP)])
+    clip = np.repeat(np.arange(_W12_NEP), _W12_NWIN)
+    comp = np.tile(np.array([c == "1" for c in comp_per_ep]), _W12_NEP)
+    decoy = np.stack([_lp(8.0, 5.0)] * (_W12_NEP * _W12_NWIN))
+    p = root / name
+    np.savez(p, S6_pos=decoy, S6_ws=ws, S6_clip=clip, S6_compliant=comp, meta_json=json.dumps({"inference_seed": seed}))
+    return p
+
+
+@pytest.fixture()
+def _w12env():
+    W12, _, _ = V._score_modules()
+    try:
+        W12.battery_code_dir()
+    except W12.Refused as ex:
+        pytest.skip(f"refcv8 battery code not in this tree: {ex}")
+    return W12
+
+
+def test_w1_fd_vs_runs_on_compliant_mask_with_each_sides_own_plan(tmp_path, _w12env):
+    # GT cruise windows 0,1,4; compliant mask keeps windows 0,1,2,3 -> cruise pop {0,1}, decel pop {2}.
+    a = _s6_dump(tmp_path, "a", "DCDACD")          # a: false decel at cruise window 0 only (of {0,1})  -> FD 0.5 ; MD 0 (decel win 2 -> D)
+    b = _s6_dump(tmp_path, "b", "CCCACD")          # b: no false decel -> FD 0 ; misses the decel at 2 -> MD 1
+    npz = _mask_npz(tmp_path, b, "111100")
+    r = V.w1_fd_vs(str(a), str(b), 0, str(npz), expect_episodes=_W12_NEP)
+    assert r["FD"]["n"] == 2 * _W12_NEP and r["MD"]["n"] == 1 * _W12_NEP           # the compliant population, not all 24 / 12 windows
+    assert r["FD"]["population"] == "compliant" and r["_doc"]["n_compliant"] == 4 * _W12_NEP
+    assert r["FD"]["rate_a"] == pytest.approx(0.5) and r["FD"]["rate_b"] == pytest.approx(0.0)    # each side's OWN dump plan
+    assert r["MD"]["rate_a"] == pytest.approx(0.0) and r["MD"]["rate_b"] == pytest.approx(1.0)
+    assert r["FD"]["delta"] == pytest.approx(0.5)
+    # the npz's DECOY S6_pos (all decel) was NOT used as b's plan: with it FD_b would be 1.0, MD_b 0.0
+    assert r["_doc"]["compliant_npz_sha256"] and r["_doc"]["compliant_mask_sha256"]
+    # the mask really restricts: a different mask moves the population
+    npz2 = _mask_npz(tmp_path, b, "000111", name="mask2.npz")
+    r2 = V.w1_fd_vs(str(a), str(b), 0, str(npz2), expect_episodes=_W12_NEP)
+    assert r2["FD"]["n"] == 1 * _W12_NEP and r2["MD"]["n"] == 1 * _W12_NEP
+
+
+def test_w1_fd_vs_identity_delta_zero_not_separated(tmp_path, _w12env):
+    a = _s6_dump(tmp_path, "a", "DCDACD")
+    npz = _mask_npz(tmp_path, a, "111100")
+    r = V.w1_fd_vs(str(a), str(a), 0, str(npz), expect_episodes=_W12_NEP)
+    for k in ("FD", "MD"):
+        assert r[k]["delta"] == 0 and not r[k]["separated"]
+
+
+def test_w1_fd_vs_red_arm_drop_the_mask_refuses(tmp_path, _w12env):
+    """RED arm: no mask -> the sealed population is undefined -> the glue refuses (never silently all windows); build() itself still refuses 'compliant' without a mask."""
+    a = _s6_dump(tmp_path, "a", "DCDACD")
+    b = _s6_dump(tmp_path, "b", "CCCACD")
+    with pytest.raises(SystemExit):
+        V.w1_fd_vs(str(a), str(b), 0, None, expect_episodes=_W12_NEP)
+    with pytest.raises(_w12env.Refused):
+        _w12env.build(str(a), str(b), seed=0, split="all", arm_a="os", arm_b="os", population="compliant", labels=("A", "B"), expect_episodes=_W12_NEP)
+
+
+def test_w1_fd_vs_mask_npz_misaligned_or_wrong_seed_refuses(tmp_path, _w12env):
+    a = _s6_dump(tmp_path, "a", "DCDACD")
+    b = _s6_dump(tmp_path, "b", "CCCACD")
+    with pytest.raises(_w12env.Refused):
+        V.w1_fd_vs(str(a), str(b), 0, str(_mask_npz(tmp_path, b, "111100", seed=1, name="s1.npz")), expect_episodes=_W12_NEP)      # npz built for inference seed 1
+    bad = tmp_path / "bad.npz"
+    z = dict(np.load(_mask_npz(tmp_path, b, "111100", name="ok.npz")))
+    z["S6_ws"] = z["S6_ws"] + 1                                                                                                    # windows shifted -> another window's mask
+    np.savez(bad, **z)
+    with pytest.raises(_w12env.Refused):
+        V.w1_fd_vs(str(a), str(b), 0, str(bad), expect_episodes=_W12_NEP)
+
+
+def test_build_compliant_npz_default_none_is_bit_identical_and_exclusive(tmp_path, _w12env):
+    """The new keyword defaults to None (existing callers unchanged); with b_plan_npz it is refused as ambiguous; vs b_plan_npz the plan REPLACEMENT differs from the mask-only read."""
+    a = _s6_dump(tmp_path, "a", "DCDACD")
+    b = _s6_dump(tmp_path, "b", "CCCACD")
+    npz = _mask_npz(tmp_path, b, "111100")
+    base = _w12env.build(str(a), str(b), seed=0, population="all", labels=("A", "B"), expect_episodes=_W12_NEP, n_boot=50)
+    same = _w12env.build(str(a), str(b), seed=0, population="all", labels=("A", "B"), expect_episodes=_W12_NEP, n_boot=50, compliant_npz=None)
+    assert json.dumps(base, sort_keys=True, default=str) == json.dumps(same, sort_keys=True, default=str)
+    with pytest.raises(_w12env.Refused):
+        _w12env.build(str(a), str(b), seed=0, labels=("A", "B"), expect_episodes=_W12_NEP, b_plan_npz=str(npz), compliant_npz=str(npz))
+    rep = _w12env.build(str(a), str(b), seed=0, labels=("A", "B"), expect_episodes=_W12_NEP, b_plan_npz=str(npz), n_boot=50)       # plan REPLACED by the decoy (all decel)
+    only = _w12env.build(str(a), str(b), seed=0, labels=("A", "B"), expect_episodes=_W12_NEP, compliant_npz=str(npz), n_boot=50)
+    assert rep["lon_indicators"]["FD"]["rate_b"] == pytest.approx(1.0) and only["lon_indicators"]["FD"]["rate_b"] == pytest.approx(0.0)

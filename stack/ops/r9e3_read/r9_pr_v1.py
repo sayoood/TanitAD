@@ -519,15 +519,22 @@ def _score_modules():
     return W12, VD, RD
 
 
-def w1_fd_vs(a_s6, b_s6, seed, code_dir=None) -> dict:
-    """FD / MD of dump A vs dump B (both arm `os`, S6 dumps), through r9_e3_w12.build + the judge's own w12_row_read (conservative clock CI), direction 'lower'."""
+def w1_fd_vs(a_s6, b_s6, seed, compliant_npz, code_dir=None, expect_episodes=139) -> dict:
+    """FD / MD of dump A vs dump B (both arm `os`, S6 dumps), through r9_e3_w12.build + the judge's own w12_row_read (conservative clock CI), direction 'lower'.
+    Population = the S6 CEILING-COMPLIANT windows (sealed PREREG_R9_PROGRESS_RESIDUAL sec 3: "`r9_e3_w12.py` (W1/W2, S6 compliant)"), the mask read from ``compliant_npz`` (the
+    DEPLOY8_POS npz E3's sealed read used; model-independent) WITHOUT replacing either side's plan: each side keeps its own dump's `os`.  ``compliant_npz`` is required, never defaulted."""
+    if not compliant_npz:
+        _fail("w1_fd_vs: no compliant_npz: the sealed W1 population is the S6 ceiling-compliant windows and needs the mask (never silently all windows)")
     W12, VD, _ = _score_modules()
-    doc = W12.build(a_s6, b_s6, seed=seed, split="all", arm_a="os", arm_b="os", population="compliant", code_dir=code_dir, labels=("A", "B"))
+    doc = W12.build(a_s6, b_s6, seed=seed, split="all", arm_a="os", arm_b="os", population="compliant", code_dir=code_dir, labels=("A", "B"), compliant_npz=compliant_npz, expect_episodes=expect_episodes)
     out = {}
     for key in ("FD", "MD"):
         rr = VD.w12_row_read(doc, key, "lower")
         out[key] = {k: rr.get(k) for k in ("ok", "delta", "lo", "hi", "separated", "separated_better", "separated_worse", "n", "n_episodes", "why")}
         out[key]["rate_a"], out[key]["rate_b"] = doc["lon_indicators"][key]["rate_a"], doc["lon_indicators"][key]["rate_b"]
+        out[key]["population"] = doc["population"]
+    out["_doc"] = {k: doc.get(k) for k in ("population", "n_compliant", "compliant_mask_sha256", "n_windows_paired", "n_episodes", "window_set_sha256")}
+    out["_doc"]["compliant_npz_sha256"] = doc["inputs"]["b"].get("compliant_npz_sha256")
     return out
 
 
@@ -548,17 +555,24 @@ def cmd_score(a) -> int:
     fit_info = json.loads(Path(a.fit_info).read_text(encoding="utf-8"))
     ev = {"schema": "r9-pr-v1-evidence-v1", "seeds": {}, "o2": {k: fit_info["r2"][k].get("O2") for k in ("TS-D", "TS-S")}, "v0": {"go_w1": a.v0_go_w1 == "PASS", "go_w5": a.v0_go_w5 == "PASS"},
           "r2": fit_info["r2"], "fit_info_sha256": H.sha256_file(a.fit_info)}
+    popdoc = {}          # the W1 population record (mask sha, n) goes to a SIDECAR: the rule's evidence schema is a closed key set and is not touched
     for s in (0, 1):
         cells = Path(a.cells)
         e3_s6 = getattr(a, f"e3_s6_dump_s{s}")
+        cnpz = getattr(a, f"compliant_npz_s{s}")
         sd = {"fd_vs_e3": {}, "ade_vs_tss": {}, "fd_vs_tss": {}}
         for arm in ("TS-D", "TS-S", "K-DER"):
-            sd["fd_vs_e3"][arm] = w1_fd_vs(str(cells / arm / f"S6_s{s}"), e3_s6, s, a.code_dir)["FD"]
+            r = w1_fd_vs(str(cells / arm / f"S6_s{s}"), e3_s6, s, cnpz, a.code_dir)
+            sd["fd_vs_e3"][arm] = r["FD"]
+            popdoc.setdefault(str(s), {})[f"{arm}_vs_E3"] = r["_doc"]
         for arm in ("TS-D", "K-DER"):
             sd["ade_vs_tss"][arm] = w5_rows_vs(cells / arm / f"S2_s{s}", cells / "TS-S" / f"S2_s{s}", s, a.split)["ade_m"]
-        sd["fd_vs_tss"]["K-DER"] = w1_fd_vs(str(cells / "K-DER" / f"S6_s{s}"), str(cells / "TS-S" / f"S6_s{s}"), s, a.code_dir)["FD"]
+        r = w1_fd_vs(str(cells / "K-DER" / f"S6_s{s}"), str(cells / "TS-S" / f"S6_s{s}"), s, cnpz, a.code_dir)
+        sd["fd_vs_tss"]["K-DER"] = r["FD"]
+        popdoc[str(s)]["K-DER_vs_TS-S"] = r["_doc"]
         ev["seeds"][str(s)] = sd
     Path(a.out).write_text(json.dumps(ev, indent=1, default=float) + "\n", encoding="utf-8")
+    Path(str(a.out) + ".w1_population.json").write_text(json.dumps(popdoc, indent=1, default=float) + "\n", encoding="utf-8")
     print(f"[r9-pr-v1] evidence -> {a.out}", flush=True)
     return 0
 
@@ -584,7 +598,8 @@ def main(argv=None) -> int:
         p.add_argument(f"--s2-dump-s{s}"), p.add_argument(f"--s6-dump-s{s}")
     p = sp.add_parser("score")
     p.add_argument("--cells", required=True), p.add_argument("--fit-info", required=True), p.add_argument("--split", required=True), p.add_argument("--out", required=True)
-    p.add_argument("--e3-s6-dump-s0", required=True), p.add_argument("--e3-s6-dump-s1", required=True), p.add_argument("--code-dir"), p.add_argument("--v0-go-w1", choices=("PASS", "FAIL"), required=True), p.add_argument("--v0-go-w5", choices=("PASS", "FAIL"), required=True)
+    p.add_argument("--e3-s6-dump-s0", required=True), p.add_argument("--e3-s6-dump-s1", required=True),
+    p.add_argument("--compliant-npz-s0", required=True), p.add_argument("--compliant-npz-s1", required=True), p.add_argument("--code-dir"), p.add_argument("--v0-go-w1", choices=("PASS", "FAIL"), required=True), p.add_argument("--v0-go-w5", choices=("PASS", "FAIL"), required=True)
     a = ap.parse_args(argv)
     return {"select": cmd_select, "rows": cmd_rows, "fit": cmd_fit, "apply": cmd_apply, "score": cmd_score}[a.cmd](a)
 

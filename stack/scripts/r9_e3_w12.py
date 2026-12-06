@@ -266,7 +266,11 @@ def clock_conservative(summary, rate_a_gt, rate_own_gt, n_own: int, n_a: int):
 
 
 def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm_b: str = "os", b_plan_npz=None, expect_episodes: int = EVAL139_EPISODES,
-          labels=("refcv9", "refcv8+H2cn"), code_dir=None, n_boot: int = 2000, population: str = "compliant", b_gt_from_a: bool = False) -> dict:
+          labels=("refcv9", "refcv8+H2cn"), code_dir=None, n_boot: int = 2000, population: str = "compliant", b_gt_from_a: bool = False,
+          compliant_npz=None) -> dict:
+    """``compliant_npz`` (default None = every existing caller bit-identical): a MASK-ONLY source for the 'compliant' population.  It is a DEPLOY8_POS npz whose ``S6_compliant`` is read
+    after the same row-for-row alignment check as ``--b-plan-npz`` (``S6_ws`` / ``S6_clip`` / seed meta against the b-dump), but its PLAN (``S6_pos``) is DISCARDED: both arms keep their own
+    dump's ``os`` plan.  For comparing two MODELS' dumps (V1: cell vs E3 raw, K-DER vs TS-S) on the registered window set.  Mutually exclusive with ``b_plan_npz`` (which replaces the b plan)."""
     if population not in POPULATIONS:
         raise Refused(f"--population {population!r}: one of {POPULATIONS}")
     if split != "all":
@@ -278,6 +282,11 @@ def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm
     sb = check_stamps(B["manifest"], str(b_dir), arm_b, seed, expect_episodes)
     if b_plan_npz:
         B = apply_plan_npz(B, b_plan_npz, seed)
+    if compliant_npz:
+        if b_plan_npz:
+            raise Refused("compliant_npz (mask only, both plans stay the dumps' own) and b_plan_npz (replaces the b plan) are mutually exclusive")
+        M = apply_plan_npz(B, compliant_npz, seed)
+        B = {**B, "compliant": M["compliant"], "compliant_npz": str(compliant_npz), "compliant_npz_sha256": M["plan_npz_sha256"]}
     if population == "compliant" and B.get("compliant") is None:
         raise Refused("population 'compliant' (the default: refcv8's registered FD / MD table is on the S6 CEILING-COMPLIANT windows, AMENDMENT A-R8-CLAMP-2) needs the "
                       "baseline's S6_compliant mask: pass --b-plan-npz (or --population all for an all-window beside read, which is not the W1 / W2 input)")
@@ -339,7 +348,8 @@ def build(a_dir, b_dir, *, seed: int, split: str = "all", arm_a: str = "os", arm
                             "code_dir": str(cdir), "s6_lon_decomp_sha256": _sha256_file(Path(cdir) / "s6_lon_decomp.py")},
             "inputs": {"a": {"dir": str(a_dir), "arm": arm_a, "manifest_sha256": _sha256_file(Path(a_dir) / "manifest.json"), **sa},
                        "b": {"dir": str(b_dir), "arm": arm_b, "manifest_sha256": _sha256_file(Path(b_dir) / "manifest.json"), **sb,
-                             "plan_npz": B.get("plan_npz"), "plan_npz_sha256": B.get("plan_npz_sha256")}},
+                             "plan_npz": B.get("plan_npz"), "plan_npz_sha256": B.get("plan_npz_sha256"),
+                             **({"compliant_npz": B["compliant_npz"], "compliant_npz_sha256": B["compliant_npz_sha256"]} if compliant_npz else {})}},
             "n_boot": n_boot, "boot_seed": 0, "caveat": CAVEAT, **({"gt_source": "a", "gt_override": clock} if b_gt_from_a else {})}
 
 
