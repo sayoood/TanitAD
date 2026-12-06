@@ -53,7 +53,13 @@ def test_a3a4_reproduces_banked_axrk4(reads, banked_reads):
     for k in ("ADD156", "ADD174", "noise_floor_CTLb_minus_CTL_s0", "per_cell_deltas_beside"):
         assert diff(reads[k], banked_reads[k]) == 0.0, k
     for b in ("near", "plain"): assert diff(reads["dose_contrast_beside"][b], banked_reads["dose_contrast_beside"][b]) == 0.0, b      # only the definition text differs (ADD177 wording)
-    ctl = dict(reads["controls"]); assert diff(ctl, banked_reads["controls"]) == 0.0
+    ctl = dict(reads["controls"])
+    # r2_c9 lists every run present on disk; runs banked after AXRK4's read (AXC1_*, ...) must read all-zero, then are compared out
+    c9, c9b = dict(ctl.get("r2_c9_zero_offset_all_zero", {})), banked_reads["controls"].get("r2_c9_zero_offset_all_zero", {})
+    for k in [k for k in c9 if k not in c9b]:
+        assert c9.pop(k) == [0.0, 0.0, 0.0], k
+    ctl["r2_c9_zero_offset_all_zero"] = c9
+    assert diff(ctl, banked_reads["controls"]) == 0.0
     print("A3/A4: ADD156, ADD174 (bars 1,2,4), floor, per-cell deltas, dose contrast AXRK4-AXRK and controls reproduce the banked READ_A3A4_AXRK4.json exactly")
 
 def test_second_contrast_independent_of_the_first(reads):

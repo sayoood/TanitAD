@@ -1,0 +1,265 @@
+--- a/stack/tanitad/models/v8f_mini.py
++++ b/stack/tanitad/models/v8f_mini.py
+@@ -157,7 +157,7 @@
+ WM_AUX_OUT = 3
+ WM_AUX_HUBER_DELTA = 0.1                   # in gap / 30 (= 3 m) and rate / 10 (= 1 m/s) units: the card names a Huber and no delta; this is the builder's choice, a module constant, pinned by a test
+ WM_AUX_KEY_PREFIXES = ("wm.aux_heads.",)
+-WM_AUX_CFG_FIELDS = ("wm_aux", "w_wm_aux", "wm_aux_ctx")  # the cfg fields the export strips (the pinned model class has none of them)
++WM_AUX_CFG_FIELDS = ("wm_aux", "w_wm_aux", "wm_aux_ctx", "wm_aux_depth_bal")  # the cfg fields the export strips (the pinned model class has none of them)
+ WM_AUX_BATCH_KEYS = ("wmaux_pres", "wmaux_bce_m", "wmaux_gap", "wmaux_near", "wmaux_rate", "wmaux_rate_ok")      # the label tensors [B, hmax] the trainer's ``wmaux_stage`` attaches (equal to ``v8f_mini_data.WM_AUX_BATCH_KEYS``)
+ #: every state-dict key a declared lever may ADD to an older checkpoint's key set (load_init_ckpt: EXACTLY these may be fresh)
+ NEW_LEVER_KEY_PREFIXES = LEVEL_KEY_PREFIXES + LEAD_KEY_PREFIXES + AUX_KEY_PREFIXES + ("e_stok.",) + WM_AUX_KEY_PREFIXES      # PREREG_V8F_OTBAND adds the strategic-token embedding
+@@ -254,6 +254,7 @@
+     wm_aux: str = "off"                # PREREG_V8F_PROOF_ADD174 (`--wm-aux`): off = nothing built, no RNG drawn (every earlier arm, bit for bit); lead30 = the per-level auxiliary heads on the encoded and imagined WM states (WM_AUX_MODES)
+     w_wm_aux: float = 0.0              # PREREG_V8F_PROOF_ADD174 (`--w-wm-aux`): the weight of the auxiliary term in the total. Must be > 0 with lead30 and exactly 0.0 with off (checked by the launch gate); fixed by the card's step-0 rule, never tuned
+     wm_aux_ctx: int = 0                # PREREG_V8F_PROOF_ADD177 (`--wm-aux-ctx`): 0 = the auxiliary reads the imagined states of the level loss's own free run (context = the predictor's, 3), the current build; 1 = a second free run at context 1 (the readers' form). Refused with wm_aux off
++    wm_aux_depth_bal: int = 0          # PREREG_V8F_PROOF_ADD178 (`--wm-aux-depth-bal`): 0 = the imagined-state loss is the mean over every valid (anchor, depth) entry, the current build; 1 = averaged per depth first, then over the depths that have an entry. Refused with wm_aux off
+     w_level: float = 0.0               # PREREG_V8F_LEVEL (`--w-level`): the weight of Huber(v_hat, logged speed) in the total. Must be > 0 with the head on and exactly 0.0 with it off (checked by the launch gate: a head with no loss, or a weight with no head, is refused)
+ 
+     @property
+@@ -297,6 +298,10 @@
+             raise ValueError(f"w_wm_aux must be a finite number >= 0, got {self.w_wm_aux!r}")
+         if self.wm_aux_ctx not in (0, 1):
+             raise ValueError(f"wm_aux_ctx must be 0 or 1, got {self.wm_aux_ctx!r}")
++        if self.wm_aux_depth_bal not in (0, 1):
++            raise ValueError(f"wm_aux_depth_bal must be 0 or 1, got {self.wm_aux_depth_bal!r}")
++        if self.wm_aux_depth_bal != 0 and self.wm_aux == "off":
++            raise ValueError("wm_aux_depth_bal 1 with wm_aux off: a lever that is declared and does nothing")
+         if self.wm_aux_ctx != 0 and self.wm_aux == "off":
+             raise ValueError("wm_aux_ctx 1 with wm_aux off: a lever that is declared and does nothing")
+         if self.hmax < self.hist + self.max_age_s:
+@@ -730,6 +735,16 @@
+     return m
+ 
+ 
++def wm_aux_depth_mean(v: Tensor, m: Tensor) -> Tensor:
++    """PREREG_V8F_PROOF_ADD178 section 2: the depth-balanced reduction of one imagined-state component. ``v`` / ``m`` [B, I, k]: the per-entry loss and its mask (anchor ``I``, depth ``k``). The loss is first averaged over the valid
++    entries of each depth h, then averaged over the depths that have at least one valid entry, so every such depth carries equal total weight. All-masked -> 0.0 (as the flat mean)."""
++    mf = m.float()
++    s = (v * mf).sum(dim=(0, 1))
++    n = mf.sum(dim=(0, 1))
++    has = (n > 0).float()
++    return ((s / n.clamp_min(1.0)) * has).sum() / has.sum().clamp_min(1.0)
++
++
+ class WMAux(nn.Module):
+     """M2: the H-JEPA world-model auxiliary (``tanitad.models.hjepa``), levels z1 / z2 / z3 on the O / T / S cycles
+     (0.2 s / 0.4 s / 0.8 s on the cache grid -- the nearest multiples to 0.1 / 0.5 / 1.0 s). a = without IDM
+@@ -761,6 +776,8 @@
+                 torch.manual_seed((torch.initial_seed() * 1_000_003 + 101) % (2 ** 63 - 1))
+                 self.enc1 = LevelEncoder(cfg.wm_dim, cfg.wm_dim, 128, K)
+         self.aux_heads = None
++        self.aux_depth_bal = int(cfg.wm_aux_depth_bal)                              # PREREG_V8F_PROOF_ADD178: the reduction of the imagined-state loss (0 = flat mean over every valid entry, 1 = per depth then over depths)
++        self._red_log, self._diag = None, None                                      # probe hooks (None = off): the reduction every imagined-state call used, and the per-entry losses + masks of those calls
+         self.aux_ctx = int(cfg.wm_aux_ctx)                                    # PREREG_V8F_PROOF_ADD177: the context of the auxiliary's own free run (0 = the level loss's run is reused)
+         self._fmap = {}
+         if cfg.wm_aux == "lead30":                                             # PREREG_V8F_PROOF_ADD174: built after everything else (enc1 included), on a private stream: an arm with the heads draws every other parameter, batch, swap and SIGReg projection as the same arm without them
+@@ -863,7 +880,7 @@
+         self._fmap[n_frames] = out
+         return out
+ 
+-    def _aux_state_loss(self, lv: int, x: Tensor, frames: Tensor, valid: Tensor | None, lab: dict):
++    def _aux_state_loss(self, lv: int, x: Tensor, frames: Tensor, valid: Tensor | None, lab: dict, depth_bal: bool | None = None):
+         """The head of level ``lv`` on the states ``x`` [B, ..., D]; ``frames`` [...] the level-1 frame each state stands for; ``valid`` [...] bool or None. -> (bce, gap, rate, counts): each component the mean over ITS
+         unmasked entries (BCE: a labelled frame, a lead beyond 30 m masked; Huber(gap / 30) on near frames; Huber(rate / 10) on near frames with a defined rate); frames before the clip start (``frame_ok`` false) masked."""
+         o = self.aux_heads[lv - 1](x).float()                                   # [B, ..., 3]
+@@ -877,7 +894,13 @@
+         hg = F.huber_loss(o[..., 1], at("wmaux_gap").float(), reduction="none", delta=WM_AUX_HUBER_DELTA)
+         hr = F.huber_loss(o[..., 2], at("wmaux_rate").float(), reduction="none", delta=WM_AUX_HUBER_DELTA)
+         mean = lambda v, m: (v * m.float()).sum() / m.float().sum().clamp_min(1.0)         # noqa: E731
+-        return mean(bce, m_b), mean(hg, m_g), mean(hr, m_r), torch.stack([m_b.sum(), m_g.sum(), m_r.sum()]).to(torch.float32)
++        if depth_bal is not None:                                                        # PREREG_V8F_PROOF_ADD178: an IMAGINED-state call (the encoded call passes None and is never reduced per depth)
++            if self._red_log is not None:
++                self._red_log.setdefault(int(lv), []).append("bal" if depth_bal else "flat")
++            if self._diag is not None:
++                self._diag.setdefault(int(lv), []).append({"v": (bce, hg, hr), "m": (m_b, m_g, m_r)})
++        red = wm_aux_depth_mean if depth_bal else mean                                    # depth_bal falsy: the very lambda of every earlier arm (bit for bit)
++        return red(bce, m_b), red(hg, m_g), red(hr, m_r), torch.stack([m_b.sum(), m_g.sum(), m_r.sum()]).to(torch.float32)
+ 
+     def aux_terms(self, enc, preds: dict, lab: dict, n_frames: int) -> dict:
+         """PREREG_V8F_PROOF_ADD174 section 2: ``T["wmaux"] = 0.5 x L_enc + 0.5 x L_imag``. ``L_enc`` = the head on every ENCODED state of every level, against that state's frame label; ``L_imag`` = the head on every VALID
+@@ -906,7 +929,7 @@
+             tstate = idx[:, None] + torch.arange(k, device=z.device)[None, :] + 1       # the state each (anchor, step) targets
+             valid = tstate <= (t_ - 1)
+             z_imag = pred
+-            b_, g_, r_, n_ = self._aux_state_loss(lv, z_imag, fmap[lv - 1][tstate.clamp(max=t_ - 1)], valid, lab)
++            b_, g_, r_, n_ = self._aux_state_loss(lv, z_imag, fmap[lv - 1][tstate.clamp(max=t_ - 1)], valid, lab, depth_bal=bool(self.aux_depth_bal))
+             imag_c.append(torch.stack([b_, g_, r_]))
+             cnt[1] = cnt[1] + n_
+         comp = 0.5 * torch.stack(enc_c).mean(0) + 0.5 * torch.stack(imag_c).mean(0)        # [3]: bce, gap, rate
+@@ -925,6 +948,7 @@
+             ctxlog[phase["p"]].setdefault(int(level), []).append(int(context))
+             return orig_roll(level, z0, actions, context=context)
+         self.stack.rollout = wrapped
++        self._red_log = {}                                                                                  # PREREG_V8F_PROOF_ADD178: the reduction the BUILT loss's imagined-state calls used
+         hooks = [m.register_forward_hook(lambda _m, i, _o, _l=l: calls[_l].__setitem__("imag" if i[0].dim() == 4 else "enc", calls[_l]["imag" if i[0].dim() == 4 else "enc"] + 1)) for l, m in enumerate(self.aux_heads)]
+         F_ = int(n_frames)
+         g = torch.Generator().manual_seed(3)
+@@ -948,11 +972,13 @@
+                 self.aux_terms(cap["enc"], cap["pred"], lab, F_)
+         finally:
+             del self.stack.rollout
++            red_log, self._red_log = self._red_log, None
+             self.train(was)
+             for h in hooks:
+                 h.remove()
+         res["enc_calls"], res["imag_calls"] = [c["enc"] for c in calls], [c["imag"] for c in calls]
+         res["out_features"], res["in_features"] = [int(m.out_features) for m in self.aux_heads], [int(m.in_features) for m in self.aux_heads]
++        res["imag_reduction"] = [red_log.get(l, []) for l in (1, 2, 3)]                                    # per level: "bal" / "flat" for each imagined-state call of the built loss
+         res["loss_ctx"], res["aux_ctx"] = [ctxlog["loss"].get(l, []) for l in (1, 2, 3)], [ctxlog["aux"].get(l, []) for l in (1, 2, 3)]      # per level: the contexts handed to ``rollout`` by the level loss and by the auxiliary
+         return res
+ 
+@@ -1502,6 +1528,8 @@
+             hd = self.wm.aux_heads
+             lv["wm_aux"] = "lead30" if (len(hd) == 3 and all(int(h.out_features) == WM_AUX_OUT and int(h.in_features) == cfg.wm_dim for h in hd)) else "malformed"
+             lv["w_wm_aux"], lv["wm_aux_heads"] = cfg.w_wm_aux, len(hd)
++            if self.wm.aux_depth_bal != 0:                                    # PREREG_V8F_PROOF_ADD178: present ONLY when moved (a flag-0 model keeps its key set)
++                lv["wm_aux_depth_bal"] = int(self.wm.aux_depth_bal)
+             if self.wm.aux_ctx != 0:                                          # PREREG_V8F_PROOF_ADD177: present ONLY when moved (a ctx-0 model keeps its key set); the gate's reader is WMAux.built_aux's context log
+                 lv["wm_aux_ctx"] = int(self.wm.aux_ctx)
+         if self.lvl_head is not None:                                     # PREREG_V8F_LEVEL: present ONLY with the head built (a flag-off model keeps its key set); the gate reads built.get("level_head", "off")
+--- a/stack/scripts/v8f_mini_train.py
++++ b/stack/scripts/v8f_mini_train.py
+@@ -148,6 +148,8 @@
+     "wm_aux": "lever:wm_aux", "w_wm_aux": "cfg:w_wm_aux",
+     # PREREG_V8F_PROOF_ADD177 (AXC1): `lever:wm_aux_ctx` = built_levers().get("wm_aux_ctx", 0) AND the context the BUILT loss's rollout calls received, per level, in the level loss and in the auxiliary (WMAux.built_aux: a wrapper on `rollout`, never the config) -> bad_wm_aux -> wm_aux_probe's ctx probe
+     "wm_aux_ctx": "lever:wm_aux_ctx",
++    # PREREG_V8F_PROOF_ADD178 (AXC1D): `lever:wm_aux_depth_bal` = built_levers().get("wm_aux_depth_bal", 0) AND the reduction the BUILT loss's imagined-state calls used, per level (WMAux.built_aux `imag_reduction`: the branch every call took, never the config) -> bad_wm_aux -> wm_aux_depth_probe
++    "wm_aux_depth_bal": "lever:wm_aux_depth_bal",
+     "t_stok_dir": "data:stok", "t_stok_shuffle": "data:stok", "freeze": "lever:frozen", "v10_md5": "data:v10_md5",
+ }
+ 
+@@ -356,6 +358,8 @@
+     ap.add_argument("--wm-aux-ctx", dest="wm_aux_ctx", type=int, choices=(0, 1), default=0,
+                     help="PREREG_V8F_PROOF_ADD177: the context of the auxiliary's imagined states. 0 (default) = the states of the level loss's own free run (context 3), every earlier arm bit for bit; 1 = a second free run at context 1, the readers' form "
+                          "(the level loss keeps its own run). Needs --wm-aux lead30 and at least one --wm-rollout-k above 1")
++    ap.add_argument("--wm-aux-depth-bal", dest="wm_aux_depth_bal", type=int, choices=(0, 1), default=0,
++                    help="PREREG_V8F_PROOF_ADD178: the reduction of the auxiliary's imagined-state loss. 0 (default) = the mean over every valid (anchor, depth) entry, every earlier arm bit for bit; 1 = averaged over the valid entries of each depth first, then over the depths that have an entry (each depth carries equal total weight). Needs --wm-aux lead30 and at least one --wm-rollout-k above 1")
+     ap.add_argument("--w-wm-aux", dest="w_wm_aux", type=float, default=0.0,
+                     help="PREREG_V8F_PROOF_ADD174: the weight of the auxiliary term in the total. 0.0 (default) with --wm-aux off; must be > 0 with lead30 (a head with no loss is refused) and exactly 0.0 with off (a weight with no head is refused). "
+                          "The value is fixed by the card's rule (step 0: w_wm_aux x term = 0.25 x w_wm x the world model's term, selfcheck.json wm_aux_probe.w_wm_aux_for_quarter_wm_share), written into the argv and never tuned")
+@@ -469,6 +473,7 @@
+                            level_head=a.level_head, w_level=a.w_level,
+                            wm_aux=a.wm_aux,                                                   # PREREG_V8F_PROOF_ADD174: the ONE line that applies --wm-aux (a mutation replaces it)
+                            w_wm_aux=a.w_wm_aux,
++                           wm_aux_depth_bal=a.wm_aux_depth_bal,                               # PREREG_V8F_PROOF_ADD178: the ONE line that applies --wm-aux-depth-bal (a mutation replaces it)
+                            wm_aux_ctx=a.wm_aux_ctx,                                           # PREREG_V8F_PROOF_ADD177: the ONE line that applies --wm-aux-ctx (a mutation replaces it)
+                            lead_head=a.lead_head, w_lead=a.w_lead, aux_cond=a.aux_cond,
+                            w_op=a.w_op, w_tac_traj=a.w_tac_traj,                      # PREREG_V8F_OTBAND: the lines that apply the band levers (a mutation deletes them)
+@@ -867,7 +872,7 @@
+ #: PREREG_V8F_MRATE: every other lever a WM-only argv must leave at its parser default (the readers, heads and planner are frozen and never run: a lever on them is declared and does nothing)
+ WM_ONLY_DEFAULT_DESTS = ("navonly", "no_consistency", "cons_absent", "code_mix", "o_interface", "w_acc", "launch_intent_w", "level_head", "w_level", "lead_head", "w_lead", "aux_cond", "detach_upper",
+                          "ego_perturb_p", "ego_perturb_yawrate_std", "dagger_p", "dagger_bank", "dagger_bank_sha256", "ego_perturb_with_dagger", "recover_p", "recover_dev_bank", "recover_dev_bank_sha256",
+-                         "encoder", "lora_lr", "frames_root", "accum", "enc_ckpt", "window_start", "w_op", "w_tac_traj", "t_stok_dir", "t_stok_shuffle", "freeze", "v10_md5", "wm_aux", "w_wm_aux", "wm_aux_ctx")
++                         "encoder", "lora_lr", "frames_root", "accum", "enc_ckpt", "window_start", "w_op", "w_tac_traj", "t_stok_dir", "t_stok_shuffle", "freeze", "v10_md5", "wm_aux", "w_wm_aux", "wm_aux_ctx", "wm_aux_depth_bal")
+ 
+ 
+ def is_wm_param(name: str) -> bool:
+@@ -1699,6 +1704,11 @@
+     wc = int(a.wm_aux_ctx)                                                                           # PREREG_V8F_PROOF_ADD177
+     if built.get("wm_aux_ctx", 0) != wc:
+         bad.append(f"lever wm_aux_ctx: declared {wc} but built {built.get('wm_aux_ctx', 0)}")
++    wd = int(a.wm_aux_depth_bal)                                                                     # PREREG_V8F_PROOF_ADD178
++    if built.get("wm_aux_depth_bal", 0) != wd:
++        bad.append(f"lever wm_aux_depth_bal: declared {wd} but built {built.get('wm_aux_depth_bal', 0)}")
++    if wd != 0 and dc == "off":
++        bad.append(f"lever wm_aux_depth_bal: declared {wd} with --wm-aux off: a lever that is declared and does nothing")
+     if wc != 0 and dc == "off":
+         bad.append(f"lever wm_aux_ctx: declared {wc} with --wm-aux off: a lever that is declared and does nothing")
+     if abs(float(model.cfg.w_wm_aux) - w) > 1e-12:
+@@ -1724,6 +1734,12 @@
+     ks_built = [int(c_.rollout_k) for c_ in model.wm.stack.cfg]
+     if wc == 1 and all(k_ == 1 for k_ in ks_built):
+         bad.append("lever wm_aux_ctx: 1 declared with every rollout_k 1: there is no re-roll to change -- a lever that is declared and does nothing")
++    if wd == 1 and all(k_ == 1 for k_ in ks_built):
++        bad.append("lever wm_aux_depth_bal: 1 declared with every rollout_k 1: there is one depth only -- a lever that is declared and does nothing")
++    for i in range(3):                                                                              # PREREG_V8F_PROOF_ADD178: the reduction the BUILT loss used, per level (one imagined-state call each)
++        want = ["bal"] if wd == 1 else ["flat"]
++        if ba["imag_reduction"][i] != want:
++            bad.append(f"lever wm_aux_depth_bal: {wd} declared but the built loss's imagined-state reduction at level {i + 1} was {ba['imag_reduction'][i]} (exactly {want} required)")
+     pctx = [int(p_.pos.shape[0]) for p_ in model.wm.stack.predictors]
+     for i in range(3):                                                                              # PREREG_V8F_PROOF_ADD177: the contexts the BUILT loss's rollout calls received, per level
+         if wc == 1 and ba["aux_ctx"][i] != [1]:
+@@ -2517,6 +2533,7 @@
+         h.remove()
+     ks = sorted(k for k in o_full if k != "_keys_read" and torch.is_tensor(o_full[k]))
+     i2_equal = sorted(o_full) == sorted(o_strip) and all(torch.equal(o_full[k], o_strip[k]) for k in ks)
++    depthp = wm_aux_depth_probe(m, batch) if cfg.wm_aux_depth_bal == 1 else None                  # PREREG_V8F_PROOF_ADD178 (D1, D2): depth-balanced arms only (a flag-0 record keeps its key set)
+     ctxp = wm_aux_ctx_probe(m, batch) if cfg.wm_aux_ctx == 1 else None                            # PREREG_V8F_PROOF_ADD177 (R3 c1, c2): ctx-1 arms only (a ctx-0 record keeps its key set)
+     res = {"w_wm_aux_declared": W, "probe_n_bce": n_b, "probe_n_near": n_g, "probe_n_rate": n_r, "unmasked_enc_bce_gap_rate": [float(x) for x in cnt[0]], "unmasked_imag_bce_gap_rate": [float(x) for x in cnt[1]], **step0,
+            "term": term_w["wmaux"], "components": {k: term_w[k] for k in ("wmaux_bce", "wmaux_gap", "wmaux_rate")}, "total_w": t_w, "total_0": t_0, "contribution": t_w - t_0, "w_x_term": W * term_w["wmaux"],
+@@ -2554,10 +2571,65 @@
+             raise AssertionError(f"wm_aux ctx probe: the first imagined step must be bit-identical between the two forms at every level (differences {ctxp['c2_h0_diff_per_level']}): the switch changes more than the history")
+         if not (ctxp["c2_later_diff_per_level"][0] or 0.0) > 0.0:
+             raise AssertionError(f"wm_aux ctx probe: steps h >= 1 at level 1 do not differ between the two forms (difference {ctxp['c2_later_diff_per_level'][0]!r}): the auxiliary does not read a context-1 run")
++    if depthp is not None:
++        res["depth_probe"] = depthp
++        if depthp["d1a_equal_depth_integer_diff"] != 0.0:
++            raise AssertionError(f"wm_aux depth probe D1(a): equal valid counts per depth must give balanced minus flat EXACTLY 0.0 (difference {depthp['d1a_equal_depth_integer_diff']!r}): the reduction is not a mean of depth means")
++        if depthp["d1b_reach1_term_diff"] != 0.0:
++            raise AssertionError(f"wm_aux depth probe D1(b): at reach (1, 1, 1) the two reductions must give the same term exactly (difference {depthp['d1b_reach1_term_diff']!r}): the switch changes more than the weighting over depth")
++        if not depthp["d2_term_diff_balanced_minus_flat"] != 0.0:
++            raise AssertionError("wm_aux depth probe D2: on the real probe batch the balanced term equals the flat term exactly: the reduction does not weight the depths")
++        if not depthp["d2_deepest_share_balanced"] > depthp["d2_deepest_share_flat"]:
++            raise AssertionError(f"wm_aux depth probe D2: the deepest depth's share of the level-1 head gradient does not rise (flat {depthp['d2_deepest_share_flat']!r}, balanced {depthp['d2_deepest_share_balanced']!r})")
+     res["pass"] = True
+     return res
+ 
+ 
++def wm_aux_depth_probe(m, batch) -> dict:
++    """PREREG_V8F_PROOF_ADD178 section 3 (D1, D2), read from the BUILT loss of the copy ``m`` on the probe batch, the auxiliary's reduction switched on the copy (``wm.aux_depth_bal`` 1 against 0), same seeds, same batch.
++    D1(a): a batch whose depths hold equal numbers of valid entries (integer losses, power-of-two counts): balanced minus flat = EXACTLY 0.0. D1(b): a copy at reach (1, 1, 1): the two terms differ by EXACTLY 0.0. (D1(c), W = 0, is the
++    c3 control of the same probe.) D2: on the real batch the term differs, and the deepest depth's share of the level-1 head gradient (the head gradient of that depth's entries over the head gradient of all imagined entries, the weights read
++    from the BUILT term as d term / d entry-loss) rises."""
++    wm, saved = m.wm, m.wm.aux_depth_bal
++
++    def run(mm, bal, diag=False):
++        mm.wm.aux_depth_bal = bal
++        mm.wm._diag = {} if diag else None
++        mm.zero_grad(set_to_none=True)
++        torch.manual_seed(20261105)
++        out = mm.loss(dict(batch), p_gt=0.5, gen=torch.Generator().manual_seed(11))
++        return out["terms"]["wmaux"], mm.wm._diag
++
++    def deepest_share(bal):
++        term, dg = run(m, bal, True)
++        if not term.requires_grad:                                                               # a detached term has no gradient to read: the share is NaN and the D2 clause refuses
++            m.wm._diag = None
++            return float('nan'), float(term.detach()), []
++        v, mk = dg[1][0]["v"], dg[1][0]["m"]                                                      # level 1, its single imagined-state call: v = (bce, gap, rate) each [B, I, k]
++        w = torch.autograd.grad(term, list(v), retain_graph=True, allow_unused=True, materialize_grads=True)                                 # the weight the BUILT term gives every entry loss
++        hw, kd = m.wm.aux_heads[0].weight, int(v[0].shape[2])
++        g_all = torch.autograd.grad(sum((x * y.detach()).sum() for x, y in zip(v, w)), hw, retain_graph=True)[0]
++        g_deep = torch.autograd.grad(sum((x * y.detach())[:, :, kd - 1].sum() for x, y in zip(v, w)), hw, retain_graph=True)[0]
++        per_depth_w = [float(sum(y.detach()[:, :, h].sum() for y in w)) for h in range(kd)]
++        m.wm._diag = None
++        return float(g_deep.norm() / g_all.norm()), float(term.detach()), per_depth_w
++    try:
++        sh1, t1, w1 = deepest_share(1)
++        sh0, t0, w0 = deepest_share(0)
++        mc = copy.deepcopy(m)
++        for c_ in mc.wm.stack.cfg:
++            c_.rollout_k = 1
++        with torch.no_grad():
++            c1 = float(run(mc, 1)[0])
++            c0 = float(run(mc, 0)[0])
++    finally:
++        wm.aux_depth_bal, wm._diag = saved, None
++    vi = torch.arange(1, 9, dtype=torch.float32).reshape(1, 2, 4).repeat(2, 1, 1)                   # [B=2, I=2, k=4] integer losses; every depth holds 4 valid entries (a power of two)
++    eq = M.wm_aux_depth_mean(vi, torch.ones(2, 2, 4, dtype=torch.bool)) - (vi * 1.0).sum() / torch.tensor(16.0)
++    return {"d1a_equal_depth_integer_diff": float(eq), "d1b_reach1_term_diff": abs(c1 - c0), "d1b_terms_bal_flat": [c1, c0], "d2_term_balanced_flat": [t1, t0], "d2_term_diff_balanced_minus_flat": t1 - t0,
++            "d2_deepest_share_balanced": sh1, "d2_deepest_share_flat": sh0, "d2_per_depth_weight_balanced": w1, "d2_per_depth_weight_flat": w0, "deepest_depth": len(w1)}
++
++
+ def wm_aux_ctx_probe(m, batch) -> dict:
+     """PREREG_V8F_PROOF_ADD177 section 4 (R3 c1, c2), read from the BUILT loss of the copy ``m`` on the probe batch. A forward hook on each head records the IMAGINED states (4-D inputs) the auxiliary hands it, once with the auxiliary's
+     context set to 0 (the level loss's own run) and once to 1 (the re-roll), same seeds, same batch. c2: the first imagined step (h = 0) of every level differs by EXACTLY 0.0 and the later steps (h >= 1) by > 0 at level 1.
+@@ -3756,6 +3828,8 @@
+         levers["wm_strides_readback"] = wm_strides_readback(a, cfg, model)
+     if wm_ladder_named(a):                                              # PREREG_V8F_LADDER: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT measurements
+         levers["wm_ladder_readback"] = wm_ladder_readback(a, cfg, model, info)
++    if a.wm_aux_depth_bal != 0:                                         # PREREG_V8F_PROOF_ADD178: lever-ON launches only (a flag-0 selfcheck.json keeps its key set): the reduction the BUILT loss's imagined-state calls used
++        levers["wm_aux_depth_bal_readback"] = {"declared": int(a.wm_aux_depth_bal), "imag_reduction": model.wm.built_aux(cfg.hmax)["imag_reduction"], "rollout_k": [int(c_.rollout_k) for c_ in model.wm.stack.cfg]}
+     if a.wm_aux_ctx != 0:                                               # PREREG_V8F_PROOF_ADD177: lever-ON launches only (a ctx-0 selfcheck.json keeps its key set): the contexts the BUILT loss's rollout calls received
+         bax = model.wm.built_aux(cfg.hmax)
+         levers["wm_aux_ctx_readback"] = {"declared": int(a.wm_aux_ctx), "aux_ctx": bax["aux_ctx"], "loss_ctx": bax["loss_ctx"], "rollout_k": [int(c_.rollout_k) for c_ in model.wm.stack.cfg]}
