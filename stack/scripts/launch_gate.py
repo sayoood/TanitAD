@@ -4209,6 +4209,10 @@ def full_profile_live_reasons(prof: dict, launch_argv: list[str], run_argv: list
     if lld.get("on"):
         det["r10_light"] = lld
     reasons += llr
+    wlr, wld = r10wps_live_reasons(launch_argv, rows)                     # R10-WPS (inert without its four flags)
+    if wld.get("on"):
+        det["r10_wps"] = wld
+    reasons += wlr
     return reasons, det
 
 
@@ -5582,6 +5586,9 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
     # built (an all-unlabelled batch writes the attached exact zero), so it must be present and finite on every logged smoke row; the labelled-window count rides beside it.
     "w_r10_bev_sem": (lambda a: bool(getattr(a, "r10_bev_sem", False)) and _w(a, "w_r10_bev_sem") > 0,
                       ("r10_bev_sem", "r10_bev_n_labelled", "r10_bev_n_cells"), 1.0, "refcv10 R10-BEV: the BEV semantic head's cross-entropy on the pooled planner BEV"),
+    # refcv10 P1 R10-WPS: `r10_wps` is written by `refcv10_wps.loss_term` (the UNWEIGHTED loss, attached) on EVERY training step once the heads are built; the labelled-window / valid-waypoint counts ride beside it.
+    "w_r10_wps": (lambda a: bool(getattr(a, "r10_wps", False)) and _w(a, "w_r10_wps") > 0,
+                  ("r10_wps", "r10_wps_drv", "r10_wps_occ", "r10_wps_dist", "r10_wps_n_labelled", "r10_wps_n_wp"), 1.0, "refcv10 P1 R10-WPS: waypoint scene supervision on the bev_wp samples"),
     "w_r8_drivable": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_drivable") > 0
                       and bool(getattr(a, "r8_critic_drivable", False))
                       and str(getattr(a, "map_hires", "off")) == "on", ("r8_drv",), 1.0,
@@ -6983,6 +6990,49 @@ def r10light_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[lis
     if not n_pos > 0:
         out.append("R10-LIGHT: `r10_light_n_pos` totals 0 over the smoke: no red-light positive reached the loss, so the TL_RED term is live on negatives only")
     return out, det
+
+
+_R10W_FLAGS = ("--r10-wps", "--w-r10-wps", "--r10-wps-labels", "--r10-wps-labels-md5")
+_R10W_KEYS = ("r10_wps", "r10_wps_n_windows", "r10_wps_n_labelled", "r10_wps_n_wp", "r10_wps_n_drv_pos", "r10_wps_n_occ_pos", "r10_wps_drv_auroc", "r10_wps_occ_auroc")
+
+
+def r10wps_live_reasons(launch_argv: list[str], rows: list[dict]) -> tuple[list[str], dict]:
+    """R10-WPS (refcv10 P1), G-LIVE on the SMOKE's rows: inert without any of its four flags. The flags are mutually required. Every logged smoke row carries the keys as finite numbers,
+    `r10_wps_n_labelled` equals `r10_wps_n_windows` on every row (the label join reached the batch), the smoke totals `r10_wps_n_wp` > 0 (a waypoint was inside the grid and labelled),
+    carry BOTH drivable classes and BOTH occupancy classes (positives > 0 and < the valid total / occupied positives > 0): a head fed a constant label learns the prior and reads as a result.
+    declared and untested is a FAIL."""
+    on = [has_flag(launch_argv, f) for f in _R10W_FLAGS]
+    if not any(on):
+        return [], {"on": False}
+    if not all(on):
+        return [f"R10-WPS: the flags {_R10W_FLAGS} are mutually required; missing {[f for f, o in zip(_R10W_FLAGS, on) if not o]}"], {"on": True}
+    det: dict[str, Any] = {"on": True, "n_rows": len(rows)}
+    if not rows:
+        return ["R10-WPS: the smoke has no logged row: the waypoint scene term cannot be read (declared and untested is a FAIL)"], det
+    out: list[str] = []
+    for k in _R10W_KEYS:
+        bad = [r.get("step") for r in rows if not (isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and math.isfinite(r.get(k)))]
+        if bad:
+            out.append(f"R10-WPS: `{k}` is missing or non-finite on {len(bad)} of {len(rows)} smoke row(s) (steps {bad[:5]}): the term is not wired into the loss telemetry")
+    if out:
+        return out, det
+    short = [r.get("step") for r in rows if float(r["r10_wps_n_labelled"]) != float(r["r10_wps_n_windows"])]
+    if short:
+        out.append(f"R10-WPS: `r10_wps_n_labelled` != `r10_wps_n_windows` on {len(short)} row(s) (steps {short[:5]}): the label join did not reach the whole batch")
+    n_wp = sum(float(r["r10_wps_n_wp"]) for r in rows)
+    n_dp = sum(float(r["r10_wps_n_drv_pos"]) for r in rows)
+    n_op = sum(float(r["r10_wps_n_occ_pos"]) for r in rows)
+    det.update({"n_wp_total": n_wp, "n_drv_pos_total": n_dp, "n_occ_pos_total": n_op})
+    if not n_wp > 0:
+        out.append("R10-WPS: `r10_wps_n_wp` totals 0 over the smoke: no waypoint was valid (inside the grid, <= 4 s, labelled): the heads read nothing")
+    if not n_dp > 0:
+        out.append("R10-WPS: no drivable-positive waypoint reached the loss over the smoke (a constant `not drivable` label)")
+    if n_wp > 0 and not n_dp < n_wp:
+        out.append("R10-WPS: every valid waypoint of the smoke is drivable (a constant label)")
+    if not n_op > 0:
+        out.append("R10-WPS: no occupied-positive waypoint reached the loss over the smoke (a constant `free` label): the occupancy head would learn the prior")
+    return out, det
+
 
 
 def r10bev_dose_amortized(launch_argv: list[str], smoke_rows: list[dict]) -> dict | None:

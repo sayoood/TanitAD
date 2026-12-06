@@ -180,6 +180,9 @@ class BEVWaypointSampler(nn.Module):
         self.value_proj = nn.Conv2d(c.d_bev, c.d_model, 1)
         self.output_proj = nn.Linear(c.d_model, c.d_model)
         self.gate = nn.Parameter(torch.zeros(1))
+        #: refcv10 P1 / R10-WPS: None = the tip's sampler, line for line. `refcv10_wps.attach` sets a `Tap` + the layer index; the sampler then hands (layer, sampled, pos) to it in TRAINING mode.
+        self._wps_tap = None
+        self._wps_layer = -1
         self.offset_head = (nn.Linear(c.d_model, c.n_points * 2)
                             if c.learned_offsets else None)
         if self.offset_head is not None:
@@ -250,6 +253,8 @@ class BEVWaypointSampler(nn.Module):
         sampled = F.grid_sample(value, g.reshape(b, n, s, 2), mode="bilinear",
                                 padding_mode=self.cfg.padding_mode,
                                 align_corners=False)             # [B, d, N, S]
+        if self._wps_tap is not None and self.training:          # refcv10 R10-WPS: the per-waypoint feature the plan reads, and the address it was read at
+            self._wps_tap.add(self._wps_layer, sampled, pos)
         out = (w.unsqueeze(1) * sampled).sum(dim=-1)             # [B, d, N]
         out = self.output_proj(out.permute(0, 2, 1).contiguous())
         return queries + self.gate * out

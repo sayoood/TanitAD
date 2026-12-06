@@ -442,6 +442,7 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     tr._r9ph.attach(model, args)      # refcv9 C10: model._r9_photometric so G-DVB reads the same build as train(); the eval forward never augments (compute_losses_* augment only under model.training) (OFF: nothing)
     tr._bw.attach(model, args)        # refcv9 T1: the zero-init fuse on model._map_hires + the hook on its lift, so the strict load reads the trained fuse into the same build; the eval caller must stage the history (bev_warp_flag.stage) before model(...) (OFF: nothing)
     tr._r10b.attach(model, args)      # refcv10 R10-BEV: the training-only BEV semantic head on model._perception, so the strict load reads the trained state_dict into the same build; NEVER called by the eval forward (OFF: nothing)
+    tr._r10w.attach(model, args)      # refcv10 P1 R10-WPS: the training-only waypoint scene heads on model._perception (+ the sampler tap, inert in eval mode), so the strict load reads the trained state_dict into the same build; NEVER called by the eval forward (OFF: nothing)
     # refcv9 GEVAL-AUXSTAMP: the trainer stamps `perception.branch_params` AFTER every attach (train(): `_bbf/_pwf/_bda/_p3f/_bc5.attach`, then
     # `"branch_params": model._perception.param_breakdown()`); `build_perception_block` stamped it BEFORE `_bda` / `_bc5` / `_p3f`, so every arm whose
     # attach adds parameters to `model._perception` (B1 depth head, B2 / B2c head, B4 decoder depth + pfq) failed G-EVAL's stamp check by exactly

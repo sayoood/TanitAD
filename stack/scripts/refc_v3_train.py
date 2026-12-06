@@ -120,6 +120,8 @@ from tanitad.train import box_depth_aux_flag as _bda  # noqa: E402  refcv9 C3: -
 from tanitad.refs import refcv10_light as _r10l  # noqa: E402  refcv10 P7(d) R10-LIGHT (red-light LABELS for the TL_RED goal head on NAVSIM): --r10-light-labels / --r10-light-labels-md5 (OFF: nothing)
 from tanitad.refs import refcv10_bevsem as _r10b  # noqa: E402  refcv10 R10-BEV (the BEV semantic head on the planner BEV, NAVSIM labels): --r10-bev-sem / --w-r10-bev-sem / --r10-bev-labels(-md5) (OFF: nothing)
 from tanitad.refs import refcv10_bev_resume as _r10bres  # noqa: E402  refcv10 R10-BEV (the warm restart admitting the new head)
+from tanitad.refs import refcv10_wps as _r10w  # noqa: E402  refcv10 P1 R10-WPS (waypoint scene supervision on the `bev_wp` samples, NAVSIM labels): --r10-wps / --w-r10-wps / --r10-wps-labels(-md5) (OFF: nothing)
+from tanitad.refs import refcv10_wps_resume as _r10wres  # noqa: E402  refcv10 P1 R10-WPS (the warm restart admitting the new heads)
 from tanitad.train import bev_dose_ctl as _bdc  # noqa: E402  refcv10 R10-BEV dose: the K2DC share controller attached to the r10_bev_sem term (--r10-bev-share-*; OFF = target None: nothing built)
 from tanitad.train import persp3d_aux_flag as _p3f  # noqa: E402  refcv9 C4: --r9-box-persp-aux / --w-box-persp (B2) and --r9-box-bev2-aux / --w-box-bev2 (B2c) (OFF: nothing)
 from tanitad.train import bev_warp_flag as _bw  # noqa: E402  refcv9 T1: --r9-bev-warp / --r9-bev-warp-lags / --r9-bev-warp-shuffle (OFF: nothing)
@@ -209,6 +211,8 @@ _pwf.register_dvb_levers(_dvb.register)
 _bda.register_dvb_levers(_dvb.register)
 # refcv10 R10-BEV: --r10-bev-sem is a `built` lever (the head on the perception branch), --w-r10-bev-sem a `loss` lever (model._w_r10_bev_sem), the label path / md5 `elsewhere`
 _r10b.register_dvb_levers(_dvb.register)
+# refcv10 P1 R10-WPS: --r10-wps is a `built` lever (one head per sampler layer, the tap on each sampler), --w-r10-wps a `loss` lever, the label store path / md5 `elsewhere` (registered by refcv10_wps.register_dvb_levers)
+_r10w.register_dvb_levers(_dvb.register)
 # refcv10 P7(d) R10-LIGHT: --r10-light-labels is a `built` lever (model._r10_light: the TL_RED class TRAINABLE on the built model), the md5 `elsewhere`
 _r10l.register_dvb_levers(_dvb.register)
 # refcv10 R10-BEV dose: --r10-bev-share-target / -every / -group / --r10-bev-w-bounds are `built` levers (the controller object model._r10_bev_dose_ctl)
@@ -942,6 +946,7 @@ def _pin_refcv8(cfg, args) -> None:
     _bda.pin_args(args)          # refcv9 C3: --r9-box-depth-aux's refusals (needs the rig, --map-hires on, the join3d cuboids; a no-op when off)
     _r10l.pin_args(args)         # refcv10 P7(d) R10-LIGHT: --r10-light-labels / -md5 refusals (mutually required; needs --tac-decoder-v6, --w-tac-v6 > 0, the v9 release; a no-op when both are unset)
     _r10b.pin_args(args)         # refcv10 R10-BEV: --r10-bev-sem's refusals, BOTH directions (switch <-> weight <-> labels <-> md5 <-> map-hires-pool; a no-op when all four are off)
+    _r10w.pin_args(args)         # refcv10 P1 R10-WPS: --r10-wps's refusals, BOTH directions (switch <-> weight <-> labels <-> md5 <-> --bev-coupling; a separate arm from R10-BEV / R10-SCR; a no-op when all four are off)
     _p3f.pin_args(args)          # refcv9 C4: --r9-box-persp-aux / --r9-box-bev2-aux refusals (mutually exclusive; need the rig, --w-box3d > 0, the join3d cuboids; a no-op when off)
     _bc5.pin_args(args)          # refcv9 C5-REST: --r9-box-layers's refusals (needs --w-box3d > 0, no freeze; a no-op when unnamed)
     _bw.pin_args(args)           # refcv9 T1: --r9-bev-warp's refusals (--map-hires on, the timm shared trunk, no freeze / --ablate-frames; dead lags / shuffle refused; the rig OR the full model; a no-op when off)
@@ -3195,6 +3200,16 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
         "already": "refcv10_bevsem.pin_args (both directions: the switch with weight 0, or the weight / labels / md5 without the switch) + G-DVB "
                    "`w_r10_bev_sem` (model._w_r10_bev_sem is the declared weight)",
     },
+    "w_r10_wps": {
+        "flag": "--w-r10-wps",
+        "term": "refcv10 P1 R10-WPS: waypoint scene supervision (drivable / agent-occupied-at-its-own-time / distance-to-agent) on the bev_wp samples, training-only",
+        # the heads exist iff --r10-wps; they read the sampler's per-waypoint feature (--bev-coupling) and the batch's four r10_wps_* keys (--r10-wps-labels)
+        "gate": lambda a: (bool(getattr(a, "r10_wps", False)) and bool(getattr(a, "bev_coupling", False)) and bool(getattr(a, "r10_wps_labels", None)),
+                           "--w-r10-wps needs --r10-wps, --bev-coupling and --r10-wps-labels (the heads, the sampler whose feature they read, and the labels they train on)"),
+        "mask": None,
+        "already": "refcv10_wps.pin_args (both directions: the switch with weight 0, or the weight / labels / md5 without the switch) + G-DVB "
+                   "`w_r10_wps` (model._w_r10_wps is the declared weight)",
+    },
     "w_map_pv_aux": {
         "flag": "--w-map-pv-aux",
         "term": "refcv9 F1: the image-plane class CE on the FPN-fused map, target = the GT 10 cm raster re-projected through the lift's own ground-plane geometry",
@@ -5056,6 +5071,9 @@ class V3Dataset(RouteV21Dataset):
         # ---- refcv10 R10-BEV (--r10-bev-sem): the NAVSIM BEV-semantic label of the window's t0 frame, joined on (clip, raw row); ALWAYS both keys when on; OFF: ds._r10_bev is unset ---- #
         if getattr(self, "_r10_bev", None) is not None:
             item.update(_r10b.item_fields(self._r10_bev, int(ep.episode_id), int(t) + int(w) - 1 + self._raw_offset(ep)))
+        # ---- refcv10 P1 R10-WPS (--r10-wps): the NAVSIM scene of the window's t0 frame (drivable mask + the future agent boxes at the labelled slots' frames), joined on clip; ALWAYS all four keys when on; OFF: ds._r10_wps is unset ---- #
+        if getattr(self, "_r10_wps", None) is not None:
+            item.update(_r10w.item_fields(self._r10_wps, int(ep.episode_id), int(t) + int(w) - 1 + self._raw_offset(ep)))
         return item
 
 
@@ -6091,6 +6109,7 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
     if _r8_prep is None and str(getattr(cfg.refcv8, "speed_input", "") or "") and "v_max_ms" in batch:
         _r8_prep = {"fwd": r8train.speed_only_fwd(model, batch, device), "speed_only": True}
     _fwd = model if _r8_prep is None else (lambda *_a, **_k: model(*_a, **{**_k, **_r8_prep["fwd"]}))
+    _r10w.begin(model)       # refcv10 P1 R10-WPS: clear the sampler tap before the training forward (OFF: nothing)
     out = _fwd(frames, nav_cmd=nav_cmd, v0=v0, steps=steps, lan=lan,
                 ego_state=ego_state, nav_args=nav_args,
                 v_max_ms=v_max_ms, v_max_valid=v_max_valid,
@@ -7151,6 +7170,10 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
     _r10b_term = _r10b.loss_term(model, out, batch, device, extra)
     if _r10b_term is not None:
         loss = loss + _r10b_term
+    # ---- refcv10 P1 R10-WPS: the waypoint scene heads on the `bev_wp` samples (TRAINING forward only; OFF / eval mode: returns None). REFUSES rather than skips: no tapped sample, or a batch without the four keys, is a SystemExit. ---- #
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+    if _r10w_term is not None:
+        loss = loss + _r10w_term
 
     # ---- refcv7 (PI 2026-09-19): WTA proposals + the disentangled scorer ----
     # ⛔ Both terms are ABSENT from the graph at weight 0 (not multiplied by 0),
@@ -10330,6 +10353,7 @@ def train(args) -> dict:
         _bda.attach(model, args)                             # refcv9 C3: the training-only depth head on model._perception + model._w_box_depth (OFF: nothing)
         _p3f.attach(model, args)                             # refcv9 C4: the training-only B2 head (or the B2c BEV head) on model._perception + its weight attribute (OFF: nothing)
         _r10b.attach(model, args)                           # refcv10 R10-BEV: the training-only BEV semantic head on model._perception + model._w_r10_bev_sem; BEFORE the optimiser (its parameters must be in it) (OFF: nothing)
+        _r10w.attach(model, args)                           # refcv10 P1 R10-WPS: the training-only heads on model._perception (one per `bev_wp` sampler layer), the tap on every sampler, model._w_r10_wps; BEFORE the optimiser (OFF: nothing)
         if _bc5.s8_named(args):                              # refcv9 C5 lever 3: the horizon row is read off the rig camera bank (built again below, M18); OFF: nothing
             model._rig_camera, _ = _build_rig_camera(cfg, args)
         _bc5.attach(model, args)                             # refcv9 C5-REST: the box3d decoder deepened to --r9-box-layers N, D2 cap re-checked (OFF: nothing)
@@ -11348,6 +11372,7 @@ def train(args) -> dict:
     _p3f.attach_dataset(ds, model, args)    # refcv9 C4: B2's / B2c's targets are built in the DataLoader workers (ds._r9_p3; OFF: nothing)
     _bw.attach_dataset(ds, model, args)     # refcv9 T1: the history (past frames + past poses) is read in the DataLoader workers (ds._r9_bw; OFF: nothing)
     _r10b_stats = _r10b.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10b.is_on(args) else {})    # refcv10 R10-BEV: the NAVSIM BEV-semantic labels, joined on (clip, raw row) for EVERY window at launch (ds._r10_bev; OFF: nothing, no manifest read)
+    _r10w_stats = _r10w.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10w.is_on(args) else {})    # refcv10 P1 R10-WPS: the NAVSIM scene labels, joined on clip for EVERY window at launch (ds._r10_wps; OFF: nothing, no store read)
     _train_sampler = ResumableEpochSampler(len(ds), int(args.seed), int(args.batch))
     dl = torch.utils.data.DataLoader(
         ds, batch_size=args.batch, sampler=_train_sampler, num_workers=args.workers,
@@ -11393,6 +11418,7 @@ def train(args) -> dict:
     _ema_resume = _b1_resume = None       # refcv8 R8-WARMUP: what the resumed checkpoint carries
     _r10_warm = None                      # refcv10 R10-SCR: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10b_warm = None                     # refcv10 R10-BEV: the exempt warm-restart record (None: strict resume, or a fresh start)
+    _r10w_warm = None                     # refcv10 P1 R10-WPS: the exempt warm-restart record (None: strict resume, or a fresh start)
     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
     if ck.exists():
         state = torch.load(ck, map_location=device, weights_only=False)
@@ -11402,6 +11428,8 @@ def train(args) -> dict:
         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
         if _r10_cfg.enabled and _r10b.is_on(args):               # R10 stack merge: ONE warm-restart branch per launch; the two levers are separate arms
             raise SystemExit("[r10] --online-pdm-scorer (R10-SCR) and --r10-bev-sem (R10-BEV) are separate arms: launch ONE (the warm restart admits one head set)")
+        if _r10w.is_on(args) and (_r10_cfg.enabled or _r10b.is_on(args)):               # refcv10 P1: the same rule, for the third head set
+            raise SystemExit("[r10] --r10-wps is a separate arm from R10-SCR / R10-BEV: launch ONE (the warm restart admits one head set)")
         _bdc.resume_guard(state, _bdose, warm_restart=bool(_r10b.is_on(args) and not _r10bres.state_has_new_keys(state)))     # R10-BEV dose: the same, with the ONE exemption of the head's own warm restart (A1's ckpt predates the controller)
         if _r10_cfg.enabled and not _r10res.state_has_new_keys(state):
             # refcv10 R10-SCR: A1's ckpt.pt has no scorer heads -- the ONE declared exemption (refcv10_resume), nothing else relaxes
@@ -11413,6 +11441,11 @@ def train(args) -> dict:
             _r10b_warm = _r10bres.warm_resume(model, opt, state)
             print("[r10-bev] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
                 _r10b_warm["n_new_keys"], _r10bres.NEW_PREFIX), flush=True)
+        elif _r10w.is_on(args) and not _r10wres.state_has_new_keys(state):
+            # refcv10 P1 R10-WPS: A1's ckpt.pt has no waypoint scene heads -- the ONE declared exemption (refcv10_wps_resume), nothing else relaxes
+            _r10w_warm = _r10wres.warm_resume(model, opt, state)
+            print("[r10-wps] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
+                _r10w_warm["n_new_keys"], _r10wres.NEW_PREFIX), flush=True)
         else:
             model.load_state_dict(state["model"])          # strict — resume exact
             opt.load_state_dict(state["opt"])
@@ -11780,6 +11813,10 @@ def train(args) -> dict:
         "r10_warm_restart": _r10_warm,
         # refcv10 R10-BEV: what the launch declares AND what was built (None when the switch is off: a default config.json is unchanged)
         "r10_bev_sem": (_r10b.stamp(model, args) if _r10b.is_on(args) else None),
+        # refcv10 P1 R10-WPS: what the launch declares AND what was built (None when OFF: a default config.json is unchanged)
+        "r10_wps": (_r10w.stamp(model, args) if _r10w.is_on(args) else None),
+        "r10_wps_labels": (_r10w_stats or None),
+        "r10_wps_warm_restart": _r10w_warm,
         "r10_bev_labels": (_r10b_stats or None),
         # refcv10 P7(d) R10-LIGHT: what the launch declares AND what was built (None when OFF: a default config.json is unchanged)
         "r10_light_labels": (_r10l.stamp(model, args) if _r10l.is_on(args) else None),
@@ -11934,6 +11971,8 @@ def train(args) -> dict:
                     _ema_resume = _r10res.extend_ema_state(_ema_resume, _ema, model)
                 if _r10b_warm is not None:                 # refcv10 R10-BEV: the shadow gains the new head (live init); everything else is the checkpoint's
                     _ema_resume = _r10bres.extend_ema_state(_ema_resume, _ema, model)
+                if _r10w_warm is not None:                 # refcv10 P1 R10-WPS: the shadow gains the new heads (live init); everything else is the checkpoint's
+                    _ema_resume = _r10wres.extend_ema_state(_ema_resume, _ema, model)
                 _ema.load_state_dict(_ema_resume, model)
             except _wema.EMAStateError as e:
                 raise SystemExit(f"[v3] ⛔ resume REFUSED: the checkpoint's EMA does not fit this run: {e}")
@@ -13862,6 +13901,8 @@ def build_parser() -> argparse.ArgumentParser:
     # ---- refcv10 R10-BEV (PI 2026-12-04): a BEV semantic head on the planner's pooled BEV, NAVSIM labels. ALL DEFAULTS DISABLE IT (the zero-default invariant); the
     # launch profile `r10bev` REQUIRES the switch, a positive weight, the label store and its md5 in the argv, so the lever is always named.
     _r10b.add_arguments(g8)
+    # ---- refcv10 P1 R10-WPS (PI 2026-12-06): waypoint scene supervision on the `bev_wp` samples, NAVSIM labels. ALL DEFAULTS DISABLE IT; the flags are mutually required.
+    _r10w.add_arguments(g8)
     # ---- refcv10 P7(d) R10-LIGHT (PI 2026-12-05): red-light LABELS for the TL_RED goal head on NAVSIM. ALL DEFAULTS DISABLE IT; the two flags are mutually required ---- #
     _r10l.add_arguments(g8)
     g8.add_argument("--r8-critic-drivable", action="store_true",
