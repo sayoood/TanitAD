@@ -1844,6 +1844,12 @@ E1_BOX_AUX_FLAGS: tuple = ("--r9-box-depth-aux", "--r9-box-persp-aux", "--r9-box
 #: the record keys an aux-carrying argv's box record stamps (the harness writes them, `box_aux_stamp_reasons` reads them)
 E1_BOX_AUX_STAMP = "aux_heads_not_certified"
 E1_BOX_AUX_STAMP_WHY = "aux_heads_not_certified_why"
+#: refcv10 E1-REC5 (MM, PINNED): the R10 TRAINING-ONLY heads (R10-BEV `--r10-bev-sem`, R10-WPS `--r10-wps`) -- built like E1-REC3's aux heads: the box harness
+#: does NOT build them (`g_box_overfit.R10_TRAINONLY`; they refuse a batch without R10 labels) and stamps `r10_heads_not_certified`; `box_r10_stamp_reasons` judges it.
+#: `--online-pdm-scorer` (R10-SCR) is an INFERENCE lever: NOT in this set. Pinned to `g_box_overfit.R10_FLAGS` by a test.
+E1_R10_TRAINONLY_FLAGS: tuple = ("--r10-bev-sem", "--r10-wps")
+E1_R10_STAMP = "r10_heads_not_certified"
+E1_R10_STAMP_WHY = "r10_heads_not_certified_why"
 #: ⭐ C5-INTEG (MM 207ebd, PINNED -- do not reopen): `--r9-box-perframe-queries` is an OWN-head lever (it needs its `/2-b3` record) but its 200 SEEDS come from the
 #: perspective head -- an AUX head the replay harness STRIPS and cannot train on frozen frames -- so the replay builds a RANDOM FROZEN stand-in seed head. The own record
 #: therefore certifies the DECODE path (300 anchored slots, global anchors, the LR x10 `box_anchor` group, the staged camera) under ARBITRARY seeds and NEVER the seeds'
@@ -9044,6 +9050,32 @@ def box_aux_stamp_reasons(tag: str, rec: dict, argv: list[str]) -> tuple[list[st
     return out, det
 
 
+def box_r10_stamp_reasons(tag: str, rec: dict, argv: list[str]) -> tuple[list[str], dict]:
+    """E1-REC5 (MM, pinned): what a box overfit record says it does NOT certify about the R10 TRAINING-ONLY heads (`E1_R10_TRAINONLY_FLAGS`). Mirrors
+    `box_aux_stamp_reasons` line for line: a record bound to an argv that carries one must STAMP `r10_heads_not_certified` -- a list that EQUALS the
+    argv's R10 switch set -- and a one-line `r10_heads_not_certified_why`; no stamp passes only an argv with no R10 switch; a stamp that is not the argv's
+    set (missing, extra, duplicated, offered to an argv without R10) fails."""
+    want = sorted({f for f, _ in flag_pairs(argv) if f in E1_R10_TRAINONLY_FLAGS})
+    stamp = rec.get(E1_R10_STAMP)
+    why = rec.get(E1_R10_STAMP_WHY)
+    det = {"argv_r10_set": want, "record_stamp": stamp}
+    out: list[str] = []
+    if stamp is None:
+        if want:
+            out.append(f"{tag}: the launch argv carries the training-only R10 head(s) {want} but the record stamps no "
+                       f"`{E1_R10_STAMP}` (a /1 box record certifies the INFERENCE heads only and must say which R10 heads it "
+                       f"does NOT certify)")
+        return out, det
+    if not (isinstance(stamp, list) and all(isinstance(x, str) for x in stamp)):
+        out.append(f"{tag}: the record's `{E1_R10_STAMP}` is {stamp!r}, not a list of flags")
+    elif sorted(stamp) != want or len(set(stamp)) != len(stamp):
+        out.append(f"{tag}: the record's `{E1_R10_STAMP}` is {sorted(stamp)}, the launch argv's R10 set is {want} "
+                   f"(the stamp must EQUAL it: a record never covers another arm's R10 heads)")
+    elif stamp and not (isinstance(why, str) and why.strip()):
+        out.append(f"{tag}: the record stamps `{E1_R10_STAMP}` {sorted(stamp)} but no one-line `{E1_R10_STAMP_WHY}`")
+    return out, det
+
+
 def box_pfq_stamp_reasons(tag: str, rec: dict, argv: list[str]) -> tuple[list[str], dict]:
     """C5-INTEG (MM 207ebd, pinned): what a box overfit record says it does NOT certify about lever 4's per-frame SEEDS. The replay harness cannot train the
     perspective head the seeds come from, so it builds a random frozen stand-in: a record bound to an argv that carries `--r9-box-perframe-queries`
@@ -9140,6 +9172,10 @@ def judge_box_own_record(row: dict, record: str | None, argv_sha: str, argv: lis
         r_aux, d_aux = box_aux_stamp_reasons(tag, rec, argv)
         reasons += r_aux
         det["aux_heads_not_certified"] = d_aux
+        r_r10, d_r10 = box_r10_stamp_reasons(tag, rec, argv)         # E1-REC5: ... and an R10 argv's record must say the R10 heads are NOT certified
+        reasons += r_r10
+        if d_r10["argv_r10_set"] or d_r10["record_stamp"] is not None:
+            det["r10_heads_not_certified"] = d_r10
         r_pfq, d_pfq = box_pfq_stamp_reasons(tag, rec, argv)         # C5-INTEG: ... and a per-frame-query argv's record must say the SEEDS are NOT certified
         reasons += r_pfq
         if d_pfq["argv_pfq_set"] or d_pfq["record_stamp"] is not None:
@@ -9297,6 +9333,10 @@ def judge_box_overfit(prof: dict, record: str | None, commit: str, *, argv_sha: 
         reasons += r_aux
         if d_aux["argv_aux_set"]:
             det["aux_heads_not_certified"] = d_aux
+        r_r10, d_r10 = box_r10_stamp_reasons(tag, rec, argv)         # E1-REC5: a record bound to an R10 argv must say the R10 heads are NOT certified
+        reasons += r_r10
+        if d_r10["argv_r10_set"] or d_r10["record_stamp"] is not None:
+            det["r10_heads_not_certified"] = d_r10
         r_pfq, d_pfq = box_pfq_stamp_reasons(tag, rec, argv)         # C5-INTEG: a record bound to a per-frame-query argv must say the SEEDS are NOT certified
         reasons += r_pfq
         if d_pfq["argv_pfq_set"] or d_pfq["record_stamp"] is not None:

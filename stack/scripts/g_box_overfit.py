@@ -760,6 +760,47 @@ def strip_aux(launch_argv: list) -> tuple:
     return out, [f for f in AUX_FLAGS if f in launch_argv]
 
 
+#: refcv10 E1-REC5 (MM, PINNED): the R10 TRAINING-ONLY heads -- R10-BEV (``--r10-bev-sem``: BEV semantic head + its dose controller) and R10-WPS
+#: (``--r10-wps``). Built exactly like E1-REC3's aux heads: never called at inference, ``loss_term`` is None in eval and it REFUSES a training batch without
+#: R10 labels (the box harness's frozen frames carry none), so the harness does NOT build them. The build argv drops each switch and its value flags
+#: (``strip_r10``), the record stamps ``r10_heads_not_certified`` (+ a one-line reason), and the launch gate's /1 judge passes such a record only when
+#: that stamp EQUALS the argv's R10 switch set (``launch_gate.box_r10_stamp_reasons``). Their liveness is G-LIVE's and the post-run zero-gradient gate's.
+#: ``--online-pdm-scorer`` (R10-SCR) is an INFERENCE lever and is NEVER stripped. ``--grad-share-*`` is untouched. Switch set pinned to
+#: ``launch_gate.E1_R10_TRAINONLY_FLAGS`` by a test.
+R10_TRAINONLY = {
+    "--r10-bev-sem": ("--w-r10-bev-sem", "--r10-bev-labels", "--r10-bev-labels-md5", "--r10-bev-share-target", "--r10-bev-share-every",
+                      "--r10-bev-share-group", "--r10-bev-w-bounds"),
+    "--r10-wps": ("--w-r10-wps", "--r10-wps-labels", "--r10-wps-labels-md5"),
+}
+R10_FLAGS = tuple(R10_TRAINONLY)
+R10_STAMP = "r10_heads_not_certified"
+R10_STAMP_WHY = "r10_heads_not_certified_why"
+R10_WHY = ("training-only R10 head(s) (BEV semantic / waypoint-score): never called at inference and not built by this harness (they refuse a batch "
+           "without R10 labels, which frozen frames do not carry); this record certifies the INFERENCE heads in isolation -- the R10 head's liveness "
+           "is G-LIVE's and the post-run zero-gradient gate's")
+
+
+def strip_r10(launch_argv: list) -> tuple:
+    """-> (the argv without the R10 training-only switches and their value flags + value token(s), the R10 switches present, in ``R10_FLAGS`` order).
+    ``--flag=value`` is one token. Nothing else is touched."""
+    valued = {v for vs in R10_TRAINONLY.values() for v in vs}
+    out, i = [], 0
+    while i < len(launch_argv):
+        t = launch_argv[i]
+        head = str(t).split("=", 1)[0] if str(t).startswith("--") else None
+        if head in R10_TRAINONLY:                                   # valueless switch
+            i += 1
+        elif head in valued:                                        # flag + its value token(s)
+            i += 1
+            if "=" not in str(t):
+                while i < len(launch_argv) and not str(launch_argv[i]).startswith("--"):
+                    i += 1
+        else:
+            out.append(t)
+            i += 1
+    return out, [f for f in R10_FLAGS if any(str(x).split("=", 1)[0] == f for x in launch_argv)]
+
+
 def b3_record_fields(launch_argv: list) -> dict:
     """``{}`` for a launch argv with no ``--r9-box-*`` token (the record is then byte-for-byte what it was). B3's flags -> the ``/2-b3`` schema +
     the flags; aux flags -> ``aux_heads_not_certified`` + its reason (a B3 + aux argv gets both). An unknown ``--r9-box-*`` token is REFUSED."""
@@ -779,6 +820,9 @@ def b3_record_fields(launch_argv: list) -> dict:
     t1 = strip_t1(launch_argv)[1]
     if t1:                                                    # E1-REC4: the temporal BEV warp is not built here; the record says so
         out.update({T1_STAMP: t1, T1_STAMP_WHY: T1_WHY})
+    r10 = strip_r10(launch_argv)[1]
+    if r10:                                                   # E1-REC5: the R10 training-only heads are not built here; the record says so
+        out.update({R10_STAMP: r10, R10_STAMP_WHY: R10_WHY})
     return out
 
 
@@ -789,6 +833,7 @@ def harness_build_argv(launch_argv: list) -> tuple:
     says so (``aux_flags_not_built``, only when the launch argv carries any). E1-REC4: minus T1's flags (``strip_t1``; ``bev_warp_flags_not_built``)."""
     build, aux = strip_aux([x for x in launch_argv if x != "--trunk-compile"])
     build, t1 = strip_t1(build)                              # E1-REC4: T1's flags (and the lags' value) are not built either
+    build, r10 = strip_r10(build)                            # E1-REC5: the R10 training-only heads (and their value flags) are not built either
     rec = {"trunk_compile": False, "trunk_compile_in_launch_argv": "--trunk-compile" in launch_argv,
            "trunk_compile_why": ("harness: the launch argv's --trunk-compile (torch.compile of the backbone call only) is "
                                  "dropped for G-BOX-OVERFIT -- eager numerics, no compile warm-up; the binding run "
@@ -797,6 +842,8 @@ def harness_build_argv(launch_argv: list) -> tuple:
         rec["aux_flags_not_built"] = aux
     if t1:
         rec["bev_warp_flags_not_built"] = t1
+    if r10:
+        rec["r10_flags_not_built"] = r10
     return build, rec
 
 
@@ -860,7 +907,8 @@ def identity_block(launch_argv: list, harness: dict) -> dict:
     return dict(core, identity_sha256=identity_sha256(core),
                 launch_argv_sha256=hashlib.sha256(json.dumps(launch_argv, separators=(",", ":")).encode("utf-8")).hexdigest(),
                 effective_build_argv_exact=build, excluded_from_identity=dropped,
-                stamps={AUX_STAMP: list(tc.get("aux_flags_not_built", [])), T1_STAMP: list(tc.get("bev_warp_flags_not_built", []))},
+                stamps=dict({AUX_STAMP: list(tc.get("aux_flags_not_built", [])), T1_STAMP: list(tc.get("bev_warp_flags_not_built", []))},
+                            **({R10_STAMP: list(tc["r10_flags_not_built"])} if tc.get("r10_flags_not_built") else {})),
                 harness=harness)
 
 
