@@ -1352,7 +1352,7 @@ _R10W_OPEN = ({"id": "R10W-PREREG",
                "what": "the MM seals PREREG_R10WPS.md (LEVER-PASS + CAP GUARD, the four outcomes + INVALID-DOSE, the dose, the named next arm for NULL); closing it = writing "
                        "that file's git blob into _R10W_PREREG_BLOB",
                "owner": "the Master Mind"},)
-_R10W_DOSE_CAL: dict | None = None        # {"w": "<w_cal, 3 sf>"} once the calibration has run; None = open
+_R10W_DOSE_CAL: dict | None = {"w": "93.4"}        # {"w": "<w_cal, 3 sf>"} once the calibration has run; None = open
 _R10W_CAL_OPEN = {"id": "R10W-CALIBRATION",
                   "what": "PREREG_R10WPS sec. 2 DOSE: the calibration record (6 r10_wps trunk-share readings at fixed weight 1.0, A1's step-12,478 ckpt; s_cal, sd, w_cal, "
                           "the clip) is banked and w_cal (3 sf) is written into `_R10W_DOSE_CAL` and the argv (`--w-r10-wps` is `PENDING-CALIBRATION` until then, which "
