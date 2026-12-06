@@ -53,8 +53,14 @@ def make_loader(logs_dir: str, blobs_dir: str, log_name: str, tokens: list):
     """A SceneLoader over ONE log restricted to `tokens`, with no sensors. Passes only the kwargs the installed devkit accepts."""
     from navsim.common.dataclasses import SceneFilter, SensorConfig
     from navsim.common.dataloader import SceneLoader
-    sf_kw = {"num_history_frames": NUM_HISTORY, "num_future_frames": 10, "has_route": False, "log_names": [log_name], "tokens": list(tokens)}
+    # frame_interval=1: a scene at EVERY frame. NAVSIM defaults it to num_frames (14), which silently drops every token whose t0 is not
+    # at a 14-frame window start (MEASURED 2026-12-06 on the navtrain token table: 16 of 200 built; with 1: 200 of 200, the 16 bit-identical).
+    sf_kw = {"num_history_frames": NUM_HISTORY, "num_future_frames": 10, "frame_interval": 1, "has_route": False, "log_names": [log_name],
+             "tokens": list(tokens)}
     sf_sig = inspect.signature(SceneFilter).parameters
+    if "frame_interval" not in sf_sig:
+        raise SystemExit("[r10-labels] this devkit's SceneFilter has no frame_interval: scenes would start only every num_frames frames "
+                         "and most trainer tokens would be missing")
     sf = SceneFilter(**{k: v for k, v in sf_kw.items() if k in sf_sig})
     sl_sig = inspect.signature(SceneLoader.__init__).parameters
     kw = {}
