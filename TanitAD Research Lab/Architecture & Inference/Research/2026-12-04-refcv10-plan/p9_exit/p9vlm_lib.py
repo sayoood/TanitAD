@@ -18,8 +18,20 @@ TEXT = {
 FRAME_LABELS = ("start of the manoeuvre", "2 s later", "end of the manoeuvre", "4 s after the end")
 
 
-def build_prompt(perm_idx: int, with_question: bool = True) -> str:
-    perm = PERMS[perm_idx]
+# ---- v2 (PREREG_P9_EXIT_VLM_V2.md): ALL 4 cyclic shifts of the canonical order; letter i of shift s shows canonical option (i+s)%4.
+# Every option appears at every letter position exactly once, so a pure letter prior cancels exactly in the shift average. v1 (PERMS) stays reproducible.
+PERMS_V2 = tuple(tuple((i + s) % 4 for i in range(4)) for s in range(4))
+CF_KINDS = ("grey", "black", "white")                   # content-free frame sets (solid RGB 128 / 0 / 255, 512x288), same prompt, no content
+CF_GRAY_LEVELS = (128, 0, 255)                          # grey, black, white
+CF_FLOOR = 1e-3                                         # floor on a content-free probability before dividing (first principles: stops a 1e-6 prior from inflating an option 1e6 x)
+
+
+def _perms(design):
+    return PERMS_V2 if design == "v2" else PERMS
+
+
+def build_prompt(perm_idx: int, with_question: bool = True, design: str = "v1") -> str:
+    perm = _perms(design)[perm_idx]
     head = ("These are 4 frames from the forward camera of a car, in time order: "
             + "; ".join(f"image {k + 1} = {l}" for k, l in enumerate(FRAME_LABELS)) + ". "
             "During this time the car's path turned away from its previous heading.\n")
@@ -30,14 +42,43 @@ def build_prompt(perm_idx: int, with_question: bool = True) -> str:
     return head + q + opts + "Answer with one letter only."
 
 
-def probs_to_canonical(letter_probs, perm_idx: int):
+def probs_to_canonical(letter_probs, perm_idx: int, design: str = "v1"):
     """letter_probs: 4 probabilities for the letters A..D (renormalised over the 4). Returns canonical-order probabilities."""
     p = np.asarray(letter_probs, np.float64)
     p = p / p.sum()
     out = np.zeros(4)
-    for i, c in enumerate(PERMS[perm_idx]):
+    for i, c in enumerate(_perms(design)[perm_idx]):
         out[c] = p[i]
     return out
+
+
+def cf_vectors_from_records(recs):
+    """recs: the results_cf.jsonl records (ev = content-free kind, perm = shift). Returns the 4 per-shift content-free vectors (mean over the 3 kinds), canonical order."""
+    out = []
+    for s in range(4):
+        v = [probs_to_canonical(np.exp(r["letter_logp"]), s, "v2") for r in sorted(recs, key=lambda r: r["ev"]) if r["perm"] == s]
+        assert len(v) == len(CF_KINDS), (s, len(v))
+        out.append(cf_vector(v).tolist())
+    return out
+
+
+def cf_vector(canon_by_kind):
+    """Content-free prior for ONE letter order: mean over the content-free inputs of the canonical-order probability vectors (Zhao et al. 2021 average several content-free inputs)."""
+    return np.mean(np.asarray(canon_by_kind, np.float64), axis=0)
+
+
+def calibrate(canon, cf, floor: float = CF_FLOOR):
+    """Contextual calibration: divide each option's probability by its content-free probability in the same letter order (floored), renormalise."""
+    q = np.asarray(canon, np.float64) / np.maximum(np.asarray(cf, np.float64), floor)
+    return q / q.sum()
+
+
+def event_call_v2(canon_by_shift, cf_by_shift, calibrated: bool = True):
+    """canon_by_shift / cf_by_shift: 4 canonical-order vectors, index = shift. PRIMARY: calibrate each shift with its own content-free vector, average over the 4 shifts,
+    argmax; no threshold. calibrated=False gives the shift-average-only diagnostic. Returns (call 0/1, side +1 L / -1 R / 0, p_exit, mean vector)."""
+    qs = [calibrate(c, f) if calibrated else np.asarray(c, np.float64) for c, f in zip(canon_by_shift, cf_by_shift)]
+    m = np.mean(qs, axis=0); k = int(np.argmax(m))
+    return (1 if k in (0, 1) else 0), (1 if k == 0 else -1 if k == 1 else 0), float(m[0] + m[1]), m
 
 
 def event_call(canon_probs_by_perm):

@@ -37,7 +37,8 @@ def release_lock(body):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("events"); ap.add_argument("frames"); ap.add_argument("out")
-    ap.add_argument("--model", required=True); ap.add_argument("--arm", default="main", choices=("main", "shuffle", "noq"))
+    ap.add_argument("--model", required=True); ap.add_argument("--arm", default="main", choices=("main", "shuffle", "noq", "cf"))
+    ap.add_argument("--design", default="v1", choices=("v1", "v2"), help="v2: 4 cyclic letter shifts per event + content-free arm 'cf' (PREREG_P9_EXIT_VLM_V2.md); v1 unchanged")
     ap.add_argument("--ids"); ap.add_argument("--lock-wait", action="store_true"); ap.add_argument("--max-seconds-per-event", type=float, default=15.0)
     ap.add_argument("--lock", default="devbox", choices=("devbox", "none"), help="none: the caller (pod_chunk.sh) holds the pod flock /workspace/locks/gpu.lock")
     ap.add_argument("--budget-s", type=float, default=0.0, help="exit cleanly after this many seconds of passes (0 = unlimited); resumable")
@@ -50,12 +51,16 @@ def main():
         ids = L.shuffle_arm_ids(z["ref_label"]); partner = L.shuffle_partner(ids)
     elif a.arm == "noq" and not a.ids:
         ids = L.shuffle_arm_ids(z["ref_label"])                  # the same 300 events (prereg diagnostics)
+    NP = 4 if a.design == "v2" else 2
+    if a.arm == "cf":
+        assert a.design == "v2", "the content-free arm exists only in v2"
+        ids = list(range(len(L.CF_KINDS)))                       # "events" = the content-free frame sets
     jl = os.path.join(a.out, f"results_{a.arm}.jsonl"); st = os.path.join(a.out, f"STATUS_{a.arm}.json")
     done = set()
     if os.path.exists(jl):
         for ln in open(jl):
             r = json.loads(ln); done.add((r["ev"], r["perm"]))
-    todo = [(i, p) for i in ids for p in (0, 1) if (i, p) not in done]
+    todo = [(i, p) for i in ids for p in range(NP) if (i, p) not in done]
     lock = take_lock(f"p9vlm_{a.arm}", wait=a.lock_wait) if a.lock == "devbox" else None
     try:
         import torch
@@ -71,9 +76,12 @@ def main():
             if (a.budget_s and time.time() - t_start > a.budget_s) or (a.yield_file and os.path.exists(a.yield_file)):
                 print("ZZYIELD done_this_chunk", nd); return
             src = partner.get(i, i)
-            ims = [Image.open(os.path.join(a.frames, f"e{src:05d}_f{k}.jpg")).convert("RGB") for k in range(4)]
+            if a.arm == "cf":
+                ims = [Image.new("RGB", (512, 288), (L.CF_GRAY_LEVELS[i],) * 3) for k in range(4)]
+            else:
+                ims = [Image.open(os.path.join(a.frames, f"e{src:05d}_f{k}.jpg")).convert("RGB") for k in range(4)]
             msg = [{"role": "user", "content": [{"type": "image", "image": im} for im in ims]
-                    + [{"type": "text", "text": L.build_prompt(p, with_question=(a.arm != "noq"))}]}]
+                    + [{"type": "text", "text": L.build_prompt(p, with_question=(a.arm != "noq"), design=a.design)}]}]
             inp = proc.apply_chat_template(msg, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt").to(model.device)
             t1 = time.time()
             with torch.no_grad():
@@ -81,16 +89,16 @@ def main():
             lp = torch.log_softmax(lg, -1)[lid].cpu().numpy()
             dt = time.time() - t1
             rec = {"ev": i, "perm": p, "arm": a.arm, "src_ev": src, "letter_logp": [round(float(x), 5) for x in lp],
-                   "mass4": round(float(np.exp(lp).sum()), 5), "s": round(dt, 3), "prompt": L.PROMPT_VERSION, "n_tok": int(inp["input_ids"].shape[1])}
+                   "mass4": round(float(np.exp(lp).sum()), 5), "s": round(dt, 3), "prompt": L.PROMPT_VERSION, "design": a.design, "n_tok": int(inp["input_ids"].shape[1])}
             with open(jl, "a") as f:
                 f.write(json.dumps(rec) + "\n")
             nd += 1; slow += dt > a.max_seconds_per_event
             if nd % 10 == 0 or nd == len(todo):
-                json.dump({"arm": a.arm, "done": nd + len(done), "total": len(ids) * 2, "elapsed_s": round(time.time() - t_start), "last_s": rec["s"],
+                json.dump({"arm": a.arm, "done": nd + len(done), "total": len(ids) * NP, "elapsed_s": round(time.time() - t_start), "last_s": rec["s"],
                            "slow_passes": int(slow), "vram_mib_dedicated_hint": vram_used_mib(), "state": "RUNNING"}, open(st, "w"))
             if nd == 20 and slow >= 10:
                 raise SystemExit("THROUGHPUT STOP: >= 10 of the first 20 passes above %.0f s (WDDM spill?)" % a.max_seconds_per_event)
-        json.dump({"arm": a.arm, "done": len(ids) * 2, "total": len(ids) * 2, "state": "DONE", "elapsed_s": round(time.time() - t_start)}, open(st, "w"))
+        json.dump({"arm": a.arm, "done": len(ids) * NP, "total": len(ids) * NP, "state": "DONE", "elapsed_s": round(time.time() - t_start)}, open(st, "w"))
     finally:
         if lock is not None:
             release_lock(lock)
