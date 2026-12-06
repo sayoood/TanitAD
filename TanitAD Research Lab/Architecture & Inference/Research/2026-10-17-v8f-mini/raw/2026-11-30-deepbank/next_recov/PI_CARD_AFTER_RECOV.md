@@ -65,3 +65,7 @@ still recover. The reference starts at the logged speed, so part of the along er
 ## Update 2026-12-06 ~06:15Z UTC: STATEPART-4 is in (MEASURED, `statepart4/RESULT_STATEPART4.json`)
 **ALONG-REACHABLE**: +5.10 m [4.40, 5.86] of the along part is reachable from the model's own speed; 0.80 m is forced. The model keeps
 95 % of its speed gap. The next decision is on its own card: `PI_CARD_LONGITUDINAL.md`.
+
+## Update 2026-12-06 (SPEEDDB, MM)
+L1 (speed_v1 on the deep bank, T8) read **SPEEDDB-NO-EFFECT**: +0.0375 m [-0.027, +0.101] against a 1.0 m bar; the speed gap kept is
+unchanged (94.67 % vs 94.62 %). Next lever and its question: `PI_CARD_LONGITUDINAL.md`, sections "RESULT of L1" and "Next lever".

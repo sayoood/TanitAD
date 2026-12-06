@@ -30,3 +30,22 @@ Run L1 (T8_s0 + T8_s1, ~0.8 dev-box GPU-h, after the build check passes)?
 
 ## DECIDED 2026-12-06 (PI, in chat, verbatim): "Yes run L1." The go covers T8_s0 + T8_s1 as pre-registered in PREREG_SPEEDDB.md (training,
 smoke, per-tick check, mint, rollouts, replays and the read); not a third seed, other doses or step counts, L2, L3 or a T2 check.
+
+## RESULT of L1 (MEASURED 2026-12-06, `speeddb/RESULT_SPEEDDB.json`; T1-kin/hb0.2, aged P30, readout K; paired episode-cluster bootstrap, 141 episodes)
+* **SPEEDDB-NO-EFFECT.** T8 - T6 on the aged along excess: **+0.0375 m [-0.027, +0.101]**, per seed +0.053 / +0.022. Bar 1.0 m, floor 0.248 m.
+  My stated guess (-1.0 to -2.5 m) was wrong. Controls C1-C5 all PASS; a second run of the read is identical except its wall time.
+* The mechanism did not move: T8 keeps 94.67 % of its own speed gap, T6 94.62 %. All four families (longitudinal, lateral, tactical,
+  strategic), aged and fresh: every cell NOT-SEPARATED.
+* **Dose:** every label arm so far (RL, T7, T8) ran `--dagger-p 0.1`. speed_v1 replaced 7.9 % of T8's training rows, and the 6 s rows are
+  the smallest share of those (13 % of the probe's draws).
+
+## Next lever: which limit binds? (running now, CPU, no decision needed)
+A probe on the rows T8 trained on (`trainfit/`, pre-registered before data): does T8 fit its own speed_v1 target better than T6 does?
+* **LABEL-NOT-LEARNED** means the dose is the limit. Next: **D1**, speed_v1 at a higher dose (`--dagger-p 0.3`), T9_s0 + T9_s1, nothing else
+  moved. Cost (ESTIMATED from T8): ~1.1 dev-box GPU-h for both seeds plus ~1.5 h CPU for the read. Needs a T9 checker kind (CPU kit work).
+* **LABEL-LEARNED** means the label is learned on bank states but does not change the rollouts. Next: **L2**, the vision-predicted target
+  speed. As a first step that is a design and a CPU build check only; its GPU run comes on its own card.
+* UNRESOLVED: I come back with the numbers.
+
+## The question
+Approve the arm the probe picks: D1 (two seeds, 3,000 steps, p 0.3) if NOT-LEARNED, or the L2 design and CPU build check if LEARNED?
