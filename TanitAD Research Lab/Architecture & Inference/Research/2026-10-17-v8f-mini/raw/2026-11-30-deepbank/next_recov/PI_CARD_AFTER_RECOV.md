@@ -54,3 +54,10 @@ too, and option B's next lever is a longitudinal input or target design (a PI ca
 A, B or C (B recommended: the reachable part is longitudinal, +5.9 m)?
 
 ## DECIDED 2026-12-05 (PI, in chat, verbatim): "B". Recorded in EVAL_DOCTRINE.md (amendment 2026-12-05) and GOALS_AND_CLAIMS.md. Next: the speed-label arms on the own-pose cells (PREREG_STATEPART3.md, CPU only); any training arm needs its own go.
+
+## Update 2026-12-06 06:20Z UTC: the speed-label arms are read (MEASURED, `statepart3/RESULT_STATEPART3.json`)
+**SPEEDLABEL-NO-EFFECT**: speed_v1 (RL) - RH on the aged along state part -0.04 m [-0.12, +0.03], floor 0.14 m; kin_v1 and the
+own-state addition read the same (beside). All four families NOT-SEPARATED, aged and fresh. Every arm keeps an along state part of
+~5.9 m. The card's next lever is a longitudinal input or target design, which is your call. Before writing that card, zero training:
+`PREREG_STATEPART4.md` measures how much of the 5.9 m any planner starting from the model's OWN speed (no harder than the humans) could
+still recover. The reference starts at the logged speed, so part of the along error may be forced by the carried speed, like the pose.
