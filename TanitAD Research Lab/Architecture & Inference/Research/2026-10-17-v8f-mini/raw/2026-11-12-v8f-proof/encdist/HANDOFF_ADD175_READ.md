@@ -10,3 +10,4 @@
 1. Run `bash F:/TanitAD-scratch/v8proof/encdist/watch_add175_read.sh` in the background (one EVENT DONE/STOP/DEAD line; tested with --once).
 2. On DONE: `box2_chain_add175.py finish` style pull (md5) of `run\RESULT_ADD175.json`, `run\read\`, `run\preds\`; then BUILD_ADD175.md step F cleanup and release the lock.
 3. On STOP/DEAD: read READ_STOP.txt and read.log tail, fix, relaunch the same launch.ps1 command (resumes).
+- 2026-12-05 landed 77df6417 (hold_v8proof_182b); first build hold_v8proof_182 left in C:/Users/Admin/qland (delete refused, not retried; PI list)
