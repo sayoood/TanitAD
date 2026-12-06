@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# (public-repo copy: the local pod-access file path is redacted to $POD_ACCESS_FILE)
 # MM 2026-12-06: PREREG_SSPOOL.md sec 8 rows 2-3 (frozen card).  Unattended, launched detached (WMI):
 #   1 WAIT  until C:, E: or F: has >= 8.6 GB free (3.6 GB of inputs + the PI's 5 GB floor); poll every 15 min, cap 6 days.
 #   2 PULL  (download only, pod -> dev box) the SimScale meta pkls (meta_x) and C1's dump parts (dump_fd), each verified by a pod-side sha256 manifest;
@@ -38,7 +39,7 @@ if [ "$D" = c ]; then R=/c/Users/Admin/ss_label; RW=C:/Users/Admin/ss_label; fi 
 mkdir -p "$R"
 
 # ---- 2 PULL
-. <(sed 's/^/P_/' /c/Users/Admin/freept/pod_a5k_direct.txt | grep -E '^P_(host|port|user)=')
+. <(sed 's/^/P_/' "$POD_ACCESS_FILE" | grep -E '^P_(host|port|user)=')
 SSH=(ssh -o ConnectTimeout=30 -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -i /c/Users/Admin/.ssh/tanitad_pod -p "$P_port" "$P_user@$P_host")
 if [ ! -f "$M/PULL.DONE" ]; then
   ok=0
