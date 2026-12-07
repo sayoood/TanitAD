@@ -6233,13 +6233,14 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 
 **Status:** read; `LEVER3-NO-GAIN`. A longer stage B is not a lever on the age cost at p 0.1. The recipe of record is unchanged (RH, 3,000 steps). The next lever is a deeper own-history bank (own states up to 6 s), which needs its own card. Full report: `raw/2026-11-28-lever3/RESULT_LEVER3.md`.
 
-## 21. nt-a1x-cont-s0 — A1X-C, A1's warm-restart continuation to 24,956 steps (PREREG_NT_DECIDE_AMENDMENT2) [NAVSIM navtrain · ONE SEED · TRAINING]
+## 21. nt-a1x-cont-s0 — A1X-C, A1's warm-restart continuation to 24,956 steps (PREREG_NT_DECIDE_AMENDMENT2) [NAVSIM navtrain · ONE SEED · TRAINED, NOT YET READ]
 
 ### nt-a1x-cont-s0 — ▶ TRAINING since 2026-12-05 07:09:32Z on Thor, launched by the launch gate's PASS token (MM 4a3d05)
 
 | | |
 |---|---|
 | **Status** | ▶ TRAINING. Fire 3 printed `ZZNTFIRE-OKZZ` at 07:09:32Z. Supervisor `sup_refcv7.sh nt-a1x-cont-s0` (pid 1084682) and trainer `refc_v3_train.py` (pid 1084720) were live at 07:20:39Z by process listing. MEASURED. |
+| **End (MEASURED, read 2026-12-07 by the MM)** | ■ TRAINING ENDED at step **24,956** (`summary.json` done true, written 2026-12-06 16:54:39Z). `zerograd_gate` **PASS** (gate_exit_code 0; `zerograd_gate.json`). Last eval row (T0, 8 batches; a curve watch, not a result): traj 0.7661; EMA traj 0.7359, box3d_ap2m 0.16753 (its first row at 12,500: EMA traj 0.6936, box3d_ap2m 0.2097). The navtest read is NOT done (it waits on the PI's A1X-C read go). It is the matched control of R10-BEV (sec. 22). |
 | **Design** | PREREG_NT_DECIDE_AMENDMENT2 (A1X-C): A1 (§18) resumed from its own step-12,478 state and run on to `--steps 24956` (twice A1), warm-up 1000, the same cosine schedule. Runbook: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-03-a1x-build/RUNBOOK.md`. |
 | **Init** | A1's step-12,478 `ckpt.pt`, staged into the run dir (md5 `ab27768c…`). R1 (stage) and R2 (EMA shadow bit-exact against A1's EMA) passed before the supervisor started. |
 | **Gate** | `PASS_bde8fb192c0c.json` (md5 `b5462aac7866a829d944751a4d8d6a02`) on commit `bde8fb192c0c3cde7170d94ca212f41e60093a75`, profile `refcv8-nt-x4c`, `tree_sha256 5fd2b476…`, `argv_sha256 a8d88a96…`. `gate_verify_1.json` verdict **MATCH**. Copies: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-05-a1xc-suite-fix/fire3/`. |
