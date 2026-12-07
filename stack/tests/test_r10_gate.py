@@ -59,11 +59,12 @@ def test_the_r10_argv_is_a1xc_plus_exactly_the_lever():
         assert a[a.index(flag) + 1] == b[b.index(flag) + 1], flag                       # same seed, same warm restart, same schedule
 
 
-def test_profile_exists_and_carries_both_open_items(LG):
+def test_profile_exists_and_both_open_items_are_closed(LG):
     p = LG.PROFILES["r10scr"]
     assert p["name"] == "r10scr"
     ids = {i["id"] for i in p["open_items"]}
-    assert "R10-LABEL-ENV" in ids                                                       # no token can be PASS until the env is proven
+    assert "R10-LABEL-ENV" not in ids and not ids                                       # CLOSED 2026-12-07: metric cache on Thor, label python in the argv
+    assert [i["id"] for i in LG._R10_OPEN] == ["R10-PREREG"]                            # the closed prereg item is all that is left
     assert "R10-PREREG" not in ids                                                      # CLOSED 2026-12-05: the MM's seal is pinned (below)
     assert LG._R10_PREREG_BLOB == "64d8319f46a57367e1313cce25e2032d4ce412f0"            # git blob of the sealed PREREG_R10SCR.md (sec. 8 S1-S5)
     assert "--online-pdm-scorer" in p["required_flags"] and "--w-r10-scorer" in p["required_positive"]
@@ -105,7 +106,8 @@ def test_x4c_profile_is_not_moved_by_the_new_profile(LG):
     assert "--online-pdm-scorer" not in LG.PROFILES["refcv8-nt-x4c"]["required_flags"]
     x, r = LG.PROFILES["refcv8-nt-x4c"], LG.PROFILES["r10scr"]
     diff = sorted(k for k in set(x) | set(r) if x.get(k) != r.get(k))
-    assert diff == ["forbidden_values", "forbidden_values_why", "name", "open_items", "required_flags", "required_flags_why",
+    # open_items no longer differs: with R10-LABEL-ENV CLOSED (2026-12-07) r10scr carries exactly x4c's open items
+    assert diff == ["forbidden_values", "forbidden_values_why", "name", "required_flags", "required_flags_why",
                     "required_positive", "required_values", "required_values_why"]
 
 

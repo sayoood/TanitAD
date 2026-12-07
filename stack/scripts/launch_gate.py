@@ -1223,18 +1223,15 @@ PROFILES["refcv8-nt-x4f"] = _nt_x4_profile("x4f")
 #: PREP (2026-12-04, PI-approved architecture + S2 arms). `r10scr` is `refcv8-nt-x4c` (same 58 required literals, same suites, same
 #: warm-restart resume of A1's ckpt.pt) plus the lever's flags. Two open items keep every token from being PASS until they are CLOSED:
 #:   R10-PREREG    the MM seals PREREG_R10SCR.md (LEVER-PASS + CAP GUARD) and writes its git blob into `_R10_PREREG_BLOB`;
-#:   R10-LABEL-ENV the labeller's environment is proven on Thor: NAVSIM v1.1 + nuplan-devkit importable, and a metric cache covering EVERY
-#:                 train token (a token with no cache is a counted, masked sample: the arm would silently train on a subset).
+#:   R10-LABEL-ENV CLOSED 2026-12-07 (MM, runbook O2): the NAVSIM v1.1 metric cache is on Thor at `/home/nvidia/r8ns/navtrain_full/metric_cache_navtrain`, covering 103,288 cache rows
+#:                 for the trainer's 99,400-row token table (0 missing; Thor MEASURED 13:25Z: pod->Thor 103,294 files each, 200-file sha256 sample identical; 103,288 unique tokens vs token_table_nt.json md5 24005dd6 (99,400 tokens): comm 0 missing; pod build rc 0, 38 batches, 0 failed, 09:28:13Z).
+#:                 The env: `--r10-label-python /home/nvidia/venvs/navsim-cpu/bin/python` is in the argv; `nt/r10_code/navsim` is v1.1
+#:                 (WeightedMetricIndex.COMFORTABLE). The import itself is proven by the kit's hard `labeller-env-imports` preflight at the gate.
 _R10_PREREG_BLOB: str | None = "64d8319f46a57367e1313cce25e2032d4ce412f0"   # R10-PREREG CLOSED 2026-12-05: PREREG_R10SCR.md as sealed by the MM (S1-S5 of its sec. 8), git blob; pinned by tests/test_r10_gate.py
 _R10_OPEN = ({"id": "R10-PREREG",
               "what": "the MM seals PREREG_R10SCR.md (S2 LEVER-PASS + CAP GUARD, both outcomes, the named next arm for NULL); closing it = writing that "
                       "file's git blob into _R10_PREREG_BLOB",
-              "owner": "the Master Mind"},
-             {"id": "R10-LABEL-ENV",
-              "what": "the online labeller's environment on the launch host: NAVSIM v1.1 + nuplan-devkit + REFe navsim_pdm_targets importable, and a "
-                      "NAVSIM v1.1 metric cache for all 99,824 train tokens (UNVERIFIED on Thor; 328 KB/token = ~33 GB, Thor / has ~23 GB free); "
-                      "the G-LIVE identity row (n_labelled == batch) and the labeller-OFF zero control must read as registered",
-              "owner": "the Master Mind / the PI (storage)"})
+              "owner": "the Master Mind"},)   # R10-LABEL-ENV CLOSED 2026-12-07 (see the comment above): only the (closed) prereg item remains
 
 
 def _r10scr_profile() -> dict:
