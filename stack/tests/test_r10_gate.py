@@ -25,7 +25,8 @@ TAU_RECORD = STACK / "tanitad/configs/refcv8_nav_compliance_tau_train4572.json"
 ACK_FILE = STACK / "tanitad/configs/refcv8_nt/AMENDMENT_ACK_NT.txt"
 ACK_PMAP = [("/home/nvidia/r8ns/nt/inputs", str(ACK_FILE.parent))]
 LEVER = ["--online-pdm-scorer", "--w-r10-scorer", "1.0", "--r10-scorer-hidden", "256", "--r10-label-backend", "pdm", "--r10-label-workers", "8",
-         "--r10-metric-cache", "@@FILL:r10_metric_cache@@", "--r10-pdm-code-dir", "@@FILL:r10_pdm_code_dir@@"]
+         "--r10-metric-cache", "@@FILL:r10_metric_cache@@", "--r10-pdm-code-dir", "@@FILL:r10_pdm_code_dir@@",
+         "--r10-label-python", "/home/nvidia/venvs/navsim-cpu/bin/python"]   # PREREG_R10SCR S2 (runbook O3, 2026-12-07)
 
 
 @pytest.fixture(scope="module")

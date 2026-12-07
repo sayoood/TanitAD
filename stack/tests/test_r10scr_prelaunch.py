@@ -2,7 +2,7 @@
 
 Mirrors test_r10wps_prelaunch.py. The kit runs under Git-bash with --dry-run on a TEMP tree that mimics an SCR launch tree (a directory that is NOT the R10-BEV tree): the real scripts, the real
 committed argv, the real launch_gate.py, plus STAND-INS for the Thor-only inputs (a labeller code dir with a NAVSIM-v1.1-shaped `navsim` stub, a tiny metric cache with R10SCR_N_TOKENS=3).
-Two facts of the build commit are encoded as MEASURED-from-source, not wished away: (1) the committed argv carries NO `--r10-label-python` (PREREG_R10SCR S2 names it) -> the "ready" tree adds it,
+Two facts of the build commit are encoded as MEASURED-from-source, not wished away: (1) the committed argv carries `--r10-label-python /home/nvidia/venvs/navsim-cpu/bin/python` (PREREG_R10SCR S2; runbook O3, added 2026-12-07) -> the "ready" tree keeps it,
 and a test pins the tip's state; (2) `launch_gate.PROFILES["r10scr"]` keeps the open item R10-LABEL-ENV until the MM closes it -> the "closed" gate copy applies exactly that edit.
 Every guard has a RED arm (the bad input is refused) AND a MUTANT arm (the guard is deleted from a copy of the kit and the same bad input is no longer refused by it). Run the WHOLE file (module fixtures)."""
 from __future__ import annotations
@@ -120,7 +120,9 @@ def tree(tmp_path_factory):
         rel = _flag(argv, f).replace(BEV_TREE + "/", "")
         (code / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / rel, code / rel)
-    if "--r10-label-python" not in argv:
+    if "--r10-label-python" in argv:      # the tip argv names Thor's venv (runbook O3): the dev-box tree points it at the stub interpreter
+        argv[argv.index("--r10-label-python") + 1] = _fwd(stubs["lp"])
+    else:
         argv += ["--r10-label-python", _fwd(stubs["lp"])]
     (code / "stack" / "ops" / "runs.d" / f"{ARM}.argv.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
     bd = code / "taniteval" / "taniteval" / "bench" / "navsim"
@@ -474,6 +476,7 @@ def test_the_tip_argv_state_is_what_the_kit_expects():
     assert "--online-pdm-scorer" in argv and _flag(argv, "--r10-label-backend") == "pdm" and float(_flag(argv, "--w-r10-scorer")) > 0
     assert _flag(argv, "--out") == NT + "/runs/" + ARM
     assert _flag(argv, "--steps") == "24956" and _flag(argv, "--seed") == "0"
+    assert _flag(argv, "--r10-label-python") == "/home/nvidia/venvs/navsim-cpu/bin/python"                     # PREREG_R10SCR S2 (runbook O3)
 
 
 @needs_bash
