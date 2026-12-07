@@ -779,6 +779,11 @@ R10_WHY = ("training-only R10 head(s) (BEV semantic / waypoint-score): never cal
            "without R10 labels, which frozen frames do not carry); this record certifies the INFERENCE heads in isolation -- the R10 head's liveness "
            "is G-LIVE's and the post-run zero-gradient gate's")
 
+#: refcv10 R10-SCR (MM, 2026-12-07): the per-term PDM scorer HEADS are built by this harness (`_build_model`: `tr._r10s.attach`, as the eval loader does); the LABELLER is not.
+R10_SCR_WHY = ("the R10-SCR heads (core.decoder.r10_scr) are built exactly as train() / the eval loader build them; the PDM labeller (metric cache, token table, "
+               "label workers) is NOT: frozen frames carry no token, so the scorer loss does not run here -- its liveness is G-LIVE's and the post-run "
+               "zero-gradient gate's")
+
 
 def strip_r10(launch_argv: list) -> tuple:
     """-> (the argv without the R10 training-only switches and their value flags + value token(s), the R10 switches present, in ``R10_FLAGS`` order).
@@ -1294,6 +1299,20 @@ class TrainerAdapter:
         _dose = tr._mdc.controller_for(a)
         if _dose is not None:
             m._map_dose_ctl = _dose
+        # ⭐ R10-SCR (MM decision; MEASURED on Thor 2026-12-07 22:10Z, bind of nt-r10scr-s0 at 4e09d62d): train() attaches the per-term PDM heads with the
+        # trainer's OWN `_r10s.attach(model, args)` BEFORE its G-DVB (refc_v3_train.py:11419); the replay never did, so G-DVB refused the argv: `--online-pdm-scorer:
+        # declared True but BUILT False (read from core.decoder.r10_scr is not None)`, `--r10-scorer-hidden ... AttributeError: 'AnchoredDiffusionDecoder' object
+        # has no attribute 'r10_scr'`, `--w-r10-scorer: declared 1.0 but BUILT 0.0 (model._w_r10)`, `--r10-label-backend` / `--r10-label-workers` BUILT None. The
+        # heads are an INFERENCE lever (never stripped) and are built here exactly as the eval loader builds them (refcv7_loader.py:543-548): `attach` draws from a
+        # DEDICATED RNG stream and restores the global state (refcv10_scorer.py:146-151), so no other init moves. The LABELLER (`_r10_setup`, a trainer object) is NOT
+        # built: frozen frames carry no token / metric cache, and the scorer loss runs only when `model._r10_labeller` exists (refc_v3_train.py:7324). The build is
+        # flagged `_r10_eval_build` so G-DVB's labeller-side rows (weight / backend / workers) are skipped; the heads' own rows are still read off the built module.
+        # OFF (--online-pdm-scorer unset): `attach` returns the disabled cfg and nothing is built or flagged.
+        self.r10_scorer_stamp = None
+        _r10_cfg = tr._r10s.attach(m, a)
+        if _r10_cfg.enabled:
+            m._r10_eval_build = True
+            self.r10_scorer_stamp = dict(tr._r10s.declared_stamp(m, a), labeller_built=False, labeller_not_built_why=R10_SCR_WHY)
         # ⭐ the replay is CHECKED against the launch argv (the harness trains the declared model or refuses)
         from tanitad.train import declared_vs_built as dvb
         bad = list(dvb.check(m, a))
@@ -1513,6 +1532,8 @@ def main(argv=None) -> int:
                 encoding="utf-8"))}
         if getattr(ad, "rig_record", None):
             rec["rig"] = ad.rig_record
+        if getattr(ad, "r10_scorer_stamp", None):
+            rec["r10_scorer"] = ad.r10_scorer_stamp
         if getattr(ad, "b3_stamp", None) or getattr(ad, "c5_stamp", None):          # C5-S8: a layers-only argv has no B3 stamp
             rec.setdefault("b3", {}).update(b3_build_fields(ad.b3_stamp, getattr(ad, "c5_stamp", None)))
         rec["check_build"] = {"dvb_mismatches": ad.dvb_mismatches,
@@ -1565,6 +1586,8 @@ def main(argv=None) -> int:
         rec["dvb_mismatches"] = getattr(ad, "dvb_mismatches", [])
         if getattr(ad, "rig_record", None):
             rec["rig"] = ad.rig_record
+        if getattr(ad, "r10_scorer_stamp", None):
+            rec["r10_scorer"] = ad.r10_scorer_stamp
         if getattr(ad, "b3_stamp", None) or getattr(ad, "c5_stamp", None):          # C5-S8: a layers-only argv has no B3 stamp
             rec.setdefault("b3", {}).update(b3_build_fields(ad.b3_stamp, getattr(ad, "c5_stamp", None)))
         Path(a.out).write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
