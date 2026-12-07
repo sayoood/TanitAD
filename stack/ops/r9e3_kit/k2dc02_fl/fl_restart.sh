@@ -12,7 +12,7 @@
 #   SUPLIVE, PRIORARM (fl2 only: FL1's run is done), GPULOCK (REAL only), THORDISK, FDISK, THORSHM, NOTIP, NOTHORGIT (the tip is not in Thor's pinned-half git dir), TREEMISMATCH / PRESEXISTS, NORECORDS (records bound at REC),
 #   CLOSUREMOVED (a record input changed REC..tip), NOFILLED / NOARM (the filled doc at the tip is the FL arm), NOAPPROVAL (the 10.5 cap, under the _filled name), NOFORK (the kit's forks are landed at the tip), NOZGENV.
 # Ends ZZFLRESTART-OKZZ / ZZFLRESTART-DRYENDZZ / ZZFLRESTART-<GUARD>ZZ.
-# Test hooks (never set for a real run): R9FL_SSH (command prefix standing in for the ssh to Thor), R9FL_ROOT, R9FL_LOCKF, R9FL_GD, R9FL_BR, R9FL_PY, R9FL_THOR_DF, R9FL_THOR_SHM, R9FL_F_DF, R9K_LOG, R9FL_SRC=capture|d1rig.
+# Test hooks (never set for a real run): R9FL_SSH (command prefix standing in for the ssh to Thor), R9FL_ROOT, R9FL_LOCKF, R9FL_GD, R9FL_BR, R9FL_PY, R9FL_THOR_DF, R9FL_THOR_SHM, R9FL_F_DF, R9FL_DF (the local df command, FDISK only), R9K_LOG, R9FL_SRC=capture|d1rig.
 export PATH="/usr/bin:/bin:$PATH"
 trap '' INT
 MODE=${1:?usage: fl_restart.sh DRY|REAL <tip40> <REC> <fl1|fl2>}; case "$MODE" in DRY|REAL) ;; *) echo "usage: fl_restart.sh DRY|REAL <tip40> <REC> <fl1|fl2>"; exit 2;; esac
@@ -62,7 +62,7 @@ fi
 [ "$MODE" = DRY ] || [ -n "$(th "flock -n $LOCKF true && echo FREE")" ] || bad GPULOCK "the Thor GPU lock is held" 7
 TG=$(th "df -BG --output=avail ${R9FL_THOR_DF:-/} | tail -1" | tr -d ' G')
 [ "$TG" -ge 22 ] 2>/dev/null || bad THORDISK "Thor / free '${TG}' GB < 22 (the Thor pinned half keeps an 18 GB floor; the explore smoke checkpoints are ~4 GB; sweep MY dead scratch first, never another session's)"
-FG=$(df -BG ${R9FL_F_DF:-/f} | awk 'NR==2 {gsub("G","",$4); print $4}')
+FG=$(${R9FL_DF:-df} -BG ${R9FL_F_DF:-/f} | awk 'NR==2 {gsub("G","",$4); print $4}')
 [ "$FG" -ge 10 ] 2>/dev/null || bad FDISK "F: free '${FG}' GB < 10 (the suite plan export + the complement work dirs)"
 SH=$(th "df -BG --output=used ${R9FL_THOR_SHM:-/dev/shm} | tail -1" | tr -d ' G')
 [ "$SH" -le 5 ] 2>/dev/null || bad THORSHM "Thor /dev/shm holds '${SH}' GB (> 5): orphan torch_* segments starve the gate smoke; attribute and sweep first"

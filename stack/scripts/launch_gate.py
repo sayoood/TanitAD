@@ -2274,6 +2274,44 @@ PROFILES["refcv9-full-fl2"] = dict(
                                  _FAM1_L2SP_REF_FLAG: ("_fam1.attach_weight(model, args)", "_fam1.attach_anchor(model, args)")}),
 )
 
+#: ---- PR-S (refcv9 trained progress residual, scalar-only V2; PI go 2026-12-06 "PR-S scalar-only V2", PREREG_R9_PROGRESS_RESIDUAL s7 Q5; BUILD_SPEC B4). ONE new profile = the FL rig (the step-60,500 branch,
+#: decay 12,780, 73,280 steps) + the PR-S delta ONLY. Module constants / one new dict entry: no existing profile's content, and so no existing profile fingerprint, moves.
+#: The head trains INSIDE the main run (no calibration stage, nothing frozen): `--r9-prog-joint` (the loss hop `loss = loss + _l9`), input = the nine t0 scalars (`--r9-prog-scalar-only`, no z_tac),
+#: no hard decision (`--r9-decision none`). Admitted by EXACT name on THIS profile only: on every other profile `_R9W_PF_FLAGS` / R9F-UNCLASSIFIED-LEVER still refuse them (fail closed).
+_PR_DELTA_FLAGS = ("--r9-progress-head", "--r9-prog-joint", "--r9-prog-scalar-only", "--r9-prog-ztac-grad", "--r9-decision", "--w-r9-prog", "--r9-hidden", "--r9-seed")
+#: still refused here: the SEPARATE calibration stage and its regime head (BUILD_SPEC B1c: no calibration with joint, no CE, no decision threshold)
+_PR_STILL_REFUSED = ("--r9-calib-stage", "--w-r9-regime", "--r9-decel-tau")
+_PR_REQ = {"required_values": {"--r9-decision": "none", "--w-r9-prog": "1.0", "--r9-hidden": "128", "--r9-prog-ztac-grad": "0.0"},
+           "required_values_why": {"--r9-decision": "PR-S: no hard decision in the joint form (BUILD_SPEC B1c, the LH lesson)",
+                                   "--w-r9-prog": "PR-S: the head's loss weight is the design's 1.0 (a weight 0.0 = a head with no loss)",
+                                   "--r9-hidden": "PR-S: the head's hidden width is H2cn's 128 (2,312 parameters with scalar-only)",
+                                   "--r9-prog-ztac-grad": "PR-S: scalar-only drops z_tac, so the z_tac gradient scale is exactly 0.0 (the trainer refuses != 0 with --r9-prog-scalar-only)"}}
+_PR_FLAGS_REQUIRED = ("--r9-progress-head", "--r9-prog-joint", "--r9-prog-scalar-only")
+#: the PR-S optimiser group is `r9_prog` (refcv9_progress.JOINT_GROUP_NAME); G-LIVE needs >= 1 leaf group carrying the token and EVERY one of them with a non-zero gradient
+_PR_LIVE_GROUP_TOKEN = "r9_prog"
+
+
+def _pr_open_items() -> tuple:
+    return tuple(dict(it, when_except_exact=tuple(it.get("when_except_exact") or ()) + _PR_DELTA_FLAGS) if it.get("id") == "R9F-UNCLASSIFIED-LEVER" else it
+                 for it in _fam1_open_items())
+
+
+PROFILES["refcv9-full-pr"] = dict(
+    PROFILES["refcv9-full-d1"], name="refcv9-full-pr", open_items=_pr_open_items(), refuse_fill_placeholders=True,
+    required_flags=tuple(PROFILES["refcv9-full-d1"]["required_flags"]) + _PR_FLAGS_REQUIRED,
+    required_flags_why=dict(PROFILES["refcv9-full-d1"].get("required_flags_why") or {},
+                            **{f: "PR-S: the progress head trained inside the run (BUILD_SPEC B4)" for f in _PR_FLAGS_REQUIRED}),
+    required_values=dict(PROFILES["refcv9-full-d1"]["required_values"], **_FAM1_REQ["required_values"], **_PR_REQ["required_values"]),
+    required_values_why=dict(PROFILES["refcv9-full-d1"]["required_values_why"], **_FAM1_REQ["required_values_why"], **_PR_REQ["required_values_why"]),
+    forbidden_levers=tuple(e for e in PROFILES["refcv9-full-d1"]["forbidden_levers"] if e[0] != _R9W_PF_FLAGS) + (
+        (_PR_STILL_REFUSED, "the SEPARATE R9-PF calibration stage / its regime head: PR-S trains the head jointly with the decision OFF (BUILD_SPEC B1c)"),),
+    lr_schedule_rule={"decay_flag": "--wsd-branch-decay", "probe_literal": _FAM1_PROBE},
+    wsd_branch_rule=dict(_FAM1_BRANCH, optional_delta=_PR_DELTA_FLAGS),
+    admitted_values_when={},
+    lever_attach_needles=dict(PROFILES["refcv9-full-d1"]["lever_attach_needles"], **{"--r9-prog-joint": "        elif cfg.refcv9.joint:"}),
+    live_required_group_tokens=(_PR_LIVE_GROUP_TOKEN,),
+)
+
 
 class GateError(RuntimeError):
     """A condition under which the gate cannot certify anything."""
@@ -3996,7 +4034,7 @@ def wsd_smoke_rewrite(base: list[str], steps: int, log_every: int) -> tuple[list
 #: 0.05 covers the 4-significant-digit rounding of w (<= 5e-4), the printed R's 4 decimals, and that numeric spread, with margin; it cannot admit the
 #: placeholder when R is far from 1 (the placeholder 0.1 has w * R / 0.1 = R, so it passes only for R in [0.95, 1.05], where 0.1 IS the rule's value to
 #: within 5 %). The edge is INCLUSIVE (|w * R / 0.1 - 1| == TOL passes; 1e-12 float slack).
-_R9F_WCOST_PROFILES = ("refcv9-e2", "refcv9-full", "refcv9-full-d1", "refcv9-full-fl1", "refcv9-full-fl2")      # FAM-1: the two lever branches carry the drivable critic too
+_R9F_WCOST_PROFILES = ("refcv9-e2", "refcv9-full", "refcv9-full-d1", "refcv9-full-fl1", "refcv9-full-fl2", "refcv9-full-pr")      # FAM-1: the two lever branches carry the drivable critic too; PR-S branches the same rig
 WCOST_TARGET, WCOST_TOL, WCOST_EDGE_SLACK = 0.1, 0.05, 1e-12
 WCOST_CRITIC_FLAG, WCOST_W_FLAG = "--r8-critic-drivable", "--w-r8-drivable"
 WCOST_LINE_KEY = "refcv9 W-COST at step"
@@ -5707,7 +5745,7 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
                      and bool(getattr(a, "r8_v9_labels", None)), ("r8_v9_cons",), 1.0,
                      "refcv8 v9 constraint vectors (MM ruling Q2)"),
     # refcv9 R9-PF (REFCV9_INMODEL_DESIGN.md): live only in the calibration stage, where the R9 loss IS the loss
-    "w_r9_prog": (lambda a: bool(getattr(a, "r9_progress_head", False)) and bool(getattr(a, "r9_calib_stage", False))
+    "w_r9_prog": (lambda a: bool(getattr(a, "r9_progress_head", False)) and (bool(getattr(a, "r9_calib_stage", False)) or bool(getattr(a, "r9_prog_joint", False)))
                   and _w(a, "w_r9_prog") > 0, ("r9_l_prog",), 1.0, "refcv9 R9-PF progress L1"),
     "w_r9_regime": (lambda a: bool(getattr(a, "r9_progress_head", False)) and bool(getattr(a, "r9_calib_stage", False))
                     and _w(a, "w_r9_regime") > 0, ("r9_l_regime",), 1.0, "refcv9 R9-PF decision CE"),
@@ -5821,7 +5859,8 @@ def judge_live(terms: list[dict], problems: list[str], steps: list[dict], *,
                expect_steps: int, summary: dict | None, train_rows: list[dict],
                grads: dict, prior: dict | None, exit_msg: str | None,
                admitted_dead: dict[str, str] | None = None,
-               absent_terms: list[dict] | None = None) -> tuple[list[str], dict]:
+               absent_terms: list[dict] | None = None,
+               required_group_tokens: tuple[str, ...] = ()) -> tuple[list[str], dict]:
     """The pure G-LIVE verdict. `admitted_dead`: {leaf group: reason} -- the profile's
     `live_dead_admitted` rows whose FLAG is in the launch argv (the caller filters by argv). `steps`: one record per TRAINING `compute_losses_v3` call:
     {"keys": [...], "nonfinite": [...], "vals": {k: float}}."""
@@ -5940,6 +5979,16 @@ def judge_live(terms: list[dict], problems: list[str], steps: list[dict], *,
         if dg:
             reasons.append(f"{len(dg)} declared-trainable leaf module(s) received ZERO gradient over "
                            f"the whole smoke: {[d['group'] for d in dg[:10]]}")
+    # PR-S (`live_required_group_tokens`): the trained head must EXIST in the optimiser (>= 1 leaf group carries the token) and EVERY such group must carry a non-zero gradient --
+    # the loss hop deleted leaves `r9_l_prog` computed and logged but dropped, so the head's groups read ZERO here (inert without the profile key)
+    for tok in required_group_tokens:
+        tg = [g for g in grads.get("groups", []) if tok in g["group"]]
+        det.setdefault("required_group_tokens", {})[tok] = {"n_groups": len(tg), "dead": [g["group"] for g in tg if not int(g.get("nz_params", 0))]}
+        if not tg:
+            reasons.append(f"G-LIVE: no declared-trainable leaf group carries `{tok}` -- the profile's trained head was never built into the optimiser")
+        for g in tg:
+            if not int(g.get("nz_params", 0)):
+                reasons.append(f"G-LIVE: group `{g['group']}` ({tok}) received ZERO gradient over the smoke -- its loss does not reach backward() (the declared-but-unreachable class)")
     if grads.get("nonfinite_params"):
         reasons.append(f"non-finite gradients on {len(grads['nonfinite_params'])} parameter(s): "
                        f"{grads['nonfinite_params'][:5]}")
@@ -9905,7 +9954,8 @@ def rig_clock_check(ctx: Ctx, T: Any, args: Any, tol: float, cap: float) -> tupl
 #: Module-level, outside every PROFILES dict: no profile fingerprint moves. Every other unkept path stays a sentinel.
 BUILD_INPUT_EXTRA: dict[str, tuple[str, ...]] = {"refcv9-full-d1": ("--wsd-branch-from",),
                                                  "refcv9-full-fl1": ("--wsd-branch-from",),
-                                                 "refcv9-full-fl2": ("--wsd-branch-from", "--r9-trunk-l2sp-ref")}      # FAM-1: FL2's model build READS theta_0 (fam1_levers.attach_anchor), so the ref stays real
+                                                 "refcv9-full-fl2": ("--wsd-branch-from", "--r9-trunk-l2sp-ref"),
+                                                 "refcv9-full-pr": ("--wsd-branch-from",)}      # FAM-1: FL2's model build READS theta_0 (fam1_levers.attach_anchor), so the ref stays real
 
 
 def model_build_input_flags(prof: dict) -> tuple[str, ...]:
@@ -10708,6 +10758,7 @@ def job_smoke(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
         reasons, det = judge_live(terms, problems, run1["steps"], expect_steps=steps,
                                   summary=summ1, train_rows=train_rows(rows1), grads=gt,
                                   prior=run1["prior"], exit_msg=run1.get("exit"),
+                                  required_group_tokens=tuple(ctx.prof.get("live_required_group_tokens", ())),
                                   admitted_dead=admitted, absent_terms=absent)
         det.update({"smoke_argv": argv1, "run_dir": str(run_dir), "elapsed_s": run1["elapsed_s"],
                     "declared_terms": terms, "eval_calls": run1["eval_calls"],

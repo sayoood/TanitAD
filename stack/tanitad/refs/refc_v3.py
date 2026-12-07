@@ -2130,7 +2130,9 @@ class RefCV3Model(nn.Module):
         r9cfg.enable = True
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(int(r9cfg.seed) + r9p.R9_INIT_SEED_OFFSET)
-            self.r9_prog = r9p.R9ProgressHead(int(self.cfg.d_tac), len(hz), int(r9cfg.hidden))
+            self.r9_prog = r9p.R9ProgressHead(int(self.cfg.d_tac), len(hz), int(r9cfg.hidden),
+                                             n_profiles=(1 if r9cfg.decision == "none" else r9p.N_REGIMES),
+                                             scalar_only=bool(getattr(r9cfg, "scalar_only", False)))
         return r9p.count_params(self.r9_prog)
 
     def _r9_forward(self, out: dict, cache: dict, traj: Tensor, v_max_ms: Tensor | None,
@@ -2138,7 +2140,7 @@ class RefCV3Model(nn.Module):
         """R9-PF in the E9 block: head outputs always (the calibration loss reads them); the RE-TIMING of the selected
         path only in eval(), BEFORE the ceiling clamp. The path's vertices are detached; lateral is untouched."""
         c = self.cfg.refcv9
-        if "z_tac" not in cache:
+        if "z_tac" not in cache and not c.scalar_only:      # PR-S (--r9-prog-scalar-only): the head has no z_tac input
             raise ValueError("[refcv9] the progress head reads z_tac; this forward produced none (hierarchy arm only)")
         if "residual_prior_path" not in out:
             raise ValueError("[refcv9] the forward exported no residual_prior_path: the target progress is undefined")
@@ -2148,7 +2150,8 @@ class RefCV3Model(nn.Module):
         x = r9p.admissible_scalars(v0w, a0, om, v_max_ms, v_max_valid).to(traj.device)
         s_p = r9p.arc_at_slots(out["residual_prior_path"].to(torch.float32))
         lon = cache.get("tacv6_lon_logits", cache.get("lon_logits_tac"))
-        r9o = r9p.head_forward(self.r9_prog, c, cache["z_tac"].to(torch.float32), x, s_p, lon)
+        _z = cache.get("z_tac")
+        r9o = r9p.head_forward(self.r9_prog, c, None if _z is None else _z.to(torch.float32), x, s_p, lon)
         out.update(r9o)
         if not self.training:
             out["traj_preretime"] = traj

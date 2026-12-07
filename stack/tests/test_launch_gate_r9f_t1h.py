@@ -217,7 +217,7 @@ def test_the_attach_needles_hold_for_the_bundle_and_each_hop_deleted_in_a_COPY_o
 
 # ====================================================================== 6. no other profile moved ==
 def test_every_non_family_profile_has_no_required_values_when_for_the_warp_and_the_reason_text_is_true():
-    fam1 = ("refcv9-full-fl1", "refcv9-full-fl2")                                                              # FAM-1: D1 + one lever each, inheriting D1's rows
+    fam1 = ("refcv9-full-fl1", "refcv9-full-fl2", "refcv9-full-pr")                                                              # FAM-1: D1 + one lever each, inheriting D1's rows
     for name, p in LG.PROFILES.items():
         if name in FAMILY or name in fam1:
             continue

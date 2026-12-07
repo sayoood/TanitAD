@@ -416,10 +416,17 @@ def _env(world, root, extra=None):
     # THORDISK guard (floors 22 in fl_restart.sh, 18 in fl_pinned_split.sh) read the REAL free space of the drive holding the test's temp dir:
     # the A1X-C dev-box half at cf8a7513 FAILED 5 tests here with C: at 17 GB free, while Thor (35 GB) passed them. The local FDISK/WORKDISK
     # guards still read the real temp drive (floors 10 and 6).
+    # MM 2026-12-07: FDISK too -- R10-BEV's dev-box half at 1eaeb36a FAILED 6 tests here with C: at 9 GB free (fl_restart.sh's local
+    # `df -BG $R9FL_F_DF` read the temp drive). The kit's local df is now this fake as well, through the test hook R9FL_DF (a PATH entry
+    # cannot win: fl_restart.sh exports PATH=/usr/bin:/bin first, which is why the first form of this fix never fired): it answers for its
+    # own F: marker path (R9FL_TEST_F_FREE_GB, default 100 GB avail, in df's full 6-column form, which the kit parses with awk $4) and
+    # hands every other path to the real df. WORKDISK (floor 6, fl_pinned_split.sh) still reads the real temp drive.
     dfroot = (w / "dfroot").as_posix()
+    dff = (w / "dfroot_f").as_posix()
     (fakebin / "df").write_bytes(('#!/bin/bash\nfor a in "$@"; do [ "$a" = "%s" ] && { printf \' Used\\n  %%sG\\n\' "${R9FL_TEST_SHM_GB:-1}"; exit 0; }; done\n'
                                   'for a in "$@"; do [ "$a" = "%s" ] && { printf \' Avail\\n  %%sG\\n\' "${R9FL_TEST_THOR_FREE_GB:-100}"; exit 0; }; done\n'
-                                  'exec /usr/bin/df "$@"\n' % (shm, dfroot)).encode("utf-8"))
+                                  'for a in "$@"; do [ "$a" = "%s" ] && { printf \'Filesystem 1G-blocks Used Available Use%%%% Mounted on\\nF: 2000G 1900G %%sG 95%%%% /f\\n\' "${R9FL_TEST_F_FREE_GB:-100}"; exit 0; }; done\n'
+                                  'exec /usr/bin/df "$@"\n' % (shm, dfroot, dff)).encode("utf-8"))
     (fakebin / "df").chmod(0o755)                         # Linux (Thor's suite) execs by mode; git-bash ignores it
     fakessh = w / "fakessh.sh"
     # a PATH entry may not carry the drive colon of F:/..., so the fake ssh converts it with cygpath where one exists (git-bash); on Linux it is used as is
@@ -428,10 +435,12 @@ def _env(world, root, extra=None):
     fakessh.chmod(0o755)
     df = w / "dfroot"
     df.mkdir(exist_ok=True)
+    (w / "dfroot_f").mkdir(exist_ok=True)
     e = {**os.environ, **_GITENV}
     e.update({"R9FL_SSH": str(fakessh).replace("\\", "/"), "R9FL_ROOT": root.as_posix(), "R9FL_GD": (world["work"] / ".git").as_posix(), "R9FL_BR": BR, "R9FL_PY": PY,
-              "R9FL_THOR_DF": df.as_posix(), "R9FL_THOR_SHM": shm, "R9FL_F_DF": df.as_posix(), "R9K_LOG": (w / "log").as_posix(), "R9_THOR_GIT_DIR": world["thorgit"].as_posix(),
+              "R9FL_THOR_DF": df.as_posix(), "R9FL_THOR_SHM": shm, "R9FL_F_DF": dff, "R9K_LOG": (w / "log").as_posix(), "R9_THOR_GIT_DIR": world["thorgit"].as_posix(),
               "R9FL_LOCKF": (w / "lock").as_posix(), "MSYS_NO_PATHCONV": "1"})
+    e["R9FL_DF"] = (fakebin / "df").as_posix()      # the LOCAL df (FDISK) is the fake too (the kit's test hook)
     e.update(extra or {})
     return e
 
@@ -474,6 +483,16 @@ def test_THORDISK_fires_below_the_22_GB_floor_and_not_at_it(world):
     assert _guards(out) == {"THORDISK"} and "free '21' GB < 22" in out, out
     out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_THOR_FREE_GB": "22"})
     assert "THORDISK" not in _guards(out), out
+
+
+def test_FDISK_fires_below_the_10_GB_floor_and_not_at_it(world):
+    """the deliberate-regression arm of the local disk guard, independent of the host's own free space (MM 2026-12-07): the fake F: at
+    9 GB avail lists FDISK (and only it); at exactly 10 it does not."""
+    root = _fake_root(world["w"], "root_fdisk", rec12=world["B"][:12])
+    out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_F_FREE_GB": "9"})
+    assert _guards(out) == {"FDISK"} and "free '9' GB < 10" in out, out
+    out = _restart(world, root, world["C"], world["B"], extra={"R9FL_TEST_F_FREE_GB": "10"})
+    assert "FDISK" not in _guards(out), out
 
 
 def test_dry_changes_nothing_on_the_fake_thor(good, world):

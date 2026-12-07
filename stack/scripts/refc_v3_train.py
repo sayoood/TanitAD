@@ -107,6 +107,7 @@ from tanitad.train.ckpt_io import atomic_torch_save as _atomic_save  # noqa: E40
 from tanitad.train import fam1_levers as _fam1  # noqa: E402  FAM-1 FL1 --r9-map-hires-detach-trunk / FL2 --w-trunk-l2sp + --r9-trunk-l2sp-ref (OFF: nothing)
 from tanitad.train import weight_ema as _wema  # noqa: E402  refcv8 R8-WARMUP: weight EMA + the B1 guard
 from tanitad.train import map_only_ft as _mof  # noqa: E402  PI D-R9-MAPHEAD-PRECISION: --r8-train-only-map
+from tanitad.refs import refcv9_prog_resume as _r9pres  # noqa: E402  refcv9 PR (--r9-prog-joint): the branch warm restart admitting the `r9_prog.*` head (OFF: nothing)
 from tanitad.refs import refcv9_progress as _r9p  # noqa: E402  refcv9 R9-PF: --r9-progress-head (OFF: nothing)
 from tanitad.train import refcv9_alloc_force as _r9af  # noqa: E402  refcv9: --r9-alloc-force-schedule (OFF: nothing)
 from tanitad.train import map_precision as _mfp  # noqa: E402  refcv9 warm start: --w-map-fp (OFF: nothing)
@@ -3117,8 +3118,9 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
     "w_r9_prog": {
         "flag": "--w-r9-prog",
         "term": "refcv9 R9-PF progress L1 (teacher-forced decision profile vs the human's arc over the prior)",
-        "gate": lambda a: (bool(getattr(a, "r9_progress_head", False)) and bool(getattr(a, "r9_calib_stage", False)),
-                           "--w-r9-prog needs --r9-progress-head AND --r9-calib-stage (no head => no `r9_profiles`)"),
+        "gate": lambda a: (bool(getattr(a, "r9_progress_head", False))
+                           and (bool(getattr(a, "r9_calib_stage", False)) or bool(getattr(a, "r9_prog_joint", False))),
+                           "--w-r9-prog needs --r9-progress-head AND (--r9-calib-stage OR --r9-prog-joint) (no head => no `r9_profiles`)"),
         "mask": None,
         "already": "refcv9_progress.pin_args (head without stage refused; weight 0 with the head refused) + G-DVB",
     },
@@ -7315,6 +7317,9 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
         extra["r9_total"] = _l9.detach()
         if _r9p.calib_stage_active(model):
             loss = _l9
+        elif cfg.refcv9.joint:                  # refcv9 PR (BUILD_SPEC B2b): the joint residual reaches backward(); T3 mutates THIS line
+            loss = loss + _l9
+            extra["r9"] = _l9                   # attached, ALREADY weighted (w_prog is inside `_l9`)
     # ---- refcv10 R10-SCR: the joint online per-term PDM scorer (TRAINING forward only; heads absent: nothing is added) ---- #
     if model.training and getattr(model, "_r10_labeller", None) is not None:
         _l10, _t10 = _r10s.scorer_loss(model, out, batch, model._r10_labeller, model._r10_resolver)
@@ -9297,11 +9302,20 @@ def assert_optimizer_matches_recipe(opt, args, model=None) -> dict:
     if type(opt).__name__ != "AdamW":
         bad.append(f"optimizer is {type(opt).__name__}, the recipe is AdamW")
     names = {g.get("name") for g in opt.param_groups}
+    if _r9p.joint_on(args):                      # refcv9 PR: the head's own group exists, is LAST, and carries the module's wd (checked on the object that runs)
+        _hg = opt.param_groups[-1]
+        if _hg.get("name") != _r9p.JOINT_GROUP_NAME or not _hg["params"]:
+            bad.append(f"--r9-prog-joint: the last optimiser group is {_hg.get('name')!r}, not a non-empty `{_r9p.JOINT_GROUP_NAME}` group")
+        elif abs(float(_hg.get("weight_decay", 0.0)) - _r9p.JOINT_HEAD_WD) > 1e-12:
+            bad.append(f"group {_r9p.JOINT_GROUP_NAME!r} weight_decay {float(_hg.get('weight_decay', 0.0))} != {_r9p.JOINT_HEAD_WD}")
+        names = names - {_r9p.JOINT_GROUP_NAME}
     if names != _bc5.expected_groups(args):
         bad.append(f"param groups are {sorted(map(str, names))}, the recipe needs "
                    f"exactly {sorted(_bc5.expected_groups(args))} (an 'encoder' and a 'head' group, plus 'box_anchor' under --r9-box-perframe-queries)")
     want_wd = float(getattr(args, "weight_decay", 1e-4))
     for g in opt.param_groups:
+        if g.get("name") == _r9p.JOINT_GROUP_NAME and _r9p.joint_on(args):
+            continue                                                       # checked above against JOINT_HEAD_WD
         if abs(float(g.get("weight_decay", 0.0)) - want_wd) > 1e-12:
             bad.append(f"group {g.get('name')!r} weight_decay "
                        f"{float(g.get('weight_decay', 0.0))} != {want_wd}")
@@ -9505,6 +9519,8 @@ def build_optimizer(model, args):
             encoder_lr_mult=float(getattr(args, "encoder_lr_mult", 0.5)),
             weight_decay=float(getattr(args, "weight_decay", 1e-4)))
         groups = _bc5.split_anchor_group(model, groups, args, float(args.lr))     # refcv9 C5 lever 4: the global anchors leave `head` for `box_anchor` (LR x10); OFF: unchanged
+        if _r9p.joint_on(args):                                                   # refcv9 PR: the head leaves `head` for its own LAST group `r9_prog` (wd 0.1); OFF: unchanged
+            groups = _r9p.split_head_group(groups, model)
         opt = torch.optim.AdamW(groups, lr=float(args.lr))
         print(f"[v3] opt=dd AdamW wd={getattr(args, 'weight_decay', 1e-4)} "
               f"encoder_lr={groups[0]['lr']:.3e} ({len(groups[0]['params'])} "
@@ -10112,7 +10128,7 @@ def train(args) -> dict:
     _check_max_speed_args(args)            # E16; no-op with the flag off
     _check_goal_point_args(args)           # E15 (GP-2); no-op with the flags off
     _lrs.check_args(args)                  # refcv9 C6: the schedule / branch / save-at refusals (defaults: nothing)
-    _wsd_src = _lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args))   # refcv9 C6: the branch's argv against its source run's (no flag: None); FAM-1: + the ACTIVE lever's own keys
+    _wsd_src = _lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args) | _r9p.branch_exempt(args))   # refcv9 C6: the branch's argv against its source run's (no flag: None); FAM-1: + the ACTIVE lever's own keys
     # ⛔ NOT REDUNDANT WITH THE `preflight` CALL. `main` runs `preflight`
     # ONLY under `--preflight` and otherwise calls `train` directly, so a
     # guard wired into `preflight` alone covers one launch path of two.
@@ -11440,6 +11456,7 @@ def train(args) -> dict:
     _fam1.attach_anchor(model, args)      # FAM-1 FL2: theta_0 from --r9-trunk-l2sp-ref, frozen (train() only; OFF: nothing)
     _fam1.anchor_check(model, args)       # FAM-1 FL2: the anchor covers exactly the trainable core.encoder tensors, is frozen and is not in the state_dict
     _ema_resume = _b1_resume = None       # refcv8 R8-WARMUP: what the resumed checkpoint carries
+    _r9pj_warm = None                     # refcv9 PR: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10_warm = None                      # refcv10 R10-SCR: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10b_warm = None                     # refcv10 R10-BEV: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10w_warm = None                     # refcv10 P1 R10-WPS: the exempt warm-restart record (None: strict resume, or a fresh start)
@@ -11480,6 +11497,11 @@ def train(args) -> dict:
             _wpi_warm = _wpires.warm_resume(model, opt, state)
             print("[p3-wpi] warm restart: %d new `*%s*` tensors admitted, optimiser re-keyed by position" % (
                 _wpi_warm["n_new_keys"], _wpires.MARK), flush=True)
+        elif _r9p.joint_on(args) and not _r9pres.state_has_new_keys(state):
+            # refcv9 PR: the WSD branch source's ckpt.pt has no `r9_prog.*` head -- the ONE declared exemption (refcv9_prog_resume), nothing else relaxes
+            _r9pj_warm = _r9pres.warm_resume(model, opt, state)
+            print("[r9-prog] warm restart: %d new `r9_prog.*` tensors admitted, source optimiser groups loaded, head group fresh" % (
+                _r9pj_warm["n_new_keys"],), flush=True)
         else:
             model.load_state_dict(state["model"])          # strict — resume exact
             opt.load_state_dict(state["opt"])
@@ -11853,6 +11875,7 @@ def train(args) -> dict:
         "r10_wps": (_r10w.stamp(model, args) if _r10w.is_on(args) else None),
         "r10_wps_labels": (_r10w_stats or None),
         "r10_wps_warm_restart": _r10w_warm,
+        **({} if not _r9p.joint_on(args) else {"r9_prog_joint": dict(_r9p.joint_stamp(model, args), warm_restart=_r9pj_warm)}),   # refcv9 PR (B2c); OFF: no key
         "p3_wp_index_warm_restart": _wpi_warm,        # refcv10 P3: None unless the resume admitted the wp_index heads
         "r10_bev_labels": (_r10b_stats or None),
         # refcv10 P7(b)+(c) R10-REDHOLD: what the launch declares AND what was built (None when OFF)
@@ -12007,6 +12030,8 @@ def train(args) -> dict:
                                         else None))
         if _ema_resume is not None:
             try:
+                if _r9pj_warm is not None:                 # refcv9 PR: the shadow gains the r9_prog head (live init); everything else is the checkpoint's
+                    _ema_resume = _r9pres.extend_ema_state(_ema_resume, _ema, model)
                 if _r10_warm is not None:                  # the shadow gains the new heads (live init); everything else is the checkpoint's
                     _ema_resume = _r10res.extend_ema_state(_ema_resume, _ema, model)
                 if _r10b_warm is not None:                 # refcv10 R10-BEV: the shadow gains the new head (live init); everything else is the checkpoint's
@@ -14164,6 +14189,16 @@ def build_parser() -> argparse.ArgumentParser:
                     help="operating point: decide decel iff p_decel >= tau (fixed on the calibration split); "
                          "default argmax")
     g9.add_argument("--r9-seed", type=int, default=20261026, help="the head's dedicated init stream")
+    g9.add_argument("--r9-prog-joint", action="store_true",
+                    help="refcv9 PR: train the progress head INSIDE the main run (no calibration stage, nothing frozen): "
+                         "loss = main + w_prog * L_PR. Needs --r9-progress-head, --r9-decision none, --w-r9-regime 0, "
+                         "--residual-prior ha0_ext_pose, --opt dd. Default OFF: the tip's loss.")
+    g9.add_argument("--r9-prog-ztac-grad", type=float, default=0.0,
+                    help="refcv9 PR: scale (in [0, 1]) of the gradient the head's loss sends into z_tac; 0.0 = detached (the "
+                         "TODAY path). > 0 needs --r9-prog-joint.")
+    g9.add_argument("--r9-prog-scalar-only", action="store_true",
+                    help="refcv9 PR-S: the head's input is the nine t0 scalars ONLY (BN -> Linear(9, hidden) -> GELU -> "
+                         "Linear(hidden, S)); no z_tac reaches it. Needs --r9-prog-joint; refused with --r9-prog-ztac-grad != 0.")
     g9.add_argument("--w-r9-prog", type=float, default=0.0,
                     help="weight of the masked-mean L1 progress loss; REQUIRED > 0 with --r9-progress-head (design: "
                          "1.0). Default 0.0 = the REFC_WEIGHT_GATES zero-default invariant")

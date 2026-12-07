@@ -635,7 +635,7 @@ def test_EXEMPT_the_exemption_sets_are_exactly_the_levers_keys():
 def test_EXEMPT_MUTATION_the_trainers_call_passes_the_exemption_and_without_it_the_FL1_argv_is_refused(tmp_path):
     """The call site: the trainer must hand the lever's keys to branch_preflight. Mutate the call in a COPY of the source and the structural check goes RED."""
     src = (ROOT / "scripts" / "refc_v3_train.py").read_bytes().decode("utf-8").replace("\r\n", "\n")
-    good = "_lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args))"
+    good = "_lrs.branch_preflight(args, build_parser(), _fam1.branch_exempt(args) | _r9p.branch_exempt(args))"
     assert src.count(good) == 1
     assert good not in src.replace(good, "_lrs.branch_preflight(args, build_parser())")                  # the mutated copy no longer contains the hop
     e3, s, p = _branch_world(tmp_path)
