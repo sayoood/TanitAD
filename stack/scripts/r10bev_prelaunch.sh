@@ -101,8 +101,16 @@ bind)
         --args-out "$BD/$K2.args" --data-roots-out "$BD/$K2.roots" > "$BD/$K2.render.txt" 2>&1 9>&- 200>&-
     [ "$(grep -c '^RENDERED' "$BD/$K2.render.txt")" = 1 ] || die "template $TPL did not render ($BD/$K2.render.txt)"
   done
-  if [ "$DRY" = 1 ]; then say "DRY: (filled argv $ARGV) lock+empty-GPU; map ($(wc -l < "$BD/map.args") args) then box ($(wc -l < "$BD/box.args") args) via closure_run.py --binding for argv sha ${ASHA:0:16}"; echo "ZZNTBIND-DRYOKZZ"; exit 0; fi
-  gpu_take
+  # MM 2026-12-08 capture-DVB preflight: G-DVB's judgement on the model AS THE GATE CAPTURES IT (trainer_capture stops train() at the first data-source call), CPU only, ~20 s.
+  # Run on the FINAL argv, AFTER gpu_take (lock held + GPU empty = nothing trains; Thor is unified memory, no Python/RAM job while an arm trains). A --dry-run bind runs NO Python and takes no lock: it only prints the command. A head/labeller attached after the capture point refused the R10-SCR gate after ~2 h of Thor GPU (b2f076ce).
+  # The verdict is the marker, never $?. $CAPDVB_PREFLIGHT overrides the script (tests).
+  CAPDVB="${CAPDVB_PREFLIGHT:-$HERE/capture_dvb_preflight.py}"
+  [ -f "$CAPDVB" ] || die "the capture-point G-DVB preflight script is missing: $CAPDVB"
+  if [ "$DRY" = 1 ]; then say "DRY: capture-point G-DVB preflight after the lock: $PY $CAPDVB --tree $CODE --argv-file $ARGV --profile r10bev --out $BD/capture_dvb.json"; say "DRY: (filled argv $ARGV) lock+empty-GPU; map ($(wc -l < "$BD/map.args") args) then box ($(wc -l < "$BD/box.args") args) via closure_run.py --binding for argv sha ${ASHA:0:16}"; echo "ZZNTBIND-DRYOKZZ"; exit 0; fi
+  gpu_take  # the preflight runs only now: a FAIL below die()s, and exit closes fd 9 (the lock)
+  "$PY" "$CAPDVB" --tree "$CODE" --argv-file "$ARGV" --profile r10bev --out "$BD/capture_dvb.json" > "$BD/capture_dvb.txt" 2>&1 9>&- 200>&-
+  [ "$(grep -c '^ZZCAPDVB-PASSZZ' "$BD/capture_dvb.txt")" = 1 ] || die "the capture-point G-DVB preflight did NOT pass ($BD/capture_dvb.txt): $(tr -d '\r' < "$BD/capture_dvb.txt" | grep -v '^$' | head -8 | cut -c1-220 | tr '\n' '|')"
+  say "capture-point G-DVB preflight PASS ($BD/capture_dvb.json)"
   for K2 in map box; do
     mapfile -t HARGS < "$BD/$K2.args"; mapfile -t ROOTS < "$BD/$K2.roots"; DR=(); for r in "${ROOTS[@]}"; do [ -n "$r" ] && DR+=(--data-root "$r"); done
     mkdir -p "$BD/run_$K2" 2>/dev/null

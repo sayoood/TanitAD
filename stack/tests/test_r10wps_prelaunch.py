@@ -82,6 +82,7 @@ def tree(tmp_path_factory):
 def _env(**kw):
     e = dict(os.environ)
     e.update(PYTHON=_fwd(sys.executable), PYTHONPATH=str(STACK), CUDA_VISIBLE_DEVICES="-1", PYTHONIOENCODING="utf-8", MSYS_NO_PATHCONV="1")
+    e["CAPDVB_PREFLIGHT"] = str(Path(__file__).resolve().parent / "capdvb_fake_preflight.py").replace("\\", "/")   # MM 2026-12-08: the kits run the capture-DVB preflight at bind; a fake here
     e.update(kw)
     return e
 
@@ -321,3 +322,87 @@ def test_the_trainer_warm_restart_line_is_what_the_runbook_quotes():
         rb = RUNBOOK.read_text(encoding="utf-8")
         assert "[r10-wps] warm restart: " in rb and "_perception.r10_wps.*" in rb and "refc_v3_train.py:" in rb
         assert "launch_tree_r10wps_" in rb and "gpu_take" in rb and "R10-BEV" in rb
+
+
+# ------------------------------------------------------------------------------------------------------------ MM 2026-12-08: capture-point G-DVB preflight runs ONLY under the Thor GPU lock
+# Thor is unified memory: no Python / RAM job while an arm trains. So the preflight sits right AFTER gpu_take (lock held + GPU empty); a --dry-run bind runs no Python and takes no lock.
+LOCK_MARK = "GPU_TAKE-LOCK-HELD"
+PRE_ANCHOR = '  if [ "$DRY" = 1 ]; then say "DRY: capture-point G-DVB preflight after the lock:'
+_STUB_TAKE = ("gpu_take() {  # the protocol", 'gpu_take() { echo "' + LOCK_MARK + '" >> "$CAPDVB_FAKE_LOG"; return 0; }\ngpu_take_real() {  # the protocol')
+_STOP_AFTER_PASS = ('  say "capture-point G-DVB preflight PASS ($BD/capture_dvb.json)"', '  say "capture-point G-DVB preflight PASS ($BD/capture_dvb.json)"; exit 0')
+_FALL_THROUGH = (PRE_ANCHOR, '  if false; then say "DRY: capture-point G-DVB preflight after the lock:')   # the kit's Thor-only staging (real bind) cannot run on the dev box: fall through the dry-run exit instead, so the REAL post-branch flow (gpu_take, then the preflight) is what executes
+_EARLY_CALL = (PRE_ANCHOR, '  "$PY" "$CAPDVB" --tree "$CODE" --argv-file "$ARGV" --profile r10wps --out "$BD/capture_dvb.json" > "$BD/capture_dvb.txt" 2>&1 9>&- 200>&-\n' + PRE_ANCHOR)
+
+
+def _kit_copy(code, tmp_path, *edits):
+    """A COPY of the tree whose kit is edited (the real tree is never touched). _STUB_TAKE makes gpu_take a logged stub (no flock / nvidia-smi / Thor paths); _STOP_AFTER_PASS ends a REAL bind right after the preflight."""
+    m = tmp_path / "kitcopy" / code.name
+    if m.parent.exists():
+        shutil.rmtree(m.parent)
+    shutil.copytree(code, m)
+    kp = m / "stack" / "scripts" / "r10wps_prelaunch.sh"
+    t = kp.read_text(encoding="utf-8")
+    for old, new in edits:
+        assert t.count(old) == 1, (t.count(old), old[:80])
+        t = t.replace(old, new)
+    kp.write_text(t, encoding="utf-8", newline="")
+    return m
+
+
+def _assert_dry_ran_no_preflight(o, log):
+    assert "DRY: capture-point G-DVB preflight after the lock:" in o and "--profile r10wps" in o and "ZZNTBIND-DRYOKZZ" in o and "REFUSED" not in o, o
+    assert "capture-point G-DVB preflight PASS" not in o, o
+    assert not log.is_file() or log.read_text(encoding="utf-8") == "", (log.read_text(encoding="utf-8"), o)       # the fake writes its log when INVOKED: a dry run must not invoke it
+
+
+def _assert_real_order(log, o):
+    calls = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+    assert len(calls) == 2 and calls[0] == LOCK_MARK and "--profile r10wps" in calls[1] and "--tree" in calls[1] and f"{ARM}.argv.json" in calls[1], (calls, o)   # lock FIRST, then the preflight
+
+
+@needs_bash
+def test_dry_run_bind_does_not_run_the_preflight_it_only_prints_the_command(tree, tmp_path):
+    code, out = tree
+    log = tmp_path / "capdvb_calls.txt"
+    o = run_kit(code, out, "bind", env=_env(CAPDVB_FAKE_MODE="pass", CAPDVB_FAKE_LOG=_fwd(log)), dry=True)
+    _assert_dry_ran_no_preflight(o, log)
+
+
+@needs_bash
+@pytest.mark.parametrize("mode", ["pass", "fail", "error"])
+def test_real_bind_runs_the_capture_dvb_preflight_after_the_lock_and_refuses_unless_it_passes(tree, tmp_path, mode):
+    code, out = tree
+    log = tmp_path / "capdvb_calls.txt"
+    code = _kit_copy(code, tmp_path, _STUB_TAKE, _STOP_AFTER_PASS, _FALL_THROUGH)
+    o = run_kit(code, out, "bind", env=_env(CAPDVB_FAKE_MODE=mode, CAPDVB_FAKE_LOG=_fwd(log)), dry=True)
+    _assert_real_order(log, o)
+    if mode == "pass":
+        assert "capture-point G-DVB preflight PASS" in o and "REFUSED" not in o, o
+    else:
+        assert "REFUSED" in o and "ZZNTPRELAUNCH-REFUSEDZZ" in o and "ZZNTBIND-DRYOKZZ" not in o, o     # die AFTER gpu_take: the exit closes fd 9, so the lock is released
+        assert "capture-point G-DVB preflight did NOT pass" in o, o
+        if mode == "fail":
+            assert "--online-pdm-scorer: declared True but BUILT False" in o, o
+
+
+@needs_bash
+def test_mutant_preflight_called_before_gpu_take_turns_both_placement_checks_red(tree, tmp_path):
+    """Deliberate regression: the preflight is ALSO invoked before the lock / before the dry-run exit (the old placement). Both placement assertions must catch it."""
+    code, out = tree
+    log = tmp_path / "capdvb_calls.txt"
+    mcode = _kit_copy(code, tmp_path / "d", _EARLY_CALL)
+    o = run_kit(mcode, out, "bind", env=_env(CAPDVB_FAKE_MODE="pass", CAPDVB_FAKE_LOG=_fwd(log)), dry=True)
+    with pytest.raises(AssertionError):
+        _assert_dry_ran_no_preflight(o, log)
+    log2 = tmp_path / "capdvb_calls2.txt"
+    mcode = _kit_copy(code, tmp_path / "r", _STUB_TAKE, _STOP_AFTER_PASS, _EARLY_CALL, _FALL_THROUGH)
+    o = run_kit(mcode, out, "bind", env=_env(CAPDVB_FAKE_MODE="pass", CAPDVB_FAKE_LOG=_fwd(log2)), dry=True)
+    with pytest.raises(AssertionError):
+        _assert_real_order(log2, o)
+
+
+@needs_bash
+def test_bind_refuses_when_the_preflight_script_is_missing_never_skips(tree, tmp_path):
+    code, out = tree
+    o = run_kit(code, out, "bind", env=_env(CAPDVB_PREFLIGHT=_fwd(tmp_path / "nope.py")))
+    assert "REFUSED" in o and "preflight script is missing" in o and "ZZNTBIND-DRYOKZZ" not in o, o
