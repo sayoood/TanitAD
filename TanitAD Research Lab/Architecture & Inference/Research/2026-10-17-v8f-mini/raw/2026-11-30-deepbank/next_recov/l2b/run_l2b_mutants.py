@@ -37,6 +37,8 @@ MUT = {
     "M21_argv_other_flags_allowed": ("l2b_roll.py", '        ok = flag in ok_flags', '        ok = True'),
     "M22_driver_skips_arm_wait": ("run_l2b_read.py", '        if not miss:\n            break', '        if True:\n            break'),
     "M23_prereg_pin_unchecked": ("l2b_read.py", '        r["pass"] = r["found"] == r["expected"]', '        r["pass"] = True'),
+    "M24_am3_c1_gates_again": ("l2b_read.py", 'NOT_GATING = ("C1",)', 'NOT_GATING = ()'),
+    "M25_am3_c1full_not_required": ("l2b_read.py", 'return bool("C1_full" in ctl and all(', 'return bool(all('),
 }
 
 

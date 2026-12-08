@@ -307,3 +307,24 @@
 * PI_GO_L2B.json written by MM (granted 2026-12-08T11:10:00Z); chain launched 12:22:27Z (log C:/Users/Admin/deepbank/l2b_chain.out, rc l2b_chain.rc). It waits at records_gate (<= 12 h) before the GPU smoke.
 * C: fell to ~777 MB (not this session's writes as far as found; stable). Check C: before training writes (~84 MB per arm).
 * Pending MM: C1 tolerance edit in next_recov/l2b (after its mutants_run.rc), add AM2 sha to P0; then land kit10 + l2b + AM2 as a hold; launch run_l2b_read.cmd.
+
+## 2026-12-08T13:17Z MM (date -u)
+* C: drain found: three ~250 MB task outputs of looping empty-stdin python REPLs (one MM, two agents) in this session's Temp\claude tasks folder; deleted (logged); C: 1.4 GB.
+* AM2 applied in next_recov/l2b (C1_TOL 1e-3, eid exact, AM2 sha in P0): test_l2b_read 31 passed; M9 replaced, RED; full 23-mutant record kept + AM2 note.
+* Landed az = a0bdd399 (kit10, next_recov/l2b, AM2); ls-remote verified. .before_am2 backups deleted (logged).
+* Detached now: G-SUITE (480/771 at 13:13Z) -> kit10/wait_compare_l2b.py runs compare -> records/gsuite_l2b.json; chain l2b (12:22Z) waits at records_gate, then smoke/dry/mint/train x 2; next_recov/l2b/wait_launch_read.py starts run_l2b_read.cmd only after l2b_chain.rc = RC 0 and both ARM_DONE.
+* Next MM: on the chain reaching the smoke, check C: (>= 0.5 GB) and the smoke selfcheck numbers; after ARM_DONE x2 update H-ST-L2B-1 (arms trained) and land; after the read: name, register, land, report.
+
+## 2026-12-08T14:35:08Z MM (date -u)
+* G-SUITE PASS (records/gsuite_l2b.json, 0 regressions; base 15,981 / new 15,994 tests). Records gate rc 0 at 14:31:57Z.
+* smoke_L2B_s0 rc 0 (14:34Z): along_head_probe pass (identity 0.0, 1 m/s -> 6.0 m at 6 s, y/p10/prior 0.0, last-layer grad 2.35, controls 0.0); G-LIVE pass, 256 tensors (T6 252) none dead; n_params_trainable 7,477,152.
+* Deleted own temp (logged): l2b_records_work (176 MB), l2b_kit_tmp (10.5 MB), l2b_suite_tmp. Keep l2b_suite/ junit and tree_recov_f until the next hold banks the gsuite record.
+* Wrote next_recov/PI_CARD_L2B_NEXT.md: pre-approval of the committed next arm per read name (B-v / B-a / third seed), asked in chat.
+* Next: waiter on chain reaching train_L2B_s0; then ARM_DONE x2 -> register H-ST-L2B-1 (arms trained) + land gsuite record + card; read auto-starts.
+
+## 2026-12-08T16:18:19Z MM (date -u)
+* Chain L2B DONE rc 0 (15:36:10Z): smokes PASS (kit10/records/smoke_L2B_s*.json), tokens minted, L2B_s0/s1 trained 3,000 steps (838 s each), ARM_DONE x2. along_trained_l2b.json PASS (last layer non-zero, 256/256 opt state; T6 control none).
+* Read started 15:36:49Z; C1 FAILED as registered (cl 3.763e-3 > 1e-3, 53/64 exact) -> STOP_C1_FAILED (markers kept as *.c1failed). Diagnosis C1B_DIAG.json: orig tree == l2b tree bit for bit on 64 windows, deterministic, same miss vs banked -> subset batching.
+* PREREG_L2_B_AM3 frozen 15:55:57Z sha c04f0ecc (before C1-full result, before any L2B rollout): C1-full gates. C1-full PASS bit for bit (1,271/1,271). Port edited (C1 reported, C1_full gating): 33 tests pass, M24/M25 RED. Read relaunched 16:12:30Z (WMI pid 41484); past its gate, T6 blind rollouts running.
+* Two accidental stdin python REPLs this hour (285 MB and 26 B outputs, killed, deleted/logged); memory note extended.
+* Pending PI: PI_CARD_L2B_NEXT (pre-approve the committed next arm per name). Next MM: on RESULT_L2B.json -> name, four families, blind reads, fresh guard, register, land; then the committed next arm if approved.

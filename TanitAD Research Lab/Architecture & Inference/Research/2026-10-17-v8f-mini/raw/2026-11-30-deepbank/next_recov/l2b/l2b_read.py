@@ -8,6 +8,7 @@ that arm's primary fresh rollout (the blind runs are aged only), the aged term a
 CONTROLS: C1 read_tree_l2b with T6_s0's checkpoint reproduces T6_s0's banked aged-P30 dump on the 64 windows of the tool's --max-windows 64 selection (recomputed here from the dumps); C2 each arm's selfcheck
 along_head_probe numbers (recomputed, never the record's own pass); C3 the checkpoint's along_head.2.weight is non-zero, every along_head.* parameter has optimiser state, strict load into read_tree_l2b; C4 the rollouts'
 window keys equal T6's.  Any failed control = BLOCKED (rc 2).  P0 (integrity): the two prereg files carry their frozen sha256.
+AM3 (PREREG_L2_B_AM3.md): C1 FAILED as registered (cl 3.763e-3 > 1e-3) and is REPORTED, not gating; C1_full (T6_s0 aged re-rolled in full through read_tree_l2b, c1full_diag.py, vs the banked dump over all 1,271 windows on AM2's bar) GATES in its place.
 BESIDE (never decisive): four families L2B - T6 aged and fresh (l2b_engine.py), STRATEGIC in full, route read, beta on dv * t_k, cross-track delta, the fresh guard (every fresh cell where L2B is separated worse than T6).
 Evidence class of every number written here: MEASURED, this script (CPU, T1-kin/hb0.2 logged frames, no T2 claim); the interval answers the EPISODE question only (H-ESTIM-SEED-1)."""
 import glob
@@ -39,7 +40,11 @@ BANKED_T1 = DB + "/read/out/t1"
 C1_DIR = HERE + "/c1/I10T6c1_RR50E1P30_s0"
 PREREG = {NR + "/l2/PREREG_L2_B.md": "6244b05ca4c55b9dc2fc755e5938c59260ef227296df514d66d9ff9babf7352f",
           NR + "/l2/PREREG_L2_B_AM1.md": "0563778e43a1579b65b25806eec77b214257ed124423d48a0a8d308076e7dde3",
-          NR + "/l2/PREREG_L2_B_AM2.md": "83e8ddc217ddfa5cc5596cfda1fdf426585cfb39c8c8a9acef34fbadb6416fc2"}
+          NR + "/l2/PREREG_L2_B_AM2.md": "83e8ddc217ddfa5cc5596cfda1fdf426585cfb39c8c8a9acef34fbadb6416fc2",
+          NR + "/l2/PREREG_L2_B_AM3.md": "c04f0eccfb60dc7a0ccd1b5e5c7d98b16c3db5e0aed750827f7365bdadee890c"}
+C1FULL_DUMP = HERE + "/c1diag/T6full/dump_I10T6full_RR50E1P30_s0_m10_causal_heads"      # PREREG_L2_B_AM3 section 3 (c1full_diag.py)
+BANKED_T6_S0_AGED = BANKED_T1 + "/I10T6_RR50E1P30_s0/dump_I10T6_RR50E1P30_s0_m10_causal_heads"
+NOT_GATING = ("C1",)                # AM3: C1 is reported (FAILED as registered), C1_full gates in its place
 C1_TOL = 1e-3                     # PREREG_L2_B_AM2 section 1: float arrays equal, or max |diff| <= 1e-3 (m or m/s); eid exactly equal
 C1_EXACT = ("eid",)
 BAR = 1.0
@@ -117,6 +122,11 @@ def paired(bx, by, fam):
 def delta(bx, by, fam):
     d, g, per, ns = paired(bx, by, fam)
     return {"D": float(d.mean()), "ci95": SP.boot_mean(d, g), "per_seed_D": per, "n_windows_per_seed": ns, "n_episodes": int(len(np.unique(g)))}
+
+
+def controls_ok(ctl):
+    """AM3: every control passes except the ones in NOT_GATING (C1, reported FAILED as registered); C1_full must be present and pass"""
+    return bool("C1_full" in ctl and all(v["pass"] for k, v in ctl.items() if k not in NOT_GATING))
 
 
 def name_of(D, ok, F=F_CARD):
@@ -548,19 +558,22 @@ def main(argv=None):
     t0 = time.time()
     free = SP.wait_commit()
     print("free commit GiB", round(free, 2), flush=True)
-    c1 = c1_compare(C1_DIR + "/dump_I10T6c1_RR50E1P30_s0_m10_causal_heads", BANKED_T1 + "/I10T6_RR50E1P30_s0/dump_I10T6_RR50E1P30_s0_m10_causal_heads", 64)
+    c1 = c1_compare(C1_DIR + "/dump_I10T6c1_RR50E1P30_s0_m10_causal_heads", BANKED_T6_S0_AGED, 64)
     json.dump(c1, open(HERE + "/C1_L2B.json", "w", encoding="utf-8"), indent=1)
-    print("C1", c1["pass"], flush=True)
+    print("C1", c1["pass"], "(reported, not gating: AM3)", flush=True)
+    c1full = c1_compare(C1FULL_DUMP, BANKED_T6_S0_AGED, N_WIN_SEED)
+    json.dump(c1full, open(HERE + "/C1FULL_L2B.json", "w", encoding="utf-8"), indent=1)
+    print("C1_full", c1full["pass"], flush=True)
     if "--c1-only" in a:
-        return 0 if c1["pass"] else 2
+        return 0 if c1full["pass"] else 2
     res = {"tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU, logged frames; no T2 claim", "prereg": list(PREREG), "bar_m": BAR,
            "estimator": "episode-cluster bootstrap over episodes (clip_index), B 2000, rng seed 0, 95 % percentile, seeds pooled, same resampling of episodes for both seeds; episode question only (H-ESTIM-SEED-1)",
            "evidence_class": "MEASURED, l2b_read.py"}
-    ctl = {"P0": prereg_pins(), "C1": c1}
+    ctl = {"P0": prereg_pins(), "C1": dict(c1, gating=False, note="FAILED as registered (AM2 bar); reported, not gating (PREREG_L2_B_AM3 section 3)"), "C1_full": c1full}
     ctl["C2"] = c2_check(runs)
     ctl["C3"] = c3_check(runs)
     ctl["C4"] = c4_keys()
-    ok = all(ctl[c]["pass"] for c in ctl)
+    ok = controls_ok(ctl)
     res["controls"], res["controls_all_pass"] = ctl, bool(ok)
     bL, bT = [blk("L2B", k) for k in (0, 1)], [blk("T6", k) for k in (0, 1)]
     ctl["C4"]["share_beside"] = {"L2B": c4_share(bL), "T6": c4_share(bT), "limit_of_the_dose_read": 0.02, "n_aged_expected": N_AGED}

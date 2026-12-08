@@ -184,8 +184,8 @@ def main(argv=None):
     # ---- 0. argv precondition
     if not argv_diff("argv_diff_start"):
         return finish("STOP_ARGV_DIFF")
-    # ---- 1. C1
-    c1f = a.rec_dir + "/C1_L2B.json"
+    # ---- 1. C1 (reported) and C1_full (gating; PREREG_L2_B_AM3 section 3)
+    c1f = a.rec_dir + "/C1FULL_L2B.json"
     c1 = None
     if os.path.isfile(c1f):
         try:
@@ -197,15 +197,19 @@ def main(argv=None):
         res = heavy("c1_rollout", [PY, "-I", HERE + "/l2b_roll.py", "--c1"], HERE + "/c1_rollout.log", c1dir, lambda: os.path.isfile(c1dir + "/T1_DONE"), env_run)
         if res is not True:
             return finish(res)
+        c1fd = HERE + "/c1diag/T6full"
+        res = heavy("c1full_rollout", [PY, "-I", HERE + "/c1full_diag.py"], HERE + "/c1full_rollout.log", None, lambda: os.path.isfile(c1fd + "/T1_DONE"), env_run)
+        if res is not True:
+            return finish(res)
         r = run("c1_compare", [PY, "-I", HERE + "/l2b_read.py", "--c1-only"], HERE + "/c1_compare.log", 0, env=env_run)
         c1 = json.load(open(c1f, encoding="utf-8")) if os.path.isfile(c1f) else {}
         rec["steps"].append({"step": "c1_compare", "rc": r["rc"], "pass": c1.get("pass"), "n_windows_exactly_equal": c1.get("n_windows_exactly_equal"), "n_candidate_windows": c1.get("n_candidate_windows"),
                              "max_abs_diff": {k: v.get("max_abs_diff") for k, v in (c1.get("arrays") or {}).items()}})
         dump()
         if c1.get("pass") is not True:
-            return finish("STOP_C1_FAILED (every name would read BLOCKED; see C1_L2B.json)")
+            return finish("STOP_C1FULL_FAILED (every name would read BLOCKED; see C1FULL_L2B.json)")
     else:
-        rec["steps"].append({"step": "c1", "skipped": "C1_L2B.json already passes"})
+        rec["steps"].append({"step": "c1", "skipped": "C1FULL_L2B.json already passes"})
         dump()
     # ---- 2. T6's blind rollouts
     for kind, mode, k in BLIND:

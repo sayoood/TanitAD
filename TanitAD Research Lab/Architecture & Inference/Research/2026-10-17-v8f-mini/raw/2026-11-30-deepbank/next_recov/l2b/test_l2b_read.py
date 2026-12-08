@@ -538,7 +538,7 @@ def test_driver_refuses_to_roll_l2b_without_both_arm_done(tmp_path):
         (runs / a / "train").mkdir(parents=True)
     (runs / "L2B_s0" / "ARM_DONE").write_text("x")
     (runs / "L2B_s0" / "train" / "ckpt_last.pt").write_text("x")             # s1 has neither
-    (tmp_path / "C1_L2B.json").write_text(json.dumps({"pass": True}))
+    (tmp_path / "C1FULL_L2B.json").write_text(json.dumps({"pass": True}))
     for k in (0, 1):
         for mode in ("cam", "off"):
             d = out_root / f"I10T6{mode}_RR50E1P30_s{k}"
@@ -566,6 +566,24 @@ def test_driver_order_and_paths():
     assert [i[k] for k in order] == sorted(i[k] for k in order)
     assert 'default=11.0' in src and 'default=1.0' in src and 'default=60' in src and "72 * 3600" in src
     assert 'for age in ("aged", "fresh")' in src
+
+
+def test_am3_c1_reported_c1full_gates():
+    ok = {"pass": True}
+    base = {"P0": ok, "C1": {"pass": False}, "C1_full": ok, "C2": ok, "C3": ok, "C4": ok}
+    assert R.controls_ok(base) is True                                              # C1 failed as registered: reported, not gating
+    assert R.controls_ok(dict(base, C1_full={"pass": False})) is False              # C1_full gates
+    assert R.controls_ok({k: v for k, v in base.items() if k != "C1_full"}) is False  # C1_full absent is not a pass
+    assert R.controls_ok(dict(base, C3={"pass": False})) is False
+    assert "c04f0eccfb60dc7a0ccd1b5e5c7d98b16c3db5e0aed750827f7365bdadee890c" in R.PREREG.values()
+
+
+def test_am3_c1full_on_real_dumps():
+    if not os.path.isdir(R.C1FULL_DUMP):
+        pytest.skip("no C1-full dump")
+    r = R.c1_compare(R.C1FULL_DUMP, R.BANKED_T6_S0_AGED, R.N_WIN_SEED)
+    assert r["pass"] is True and r["n_windows_exactly_equal"] == 1271
+    assert R.c1_compare(R.C1FULL_DUMP, R.BANKED_T6_S0_AGED, 64)["pass"] is False      # the window count is checked
 
 
 def test_driver_blind_set_is_eight_aged_runs():
