@@ -269,3 +269,10 @@
 * Register H-ST-L2ATTR-1 (reg_tmp/GC_aw.md from tip e562fdde). Hold aw.
 * Running: dose/run_trainfit_after (waits at its 12 GiB gate; free commit 11.9 GiB at 07:29Z).
 * Next: on trainfit rc: secondary name, register in H-ST-DOSE-1, land. On the PI's L2 answer: prereg + build per the card. Clean-up after trainfit: dose_c scratch + junctions, C:/Users/Admin/deepbank/l2_c, reg_tmp GC_a*.md and PIQ_aw_tip.md.
+
+## 2026-12-08T07:54Z MM (date -u)
+* Landed aw = f8174bab (L2 attribution UNRESOLVED + PI_CARD_L2.md + H-ST-L2ATTR-1). Card OPEN: B-h (head on h) vs B-v (scene only), 4 arms, ~1.5 dev-box GPU-h.
+* Trainfit chain: the 12 GiB start gate held at 11.8 GiB free; MM killed its own waiting driver (cmd 64292, python 39236/58660, no child running, no rc written), lowered START_GIB to 11.0 (comment in run_trainfit_after.py), run-1 record trainfit_after_run1.json, relaunched 07:36Z. trainfit 860 s, min free 2.61 GiB; rc RC 0, TRAINFIT_DONE.
+* TRAINFIT SECONDARY: **UNRESOLVED**. D_fit -2.549 m [-2.793, -2.314] tick 3 vs E(T6) 12.478 (LEARNED <= -3.12; NOT-LEARNED CI inside +-1.25). Ticks 1/2: -1.836 / -2.220. T8 at p 0.1 gave +0.283. Naming re-run identical. Meaning table: every row -> L2. Register H-ST-DOSE-1 (reg_tmp/GC_ax.md from tip 3ef9b2a9). Hold ax.
+* Deleted (logged in DELETIONS.log): reg_tmp GC_a{v,w}*.md + PIQ_aw_tip.md; land/deepbank_{h,i,j} register copies (git blobs present).
+* Next: after ax lands, delete D1 scratch (dose trainfit/tmp 1.8 GB label cache; C:/Users/Admin/deepbank/dose_c, l2_c) by literal path. Then wait for the PI's L2 answer; on yes: PREREG_L2_B + build + reachability + gate.

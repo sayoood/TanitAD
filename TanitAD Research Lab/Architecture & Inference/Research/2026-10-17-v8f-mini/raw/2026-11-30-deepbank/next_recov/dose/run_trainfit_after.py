@@ -20,7 +20,7 @@ import r7_gate as G  # noqa: E402
 PY = "C:/Users/Admin/venvs/tanitad/Scripts/python.exe"
 PS_RC = NR + "/priorsplit/run_priorsplit.rc"
 ATTR_RC = NR + "/l2/attr_run.rc"                     # 2026-12-08: also after the L2 attribution chain (PREREG_L2_ATTR), which needs the same memory
-START_GIB, KILL_GIB, WAIT_MEM_S, WAIT_PS_S = 12.0, 1.0, 172800, 172800
+START_GIB, KILL_GIB, WAIT_MEM_S, WAIT_PS_S = 11.0, 1.0, 172800, 172800   # 2026-12-08 07:37Z: 12.0 -> 11.0 (run 1 waited at 11.8 GiB free; the step peaks near 7.4 GB, so 11.0 leaves ~3.6 GiB above the kill guard; the gate is a driver setting, not in PREREG_DOSE; run-1 record trainfit_after_run1.json)
 
 
 def main():
