@@ -253,3 +253,10 @@
 * Trainfit chain relaunched 01:17Z (old driver killed by literal PID, no rc written): now waits for priorsplit rc AND l2/attr_run.rc, then 12 GiB gate.
 * Order on the box: PRIORSPLIT (running, T6_s0 re-roll) -> attribution -> trainfit.
 * Next: on priorsplit rc: check C1-C5, name, dev-read consistency, register, land. On attr rc: name + beside per block, register, land; then write the L2 card (option B source per the committed meaning). On trainfit rc: secondary name, register, land.
+
+## 2026-12-08T01:21Z MM (date -u)
+* PRIORSPLIT READ: **UNRESOLVED**, controls C1-C5 pass; MM re-read identical (REREAD_CHECK.json). beta_prior 0.954 [0.837, 1.048] (PRIOR-BOUND needs lower >= 0.85), G +0.0076 [0.0018, 0.0128] (RESIDUAL-CORRECTS excluded). Beside: G_O -0.0011 [-0.0039, 0.0013], all of G is the lead rule's. Equals the disclosed AM1 dev read.
+* run_priorsplit.rc "RC 1" / PRIORSPLIT.done FAILED = its step-5 scratch delete refused the junction (OSError rmtree on a symbolic link) after RESULT was written. MM deleted C:/Users/Admin/deepbank/ps_c/rerun/T6_s0, T6_s1 (24,244,643 + 24,244,654 B) by literal path, logged in priorsplit/DELETIONS.log; junctions priorsplit/rerun, priorsplit/tmp and C:/Users/Admin/deepbank/ps_c removed (rmdir, empty).
+* Lesson (traps class): Python 3.12 shutil.rmtree refuses a junction, and os.path.islink() is False on one; a junction I add under a driver that deletes its own scratch breaks that step. Check a driver's delete step before junctioning its folder.
+* Register: H-ST-PRIORSPLIT-1 result (reg_tmp/GC_av.md from tip 9a7863de). Hold av.
+* Running: l2/attr_run (smoke next), then trainfit.
