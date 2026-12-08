@@ -276,3 +276,14 @@
 * TRAINFIT SECONDARY: **UNRESOLVED**. D_fit -2.549 m [-2.793, -2.314] tick 3 vs E(T6) 12.478 (LEARNED <= -3.12; NOT-LEARNED CI inside +-1.25). Ticks 1/2: -1.836 / -2.220. T8 at p 0.1 gave +0.283. Naming re-run identical. Meaning table: every row -> L2. Register H-ST-DOSE-1 (reg_tmp/GC_ax.md from tip 3ef9b2a9). Hold ax.
 * Deleted (logged in DELETIONS.log): reg_tmp GC_a{v,w}*.md + PIQ_aw_tip.md; land/deepbank_{h,i,j} register copies (git blobs present).
 * Next: after ax lands, delete D1 scratch (dose trainfit/tmp 1.8 GB label cache; C:/Users/Admin/deepbank/dose_c, l2_c) by literal path. Then wait for the PI's L2 answer; on yes: PREREG_L2_B + build + reachability + gate.
+
+## 2026-12-08T07:57Z MM (date -u)
+* Landed ax = c030884d (D1 trainfit UNRESOLVED, H-ST-DOSE-1). D1 complete. Deleted D1/L2-attr scratch (~2.06 GB, DELETIONS.log).
+* Drafted next_recov/l2/PREREG_L2_B_DRAFT.md (NOT frozen, not landed): arms L2B/L2C x 2 seeds from T6, names B-LOWERS/NO-EFFECT/RAISES, camera-blind + band-blind reads, reachability R1-R6. Freeze after the PI answers PI_CARD_L2.md (B-h or B-v); fix the argv of record from source at freeze.
+
+## 2026-12-08T11:27Z MM (date -u)
+* PI go 2026-12-08 ~11:10Z "Yes build L2" (B-h). Fixed from source: T6 = UE + 3,000 steps, so L2B_sK = T6_sK argv + --out + "--along-head on"; control T6 (2 arms, ~0.75 GPU-h).
+* PREREG_L2_B.md frozen 11:23:25Z sha 6244b05c; AM1 11:25:36Z sha 0563778e (T6's banked rollouts already use --limit causal + --nav deadreckon, so band-blind = --limit off; camera-frozen = --scene frozen).
+* Built tree F:/TanitAD-scratch/rollhist/deepbank/tree_l2b = tree_recov + kit10/patch_l2b.py (model 976803ae, trainer 1a815f22, new test). --check PASS. test_v8f_along_head.py 13 passed (R1-R5, end to end through main).
+* Neighbour tests: first run hit C: full (my basetemps 2.2 GB, C: at 35 MB) -> 51 badbit errors; deleted my temps (logged), re-running with temp on F:.
+* Briefs written: kit10/BRIEF_KIT10.md (launch kit + G-SUITE/G-EVAL/G-CKPT on tree_l2b), next_recov/l2b/BRIEF_READ_L2B.md (read port). Next: spawn both (Sonnet) once the neighbour re-run shows no regression.
