@@ -1,0 +1,13 @@
+MANIFEST_L2BREAD (2026-12-08). Everything lives ONLY on F: (no git add, per the brief); not banked anywhere else -> the MM lands it.
+repo: none staged (brief rule 1 for this package)
+F:/TanitAD-scratch/rollhist/deepbank/read_tree_l2b/                      read tree copy, only stack/tanitad/models/v8f_mini.py replaced (3,407 files; re-creatable by build_read_tree.py)
+F:/TanitAD-scratch/rollhist/deepbank/next_recov/l2b/
+  READ_L2B.md  MANIFEST_L2BREAD.txt  HANDOFF_READ_L2B.md
+  run_l2b_read.py  run_l2b_read.cmd          driver (MM launches)
+  l2b_roll.py  l2b_engine.py  l2b_read.py   rollouts + argv rule, four-family engine, the read
+  test_l2b_read.py  run_l2b_mutants.py  run_mutants.cmd   tests, mutants runner and its detached launcher
+  build_read_tree.py  treecmp.py  imports_probe.py  build_read_tree.out  READ_TREE_L2B.json   read-tree evidence
+  ARGV_DIFF.json (13 of 13 pass)  pytest_run.log  C1_comparator_on_banked_T6_s0.json  C3_map_check_T6_s0.json
+  MUTANTS_RESULT_L2B.txt (written by the detached mutants job when it ends), mutants_run.out / .rc
+Own scratch: l2b/pt_tmp (pytest basetemps; deleted by the mutants job's tail for pt_tmp/mut, the rest by the HANDOFF step), l2b/tmp (empty), l2b/__pycache__.
+Deleted so far (logged in deepbank/DELETIONS.log): l2b/keys.py.

@@ -1,0 +1,77 @@
+{
+ "item": "ckptproc",
+ "pass": true,
+ "problems": [],
+ "record": {
+  "L2B_s0": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/l2b_records_work/L2B_s0_init.pt",
+   "ckpt_sha256": "a6daaa0728ff12dcc1526cc2c20535bb9ced36cfeb3ee1774cc7717804943413",
+   "n_tensors": 280,
+   "step": 3000,
+   "keys": [
+    "argv_sha",
+    "arm",
+    "batch_in_epoch",
+    "cfg",
+    "cfg_tuple_fields",
+    "cons_mu",
+    "cons_sd",
+    "dagger",
+    "dagger_totals",
+    "ego_perturb",
+    "ego_totals",
+    "epoch"
+   ],
+   "problems": [],
+   "n_along_head_keys": 4
+  },
+  "L2B_s1": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/l2b_records_work/L2B_s1_init.pt",
+   "ckpt_sha256": "9b73eae2ea4804ad3d92cc980539d6580cf813b0b5ea3585562ab3dc4b4aeffc",
+   "n_tensors": 280,
+   "step": 3000,
+   "keys": [
+    "argv_sha",
+    "arm",
+    "batch_in_epoch",
+    "cfg",
+    "cfg_tuple_fields",
+    "cons_mu",
+    "cons_sd",
+    "dagger",
+    "dagger_totals",
+    "ego_perturb",
+    "ego_totals",
+    "epoch"
+   ],
+   "problems": [],
+   "n_along_head_keys": 4
+  }
+ },
+ "regression": [
+  {
+   "arm": "one_along_head_element_changed_after_load",
+   "red": true,
+   "problems": [
+    "tensor along_head.0.weight differs after save/load"
+   ]
+  },
+  {
+   "arm": "one_element_changed_after_load",
+   "red": true,
+   "problems": [
+    "tensor pos differs after save/load"
+   ]
+  },
+  {
+   "arm": "cfg_changed_after_load",
+   "red": true,
+   "problems": [
+    "cfg differs after save/load"
+   ]
+  }
+ ],
+ "tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_l2b",
+ "tree_manifest_sha256": "c81acc5a58f88a22041aa121f3b6c98fc49706bf1f732d4f683b6853d490f696",
+ "at": "2026-12-08T11:38:28Z"
+}

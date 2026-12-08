@@ -287,3 +287,23 @@
 * Built tree F:/TanitAD-scratch/rollhist/deepbank/tree_l2b = tree_recov + kit10/patch_l2b.py (model 976803ae, trainer 1a815f22, new test). --check PASS. test_v8f_along_head.py 13 passed (R1-R5, end to end through main).
 * Neighbour tests: first run hit C: full (my basetemps 2.2 GB, C: at 35 MB) -> 51 badbit errors; deleted my temps (logged), re-running with temp on F:.
 * Briefs written: kit10/BRIEF_KIT10.md (launch kit + G-SUITE/G-EVAL/G-CKPT on tree_l2b), next_recov/l2b/BRIEF_READ_L2B.md (read port). Next: spawn both (Sonnet) once the neighbour re-run shows no regression.
+
+## 2026-12-08T11:37Z MM (date -u)
+* Landed ay = 57427b1b (PREREG_L2_B + AM1 + shas, draft, patch_l2b.py, test_v8f_along_head.py, the two briefs, neighbour logs, H-ST-L2B-1 PRE-REGISTERED); ls-remote verified. Land files now on F:/TanitAD-scratch/mm_land_db (E: is at 0 B free, not this session's data).
+* Neighbour re-run with temp on F:: 151 passed, 0 failed (the 52 first-run errors were C: full from my basetemps).
+* Running (Sonnet agents, background): kit10 launch kit (G-SUITE detached on both trees on F:, tree identity, G-EVAL/G-CKPT on tree_l2b, argv, checker kind L2B, arm runner, chain, tests, mutants); next_recov/l2b read port (read tree with the along head, rollouts + blind rollouts, read, controls, tests).
+* Next: on the kit hand-back: check its records, then write kit10/records/PI_GO_L2B.json (MM only) and launch run_l2b_chain.cmd. On the read hand-back: check, then launch run_l2b_read.cmd (C1 + T6 blind rollouts first). Land each as a hold (mk_hold builder on F:).
+
+## 2026-12-08T12:03Z MM (date -u)
+* Read port built (next_recov/l2b, agent): 31 tests pass, ARGV_DIFF 13/13, C1 comparator 64/64 equal on T6_s0's banked dump vs itself, read_tree_l2b built (only v8f_mini.py differs, READ_TREE_L2B.json pass). Its 23 mutants run detached (mutants_run.rc pending).
+* AM2 frozen 12:01:32Z sha 83e8ddc2: C1 bar = eid exact, float arrays exact or max|diff| <= 1e-3 (batching noise); six read-port decisions recorded. TODO after mutants_run.rc: edit l2b_read.c1_compare to that bar, add AM2 sha to P0 (PREREG dict), update test_l2b_read C1 test (1e-9 passes, +0.01 fails, eid change fails), re-run tests + mutants.
+* Kit10 built (agent): 22 gate tests, 30/30 mutants RED, dry mint green, chain dry 29/29. Pending detached: G-SUITE (l2b_suite.out, ~13:00-13:30Z), records rest (records_resume.log). Then kit10/HANDOFF_KIT10.md for compare + assemble.
+* Kit hyg: inherited UE hyg asserts 7,214,495 params, false for L2B (+262,657 ALONG = 7,477,152). Sonnet agent adding a MEASURED G-HYG clause in C-L2B-PINS (BRIEF_KIT10_HYG.md).
+* Next: G-SUITE compare + records gate -> PI_GO_L2B.json (MM) -> launch run_l2b_chain.cmd; read driver launch after C1 edit. Land kit10 + l2b as a hold.
+
+## 2026-12-08T12:23Z MM (date -u)
+* Kit hyg clause landed in kit10 (agent): l2b_hyg_problems in C-L2B-PINS (params = T6's six groups + ALONG 262,657; n_trainable 7,477,152); checker sha 966768cd; mutants 32/32 RED; gate tests 22 pass.
+* G-EVAL / G-CKPT records PASS on tree_l2b (manifest c81acc5a). G-SUITE at 140/771 (l2b_suite.out); waiter kit10/wait_compare_l2b.py (detached) runs compare after l2b_suite.rc = RC 0 -> records/gsuite_l2b.json.
+* PI_GO_L2B.json written by MM (granted 2026-12-08T11:10:00Z); chain launched 12:22:27Z (log C:/Users/Admin/deepbank/l2b_chain.out, rc l2b_chain.rc). It waits at records_gate (<= 12 h) before the GPU smoke.
+* C: fell to ~777 MB (not this session's writes as far as found; stable). Check C: before training writes (~84 MB per arm).
+* Pending MM: C1 tolerance edit in next_recov/l2b (after its mutants_run.rc), add AM2 sha to P0; then land kit10 + l2b + AM2 as a hold; launch run_l2b_read.cmd.
