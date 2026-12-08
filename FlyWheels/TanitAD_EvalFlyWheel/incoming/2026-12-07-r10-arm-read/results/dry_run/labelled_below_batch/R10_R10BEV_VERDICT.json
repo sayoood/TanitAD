@@ -1,0 +1,1756 @@
+{
+ "id": "R10_ARM_VERDICT",
+ "arm": "r10bev",
+ "run": "nt-r10bev-s0",
+ "sealed": "PREREG_R10BEV.md (blob f40878bd) + AMENDMENT1 + CLARIFICATION_1; sec. 8 S1-S5 override sec. 1-7",
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, backend B_POD (RTX A5000 CUDA roll, pod CPU scorer; never closed loop)",
+ "estimator": "paired log-cluster bootstrap, single-stage token mean, B 2000, seed 0, cluster log_name, sensitivity nuplan_drive (SPEC 5 conjunction), percentile 95 %; answers 'another draw of LOGS' only (not another TRAINING run, not another INFERENCE run)",
+ "evidence_class": "MEASURED (artifact paths in `inputs`) for every number; HYPOTHESIS for the two registered predictions",
+ "a1xc_selection": {
+  "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\SELECTION_A1XC.json",
+  "sha256": "8b42567ea2c3e1ce2badf2a4d89d9906aff0d63375d9f960889f3a8c84479c1b",
+  "chosen_step": 21837,
+  "status": "OK"
+ },
+ "sealed_sha256": null,
+ "inputs": {
+  "arm_csv": {
+   "s0": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\scores\\r8nt_rb_R8_LEGAL\\r8nt_rb_R8_LEGAL.csv",
+   "s1": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\scores\\r8nt_rb_R8_LEGAL_s1\\r8nt_rb_R8_LEGAL_s1.csv"
+  },
+  "ctrl_csv": {
+   "s0": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\scores\\r8nt_xc_R8_LEGAL\\r8nt_xc_R8_LEGAL.csv",
+   "s1": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\scores\\r8nt_xc_R8_LEGAL_s1\\r8nt_xc_R8_LEGAL_s1.csv"
+  },
+  "f_inf_file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\F_INF_A1XC.json",
+  "run_files_sha256": {
+   "metrics.jsonl": "6dd56e5a1374df84fdec510f960026a9e6092e7ccf1940efb1f73df4acf1cca2",
+   "summary.json": "ad368c3c413887531cb02ceeb848e35066111c095dd56fc0acfa62734c002b05",
+   "zerograd_gate.json": "1eecbc228e1e856a13ccd48260f7c1f613bfb939fb3cf8339caea85542981108"
+  },
+  "cap_labels_dir": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\cap",
+  "inputs": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\navtest_inputs.json.gz"
+ },
+ "checkpoint": {
+  "arm_step": 21837,
+  "ctrl_step": 21837,
+  "matched": true
+ },
+ "reads_x100": {
+  "arm": {
+   "s0": 71.4038,
+   "s1": 71.3793
+  },
+  "a1xc": {
+   "s0": 69.8872,
+   "s1": 69.8626
+  },
+  "delta": {
+   "s0": 1.5167,
+   "s1": 1.5167
+  }
+ },
+ "paired_all_tokens": {
+  "PDMS": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 1.5167,
+    "wins": 546,
+    "ties": 54,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 1.4806,
+     "hi": 1.5528,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 1.4778,
+     "hi": 1.5556,
+     "n_clusters": 15
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 1.5167,
+    "wins": 546,
+    "ties": 54,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 1.4806,
+     "hi": 1.5528,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 1.4778,
+     "hi": 1.5556,
+     "n_clusters": 15
+    }
+   }
+  },
+  "NC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   }
+  },
+  "DAC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   }
+  },
+  "TTC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   }
+  },
+  "EP": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 4.0,
+    "wins": 600,
+    "ties": 0,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 4.0,
+     "hi": 4.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 4.0,
+     "hi": 4.0,
+     "n_clusters": 15
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 4.0,
+    "wins": 600,
+    "ties": 0,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 4.0,
+     "hi": 4.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 4.0,
+     "hi": 4.0,
+     "n_clusters": 15
+    }
+   }
+  }
+ },
+ "lever_pass": {
+  "separated_above_0_log_and_drive": {
+   "s0": true,
+   "s1": true
+  },
+  "all_seeds_separated": true,
+  "mean_delta_x100": 1.5167,
+  "threshold_max_1_or_2F": 1.0,
+  "F_inf": 0.0246,
+  "mean_delta_ge_threshold": true,
+  "pass": true
+ },
+ "metric_guard": {
+  "worse_at_seeds": {
+   "NC": [],
+   "DAC": [],
+   "TTC": [],
+   "EP": []
+  },
+  "worse_at_log_level_only_beside": {
+   "NC": [],
+   "DAC": [],
+   "TTC": [],
+   "EP": []
+  },
+  "holds": true
+ },
+ "cap_guard": {
+  "holds": true,
+  "failing_slices": [],
+  "underpowered": [
+   "cap2_left"
+  ],
+  "cannot_rule": [],
+  "ok": [
+   "all_tokens",
+   "cap1",
+   "cap2_any",
+   "cap2_right",
+   "cap3_turn",
+   "cap3_turn_left",
+   "cap3_turn_right",
+   "cap3_straight_through",
+   "cap6_red",
+   "cap6_not_red",
+   "cap9",
+   "cap5_a_steady",
+   "cap5_b_braking",
+   "cap5_c_stopped_queue",
+   "cap5_d_cut_in",
+   "cap5_e_leaving"
+  ],
+  "capabilities_unavailable_on_navtest": {
+   "CAP-7": "trajectory-fan content: UNAVAILABLE on navtest (CAP-0 reports it on the navtrain sample only); work item, not a pass"
+  },
+  "expected_to_move_named_in_advance": [
+   "CAP-4 (DAC up; prediction 1)",
+   "CAP-9 (free space; n 91 in CAP-0, decides nothing below its power)"
+  ],
+  "metric_scope": "deciding row = slice PDMS paired delta (CI-hi < 0 at log AND drive level at BOTH seeds); the slice's NC/DAC/TTC/EP deltas are reported beside and go to the PI list, they do not decide (HANDOFF D4). CAP-specific labeller metrics (lane offset, turn direction, ...) need the pod labeller on this arm's plans and are NOT in this read (work item)."
+ },
+ "cap_slices": {
+  "all_tokens": {
+   "capability": "CAP-4 / CAP-8 (selected plan, all tokens)",
+   "n": 600,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 546,
+     "ties": 54,
+     "losses": 0,
+     "n": 600,
+     "log": {
+      "lo": 1.4806,
+      "hi": 1.5528,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4778,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 546,
+     "ties": 54,
+     "losses": 0,
+     "n": 600,
+     "log": {
+      "lo": 1.4806,
+      "hi": 1.5528,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4778,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap1": {
+   "capability": "CAP-1 keeping lane",
+   "n": 300,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.55,
+     "wins": 279,
+     "ties": 21,
+     "losses": 0,
+     "n": 300,
+     "log": {
+      "lo": 1.5,
+      "hi": 1.5944,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4889,
+      "hi": 1.6,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.55,
+     "wins": 279,
+     "ties": 21,
+     "losses": 0,
+     "n": 300,
+     "log": {
+      "lo": 1.5,
+      "hi": 1.5944,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4889,
+      "hi": 1.6,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap2_any": {
+   "capability": "CAP-2 lane change",
+   "n": 140,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.4881,
+     "wins": 125,
+     "ties": 15,
+     "losses": 0,
+     "n": 140,
+     "log": {
+      "lo": 1.4029,
+      "hi": 1.5664,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4286,
+      "hi": 1.5485,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.4881,
+     "wins": 125,
+     "ties": 15,
+     "losses": 0,
+     "n": 140,
+     "log": {
+      "lo": 1.4029,
+      "hi": 1.5664,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4286,
+      "hi": 1.5485,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap2_left": {
+   "capability": "CAP-2 lane change",
+   "n": 40,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.4167,
+     "wins": 34,
+     "ties": 6,
+     "losses": 0,
+     "n": 40,
+     "log": {
+      "lo": 1.2302,
+      "hi": 1.579,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.2403,
+      "hi": 1.5504,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.4167,
+     "wins": 34,
+     "ties": 6,
+     "losses": 0,
+     "n": 40,
+     "log": {
+      "lo": 1.2302,
+      "hi": 1.579,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.2403,
+      "hi": 1.5504,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap2_right": {
+   "capability": "CAP-2 lane change",
+   "n": 100,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 91,
+     "ties": 9,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4379,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4539,
+      "hi": 1.585,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 91,
+     "ties": 9,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4379,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4539,
+      "hi": 1.585,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap3_turn": {
+   "capability": "CAP-3 turning",
+   "n": 200,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.55,
+     "wins": 186,
+     "ties": 14,
+     "losses": 0,
+     "n": 200,
+     "log": {
+      "lo": 1.4899,
+      "hi": 1.602,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4788,
+      "hi": 1.6167,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.55,
+     "wins": 186,
+     "ties": 14,
+     "losses": 0,
+     "n": 200,
+     "log": {
+      "lo": 1.4899,
+      "hi": 1.602,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4788,
+      "hi": 1.6167,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap3_turn_left": {
+   "capability": "CAP-3 turning",
+   "n": 100,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5833,
+     "wins": 95,
+     "ties": 5,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4948,
+      "hi": 1.6502,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4983,
+      "hi": 1.6502,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5833,
+     "wins": 95,
+     "ties": 5,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4948,
+      "hi": 1.6502,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4983,
+      "hi": 1.6502,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap3_turn_right": {
+   "capability": "CAP-3 turning",
+   "n": 100,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 91,
+     "ties": 9,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.431,
+      "hi": 1.5979,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4191,
+      "hi": 1.6013,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5167,
+     "wins": 91,
+     "ties": 9,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.431,
+      "hi": 1.5979,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4191,
+      "hi": 1.6013,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap3_straight_through": {
+   "capability": "CAP-3 turning (control slice)",
+   "n": 100,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5333,
+     "wins": 92,
+     "ties": 8,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4542,
+      "hi": 1.6013,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.45,
+      "hi": 1.6151,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5333,
+     "wins": 92,
+     "ties": 8,
+     "losses": 0,
+     "n": 100,
+     "log": {
+      "lo": 1.4542,
+      "hi": 1.6013,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.45,
+      "hi": 1.6151,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap6_red": {
+   "capability": "CAP-6 traffic lights",
+   "n": 60,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.4444,
+     "wins": 52,
+     "ties": 8,
+     "losses": 0,
+     "n": 60,
+     "log": {
+      "lo": 1.2778,
+      "hi": 1.5833,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.3056,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.4444,
+     "wins": 52,
+     "ties": 8,
+     "losses": 0,
+     "n": 60,
+     "log": {
+      "lo": 1.2778,
+      "hi": 1.5833,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.3056,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap6_not_red": {
+   "capability": "CAP-6 traffic lights",
+   "n": 60,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5556,
+     "wins": 56,
+     "ties": 4,
+     "losses": 0,
+     "n": 60,
+     "log": {
+      "lo": 1.4444,
+      "hi": 1.6389,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.6667,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5556,
+     "wins": 56,
+     "ties": 4,
+     "losses": 0,
+     "n": 60,
+     "log": {
+      "lo": 1.4444,
+      "hi": 1.6389,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.6667,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap9": {
+   "capability": "CAP-9 free space",
+   "n": 55,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5455,
+     "wins": 51,
+     "ties": 4,
+     "losses": 0,
+     "n": 55,
+     "log": {
+      "lo": 1.4286,
+      "hi": 1.6369,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.3988,
+      "hi": 1.6667,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5455,
+     "wins": 51,
+     "ties": 4,
+     "losses": 0,
+     "n": 55,
+     "log": {
+      "lo": 1.4286,
+      "hi": 1.6369,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.3988,
+      "hi": 1.6667,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap5_a_steady": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 120,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5417,
+     "wins": 111,
+     "ties": 9,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4722,
+      "hi": 1.6111,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4722,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5417,
+     "wins": 111,
+     "ties": 9,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4722,
+      "hi": 1.6111,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4722,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap5_b_braking": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 120,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5139,
+     "wins": 109,
+     "ties": 11,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5139,
+     "wins": 109,
+     "ties": 11,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap5_c_stopped_queue": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 120,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5139,
+     "wins": 109,
+     "ties": 11,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4167,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5139,
+     "wins": 109,
+     "ties": 11,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4167,
+      "hi": 1.5972,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4306,
+      "hi": 1.5972,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap5_d_cut_in": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 120,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.4861,
+     "wins": 107,
+     "ties": 13,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4028,
+      "hi": 1.5694,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.4861,
+     "wins": 107,
+     "ties": 13,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4028,
+      "hi": 1.5694,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.5556,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  },
+  "cap5_e_leaving": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 120,
+   "n_logs": 30,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 1.5278,
+     "wins": 110,
+     "ties": 10,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4306,
+      "hi": 1.6111,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.625,
+      "n_clusters": 15
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.5278,
+     "wins": 110,
+     "ties": 10,
+     "losses": 0,
+     "n": 120,
+     "log": {
+      "lo": 1.4306,
+      "hi": 1.6111,
+      "n_clusters": 30
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 1.4167,
+      "hi": 1.625,
+      "n_clusters": 15
+     }
+    }
+   },
+   "sub_scores_beside": {}
+  }
+ },
+ "prediction_1_dac": {
+  "statement": "DAC rises: R10-BEV DAC minus A1X-C DAC has paired CI-lo > 0 at both inference seeds (sec. 2, HYPOTHESIS)",
+  "per_seed": {
+   "s0": {
+    "delta_x100": 0.0,
+    "ci_lo_log": 0.0
+   },
+   "s1": {
+    "delta_x100": 0.0,
+    "ci_lo_log": 0.0
+   }
+  },
+  "holds": false,
+  "role": "registered prediction, not part of LEVER-PASS"
+ },
+ "prediction_2_knockout": {
+  "statement": "the bev_wp knockout cost rises (X3 instrument); needs its own PI go (S4); NOT TESTED without it",
+  "status": "NOT TESTED",
+  "reason": "no knockout go file (S4: the X3-style read of both arms needs its own PI go)"
+ },
+ "run_record": {
+  "summary_done": true,
+  "final_step": 24956,
+  "zerograd_status": "PASS",
+  "zerograd_n_untrained": 0,
+  "zerograd_names_checked": 0,
+  "fail_build": {
+   "fail_build": true,
+   "reasons": [
+    "r10_bev_n_labelled < batch on 1 rows (first step 100)"
+   ],
+   "n_clause1_rows": 2,
+   "clause1_source": "G-LIVE smoke rows (MM ruling D6)",
+   "n_training_rows": 25,
+   "glive": {
+    "glive_json": {
+     "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\evidence\\G-LIVE.json",
+     "sha256": "5ef1ce3651753f28bebe72d25125f339d0d2c9de22f02aecae663f1493e1a187"
+    },
+    "glive_smoke_metrics": {
+     "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\smoke\\20261207T010556\\metrics.jsonl",
+     "sha256": "5239feee6c6ec36fb17dd6bde50b6b2ace90d34150149327ce6d5681e729ed4e"
+    },
+    "gate_dir": "gate_1eaeb36aa73c_nt-r10bev-s0",
+    "smoke_ts": "20261207T010556",
+    "binding_commit": "1eaeb36aa73c0000000000000000000000000000",
+    "n_smoke_rows_with_labelled_key": 2,
+    "source_note": "FAIL-BUILD clause 1 is read on these smoke rows (MM ruling D6; sealed card text: 'the run's own G-LIVE reading')"
+   }
+  },
+  "dose": {
+   "n_firings_logged": 25,
+   "n_after_first_2": 23,
+   "n_finite_after_first_2": 23,
+   "band": [
+    0.05,
+    0.15
+   ],
+   "skip": 2,
+   "status": "OK",
+   "mean_share": 0.1,
+   "invalid_dose": false,
+   "fraction_in_band": 1.0,
+   "shares": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "w_eff_trajectory": [
+    [
+     13500,
+     49.4
+    ],
+    [
+     14000,
+     59.3
+    ],
+    [
+     14500,
+     59.3
+    ],
+    [
+     15000,
+     59.3
+    ],
+    [
+     15500,
+     59.3
+    ],
+    [
+     16000,
+     59.3
+    ],
+    [
+     16500,
+     59.3
+    ],
+    [
+     17000,
+     59.3
+    ],
+    [
+     17500,
+     59.3
+    ],
+    [
+     18000,
+     59.3
+    ],
+    [
+     18500,
+     59.3
+    ],
+    [
+     19000,
+     59.3
+    ],
+    [
+     19500,
+     59.3
+    ],
+    [
+     20000,
+     59.3
+    ],
+    [
+     20500,
+     59.3
+    ],
+    [
+     21000,
+     59.3
+    ],
+    [
+     21500,
+     59.3
+    ],
+    [
+     22000,
+     59.3
+    ],
+    [
+     22500,
+     59.3
+    ],
+    [
+     23000,
+     59.3
+    ],
+    [
+     23500,
+     59.3
+    ],
+    [
+     24000,
+     59.3
+    ],
+    [
+     24500,
+     59.3
+    ]
+   ],
+   "clamp_edges": {
+    "bounds": [
+     49.4,
+     69.2
+    ],
+    "n_at_lo": 1,
+    "n_at_hi": 1,
+    "n_firings": 25,
+    "clamp_not_controller_set_the_dose": false,
+    "outside_bounds": []
+   },
+   "note": "mean share inside the sealed band"
+  },
+  "metrics_rows": 26,
+  "training_rows_after_resume": 25,
+  "telemetry_beside_never_a_bar": {
+   "r10_bev_sem_miou_last": 0.2,
+   "r10_bev_sem_miou_n": 25
+  },
+  "training_rows_labelled_reported_never_decides": {
+   "rows_used": 25,
+   "rows_training": 25,
+   "total_labelled": 400.0,
+   "total_batch": 400.0,
+   "labelled_fraction": 1.0,
+   "rows_with_shortfall": 0,
+   "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+  },
+  "glive_files_sha256": {
+   "glive_json": {
+    "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\evidence\\G-LIVE.json",
+    "sha256": "5ef1ce3651753f28bebe72d25125f339d0d2c9de22f02aecae663f1493e1a187"
+   },
+   "glive_smoke_metrics": {
+    "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\smoke\\20261207T010556\\metrics.jsonl",
+    "sha256": "5239feee6c6ec36fb17dd6bde50b6b2ace90d34150149327ce6d5681e729ed4e"
+   },
+   "gate_dir": "gate_1eaeb36aa73c_nt-r10bev-s0",
+   "smoke_ts": "20261207T010556",
+   "binding_commit": "1eaeb36aa73c0000000000000000000000000000",
+   "n_smoke_rows_with_labelled_key": 2,
+   "source_note": "FAIL-BUILD clause 1 is read on these smoke rows (MM ruling D6; sealed card text: 'the run's own G-LIVE reading')"
+  },
+  "files": {
+   "metrics.jsonl": "6dd56e5a1374df84fdec510f960026a9e6092e7ccf1940efb1f73df4acf1cca2",
+   "summary.json": "ad368c3c413887531cb02ceeb848e35066111c095dd56fc0acfa62734c002b05",
+   "zerograd_gate.json": "1eecbc228e1e856a13ccd48260f7c1f613bfb939fb3cf8339caea85542981108"
+  }
+ },
+ "dose": {
+  "n_firings_logged": 25,
+  "n_after_first_2": 23,
+  "n_finite_after_first_2": 23,
+  "band": [
+   0.05,
+   0.15
+  ],
+  "skip": 2,
+  "status": "OK",
+  "mean_share": 0.1,
+  "invalid_dose": false,
+  "fraction_in_band": 1.0,
+  "shares": [
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "w_eff_trajectory": [
+   [
+    13500,
+    49.4
+   ],
+   [
+    14000,
+    59.3
+   ],
+   [
+    14500,
+    59.3
+   ],
+   [
+    15000,
+    59.3
+   ],
+   [
+    15500,
+    59.3
+   ],
+   [
+    16000,
+    59.3
+   ],
+   [
+    16500,
+    59.3
+   ],
+   [
+    17000,
+    59.3
+   ],
+   [
+    17500,
+    59.3
+   ],
+   [
+    18000,
+    59.3
+   ],
+   [
+    18500,
+    59.3
+   ],
+   [
+    19000,
+    59.3
+   ],
+   [
+    19500,
+    59.3
+   ],
+   [
+    20000,
+    59.3
+   ],
+   [
+    20500,
+    59.3
+   ],
+   [
+    21000,
+    59.3
+   ],
+   [
+    21500,
+    59.3
+   ],
+   [
+    22000,
+    59.3
+   ],
+   [
+    22500,
+    59.3
+   ],
+   [
+    23000,
+    59.3
+   ],
+   [
+    23500,
+    59.3
+   ],
+   [
+    24000,
+    59.3
+   ],
+   [
+    24500,
+    59.3
+   ]
+  ],
+  "clamp_edges": {
+   "bounds": [
+    49.4,
+    69.2
+   ],
+   "n_at_lo": 1,
+   "n_at_hi": 1,
+   "n_firings": 25,
+   "clamp_not_controller_set_the_dose": false,
+   "outside_bounds": []
+  },
+  "note": "mean share inside the sealed band"
+ },
+ "fail_build": {
+  "fail_build": true,
+  "reasons": [
+   "r10_bev_n_labelled < batch on 1 rows (first step 100)"
+  ],
+  "n_clause1_rows": 2,
+  "clause1_source": "G-LIVE smoke rows (MM ruling D6)",
+  "n_training_rows": 25,
+  "glive": {
+   "glive_json": {
+    "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\evidence\\G-LIVE.json",
+    "sha256": "5ef1ce3651753f28bebe72d25125f339d0d2c9de22f02aecae663f1493e1a187"
+   },
+   "glive_smoke_metrics": {
+    "file": "C:/Users/Admin/r10read_kit/agent3_tmp/dry\\labelled_below_batch\\glive\\gate_1eaeb36aa73c_nt-r10bev-s0\\smoke\\20261207T010556\\metrics.jsonl",
+    "sha256": "5239feee6c6ec36fb17dd6bde50b6b2ace90d34150149327ce6d5681e729ed4e"
+   },
+   "gate_dir": "gate_1eaeb36aa73c_nt-r10bev-s0",
+   "smoke_ts": "20261207T010556",
+   "binding_commit": "1eaeb36aa73c0000000000000000000000000000",
+   "n_smoke_rows_with_labelled_key": 2,
+   "source_note": "FAIL-BUILD clause 1 is read on these smoke rows (MM ruling D6; sealed card text: 'the run's own G-LIVE reading')"
+  }
+ },
+ "outcome": "FAIL-BUILD",
+ "named_next_arm": "the arm did not test the lever: a launch/ops failure, not a refutation; fix and relaunch (Rule Zero)",
+ "outcome_inputs": {
+  "fail_build": true,
+  "invalid_dose": false,
+  "guard_fails": false,
+  "lever_pass": true
+ },
+ "pi_list_every_separated_worse_row": [],
+ "families": {
+  "complete": true,
+  "estimator": "paired log-cluster bootstrap via refav1_arm._paired_families (B 2000, seed 0); NavSim tier T1",
+  "per_seed": {
+   "s0": {
+    "status": "OK",
+    "n_tokens": 600,
+    "n_log_clusters": 30,
+    "controls": {
+     "all_pass": true
+    },
+    "paired": {
+     "ADE": {
+      "ade_m": {
+       "delta": -0.01,
+       "lo": -0.03,
+       "hi": 0.01
+      }
+     },
+     "LONGITUDINAL": {
+      "LON_speed_mae_mps": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     },
+     "LATERAL": {
+      "LAT_cross_track_mae_m": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     },
+     "TACTICAL": {
+      "TAC_lat_agreement": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     }
+    },
+    "unavailable": {
+     "strategic": {
+      "status": "UNAVAILABLE",
+      "n": 600,
+      "reason": "NavSim scores no strategic decision (stand-in text)"
+     },
+     "longitudinal.distance_keeping": {
+      "status": "UNAVAILABLE",
+      "n": 600,
+      "reason": "no lead track (stand-in text)"
+     }
+    },
+    "direction": "arm - a1xc"
+   },
+   "s1": {
+    "status": "OK",
+    "n_tokens": 600,
+    "n_log_clusters": 30,
+    "controls": {
+     "all_pass": true
+    },
+    "paired": {
+     "ADE": {
+      "ade_m": {
+       "delta": -0.01,
+       "lo": -0.03,
+       "hi": 0.01
+      }
+     },
+     "LONGITUDINAL": {
+      "LON_speed_mae_mps": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     },
+     "LATERAL": {
+      "LAT_cross_track_mae_m": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     },
+     "TACTICAL": {
+      "TAC_lat_agreement": {
+       "delta": 0.0,
+       "lo": -0.01,
+       "hi": 0.01
+      }
+     }
+    },
+    "unavailable": {
+     "strategic": {
+      "status": "UNAVAILABLE",
+      "n": 600,
+      "reason": "NavSim scores no strategic decision (stand-in text)"
+     },
+     "longitudinal.distance_keeping": {
+      "status": "UNAVAILABLE",
+      "n": 600,
+      "reason": "no lead track (stand-in text)"
+     }
+    },
+    "direction": "arm - a1xc"
+   }
+  },
+  "families": {
+   "LONGITUDINAL": {
+    "s0": {
+     "LON_speed_mae_mps": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    },
+    "s1": {
+     "LON_speed_mae_mps": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    },
+    "distance_keeping": {
+     "status": "UNAVAILABLE",
+     "n": 600,
+     "reason": "no lead track (stand-in text)"
+    }
+   },
+   "LATERAL": {
+    "s0": {
+     "LAT_cross_track_mae_m": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    },
+    "s1": {
+     "LAT_cross_track_mae_m": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    }
+   },
+   "TACTICAL": {
+    "s0": {
+     "TAC_lat_agreement": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    },
+    "s1": {
+     "TAC_lat_agreement": {
+      "delta": 0.0,
+      "lo": -0.01,
+      "hi": 0.01
+     }
+    }
+   },
+   "STRATEGIC": {
+    "status": "UNAVAILABLE",
+    "n": 600,
+    "reason": "NavSim scores no strategic decision (stand-in text)"
+   }
+  }
+ },
+ "controls": {
+  "F_inf_record_matches_the_control_reads": {
+   "pass": true,
+   "record": {
+    "F_inf": 0.0246,
+    "p_s0": 69.8872,
+    "p_s1": 69.8626,
+    "ctrl_step": 21837
+   },
+   "read_now": {
+    "s0": 69.8872,
+    "s1": 69.8626
+   }
+  },
+  "F_inf_basis_is_A1XC_read_step": {
+   "pass": true,
+   "ctrl_step": 21837,
+   "selection_chosen_step": 21837,
+   "selection_sha256": "8b42567ea2c3e1ce2badf2a4d89d9906aff0d63375d9f960889f3a8c84479c1b",
+   "note": "MM rulings D1+D2: 'A1X-C's final checkpoint' (sealed S1) = the step A1X-C's sealed selection chose; F_inf is measured on that read"
+  },
+  "F_inf_basis_step_equals_the_read_step": {
+   "pass": true
+  },
+  "read_step_is_A1XC_read_step": {
+   "pass": true,
+   "arm_step": 21837,
+   "ctrl_step": 21837,
+   "selection_chosen_step": 21837,
+   "note": "MM ruling D1+D2: arm step == control step == the selection's chosen step"
+  },
+  "K6_self_pair_zero": {
+   "pass": true,
+   "read": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 600,
+    "losses": 0,
+    "n": 600,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 30
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 15
+    }
+   }
+  },
+  "K6_shuffled_pairing_widens": {
+   "pass": true,
+   "width_true": 0.07220000000000004,
+   "width_shuffled": 7.1892
+  },
+  "identical_tokens_all_arms": {
+   "pass": true,
+   "n": 600,
+   "note": "read_arm refused any token-set difference"
+  },
+  "scorer_count_guards": {
+   "pass": true,
+   "n_guards": 4,
+   "bad": {}
+  },
+  "K0_POD_identity_record": {
+   "pass": true,
+   "band": 1.36,
+   "note": "backend identity, MEASURED 2026-12-03; reused, not re-run"
+  }
+ },
+ "claim_status": "A PASS is one training seed: the lever CLAIM (H-R10-BEV-1) waits for the S3 training-seed replicate (H-ESTIM-SEED-1)",
+ "failed_controls": [],
+ "presentable": false,
+ "status": "OK",
+ "WARNING": "DRY RUN on STAND-IN data. NOT A RESULT. Never quote."
+}
