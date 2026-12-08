@@ -245,3 +245,11 @@
 * PRIORSPLIT launched 00:51:53Z (cmd 64556); waits at its 8 GiB gate (5.8 GiB free at 00:53Z).
 * Register: H-ST-DOSE-1 -> DOSE-NO-EFFECT with numbers; H-ST-PRIORSPLIT-1 launched note. Hold at (from tip b4dcd42c).
 * Next: on run_priorsplit.rc -> check C1-C5, name, consistency with the disclosed dev read, register row, land; then the L2 card (option B: vision-only along-gain residual after the prior; l2/MM_NOTE.md). On run_trainfit_after.rc -> register the secondary name, land.
+
+## 2026-12-08T01:17Z MM (date -u)
+* Landed 6c5e21eb (hold at): D1 result + register H-ST-DOSE-1 DOSE-NO-EFFECT; ls-remote verified.
+* L2 probe (PREREG_L2_PROBE.md sha 8a032a66, frozen 00:57:31Z): **VISION-CARRIES** as named. dR2 0.308 [0.202, 0.409] for the 6 s logged speed change from h (O's read) over own kinematics (R2 kin 0.018 / 0.013 -> 0.315 / 0.333). Controls pass; re-run identical. SCOPE: h includes nav (route from the ego's future path on PhysicalAI), limit, and T's code (lat/lon decision softmaxes; T6 o-interface full), so the source is not shown to be vision. Register row H-ST-L2PROBE-1 (scratchpad GC_au.md from tip 6c5e21eb).
+* Attribution (PREREG_L2_ATTR.md sha 15bcdd3f, frozen 01:05:05Z): attr_replay.py = repr_replay.py + a read_o pre-hook (cond tokens, scene mean); attr_probe.py; self-test PASS both ways (nav plant -> SCENE-BLIND with nav lo 0.95; scene plant -> SCENE-CARRIES). Chain l2/attr_run.cmd launched 01:17Z: waits for priorsplit rc, smoke (3 clips, check vs banked feat) -> T6_s0/T6_s1 dumps at 12 GiB -> attr_probe.py -> RESULT_L2_ATTR.json; rc l2/attr_run.rc. Heavy outputs on C:/Users/Admin/deepbank/l2_c.
+* Trainfit chain relaunched 01:17Z (old driver killed by literal PID, no rc written): now waits for priorsplit rc AND l2/attr_run.rc, then 12 GiB gate.
+* Order on the box: PRIORSPLIT (running, T6_s0 re-roll) -> attribution -> trainfit.
+* Next: on priorsplit rc: check C1-C5, name, dev-read consistency, register, land. On attr rc: name + beside per block, register, land; then write the L2 card (option B source per the committed meaning). On trainfit rc: secondary name, register, land.

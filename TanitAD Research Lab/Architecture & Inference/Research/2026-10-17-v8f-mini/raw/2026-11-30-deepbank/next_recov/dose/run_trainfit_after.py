@@ -19,6 +19,7 @@ import r7_gate as G  # noqa: E402
 
 PY = "C:/Users/Admin/venvs/tanitad/Scripts/python.exe"
 PS_RC = NR + "/priorsplit/run_priorsplit.rc"
+ATTR_RC = NR + "/l2/attr_run.rc"                     # 2026-12-08: also after the L2 attribution chain (PREREG_L2_ATTR), which needs the same memory
 START_GIB, KILL_GIB, WAIT_MEM_S, WAIT_PS_S = 12.0, 1.0, 172800, 172800
 
 
@@ -33,14 +34,15 @@ def main():
         print(f"{G.now()} {s}", flush=True)
 
     t0 = time.time()
-    log(f"waiting for {PS_RC}")
-    while not os.path.isfile(PS_RC):
+    log(f"waiting for {PS_RC} and {ATTR_RC}")
+    while not (os.path.isfile(PS_RC) and os.path.isfile(ATTR_RC)):
         if time.time() - t0 > WAIT_PS_S:
             rec["status"] = "STOP_WAIT_PRIORSPLIT"
             dump()
             return 3
         time.sleep(60)
     rec["priorsplit_rc"] = open(PS_RC, encoding="utf-8", errors="replace").read().strip()
+    rec["attr_rc"] = open(ATTR_RC, encoding="utf-8", errors="replace").read().strip()
     dump()
     env_run = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1")
     tf_dir = HERE + "/trainfit"
