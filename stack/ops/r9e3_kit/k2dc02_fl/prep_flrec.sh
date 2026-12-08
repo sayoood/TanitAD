@@ -7,7 +7,7 @@
 # DRY lists EVERY failing guard, changes nothing, only READS Thor (and the mirror). Markers: ZZPREPFL-STARTEDZZ / ZZPREPFL-DRYENDZZ / ZZPREPFL-<GUARD>ZZ. Log: $R9K_LOG/PREP_FL_<fl>.txt.
 # Guards: NOREC, NOTREMOTE (REC is an ancestor of the remote tip), RECINPUT (record inputs at REC equal the tip's), NOFILLED / NOARM (the filled doc AT REC is the FL arm: fl_argv_guard.py), NOAPPROVAL (10.5 cap, _filled name),
 #   NOROOT (the e3 root's kit and gate3), EXISTS (rectree_<c12> already there: inspect, never overwritten), DISK (Thor / < 8 GB), FDISK (F: < 10 GB).
-# Test hooks (never set for a real run): R9FL_SSH, R9FL_ROOT, R9FL_GD, R9FL_BR, R9FL_PY, R9FL_THOR_DF, R9FL_F_DF, R9K_LOG, R9FL_SRC.
+# Test hooks (never set for a real run): R9FL_SSH, R9FL_ROOT, R9FL_GD, R9FL_BR, R9FL_PY, R9FL_THOR_DF, R9FL_F_DF, R9FL_DF (the local df, FDISK only), R9K_LOG, R9FL_SRC.
 export PATH="/usr/bin:/bin:$PATH"
 MODE=${1:?usage: prep_flrec.sh DRY|REAL <REC SHA40> <fl1|fl2>}; case "$MODE" in DRY|REAL) ;; *) echo "usage: prep_flrec.sh DRY|REAL <REC SHA40> <fl1|fl2>"; exit 2;; esac
 REC=${2:?REC}; [ ${#REC} = 40 ] || { echo "REC must be a 40-char sha"; exit 2; }
@@ -49,7 +49,9 @@ git --git-dir=$GD show "$REC:$RD/r9e3_$ARM.pi_cost_approval.json" 2>/dev/null | 
 [ -z "$(th "test -d $R3/rectree_$C12/launch_tree && echo y")" ] || bad EXISTS "$R3/rectree_$C12/launch_tree already exists (inspect, do not overwrite)" 8
 FREE=$(th "df -BG --output=avail ${R9FL_THOR_DF:-/} | tail -1" | tr -d ' G')
 [ "${FREE:-0}" -ge 8 ] 2>/dev/null || bad DISK "Thor / has '${FREE}' GB free (< 8; the rectree is ~0.5 GB)" 8
-FF=$(df -BG ${R9FL_F_DF:-/f} | awk 'NR==2 {gsub("G","",$4); print $4}')
+# MM 2026-12-08: the local df goes through the R9FL_DF test hook, as fl_restart.sh's FDISK does (R10-SCR's dev-box pinned half at
+# 1c8da6a0 FAILED test_prep_dry_guards on the host's temp drive at 8 GB: the plain df here ignored the hook). Real runs never set it.
+FF=$(${R9FL_DF:-df} -BG ${R9FL_F_DF:-/f} | awk 'NR==2 {gsub("G","",$4); print $4}')
 [ "${FF:-0}" -ge 10 ] 2>/dev/null || bad FDISK "F: has '${FF}' GB free (< 10)" 8
 if [ "$MODE" = DRY ]; then say "ZZPREPFL-DRYENDZZ REC $C12 $ARM: $FAILS failing guard(s); nothing shipped or started"; exit 0; fi
 say "guards OK: REC $C12 (remote tip ${TIP:0:12}), Thor / ${FREE} GB free, F: ${FF} GB free"

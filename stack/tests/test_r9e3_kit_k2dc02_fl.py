@@ -599,6 +599,17 @@ def test_prep_dry_guards(world):
     assert "ZZPREPFL-EXISTSZZ" in _prep(world, root, world["B"])
 
 
+def test_prep_FDISK_fires_below_the_10_GB_floor_and_not_at_it(world):
+    """the deliberate-regression arm of prep_flrec.sh's F: guard, independent of the host's own free space (MM 2026-12-08: R10-SCR's
+    dev-box pinned half at 1c8da6a0 FAILED test_prep_dry_guards with the temp drive at 8 GB -- prep_flrec.sh called the real df and
+    ignored the R9FL_DF hook that fl_restart.sh honours). The fake F: at 9 GB avail trips FDISK; at exactly 10 it does not."""
+    root = _fake_root(world["w"], "root_prep_fdisk", rec12=world["B"][:12])
+    out = _prep(world, root, world["B"], extra={"R9FL_TEST_F_FREE_GB": "9"})
+    assert "ZZPREPFL-FDISKZZ" in out and "'9' GB free (< 10)" in out, out
+    out = _prep(world, root, world["B"], extra={"R9FL_TEST_F_FREE_GB": "10"})
+    assert "ZZPREPFL-FDISKZZ" not in out and "0 failing guard(s)" in out, out
+
+
 def _split(world, root, c40, fl="fl1", mem="9000", extra=None):
     e = _env(world, root, dict({"R9FL_COMMIT_FREE_MB": mem, "R9_COMPLEMENT_W": (world["w"] / "cw").as_posix(), "R9_COMPLEMENT_SW": (world["w"] / "csw").as_posix(),
                                 "R9_THOR_PYTEST_PATH": (world["w"] / "pyt").as_posix()}, **(extra or {})))
