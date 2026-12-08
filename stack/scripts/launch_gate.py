@@ -1333,12 +1333,14 @@ PROFILES["r10bev"] = _r10bev_profile()
 # r10wps: R10-WPS = A1X-C's argv + EXACTLY ONE lever, waypoint scene supervision on bev_wp (P1)  #
 # --------------------------------------------------------------------------------------------- #
 #: PREP (2026-12-06). `r10wps` is `refcv8-nt-x4c` (same required literals, same suites, same warm-restart resume of A1's ckpt.pt) plus the lever's four flags.
-#: PREREG_R10WPS.md (DRAFT) proposes a FIXED calibrated weight with the P4 generic controller OFF. Open items keep every token from being PASS until CLOSED:
+#: PREREG_R10WPS.md sec. 2 proposed a FIXED calibrated weight with the P4 controller OFF; its AMENDMENT 2 (sealed 2026-12-08, sha256 c303f9a9) SUPERSEDES that for the dose: R10-WPS
+#: launches with the generic P4 dose controller ON for the single term `r10_wps` (R10-BEV measured the fresh-head calibration ~3x too high). `--w-r10-wps` is the controller's INITIAL
+#: weight. Open items keep every token from being PASS until CLOSED:
 #:   R10W-PREREG       the MM seals PREREG_R10WPS.md and writes its git blob into `_R10W_PREREG_BLOB` (CLOSED 2026-12-06);
 #:   R10W-CALIBRATION  the sec. 2 DOSE calibration (6 `r10_wps` trunk-share readings at fixed weight 1.0 on A1's step-12,478 ckpt) is banked and w_cal (3 sf) is
 #:                     written into `_R10W_DOSE_CAL`; until then `--w-r10-wps` carries the literal `PENDING-CALIBRATION`, which THIS PROFILE REFUSES.
 #: The label store EXISTS and is verified (MEASURED, NAVTRAIN_FULL_V2.md: drv_def pdm_dac_cellcentre/2, 99,400 of 99,400 trainer tokens, 0 failed), so its md5 is a required VALUE; its path stays free
-#: (it is the launch host's path, like `--r10-bev-labels`). One lever: the profile forbids the other R10 levers and the P4 dose controller (the dose is the fixed weight).
+#: (it is the launch host's path, like `--r10-bev-labels`). One lever: the profile forbids the other R10 levers; the P4 controller is Amendment 2's dose (its five flags are required VALUES).
 R10W_PENDING_CAL = "PENDING-CALIBRATION"
 R10W_LABELS_MD5 = "a47f58b5a04e81a23cb1480df5814daf"
 #: PREREG_R10WPS sec. 8 S2.2: the arm's grad-share instrument. Required VALUES for THIS profile only (the base `refcv8-nt-x4c` keeps `tac_v6,map_hires` / `18700,24950`).
@@ -1356,35 +1358,42 @@ _R10W_CAL_OPEN = {"id": "R10W-CALIBRATION",
                           "this profile refuses)",
                   "owner": "the Master Mind"}
 _R10W_LEVER_FLAGS = ("--r10-wps", "--w-r10-wps", "--r10-wps-labels", "--r10-wps-labels-md5")
+#: PREREG_R10WPS AMENDMENT 2 A1 (sealed sha256 c303f9a9): the P4 dose controller ON for `r10_wps`. Value FORMATS as `r10_dose_wire.py` parses them (MEASURED: `--r10-dose-w-hi` is a bare
+#: number for a single term, `parse_w_hi` :100; the band is LO,HI, `parse_band`; the lower weight bound is the controller's constant W_LO 0.01, not a flag).
+R10W_DOSE_FLAGS = {"--r10-dose-terms": "r10_wps", "--r10-dose-band": "0.05,0.15", "--r10-dose-damping": "0.5", "--r10-dose-w-hi": "109.0", "--r10-dose-every": "500"}
 
 
 def _r10wps_profile() -> dict:
     base = PROFILES["refcv8-nt-x4c"]
-    vals = dict(base["required_values"], **{"--r10-wps-labels-md5": R10W_LABELS_MD5, "--grad-share-terms": R10W_GS_TERMS, "--grad-share-at": R10W_GS_AT})
+    vals = dict(base["required_values"], **{"--r10-wps-labels-md5": R10W_LABELS_MD5, "--grad-share-terms": R10W_GS_TERMS, "--grad-share-at": R10W_GS_AT}, **R10W_DOSE_FLAGS)
     if _R10W_DOSE_CAL is not None:                       # the calibrated fixed weight, once measured
         vals["--w-r10-wps"] = str(_R10W_DOSE_CAL["w"])
     why = dict(base["required_values_why"], **{
         "--grad-share-terms": "R10-WPS (PREREG_R10WPS sec. 8 S2.2): the gradient-share reading SEPARATES `r10_wps` (else it folds into `gs_*_rest` and DOSE-MEAN has no reading); an INSTRUMENT change, not a lever",
         "--grad-share-at": "R10-WPS (PREREG_R10WPS sec. 8 S2.2): 6 DOSE-MEAN readings after the first 1,000 steps of the warm restart, incl. A1X-C's 18,700 and 24,950 (instrument change; control: tests/test_r10wps_gradshare_identity.py)",
         "--r10-wps-labels-md5": "R10-WPS: the exact label store (MEASURED, NAVTRAIN_FULL_V2.md: drv_def pdm_dac_cellcentre/2, 99,400 of 99,400 trainer tokens, 0 failed): md5 " + R10W_LABELS_MD5,
-        "--w-r10-wps": "R10-WPS: the FIXED calibrated weight w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration (pinned from _R10W_DOSE_CAL once measured; PENDING-CALIBRATION is refused)"})
+        "--w-r10-wps": "R10-WPS: the controller's INITIAL weight w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration (pinned from _R10W_DOSE_CAL once measured; PENDING-CALIBRATION is refused)",
+        **{f: f"R10-WPS: P4 dose controller flag of PREREG_R10WPS AMENDMENT 2 (sealed sha256 c303f9a9): {f} = {v} (controller ON for the single term r10_wps, band 0.05,0.15, damping 0.5, "
+              f"ceiling 109.0 = 1.167 x w_cal, every 500, floor W_LO 0.01)" for f, v in R10W_DOSE_FLAGS.items()}})
     fwhy = dict(base.get("required_flags_why") or {}, **{
         "--r10-wps": "R10-WPS: THE lever (default off: A1X-C's argv is unchanged without it)",
         "--w-r10-wps": "R10-WPS: the fixed dose is named in the argv (the flag defaults to 0.0 = off); its value is w_cal",
         "--r10-wps-labels": "R10-WPS: the waypoint-scene label store the heads train on",
-        "--r10-wps-labels-md5": "R10-WPS: binds the exact label file"})
+        "--r10-wps-labels-md5": "R10-WPS: binds the exact label file",
+        **{f: "R10-WPS: the P4 dose controller is ON for r10_wps (PREREG_R10WPS AMENDMENT 2, sealed sha256 c303f9a9): without this flag the weight would stay fixed at the fresh-head w_cal"
+           for f in R10W_DOSE_FLAGS}})
     return dict(base, name="r10wps",
                 open_items=tuple(base.get("open_items") or ()) + (_R10W_OPEN if _R10W_PREREG_BLOB is None else ())
                 + (() if _R10W_DOSE_CAL is not None else (_R10W_CAL_OPEN,)),
-                required_flags=tuple(base["required_flags"]) + _R10W_LEVER_FLAGS, required_flags_why=fwhy,
+                required_flags=tuple(base["required_flags"]) + _R10W_LEVER_FLAGS + tuple(R10W_DOSE_FLAGS), required_flags_why=fwhy,
                 required_values=vals, required_values_why=why,
                 required_positive=tuple(base["required_positive"]) + ("--w-r10-wps",),
                 forbidden_values=dict(base.get("forbidden_values") or {}, **{"--w-r10-wps": (R10W_PENDING_CAL,)}),
                 forbidden_values_why=dict(base.get("forbidden_values_why") or {}, **{
                     "--w-r10-wps": "R10-WPS: the fixed weight is w_cal, MEASURED by the PREREG_R10WPS sec. 2 calibration; the argv still carries the placeholder, so the dose is unmeasured"}),
                 forbidden_levers=tuple(base.get("forbidden_levers") or ()) + ((
-                    ("--r10-bev-sem", "--online-pdm-scorer", "--r10-dose-terms"),
-                    "one lever per arm: R10-WPS is not stacked on R10-BEV / R10-SCR, and the dose is the FIXED weight, not the P4 controller (PREREG_R10WPS sec. 2)"),))
+                    ("--r10-bev-sem", "--online-pdm-scorer"),
+                    "one lever per arm: R10-WPS is not stacked on R10-BEV / R10-SCR (the P4 dose controller on r10_wps is Amendment 2's dose, not a second lever; sha256 c303f9a9)"),))
 
 
 PROFILES["r10wps"] = _r10wps_profile()

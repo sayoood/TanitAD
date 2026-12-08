@@ -340,7 +340,9 @@ def test_the_rewrite_of_the_real_minted_argv_moves_exactly_the_documented_flags_
     assert not [t for t in argv if "@@FILL" in t or P.PENDING in t]
     assert P.flag_value(argv, "--w-r10-wps") == "1.0" and P.flag_value(argv, "--out") == "/scratch/run"
     t0, t1 = _table(doc), _table(argv)
-    assert {k for k in set(t0) | set(t1) if t0.get(k) != t1.get(k)} == {"--w-r10-wps", "--out"}
+    # AMENDMENT 2 (sealed sha256 c303f9a9): the minted argv now carries the five P4 dose flags; the provider's documented departure REMOVES them (calibration is at a fixed weight, controller OFF)
+    assert {k for k in set(t0) | set(t1) if t0.get(k) != t1.get(k)} == {"--w-r10-wps", "--out"} | set(P.CTL_FLAGS)
+    assert all(f in t0 and f not in t1 for f in P.CTL_FLAGS) and dep["controller flags"].startswith("REMOVED")
     ns = T.build_parser().parse_args(argv)
     assert ns.w_r10_wps == 1.0 and ns.r10_wps is True
     W.pin_args(ns)                                                                          # the lever's refusals, both directions

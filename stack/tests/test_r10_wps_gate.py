@@ -2,7 +2,8 @@
 
 (a) the committed R10-WPS argv differs from A1X-C's in --out and the lever's four flags ONLY (the diff is the test's data);
 (b) the profile accepts it (modulo the PENDING-CALIBRATION placeholder) and REFUSES, by name, one deliberate regression per lever flag, a wrong store md5, and each
-    other R10 lever / the P4 dose controller stacked on it;
+    other R10 lever stacked on it; AMENDMENT 2 (sealed sha256 c303f9a9): the P4 dose controller is ON for `r10_wps` and its five flags are required VALUES (a missing flag or a drifted
+    value is refused);
 (c) `refcv8-nt-x4c` (A1X-C) is NOT moved by the new profile, and A1X-C's argv does not satisfy `r10wps` (the lever is required);
 (d) every open item keeps a token from PASS, the PENDING-CALIBRATION placeholder is refused, and a written `_R10W_DOSE_CAL` pins the calibrated weight.
 """
@@ -31,6 +32,7 @@ PENDING = "PENDING-CALIBRATION"
 MD5 = "a47f58b5a04e81a23cb1480df5814daf"                 # MEASURED, NAVTRAIN_FULL_V2.md / r10_wps_navtrain_v2.zip.build.json
 LABELS = "/home/nvidia/r8ns/nt/labels/r10_wps/r10_wps_navtrain_v2.zip"
 LEVER = ["--r10-wps", "--w-r10-wps", PENDING, "--r10-wps-labels", LABELS, "--r10-wps-labels-md5", MD5]
+DOSE = ["--r10-dose-terms", "r10_wps", "--r10-dose-band", "0.05,0.15", "--r10-dose-damping", "0.5", "--r10-dose-w-hi", "109.0", "--r10-dose-every", "500"]   # AMENDMENT 2 A1
 GS_TERMS = "tac_v6,map_hires,r10_wps"                      # PREREG_R10WPS sec. 8 S2.2 (OQ-1 decided (b))
 GS_AT = "13750,16250,18700,21250,23750,24950"
 PREREG_BLOB = "457f20701327c699ec3dbebd6a5942ef328c156f"     # git blob of the SEALED PREREG_R10WPS.md (MM 4a3d05, 2026-12-06)
@@ -75,7 +77,7 @@ def test_the_r10wps_argv_is_a1xc_plus_exactly_the_lever():
     assert a2[a2.index("--grad-share-terms") + 1] == "tac_v6,map_hires" and a2[a2.index("--grad-share-at") + 1] == "18700,24950"
     a2[a2.index("--grad-share-terms") + 1] = GS_TERMS
     a2[a2.index("--grad-share-at") + 1] = GS_AT
-    assert b2 == a2 + LEVER, "the R10-WPS argv must be A1X-C's argv + the four lever flags + the S2.2 grad-share terms/rows and nothing else"
+    assert b2 == a2 + LEVER + DOSE, "the R10-WPS argv must be A1X-C's argv + the four lever flags + Amendment 2's five dose flags + the S2.2 grad-share terms/rows and nothing else"
     assert {18700, 24950} <= {int(x) for x in GS_AT.split(",")}                          # A1X-C's two rows stay paired
     for flag in ("--seed", "--init-from", "--steps", "--lr", "--opt", "--batch", "--ema-decay", "--window-starts", "--bev-source", "--bev-coupling", "--grad-share-every"):
         assert a[a.index(flag) + 1] == b[b.index(flag) + 1], flag                       # same seed, same warm restart, same schedule
@@ -126,11 +128,81 @@ def test_RED_a_wrong_labels_md5_is_refused(LG):
     assert any("--r10-wps-labels-md5" in x for x in r), r
 
 
-@pytest.mark.parametrize("extra", [["--r10-bev-sem"], ["--online-pdm-scorer"], ["--r10-dose-terms", "r10_wps"]])
-def test_RED_a_stacked_lever_or_the_p4_controller_is_refused(LG, extra):
+@pytest.mark.parametrize("extra", [["--r10-bev-sem"], ["--online-pdm-scorer"]])
+def test_RED_a_stacked_lever_is_refused(LG, extra):
     r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _argv(R10_ARGV) + extra))
     assert any(extra[0] in x for x in r), (extra, r)
     assert not [x for x in _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _argv(R10_ARGV))) if extra[0] in x]       # the control: absent -> not refused
+
+
+def _dose_set(argv, flag, value):
+    a = list(argv)
+    a[a.index(flag) + 1] = value
+    return a
+
+
+def test_GREEN_the_amendment2_argv_carries_the_five_dose_flags_and_the_profile_requires_them(LG):
+    """The committed argv loads, carries Amendment 2's exact dose values, and the profile REQUIRES each (flag and value); the legacy `forbidden` entry for the controller is gone."""
+    a = _argv(R10_ARGV)
+    assert LG.R10W_DOSE_FLAGS == dict(zip(DOSE[::2], DOSE[1::2]))
+    assert a[-len(DOSE):] == DOSE
+    p = LG.PROFILES["r10wps"]
+    for f, v in LG.R10W_DOSE_FLAGS.items():
+        assert f in p["required_flags"] and p["required_values"][f] == v, f
+    assert "--r10-dose-terms" not in [f for fl, _ in p["forbidden_levers"] for f in fl]
+    assert {"--r10-bev-sem", "--online-pdm-scorer"} <= {f for fl, _ in p["forbidden_levers"] for f in fl}
+    assert _allowed_now(_rules(LG, p, a)) == []
+
+
+def test_RED_amendment2_the_controller_off_is_refused(LG):
+    """(a) the r10wps argv WITHOUT `--r10-dose-terms` (the pre-Amendment-2 fixed-weight form): refused by name."""
+    a = _argv(R10_ARGV)
+    i = a.index("--r10-dose-terms")
+    b = a[:i] + a[i + 2:]
+    r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], b))
+    assert any("--r10-dose-terms" in x for x in r), r
+
+
+def test_RED_amendment2_a_wrong_band_is_refused(LG):
+    """(b) band 0.05,0.20 (!= the sealed 0.05,0.15)."""
+    r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _dose_set(_argv(R10_ARGV), "--r10-dose-band", "0.05,0.20")))
+    assert any("--r10-dose-band" in x for x in r), r
+
+
+def test_RED_amendment2_a_wrong_cadence_is_refused(LG):
+    """(c) every 250 (the code default, != the sealed 500: R10-BEV's cadence)."""
+    r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _dose_set(_argv(R10_ARGV), "--r10-dose-every", "250")))
+    assert any("--r10-dose-every" in x for x in r), r
+
+
+@pytest.mark.parametrize("flag,bad", [("--r10-dose-damping", "1.0"), ("--r10-dose-w-hi", "100.0"), ("--r10-dose-terms", "r10_wps,tac_v6")])
+def test_RED_amendment2_every_other_dose_value_drift_is_refused(LG, flag, bad):
+    r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _dose_set(_argv(R10_ARGV), flag, bad)))
+    assert any(flag in x for x in r), (flag, r)
+
+
+def test_RED_amendment2_the_bev_lever_stays_forbidden_with_the_controller_on(LG):
+    """(d) `--r10-bev-sem` added to the Amendment 2 argv: still refused (one lever per arm)."""
+    r = _allowed_now(_rules(LG, LG.PROFILES["r10wps"], _argv(R10_ARGV) + ["--r10-bev-sem"]))
+    assert any("--r10-bev-sem" in x for x in r), r
+
+
+def test_amendment2_the_dose_flags_parse_in_the_trainer_and_the_smoke_forces_one_controller_firing(LG):
+    """The five values parse with the trainer's own parsers (format MEASURED, r10_dose_wire.py), the static dose rule is clean, and `smoke_argv` rewrites `--r10-dose-every`
+    to the smoke's last logged row, so G-LIVE's `r10dose_live_reasons` sees EXACTLY ONE firing (and refuses a smoke with none, and a zero share for r10_wps)."""
+    from tanitad.train import r10_dose_wire as W
+    a = _calibrated(_argv(R10_ARGV))
+    assert W.parse_terms("r10_wps") == ["r10_wps"] or tuple(W.parse_terms("r10_wps")) == ("r10_wps",)
+    assert tuple(W.parse_band("0.05,0.15")) == (0.05, 0.15)
+    assert W.parse_w_hi("109.0", ["r10_wps"])[0] == {"r10_wps": 109.0}
+    assert LG.r10dose_static_reasons(a)[0] == []
+    sm, dep = LG.smoke_argv(a, 100, 50)
+    assert sm[sm.index("--r10-dose-every") + 1] == "100" and "--r10-dose-every" in dep
+    firing = {"step": 100, "dose_norm_total": 1.0, "dose_r10_wps_share": 0.01, "dose_r10_wps_w": 93.4, "dose_r10_wps_clamped": 0.0}
+    assert LG.r10dose_live_reasons(a, [{"step": 50}, firing])[0] == []
+    assert LG.r10dose_live_reasons(a, [{"step": 50}, {"step": 100}])[0]                                      # no firing: refused
+    assert LG.r10dose_live_reasons(a, [dict(firing, dose_r10_wps_share=0.0)])[0]                              # zero share: refused
+    assert LG.r10dose_live_reasons(a, [{k: v for k, v in firing.items() if k != "dose_r10_wps_w"}])[0]        # no weight: refused
 
 
 def test_RED_a1xc_argv_does_not_satisfy_r10wps_and_x4c_is_still_clean(LG):

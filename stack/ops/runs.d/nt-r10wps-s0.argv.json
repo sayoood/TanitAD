@@ -1,6 +1,6 @@
 {
  "run": "nt-r10wps-s0",
- "note": "R10-WPS (PREREG_R10WPS, DRAFT): A1X-C argv + ONE lever (waypoint scene supervision on the bev_wp samples, NAVSIM labels), FIXED calibrated weight, P4 controller OFF; --w-r10-wps is PENDING-CALIBRATION until the PREREG_R10WPS sec. 2 calibration has run, and the r10wps profile REFUSES that placeholder; same seed, same warm restart from A1 step-12,478 ckpt.pt staged into --out; profile r10wps",
+ "note": "R10-WPS (PREREG_R10WPS + AMENDMENT 2, sealed sha256 c303f9a9): A1X-C argv + ONE lever (waypoint scene supervision on the bev_wp samples, NAVSIM labels); --w-r10-wps 93.4 is the INITIAL weight of the P4 dose controller ON for r10_wps (band 0.05,0.15, damping 0.5, ceiling 109.0, every 500; floor W_LO 0.01); the r10wps profile REFUSES the PENDING-CALIBRATION placeholder and a drifted dose value; same seed, same warm restart from A1 step-12,478 ckpt.pt staged into --out; profile r10wps",
  "argv": [
   "--arm",
   "hier",
@@ -225,6 +225,16 @@
   "--r10-wps-labels",
   "/home/nvidia/r8ns/nt/labels/r10_wps/r10_wps_navtrain_v2.zip",
   "--r10-wps-labels-md5",
-  "a47f58b5a04e81a23cb1480df5814daf"
+  "a47f58b5a04e81a23cb1480df5814daf",
+  "--r10-dose-terms",
+  "r10_wps",
+  "--r10-dose-band",
+  "0.05,0.15",
+  "--r10-dose-damping",
+  "0.5",
+  "--r10-dose-w-hi",
+  "109.0",
+  "--r10-dose-every",
+  "500"
  ]
 }
