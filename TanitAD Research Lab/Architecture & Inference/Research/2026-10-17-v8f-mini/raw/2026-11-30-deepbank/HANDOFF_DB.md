@@ -260,3 +260,12 @@
 * Lesson (traps class): Python 3.12 shutil.rmtree refuses a junction, and os.path.islink() is False on one; a junction I add under a driver that deletes its own scratch breaks that step. Check a driver's delete step before junctioning its folder.
 * Register: H-ST-PRIORSPLIT-1 result (reg_tmp/GC_av.md from tip 9a7863de). Hold av.
 * Running: l2/attr_run (smoke next), then trainfit.
+
+## 2026-12-08T07:34Z MM (date -u)
+* Landed av = 1d0c7edb (PRIORSPLIT). Attribution chain l2/attr_run.rc "RC 0" 07:28Z; T6_s0 attempt 1 was killed by the 1.0 GiB guard at 512 windows (min 0.59 GiB), attempt 2 complete; the dumps waited 5.5 h at the 12 GiB gate overnight.
+* L2 ATTR READ: **UNRESOLVED**. dR2_scene -0.033 [-0.105, 0.038]; controls C1-C4 pass. Beside: lim +0.093 [0.026, 0.151], ck +0.136, code +0.142, nav +0.073 [-0.001, 0.145], all +0.228; leave-one-out unique share: lim +0.057 [0.024, 0.088] only; dropping the scene mean improves the fit by 0.068.
+* Source check (MM): lim = per-clip speed band from speed_union.jsonl (v_hi_ms = the ego's own max speed ahead, containing-window bucket; build_refcv6_speed_max_window.py); the PI kept it as an input 2026-10-27 (D-R9-SPEED-INPUT) with camera-blind and ego-only-floor controls binding. nav = route from the ego's future path. ck, code computed from both.
+* Committed meaning: option B reads h. Card next_recov/PI_CARD_L2.md: B-h, 4 arms (B on / head off x 2 seeds, 3,000 steps from T6), plus camera-blind and band-blind zero-training reads; ~1.5 dev-box GPU-h. OPEN, needs the PI (architecture change).
+* Register H-ST-L2ATTR-1 (reg_tmp/GC_aw.md from tip e562fdde). Hold aw.
+* Running: dose/run_trainfit_after (waits at its 12 GiB gate; free commit 11.9 GiB at 07:29Z).
+* Next: on trainfit rc: secondary name, register in H-ST-DOSE-1, land. On the PI's L2 answer: prereg + build per the card. Clean-up after trainfit: dose_c scratch + junctions, C:/Users/Admin/deepbank/l2_c, reg_tmp GC_a*.md and PIQ_aw_tip.md.
