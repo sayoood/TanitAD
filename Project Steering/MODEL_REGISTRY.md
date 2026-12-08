@@ -6233,7 +6233,7 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 
 **Status:** read; `LEVER3-NO-GAIN`. A longer stage B is not a lever on the age cost at p 0.1. The recipe of record is unchanged (RH, 3,000 steps). The next lever is a deeper own-history bank (own states up to 6 s), which needs its own card. Full report: `raw/2026-11-28-lever3/RESULT_LEVER3.md`.
 
-## 21. nt-a1x-cont-s0 — A1X-C, A1's warm-restart continuation to 24,956 steps (PREREG_NT_DECIDE_AMENDMENT2) [NAVSIM navtrain · ONE SEED · TRAINED, NOT YET READ]
+## 21. nt-a1x-cont-s0 — A1X-C, A1's warm-restart continuation to 24,956 steps (PREREG_NT_DECIDE_AMENDMENT2) [NAVSIM navtrain · ONE SEED · READ 2026-12-08: 84.06 navtest PDMS, outcome BAND]
 
 ### nt-a1x-cont-s0 — ▶ TRAINING since 2026-12-05 07:09:32Z on Thor, launched by the launch gate's PASS token (MM 4a3d05)
 
@@ -6250,7 +6250,8 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Fire history** | Fire 1 was refused: the R2 tool crashed on a 0-dim tensor (fixed in 59c9958b). Fire 2 was stopped 60 s in by a false R3 failure: config.json was not written yet (fixed in 4577c3ec). Fire 3 succeeded. Evidence: `…/2026-12-05-a1xc-suite-fix/r2fix/`, `r3fix/`, `fire3/`. |
 | **Cost and disk** | ESTIMATED ~31.7 h for the 12,478 new steps at A1's MEASURED pace; cap 9.8 s/step (A1's PI cost approval). The live s/step is re-read from the logged rows. Snapshots at 15,598 / 18,717 / 21,837 / 24,956. A1's full run dir is 7.6 GB, and Thor had 31 GB free at the fire. |
 | **Location** | Thor `/home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/`; manifest `/home/nvidia/r8ns/nt/runs.d/nt-a1x-cont-s0.env`. |
-| **Not yet** | No result. The navtest read follows the amendment only after training ends, the zero-gradient gate passes, and the controls pass. Thor is not shared while this runs. |
+| **Navtest read (MEASURED 2026-12-07/08, B_POD, T1-family NAVSIM v1.1 PDMS)** | Selected EMA **21,837** on the navtrain sample (90.312 vs the incumbent 12,478's 89.567; plateau holds). ONE navtest read: **84.0609** (s0 84.0963, s1 84.0254; navtest F_inf 0.071). vs A0 70.15: +13.91 [12.70, 15.14]; vs A1 (§18, 83.28) beside: +0.78 [0.40, 1.15], separated on both seeds. NC 97.20, DAC 93.41, TTC 92.29, EP 79.19 (s0). **Outcome BAND** (no verdict without a training-seed replicate). Families vs A1: lateral, tactical and longitudinal speed / along separated better, accel flat, no separated-worse row; strategic and distance keeping UNAVAILABLE with reason. Raw: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-06-a1xc-read/results/read/A1XC_VERDICT.json`, `SELECTION_A1XC.json`, `families/`. GOALS `D-A1XC-READ-1`. |
+| **Not yet** | A training-seed replicate (the BAND rule's named item, ~32 Thor-h, needs a PI go). The RAW snapshots' selection reads are reported beside, never chosen. |
 
 ## 22. nt-r10bev-s0 — R10-BEV, A1X-C's continuation plus a BEV semantic head (refcv10 S2) [NAVSIM navtrain · ONE SEED · STOPPED at 19,901, INVALID-DOSE projected]
 
