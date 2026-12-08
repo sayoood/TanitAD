@@ -25,3 +25,7 @@ Each arm gets its own prereg (frozen before data), a launch-gate PASS and the sa
 
 ## The question
 Pre-approve the committed next arm for whichever name the L2B read gives (2 arms, ~0.75 dev-box GPU-h)?
+
+## PI answer, 2026-12-08T21:35:43Z (MM stamp)
+
+"Yes, pre-approve." The committed next arm for whichever name the L2B read gives is pre-approved: B-LOWERS -> fresh guard + B-v; B-NO-EFFECT or B-RAISES -> B-a (constant-accel form); UNRESOLVED -> third seed. Each 2 arms, ~0.75 dev-box GPU-h, after its own frozen prereg and a launch-gate PASS.
