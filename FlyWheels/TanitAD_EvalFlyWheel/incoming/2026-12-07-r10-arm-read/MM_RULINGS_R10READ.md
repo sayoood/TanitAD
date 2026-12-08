@@ -1,4 +1,4 @@
-# MM rulings D1-D5 for the R10 arm read kit (Master Mind, 2026-12-07 ~21:50Z)
+# MM rulings D1-D7 for the R10 arm read kit (Master Mind, 2026-12-07 ~21:50Z)
 
 **When:** after A1X-C's navtrain-sample EMA selection (`SELECTION_A1XC.json`, 21:37:55Z, chosen 21,837) and BEFORE any navtest number of A1X-C or of any R10 arm exists. No R10 arm has a read; R10-BEV is stopped (PI 2026-12-07), R10-SCR is in its Thor gate.
 
@@ -31,3 +31,14 @@ Metric guard (NC, DAC, TTC, EP): trips if separated worse on **any** seed. CAP g
 ## Answers to the D6 build's questions (MM, 2026-12-07T22:54:17Z)
 * **Q6: keep the strict match.** A pulled G-LIVE copy is matched on its last three path components (gate dir / smoke / ts); a timestamp-only match could pair a run with another gate's smoke. Strict is the safer refusal.
 * **Q7: keep the separate `<ARM>G` group.** The MM fills its two placeholders from the minting gate's dir and smoke ts when appending the lines; the pull keeps reading pod copies only (no direct Thor read from the dev box in the read path).
+
+## D7 (MM, 2026-12-08T04:27Z, before R10-WPS has launched or logged a row): the R10-WPS INVALID-DOSE next arm under the controller launch
+* **Gap.** Amendment 2 (sealed, sha256 c303f9a9) launches Amendment 1's A3 arm (the P4 controller ON) directly, so the card's INVALID-DOSE next arm ("re-calibrate on 12 readings", sec. 3) and A3's are both spent. The read-kit build left the row "UNDETERMINED". Amendment 2 line 14 names the expected failure itself: *if WPS needs a weight above 109.0 it pins at the ceiling, and the card's end-state rule then reads INVALID-DOSE*.
+* **Ruling.** The next arm is a pure function of the run's own dose record (`dose.mean_share`, `dose.clamp_edges` over all logged firings, `dose.shares` after the first 2 firings), in this order (`r10_rules.invalid_dose_next_arm_r10wps`, verdict field `invalid_dose_next_arm`):
+  1. **CEILING-BOUND**: mean share < 0.05 and more than half the logged firings at w_hi 109.0 -> the same arm with `--r10-dose-w-hi 280.2` (3 x w_cal 93.4, the mirror of the ~3x the sister arm R10-BEV needed downward, Amendment 2 line 6).
+  2. **FLOOR-BOUND**: mean share > 0.15 and more than half at W_LO 0.01 -> no dose arm: the term dominates at 1/9,340 of w_cal, a term-scale defect; diagnose the `r10_wps` magnitude and the trunk group first.
+  3. **CONTROLLER-SET** (neither edge holds a strict majority): **OSCILLATION** (the post-window shares cross the target 0.10 on at least half the consecutive pairs) -> the same arm with `--r10-dose-damping 0.25`; else **LAG** -> the same arm with `--r10-dose-every 250` (the code default), damping 0.5.
+  4. Any other shape (a majority edge on the side opposite the mean) -> **UNDETERMINED**; the MM / PI decides and the verdict names the shape.
+* **What does not move:** the band [0.05, 0.15], the target, the window, LEVER-PASS, both guards, the control A1X-C and every other outcome row. Each branch is a new run with its own launch gate and its own PI cost approval (R10-WPS's approval, when given, does not extend to it).
+* **Why it is not a goalpost move:** written before R10-WPS has launched (it awaits the PI's cost approval); it names a next arm for a launch/ops outcome and changes no bar. Tests: `tests/test_r10_rules.py::test_D7_*` (7, each branch + RED arms) and `tests/test_r10_read.py::test_D7_*` (3).
+* **Also answered (the R10-WPS build's open items):** prediction 2 (val `r10_wps_drv_auroc` >= 0.90 on the final fan) and the S4 E-P3 mechanism read stay **NOT TESTED** in this reader by design; each is a work item that needs its own pod GPU time (~0.5 GPU-h for S4) and is run only after a LEVER-PASS. The zerograd check reads the run's zerograd record per head group, not per loss term (the same for all three arms); accepted.

@@ -132,11 +132,62 @@ def dose_check(rows: list, skip: int = DOSE_SKIP_FIRINGS, band=DOSE_BAND, bounds
             "note": ("INVALID-DOSE: the arm did not test the registered dose (a launch/ops outcome, never a refutation)" if inv else "mean share inside the sealed band")}
 
 
+# R10-WPS NEXT ARMS, from PREREG_R10WPS.md sec. 3 + sec. 8 S1 ("The named next arms are ADOPTED") + AMENDMENT1 A3 + AMENDMENT2 (SEALED). Selected per arm by r10_read.ARMS.
+NAMED_NEXT_ARM_R10WPS = {
+    "PASS": "the lever enters S3 (the refcv10 main run); the CLAIM (H-R10-WPS-1) waits for a seed-1 replicate (H-ESTIM-SEED-1); prediction 2 (val drivable AUROC) is read for the mechanism",
+    "NULL": ("not admitted; named next arm (sec. 3 NULL, ADOPTED by S1): the same lever with a four-corner ego-box drivable label (needs a heading per waypoint and a store rebuild of "
+             "~7 min on the pod, then the arm); Rule Zero 4 applies before the verdict is written"),
+    "ADVERSE": ("not admitted; every failing row goes to the PI; named next arm (sec. 3 ADVERSE, ADOPTED by S1): a lower dose (w_cal / 3), read against the refcv9 E2 lesson; "
+                "the first rows to read are CAP-1 / lateral"),
+    "FAIL-BUILD": "the arm did not test the lever: a launch/ops failure, not a refutation; fix and relaunch (Rule Zero)",
+    "INVALID-DOSE": ("the arm did not test the registered dose (a launch/ops outcome, never a refutation). The card seals NO next arm for this outcome under the controller launch "
+                     "(sec. 3 named 're-calibrate on 12 readings', which Amendment 1 sec. 2 showed cannot help and replaced by the P4 controller [A3]; Amendment 2 launched that "
+                     "controller directly, so A3's arm is the one that just ran). More than half the readings on one side is a finding about the weight (sec. 3). MM ruling D7 "
+                     "(MM_RULINGS_R10READ.md, written before R10-WPS launched) picks the next arm from the run's own dose record: see the verdict's `invalid_dose_next_arm`"),
+}
+
+# MM ruling D7 (MM_RULINGS_R10READ.md, 2026-12-08, before R10-WPS launched or logged a row). Amendment 2 line 14 names the expected failure: "if WPS needs a weight above
+# 109.0 it pins at the ceiling, and the card's end-state rule then reads INVALID-DOSE". The next arm is a pure function of the run's own dose record; it changes no bar.
+R10WPS_D7_W_HI = "280.2"          # 3 x w_cal 93.4: the mirror of the ~3x the sister arm R10-BEV needed downward (Amendment 2 line 6)
+
+
+def invalid_dose_next_arm_r10wps(dose: dict, target: float = 0.10, band=DOSE_BAND):
+    """MM D7. ``dose`` = dose_check(..., bounds=...). None unless the record is INVALID-DOSE. Branches, in order: CEILING-BOUND (mean < band lo, more than half the
+    logged firings at w_hi) -> raise w_hi to 3 x w_cal; FLOOR-BOUND (mean > band hi, more than half at W_LO) -> no dose arm, a term-scale defect; CONTROLLER-SET (no edge
+    holds a majority) -> OSCILLATION (post-window shares cross the target on >= half the consecutive pairs) damping 0.25, else LAG every 250; any other shape UNDETERMINED."""
+    if not dose or dose.get("status") != "OK" or not dose.get("invalid_dose"):
+        return None
+    mean, ce, sh = float(dose["mean_share"]), dose.get("clamp_edges") or {}, [float(x) for x in (dose.get("shares") or [])]
+    n = int(ce.get("n_firings") or 0)
+    hi_major = n > 0 and 2 * int(ce.get("n_at_hi") or 0) > n
+    lo_major = n > 0 and 2 * int(ce.get("n_at_lo") or 0) > n
+    base = {"ruling": "MM D7 (MM_RULINGS_R10READ.md, pre-data)", "mean_share": mean, "n_at_hi": ce.get("n_at_hi"), "n_at_lo": ce.get("n_at_lo"), "n_firings": n,
+            "unchanged": "band, target, window, LEVER-PASS, guards and control; a relaunch is a new run with its own launch gate and its own PI cost approval"}
+    if mean < band[0] and hi_major and not lo_major:
+        return {**base, "branch": "CEILING-BOUND", "argv_change": {"--r10-dose-w-hi": R10WPS_D7_W_HI},
+                "next_arm": "the same arm with --r10-dose-w-hi 280.2 (3 x w_cal 93.4), everything else unchanged"}
+    if mean > band[1] and lo_major and not hi_major:
+        return {**base, "branch": "FLOOR-BOUND", "argv_change": None,
+                "next_arm": "no dose arm: the term dominates at W_LO 0.01 (1/9,340 of w_cal), a term-scale defect; diagnose the `r10_wps` magnitude and the trunk group first"}
+    if not hi_major and not lo_major:
+        if len(sh) < 2:
+            return {**base, "branch": "UNDETERMINED", "argv_change": None, "next_arm": "fewer than 2 post-window shares: oscillation vs lag cannot be read; the MM / PI decides"}
+        pairs = len(sh) - 1
+        cross = sum(1 for a, b in zip(sh, sh[1:]) if (a - target) * (b - target) < 0)
+        if 2 * cross >= pairs:
+            return {**base, "branch": "CONTROLLER-SET/OSCILLATION", "crossings": cross, "pairs": pairs, "argv_change": {"--r10-dose-damping": "0.25"},
+                    "next_arm": "the same arm with --r10-dose-damping 0.25, everything else unchanged"}
+        return {**base, "branch": "CONTROLLER-SET/LAG", "crossings": cross, "pairs": pairs, "argv_change": {"--r10-dose-every": "250"},
+                "next_arm": "the same arm with --r10-dose-every 250 (the code default), damping 0.5, everything else unchanged"}
+    return {**base, "branch": "UNDETERMINED", "argv_change": None,
+            "next_arm": "the dose record has an unexpected shape (mean on the side opposite the majority clamp edge); the MM / PI decides"}
+
+
 _HEAD_RE = re.compile(r"(r10_bev_sem|bev_pool|map_hires_pool|bev_feats)")
 
 
 def fail_build(rows: list, zerograd_names: list, batch_key: str = "r10_bev_n_windows", labelled_key: str = "r10_bev_n_labelled",
-               term_key: str = "r10_bev_sem", head_re=_HEAD_RE, batch_parts=None, train_rows=None) -> dict:
+               term_key: str = "r10_bev_sem", head_re=_HEAD_RE, batch_parts=None, train_rows=None, labelled_ne=False, nonzero_key=None, term_on_rows=False) -> dict:
     """sec. 3 FAIL-BUILD: `r10_bev_n_labelled` < the batch on any logged row, or a head tensor / the BEV branch at exactly 0.0 gradient from the term
     (the run's zerograd record), or `r10_bev_sem` absent / non-finite on a logged training row. MM ruling D6: clause 1 (labelled < batch) is evaluated on ``rows`` =
     the run's OWN G-LIVE reading (the minting gate's smoke metrics rows that carry the labelled key), NOT on every training row; the term finiteness check runs on
@@ -144,7 +195,11 @@ def fail_build(rows: list, zerograd_names: list, batch_key: str = "r10_bev_n_win
     R10-SCR (PREREG_R10SCR.md:35): `r10_n_labelled` < the batch, or any head group at exactly 0.0 gradient (``head_re`` over the zerograd names). Its trainer
     logs NO batch-size key, so ``batch_parts`` = the other per-step counters that partition the batch (labelled + failed + no_parts, one of the three per set:
     refcv10_labeller.py:222/231/239); the batch is then labelled + sum(parts) and a row is short iff a part is > 0. A part key that is absent / non-finite is itself
-    a reason (the batch cannot be established). The labeller failure guard (card :35, third clause) raises inside the trainer (refcv10_labeller.py:241), so a run
+    a reason (the batch cannot be established).
+    R10-WPS (PREREG_R10WPS.md sec. 3 FAIL-BUILD): ``labelled_ne`` -> a row is bad iff labelled != batch (the card says NOT EQUAL, not below); ``nonzero_key`` -> the key
+    (`r10_wps_n_wp`) summed over ``rows`` (the G-LIVE smoke rows) must be > 0, "= 0 over the smoke" is a reason, and a row without it is a reason; ``term_on_rows`` -> the
+    term key (`r10_wps`) must also be present and finite on ``rows`` ("`r10_wps` absent / non-finite" is part of the G-LIVE reading). All three default off: R10-BEV / R10-SCR
+    behave exactly as before. The labeller failure guard (card :35, third clause) raises inside the trainer (refcv10_labeller.py:241), so a run
     that tripped it never writes summary.json done; the reader refuses that run before this function is reached."""
     reasons = []
     term_rows = rows if train_rows is None else train_rows
@@ -156,12 +211,23 @@ def fail_build(rows: list, zerograd_names: list, batch_key: str = "r10_bev_n_win
         if n_short:
             reasons.append(f"{labelled_key} < batch on {len(n_short)} rows (first step {n_short[0]}; batch = labelled + {'+'.join(batch_parts)})")
     else:
-        n_short = [r["step"] for r in rows if finite(r.get(labelled_key)) and finite(r.get(batch_key)) and r[labelled_key] < r[batch_key]]
+        n_short = [r["step"] for r in rows if finite(r.get(labelled_key)) and finite(r.get(batch_key))
+                   and ((r[labelled_key] != r[batch_key]) if labelled_ne else (r[labelled_key] < r[batch_key]))]
         if n_short:
-            reasons.append(f"{labelled_key} < batch on {len(n_short)} rows (first step {n_short[0]})")
+            reasons.append(f"{labelled_key} {'!=' if labelled_ne else '<'} batch on {len(n_short)} rows (first step {n_short[0]})")
         n_nolab = [r["step"] for r in rows if labelled_key not in r]
         if n_nolab:
             reasons.append(f"{labelled_key} absent on {len(n_nolab)} training rows (first step {n_nolab[0]})")
+    if nonzero_key is not None:
+        nz_absent = [r["step"] for r in rows if not finite(r.get(nonzero_key))]
+        if nz_absent:
+            reasons.append(f"{nonzero_key} absent or non-finite on {len(nz_absent)} G-LIVE rows (first step {nz_absent[0]})")
+        elif not rows or sum(float(r[nonzero_key]) for r in rows) <= 0.0:
+            reasons.append(f"{nonzero_key} == 0 over the G-LIVE smoke rows (no waypoint was supervised)")
+    if term_on_rows and term_key is not None:
+        bad_g = [r["step"] for r in rows if not finite(r.get(term_key))]
+        if bad_g:
+            reasons.append(f"{term_key} absent or non-finite on {len(bad_g)} G-LIVE rows (first step {bad_g[0]})")
     bad_term = [] if term_key is None else [r["step"] for r in term_rows if not finite(r.get(term_key))]   # None: the card names no term check (R10-SCR)
     if bad_term:
         reasons.append(f"{term_key} absent or non-finite on {len(bad_term)} training rows (first step {bad_term[0]})")

@@ -33,3 +33,8 @@
 * **Q8** The brief quoted a 124-passed baseline; I measured 124 passed + 2 skipped = 126 collected (as agent 2's note says), consistent.
 **Line endings:** `r10_read.py`, `r10_rules.py`, `standin.py`, `test_r10_read.py` CRLF as before; everything else LF.
 **Deleted (own scratch, re-creatable from `git archive 4e09d62d`):** `C:/Users/Admin/r10read_kit/agent3_tmp` ~709 MB (export `x`, `bt_0..bt_4`, `dry`, `dry_out`, edit scripts, logs); `<kit>/.pytest_cache` / `__pycache__` if present. No background shell left.
+
+## Update 2026-12-08 (build agent 3, MM 4a3d05): R10-WPS encoded. Staged only; nothing committed, nothing launched, nothing read.
+`ARMS["r10wps"]` is filled from `PREREG_R10WPS.md` + `AMENDMENT1` + `AMENDMENT2` (hashes in the entry and in the verdict as `sealed_sha256` / `sealed_amendments_sha256`). New generic switches in `r10_rules.fail_build` (all default off, R10-BEV / R10-SCR unchanged): `labelled_ne`, `nonzero_key`, `term_on_rows`. The dose clamp key is now a per-arm field (`dose.clamp_key`; default `dcb_clamped`). Open: INVALID-DOSE has no sealed next arm under the controller launch (text says UNDETERMINED); prediction 2 and the S4 mechanism read are NOT TESTED by this reader. See `C:/Users/Admin/r10wps_read/REPORT.md` for the field-by-field sources.
+
+## Update 2026-12-08 (MM): ruling D7 encoded (pre-data). `r10_rules.invalid_dose_next_arm_r10wps` + verdict field `invalid_dose_next_arm` (R10-WPS only; R10-BEV / R10-SCR verdicts unchanged); the INVALID-DOSE row text points at it. +10 tests (7 rules, 3 reader). See MM_RULINGS_R10READ.md D7.

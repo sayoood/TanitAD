@@ -16,7 +16,7 @@ import conftest  # noqa: E402,F401   (sets the pinned-instrument env)
 import r10_read as R  # noqa: E402
 import standin as S  # noqa: E402
 
-SCENARIOS = [  # name, build kwargs, expected outcome (arm r10bev unless the name starts with r10scr_)
+SCENARIOS = [  # name, build kwargs, expected outcome (arm r10bev unless the name starts with r10scr_ / r10wps_)
     ("green", {}, "PASS"),
     ("one_seed_arm_equals_control", {"shift": (0.04, 0.0)}, "NULL"),
     ("dac_worse", {"dac_drop": (0.1, 0.1)}, "ADVERSE"),
@@ -31,6 +31,13 @@ SCENARIOS = [  # name, build kwargs, expected outcome (arm r10bev unless the nam
     ("r10scr_glive_no_parts", {"arm": "r10scr", "glive_no_parts": True}, "FAIL-BUILD"),
     ("r10scr_training_only_no_parts_clean_glive", {"arm": "r10scr", "no_parts_at": 6}, "PASS"),
     ("r10scr_out_of_band_dcb_rows_ignored_no_invalid_dose", {"arm": "r10scr", "shares": [0.9] * 25}, "PASS"),
+    ("r10wps_green", {"arm": "r10wps"}, "PASS"),
+    ("r10wps_null", {"arm": "r10wps", "shift": (0.04, 0.0)}, "NULL"),
+    ("r10wps_dac_worse", {"arm": "r10wps", "dac_drop": (0.1, 0.1)}, "ADVERSE"),
+    ("r10wps_labelled_below_batch", {"arm": "r10wps", "glive_short": True}, "FAIL-BUILD"),
+    ("r10wps_no_waypoint_supervised_over_the_smoke", {"arm": "r10wps", "glive_zero_wp": True}, "FAIL-BUILD"),
+    ("r10wps_training_only_shortfall_clean_glive", {"arm": "r10wps", "n_lab_short": True}, "PASS"),
+    ("r10wps_dose_mean_out_of_band", {"arm": "r10wps", "shares": [0.9, 0.9] + [0.03] * 23}, "INVALID-DOSE"),
 ]
 
 
@@ -56,7 +63,7 @@ def main(argv=None):
         rc2 = R.main(["read", "--arm", arm, "--inputs", p["inputs"], "--arm-s0", p["arm"]["s0"], "--arm-s1", p["arm"]["s1"], "--ctrl-s0", p["ctrl"]["s0"],
                       "--ctrl-s1", p["ctrl"]["s1"], "--arm-step", str(S.READ), "--ctrl-step", str(S.READ), "--f-inf-file", fi, "--a1xc-selection", sel, "--run-dir", p["run_dir"], "--glive-json", p["glive_json"], "--glive-metrics", p["glive_metrics"],
                       "--cap-labels-dir", p["cap_dir"], "--families-dir", p["families_dir"], "--k0pod-json", p["k0pod"], "--out-dir", out,
-                      "--expect-n", str(S.N), "--dry-standin"] + ([] if name in ("green", "r10scr_green") else ["--no-sub-scores"]))
+                      "--expect-n", str(S.N), "--dry-standin"] + ([] if name in ("green", "r10scr_green", "r10wps_green") else ["--no-sub-scores"]))
         v = json.load(open(os.path.join(out, f"R10_{arm.upper()}_VERDICT.json"), encoding="utf-8"))
         good = bool(rc1 == 0 and rc2 == 0 and v["outcome"] == want and v["presentable"] is False and "NOT A RESULT" in v["WARNING"])
         ok_all &= good

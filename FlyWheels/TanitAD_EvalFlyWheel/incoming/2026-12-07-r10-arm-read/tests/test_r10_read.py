@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 import r10_read as R
+import r10_rules as RR
 import standin as S
 
 SPEED = {"sub_scores": False}
@@ -264,8 +265,9 @@ def test_run_not_finished_is_refused(mod_tmp):
 
 
 def test_arms_without_encoded_sealed_rules_refuse(mod_tmp):
+    assert set(R.ARMS) == {"r10bev", "r10scr", "r10wps"} and all(R.ARMS.values())      # R10-WPS is encoded now: it no longer refuses; any other name still does
     with pytest.raises(R.R10Refusal, match="not encoded"):
-        run(mod_tmp, spec_over={"arm": "r10wps"})
+        run(mod_tmp, spec_over={"arm": "r10xyz"})
 
 
 def test_RED_a_different_estimator_than_A1s_is_refused(mod_tmp, tmp_path):
@@ -551,3 +553,163 @@ def test_D6_RED_missing_glive_paths_are_refused_and_the_cli_requires_the_flags(m
 def test_D6_zerograd_clause_and_term_finiteness_still_decide_over_the_training_rows(mod_tmp):
     v, _ = run(mod_tmp, nonfinite_term=True)
     assert v["outcome"] == "FAIL-BUILD" and any("absent or non-finite" in r for r in v["fail_build"]["reasons"])
+
+
+# ---- R10-WPS (sealed card PREREG_R10WPS.md sha256 e990feaf + AMENDMENT1 + AMENDMENT2 sha256 c303f9a9; P4 controller ON, `dose_r10_wps_*` rows) -----------------------------
+WPS = {"arm": "r10wps"}
+INC = os.path.join(os.environ.get("R10_EXPORT", ""), "FlyWheels", "TanitAD_EvalFlyWheel", "incoming", "2026-12-06-r10wps-prereg")
+
+
+def test_wps_green_stand_in_reads_PASS_and_carries_its_own_card_claim_and_dose(mod_tmp):
+    v, _ = run(mod_tmp, **WPS)
+    assert v["outcome"] == "PASS" and v["status"] == "OK" and v["failed_controls"] == [] and v["run"] == "nt-r10wps-s0"
+    assert v["sealed_sha256"] == "e990feaf557b13442d6bb64c5c102e3048dd48047fc0110e6baab43f2687821c" and "H-R10-WPS-1" in v["claim_status"]
+    assert "R10-BEV" not in v["claim_status"] and "R10-SCR" not in v["claim_status"]
+    assert v["sealed_amendments_sha256"]["PREREG_R10WPS_AMENDMENT2.md"].startswith("c303f9a9")
+    assert v["dose"]["status"] == "OK" and not v["dose"]["invalid_dose"] and v["dose"]["n_after_first_2"] == 23 and v["dose"]["mean_share"] == pytest.approx(0.10)
+    assert v["dose"]["clamp_edges"]["bounds"] == [0.01, 109.0] and v["dose"]["clamp_flag"]["key"] == "dose_r10_wps_clamped"
+    assert v["prediction_1_dac"]["holds"] is False and v["prediction_1_dac"]["statement"].startswith("DAC rises: R10-WPS")
+    assert v["prediction_2_knockout"]["status"] == "NOT APPLICABLE" and v["prediction_2_val_drv_auroc"]["status"] == "NOT TESTED" and v["mechanism_read_S4"]["status"] == "NOT TESTED"
+    assert "H-R10-WPS-1" in v["named_next_arm"] and v["run_record"]["telemetry_beside_never_a_bar"]["r10_wps_drv_auroc_last"] == 0.8
+    assert "CAP-4" in " ".join(v["cap_guard"]["expected_to_move_named_in_advance"])
+
+
+def test_wps_card_and_amendment_files_match_their_sealed_hashes_when_the_export_has_them():
+    import hashlib
+    card = os.path.join(INC, "PREREG_R10WPS.md")
+    if not os.path.exists(card):
+        pytest.skip("sealed card not in the export")
+    a = R.ARMS["r10wps"]
+    assert R._sha256(card) == a["sealed_sha256"]
+    b = open(card, "rb").read()
+    assert hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest() == a["sealed_git_blob"]            # the git blob launch_gate._R10W_PREREG_BLOB pins
+    for name, want in a["sealed_amendments_sha256"].items():
+        p = os.path.join(INC, name)
+        assert R._sha256(p) == want
+        assert open(p[:-3] + ".sha256", encoding="utf-8").read().split()[0] == want                # the amendment's own seal file names the same hash
+
+
+def test_wps_encoded_fields_are_the_cards_and_r10bev_is_unchanged():
+    a, bev = R.ARMS["r10wps"], R.ARMS["r10bev"]
+    d = a["dose"]
+    assert (d["target"], d["band"], d["every"], d["bounds"]) == (0.10, [0.05, 0.15], 500, [0.01, 109.0]) and tuple(d["band"]) == RR.DOSE_BAND
+    assert (d["row_key"], d["w_key"], d["clamp_key"]) == ("dose_r10_wps_share", "dose_r10_wps_w", "dose_r10_wps_clamped") and RR.DOSE_SKIP_FIRINGS == 2
+    assert (a["labelled_key"], a["batch_key"], a["nonzero_key"], a["term_key"], a["labelled_ne"]) == ("r10_wps_n_labelled", "r10_wps_n_windows", "r10_wps_n_wp", "r10_wps", True)
+    assert a["claim"] == "H-R10-WPS-1" and a["named_next"] == "R10WPS" and a["prediction_2"] is None and a["run"] == "nt-r10wps-s0"
+    assert bev["dose"] == {"target": 0.10, "band": [0.05, 0.15], "bounds": [49.4, 69.2], "every": 500, "row_key": "dcb_share_read", "w_key": "dcb_w_eff"}   # no clamp_key: the old default
+    assert "labelled_ne" not in bev and "nonzero_key" not in bev and "term_on_glive" not in bev
+
+
+@pytest.mark.parametrize("sh", [0.03, 0.17])
+def test_RED_wps_dose_mean_outside_the_band_is_INVALID_DOSE_and_names_no_invented_next_arm(mod_tmp, sh):
+    v, _ = run(mod_tmp, **WPS, shares=[0.9, 0.9] + [sh] * 23)
+    assert v["outcome"] == "INVALID-DOSE" and v["dose"]["invalid_dose"] and v["lever_pass"]["pass"]
+    assert "MM ruling D7" in v["named_next_arm"] and "re-calibrate" in v["named_next_arm"]
+    nx = v["invalid_dose_next_arm"]           # default stand-in weights sit inside the bounds and the shares stay on one side: D7 LAG
+    assert nx["branch"] == "CONTROLLER-SET/LAG" and nx["argv_change"] == {"--r10-dose-every": "250"} and nx["crossings"] == 0
+
+
+@pytest.mark.parametrize("sh,branch", [(0.03, "CEILING-BOUND"), (0.17, "UNDETERMINED")])
+def test_D7_wps_pinned_at_the_ceiling_names_w_hi_280_when_low_and_UNDETERMINED_when_high(mod_tmp, sh, branch):
+    v, _ = run(mod_tmp, **WPS, shares=[0.9, 0.9] + [sh] * 23, w_hi_edge=True)
+    assert v["outcome"] == "INVALID-DOSE" and v["dose"]["clamp_edges"]["n_at_hi"] == 23
+    assert v["invalid_dose_next_arm"]["branch"] == branch
+    if branch == "CEILING-BOUND":
+        assert v["invalid_dose_next_arm"]["argv_change"] == {"--r10-dose-w-hi": "280.2"}
+
+
+def test_D7_wps_in_band_carries_no_invalid_dose_next_arm_and_other_arms_carry_no_field(mod_tmp):
+    v, _ = run(mod_tmp, **WPS)
+    assert v["outcome"] == "PASS" and v["invalid_dose_next_arm"] is None
+    v2, _ = run(mod_tmp, shares=[0.9, 0.9] + [0.03] * 23)
+    assert v2["outcome"] == "INVALID-DOSE" and "invalid_dose_next_arm" not in v2       # R10-BEV keeps its own sealed next arm, no D7 field
+
+
+def test_wps_dose_at_the_band_edge_is_valid_and_the_first_two_firings_do_not_count(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, shares=[0.9, 0.9] + [0.05] * 23)
+    assert v["outcome"] == "PASS" and v["dose"]["mean_share"] == pytest.approx(0.05) and v["dose"]["n_after_first_2"] == 23
+
+
+def test_wps_clamp_at_the_ceiling_is_counted_with_the_wps_bounds(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, w_hi_edge=True)
+    ce = v["dose"]["clamp_edges"]
+    assert ce["bounds"] == [0.01, 109.0] and ce["n_at_hi"] == 23 and ce["clamp_not_controller_set_the_dose"] is True and ce["outside_bounds"] == []
+
+
+def test_RED_wps_arm_with_only_the_BEV_dcb_dose_rows_refuses_and_so_does_bev_with_only_the_wps_rows(mod_tmp):
+    with pytest.raises(R.R10Refusal, match="dose check undecidable"):
+        run(mod_tmp, **WPS, dose_style="bev")
+    with pytest.raises(R.R10Refusal, match="dose check undecidable"):
+        run(mod_tmp, dose_style="wps")
+
+
+def test_wps_clamp_flag_is_read_from_the_arms_own_key(mod_tmp):
+    def fix(paths):
+        rows = [json.loads(ln) for ln in open(os.path.join(paths["run_dir"], "metrics.jsonl"), encoding="utf-8") if ln.strip()]
+        n = 0
+        for r in rows:
+            if "dose_r10_wps_share" in r and n < 3:
+                r["dose_r10_wps_clamped"], n = 1.0, n + 1
+        open(os.path.join(paths["run_dir"], "metrics.jsonl"), "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in rows) + "\n")
+    v, _ = run(mod_tmp, **WPS, fix=fix)
+    cf = v["dose"]["clamp_flag"]
+    assert cf == {**cf, "key": "dose_r10_wps_clamped", "n_firings_with_key": 25, "n_firings_flagged_clamped": 3}
+    vb, _ = run(mod_tmp)
+    assert "clamp_flag" not in vb["dose"]      # R10-BEV: reads its old `dcb_clamped` key and reports nothing new
+
+
+@pytest.mark.parametrize("kw,frag", [({"glive_short": True}, "r10_wps_n_labelled != batch"), ({"glive_over": True}, "r10_wps_n_labelled != batch"),
+                                     ({"glive_zero_wp": True}, "r10_wps_n_wp == 0 over the G-LIVE smoke"), ({"glive_drop_term": True}, "r10_wps absent or non-finite on 1 G-LIVE rows"),
+                                     ({"zero_head": True}, "zero-gradient head"), ({"drop_term_at": 4}, "r10_wps absent or non-finite on 1 training rows"),
+                                     ({"nonfinite_term": True}, "r10_wps absent or non-finite on 1 training rows")])
+def test_RED_wps_each_fail_build_reason_gives_FAIL_BUILD_even_when_LEVER_PASS_holds(mod_tmp, kw, frag):
+    v, _ = run(mod_tmp, **WPS, **kw)
+    assert v["lever_pass"]["pass"] and v["outcome"] == "FAIL-BUILD" and any(frag in r for r in v["fail_build"]["reasons"]), v["fail_build"]
+    assert "not a refutation" in v["named_next_arm"]
+
+
+@pytest.mark.parametrize("name,want", [("_perception.r10_wps.0.inp.weight", True), ("core.decoder.layers.1.bev_wp.value_proj.weight", True), ("_perception.bev_pool.proj.0.weight", True),
+                                       ("_perception.r10_bev_sem.0.weight", False), ("core.decoder.r10_scr.mlp.0.weight", False), ("core.strategic.gru.weight_ih", False)])
+def test_wps_zero_gradient_names_are_the_heads_the_value_proj_and_the_bev_branch(name, want):
+    import re
+    assert bool(re.search(R.ARMS["r10wps"]["head_re"], name)) is want
+
+
+def test_wps_a_training_only_shortfall_with_a_clean_G_LIVE_is_NOT_FAIL_BUILD_but_is_reported(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, n_lab_short=True)
+    assert not v["fail_build"]["fail_build"] and v["outcome"] == "PASS"
+    rep = v["run_record"]["training_rows_labelled_reported_never_decides"]
+    assert rep["rows_with_shortfall"] == 1 and rep["total_labelled"] < rep["total_batch"] and rep["rows_used"] == 25
+
+
+def test_wps_a_BEV_or_SCR_only_defect_is_not_a_wps_fail_build_reason(mod_tmp):
+    v, _ = run(mod_tmp, **WPS)
+    assert not v["fail_build"]["fail_build"] and v["fail_build"]["n_clause1_rows"] == 2
+
+
+def test_RED_wps_NULL_names_the_four_corner_ego_box_label_not_the_other_arms_next_arms(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, shift=(0.04, 0.0))
+    assert v["outcome"] == "NULL" and "four-corner ego-box" in v["named_next_arm"] and "LoRA" not in v["named_next_arm"] and "WP-B" not in v["named_next_arm"]
+
+
+def test_RED_wps_ADVERSE_names_w_cal_over_3_on_a_guard_metric_and_on_a_CAP_slice(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, dac_drop=(0.1, 0.1))
+    assert v["outcome"] == "ADVERSE" and "w_cal / 3" in v["named_next_arm"] and any(r["row"].startswith("all tokens DAC") for r in v["pi_list_every_separated_worse_row"])
+    v, _ = run(mod_tmp, **WPS, slice_hurt="cap9")
+    assert v["metric_guard"]["holds"] and v["cap_guard"]["failing_slices"] == ["cap9"] and v["outcome"] == "ADVERSE"
+
+
+def test_wps_precedence_FAIL_BUILD_over_INVALID_DOSE_over_ADVERSE(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, dac_drop=(0.1, 0.1), shares=[0.5] * 25)
+    assert v["outcome"] == "INVALID-DOSE" and v["outcome_inputs"]["guard_fails"]
+    v, _ = run(mod_tmp, **WPS, dac_drop=(0.1, 0.1), shares=[0.5] * 25, glive_short=True)
+    assert v["outcome"] == "FAIL-BUILD"
+
+
+def test_wps_prediction_1_DAC_rise_flips_with_the_data_and_prediction_2_stays_NOT_TESTED(mod_tmp):
+    v, _ = run(mod_tmp, **WPS, dac_fix=(2, 2))
+    assert v["prediction_1_dac"]["holds"] is True and v["outcome"] == "PASS" and v["prediction_2_val_drv_auroc"]["status"] == "NOT TESTED"
+
+
+def test_wps_has_the_cards_five_outcome_rows():
+    assert set(RR.NAMED_NEXT_ARM_R10WPS) == set(RR.OUTCOMES) and R.ARMS["r10wps"]["dose"] is not None

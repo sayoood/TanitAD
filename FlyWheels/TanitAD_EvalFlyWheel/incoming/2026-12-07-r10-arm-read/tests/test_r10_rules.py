@@ -244,3 +244,99 @@ def test_RED_scr_missing_or_nonfinite_counter_is_a_reason():
 @pytest.mark.parametrize("name,want", [("core.decoder.r10_scr.mlp.0.weight", True), ("_perception.r10_bev_sem.0.weight", False), ("core.strategic.gru.weight_ih", False)])
 def test_scr_zero_gradient_head_group(name, want):
     assert RR.fail_build(scr_rows(), [name], **SCR_KW)["fail_build"] is want
+
+
+# ---- R10-WPS FAIL-BUILD (PREREG_R10WPS.md sec. 3): labelled != batch, n_wp = 0 over the smoke, term absent / non-finite, heads / value_proj / BEV branch at 0.0 gradient ----
+WPS_KW = dict(batch_key="r10_wps_n_windows", labelled_key="r10_wps_n_labelled", term_key="r10_wps", head_re=__import__("re").compile(r"(_perception\.r10_wps\.|bev_wp\.value_proj|_perception\.bev_pool\.)"),
+              labelled_ne=True, nonzero_key="r10_wps_n_wp", term_on_rows=True)
+
+
+def wps_rows(n=3, **over):
+    rows = [{"step": 50 * k, "r10_wps": 0.7, "r10_wps_n_windows": 16.0, "r10_wps_n_labelled": 16.0, "r10_wps_n_wp": 96.0} for k in range(n)]
+    rows[1].update(over)
+    return rows
+
+
+def test_wps_fail_build_clean():
+    assert not RR.fail_build(wps_rows(), [], train_rows=wps_rows(), **WPS_KW)["fail_build"]
+
+
+@pytest.mark.parametrize("over,frag", [({"r10_wps_n_labelled": 15.0}, "!="), ({"r10_wps_n_labelled": 17.0}, "!="), ({"r10_wps_n_wp": float("nan")}, "absent or non-finite"),
+                                       ({"r10_wps": float("nan")}, "absent or non-finite")])
+def test_RED_wps_each_row_reason(over, frag):
+    r = RR.fail_build(wps_rows(**over), [], train_rows=wps_rows(), **WPS_KW)
+    assert r["fail_build"] and any(frag in x for x in r["reasons"])
+
+
+def test_RED_wps_n_wp_zero_over_the_smoke_but_not_a_single_zero_row():
+    one = wps_rows(r10_wps_n_wp=0.0)
+    assert not RR.fail_build(one, [], train_rows=wps_rows(), **WPS_KW)["fail_build"]                    # one empty row is fine: the card says "= 0 over the smoke"
+    allz = [{**r, "r10_wps_n_wp": 0.0} for r in wps_rows()]
+    assert any("== 0 over the G-LIVE smoke" in x for x in RR.fail_build(allz, [], train_rows=wps_rows(), **WPS_KW)["reasons"])
+
+
+def test_RED_wps_the_ne_mode_is_strictly_wider_than_the_default_below_mode():
+    over = wps_rows(r10_wps_n_labelled=17.0)
+    assert RR.fail_build(over, [], train_rows=wps_rows(), **WPS_KW)["fail_build"]
+    below_only = {k: v for k, v in WPS_KW.items() if k != "labelled_ne"}
+    assert not RR.fail_build(over, [], train_rows=wps_rows(), **below_only)["fail_build"]            # BEV / SCR keep "<"
+
+
+@pytest.mark.parametrize("name,want", [("_perception.r10_wps.1.out.weight", True), ("core.decoder.layers.0.bev_wp.value_proj.weight", True), ("_perception.bev_pool.proj.0.weight", True),
+                                       ("core.encoder.stem.weight", False)])
+def test_wps_zero_gradient_names(name, want):
+    assert RR.fail_build(wps_rows(), [name], train_rows=wps_rows(), **WPS_KW)["fail_build"] is want
+
+
+def test_wps_new_switches_default_off_so_bev_and_scr_reasons_are_unchanged():
+    rows = [{"step": 1, "r10_bev_n_windows": 16.0, "r10_bev_n_labelled": 16.0, "r10_bev_sem": 1.0}]
+    assert not RR.fail_build(rows, [])["fail_build"]
+    assert RR.fail_build([{**rows[0], "r10_bev_n_labelled": 15.0}], [])["reasons"] == ["r10_bev_n_labelled < batch on 1 rows (first step 1)"]
+    assert RR.fail_build([{**rows[0], "r10_bev_n_labelled": 17.0}], [])["fail_build"] is False       # the BEV card's "below the batch" is unchanged
+
+
+def test_wps_next_arm_rows_are_the_cards():
+    n = RR.NAMED_NEXT_ARM_R10WPS
+    assert set(n) == set(RR.OUTCOMES) and "four-corner ego-box" in n["NULL"] and "w_cal / 3" in n["ADVERSE"] and "MM ruling D7" in n["INVALID-DOSE"] and "seals NO next arm" in n["INVALID-DOSE"] and "H-R10-WPS-1" in n["PASS"]
+
+
+# ---- MM ruling D7 (pre-data): the R10-WPS INVALID-DOSE next arm, a pure function of the run's own dose record -------------------------------------------------
+def _d7(shares, ws, lo=0.01, hi=109.0):
+    rows = [{"step": 13000 + 500 * i, "dcb_share_read": s, "dcb_w_eff": w} for i, (s, w) in enumerate(zip(shares, ws))]
+    return RR.invalid_dose_next_arm_r10wps(RR.dose_check(rows, bounds=(lo, hi)))
+
+
+def test_D7_ceiling_bound_low_share_raises_w_hi_to_3x_w_cal():
+    nx = _d7([0.02] * 12, [109.0] * 12)
+    assert nx["branch"] == "CEILING-BOUND" and nx["argv_change"] == {"--r10-dose-w-hi": "280.2"} and nx["n_at_hi"] == 12
+
+
+def test_D7_floor_bound_high_share_names_no_dose_arm():
+    nx = _d7([0.40] * 12, [0.01] * 12)
+    assert nx["branch"] == "FLOOR-BOUND" and nx["argv_change"] is None and "term-scale defect" in nx["next_arm"]
+
+
+def test_D7_controller_set_oscillation_lowers_damping():
+    nx = _d7([0.01, 0.31] * 6, [60.0, 80.0] * 6)
+    assert nx["branch"] == "CONTROLLER-SET/OSCILLATION" and nx["argv_change"] == {"--r10-dose-damping": "0.25"} and nx["crossings"] == nx["pairs"] == 9
+
+
+def test_D7_controller_set_lag_fires_more_often():
+    nx = _d7([0.03] * 12, [60.0 + i for i in range(12)])
+    assert nx["branch"] == "CONTROLLER-SET/LAG" and nx["argv_change"] == {"--r10-dose-every": "250"} and nx["crossings"] == 0
+
+
+def test_D7_RED_a_majority_edge_on_the_wrong_side_is_UNDETERMINED_never_a_guess():
+    assert _d7([0.02] * 12, [0.01] * 12)["branch"] == "UNDETERMINED"
+    assert _d7([0.40] * 12, [109.0] * 12)["branch"] == "UNDETERMINED"
+
+
+def test_D7_in_band_or_undecidable_gives_None():
+    assert _d7([0.10] * 12, [93.4] * 12) is None
+    assert RR.invalid_dose_next_arm_r10wps({"status": "UNDECIDABLE", "invalid_dose": None}) is None
+    assert RR.invalid_dose_next_arm_r10wps(None) is None
+
+
+def test_D7_exactly_half_the_firings_at_the_ceiling_is_not_a_majority():
+    nx = _d7([0.02] * 12, [109.0] * 6 + [100.0] * 6)
+    assert nx["branch"] == "CONTROLLER-SET/LAG"

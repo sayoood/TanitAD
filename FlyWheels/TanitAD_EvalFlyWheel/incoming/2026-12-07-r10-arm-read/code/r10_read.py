@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""r10_read -- the dev-box reader of a refcv10 S2 lever-arm navtest read, PARAMETERISED BY ARM (R10-BEV and R10-SCR encoded; R10-WPS refuses until
-its sealed fail-build rules are added to ARMS). CPU only. It RE-IMPLEMENTS NO ESTIMATOR: A1's pinned ``x2_read`` / ``navsim_bars8`` /
+"""r10_read -- the dev-box reader of a refcv10 S2 lever-arm navtest read, PARAMETERISED BY ARM (R10-BEV, R10-SCR and R10-WPS encoded, each from its own
+sealed card). CPU only. It RE-IMPLEMENTS NO ESTIMATOR: A1's pinned ``x2_read`` / ``navsim_bars8`` /
 ``navsim_ci`` (md5 pins below; any other bytes are refused) do the paired log-cluster bootstrap (single-stage, B 2000, seed 0, cluster log_name,
 sensitivity nuplan_drive, >= 8 clusters). The sealed bars and the outcome table are ``r10_rules`` (pure functions).
 
@@ -77,7 +77,38 @@ ARMS = {
         "prediction_1": None, "prediction_2": None,
         "telemetry": ["r10_pick_pdms", "r10_oracle_pdms", "r10_mean_pdms"],
     },
-    "r10wps": None,   # R10-WPS: encode from its sealed card (2026-12-06-r10wps-prereg) before use
+    # R10-WPS, encoded from the SEALED card + amendments only (2026-12-06-r10wps-prereg): PREREG_R10WPS.md (sha256 e990feaf...821c = git blob 457f2070, the blob pinned in
+    # launch_gate._R10W_PREREG_BLOB; sec. 8 S1-S5 override sec. 1-7), AMENDMENT1 (sha256 d85583cd..., dose bound -> w_cal 93.4, A3 next arm) and AMENDMENT2 (sha256 c303f9a9...,
+    # SEALED 2026-12-08: launch with the P4 controller ON). Card line numbers are for PREREG_R10WPS.md; "A2" = Amendment 2. The MM D1-D6 rulings apply (r10_read docstring).
+    "r10wps": {
+        "run": "nt-r10wps-s0", "tag": "rw", "sealed": "PREREG_R10WPS.md (sha256 e990feaf, git blob 457f2070, sec. 8 S1-S5 override sec. 1-7) + AMENDMENT1 (d85583cd) + AMENDMENT2 (c303f9a9)",
+        "sealed_sha256": "e990feaf557b13442d6bb64c5c102e3048dd48047fc0110e6baab43f2687821c", "sealed_git_blob": "457f20701327c699ec3dbebd6a5942ef328c156f",
+        "sealed_amendments_sha256": {"PREREG_R10WPS_AMENDMENT1.md": "d85583cdae9d88e9a1db9edfa8acfe2425b5bdf52b9970e6325b9f0737fe33e4",
+                                     "PREREG_R10WPS_AMENDMENT2.md": "c303f9a94dd93d8ab564b65378a52d16ac47d0ddd9bfe874c68d9bdb4279279e"},
+        "claim": "H-R10-WPS-1",     # card :43 outcome PASS row "The claim (H-R10-WPS-1) waits for a seed-1 replicate"
+        # card sec. 2 "The capabilities this lever is expected to move, named in advance" items 1-3 and the CAP-1 / CAP-3 line
+        "expected_moves": ["CAP-4 stay in road (DAC) first: expected sign DAC up (card sec. 2 item 1)", "NC and TTC second, through the occupied label: expected sign up, weaker (item 2)",
+                           "CAP-9 free space (n 91 in CAP-0; decides nothing below its power; item 3)", "CAP-1 keeping lane and CAP-3 turn DAC: reported and guarded (sec. 2)"],
+        # card sec. 3 FAIL-BUILD: `r10_wps_n_labelled` != `r10_wps_n_windows` on any logged row (read on the G-LIVE smoke rows, MM D6) | `r10_wps_n_wp` = 0 over the smoke |
+        # a head tensor, `value_proj` or the BEV branch at exactly 0.0 gradient | `r10_wps` absent / non-finite.
+        "labelled_key": "r10_wps_n_labelled", "batch_key": "r10_wps_n_windows", "batch_parts": None, "labelled_ne": True,
+        "nonzero_key": "r10_wps_n_wp", "term_key": "r10_wps", "term_on_glive": True,
+        # zero-gradient names (the run's zerograd record): the heads live at `_perception.r10_wps.<layer>.*` (refcv10_wps.py KEY_PREFIX), the projection at
+        # `core.decoder.layers.<i>.bev_wp.value_proj.*` (test_r10_wps.py:335) and the BEV branch at `_perception.bev_pool.*` (test_r10_wps.py:336).
+        "head_re": r"(_perception\.r10_wps\.|bev_wp\.value_proj|_perception\.bev_pool\.)",
+        # A2 :A2 / refcv10_dose.py:172-178 (prefix `dose_`): share, weight after the firing, weight before, clamp flag. NOT R10-BEV's `dcb_*` rows.
+        # target 0.10 (band centre), band [0.05, 0.15] (A2 "What does not move"), `every 500`, window = after the first 2 firings, bounds [W_LO 0.01, 109.0] (A2 A1: --r10-dose-w-hi 109.0).
+        "dose": {"target": 0.10, "band": [0.05, 0.15], "bounds": [0.01, 109.0], "every": 500, "row_key": "dose_r10_wps_share", "w_key": "dose_r10_wps_w",
+                 "w_before_key": "dose_r10_wps_w_before", "clamp_key": "dose_r10_wps_clamped"},
+        "named_next": "R10WPS",
+        # card sec. 2 "Two predictions registered before any data (HYPOTHESIS)" (kept by S1) + S4 mechanism read
+        "prediction_1": "DAC rises: R10-WPS navtest DAC minus A1X-C's has paired CI-lo > 0 at BOTH inference seeds (sec. 2 prediction 1, HYPOTHESIS; part of the read, not a gate beyond LEVER-PASS's guard)",
+        "prediction_2": None,
+        "prediction_2_val_auroc": "the val `r10_wps_drv_auroc` >= 0.90 on the FINAL fan (last decoder layer's candidates after the sampler), a perception read, NOT part of LEVER-PASS (sec. 2 prediction 2)",
+        "mechanism_read": "S4: re-run the landed E-P3 probe (2026-12-04-refcv10-plan/ep23/code/, same tokens, probe, seed) on R10-WPS's and A1X-C's final trunks; prediction: drivable AUROC delta has paired CI-lo > 0; never part of LEVER-PASS; ~0.5 GPU-h",
+        # card sec. 2: "In-run, the head's `r10_wps_*` rows are LOG telemetry, never a bar"; the two rows the card names
+        "telemetry": ["r10_wps_drv_auroc", "r10_wps_inside_frac"],
+    },
 }
 
 
@@ -305,15 +336,21 @@ def run_record(run_dir: str, cfg_arm: dict, glive: dict) -> dict:
     rows = read_metrics(mp)
     train = [r for r in rows if isinstance(r.get("step"), (int, float)) and r["step"] > START_STEP and "loss" in r]
     head_re = re.compile(cfg_arm["head_re"]) if cfg_arm.get("head_re") else RR._HEAD_RE
-    fb = RR.fail_build(glive["rows"], names, cfg_arm["batch_key"], cfg_arm["labelled_key"], cfg_arm["term_key"], head_re, cfg_arm.get("batch_parts"), train_rows=train)
+    fb = RR.fail_build(glive["rows"], names, cfg_arm["batch_key"], cfg_arm["labelled_key"], cfg_arm["term_key"], head_re, cfg_arm.get("batch_parts"), train_rows=train,
+                       labelled_ne=bool(cfg_arm.get("labelled_ne")), nonzero_key=cfg_arm.get("nonzero_key"), term_on_rows=bool(cfg_arm.get("term_on_glive")))
     fb["glive"] = glive["record"]
     d = cfg_arm["dose"]
     if d is None:      # R10-SCR: no dose controller, so no DOSE-MEAN reading and no INVALID-DOSE outcome can exist
         dose = {"status": "NOT APPLICABLE", "invalid_dose": False, "reason": "this arm has no dose controller (sealed card): INVALID-DOSE is not an outcome of this arm"}
     else:
-        fire = [{"step": r["step"], "dcb_share_read": r[d["row_key"]], "dcb_w_eff": r.get(d["w_key"]), "dcb_clamped": r.get("dcb_clamped")}
+        ck = d.get("clamp_key", "dcb_clamped")      # per-arm clamp-flag key; the default is R10-BEV's old hard-coded key, so R10-BEV behaves exactly as before
+        fire = [{"step": r["step"], "dcb_share_read": r[d["row_key"]], "dcb_w_eff": r.get(d["w_key"]), "dcb_clamped": r.get(ck)}
                 for r in rows if d["row_key"] in r and isinstance(r.get("step"), (int, float))]
         dose = RR.dose_check(fire, bounds=tuple(d["bounds"]))
+        if "clamp_key" in d:      # only an arm that names its clamp key gets the block (keeps R10-BEV's verdict bytes unchanged)
+            dose["clamp_flag"] = {"key": ck, "n_firings_with_key": sum(1 for r in fire if RR.finite(r.get("dcb_clamped"))),
+                                  "n_firings_flagged_clamped": sum(1 for r in fire if RR.finite(r.get("dcb_clamped")) and r["dcb_clamped"] > 0),
+                                  "note": "the controller's own clamp flag, reported beside; the clamp-edge count above (bounds) is what the end-state rule reads"}
     tele = {}
     for k in cfg_arm["telemetry"]:
         v = [r.get(k) for r in train if RR.finite(r.get(k))]
@@ -386,7 +423,7 @@ def read(spec: dict) -> dict:
     arm_name = spec["arm"]
     carm = ARMS.get(arm_name)
     if carm is None:
-        raise R10Refusal(f"arm {arm_name!r}: its sealed fail-build / dose rules are not encoded in r10_read.ARMS (R10-BEV and R10-SCR only); add them from the arm's sealed card first")
+        raise R10Refusal(f"arm {arm_name!r}: its sealed fail-build / dose rules are not encoded in r10_read.ARMS (R10-BEV, R10-SCR and R10-WPS only); add them from the arm's sealed card first")
     sel = load_selection(spec.get("a1xc_selection", ""))
     if int(spec["arm_step"]) != int(spec["ctrl_step"]):
         raise R10Refusal(f"arm step {spec['arm_step']} != control step {spec['ctrl_step']}: the control is A1X-C's matched snapshot (same state, same steps); refused (MM decision D1/D2)")
@@ -488,6 +525,11 @@ def read(spec: dict) -> dict:
                                     "deciding": False, "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"})
     dac = by_metric["DAC"]
     go = spec.get("ko_go_file")
+    pred2_auroc = mech = None
+    if carm.get("prediction_2_val_auroc"):    # R10-WPS: prediction 2 is a val perception read and S4 adds a mechanism read; neither is computed by this reader (never invented)
+        pred2_auroc = {"statement": carm["prediction_2_val_auroc"], "status": "NOT TESTED",
+                       "reason": "sec. 2: if the val read of the final fan is not run it is reported NOT TESTED; the training-batch `r10_wps_drv_auroc` is a LOG row and never stands in for it"}
+        mech = {"statement": carm["mechanism_read"], "status": "NOT TESTED", "reason": "needs its own pod GPU time; not part of this reader and never part of LEVER-PASS"}
     if carm["prediction_1"] is None:
         pred1 = {"status": "NONE REGISTERED", "reason": "the sealed card registers no numeric prediction for this arm (HANDOFF.md MM question Q2); other arms' predictions are not copied"}
         pred2 = {"status": "NONE REGISTERED", "reason": pred1["reason"]}
@@ -495,7 +537,8 @@ def read(spec: dict) -> dict:
         pred1 = {"statement": carm["prediction_1"], "per_seed": {s: {"delta_x100": dac[s]["delta_x100"], "ci_lo_log": dac[s]["log"]["lo"]} for s in RR.SEEDS},
                  "holds": bool(all(dac[s]["log"]["lo"] > 0 for s in RR.SEEDS)), "role": "registered prediction, not part of LEVER-PASS"}
     if carm["prediction_2"] is None:
-        pass
+        if pred2_auroc:
+            pred2 = {"status": "NOT APPLICABLE", "reason": "this arm's sealed prediction 2 is a val AUROC read (see prediction_2_val_drv_auroc), not a knockout; D5's knockout go does not apply"}
     elif not (go and os.path.exists(go)):
         pred2 = {"statement": carm["prediction_2"], "status": "NOT TESTED", "reason": "no knockout go file (S4: the X3-style read of both arms needs its own PI go)"}
     elif not spec.get("ko_result"):
@@ -503,7 +546,7 @@ def read(spec: dict) -> dict:
     else:
         kr = json.load(open(spec["ko_result"], encoding="utf-8"))
         pred2 = {"statement": carm["prediction_2"], "status": "READ", "go_file_sha256": _sha256(go), "per_seed": kr, "holds": bool(all(kr[s]["lo"] > 0 for s in RR.SEEDS))}
-    nxt = RR.NAMED_NEXT_ARM_R10SCR if carm.get("named_next") == "R10SCR" else RR.NAMED_NEXT_ARM
+    nxt = {"R10SCR": RR.NAMED_NEXT_ARM_R10SCR, "R10WPS": RR.NAMED_NEXT_ARM_R10WPS}.get(carm.get("named_next"), RR.NAMED_NEXT_ARM)
     fam = families_block(spec.get("families_dir", ""), arm_name)
     res = {"id": "R10_ARM_VERDICT", "arm": arm_name, "run": carm["run"], "sealed": carm["sealed"], "tier": TIER, "estimator": ESTIMATOR,
            "evidence_class": "MEASURED (artifact paths in `inputs`) for every number; HYPOTHESIS for the two registered predictions",
@@ -518,6 +561,12 @@ def read(spec: dict) -> dict:
            "outcome_inputs": {"fail_build": fbd["fail_build"], "invalid_dose": dose["invalid_dose"], "guard_fails": guard_fails, "lever_pass": lp["pass"]},
            "pi_list_every_separated_worse_row": pi_list, "families": fam, "controls": controls,
            "claim_status": f"A PASS is one training seed: the lever CLAIM ({carm['claim']}) waits for the S3 training-seed replicate (H-ESTIM-SEED-1)"}
+    if carm.get("sealed_amendments_sha256"):      # only arms with sealed amendments; R10-BEV / R10-SCR verdict bytes are unchanged
+        res["sealed_amendments_sha256"] = carm["sealed_amendments_sha256"]
+    if pred2_auroc:
+        res["prediction_2_val_drv_auroc"], res["mechanism_read_S4"] = pred2_auroc, mech
+    if carm.get("named_next") == "R10WPS":      # MM D7: the INVALID-DOSE next arm under the controller launch, from the run's own dose record (None unless INVALID-DOSE)
+        res["invalid_dose_next_arm"] = RR.invalid_dose_next_arm_r10wps(dose, target=float(carm["dose"]["target"]))
     failed = [k for k, c in controls.items() if c.get("pass") is False]
     res["failed_controls"] = failed
     res["presentable"] = bool(not failed and fam["complete"] and not spec.get("dry_standin"))
