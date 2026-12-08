@@ -3293,12 +3293,24 @@ def _pin_r10(args) -> None:
 
 
 def _r10_setup(model, args, cfg) -> None:
-    """Attach the labeller, the resolver and the weight to the model (read by compute_losses_v3). OFF: no attribute exists."""
+    """Attach the labeller object and the weight to the model (read by compute_losses_v3). Reads NO file, so it runs before the launch gate's
+    capture point (the gate's G-DVB/G-EVAL FAILED at b2f076ce with the heads/labeller built after the DataLoader). OFF: no attribute exists."""
+    if not cfg.enabled:
+        return
+    from tanitad.refs import refcv10_labeller as _r10l
+    model._r10_labeller = _r10l.OnlineLabeller(
+        backend=cfg.backend, workers=int(getattr(args, "r10_label_workers", 8)), code_dir=str(getattr(args, "r10_pdm_code_dir", "") or ""),
+        timeout_s=float(getattr(args, "r10_label_timeout", 900.0)), python=getattr(args, "r10_label_python", None), n_cand=0)
+    model._w_r10 = float(args.w_r10_scorer)
+
+
+def _r10_attach_resolver(model, args, cfg) -> None:
+    """Attach the clip -> (token, metric-cache path) resolver (reads the v2 clip table, the token table and the metric-cache index: data, so it
+    stays after the data source). OFF: nothing."""
     if not cfg.enabled:
         return
     import glob as _glob
     import os                                                  # the module imports no `os` at top level (test_no_unresolved_globals found the NameError)
-    from tanitad.refs import refcv10_labeller as _r10l
     from tanitad.train import nt_guard as _ntg
     sid2clip, _n = _clip_table_for_caches(args.v2_cache)
     table = _ntg.load_token_table(args.nt_token_table)          # {clip_id: {token, log_name, ...}}
@@ -3322,11 +3334,7 @@ def _r10_setup(model, args, cfg) -> None:
             m = cache[sid] = {"log_name": str(row["log_name"]), "token": tok, "path": path}
         return m
 
-    model._r10_labeller = _r10l.OnlineLabeller(
-        backend=cfg.backend, workers=int(getattr(args, "r10_label_workers", 8)), code_dir=str(getattr(args, "r10_pdm_code_dir", "") or ""),
-        timeout_s=float(getattr(args, "r10_label_timeout", 900.0)), python=getattr(args, "r10_label_python", None), n_cand=0)
     model._r10_resolver = resolver
-    model._w_r10 = float(args.w_r10_scorer)
 
 
 def check_effective_weights(args) -> None:
@@ -10620,6 +10628,12 @@ def train(args) -> dict:
             print("[r9-train-only] sets %s: %s" % (_mof_rec["sets"], {s: (v["n_tensors"], v["n_params"])
                                                                       for s, v in _mof_rec["per_set"].items()}),
                   flush=True)
+    # refcv10 R10-SCR: heads + labeller object BEFORE the first data-source call, where the launch gate's `trainer_capture(.., "model")` stops
+    # (the gate FAILED G-DVB / G-EVAL at b2f076ce with these built after the DataLoader). The heads draw from their own seeded stream (global RNG untouched);
+    # the optimiser, the warm restart and the EMA are all built later, so they still see the heads.
+    _pin_r10(args)                                       # switch <-> weight <-> refcv8 <-> label inputs (both directions)
+    _r10_cfg = _r10s.attach(model, args)                 # OFF: nothing built, nothing touched
+    _r10_setup(model, args, _r10_cfg)                    # the labeller object + the weight (no file read; OFF: nothing)
     # data — raw epcache, v2 compressed cache, or CI-synthetic; exactly one
     n_src = sum(1 for s in (args.data_root, args.v2_cache,
                             args.synth_episodes) if s)
@@ -11415,9 +11429,7 @@ def train(args) -> dict:
 
     withheld_stamp = _apply_withheld_bank(model, args, eps, device)
 
-    _pin_r10(args)                                       # refcv10 R10-SCR: switch <-> weight <-> refcv8 <-> label inputs (both directions)
-    _r10_cfg = _r10s.attach(model, args)                 # BEFORE the optimiser: the heads' parameters must be in it (OFF: nothing built, nothing touched)
-    _r10_setup(model, args, _r10_cfg)                    # the labeller + the clip -> (token, metric-cache path) resolver (OFF: nothing)
+    _r10_attach_resolver(model, args, _r10_cfg)          # refcv10 R10-SCR: the clip -> (token, metric-cache path) resolver (reads data; heads + labeller are attached above, before the data source)
     opt = build_optimizer(model, args)
     # ⛔ THE RECIPE IS CHECKED ON THE OBJECT THAT WILL RUN, AT STARTUP. See
     # `assert_optimizer_matches_recipe`: the 2026-09-22 review measured the encoder

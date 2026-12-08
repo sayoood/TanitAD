@@ -114,7 +114,7 @@ Order: other-run guard -> `launch_gate.py verify` = `MATCH` (`prelaunch/verify.j
 
 `RUN=/home/nvidia/r8ns/nt/runs/nt-r10scr-s0`
 * Supervisor gate + resume: `grep "ZZGATEOK-" $RUN/sup_nt-r10scr-s0.log`; **`grep "resumed hier at step 12478" $RUN/train.log`** (`[v3] resumed hier at step 12478`). MEASURED source: the A1 ckpt is step 12,478 (as for R10-BEV/WPS); UNVERIFIED on a real SCR launch.
-* **The warm-restart admission line** (MEASURED, trainer source `stack/scripts/refc_v3_train.py:11483`): `grep "\[r10\] warm restart" $RUN/train.log` must read
+* **The warm-restart admission line** (MEASURED, trainer source `stack/scripts/refc_v3_train.py:11495`): `grep "\[r10\] warm restart" $RUN/train.log` must read
   **``[r10] warm restart: 6 new `core.decoder.r10_scr.*` tensors admitted, optimiser re-keyed by position``**.
   Count 6 = `PdmTermHeads` = 3 `Linear` x (weight, bias) (`refcv10_scorer.py:59-64`), ONE head set (`attach` sets a single `decoder.r10_scr`, not one per layer; MEASURED by `test_r10scr_prelaunch.py::test_the_trainer_warm_restart_line_and_head_count_are_what_the_runbook_quotes`). Any other count, or `[r10] warm restart REFUSED`, is a STOP. Note the prefix differs from BEV/WPS lines (`[r10-bev]`, `[r10-wps]`): grep this exact tag.
 * `$RUN/config.json`: `r10_scorer` stamp (`declared` + `built: true`, `n_params`, `terms` = nc/dac/ttc/c/ep), `r10_warm_restart` with `n_new_keys` == 6 (equal to the log's count), `w_r10_scorer` 1.0, `init_from.applied` as for A1X-C.
