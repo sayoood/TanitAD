@@ -545,6 +545,10 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     _r10_cfg = _r10s.attach(model, args)
     if _r10_cfg.enabled:
         model._r10_eval_build = True
+        # the loss weight train() sets BEFORE the gate's capture point (`_r10_setup`, 1fd86c8c): G-EVAL compares every `_w_*`
+        # attribute of the two builds and refused 1fd86c8c on `_w_r10: trainer 1.0 vs loader <absent>`. Inert here: the loss reads
+        # it only in a training forward with a labeller (`compute_losses_v3`: `model.training and model._r10_labeller is not None`).
+        model._w_r10 = float(_r10_cfg.w)
         rec["r10_scorer"] = _r10s.declared_stamp(model, args)
     # ---- the STRICT load (train():8979-8982 loads a checkpoint the same way -- strict, and
     # BEFORE its G-DVB check at 8995) -------------------------------------------------------- #
