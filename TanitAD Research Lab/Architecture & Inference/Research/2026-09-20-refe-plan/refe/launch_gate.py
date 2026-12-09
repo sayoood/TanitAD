@@ -52,7 +52,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gate_token as GT  # noqa: E402
 
-CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-CLOCK", "G-EVAL", "G-CKPT", "G-SUITE", "G-P2GATE", "G-LIVE-LAB", "G-LIVE-MEM", "G-EGR", "G-PREFLIGHT", "G-RESERVE")
+CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-CLOCK", "G-EVAL", "G-CKPT", "G-SUITE", "G-P2GATE", "G-LIVE-LAB", "G-LIVE-MEM", "G-EGR", "G-PREFLIGHT", "G-RESERVE",
+          "G-RESUME", "G-PODIDX")      # + the SSPOOL resume-identity (MM Q1) and pod-index (Q7) checks, ssp_gate.CHECKS
 SUITE = [{"script": "test_p2r_chain.py", "token": "ZZTEST_PASS"}, {"script": "test_launch_gate.py", "args": ["--static", "--no-banked"], "token": "ZZLG_STATIC_PASS"}]
 FORBIDDEN = ("--synthetic", "--overfit", "--overfit-n", "--overfit-thresh", "--spread", "--break-optimizer", "--halt-after-steps",
              "--declare-change", "--preflight", "--cpu", "--n-cameras", "--no-undistort", "--no-cosine", "--weights")
@@ -1464,6 +1465,11 @@ PROFILES.update(VAG.profiles())
 import l2_gate as L2G  # noqa: E402
 PROFILES.update(L2G.profiles())
 
+# SSPOOL (simscale/card/PREREG_SSPOOL.md, sha256 67f8a7d7): the Level 2 recipe on the union pool / the real pool, trained on the POD by refe/ssp_train.py.  Profiles refe_ss_s0red / _s1 / refe_l2p_s0red / _s1,
+# rules and checks in refe/ssp_gate.py (runner "ssp").  NEW dicts: no existing profile's fingerprint moves; refe/l2_gate.py is not edited.
+import ssp_gate as SSG  # noqa: E402
+PROFILES.update(SSG.profiles())
+
 # LEVEL 3 (PREREG_LEVEL2.md 8.2; a PREREG_LEVEL3 the MM freezes): the LoRA-trunk scorer trainer refe/l3_train.py.  Profiles refe_level3_s0 / _s1 / _red (+ _s0red), rules and checks in refe/l3_gate.py
 # (runner "l3").  NEW dicts: no existing profile's fingerprint moves.
 import l3_gate as L3G  # noqa: E402
@@ -1557,6 +1563,8 @@ def profile_refusals(prof: dict, argv: list) -> list:
         out += VAG.refusals(prof, argv)
     if prof.get("l2_rules"):                             # Level 2 scorer trainer: the exact flag set, G-DVB coverage of every parser dest, a fresh --out
         out += L2G.refusals(prof, argv)
+    if prof.get("ssp_rules"):                            # SSPOOL scorer trainer (union / real pool on the pod): the same refusals, the card's pins, its own G-DVB table
+        out += SSG.refusals(prof, argv)
     if prof.get("l3_rules"):                             # Level 3 LoRA-trunk scorer trainer: the same refusals, its own G-DVB table
         out += L3G.refusals(prof, argv)
     if prof.get("field_arm"):
@@ -2213,6 +2221,10 @@ def run_checks(prof: dict, argv: list, pkg: Path, out_dir: Path, *, only=None, a
         return status
     if prof.get("runner") == "l2":                       # refe/l2_train.py (Level 2 scorer stack): its own BUILD / SMOKE runs and checks, refe/l2_gate.py
         L2G.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
+                       suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
+        return status
+    if prof.get("runner") == "ssp":                      # refe/ssp_train.py (SSPOOL scorer stack on the pod): its own BUILD / SMOKE / RESUME runs and checks, refe/ssp_gate.py
+        SSG.run_checks(prof, argv, pkg, out_dir, want=want, emit=emit, arm=arm, rehearsal=rehearsal, data=data,
                        suite=lambda: suite_check(prof, pkg, evidence=suite_evidence, key=key, commit=commit, arm=arm, rehearsal=rehearsal))
         return status
     if prof.get("runner") == "l3":                       # refe/l3_train.py (Level 3 LoRA-trunk scorer): its own BUILD / SMOKE runs and checks, refe/l3_gate.py

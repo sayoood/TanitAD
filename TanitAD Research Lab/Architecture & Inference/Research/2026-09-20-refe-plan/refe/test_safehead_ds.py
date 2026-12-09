@@ -417,7 +417,7 @@ def test_ctrl_index(tmp):
 def test_profiles_registered():
     names = set(SHG.DS_PROFILE_NAMES)
     assert len(names) == 6 and names <= set(L.PROFILES) and not names & (set(SHG.PROFILE_NAME.values()) | set(SHG.NEXT_PROFILE_NAMES))
-    assert len(L.PROFILES) == 73  # + the 4 VAGT-TRK profiles (PREREG_VAGT_TRK, 2026-11-29)  # + the 3 VAGT-FORECAST profiles (PREREG_VAGT_FORECAST, 2026-12-01)  # + the 4 LEVEL 2 profiles (PREREG_LEVEL2, 2026-12-02)  # + the 4 LEVEL 3 profiles (refe_level3_*, 2026-12-03)
+    assert len(L.PROFILES) == 77  # + the 4 VAGT-TRK profiles (PREREG_VAGT_TRK, 2026-11-29)  # + the 3 VAGT-FORECAST profiles (PREREG_VAGT_FORECAST, 2026-12-01)  # + the 4 LEVEL 2 profiles (PREREG_LEVEL2, 2026-12-02)  # + the 4 SSPOOL profiles (refe_ss_*, refe_l2p_*; PREREG_SSPOOL, 2026-12-04)  # + the 4 LEVEL 3 profiles (refe_level3_*, 2026-12-03)
     for n in names:
         p = L.PROFILES[n]
         assert p["runner"] == "safehead" and p["safehead_rules"] and set(p["checks"]) == set(SHG.CHECKS) and p["suite"][-1]["token"] == "ZZSHDS_PASS" and p["suite"][-2]["token"] == "ZZSHNEXT_PASS"
