@@ -35,3 +35,6 @@ B-hd is the cheapest arm that tells the two causes apart:
 - If it stays silent, B-s's direct loss is the next lever.
 
 The prereg will fix bars, floor, names and the dv_hat measurement before any data. The dv_hat measurement becomes a registered beside read.
+
+## PI answer (2026-12-10T06:03:42Z, chat)
+"B-hd (head at dose 0.5)". Go for option 1: B-hd_sK = T9_sK argv + `--along-head on`, control T9, 2 arms on the dev box (~0.7 GPU-h) and the CPU read.

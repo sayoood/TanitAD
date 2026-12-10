@@ -342,3 +342,15 @@
 * Note: the relaunch rewrote L2B_SEQ.json with the post-reboot steps only; the full step history is in run_l2b_read.out (append-only). The pre-reboot rc is kept as run_l2b_read.rc.reboot_20261209.
 * DIAGNOSIS (next_recov/l2b/diag/: dvhat_replay.py, gap_stats.py -> DVHAT_L2B_s0/s1.json, DIAG_DVHAT.json; replays dv_s0/, dv_s1/ are own temp): head near-silent, median |dv_hat| 0.019 / 0.013 m/s vs median speed gap 1.33 / 1.29 m/s (1 %); dagger-p 0.1 = ~9 % own-state rows.
 * Register H-ST-L2B-1 updated (GC_bc.md). Card next_recov/PI_CARD_L2B_AFTER.md: recommend B-hd (L2B head at T9's dose 0.5, control T9, no code) over the pre-approved B-a; asked the PI.
+
+## 2026-12-10T06:08:34Z MM (date -u)
+* PI 2026-12-10 ~06:00Z: "B-hd (head at dose 0.5)" -> go for B-hd (card PI_CARD_L2B_AFTER.md answer appended; memory pi-go-log).
+* PREREG_L2_BHD.md frozen 06:05:46Z sha 7705a553 (next_recov/l2/). BHD_sK = T9_sK argv + --out + --along-head on; control T9 RE-ROLLED as T9r (T9 dumps + REC_T9 deleted 12-08 as re-creatable); C1 = D_T9r reproduces RESULT_DOSE per-seed D_T9 within 0.05 m; names HD-*; registered secondary r = median abs(dv_hat)/median abs(dv) -> HEAD-SPEAKS/SILENT/PARTIAL; blind reads only after HD-LOWERS.
+* Register: mm_land_db/edit_gc_bd.py -> GC_bd.md from tip 7f637476 (H-ST-BHD-1 PRE-REGISTERED row; L2B row points to it). Not landed yet.
+* Running (Sonnet agents, background): kit11 launch kit (brief kit11/BRIEF_KIT11.md); read port next_recov/bhd (brief next_recov/bhd/BRIEF_READ_BHD.md).
+* Next MM: on the kit hand-back check records, write kit11/records/PI_GO_BHD.json (granted 2026-12-10T06:00:00Z), launch run_bhd_chain.cmd via kit10/launch_wmi.py; on the read hand-back launch run_bhd_read.cmd (T9r steps run at once, BHD steps wait for ARM_DONE x2). Land prereg + kit11 + bhd + GC_bd as hold bd before the chain reaches training.
+
+## 2026-12-10T06:37:19Z MM (date -u)
+* Read port next_recov/bhd built (agent): test_bhd_read 48 passed; PORT_CHECK_L2B.json reproduces RESULT_L2B D_B -0.035026 + CI + per-seed with max abs diff 0.0; r on banked L2B 0.0143 / 0.0101 (HEAD-SILENT); ARGV_DIFF 16/16 pass; 2-window T9r smoke rc 0. Mutants (48) running detached (cmd PID 39212) -> MUTANTS_RESULT_BHD.txt, mutants_run.rc.
+* Read driver launched 06:37:02Z (WMI cmd PID 34504): P0 PASS; T9r rollouts + replays + C1 run now; BHD steps wait for BHD_s0/s1 ARM_DONE + bhd_chain.rc RC 0. Log run_bhd_read.out, record BHD_SEQ.json, rc run_bhd_read.rc.
+* Waiting on: kit11 agent (launch kit). Then PI_GO_BHD.json + chain launch + land hold bd.
