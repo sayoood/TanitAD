@@ -1,6 +1,7 @@
 #!/bin/bash
 # mk_r10_md5.sh <arm> <step> [--write]  (dev box, Git Bash) -- builds /workspace/r8ns/x2x3kit/r10/r10_md5_<arm>.txt, the one-line list pod_r10_nt.sh checks.
 # Source of truth = the transfer stream's own md5 pairs on Thor (cat only). REFUSES unless Thor md5 == pod md5 for ckpt_ema_<step>.pt of that arm.
+# MM ruling D8: the list ALSO carries the arm's OWN config.json (the read builds the model from it): Thor md5 (ssh md5sum) must equal the pod md5 (pod.sh md5sum) or REFUSE (ZZREFUSE_cfg_md5_pair).
 # --write places the list on the pod through the read-write pod wrapper (an MM action; this script never runs unasked).
 set -u
 ARM=${1:?arm}; STEP=${2:?step 15598|18717|21837|24956}
@@ -15,6 +16,10 @@ f=ckpt_ema_$STEP.pt
 tl=$(echo "$T" | grep -E "/nt-$ARM-s0/$f THOR\$" | tail -1); pl=$(echo "$Pm" | grep -E "/nt-$ARM-s0/$f POD\$" | tail -1)
 tm=${tl%% *}; pm=${pl%% *}; dst=$(echo "$pl" | awk '{print $2}')
 if [ ${#tm} = 32 ] && [ "$tm" = "$pm" ] && [ -n "$dst" ]; then out="$tm  $dst"$'\n'; else echo "ZZREFUSE_md5_pair $f thor='$tm' pod='$pm'"; exit 10; fi
+CFGP=/workspace/r8ns/nt/runs/nt-$ARM-s0/config.json
+tc=$(ssh -n -o ConnectTimeout=20 $THOR "md5sum /home/nvidia/r8ns/nt/runs/nt-$ARM-s0/config.json" | grep -oE '^[0-9a-f]{32}' | head -1)
+pc=$(bash "$POD_SH" "md5sum $CFGP" | grep -oE '^[0-9a-f]{32}' | head -1)
+if [ ${#tc} = 32 ] && [ "$tc" = "$pc" ]; then out="$out$tc  $CFGP"$'\n'; else echo "ZZREFUSE_cfg_md5_pair config.json thor='$tc' pod='$pc'"; exit 10; fi
 printf '%s' "$out"
 if [ "${3:-}" = --write ]; then bash "$POD_SH" "mkdir -p /workspace/r8ns/x2x3kit/r10 && cat > /workspace/r8ns/x2x3kit/r10/r10_md5_$ARM.txt <<'EOT'
 $out

@@ -42,3 +42,16 @@ Metric guard (NC, DAC, TTC, EP): trips if separated worse on **any** seed. CAP g
 * **What does not move:** the band [0.05, 0.15], the target, the window, LEVER-PASS, both guards, the control A1X-C and every other outcome row. Each branch is a new run with its own launch gate and its own PI cost approval (R10-WPS's approval, when given, does not extend to it).
 * **Why it is not a goalpost move:** written before R10-WPS has launched (it awaits the PI's cost approval); it names a next arm for a launch/ops outcome and changes no bar. Tests: `tests/test_r10_rules.py::test_D7_*` (7, each branch + RED arms) and `tests/test_r10_read.py::test_D7_*` (3).
 * **Also answered (the R10-WPS build's open items):** prediction 2 (val `r10_wps_drv_auroc` >= 0.90 on the final fan) and the S4 E-P3 mechanism read stay **NOT TESTED** in this reader by design; each is a work item that needs its own pod GPU time (~0.5 GPU-h for S4) and is run only after a LEVER-PASS. The zerograd check reads the run's zerograd record per head group, not per loss term (the same for all three arms); accepted.
+
+## D8 (MM 2026-12-10, pre-data: no R10 arm has been rolled or scored)
+> **D8 (MM 2026-12-10, pre-data: no R10 arm has been rolled or scored).** Every R10 arm read on B_POD builds the model from (a) **the arm's own
+> `config.json`** (from its run dir, md5-paired with Thor) and (b) **a code tree at the arm's LAUNCH commit**, installed on the pod as
+> `/home/nvidia/r8ns/code/tree_r10_<arm>_<c12>` (same subset as `code/tree`, with `TREE_COMMIT.txt`). Pinned launch commits: R10-SCR
+> `3ef9b2a93ecbc6a1161a55871390ab32ad2e0f0e`; R10-WPS and R10-BEV: none yet (their reads refuse until pinned). (c) **Reachability:** before
+> any roll, the loaded model must carry the arm's inference lever (R10-SCR: `core.decoder.r10_scr` built AND the eval selector reading it);
+> otherwise refuse. (d) **EQ-A1XC equivalence control** (validation only, never quoted): A1X-C's `ckpt_ema_21837.pt` re-rolled on the SMOKE20
+> tokens with **A1's bridge config under the arm's tree** must reproduce A1X-C's banked `x4c/navtest/xc_SMOKE20` rows: **PASS = the emitted plan
+> of every one of the 20 tokens, at both inference seeds (R8_LEGAL, R8_LEGAL_s1), equal within 1e-4 m max abs** (the K0 bit-identity rule allows
+> 0; 1e-4 m absorbs float formatting only). PASS -> the arm's read is paired against A1X-C's banked read as sealed (D2). FAIL -> the code drift
+> fb47a583 -> the arm's commit moves A1X-C's own plan; the arm may NOT be paired against the banked read, and A1X-C must be re-read on the arm's
+> tree first (a new PI go). Both outcomes are committed here, before any data.

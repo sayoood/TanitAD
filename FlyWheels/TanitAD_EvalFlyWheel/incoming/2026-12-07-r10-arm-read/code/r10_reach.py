@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""r10_reach -- MM RULING D8(c): REACHABILITY of the arm's inference lever, checked on the model the read will actually roll, BEFORE any roll.
+
+    python r10_reach.py --arm r10scr --pkg-code $C/pkg/code --ckpt <ema.pt> --config <arm config.json> --expect-tree $R10TREE --out r10_reach.json [--device cpu]
+
+"Rollable and trained are different claims; the lever being IMPORTABLE is not the lever being BUILT in the model that is rolled" (CLAUDE.md, the reachability class).
+Builds the model exactly as the bridge does -- ``refcv8_bridge.load_refcv8(ckpt, config, device, "auto")`` from ``--pkg-code`` -- then asserts, per arm:
+
+R10-SCR (code at launch commit 3ef9b2a9; line numbers are THAT commit):
+  tree_is_arm_tree     the imported ``tanitad`` lives under --expect-tree/stack (D8 b: the arm's tree, not fb47a583)
+  config_declares      config.json[r10_scorer] says built (``refcv10_scorer.declared_stamp``: "built": true)
+  heads_built          ``model.core.decoder.r10_scr`` exists (``refcv10_scorer.attach``, refcv10_scorer.py:153) with parameters, and the state_dict carries ``core.decoder.r10_scr.*``
+  eval_mode            ``model.training`` is False (the pick differs only in eval)
+  decoder_emits        the decoder module source emits ``out['r10_term_logits']`` from the heads (refc.py:3911-3916, :4060)
+  selector_wired       the model module source calls ``_r10s.selection_override(out, blended, self.training)`` right before ``e9_rank`` (refc_v3.py:2763)
+  selector_reads_heads FUNCTIONAL: ``selection_override`` in eval mode returns ``selection_score(r10_term_logits)`` (NOT ``blended``) and exports ``r10_sel_score``;
+                       in training mode it returns ``blended`` UNCHANGED (the same object) -- the rank key IS the heads' NAVSIM aggregate (PREREG_R10SCR line 14).
+Any other arm: FAIL (``no_lever_check_defined``): a lever with no check is not reachable by this tool (R10-WPS / R10-BEV refuse until the MM adds theirs).
+Writes JSON ``{"verdict": "PASS"|"FAIL", "checks": [...]}`` (indent 1, so the pod greps ``"verdict": "PASS"``); exit 0 PASS, 3 FAIL, 2 bad usage. A build that RAISES is a FAIL with the text.
+"""
+import argparse
+import inspect
+import json
+import os
+import re
+import sys
+import traceback
+
+SCHEMA = "r10_reach-1"
+SCR_WIRE_MODEL = re.compile(r"_r10s\.selection_override\(\s*out\s*,\s*blended\s*,\s*self\.training\s*\)")
+SCR_WIRE_DEC = re.compile(r"out\[\s*['\"]r10_term_logits['\"]\s*\]\s*=\s*_r10_logits")
+SCR_HEAD_PREFIX = "core.decoder.r10_scr."
+
+
+def chk(name, ok, detail):
+    return {"name": name, "ok": bool(ok), "detail": str(detail)}
+
+
+def _src_of(obj, text=None):
+    """Source text of the modules defining ``obj``'s class and its bases (a subclass in another module still reaches the base's forward); injectable for tests."""
+    if text is not None:
+        return text
+    import importlib
+    seen, parts = set(), []
+    for cls in type(obj).__mro__:
+        m = cls.__module__
+        if m in seen or m == "builtins" or m.startswith("torch"):
+            continue
+        seen.add(m)
+        parts.append(inspect.getsource(importlib.import_module(m)))
+    return "\n".join(parts)
+
+
+def check_scr(model, cfg_json=None, expect_tree=None, scorer=None, model_src=None, dec_src=None, tanitad_file=None):
+    """The R10-SCR lever checks on a BUILT model. ``model_src`` / ``dec_src`` / ``scorer`` / ``tanitad_file`` are injectable (tests); defaults come from the live objects."""
+    out = []
+    if expect_tree is not None:
+        tf = (tanitad_file or "").replace("\\", "/")
+        want = expect_tree.replace("\\", "/").rstrip("/") + "/stack/"
+        out.append(chk("tree_is_arm_tree", tf.startswith(want), f"tanitad at {tf!r}, want under {want!r}"))
+    st = (cfg_json or {}).get("r10_scorer")
+    out.append(chk("config_declares", isinstance(st, dict) and st.get("built") is True, f"config.json[r10_scorer]={'absent' if st is None else json.dumps(st)[:160]}"))
+    core = getattr(model, "core", None)
+    dec = getattr(core, "decoder", None)
+    heads = getattr(dec, "r10_scr", None)
+    n_params = int(sum(p.numel() for p in heads.parameters())) if heads is not None else 0
+    keys = [k for k in model.state_dict() if k.startswith(SCR_HEAD_PREFIX)] if hasattr(model, "state_dict") else []
+    out.append(chk("heads_built", heads is not None and n_params > 0 and len(keys) > 0, f"core.decoder.r10_scr {'absent' if heads is None else 'present'}, n_params={n_params}, state_dict keys={len(keys)}"))
+    out.append(chk("eval_mode", getattr(model, "training", True) is False, f"model.training={getattr(model, 'training', None)}"))
+    try:
+        dsrc = _src_of(dec, dec_src) if (dec is not None or dec_src is not None) else ""
+    except Exception as e:  # source not retrievable
+        dsrc = ""
+        out.append(chk("decoder_source", False, f"cannot read the decoder module source: {e}"))
+    out.append(chk("decoder_emits", bool(SCR_WIRE_DEC.search(dsrc)), "decoder module source emits out['r10_term_logits'] = _r10_logits" if SCR_WIRE_DEC.search(dsrc) else "no `out['r10_term_logits'] = _r10_logits` in the decoder module source"))
+    try:
+        msrc = _src_of(model, model_src)
+    except Exception as e:
+        msrc = ""
+        out.append(chk("model_source", False, f"cannot read the model module source: {e}"))
+    out.append(chk("selector_wired", bool(SCR_WIRE_MODEL.search(msrc)), "model module source calls _r10s.selection_override(out, blended, self.training)" if SCR_WIRE_MODEL.search(msrc) else "no `_r10s.selection_override(out, blended, self.training)` in the model module source"))
+    out.append(_selector_functional(scorer))
+    return out
+
+
+def _selector_functional(scorer=None):
+    try:
+        import torch
+        if scorer is None:
+            import importlib
+            scorer = importlib.import_module("tanitad.refs.refcv10_scorer")
+        g = torch.Generator().manual_seed(0)
+        lg = torch.randn(3, 6, 5, generator=g)
+        blended = torch.randn(3, 6, generator=g)
+        o_eval, o_train = {"r10_term_logits": lg}, {"r10_term_logits": lg}
+        r_eval = scorer.selection_override(o_eval, blended, False)
+        r_train = scorer.selection_override(o_train, blended, True)
+        want = scorer.selection_score(lg).to(blended.dtype)
+        ok_eval = (r_eval is not blended) and bool(torch.allclose(r_eval, want)) and "r10_sel_score" in o_eval
+        ok_train = (r_train is blended) and "r10_sel_score" in o_train
+        no_lg = scorer.selection_override({}, blended, False) is blended
+        return chk("selector_reads_heads", ok_eval and ok_train and no_lg, f"eval returns heads' score={ok_eval}, train returns blended unchanged={ok_train}, no heads -> identity={no_lg}")
+    except BaseException as e:  # noqa: BLE001 -- a SystemExit from the scorer is a FAIL, not a crash
+        return chk("selector_reads_heads", False, f"{type(e).__name__}: {e}")
+
+
+CHECKS = {"r10scr": check_scr}
+
+
+def evaluate(arm, model, cfg_json, expect_tree, **kw):
+    fn = CHECKS.get(arm)
+    if fn is None:
+        return [chk("no_lever_check_defined", False, f"{arm}: this tool defines no reachability check (the MM adds one with the arm's launch commit)")]
+    return fn(model, cfg_json, expect_tree, **kw)
+
+
+def verdict_of(checks):
+    return "PASS" if checks and all(c["ok"] for c in checks) else "FAIL"
+
+
+def run(a):
+    cfg_json = json.load(open(a.config, encoding="utf-8"))
+    rec = {"schema": SCHEMA, "arm": a.arm, "ckpt": os.path.abspath(a.ckpt), "config": os.path.abspath(a.config), "expect_tree": a.expect_tree}
+    try:
+        sys.path.insert(0, a.pkg_code)
+        import refcv8_bridge as RB
+        model, _cfg, _args, _rec, _meta = RB.load_refcv8(a.ckpt, a.config, a.device, "auto")
+        import tanitad
+        rec["tanitad_file"] = os.path.abspath(tanitad.__file__)
+        checks = evaluate(a.arm, model, cfg_json, a.expect_tree, tanitad_file=tanitad.__file__)
+    except BaseException as e:  # noqa: BLE001 -- the build itself failing (e.g. strict-load unexpected keys) is the lever being unreachable
+        checks = [chk("model_build", False, f"{type(e).__name__}: {str(e)[:600]}")]
+        rec["traceback_tail"] = traceback.format_exc()[-1500:]
+    rec["checks"] = checks
+    rec["verdict"] = verdict_of(checks)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(rec, fh, indent=1)
+        fh.write("\n")
+    print("ZZR10REACH_" + rec["verdict"], json.dumps([(c["name"], c["ok"]) for c in checks]))
+    return 0 if rec["verdict"] == "PASS" else 3
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arm", required=True)
+    ap.add_argument("--pkg-code", required=True)
+    ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--expect-tree", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--device", default="cpu")
+    return run(ap.parse_args(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

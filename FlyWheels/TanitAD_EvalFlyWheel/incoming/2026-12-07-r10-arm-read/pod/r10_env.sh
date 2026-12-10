@@ -15,3 +15,24 @@ A1XC_X4C=$NTD/x4c                             # A1X-C's read outputs (pod_a1xc_n
 X23=$R10X                                     # the derived roll / score / navtest scripts write under $X23
 R10_STEPS="15598 18717 21837 24956"
 mkdir -p $R10X 2>/dev/null
+# ---- MM RULING D8 (2026-12-10): the arm is read with ITS OWN code tree (its launch commit) and ITS OWN config.json -------------------------------------------------------
+# x2x3_env.sh (sourced above, unchanged) points TANITAD_REPO / PYTHONPATH / R7CODE / R6IN at $C/tree (fb47a583, predates R10) and CFG at A1's BRIDGE config. Both are wrong
+# for an R10 arm: no `_r10s.attach` in that tree, and the arm's heads ARE its inference selector (PREREG_R10SCR line 14). Every name x2x3_env.sh derived from them is re-derived here.
+# Pinned launch commits (ONLY the MM pins one; an unpinned arm refuses in pod_r10_nt.sh with ZZREFUSE_no_arm_tree_commit):
+case "$R10_ARM" in
+  r10scr) R10_TREE_COMMIT=3ef9b2a93ecbc6a1161a55871390ab32ad2e0f0e;;
+  *) R10_TREE_COMMIT="";;                    # r10wps, r10bev: none yet
+esac
+if [ -n "$R10_TREE_COMMIT" ]; then R10TREE=$C/tree_r10_${R10_ARM}_${R10_TREE_COMMIT:0:12}; else R10TREE=$C/tree_r10_${R10_ARM}_UNPINNED; fi   # UNPINNED never exists: a use fails loudly
+export TANITAD_REPO=$R10TREE R8_LAUNCH_TREE=$R10TREE
+export PYTHONPATH=$R10TREE/stack:$R10TREE/taniteval:$R/overlay_scipy                # overlay_scipy stays LAST
+R7CODE=$R10TREE/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-28-refcv7-standard-tests/navsim/code
+R6IN=$R10TREE/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs
+ROAD=$R6IN/road_plane_navhard_warmup_logs.json; SPEED=$R6IN/speed_limits_navtest.json.gz     # x2x3_env.sh derived these from the OLD R6IN
+A1_BRIDGE_CFG=$CFG                                                                  # A1's bridge config (x2x3_env.sh): used ONLY by the EQ-A1XC control
+if [ "${R10_EQ_A1XC:-}" = 1 ]; then
+  # D8(d) equivalence control: A1X-C's EMA rolled under THIS arm's tree with A1's bridge config. Outputs under $R10X/eq_a1xc; never the arm's read dirs.
+  CFG=$A1_BRIDGE_CFG; X23=$R10X/eq_a1xc; mkdir -p $X23 2>/dev/null
+else
+  CFG=$R10RUN/config.json                                                           # the arm's OWN config (run dir, md5-paired with Thor by mk_r10_md5.sh)
+fi

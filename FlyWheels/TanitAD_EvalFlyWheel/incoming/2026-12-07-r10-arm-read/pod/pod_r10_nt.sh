@@ -8,6 +8,8 @@
 # Needs, placed by the MM and never written here: $R10ACK (the PI read go), $K/r10_md5_<arm>.txt (dev/mk_r10_md5.sh --write), the arm's run dir + EMA
 # checkpoint (thor/<arm>_items.tsv), and A1X-C's ZZNT_ALL_DONE.
 #   cd $R10X; nohup setsid bash /workspace/r8ns/x2x3kit/pod_gpu_stage.sh pod_r10_nt bash /workspace/r8ns/x2x3kit/r10/pod_r10_nt.sh <arm> <step> > pod_r10_nt.out 2>&1 < /dev/null &
+# D8 (MM 2026-12-10): built from the arm's OWN config.json under a code tree at the arm's LAUNCH commit ($R10TREE, installed by pod/r10_tree_install.sh); refuses by name:
+#   ZZREFUSE_no_arm_tree_commit | ZZREFUSE_arm_tree | ZZREFUSE_arm_config | ZZREFUSE_lever_unreachable (code/r10_reach.py) | ZZREFUSE_eq_a1xc_not_pass (pod/pod_r10_eq.sh first).
 # Markers: ZZREFUSE_<why> | ZZROLLED_<tag>_<mode> | ZZSCORED_r8nt_<tag>_<arm> | ZZFAIL_<stage> | ZZR10NT_ALL_DONE_<ARM>
 set -u
 ARG_ARM=${1:-}; ARG_STEP=${2:-}
@@ -37,6 +39,21 @@ CK=$R10RUN/ckpt_ema_$CH.pt; MD5L=$K/r10_md5_$R10_ARM.txt
 [ -s $MD5L ] || refuse ZZREFUSE_no_md5_list "$MD5L" 10
 MD5=""; [ -s $MD5L ] && MD5=$(grep "ckpt_ema_$CH.pt" $MD5L | cut -c1-32) || MD5=0000000000000000000000000000dry0
 [ ${#MD5} = 32 ] || refuse ZZREFUSE_md5_not_in_list "ckpt_ema_$CH.pt" 10
+# (5) MM RULING D8 (2026-12-10): the arm is read with ITS OWN code tree (pinned launch commit) and ITS OWN config.json; every refusal below is by name and none is retried.
+[ -n "$R10_TREE_COMMIT" ] || refuse ZZREFUSE_no_arm_tree_commit "$R10_ARM has no pinned launch commit in pod/r10_env.sh (the MM pins it; D8)" 10
+TC=$(awk 'NR==1{print $1}' $R10TREE/TREE_COMMIT.txt 2>/dev/null)
+{ [ -n "$TC" ] && [ "$TC" = "$R10_TREE_COMMIT" ]; } || refuse ZZREFUSE_arm_tree "$R10TREE/TREE_COMMIT.txt first field '$TC' != pinned $R10_TREE_COMMIT (install: pod/r10_tree_install.sh $R10_ARM <commit>)" 10
+[ -s "$CFG" ] || refuse ZZREFUSE_arm_config "$CFG (the arm's own run-dir config.json; never A1's bridge config)" 10
+CFGMD5=""; [ -s $MD5L ] && CFGMD5=$(grep "nt-$R10_ARM-s0/config.json" $MD5L | cut -c1-32)
+[ ${#CFGMD5} = 32 ] || refuse ZZREFUSE_arm_config "no md5 line for nt-$R10_ARM-s0/config.json in $MD5L (dev/mk_r10_md5.sh pairs it with Thor)" 10
+if [ ${#CFGMD5} = 32 ] && [ -s "$CFG" ]; then [ "$(md5sum $CFG | cut -c1-32)" = "$CFGMD5" ] || refuse ZZREFUSE_arm_config "md5 of $CFG != Thor-paired $CFGMD5" 10; fi
+# (6) D8(c) reachability: the model built from THAT config under THAT tree must carry the arm's inference lever (CPU, before any roll). Artifact assertion, never an rc.
+pc_do "cd $R10X && $PY $K/r10_reach.py --arm $R10_ARM --pkg-code $P/code --ckpt $CK --config $CFG --expect-tree $R10TREE --out $R10X/r10_reach.json > $R10X/r10_reach.out 2>&1"
+if [ $DRY = 1 ]; then echo "DRY_ASSERT: grep -qE '\"verdict\": *\"PASS\"' $R10X/r10_reach.json   [else ZZREFUSE_lever_unreachable]"
+else grep -qE '"verdict": *"PASS"' $R10X/r10_reach.json 2>/dev/null || refuse ZZREFUSE_lever_unreachable "$R10X/r10_reach.json is not a PASS (see $R10X/r10_reach.out)" 10; fi
+# (7) D8(d) the EQ-A1XC control (pod_r10_eq.sh) must have PASSED under THIS tree before the arm's real read opens (PASS -> paired against A1X-C's banked read as sealed)
+EQJ=$R10X/eq_a1xc/EQ_A1XC.json
+{ grep -qE '"verdict": *"PASS"' $EQJ 2>/dev/null && grep -qE "\"tree_commit\": *\"$R10_TREE_COMMIT\"" $EQJ 2>/dev/null; } || refuse ZZREFUSE_eq_a1xc_not_pass "$EQJ is missing, not PASS, or from another tree (run pod/pod_r10_eq.sh $R10_ARM first; D8 d)" 10
 for f in $PREP/shard_k0of4.json $PREP/shard_k1of4.json $PREP/shard_k2of4.json $PREP/shard_k3of4.json $X/controls/STOP_navtest.csv \
          $NX/r8nt_score.py /home/nvidia/navsim-thor/code/thor/thor_pool.py /home/nvidia/navsim-thor/code/thor/finalize_navtest_arm.py \
          $NX/score_navtest8_thor.py $C/thor/r8ns_bridge_wrap.py $NT/nsexp/w3_navtest_v1 $NT/nsdata/maps $NT/nsdata/openscene $CK $PY /home/nvidia/venvs/navsim-cpu/bin/python; do
