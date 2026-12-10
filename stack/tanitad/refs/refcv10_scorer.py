@@ -40,11 +40,22 @@ LOG_EPS = 1e-6
 
 SCHEMA = "tanitad.refcv10_scorer/1"
 
-#: EVAL-ONLY rank-key choice (R10-SCR attribution read, MM 2026-12-10). `heads` (the DEFAULT, env unset) = the heads' aggregate;
-#: `blended` = A1X-C's rank key, with `r10_sel_score` still exported. Any other value RAISES (no silent fallback). Training is
-#: unaffected in every mode (it always ranks by `blended`).
+#: EVAL-ONLY rank-key choice (R10-SCR attribution read, MM 2026-12-10; selector-fix read, PREREG_R10SCR_SELFIX sec. 2).
+#: `heads` (the DEFAULT, env unset) = the heads' aggregate; `blended` = A1X-C's rank key, with `r10_sel_score` still exported;
+#: `veto` = `blended` with every candidate whose NC or DAC head says "fail" (sigmoid < VETO_P) set to -inf (fallback: a row with no
+#: survivor keeps the unvetoed `blended`); `ep_geom` = the heads' aggregate with the EP head replaced by the candidate's own path length
+#: over the fan's maximum. Any other value RAISES (no silent fallback). Training is unaffected in every mode (it always ranks by `blended`).
 EVAL_RANK_ENV = "TANITAD_R10_EVAL_RANK"
-EVAL_RANKS = ("heads", "blended")
+EVAL_RANKS = ("heads", "blended", "veto", "ep_geom")
+#: G (`veto`): the BCE decision boundary, fixed by convention, NOT tuned (PREREG_R10SCR_SELFIX sec. 2).
+VETO_P = 0.5
+#: P (`ep_geom`): NAVSIM's `progress_distance_threshold` (metres): if the fan's longest path is below it, EP_geom = 1 for the whole row.
+#: TODO(pod-side quote): the value 5.0 is NOT verified from this repo (no navsim source here; PREREG sec. 2 says the kit quotes it file:line
+#: from the pod's navsim `PDMScorerConfig`). The kit's pod preflight prints the pod's value and refuses on a mismatch with this constant.
+EP_GEOM_FLOOR_M = 5.0
+#: optional eval-time counters (veto / fallback / floor rates for the read's beside items): when this env var names a file, the process
+#: writes its counters there at exit. Unset = nothing is written. Never read by the model.
+SELFIX_STATS_ENV = "TANITAD_R10_SELFIX_STATS"
 
 
 def eval_rank_mode() -> str:
@@ -192,7 +203,7 @@ def declared_stamp(model, args) -> dict:
 def selection_override(out: dict, blended: Tensor, training: bool) -> Tensor:
     """Called by RefCV3Model.forward right before `e9_rank`: exports `r10_sel_score` whenever the heads ran, and in EVAL mode
     returns it as the rank key unless `TANITAD_R10_EVAL_RANK=blended`, which returns `blended` UNCHANGED (A1X-C's key) while still
-    exporting `r10_sel_score`. In training (or without the heads) returns `blended` UNCHANGED, the same object."""
+    exporting `r10_sel_score`; `veto` / `ep_geom` return the selector-fix keys below. In training (or without the heads) returns `blended` UNCHANGED, the same object."""
     mode = eval_rank_mode()                      # validated on EVERY call: a bad value is loud, never a silent default
     lg = out.get("r10_term_logits")
     if lg is None:
@@ -205,7 +216,89 @@ def selection_override(out: dict, blended: Tensor, training: bool) -> Tensor:
     out["r10_eval_rank"] = torch.tensor(EVAL_RANKS.index(mode), dtype=torch.int8, device=lg.device)
     if mode == "blended":
         return blended
+    if mode == "veto":
+        return _veto_key(out, blended, lg)
+    if mode == "ep_geom":
+        return _ep_geom_key(out, blended, lg)
     return sc.to(blended.dtype)
+
+
+# ------------------------------------------------------------------------------------------------------------------ #
+# the two selector-fix rank keys (EVAL ONLY; PREREG_R10SCR_SELFIX sec. 2). No parameter is tuned on any data.              #
+# ------------------------------------------------------------------------------------------------------------------ #
+_STATS: dict = {"calls": 0, "rows": 0, "cands": 0, "veto_cands": 0, "veto_rows_any": 0, "fallback_rows": 0, "floor_rows": 0}
+
+
+def _bump(**kw) -> None:
+    for k, v in kw.items():
+        _STATS[k] += int(v)
+    _STATS["calls"] += 1
+
+
+def _dump_stats() -> None:
+    p = os.environ.get(SELFIX_STATS_ENV)
+    if p and _STATS["calls"]:
+        import json
+        with open(p, "w", encoding="utf-8", newline=chr(10)) as fh:
+            json.dump({"schema": SCHEMA + "/selfix_stats", "env_rank": os.environ.get(EVAL_RANK_ENV), **_STATS}, fh, indent=1)
+
+
+if os.environ.get(SELFIX_STATS_ENV):
+    import atexit
+    atexit.register(_dump_stats)
+
+
+def veto_pass(lg: Tensor) -> Tensor:
+    """[B, N] bool: the candidate survives the safety veto (sigmoid(NC) >= VETO_P AND sigmoid(DAC) >= VETO_P; TERMS order = nc, dac, ...)."""
+    p = torch.sigmoid(lg.to(torch.float32))
+    return (p[..., TERMS.index("nc")] >= VETO_P) & (p[..., TERMS.index("dac")] >= VETO_P)
+
+
+def _veto_key(out: dict, blended: Tensor, lg: Tensor) -> Tensor:
+    """G: `blended`, with vetoed candidates at -inf. A row with NO candidate surviving BOTH the veto and `e9_rank`'s own survivor mask ranks by
+    `blended` UNVETOED (never an all -inf row). The survivor set S is read from `e9_rank` itself (lazy import: the SAME function the forward calls
+    next, on the same `out`) applied to the UNVETOED key; the returned key is `blended` on S & pass only, so `e9_rank`'s own masks and dead-row rules
+    see a key whose finite set already lies inside S (the choice is the argmax of `blended` over S & pass, exactly)."""
+    from tanitad.refs.refc_v3 import e9_rank
+    ok_c = veto_pass(lg).to(blended.device)
+    rank_unv, _ = e9_rank(blended, out)
+    surv = torch.isfinite(rank_unv)                                 # S: what e9_rank lets win on the unvetoed key
+    keep = surv & ok_c
+    row_ok = keep.any(dim=1)                                        # False -> fallback to the unvetoed `blended`
+    key = torch.where(row_ok[:, None], blended.masked_fill(~keep, float("-inf")), blended)
+    out["r10_veto_n"] = (~ok_c).sum(dim=1).detach()
+    out["r10_veto_fallback"] = (~row_ok).detach()
+    _bump(rows=blended.shape[0], cands=blended.numel(), veto_cands=int((~ok_c).sum()), veto_rows_any=int((~ok_c).any(dim=1).sum()),
+          fallback_rows=int((~row_ok).sum()))
+    return key.to(blended.dtype)
+
+
+def ep_geom(fan: Tensor, floor_m: float | None = None) -> tuple[Tensor, Tensor]:
+    """EP_geom [B, N] = L(c) / max_c' L(c'); L = the candidate's own path length (sum of segment lengths from the origin over its poses, the same
+    `_path_len` the heads' own geometry feature uses); the max is over the scene's FULL fan. A row whose max L is below `floor_m`
+    (default EP_GEOM_FLOOR_M) gets EP_geom = 1 for every candidate (NAVSIM's own convention). Returns (EP_geom, floor_row [B] bool)."""
+    fl = EP_GEOM_FLOOR_M if floor_m is None else float(floor_m)
+    L = r8c._path_len(fan.detach().to(torch.float32))               # [B, N]
+    mx = L.max(dim=1, keepdim=True).values
+    floor = (mx < fl)[:, 0]
+    ep = torch.where(floor[:, None], torch.ones_like(L), L / mx.clamp_min(1e-9))
+    return ep, floor
+
+
+def _ep_geom_key(out: dict, blended: Tensor, lg: Tensor) -> Tensor:
+    """P: the heads' aggregate `log(NC*DAC*(5 TTC + 5 EP_geom + 2 C)/12 + 1e-6)` with the EP head's sigmoid REPLACED by EP_geom. The fan is
+    `out["anchor_traj"]` [B, N, S, 2] (set at refc.py `"anchor_traj": x`, the tensor the heads' own geometry reads, and read back as `fan` at
+    refc_v3.py `fan = out["anchor_traj"]` right before this call); candidate poses are in the ego frame, so the origin is (0, 0)."""
+    fan = out.get("anchor_traj")
+    if fan is None:
+        raise ValueError("[r10] TANITAD_R10_EVAL_RANK=ep_geom needs out['anchor_traj'] (the candidate fan); it is absent (no silent fallback)")
+    ep, floor = ep_geom(fan)
+    p = torch.sigmoid(lg.to(torch.float32)).clone()
+    p[..., TERMS.index("ep")] = ep.to(p.dtype).to(p.device)
+    out["r10_ep_geom"] = ep.detach()
+    out["r10_ep_floor"] = floor.detach()
+    _bump(rows=blended.shape[0], cands=blended.numel(), floor_rows=int(floor.sum()))
+    return torch.log(aggregate(p) + LOG_EPS).to(blended.dtype)
 
 
 def meta_for_batch(batch: dict, resolver) -> list[dict]:
