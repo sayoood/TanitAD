@@ -1,0 +1,199 @@
+{
+ "seams": {
+  "a": {
+   "file": "seam_R8_LEGAL.npz",
+   "sha256": "c70ffc42a69ab8064e6095980a9f88fd2c3300940d01a2792fb39df18e7b0446",
+   "n": 12146,
+   "tgp_field": null,
+   "n_cv_standin_dropped": 0
+  },
+  "b": {
+   "file": "seam_R8_LEGAL_s1.npz",
+   "sha256": "601815bdd4a2a6bc00bde681012df0a37d34d70d31d412a6a36df31157f5b121",
+   "n": 12146,
+   "tgp_field": null,
+   "n_cv_standin_dropped": 0
+  }
+ },
+ "part1_real_inputs_absent": {
+  "status": "UNAVAILABLE-INPUTS",
+  "n_seam_tokens_common": 12146,
+  "unavailable": {
+   "strategic": {
+    "status": "UNAVAILABLE",
+    "n": 12146,
+    "reason": "no navtest_inputs (logged future, driving_command, log_name, ego velocity) was given: the human reference does not exist for this read"
+   },
+   "tactical_goal_setting": {
+    "status": "UNAVAILABLE",
+    "n": 12146,
+    "reason": "no navtest_inputs (logged future, driving_command, log_name, ego velocity) was given: the human reference does not exist for this read",
+    "tgp_field_in_seam_a": null,
+    "tgp_field_in_seam_b": null
+   }
+  }
+ },
+ "part2_PLUMBING_ONLY_SYNTHETIC_REFERENCE": {
+  "warning": "SYNTHETIC reference built from the seam; no number here says anything about A1X-C or any arm",
+  "status": "OK",
+  "n_tokens": 12146,
+  "n_logs": 300,
+  "families_reported": [
+   "strategic",
+   "tactical_goal_setting"
+  ],
+  "direction": "R8_LEGAL_s1 - R8_LEGAL",
+  "controls": {
+   "P1_self_pair_zero": {
+    "n_rows": 6,
+    "max_abs": 0.0,
+    "all_zero": true
+   },
+   "P2_human_analytic": {
+    "pass": true,
+    "route_progress_ratio_min_max": [
+     1.0,
+     1.0
+    ],
+    "tgp_err_of_human_pose_max": 0.0
+   },
+   "P3_same_tokens": {
+    "n": 12146,
+    "pass": true
+   },
+   "P4_shuffled_pairing_reads_nonzero": {
+    "n_rows": 6,
+    "max_abs": 14.9519,
+    "all_zero": false,
+    "pass": true
+   },
+   "all_pass": true
+  },
+  "what_each_cell_reads": {
+   "strategic.s_dec_adherent": "plan_classes(seam poses) vs driving_command, turn-active tokens only (NaN elsewhere)",
+   "strategic.s_goal_*": "seam poses [N,8,3] vs human_future_poses, pose index 7 (4.0 s), side-signed by command",
+   "tactical_goal_setting": "seam field tgp_xy (absent in both real seams) vs human pose 7; baseline = ego_velocity * 4.0 s"
+  },
+  "paired_rows": {
+   "strategic": {
+    "s_dec_adherent": {
+     "delta": -0.0196,
+     "lo": -0.023,
+     "hi": -0.016,
+     "separated": true,
+     "n_windows": 4501,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 7645
+    },
+    "s_goal_endpoint_error_m": {
+     "delta": 0.4437,
+     "lo": 0.4299,
+     "hi": 0.4566,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    },
+    "s_goal_heading_err_rad": {
+     "delta": 0.0201,
+     "lo": 0.0192,
+     "hi": 0.0209,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    },
+    "s_goal_lateral_offset_m": {
+     "delta": -0.0124,
+     "lo": -0.0217,
+     "hi": -0.0036,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    },
+    "s_goal_route_progress_token_ratio": {
+     "delta": 0.0007,
+     "lo": -0.0006,
+     "hi": 0.002,
+     "separated": false,
+     "n_windows": 11991,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 155
+    }
+   },
+   "tactical_goal_setting": {
+    "tgp_err_m": {
+     "delta": -0.6191,
+     "lo": -0.631,
+     "hi": -0.6056,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    }
+   }
+  },
+  "per_arm_tgp_cell": {
+   "R8_LEGAL": {
+    "n_valid": 12146,
+    "tgp_err_m": {
+     "lo": 1.2386,
+     "hi": 1.2617,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "mean": 1.2496
+    },
+    "cv_err_m": {
+     "lo": 5.7005,
+     "hi": 5.8041,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "mean": 5.7532
+    },
+    "tgp_minus_cv_m": {
+     "delta": -4.5036,
+     "lo": -4.555,
+     "hi": -4.4468,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    },
+    "beats_constant_velocity": true
+   },
+   "R8_LEGAL_s1": {
+    "n_valid": 12146,
+    "tgp_err_m": {
+     "lo": 0.6245,
+     "hi": 0.6362,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "mean": 0.6305
+    },
+    "cv_err_m": {
+     "lo": 5.7005,
+     "hi": 5.8041,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "mean": 5.7532
+    },
+    "tgp_minus_cv_m": {
+     "delta": -5.1227,
+     "lo": -5.1738,
+     "hi": -5.0674,
+     "separated": true,
+     "n_windows": 12146,
+     "n_episodes": 300,
+     "n_dropped_nonfinite": 0
+    },
+    "beats_constant_velocity": true
+   }
+  },
+  "strategic_human_ceiling": {
+   "s_dec_turn_active_adherence": 1.0,
+   "n": 4501,
+   "note": "the logged human future labelled by the same labeller; not 1.0 in general (the command is a route intent, not the executed manoeuvre)"
+  }
+ }
+}
