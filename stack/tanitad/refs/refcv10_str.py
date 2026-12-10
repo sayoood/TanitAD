@@ -1,7 +1,8 @@
 """refcv10 S3 / WP4 / L8-C -- the strategic layer re-enabled, feeding the TACTICAL layer only: the label store, the dataset join, the loss, the flags, G-DVB.
 (SPEC_REFCV10_S3.md sec. 2.3; leak rules sec. 2.5; MM decisions sec. 8: T_s = 10 s confirmed, inside the PI strategic band 6-30 s.)
 
-STATUS: a MODULE, NOT WIRED. Nothing in refc.py / refc_v3.py / refc_v3_train.py / refcv7_loader.py imports it (WP7 / WP8 do). Defaults are OFF: with no flag named, `attach` touches
+STATUS: MODEL-WIRED by WP7 (the hook's `bypass_split`, `RefCV3Model.r10_open_strategic_tac` called from `attach`, the detached strategic context in refc.py;
+tests/test_r10_l8_wiring.py); the trainer / loader hops (`loss_term`, `attach_dataset`) are WP8's. Defaults are OFF: with no flag named, `attach` touches
 nothing, `pin_args` is a no-op, `attach_dataset` returns {} and `register_dvb_levers` only records four levers. This module has no top-level torch import (torch is imported lazily
 inside the functions that use tensors; the label / store half is numpy-only, as `refcv10_wps_labels`), so the builder `scripts/build_r10_str_labels.py` itself never imports torch
 (the package `tanitad.refs.__init__` does, regardless).
@@ -408,6 +409,11 @@ def attach(model, args) -> R10StrConfig:
     setattr(model, FLAG_ATTR, True)
     setattr(model, WEIGHT_ATTR, float(cfg.w))
     setattr(model, CFG_ATTR, cfg)
+    # WP7: the real RefCV3Model un-freezes the strategic -> tactical modules `--no-strategic` declared grad-unreachable and makes the
+    # strategic context read the trunk DETACHED (`RefCV3Model.r10_open_strategic_tac`). A stand-in without the method has neither.
+    opener = getattr(model, "r10_open_strategic_tac", None)
+    if callable(opener):
+        opener()
     return cfg
 
 

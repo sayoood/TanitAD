@@ -2781,6 +2781,13 @@ class AnchoredDiffusionDecoder(nn.Module):
             return None
         return wpi.build_relation(x_est, agent_pos, cfg)
 
+    def _r10_goal_apply(self, i: int, q: Tensor, x: Tensor) -> Tensor:
+        """refcv10 L8-A: layer ``i``'s zero-init goal modulation from the CURRENT metric fan ``x`` [B, N, S, 2] at the goal's
+        slot (``refcv10_tgp.GoalModulation``). ``x`` is whatever this pass decodes (a ``_r8_split`` slice included); the feed
+        is per batch row, so it needs no slicing."""
+        g = self._r10_goal
+        return self.r10_goal_mod(i, q, x[:, :, int(g["slot"])], g["feed"])
+
     def _r8_split(self, fn, ctrl: bool, kv: Tensor, cond: Tensor, x: Tensor, *rest):
         """refcv8: decode the BASE candidates ``x[:, :nb]`` and the appended EXTRAS ``x[:, nb:]`` in two passes and
         concatenate. The decoder has NO candidate-candidate interaction (every candidate query cross-attends the
@@ -2841,6 +2848,8 @@ class AnchoredDiffusionDecoder(nn.Module):
             q = layer(q, kv, cond, agents, agent_pad, index, bev, x_est)
             if self._r8_phi is not None:          # refcv8 WP-B: zero-init per-candidate modulation
                 q = self.r8_mod(_li, q, self._r8_phi)
+            if getattr(self, "_r10_goal", None) is not None:      # refcv10 L8-A: zero-init per-candidate goal modulation
+                q = self._r10_goal_apply(_li, q, x_est)
         conf = self.conf_head(q).squeeze(-1)                  # [B, N]
         offset = self.offset_head(q).reshape(b, n, self.n_steps, 2)
         return conf, offset
@@ -2885,6 +2894,8 @@ class AnchoredDiffusionDecoder(nn.Module):
                 q = layer(q, kv, cond, agents, agent_pad, index, bev, x_path)
                 if self._r8_phi is not None:      # refcv8 WP-B
                     q = self.r8_mod(_li, q, self._r8_phi)
+                if getattr(self, "_r10_goal", None) is not None:  # refcv10 L8-A (after r8_mod, spec sec. 2.1)
+                    q = self._r10_goal_apply(_li, q, x_path)
             if self.r8_cfg is not None:
                 self._r8_last_q = q
             conf = self.conf_head(q).squeeze(-1)              # [B, N]
@@ -2897,6 +2908,8 @@ class AnchoredDiffusionDecoder(nn.Module):
             q = layer(q, kv, cond, agents, agent_pad, index, bev, x_path)
             if self._r8_phi is not None:          # refcv8 WP-B: before F4's time AdaLN (DESIGN sec. 3.1)
                 q = self.r8_mod(i, q, self._r8_phi)
+            if getattr(self, "_r10_goal", None) is not None:      # refcv10 L8-A: right after r8_mod, before F4 (spec sec. 2.1)
+                q = self._r10_goal_apply(i, q, x_path)
             # F4 — DD modulates AFTER the layer's FFN (`:335-337`), never
             # before the attention. Order matters: the scale/shift is applied
             # to the layer's OUTPUT, which is what makes it a per-stage
@@ -3513,6 +3526,16 @@ class AnchoredDiffusionDecoder(nn.Module):
         if _groups > 1:
             bank = bank.repeat(1, _groups, 1, 1)               # [B, G*N, S, 2]
             n = n * _groups
+        # ---- refcv10 S3 L8-A: the tactical goal point's feed (SPEC_REFCV10_S3 sec. 2.1) -------------------------------- #
+        # `r8["tgp"]` = {"feed": refcv10_tgp.Feed (per BATCH row, [B, 2]), "slot": the fan slot of t_g}, put there by
+        # `RefCV3Model._scene_hook`. Per batch row, so `_r8_split`'s candidate slices need no slicing of it: the features are
+        # computed from the sliced fan. Set on EVERY forward and cleared at the end (the `_r8_phi` pattern); absent key = None.
+        self._r10_goal = None
+        if r8 is not None and r8.get("tgp") is not None:
+            if getattr(self, "r10_goal_mod", None) is None or getattr(self, "r10_goal_sel", None) is None:
+                raise ValueError("[r10-tgp] a tactical goal feed reached a decoder without r10_goal_mod / r10_goal_sel -- it "
+                                 "would be SILENTLY DROPPED. refcv10_tgp.attach the goal point, or stop feeding it.")
+            self._r10_goal = r8["tgp"]
         # ---- refcv8 WP-B: tags, allocation, the prior-free group, phi (DESIGN sec. 3.1) ---------------- #
         _r8x = None
         if self.r8_cfg is not None and r8 is not None:
@@ -3915,6 +3938,12 @@ class AnchoredDiffusionDecoder(nn.Module):
                     raise ValueError('[r10] the PDM scorer is built but the decoder kept no emitting-pass query (_r8_last_q)')
                 _r10_logits = _r10_scr(self._r8_last_q, _r8x['phi'], x)
             r_terms.append(_r8t.to(base.dtype))
+            if getattr(self, "_r10_goal", None) is not None:
+                # ⭐ refcv10 L8-A (SPEC_REFCV10_S3 sec. 2.1): gamma_goal * (-|x_k(t_g) - g| / max(b, 0.5 m)) * valid on the EMITTED
+                # fan, beside the refcv8 term. gamma_goal is zero-init, so the ranked score is unchanged at a warm start.
+                _g10 = self._r10_goal
+                r_terms.append(self.r10_goal_sel(x[:, :, int(_g10["slot"])], _g10["feed"]).to(base.dtype))
+                tele['r10_gamma_goal'] = round(float(self.r10_goal_sel.gamma.detach()), 6)
             tele['r8_beta_lat'] = round(float(self.r8_sel.beta_lat.detach()), 6)
             tele['r8_beta_lon'] = round(float(self.r8_sel.beta_lon.detach()), 6)
             tele['r8_gamma_prog'] = round(float(self.r8_sel.gamma_prog.detach()), 6)
@@ -4061,6 +4090,7 @@ class AnchoredDiffusionDecoder(nn.Module):
         self._r8_phi = None
         self._r8_last_q = None
         self._r8_split_nb = None
+        self._r10_goal = None                 # refcv10 L8-A: the goal feed lives for ONE forward
         if u0_hat is not None:
             # [B, N, S, 2] in the VOCABULARY's control units -- `alat` (m/s^2)
             # or `kappa` (1/m) per `anchor_control_units`. ⛔ The x0 loss MUST
@@ -4846,7 +4876,10 @@ class RefCModel(nn.Module):
             pooled_seq = pooled_all.reshape(b, w, -1)
             pooled = pooled_seq[:, -1]
             fmap = fmap_all.reshape(b, w, *fmap_all.shape[1:])[:, -1]
-            ctx = self.strategic(pooled_seq)
+            # ⭐ refcv10 S3 L8-C (SPEC_REFCV10_S3 sec. 2.3): under `--r10-strategic-tac` the strategic context reads the trunk
+            # DETACHED (v1), so the strategic loss trains the strategic modules and never the trunk. A plain attribute set only by
+            # `RefCV3Model.r10_open_strategic_tac`; absent on every other build, where this is the tip's call bit for bit.
+            ctx = self.strategic(pooled_seq.detach() if getattr(self, "_r10_str_detach", False) else pooled_seq)
         else:                                    # last frame only (same values)
             if _s8:
                 fmap_s8, fmap_s16, fmap, pooled = self.encoder.forward_features_s8(

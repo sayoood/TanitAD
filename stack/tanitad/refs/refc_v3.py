@@ -110,6 +110,11 @@ from tanitad.refs import refcv6_selection as v6sel
 from tanitad.refs import refcv6_tactical as v6tac
 from tanitad.refs import refcv8_conditioning as r8c
 from tanitad.refs import refcv10_scorer as _r10s
+# refcv10 S3 / L8 (SPEC_REFCV10_S3 sec. 2.1-2.5). Module level, like every seam above. `refcv10_tgp` imports THIS module back; it
+# reads `refc_v3` attributes only at call time, so the cycle resolves in either import order (pinned by test_r10_l8_wiring.py).
+from tanitad.refs import refcv10_hier as _r10h
+from tanitad.refs import refcv10_str as _r10str
+from tanitad.refs import refcv10_tgp as _r10tgp
 from tanitad.refs import refcv9_progress as r9p  # refcv9 R9-PF (--r9-progress-head; OFF builds nothing)
 # ⭐ refcv7 (PI 2026-09-19): DrivoR's proven planning heads on the refcv6 build.
 # Module scope for the same reason as the three above.
@@ -1032,6 +1037,139 @@ def declare_bypassed_by_flag(model: nn.Module) -> dict[str, str]:
 
 
 # ============================================================================
+# ⛔ PI QUESTION Q8 (SPEC_REFCV10_S3 sec. 5 / 8, ESCALATED, OPEN) -- the situation queries inside the behaviour decoder
+# ============================================================================
+# `refcv6_tactical._DecoderLayer.forward` runs self-attention over ALL 38 queries (`refcv6_tactical.py:404`), so the five
+# situation queries (YIELD + the four TRAFFIC_LIGHT_* tokens: `SITUATION_OUTPUT_TOKENS`) are mixed into the 16 lat/lon action
+# queries, whose readouts are the refcv8 posterior / constraints that feed allocation, phi, selection and the tac8 prior.
+# The only guard (`refcv8_conditioning.assert_no_situation_feed`) checks hypothesis NAMES. Until the PI rules, two DEFAULT-OFF
+# instruments live here: `measure_tac_situation_mixing` (E-5: how much the situation queries move the action queries) and
+# `RefCV3Model.set_tac_situation_mask` behind `--r10-tac-sit-mask` (the masking option, flag helpers below; WP8 wires the
+# flag only after the ruling). Nothing in this file switches either on.
+R10_SIT_MASK_FLAG, R10_SIT_MASK_DEST = "--r10-tac-sit-mask", "r10_tac_sit_mask"
+R10_SIT_MASK_SCOPES: tuple[str, ...] = ("all", "action")
+
+
+def add_r10_sit_mask_argument(g) -> None:
+    """The Q8 option's argv switch (default OFF). For WP8 to add WITH `register_r10_sit_mask_dvb`, and only after the PI rules."""
+    g.add_argument(R10_SIT_MASK_FLAG, dest=R10_SIT_MASK_DEST, action="store_true",
+                   help="PI Q8 (OPEN): mask the five situation queries out of every non-situation query's self-attention in "
+                        "the behaviour decoder. Default OFF. Changes a trained model's forward (breaks A1's warm-restart identity)")
+
+
+def r10_sit_mask_dvb_check(model, args) -> list:
+    """`built`: the mask hooks are on <=> the flag."""
+    from tanitad.train.declared_vs_built import Mismatch
+    declared = bool(getattr(args, R10_SIT_MASK_DEST, False))
+    built = getattr(model, "_r10_sit_mask", None) is not None
+    if declared != built:
+        return [Mismatch(R10_SIT_MASK_DEST, declared, built, "model._r10_sit_mask", "argv and the built self-attention mask disagree")]
+    return []
+
+
+def register_r10_sit_mask_dvb(register) -> None:
+    register(R10_SIT_MASK_DEST, "built", r10_sit_mask_dvb_check)
+
+
+def tac_situation_query_index(dec) -> tuple[int, ...]:
+    """The behaviour decoder's query rows that are situation OUTPUTS, read off its own token tuple (never typed)."""
+    return tuple(i for i, t in enumerate(dec.tokens) if t in v6tac.SITUATION_OUTPUT_TOKENS)
+
+
+def tac_action_query_index(dec) -> tuple[int, ...]:
+    """The lat/lon ACTION query rows ([22 goals | 8 lat | 8 lon], the decoder's frozen order)."""
+    n_g = len(dec.tokens)
+    return tuple(range(n_g, n_g + len(dec.lat_actions) + len(dec.lon_actions)))
+
+
+def tac_situation_attn_mask(dec, scope: str = "all") -> Tensor:
+    """[Q, Q] bool, True = may NOT attend. Rows in ``scope`` (``all`` = every non-situation query; ``action`` = the action
+    queries) lose the situation queries' KEYS. Situation rows keep their own view; no row is left without a key."""
+    if scope not in R10_SIT_MASK_SCOPES:
+        raise ValueError(f"[r10-q8] scope {scope!r} not in {R10_SIT_MASK_SCOPES}")
+    sit = list(tac_situation_query_index(dec))
+    if not sit:
+        raise ValueError("[r10-q8] the behaviour decoder has no situation query: nothing to mask")
+    q = int(dec.queries.weight.shape[0])
+    rows = ([i for i in range(q) if i not in sit] if scope == "all" else list(tac_action_query_index(dec)))
+    m = torch.zeros(q, q, dtype=torch.bool)
+    m[torch.tensor(rows)[:, None], torch.tensor(sit)[None, :]] = True
+    return m
+
+
+def measure_tac_situation_mixing(model, run_forward, *, kinds: Sequence[str] = ("swap", "zero")) -> dict:
+    """⭐ E-5 (SPEC_REFCV10_S3 sec. 2.5; MM Q8 = escalated): HOW MUCH do the situation queries move the action queries?
+    A measurement for the PI, never a gate. ``run_forward() -> out`` is ONE deterministic forward of ``model`` (the caller fixes
+    seeds and inputs). Reported:
+      * ``attn_mass``: per layer, the self-attention weight the ACTION rows put on the situation KEYS (mean over batch and rows;
+        heads averaged), beside the uniform share 5/38 -- read off the weights of the real forward;
+      * per intervention ``kind`` on the situation queries' KEY/VALUE rows inside every self-attention (``swap`` = another
+        window's states, a roll by one row of the batch; ``zero`` = zeroed) -- the query rows are untouched, so only the mixing
+        edge is cut: max |delta| of the lat/lon logits, of the refcv8 posterior (``r8_logp_lat3`` / ``r8_logp_lon6``), of
+        ``traj``, and the count of rows whose ``sel_idx`` flips.
+    No parameter is changed; every hook is removed before returning."""
+    dec = model.tac_decoder_v6
+    sit, act = list(tac_situation_query_index(dec)), list(tac_action_query_index(dec))
+    keys = ("tacv6_lat_logits", "tacv6_lon_logits", "r8_logp_lat3", "r8_logp_lon6", "traj")
+
+    def _run_with(hooks):
+        hs = []
+        try:
+            for mod, fn, kw in hooks:
+                hs.append(mod.register_forward_pre_hook(fn, with_kwargs=True) if kw else mod.register_forward_hook(fn))
+            with torch.no_grad():
+                return run_forward()
+        finally:
+            for h in hs:
+                h.remove()
+
+    w_seen: list[Tensor] = []
+
+    def _need_w(_m, args, kwargs):
+        kwargs = dict(kwargs)
+        kwargs["need_weights"], kwargs["average_attn_weights"] = True, True
+        return args, kwargs
+
+    def _grab_w(_m, _inp, out):
+        w_seen.append(out[1].detach())
+
+    _run_with([(ly.self_attn, _need_w, True) for ly in dec.layers] + [(ly.self_attn, _grab_w, False) for ly in dec.layers])
+    attn = []
+    for w in w_seen:
+        a = w[:, act][:, :, sit].sum(-1)                 # [B, n_act]: mass on the situation keys
+        attn.append({"mean": float(a.mean()), "max": float(a.max()), "uniform_share": len(sit) / float(w.shape[-1])})
+    def _kv_hook(kind):
+        def _kv(_m, args, kwargs):
+            q_, k_, v_ = args[0], args[1], args[2]
+            k2, v2 = k_.clone(), v_.clone()
+            if kind == "swap":
+                k2[:, sit], v2[:, sit] = k_.roll(1, 0)[:, sit], v_.roll(1, 0)[:, sit]
+            elif kind == "zero":
+                k2[:, sit], v2[:, sit] = 0.0, 0.0
+            return (q_, k2, v2) + tuple(args[3:]), kwargs
+        return _kv
+
+    # ⚠ the BASELINE goes through the same hook with nothing replaced: cloned key / value tensors take torch's general MHA
+    # path, while `self_attn(h, h, h)` with one tensor may take the fused one in eval -- two kernels would make a delta
+    # out of nothing. Baseline and intervention therefore run the SAME kernel and differ only in the replaced rows.
+    base = _run_with([(ly.self_attn, _kv_hook("none"), True) for ly in dec.layers])
+    rep = {"situation_queries": sit, "action_queries": act, "tokens": [dec.tokens[i] for i in sit],
+           "n_layers": len(dec.layers), "attn_mass": attn, "interventions": {}}
+    for kind in kinds:
+        if kind not in ("swap", "zero"):
+            raise ValueError(f"[r10-q8] intervention kind {kind!r} not in ('swap', 'zero')")
+        pert = _run_with([(ly.self_attn, _kv_hook(kind), True) for ly in dec.layers])
+        d = {k: (float((pert[k].float() - base[k].float()).abs().max()) if k in base and k in pert else None) for k in keys}
+        d["sel_idx_rows_changed"] = int((pert["sel_idx"] != base["sel_idx"]).sum())
+        d["n_rows"] = int(base["sel_idx"].shape[0])
+        rep["interventions"][kind] = d
+    rep["_reads"] = ("attn_mass: the share of the action queries' self-attention spent on the situation queries' states; "
+                     "interventions: what replacing those states does downstream with nothing else changed. 0.0 under "
+                     "set_tac_situation_mask(True) is the cut; a non-zero value is the size of the OPEN Q8 path, not a verdict.")
+    return rep
+
+
+# ============================================================================
 # The model
 # ============================================================================
 
@@ -1574,7 +1712,7 @@ class RefCV3Model(nn.Module):
                 "tac_SIT / TRAFFIC_LIGHT_* / YIELD -> selection (PI "
                 "2026-08-03, extended to the refcv6 behaviour gate; the "
                 "columns are structurally dead and proven so by mutation)")
-        return {
+        roles = {
             "goal": ["g_str", "g_tac", "goal_point_tac"],
             # ⭐ The situation tokens are declared HERE, as TARGETS. This key is
             # what makes the distinction auditable: a token listed here and
@@ -1623,6 +1761,20 @@ class RefCV3Model(nn.Module):
                        "where the EGO edge does not fire is v3 wearing a v4 "
                        "config. Both are failures and both are measured."),
         }
+        # ⭐ refcv10 S3 E-1 (SPEC_REFCV10_S3 sec. 2.5): the L8 nodes, ONLY when an L8 mechanism is attached (an OFF build's
+        # declaration -- and config.json -- is the tip's). The goal node `r10_tgp_mu` joins the goal list; the situation NODES
+        # (the 5 logits and their query states) are declared for `goal_provenance.audit_arm`, which MEASURES the edge.
+        r10 = self.r10_provenance()
+        if r10 is not None:
+            if r10["tgp"] is not None:
+                roles["goal"] = roles["goal"] + ["r10_tgp_mu"]
+                roles["inference_inputs_of_goals"] = roles["inference_inputs_of_goals"] + [
+                    "r10_tgp_mu <- " + ", ".join(r10["tgp"]["inputs"])]
+                roles["selection_inputs"] = roles["selection_inputs"] + [
+                    "tactical goal point distance at t_g (refcv10 L8-A; DETACHED prediction, zero-init gamma_goal)"]
+                roles["required_live_edges"] = roles["required_live_edges"] + ["agent + BEV tokens -> r10_tgp_mu"]
+            roles["r10"] = r10
+        return roles
 
     # --- the in-forward hierarchy supplier ----------------------------------
     def _hook(self, cache: dict, nav_cmd: Tensor | None = None,
@@ -1637,6 +1789,11 @@ class RefCV3Model(nn.Module):
         # one switch drift apart. `getattr` so an older pickled config without
         # the field still builds (it reads False = today's behaviour).
         bypass = bool(getattr(cfg.core, "no_strategic", False))
+        # ⭐ refcv10 S3 L8-C (SPEC_REFCV10_S3 sec. 2.3): `--no-strategic` made ONE flag do four things. `bypass_split` is the ONE
+        # definition of the split: `bypass_ctx` (= `no_strategic`) keeps E15 cut here and ctx_dec / the route prior cut in refc.py;
+        # `bypass_tac` (= `no_strategic and not --r10-strategic-tac`) gates the E4 FiLM g_str -> z_tac. Flag absent: both equal
+        # `bypass`, so this hook is the tip's bit for bit.
+        bypass_ctx, bypass_tac = _r10str.bypass_split(bypass, bool(getattr(self, _r10str.FLAG_ATTR, False)))
 
         def hook(pooled_seq: Tensor, ctx: Tensor) -> dict:
             b = pooled_seq.shape[0]
@@ -1730,7 +1887,7 @@ class RefCV3Model(nn.Module):
             # is a STRATEGIC readout and a "goal constraint" in exactly the
             # sense the PI's directive names. Bypassed with the rest of the
             # layer. (Inert on refcv4b, whose argv carries no goal-point flag.)
-            if self.gp_cond is not None and not bypass:
+            if self.gp_cond is not None and not bypass_ctx:      # refcv10 L8-C: E15 stays with the CTX side of the split
                 g_point = self.gp_head(ctx)                       # [B, 2] normalised
                 feats = torch.cat(
                     [g_point.clamp(-cfg.goal_point_cfg.xy_clip,
@@ -1766,7 +1923,8 @@ class RefCV3Model(nn.Module):
             # kappa 0.4852 is exactly the quantity this arm is testing.
             # ⚠ The `else` branch below is the pre-flag code VERBATIM, so with
             # the flag OFF this block is byte-identical to today.
-            if bypass:
+            # ⭐ refcv10 L8-C: `--r10-strategic-tac` re-opens THIS edge only (bypass_tac False) while bypass_ctx stays True.
+            if bypass_tac:
                 z_tac = z_tac_raw
             else:
                 g_down = g_str if cfg.uplink_grad else g_str.detach()
@@ -1865,6 +2023,11 @@ class RefCV3Model(nn.Module):
             # unless the Caveat-A lever is open.
             z_up = z_tac if cfg.uplink_grad else z_tac.detach()
             hook_out = {"target_latent": self.tac_latent_proj(z_up)}
+            if getattr(self, _r10h.FEED_ATTR, None) == _r10h.CONST:
+                # ⭐ refcv10 L8-D F4 (R10-F): the E7 FiLM input becomes `tac_latent_proj(0)` -- the projection's bias, a learned
+                # but scene-independent constant (MM Q-B). The live latent is still computed (its shape), never consumed.
+                hook_out["target_latent"] = _r10h.feed_target_latent(
+                    hook_out["target_latent"], _r10h.CONST, self.tac_latent_proj(torch.zeros_like(z_up)))
             if g_point is not None:
                 # ⛔ Emitted, not yet CONSUMED: the param-free geometric ranking term
                 # (`goal_point.anchor_goal_prior_at_time`) needs one gated `r_terms`
@@ -1896,8 +2059,12 @@ class RefCV3Model(nn.Module):
                     v_max_ms: Tensor | None = None,
                     v_max_valid: Tensor | None = None,
                     r8_nav: Tensor | None = None,
-                    r8_rc: Tensor | None = None):
+                    r8_rc: Tensor | None = None,
+                    r10_ego: Tensor | None = None):
         """A SECOND in-forward supplier, for the layer that needs the SCENE.
+
+        ``r10_ego`` [B, 4] (refcv10 L8-A): the TGP's measured ego motion, read by ``forward`` off the OBSERVED pose
+        window before the core pops it (MM Q-W2-4). None unless the goal point is built.
 
         ⛔⛔ WHY A SECOND HOOK AND NOT THE EXISTING ONE. ``hierarchy_hook`` is
         called at ``refc.py``'s pooled/ctx stage — MEASURED by reading the file:
@@ -2027,6 +2194,7 @@ class RefCV3Model(nn.Module):
                          tacv6_n_scene=out["n_scene"],
                          tacv6_injected=True)
             r8_feed = None
+            tch = None                                  # refcv10 L8-B: the r8 teacher this forward consumed (its GT hyp)
             if self.r8_enabled:
                 # the constraint heads' raw outputs, ATTACHED, for the constraint loss (the trainer)
                 cache.update(r8_cons_lat=out["cons_lat"], r8_cons_lon=out["cons_lon"])
@@ -2058,11 +2226,15 @@ class RefCV3Model(nn.Module):
                 out, valid_threshold=cfg.tac_decoder_valid_threshold)
             cache["tacv6_valid_frac"] = float(
                 feeds["valid_mask"].to(torch.float32).mean())
+            # ⭐ refcv10 S3 / L8 (SPEC_REFCV10_S3 sec. 2.1, 2.2, 2.4): F1/F2/F3/F3t (const), F7 (man-TF), F6 (the goal point).
+            # Every L8 switch OFF: the very same objects come back, so the tip's planner feeds are unchanged bit for bit.
+            lat_p, lon_p, v_beh, r8_feed = self._r10_scene_feeds(
+                cache, feeds, r8_feed, tch, nav_1h, r10_ego,
+                agent_tokens, agent_pad, bev_tokens, bev_pad)
             return {
-                "lat_prior": feeds["lat_logprob"],
-                "lon_prior": feeds["lon_logprob"],
-                "behaviour_term": self.tac_behaviour_gate_v6(
-                    feeds["valid_behaviour"]),
+                "lat_prior": lat_p,
+                "lon_prior": lon_p,
+                "behaviour_term": self.tac_behaviour_gate_v6(v_beh),
                 "v_limit_ms": v_lim,
                 **({} if r8_feed is None else {"r8": r8_feed}),
             }
@@ -2218,6 +2390,233 @@ class RefCV3Model(nn.Module):
         cons = torch.cat([cl[ar, rl], co[ar, ro]], -1)
         return out, {"hyp": r8c.joint_id(hl, ho), "cons": cons,
                      "tf": torch.ones(b, dtype=torch.bool, device=dev), "min": fz["min"]}
+
+    # ------------------------------------------------------------------
+    # refcv10 S3 / L8 (SPEC_REFCV10_S3 sec. 2.1-2.5, WP7): the hierarchy-to-planner wiring
+    # ------------------------------------------------------------------
+    # ⛔ NOTHING is built in `__init__`: every L8 module is attached POST HOC by `r10_attach(args)` (the TGP in its own forked
+    # RNG stream, refcv10_tgp.SEED_OFFSET), so an L8-off build -- and the global RNG stream of every module the trainer builds
+    # after the model -- is byte-identical. The forward reads plain attributes the attaches set; absent = the tip's path.
+    def r10_attach(self, args) -> dict:
+        """Attach every L8 lever ``args`` declares, with the widths READ OFF THIS BUILD (agent / BEV token widths from the
+        behaviour decoder's config, the modulation width and depth from the operative decoder), then open the L8-C edge and the
+        default-OFF Q8 mask if named. MUST run before ``build_optimizer`` and any resume. All flags OFF: touches nothing, ``{}``."""
+        on_tgp, on_str = _r10tgp.is_on(args), _r10str.is_on(args)
+        on_hier = (getattr(args, _r10h.FEED_DEST, None) is not None) or (getattr(args, _r10h.TF_DEST, None) is not None)
+        on_mask = bool(getattr(args, R10_SIT_MASK_DEST, False))
+        if not (on_tgp or on_str or on_hier or on_mask):
+            return {}
+        if not self.cfg.hier or getattr(self, "tac_decoder_v6", None) is None:
+            raise ValueError("[r10] the L8 levers wire the tactical layer into the plan: they need --arm hier and the refcv6 "
+                             "scene hook (--tac-decoder-v6)")
+        rec: dict = {}
+        if on_tgp:
+            if not self.r8_enabled:
+                raise ValueError("[r10-tgp] the goal point rides the refcv8 planner feed; this build has no refcv8 seams")
+            tdc, dec = self.tac_decoder_v6.cfg, self.core.decoder
+            if int(tdc.d_agent) <= 0 or int(tdc.d_bev) <= 0:
+                raise ValueError(f"[r10-tgp] the goal point cross-attends agent AND BEV tokens; the behaviour decoder declares "
+                                 f"d_agent {tdc.d_agent} / d_bev {tdc.d_bev}")
+            rec["r10_tgp"] = _r10tgp.attach(self, args, d_agent=int(tdc.d_agent), d_bev=int(tdc.d_bev),
+                                            n_layers=len(dec.layers), d_dec=int(dec.cfg.d))
+            self._r10_fan_slot()                    # refuses a t_g that is not a knot of THIS plan
+        if on_hier:
+            rec["r10_hier"] = _r10h.attach(self, args)
+        if on_str:
+            rec["r10_str"] = _r10str.attach(self, args)      # calls `r10_open_strategic_tac` (below)
+        if on_mask:
+            rec["r10_tac_sit_mask"] = self.set_tac_situation_mask(True)
+        if getattr(self, _r10h.FEED_ATTR, None) == _r10h.CONST:
+            self._r10_const_guard()
+        return rec
+
+    #: the strategic -> tactical path `--r10-strategic-tac` re-opens under `--no-strategic`: these BYPASS_DECLARATIONS rows are
+    #: UN-declared (trainable again). `core.decoder.ctx_to_cond` and `core.route_head` stay declared: ctx_dec / the route prior stay cut.
+    R10_STR_TAC_MODULES: tuple = ("core.strategic.gru", "core.strategic.proj", "nav_to_str", "str_goal_head", "gstr_embed",
+                                  "gstr_film")
+
+    def r10_open_strategic_tac(self) -> tuple:
+        """refcv10 L8-C (SPEC_REFCV10_S3 sec. 2.3), called by ``refcv10_str.attach``: (1) un-freeze + un-declare the strategic ->
+        tactical modules (``R10_STR_TAC_MODULES``) that ``declare_bypassed_by_flag`` froze under ``--no-strategic``; (2) the
+        strategic context reads the trunk DETACHED (v1). -> the module paths opened. ⛔ ``ctx_to_cond`` / ``route_head`` stay frozen."""
+        from tanitad.models._gradreach import GRAD_UNREACHABLE_FLAG
+        if not bool(getattr(self.cfg.core, "no_strategic", False)):
+            raise ValueError("[r10-str] the strategic -> tactical edge is re-opened ONLY under --no-strategic")
+        opened = []
+        for path in self.R10_STR_TAC_MODULES:
+            mod = _module_at(self, path)
+            if mod is None:
+                continue
+            if hasattr(mod, GRAD_UNREACHABLE_FLAG):
+                delattr(mod, GRAD_UNREACHABLE_FLAG)
+            mod.requires_grad_(True)
+            self._bypass_declared.pop(path, None)
+            opened.append(path)
+        self.core._r10_str_detach = True
+        self._r10_str_opened = tuple(opened)
+        return tuple(opened)
+
+    def set_r10_tgp_teacher(self, teacher) -> None:
+        """TRAINING (the trainer, beside ``r8_before_forward``): the goal-point teacher of the NEXT forward (``refcv10_tgp
+        .before_forward``). ONE SHOT: the forward consumes it. REFUSED in eval and on a build without the goal point."""
+        if getattr(self, _r10tgp.HEAD_ATTR, None) is None:
+            raise ValueError("[r10-tgp] set_r10_tgp_teacher on a build without the tactical goal point")
+        _r10tgp.set_teacher(self, teacher)
+
+    def set_r10_man_tf_coin(self, coin: Tensor) -> None:
+        """TRAINING: the L8-B maneuver teacher-forcing coin [B] bool of the NEXT forward, drawn by the trainer from ``r8_gen``
+        (``refcv10_hier.draw_man_tf_coin``, in BOTH feed modes). ONE SHOT. REFUSED in eval and without ``--r10-man-tf``."""
+        if getattr(self, _r10h.TF_ATTR, None) is None:
+            raise ValueError("[r10-hier] set_r10_man_tf_coin on a build without --r10-man-tf: the coin would reach nothing")
+        if not self.training:
+            raise ValueError("[r10-hier] maneuver teacher forcing is a TRAINING transform; the coin setter is refused in eval")
+        if not torch.is_tensor(coin) or coin.dtype != torch.bool or coin.dim() != 1:
+            raise ValueError("[r10-hier] the man-TF coin must be a bool [B] tensor")
+        self._r10_man_tf_coin = coin
+
+    def _r10_fan_slot(self) -> int:
+        """The index of the goal's horizon t_g in THIS plan's ``anchor_horizons`` (derived, never typed)."""
+        head = getattr(self, _r10tgp.HEAD_ATTR)
+        tick = int(round(float(head.t_g) * 10.0))
+        hz = [int(h) for h in self.core.decoder.anchor_horizons]
+        if tick not in hz or abs(float(self.core.decoder.anchor_dt) - 0.1) > 1e-9:
+            raise ValueError(f"[r10-tgp] t_g {head.t_g} s is not a knot of this plan's horizons {hz} (dt {self.core.decoder.anchor_dt})")
+        return hz.index(tick)
+
+    def _r10_const_guard(self) -> None:
+        """R10-F is fair only if F1-F7 are EVERY road from the hierarchy into the plan. Refuse a build with another one."""
+        bad = []
+        if not bool(getattr(self.cfg.core, "no_strategic", False)):
+            bad.append("the strategic layer is ON: ctx_dec, the route prior and E15 feed the operative decoder directly "
+                       "(R10-F's list covers the tactical feeds; the S3 arms carry --no-strategic)")
+        if getattr(self, "r9_prog", None) is not None:
+            bad.append("refcv9 R9-PF re-times the emitted plan from z_tac and the tactical lon logits")
+        if getattr(self, "tac_vocab_version", "v7.0") == "kin3":
+            bad.append("kin3: the tactical man5 posterior feeds the H19 anchor prior")
+        if getattr(self.core.decoder, "anchor_withheld_bank", "fixed") == "pred":
+            bad.append("anchor_withheld_bank='pred': the tactical 2 s speed rolls the withheld bank")
+        if bad:
+            raise ValueError("[r10-hier] --r10-hier-feed const would leave hierarchy roads into the plan that it does not "
+                             "replace:\n  - " + "\n  - ".join(bad))
+
+    def _r10_scene_feeds(self, cache: dict, feeds: dict, r8_feed: dict | None, tch: dict | None, nav_1h: Tensor,
+                         r10_ego: Tensor | None, agent_tokens, agent_pad, bev_tokens, bev_pad):
+        """The L8 transforms of the scene hook's planner feeds, in ONE order (SPEC_REFCV10_S3 sec. 1.4 / 2.1 / 2.2 / 2.4):
+          F3 + F3t  the r8 feed: const -> the table's posterior / constraints, every teacher key removed;
+          F1, F2    the tac8 prior and the behaviour gate's INPUT: const -> the table;
+          F7 L8-B   man-TF on the r8 posterior and the tac8 prior, AFTER the constants (in const it returns them unchanged, so
+                    F7 is load-bearing on its own: its mutation is visible);
+          F6 L8-A   the goal point: predicted from DETACHED scene tokens + [nav, measured ego, g_str]; the planner gets the
+                    teacher's mix in training, the prediction in eval, and the no-goal row in const (`const_teacher`, MM Q-C).
+        -> (lat_prior, lon_prior, valid_behaviour, r8_feed). Every switch OFF: the input objects themselves."""
+        mode = getattr(self, _r10h.FEED_ATTR, None)
+        table = getattr(self, _r10h.TABLE_ATTR, None)
+        lat_p, lon_p, v_beh = feeds["lat_logprob"], feeds["lon_logprob"], feeds["valid_behaviour"]
+        r8_feed = _r10h.feed_r8(r8_feed, mode, table)                                   # F3 + F3t
+        lat_p, lon_p = _r10h.feed_tac8(lat_p, lon_p, mode, table)                       # F1
+        v_beh = _r10h.feed_behaviour(v_beh, mode, table)                                # F2
+        # ---- L8-B / F7: maneuver-posterior teacher forcing (training only) ------------------------------------------- #
+        coin, self._r10_man_tf_coin = getattr(self, "_r10_man_tf_coin", None), None    # ONE SHOT
+        if getattr(self, _r10h.TF_ATTR, None) is not None and self.training:
+            if coin is None:
+                raise ValueError("[r10-hier] a training forward with --r10-man-tf and no coin set: the posterior would silently "
+                                 "be the prediction on every row. Draw it (refcv10_hier.draw_man_tf_coin) + set_r10_man_tf_coin")
+            if r8_feed is None or tch is None:
+                raise ValueError("[r10-hier] man-TF needs the refcv8 feed AND this window's GT hypothesis (set_r8_teacher)")
+            hyp = tch["hyp"].to(coin.device)
+            r8_feed, (lat_p, lon_p) = _r10h.man_tf_posterior(r8_feed, hyp, coin, training=True, mode=mode, tac8=(lat_p, lon_p))
+            cache["r10_man_tf_frac"] = (coin & (hyp >= 0)).float().mean().detach()
+        elif coin is not None:
+            raise ValueError("[r10-hier] a man-TF coin reached a forward that cannot use it (eval, or no --r10-man-tf)")
+        # ---- L8-A / F6: the tactical goal point --------------------------------------------------------------------- #
+        head = getattr(self, _r10tgp.HEAD_ATTR, None)
+        if head is not None:
+            if r8_feed is None:
+                raise ValueError("[r10-tgp] the goal point rides the refcv8 planner feed; no refcv8 feed was built")
+            if agent_tokens is None or bev_tokens is None:
+                raise ValueError("[r10-tgp] the goal point cross-attends agent AND BEV tokens; one of them is missing")
+            if r10_ego is None:
+                raise ValueError("[r10-tgp] no measured ego condition reached the scene hook")
+            # ⛔ the condition's ONLY inputs (sec. 2.5): nav one-hot, measured ego motion, g_str (detached, L8-C only). No tensor
+            # of the tactical behaviour decoder -- its self-attention mixes the situation queries into every other query.
+            g_s = cache.get("g_str") if bool(getattr(self, _r10str.FLAG_ATTR, False)) else None
+            cond = _r10tgp.build_condition(nav_1h.to(torch.float32), r10_ego.to(torch.float32), g_s)
+            mu, b_sc = _r10tgp.predict(head, agent_tokens, agent_pad, bev_tokens, bev_pad, cond)
+            cache.update(r10_tgp_mu=mu, r10_tgp_b=b_sc)                                 # ATTACHED: the NLL reads them
+            teacher = getattr(self, _r10tgp.TEACHER_ATTR, None)
+            try:
+                if mode == _r10h.CONST:
+                    if self.training and teacher is None:
+                        raise RuntimeError("[r10-tgp] a training forward with no teacher set (R10-F draws the coins too: "
+                                           "common random numbers). Call before_forward + set_r10_tgp_teacher")
+                    if not self.training and teacher is not None:
+                        raise RuntimeError("[r10-tgp] a teacher is set on an eval() model")
+                    feed = _r10tgp.apply_teacher(mu, b_sc, _r10tgp.const_teacher(mu.shape[0], mu.device))   # F6
+                else:
+                    feed = _r10tgp.resolve(self, mu, b_sc)
+            finally:
+                setattr(self, _r10tgp.TEACHER_ATTR, None)                               # ONE SHOT (the `_r8_teacher` pattern)
+            r8_feed = dict(r8_feed)
+            r8_feed["tgp"] = {"feed": feed, "slot": self._r10_fan_slot()}
+            cache.update(r10_tgp_goal_fed=feed.goal, r10_tgp_valid_frac=feed.valid.mean().detach())
+            if teacher is not None and self.training:
+                cache["r10_tgp_tf_frac"] = (teacher.use_gt & ~teacher.drop).float().mean().detach()
+        return lat_p, lon_p, v_beh, r8_feed
+
+    def set_tac_situation_mask(self, on: bool, scope: str = "all") -> dict | None:
+        """⛔ PI question Q8 is OPEN (SPEC_REFCV10_S3 sec. 5 / 8): DEFAULT OFF, never enabled by this file. With ``on`` every
+        self-attention of the behaviour decoder masks the five situation queries' KEYS out of the rows in ``scope`` --
+        ``"all"`` = every non-situation query (the information-disjoint cut: no situation state reaches the action queries
+        by ANY number of hops), ``"action"`` = the lat/lon action rows only (one hop; a >= 2-layer decoder still mixes them in
+        through the other goal queries -- MEASURED by test_r10_leaks.py). Parameter-free: forward PRE-hooks on the existing
+        ``self_attn`` modules add ``attn_mask``, so no state_dict key changes. ⚠ It changes the forward of a trained model
+        (A1's warm-restart identity breaks): only the PI's ruling may switch it on. -> the record, or None when turned off."""
+        dec = getattr(self, "tac_decoder_v6", None)
+        if dec is None:
+            raise ValueError("[r10-q8] no behaviour decoder on this build")
+        for h in getattr(self, "_r10_sit_mask_handles", None) or ():
+            h.remove()
+        self._r10_sit_mask_handles = None
+        self._r10_sit_mask = None
+        if not on:
+            return None
+        mask = tac_situation_attn_mask(dec, scope)
+
+        def pre(_mod, args, kwargs):
+            if kwargs.get("attn_mask") is not None:
+                raise ValueError("[r10-q8] the self-attention already carries a mask")
+            kwargs = dict(kwargs)
+            kwargs["attn_mask"] = mask.to(args[0].device)
+            return args, kwargs
+
+        self._r10_sit_mask_handles = [ly.self_attn.register_forward_pre_hook(pre, with_kwargs=True) for ly in dec.layers]
+        self._r10_sit_mask = {"scope": scope, "situation_queries": list(tac_situation_query_index(dec)),
+                              "masked_rows": int(mask.any(dim=1).sum()), "n_layers": len(dec.layers)}
+        return dict(self._r10_sit_mask)
+
+    def r10_provenance(self) -> dict | None:
+        """The L8 half of ``provenance_roles`` (None when no L8 mechanism is attached: an OFF build's record is the tip's)."""
+        head = getattr(self, _r10tgp.HEAD_ATTR, None)
+        mode, man = getattr(self, _r10h.FEED_ATTR, None), getattr(self, _r10h.TF_ATTR, None)
+        stac, mask = bool(getattr(self, _r10str.FLAG_ATTR, False)), getattr(self, "_r10_sit_mask", None)
+        if head is None and mode is None and man is None and not stac and mask is None:
+            return None
+        dec = self.tac_decoder_v6
+        return {"tgp": None if head is None else {
+                    "goal_node": "r10_tgp_mu", "t_g_s": head.t_g,
+                    "inputs": ["agent tokens (DETACHED)", "BEV tokens (DETACHED)", "nav one-hot",
+                               "measured ego motion at t0 from the OBSERVED pose window (v0, a0, omega0, kappa0)",
+                               "g_str (DETACHED; zeros unless --r10-strategic-tac)"],
+                    "refused_inputs": "every tensor of the tactical behaviour decoder (its self-attention mixes the "
+                                      "situation queries into every query, refcv6_tactical.py:404)"},
+                "hier_feed": mode, "man_tf": None if man is None else list(man), "strategic_tac": stac,
+                "situation_nodes": {"logits": "tacv6_goal_logits[:, idx]", "query_states": "tac_decoder_v6 query rows idx",
+                                    "idx": list(tac_situation_query_index(dec)),
+                                    "tokens": [dec.tokens[i] for i in tac_situation_query_index(dec)]},
+                "q8_shared_edge": {"edge": "behaviour-decoder self-attention: situation queries -> lat/lon action queries -> "
+                                           "refcv8 posterior / constraints -> allocation, phi, selection, tac8 prior",
+                                   "status": "OPEN (PI question Q8); measured by measure_tac_situation_mixing",
+                                   "mask": mask}}
 
     # ------------------------------------------------------------------
     # refcv6 §4 — the BEV hook (PI RULING 2026-09-17 R2/R3)
@@ -2605,8 +3004,26 @@ class RefCV3Model(nn.Module):
         # which does not yet carry the patch fails LOUDLY with a TypeError,
         # instead of silently running refcv5 while the config says refcv6.
         _core_kw = {}
+        # ⭐ refcv10 S3 L8-D: R10-F replaces the hierarchy feeds it LISTS (F1-F7); a build with another tactical road into
+        # the plan is refused rather than run as a leaky OFF arm. OFF / live: no check, nothing changes.
+        if getattr(self, _r10h.FEED_ATTR, None) == _r10h.CONST:
+            self._r10_const_guard()
+        # ⭐ refcv10 S3 L8-A (MM Q-W2-4): the TGP's measured ego motion is read off the OBSERVED pose window HERE, before the
+        # core pops it -- the refcv9 pattern below (`_r9_win`). It reads `poses[:, :n_past]` only. OFF: nothing is read.
+        _r10_ego = None
+        if getattr(self, _r10tgp.HEAD_ATTR, None) is not None:
+            _w10 = ((ego_poses, ego_n_past) if ego_poses is not None
+                    else getattr(self.core, "_ego_window", None))
+            if _w10 is None:
+                raise ValueError("[r10-tgp] the goal point is built but no observed pose window reached the forward "
+                                 "(pass ego_poses= or core.set_ego_window): its ego condition would be fabricated")
+            if getattr(self.core, "ego_hist", None) is None:
+                raise ValueError("[r10-tgp] the goal point reads the observed pose window at the ego-history dt; this build "
+                                 "has no ego-history encoder (--ego-history)")
+            _r10_ego = _r10tgp.ego_condition(
+                _w10[0], int(self.core.cfg.window if _w10[1] is None else _w10[1]), float(self.core.ego_hist.cfg.dt))
         _sh = self._scene_hook(cache, nav_cmd, ego_state, v_max_ms,
-                               v_max_valid, r8_nav, r8_rc)
+                               v_max_valid, r8_nav, r8_rc, r10_ego=_r10_ego)
         if _sh is not None:
             _core_kw["scene_hook"] = _sh
         # ⭐⭐ refcv6 §4 / PI RULING 2026-09-17 R2. The BEV encoder now runs
@@ -2676,6 +3093,10 @@ class RefCV3Model(nn.Module):
         # DETACHED into selection (the winner's-curse firewall: selection can
         # never train the goal toward the fan).
         g2 = cache["g_tac"][:, self._tau_slot_2s(), :2].detach()  # [B, 2]
+        # ⭐ refcv10 L8-D F5 (R10-F): E9 reads the sealed marginal 2 s goal; `goal_point_tac` below keeps the tactical layer's
+        # OWN prediction (a goal node, read by the provenance / echo audits). live / OFF: `g2` is returned itself.
+        _g2_live = g2
+        g2 = _r10h.feed_goal2s(g2, getattr(self, _r10h.FEED_ATTR, None), getattr(self, _r10h.TABLE_ATTR, None))
         _nb8 = out.get("r8_n_base")
         if _nb8 is not None and fan.shape[1] != int(_nb8):
             # ⭐ refcv8: the extended fan -- the SAME rule, each candidate carrying its SOURCE anchor's bias.
@@ -2789,7 +3210,9 @@ class RefCV3Model(nn.Module):
         out["traj"], out["sel_idx"] = traj, idx
         out["wp_seq"] = traj
         out["sel_score_v3"] = blended
-        out["goal_point_tac"] = g2
+        out["goal_point_tac"] = _g2_live
+        if g2 is not _g2_live:
+            out["r10_goal2s_fed"] = g2                            # refcv10 F5: what E9 actually read (R10-F)
         out["goal_dist"] = sc["goal_dist"]
         if "goal_point_free" in sc:        # E-AG2-style free-decode control
             out["goal_point_free"] = sc["goal_point_free"]
@@ -3054,6 +3477,10 @@ def param_breakdown_v3(model: RefCV3Model) -> dict[str, int]:
         if getattr(model, "refcv7_wta", None) is not None:
             out["refcv7_wta"] = cnt(model.refcv7_wta)
             out["refcv7_scorer"] = cnt(model.refcv7_scorer)
+        # ⭐ refcv10 L8-A: the goal-point head, on its own line (built only by `r10_attach`; the per-layer modulation and the
+        # selection scalar live in `core.decoder` and are inside the `core` line). OFF: no key, the tip's ledger.
+        if getattr(model, "r10_tgp", None) is not None:
+            out["r10_tgp"] = cnt(model.r10_tgp)
         # ⚠️ `max_speed_1h_v6` is deliberately ABSENT from this ledger and that
         # is not an omission: `MaxSpeedOneHotEncoder` has ZERO parameters (the
         # one-hot is embedded by whichever consumer reads it, so one encoding

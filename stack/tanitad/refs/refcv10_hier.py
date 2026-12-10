@@ -2,7 +2,8 @@
 
 SPEC_REFCV10_S3.md sec. 2.2 (L8-B), sec. 2.4 (L8-D), sec. 1.4 (why R10-F is a fair OFF arm), sec. 8 Q1 (feeds at const, hierarchy LOSSES KEPT). PURE functions over the
 feed dicts, plus the const-table loader and the lever contract (flags with DISABLED defaults, pin_args, attach, stamp, G-DVB checks, `register_dvb_levers`) in the shape of
-`refcv10_wps.py`. NOT WIRED: WP7 (refc_v3.py / refc.py) and WP8 (trainer / loader) call it. No new parameter is created by anything here.
+`refcv10_wps.py`. MODEL-WIRED by WP7 (refc_v3.py: F1-F3t + F7 in `_r10_scene_feeds`, F4 in `_hook`, F5 at E9, F6 = `refcv10_tgp.const_teacher`); the trainer /
+loader hops (coin draw, attach, stamp) are WP8's. No new parameter is created by anything here.
 
 The feeds (spec sec. 1.4 table) and the function that owns each. `const` replaces the feed AT ITS CONSUMER by a token-independent constant from the sealed table:
   F1  tac8 anchor prior (lat / lon log-probs [B, 8])        feed_tac8           table: tac8_lat_logp, tac8_lon_logp

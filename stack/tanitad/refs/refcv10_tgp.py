@@ -1,7 +1,8 @@
 """refcv10 S3 / WP2 / L8-A -- the tactical goal point (TGP): generation + selection conditioned on a predicted goal at t_g = 4.0 s.
 (SPEC_REFCV10_S3.md sec. 2.1; leak rules sec. 2.5; MM decisions sec. 8: t_g = 4.0 s, Q8 = the TGP reads NOTHING from the tactical decoder's situation queries.)
 
-STATUS: a MODULE, NOT WIRED. Nothing in refc.py / refc_v3.py / refc_v3_train.py / refcv7_loader.py imports it (WP7 / WP8 do). Defaults are OFF: with no flag named, `attach` builds
+STATUS: MODEL-WIRED by WP7 (`RefCV3Model.r10_attach` / `_r10_scene_feeds`, `refc.AnchoredDiffusionDecoder._r10_goal_apply` + the selection term; tests/test_r10_l8_wiring.py);
+the trainer / loader hops are WP8's (refc_v3_train.py / refcv7_loader.py do not import it yet). Defaults are OFF: with no flag named, `attach` builds
 nothing, `pin_args` is a no-op and `register_dvb_levers` only records five levers.
 
 What it adds (all zero-init where it touches an existing forward, so step 0 is the base forward bit for bit)
@@ -219,21 +220,27 @@ def set_teacher(model, teacher: Teacher | None) -> None:
     setattr(model, TEACHER_ATTR, teacher)
 
 
-def resolve(model, mu: Tensor, b: Tensor) -> Feed:
-    """The feed the planner reads. eval: the DETACHED prediction, always. training: the teacher's mix; a training forward with NO teacher set RAISES (never a silent prediction feed)."""
+def apply_teacher(mu: Tensor, b: Tensor, t: Teacher) -> Feed:
+    """The feed of an EXPLICIT teacher (pure; `resolve`'s training branch). WP7 also builds the `const` feed (R10-F, MM Q-C) with it:
+    `apply_teacher(mu, b, const_teacher(B))` is the no-goal row on every row, in training AND in eval."""
     mu_d, b_d = mu.detach(), b.detach()
     one = torch.ones(mu.shape[0], device=mu.device)
-    t = getattr(model, TEACHER_ATTR, None)
-    if not model.training:
-        if t is not None:
-            raise RuntimeError("[r10-tgp] a teacher is set on an eval() model")
-        return Feed(mu_d, b_d, one)
-    if t is None:
-        raise RuntimeError("[r10-tgp] a training forward with no teacher set: the feed would silently be the prediction. Call before_forward + set_teacher")
     goal = torch.where(t.use_gt.unsqueeze(-1), t.gt.to(mu_d.dtype), mu_d)
     valid = one * (~t.drop).float()
     z = valid.unsqueeze(-1)
     return Feed(goal * z, torch.where(z > 0, b_d, torch.ones_like(b_d)), valid)
+
+
+def resolve(model, mu: Tensor, b: Tensor) -> Feed:
+    """The feed the planner reads. eval: the DETACHED prediction, always. training: the teacher's mix; a training forward with NO teacher set RAISES (never a silent prediction feed)."""
+    t = getattr(model, TEACHER_ATTR, None)
+    if not model.training:
+        if t is not None:
+            raise RuntimeError("[r10-tgp] a teacher is set on an eval() model")
+        return Feed(mu.detach(), b.detach(), torch.ones(mu.shape[0], device=mu.device))
+    if t is None:
+        raise RuntimeError("[r10-tgp] a training forward with no teacher set: the feed would silently be the prediction. Call before_forward + set_teacher")
+    return apply_teacher(mu, b, t)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------ generation + selection
