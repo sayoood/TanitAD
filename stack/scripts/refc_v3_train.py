@@ -11887,6 +11887,7 @@ def train(args) -> dict:
         "r10_wps": (_r10w.stamp(model, args) if _r10w.is_on(args) else None),
         "r10_wps_labels": (_r10w_stats or None),
         "r10_wps_warm_restart": _r10w_warm,
+        **_r10d.config_stamp(k2dc=_dose, r10_bev=_bdose, r10=_rdose),   # MM 2026-12-10: the BUILT dose controllers (K2DC, R10-BEV, generic R10); OFF: no key
         **({} if not _r9p.joint_on(args) else {"r9_prog_joint": dict(_r9p.joint_stamp(model, args), warm_restart=_r9pj_warm)}),   # refcv9 PR (B2c); OFF: no key
         "p3_wp_index_warm_restart": _wpi_warm,        # refcv10 P3: None unless the resume admitted the wp_index heads
         "r10_bev_labels": (_r10b_stats or None),

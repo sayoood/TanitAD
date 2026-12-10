@@ -196,6 +196,16 @@ def controller_for(args, traj_weight: float = 1.0) -> Optional[_d.ShareDoseContr
     return _d.ShareDoseController(specs, int(args.r10_dose_every), damping=float(args.r10_dose_damping), prefix=ROW_PREFIX)
 
 
+def config_stamp(*, k2dc=None, r10_bev=None, r10=None) -> dict:
+    """The ``config.json`` block for the dose controllers the trainer BUILT, at build time (each controller's own ``config()``: initial weight,
+    band/target, cadence, clamp). ``{}`` when none is built, so a default config.json is unchanged key for key. MM 2026-12-10: R10-WPS's
+    config.json carried no record of its controller although the gate proved it built (record gap; the live rows were the only evidence)."""
+    got = {k: c for k, c in (("k2dc_map", k2dc), ("r10_bev", r10_bev), ("r10_generic", r10)) if c is not None}
+    if not got:
+        return {}
+    return {"dose_controllers": {k: dict(c.config(), built=True, controller=type(c).__name__) for k, c in got.items()}}
+
+
 def ckpt_extra(model) -> dict:
     """The key every ``ckpt.pt`` writer adds ({} when OFF: the tip's checkpoint, key for key)."""
     return _d.ckpt_extra(getattr(model, MODEL_ATTR, None))
