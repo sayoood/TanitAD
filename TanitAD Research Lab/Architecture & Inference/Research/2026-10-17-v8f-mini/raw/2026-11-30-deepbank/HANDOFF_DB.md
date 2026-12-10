@@ -385,3 +385,22 @@
 * Relaunched run_bhd_read.cmd via launch_wmi (relaunch skips finished steps; failed BHD.done moved aside by the driver).
 * Beside: the aged four-family read's q3 rc 2 is q1 (eval-141 window count) failing by construction on the 1,271-window grid, accepted as in L2B; fresh and aged engines otherwise PASS.
 * dv_hat diag (first 20 clips): s0 abs_p50 0.0254, s1 abs_p50 0.0288 m/s (L2B r was 0.0143 / 0.0101; r itself comes from the read).
+
+## 2026-12-10T10:02:17Z MM: B-hd READ = HD-NO-EFFECT + HEAD-SILENT; landed ea641933 (ls-remote verified)
+* RESULT_BHD.json: controls P0, C1-C5 PASS. D_HD +0.0146 m [-0.0529, +0.0814], seeds +0.0122 / +0.0170 -> HD-NO-EFFECT. r 0.0187 / 0.0213 -> HEAD-SILENT. Blind reads not run (not HD-LOWERS). Four families aged + fresh all NOT-SEPARATED (STRATEGIC aged + fresh arcs 30/50/80 m); fresh guard none separated worse.
+* Committed next: B-s (needs a PI go). Card next_recov/PI_CARD_BHD_AFTER.md (option 1 B-s w 1.0 swap; option 2 all windows; option 3 not now). Register H-ST-BHD-1 READ.
+* Land notes: the first hold (C:/Users/Admin/qland/hold_deepbank_be, 7.4 MB, copies only) was refused by the superset check on kit11/MUTANTS_RESULT_BHD.txt (the chain's own mutant run overwrote the agent's record). Fixed by restoring the tip's record and keeping the chain's as kit11/MUTANTS_RESULT_BHD.chain_20261210.txt (53 of 53 RED). Deleting the refused hold was denied by the permission hook, so it stays for the PI to remove. Rebuilt as hold_deepbank_be2; TREE_OK_BHD.json ts re-stamp waived with a reason (allowdrop, as TREE_OK_T8 on 12-06).
+
+## 2026-12-10T10:37:45Z MM: kit12 (B-s launch kit) built by agent; tests pending in detached after_suite.py
+* Built under kit12/ (single copy, F: only): bs_argv (W, K params, selftest 110 PASS), checker kind BS (patch_checker_bs.py, 32 asserted replacements on the BHD checker; C-BS-PINS pins W and K; G-DVB from levers.along_sup), along_sup probe incl. real-bank label check, records gate (prereg sha + PI_GO_BS W/K = argv), chain run_bs_chain, dry mint. G-EVAL and G-CKPT redone on tree_bs (7,477,152 params, resume bit-identical). tree_bs manifest d5ed2cac (taniteval + Research Lab copied from tree_l2b, sha-checked).
+* Hash fix: trainer v8f_mini_train.py = 53c953b9, test_v8f_along_sup.py = 9be49cfa (MM sha256sum). PI_CARD_BHD_AFTER.md (landed in ea641933) and kit12/BRIEF_KIT12.md had them swapped; the card line is fixed in place (lands next); kit12's pins use the right values.
+* PENDING: kit12/after_suite.py (G-SUITE ~12:30Z, test_bs_gate whole file, 101 mutants, dry mint, shim T9, kit10/kit11 gate tests) -> kit12/after_suite.rc. Then read the result files listed in kit12/HANDOFF_KIT12.md.
+* At the PI go the MM writes next_recov/l2/PREREG_L2_BS.md + .sha256 and kit12/records/PI_GO_BS.json (keys incl. w_along_sup, along_sup_windows).
+* Delete refused by the permission check (agent-owned temp, for the PI): kit12/tmp/bt_q (0.2 MB), bt_asup2 (81 MB), bt_asup3 (81 MB).
+
+## 2026-12-10T19:01:00Z MM: PI go for B-s; prereg frozen; suite unstuck; read port briefed
+* PI 2026-12-10 "Yes, run B-s" (card option 1, W 1.0, swap). `next_recov/l2/PREREG_L2_BS.md` sha256 da9f8c0d frozen 18:58:17Z; go record `kit12/records/PI_GO_BS.json` (granted_utc 18:58:17Z). Register row H-ST-BS-1 PRE-REGISTERED (hold bf). Memory pi-go-log appended.
+* Control files frozen before any B-s data: `next_recov/bs/t9r_manifest.py` -> `T9R_CONTROL_MANIFEST.json` (T9r 616 files, block 8d1ea658; BHD block b1e23bc8, beside only); check reads EQUAL.
+* kit12 G-SUITE had stalled 11:23Z-18:50Z at 560/772: its F: floor (15 GB) held while other sessions kept F: at ~6 GB. MM edit to `kit12/bs_suite.py` (backup C:/Users/Admin/deepbank/bak_kit12/bs_suite.before_lowf.py): TMP -> C:/Users/Admin/deepbank/bs_suite_tmp, NEED_F_GB 3.0, free_f_gb() = min(F free, C free - 2). Killed the stalled run (cmd tree, no bs_suite.rc written), relaunched run_bs_suite.cmd via launch_wmi; done files skipped; 600/772 at 18:59Z. after_suite.py (pid 43140) still waits for bs_suite.rc.
+* B-s read port: brief `next_recov/bsr/BRIEF_READ_BS.md`, Sonnet build agent running (writes only next_recov/bsr/; HANDOFF_READ_BS.md on hand-back).
+* Next: when kit12/after_suite.rc exists, read every result row (KIT12_LAUNCH.md PENDING table), fix red; then launch the chain: `C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I F:/TanitAD-scratch/rollhist/deepbank/kit12/launch_wmi.py F:/TanitAD-scratch/rollhist/deepbank/kit12/run_bs_chain.cmd`. Do NOT launch before gsuite_bs.json exists (test_bs_gate asserts it).

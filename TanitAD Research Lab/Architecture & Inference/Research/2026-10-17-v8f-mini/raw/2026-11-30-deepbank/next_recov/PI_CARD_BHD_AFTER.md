@@ -30,7 +30,8 @@ per-seed D_T9 exactly (-0.5472 / -0.5363 m, difference 0.0).
 * Loss `along_sup = w * mean smooth_l1(dv_hat, dv_tgt)` over the DAgger-swapped rows, dv_tgt = logged speed minus the row's own
   speed at NOW, which is exactly -dv of the read (`offset_replay.py:61` -> `pre_offsets`). A label only; never a model input.
 * 24 tests pass; at w 0.0 the trainer equals the L2B trainer bit for bit; 7 of 7 mutants caught; files banked in
-  `next_recov/bs/banked/` (trainer sha 9be49cfa, test sha 53c953b9).
+  `next_recov/bs/banked/` (trainer sha 53c953b9, test sha 9be49cfa; the first landed version of this line had the two swapped,
+  found by the kit12 agent and checked by the MM with sha256sum on both files, 2026-12-10).
 * Size at w 1.0 (ESTIMATED from the T9r records): about 1.45 at dv_hat 0, about 6 % of BHD's last total loss (22.7).
 
 ## Options (each 2 arms on the dev box, ~35 min training each, then the CPU read; T9r's rollouts are reused as the control)
