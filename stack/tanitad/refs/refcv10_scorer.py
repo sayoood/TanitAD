@@ -20,6 +20,7 @@ privileged and exist only at label time. No goal input and no situation-classifi
 from __future__ import annotations
 
 import dataclasses
+import os
 from typing import Any
 
 import torch
@@ -38,6 +39,22 @@ AGG_DEN = 12.0
 LOG_EPS = 1e-6
 
 SCHEMA = "tanitad.refcv10_scorer/1"
+
+#: EVAL-ONLY rank-key choice (R10-SCR attribution read, MM 2026-12-10). `heads` (the DEFAULT, env unset) = the heads' aggregate;
+#: `blended` = A1X-C's rank key, with `r10_sel_score` still exported. Any other value RAISES (no silent fallback). Training is
+#: unaffected in every mode (it always ranks by `blended`).
+EVAL_RANK_ENV = "TANITAD_R10_EVAL_RANK"
+EVAL_RANKS = ("heads", "blended")
+
+
+def eval_rank_mode() -> str:
+    """The active eval rank mode, read from the environment at CALL time. Unset -> `heads`; an unknown (or empty) value raises."""
+    v = os.environ.get(EVAL_RANK_ENV)
+    if v is None:
+        return "heads"
+    if v not in EVAL_RANKS:
+        raise ValueError(f"[r10] {EVAL_RANK_ENV}={v!r} is not one of {EVAL_RANKS} (no silent fallback)")
+    return v
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -168,18 +185,25 @@ def declared_stamp(model, args) -> dict:
             "n_params": 0 if m is None else int(sum(p.numel() for p in m.parameters())),
             "terms": list(TERMS), "aggregator": "navsim_v1: NC*DAC*(5*TTC+5*EP+2*C)/12",
             "q_detached": False, "fan_geometry_detached": True, "ddc": "not trained (auxiliary only in the plan)",
-            "selection": "eval-mode argmax over survivors of log expected PDMS; training sel_score_v3 unchanged"}
+            "selection": "eval-mode argmax over survivors of log expected PDMS; training sel_score_v3 unchanged",
+            "eval_rank": eval_rank_mode(), "eval_rank_env": EVAL_RANK_ENV}
 
 
 def selection_override(out: dict, blended: Tensor, training: bool) -> Tensor:
     """Called by RefCV3Model.forward right before `e9_rank`: exports `r10_sel_score` whenever the heads ran, and in EVAL mode
-    returns it as the rank key. In training (or without the heads) returns `blended` UNCHANGED, the same object."""
+    returns it as the rank key unless `TANITAD_R10_EVAL_RANK=blended`, which returns `blended` UNCHANGED (A1X-C's key) while still
+    exporting `r10_sel_score`. In training (or without the heads) returns `blended` UNCHANGED, the same object."""
+    mode = eval_rank_mode()                      # validated on EVERY call: a bad value is loud, never a silent default
     lg = out.get("r10_term_logits")
     if lg is None:
         return blended
     sc = selection_score(lg)
     out["r10_sel_score"] = sc.detach()
     if training:
+        return blended
+    # EVAL only: 0 = heads, 1 = blended (a tensor, so every consumer of `out` can handle it). `blended` mode returns the SAME object.
+    out["r10_eval_rank"] = torch.tensor(EVAL_RANKS.index(mode), dtype=torch.int8, device=lg.device)
+    if mode == "blended":
         return blended
     return sc.to(blended.dtype)
 
