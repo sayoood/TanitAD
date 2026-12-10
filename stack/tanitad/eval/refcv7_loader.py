@@ -590,6 +590,13 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
     if _bdose is not None:
         setattr(model, tr._bdc.MODEL_ATTR, _bdose)
         rec["r10_bev_dose_ctl"] = {"built": True, "ckpt_carries_state": tr._bdc.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
+    # ---- refcv10 P4 R10 dose (PREREG_R10WPS AMENDMENT 2; refc_v3_train.py `_rdose = _r10d.controller_for(args, TRAJ_WEIGHT)` -> model._r10_dose_ctl):
+    # built from argv exactly as train() builds it, BEFORE G-DVB (MEASURED on Thor 2026-12-10, R10-WPS gate at 7f637476: without it G-EVAL refuses,
+    # `--r10-dose-terms: declared ('r10_wps',) but BUILT None`). A plain object: no parameter, no buffer, no RNG draw; eval never fires it. OFF: nothing ----- #
+    _rdose = tr._r10d.controller_for(args, tr.TRAJ_WEIGHT)
+    if _rdose is not None:
+        setattr(model, tr._r10d.MODEL_ATTR, _rdose)
+        rec["r10_dose_ctl"] = {"built": True, "terms": list(_rdose.specs), "ckpt_carries_state": tr._r10d.STATE_KEY in rec["state_dict"]["ckpt_keys"]}
     # ---- refcv10 P7(d) R10-LIGHT: model._r10_light from the run's stamp + the class mask derived from the STAMPED census above (no labels read at eval). OFF: nothing ----- #
     tr._r10l.attach_model_from_stamp(model, args, config)
     # ---- refcv10 P7(b)+(c) R10-REDHOLD: model._r10_redhold from the run's stamp (no labels read at eval). OFF: nothing ----- #
