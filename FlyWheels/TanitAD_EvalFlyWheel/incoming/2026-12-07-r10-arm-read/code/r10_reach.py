@@ -15,6 +15,8 @@ R10-SCR (code at launch commit 3ef9b2a9; line numbers are THAT commit):
   selector_wired       the model module source calls ``_r10s.selection_override(out, blended, self.training)`` right before ``e9_rank`` (refc_v3.py:2763)
   selector_reads_heads FUNCTIONAL: ``selection_override`` in eval mode returns ``selection_score(r10_term_logits)`` (NOT ``blended``) and exports ``r10_sel_score``;
                        in training mode it returns ``blended`` UNCHANGED (the same object) -- the rank key IS the heads' NAVSIM aggregate (PREREG_R10SCR line 14).
+  eval_override_used   (D8e; only when the loader's argv_remap record is passed, i.e. ``load_refcv8``'s 4th return ``rec["argv_remap"]``) ``--agent-join`` and ``--join3d`` are remapped with
+                       ``"source": "recorded override"`` and ``overrides_file`` is ``$R8_BATTERY_CODE/refcv8_eval_remap_devbox.json`` (the per-arm battery dir, pod/r10_batt_install.sh).
 Any other arm: FAIL (``no_lever_check_defined``): a lever with no check is not reachable by this tool (R10-WPS / R10-BEV refuse until the MM adds theirs).
 Writes JSON ``{"verdict": "PASS"|"FAIL", "checks": [...]}`` (indent 1, so the pod greps ``"verdict": "PASS"``); exit 0 PASS, 3 FAIL, 2 bad usage. A build that RAISES is a FAIL with the text.
 """
@@ -30,6 +32,10 @@ SCHEMA = "r10_reach-1"
 SCR_WIRE_MODEL = re.compile(r"_r10s\.selection_override\(\s*out\s*,\s*blended\s*,\s*self\.training\s*\)")
 SCR_WIRE_DEC = re.compile(r"out\[\s*['\"]r10_term_logits['\"]\s*\]\s*=\s*_r10_logits")
 SCR_HEAD_PREFIX = "core.decoder.r10_scr."
+OVERRIDE_JSON = "refcv8_eval_remap_devbox.json"
+SCR_OVERRIDE_FLAGS = ("--agent-join", "--join3d")        # the two flags the pod's kit refused on (2026-12-10); both must come from the recorded override
+ENV_NAMES = ("R8_BATTERY_CODE", "REFCV6_REMAP_OVERRIDES", "REFCV7_REMAP_OVERRIDES")
+_NOT_GIVEN = object()
 
 
 def chk(name, ok, detail):
@@ -51,7 +57,21 @@ def _src_of(obj, text=None):
     return "\n".join(parts)
 
 
-def check_scr(model, cfg_json=None, expect_tree=None, scorer=None, model_src=None, dec_src=None, tanitad_file=None):
+def _norm(p):
+    return os.path.normcase(os.path.abspath(str(p))).replace("\\", "/") if p else ""
+
+
+def check_override(argv_remap, battery_code, flags=SCR_OVERRIDE_FLAGS):
+    """D8e: the loader's own record says the arm's recorded eval override was used, and that it is the json of the per-arm battery dir."""
+    rem = (argv_remap or {}).get("remapped", {}) if isinstance(argv_remap, dict) else {}
+    srcs = {f: (rem.get(f) or {}).get("source") for f in flags}
+    ovf = (argv_remap or {}).get("overrides_file") if isinstance(argv_remap, dict) else None
+    want = _norm(os.path.join(battery_code, OVERRIDE_JSON)) if battery_code else ""
+    ok = all(s == "recorded override" for s in srcs.values()) and bool(want) and _norm(ovf) == want
+    return chk("eval_override_used", ok, f"sources={json.dumps(srcs)}, overrides_file={ovf!r}, want {want!r}")
+
+
+def check_scr(model, cfg_json=None, expect_tree=None, scorer=None, model_src=None, dec_src=None, tanitad_file=None, argv_remap=_NOT_GIVEN, battery_code=None):
     """The R10-SCR lever checks on a BUILT model. ``model_src`` / ``dec_src`` / ``scorer`` / ``tanitad_file`` are injectable (tests); defaults come from the live objects."""
     out = []
     if expect_tree is not None:
@@ -80,6 +100,8 @@ def check_scr(model, cfg_json=None, expect_tree=None, scorer=None, model_src=Non
         out.append(chk("model_source", False, f"cannot read the model module source: {e}"))
     out.append(chk("selector_wired", bool(SCR_WIRE_MODEL.search(msrc)), "model module source calls _r10s.selection_override(out, blended, self.training)" if SCR_WIRE_MODEL.search(msrc) else "no `_r10s.selection_override(out, blended, self.training)` in the model module source"))
     out.append(_selector_functional(scorer))
+    if argv_remap is not _NOT_GIVEN:
+        out.append(check_override(argv_remap, battery_code))
     return out
 
 
@@ -120,14 +142,22 @@ def verdict_of(checks):
 
 def run(a):
     cfg_json = json.load(open(a.config, encoding="utf-8"))
-    rec = {"schema": SCHEMA, "arm": a.arm, "ckpt": os.path.abspath(a.ckpt), "config": os.path.abspath(a.config), "expect_tree": a.expect_tree}
+    rec = {"schema": SCHEMA, "arm": a.arm, "env_before_build": {k: os.environ.get(k) for k in ENV_NAMES}, "ckpt": os.path.abspath(a.ckpt), "config": os.path.abspath(a.config), "expect_tree": a.expect_tree}
     try:
         sys.path.insert(0, a.pkg_code)
         import refcv8_bridge as RB
         model, _cfg, _args, _rec, _meta = RB.load_refcv8(a.ckpt, a.config, a.device, "auto")
         import tanitad
         rec["tanitad_file"] = os.path.abspath(tanitad.__file__)
-        checks = evaluate(a.arm, model, cfg_json, a.expect_tree, tanitad_file=tanitad.__file__)
+        rec["env_after_build"] = {k: os.environ.get(k) for k in ENV_NAMES}          # r8_repoint.configure_env() has run by now (it forces REFCV7_REMAP_OVERRIDES)
+        kw = {}
+        if isinstance(_rec, dict) and isinstance(_rec.get("argv_remap"), dict):     # the loader's remap record IS reachable from load_refcv8's 4th return
+            rec["argv_remap"] = _rec["argv_remap"]
+            rec["eval_override_reachable"] = True
+            kw = dict(argv_remap=_rec["argv_remap"], battery_code=os.environ.get("R8_BATTERY_CODE"))
+        else:
+            rec["eval_override_reachable"] = False                                  # recorded plainly; no check is invented
+        checks = evaluate(a.arm, model, cfg_json, a.expect_tree, tanitad_file=tanitad.__file__, **kw)
     except BaseException as e:  # noqa: BLE001 -- the build itself failing (e.g. strict-load unexpected keys) is the lever being unreachable
         checks = [chk("model_build", False, f"{type(e).__name__}: {str(e)[:600]}")]
         rec["traceback_tail"] = traceback.format_exc()[-1500:]

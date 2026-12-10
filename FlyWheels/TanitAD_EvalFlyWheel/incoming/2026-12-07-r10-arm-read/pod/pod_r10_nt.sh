@@ -9,7 +9,7 @@
 # checkpoint (thor/<arm>_items.tsv), and A1X-C's ZZNT_ALL_DONE.
 #   cd $R10X; nohup setsid bash /workspace/r8ns/x2x3kit/pod_gpu_stage.sh pod_r10_nt bash /workspace/r8ns/x2x3kit/r10/pod_r10_nt.sh <arm> <step> > pod_r10_nt.out 2>&1 < /dev/null &
 # D8 (MM 2026-12-10): built from the arm's OWN config.json under a code tree at the arm's LAUNCH commit ($R10TREE, installed by pod/r10_tree_install.sh); refuses by name:
-#   ZZREFUSE_no_arm_tree_commit | ZZREFUSE_arm_tree | ZZREFUSE_arm_config | ZZREFUSE_lever_unreachable (code/r10_reach.py) | ZZREFUSE_eq_a1xc_not_pass (pod/pod_r10_eq.sh first).
+#   ZZREFUSE_no_arm_tree_commit | ZZREFUSE_arm_tree | ZZREFUSE_arm_config | ZZREFUSE_arm_batt | ZZREFUSE_arm_eval_override_file | ZZREFUSE_arm_eval_override_md5 (D8e) | ZZREFUSE_lever_unreachable (code/r10_reach.py) | ZZREFUSE_eq_a1xc_not_pass (pod/pod_r10_eq.sh first).
 # Markers: ZZREFUSE_<why> | ZZROLLED_<tag>_<mode> | ZZSCORED_r8nt_<tag>_<arm> | ZZFAIL_<stage> | ZZR10NT_ALL_DONE_<ARM>
 set -u
 ARG_ARM=${1:-}; ARG_STEP=${2:-}
@@ -47,6 +47,27 @@ TC=$(awk 'NR==1{print $1}' $R10TREE/TREE_COMMIT.txt 2>/dev/null)
 CFGMD5=""; [ -s $MD5L ] && CFGMD5=$(grep "nt-$R10_ARM-s0/config.json" $MD5L | cut -c1-32)
 [ ${#CFGMD5} = 32 ] || refuse ZZREFUSE_arm_config "no md5 line for nt-$R10_ARM-s0/config.json in $MD5L (dev/mk_r10_md5.sh pairs it with Thor)" 10
 if [ ${#CFGMD5} = 32 ] && [ -s "$CFG" ]; then [ "$(md5sum $CFG | cut -c1-32)" = "$CFGMD5" ] || refuse ZZREFUSE_arm_config "md5 of $CFG != Thor-paired $CFGMD5" 10; fi
+# (5b) MM RULING D8(e) (2026-12-10): the arm's eval-time path override (its launch gate's G-EVAL recorded it) reaches the build through a PER-ARM battery dir (pod/r10_batt_install.sh); every file it names is md5-paired with Thor.
+OVJ=$R10TREE/$R10_OVERRIDE_REL; BJ=$R10_BATT/refcv8_eval_remap_devbox.json
+[ $DRY = 1 ] && echo "DRY_CHECK D8(e): arm_batt ($R10_BATT json byte-equal to $OVJ, r8_repoint.py equal to $R10_BATT_BASE's, R8_BATTERY_CODE=$R10_BATT) | arm_eval_override_file (every path the json names exists) | arm_eval_override_md5 (each equals its line in $MD5L)"
+{ [ -n "$R10_OVERRIDE_REL" ] && [ -s "$OVJ" ]; } || refuse ZZREFUSE_arm_batt "the arm's recorded eval override '$OVJ' is unset or missing in the tree (R10_OVERRIDE_REL='$R10_OVERRIDE_REL')" 10
+[ -d "$R10_BATT" ] || refuse ZZREFUSE_arm_batt "$R10_BATT missing (install: pod/r10_batt_install.sh $R10_ARM)" 10
+cmp -s "$BJ" "$OVJ" || refuse ZZREFUSE_arm_batt "$BJ is missing or not byte-equal to the tree's override $OVJ" 10
+cmp -s "$R10_BATT/r8_repoint.py" "$R10_BATT_BASE/r8_repoint.py" || refuse ZZREFUSE_arm_batt "$R10_BATT/r8_repoint.py is missing or differs from $R10_BATT_BASE/r8_repoint.py" 10
+[ "${R8_BATTERY_CODE:-}" = "$R10_BATT" ] || refuse ZZREFUSE_arm_batt "R8_BATTERY_CODE='${R8_BATTERY_CODE:-}' != $R10_BATT" 10
+OVN=""; [ -s "$OVJ" ] && OVN=$(python3 -c 'import json,sys
+d=json.load(open(sys.argv[1], encoding="utf-8"))
+assert isinstance(d, dict) and d
+for k, v in d.items():
+    assert isinstance(v, str) and v.startswith("/") and "\n" not in v
+    print(v)' "$OVJ" 2>/dev/null)
+{ [ ! -s "$OVJ" ] || [ -n "$OVN" ]; } || refuse ZZREFUSE_arm_eval_override_file "$OVJ is not a non-empty JSON object whose values are absolute paths" 10
+while IFS= read -r OVF; do
+  OVF=${OVF%$'\r'}; [ -n "$OVF" ] || continue
+  [ -s "$OVF" ] || { refuse ZZREFUSE_arm_eval_override_file "$OVF" 10; continue; }
+  OVW=$(awk -v p="$OVF" '$2==p{print $1}' $MD5L 2>/dev/null | head -1); OVG=$(md5sum "$OVF" | cut -c1-32)
+  { [ ${#OVW} = 32 ] && [ "$OVG" = "$OVW" ]; } || refuse ZZREFUSE_arm_eval_override_md5 "$OVF md5 $OVG != list '$OVW' in $MD5L (dev/mk_r10_md5.sh pairs it with Thor)" 10
+done <<< "$OVN"
 # (6) D8(c) reachability: the model built from THAT config under THAT tree must carry the arm's inference lever (CPU, before any roll). Artifact assertion, never an rc.
 pc_do "cd $R10X && $PY $K/r10_reach.py --arm $R10_ARM --pkg-code $P/code --ckpt $CK --config $CFG --expect-tree $R10TREE --out $R10X/r10_reach.json > $R10X/r10_reach.out 2>&1"
 if [ $DRY = 1 ]; then echo "DRY_ASSERT: grep -qE '\"verdict\": *\"PASS\"' $R10X/r10_reach.json   [else ZZREFUSE_lever_unreachable]"

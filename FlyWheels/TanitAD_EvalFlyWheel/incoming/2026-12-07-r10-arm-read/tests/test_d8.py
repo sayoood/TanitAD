@@ -51,7 +51,7 @@ class Pod:
         os.makedirs(_io(self.K), exist_ok=True)
         os.makedirs(_io(f"{self.w}/r8ns/x2x3kit/x2x3"), exist_ok=True)
         self.rw(X2X3_ENV, f"{self.w}/r8ns/x2x3kit/x2x3/x2x3_env.sh")
-        for f in ("r10_env.sh", "pod_common_r10.sh", "pod_r10_nt.sh", "pod_r10_eq.sh"):
+        for f in ("r10_env.sh", "pod_common_r10.sh", "pod_r10_nt.sh", "pod_r10_eq.sh", "r10_batt_install.sh"):
             self.rw(os.path.join(KIT, "pod", f), f"{self.K}/{f}")
         self.NTD = f"{self.h}/r8ns/nt"
         self.C = f"{self.h}/r8ns/code"
@@ -69,7 +69,7 @@ class Pod:
             fh.write(text.encode("utf-8") if isinstance(text, str) else text)
         return path
 
-    def populate(self, arm="r10scr", step=21837, tree=True, config=True, cfg_md5=True, eq=None, reach="PASS"):
+    def populate(self, arm="r10scr", step=21837, tree=True, config=True, cfg_md5=True, eq=None, reach="PASS", batt="ok", ovfile="ok"):
         """Everything pod_r10_nt.sh checks BEFORE the D8 block, then the D8 pieces as asked. eq: None | 'pass' | 'fail' | 'otherTree'."""
         n = self.NTD
         run = f"{n}/runs/nt-{arm}-s0"
@@ -89,6 +89,9 @@ class Pod:
         self.put(f"{self.K}/r10_md5_{arm}.txt", "\n".join(lines) + "\n")
         if tree:
             self.put(f"{self.C}/tree_r10_{arm}_{SCR_COMMIT[:12]}/TREE_COMMIT.txt", f"{SCR_COMMIT} git archive copy; subset: test\n")
+        if tree:
+            self.populate_override(arm, lines, batt=batt, ovfile=ovfile)
+            self.put(f"{self.K}/r10_md5_{arm}.txt", "\n".join(lines) + "\n")
         # the shim (first python3) and its verifier
         self.put(f"{self.w}/r8ns/syspy/bin/python3", f"#!/bin/bash\nexec {PY} \"$@\"\n")
         self.put(f"{self.w}/r8ns/syspy/verify.py", "print('VERS 1.26.4 2.1.4 x')\n")
@@ -100,6 +103,33 @@ class Pod:
             tc = SCR_COMMIT if eq != "otherTree" else "0" * 40
             self.put(f"{n}/r10read/{arm}/eq_a1xc/EQ_A1XC.json", json.dumps({"verdict": "PASS" if eq != "fail" else "FAIL", "tree_commit": tc}, indent=1) + "\n")
         return ck
+
+    def populate_override(self, arm, lines, batt="ok", ovfile="ok"):
+        """D8(e): the tree's recorded override (names 2 label files), the base battery dir, the per-arm battery dir and the md5 lines of the named files.
+        batt: ok | none | json_differs | repoint_differs. ovfile: ok | missing | md5_bad | no_md5_line."""
+        T = f"{self.C}/tree_r10_{arm}_{SCR_COMMIT[:12]}"
+        names = [f"{self.h}/r8ns/nt/labels/a1/f_agents.jsonl.xz", f"{self.h}/r8ns/nt/labels/a1/f_agents_3d.jsonl.xz"]
+        ov = json.dumps({"--agent-join": names[0], "--join3d": names[1]}, indent=1) + "\n"
+        self.put(f"{T}/stack/ops/refcv8nt_eval_remap_thor.json", ov)
+        for i, n in enumerate(names):
+            if ovfile == "missing" and i == 1:
+                continue
+            self.put(n, f"label-bytes-{i}\n")
+            md5 = hashlib.md5(f"label-bytes-{i}\n".encode()).hexdigest()
+            if ovfile == "md5_bad" and i == 0:
+                md5 = "0" * 32
+            if ovfile == "no_md5_line" and i == 0:
+                continue
+            lines.append(f"{md5}  {n}")
+        base = f"{self.C}/batt"
+        self.put(f"{base}/r8_repoint.py", "# repoint\n")
+        self.put(f"{base}/refcv8_eval_remap_devbox.json", "{}\n")
+        self.put(f"{base}/other.py", "x = 1\n")
+        if batt != "none":
+            b = f"{self.C}/batt_r10_{arm}_{SCR_COMMIT[:12]}"
+            self.put(f"{b}/r8_repoint.py", "# repoint\n" if batt != "repoint_differs" else "# repoint HACKED\n")
+            self.put(f"{b}/refcv8_eval_remap_devbox.json", ov if batt != "json_differs" else "{}\n")
+            self.put(f"{b}/other.py", "x = 1\n")
 
     def run(self, script, *args, env=None, timeout=120):
         e = dict(os.environ, **(env or {}))
@@ -115,9 +145,10 @@ def pod(tmp_path):
     return Pod(tmp_path / "fakepod")
 
 
-def source_env(pod, arm, eq=False, show="R10TREE TANITAD_REPO R8_LAUNCH_TREE PYTHONPATH R7CODE R6IN ROAD SPEED CFG X23 R10X R10RUN R10_TREE_COMMIT"):
+def source_env(pod, arm, eq=False, show="R10TREE TANITAD_REPO R8_LAUNCH_TREE PYTHONPATH R7CODE R6IN ROAD SPEED CFG X23 R10X R10RUN R10_TREE_COMMIT", inherit=None):
     script = f"export R10_ARM={arm}; " + ("export R10_EQ_A1XC=1; " if eq else "") + f". {pod.K}/r10_env.sh; " + "; ".join(f'echo "{v}=${{{v}}}"' for v in show.split())
-    p = subprocess.run([BASH, "-c", script], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=_io(pod.root))
+    e = dict(os.environ, **(inherit or {}))
+    p = subprocess.run([BASH, "-c", script], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=_io(pod.root), env=e)
     return dict(ln.split("=", 1) for ln in p.stdout.splitlines() if "=" in ln), p.stdout + p.stderr
 
 
@@ -336,7 +367,7 @@ def test_RED_eq_a_difference_in_knots_only_or_poses_only_is_caught(tmp_path):
             rows[3][field][2][0] += 3e-4
             _write(n, "R8_LEGAL", rows)
         d = tmp_path / field
-        d.mkdir()
+        d.mkdir(parents=True)
         b, n = _dirs(d, mut)
         assert _cli(b, n, str(d / "o.json")) == 3, field
 
@@ -566,7 +597,7 @@ def test_D8_is_appended_verbatim_and_pins_only_r10scr():
     assert env.count(SCR_COMMIT) == 1 and re.search(r"r10scr\) R10_TREE_COMMIT=" + SCR_COMMIT, env) and '*) R10_TREE_COMMIT=""' in env
 
 
-@pytest.mark.parametrize("f", ["pod/pod_r10_eq.sh", "pod/r10_tree_install.sh", "dev/r10_tree_lists.sh", "code/r10_reach.py", "code/eq_a1xc.py", "thor/r10scr_tree_files.txt", "thor/r10scr_tree_blobs.tsv", "thor/r10scr_tree_items.tsv"])
+@pytest.mark.parametrize("f", ["pod/pod_r10_eq.sh", "pod/r10_tree_install.sh", "pod/r10_batt_install.sh", "pod/r10_env.sh", "pod/pod_r10_nt.sh", "dev/mk_r10_md5.sh", "dev/r10_tree_lists.sh", "code/r10_reach.py", "code/eq_a1xc.py", "thor/r10scr_tree_files.txt", "thor/r10scr_tree_blobs.tsv", "thor/r10scr_tree_items.tsv"])
 def test_new_files_are_LF_only_and_scripts_parse(f):
     raw = open(os.path.join(KIT, f), "rb").read()
     assert b"\r" not in raw
@@ -579,3 +610,282 @@ def test_generator_check_prints_nothing_and_exits_0():
     p = subprocess.run([sys.executable, os.path.join(KIT, "code", "build_r10_scripts.py"), "--a1xc-dir", os.path.join(INC, "2026-12-06-a1xc-read"), "--out", KIT, "--check"],
                        capture_output=True, text=True)
     assert p.returncode == 0 and p.stdout == "" and p.stderr == "", (p.stdout, p.stderr)
+
+
+# --------------------------------------------------------------------------------------------------------------------------------------------------------
+# 7. MM RULING D8(e) (2026-12-10): the arm's recorded eval override reaches the build through a PER-ARM battery dir; the files it names are md5-paired
+# --------------------------------------------------------------------------------------------------------------------------------------------------------
+ENV_SHOW = "R8_BATTERY_CODE R10_BATT R10_BATT_BASE R10_OVERRIDE_REL REFCV6_REMAP_OVERRIDES REFCV7_REMAP_OVERRIDES REFCV6_KIT REFCV7_KIT REFCV6_REPO REFCV7_REPO R10TREE"
+STALE = {"REFCV6_REMAP_OVERRIDES": "/stale/a.json", "REFCV7_REMAP_OVERRIDES": "/stale/b.json", "REFCV6_KIT": "/stale", "REFCV7_KIT": "/stale", "REFCV6_REPO": "/stale", "REFCV7_REPO": "/stale"}
+
+
+@need_bash
+def test_env_arm_branch_points_R8_BATTERY_CODE_at_the_per_arm_dir_and_unsets_inherited_REFCV_env(pod):
+    v, out = source_env(pod, "r10scr", show=ENV_SHOW, inherit=dict(STALE, R8_BATTERY_CODE=f"{pod.C}/batt"))
+    b = f"{pod.C}/batt_r10_r10scr_{SCR_COMMIT[:12]}"
+    assert v["R8_BATTERY_CODE"] == b and v["R10_BATT"] == b and v["R10_BATT_BASE"] == f"{pod.C}/batt", out
+    assert v["R10_OVERRIDE_REL"] == "stack/ops/refcv8nt_eval_remap_thor.json"
+    for k in STALE:
+        assert v[k] == "", (k, out)                                    # r8_repoint.configure_env() sets them; an inherited one must not survive
+
+
+@need_bash
+def test_RED_env_eq_mode_never_points_at_the_arm_batt_even_with_it_inherited_and_unsets_the_env(pod):
+    b = f"{pod.C}/batt_r10_r10scr_{SCR_COMMIT[:12]}"
+    v, out = source_env(pod, "r10scr", eq=True, show=ENV_SHOW, inherit=dict(STALE, R8_BATTERY_CODE=b))
+    assert v["R8_BATTERY_CODE"] == f"{pod.C}/batt" != b, out
+    assert all(v[k] == "" for k in STALE), out
+    off, _ = source_env(pod, "r10scr", eq=False, show=ENV_SHOW, inherit=dict(R8_BATTERY_CODE=f"{pod.C}/batt"))
+    assert off["R8_BATTERY_CODE"] == b, "RED: without the control flag the arm's battery dir must be used even when the caller exported the default"
+
+
+@need_bash
+@pytest.mark.parametrize("arm", ["r10wps", "r10bev"])
+def test_env_unpinned_arms_have_no_override_and_a_batt_that_cannot_exist(pod, arm):
+    v, out = source_env(pod, arm, show=ENV_SHOW)
+    assert v["R10_OVERRIDE_REL"] == "" and v["R10_BATT"].endswith(f"batt_r10_{arm}_UNPINNED") and not os.path.exists(_io(v["R10_BATT"])), out
+
+
+@need_bash
+def test_nt_dry_green_has_no_D8e_refusal_and_lists_the_checks(pod):
+    pod.populate(eq="pass")
+    rc, out = pod.run("pod_r10_nt.sh", "r10scr", "21837", "--dry")
+    assert not [m for m in ("arm_batt", "arm_eval_override_file", "arm_eval_override_md5") if f"DRY_WOULD_REFUSE ZZREFUSE_{m}" in out], out
+    assert "DRY_CHECK D8(e): arm_batt" in out and "arm_eval_override_file" in out and "arm_eval_override_md5" in out and "ZZDRY_END would_refuse=" in out, out
+
+
+@need_bash
+@pytest.mark.parametrize("kw,marker,frag", [
+    (dict(batt="none"), "arm_batt", "missing"),                                  # no per-arm battery dir
+    (dict(batt="json_differs"), "arm_batt", "not byte-equal"),                   # its json is not the arm's recorded override
+    (dict(batt="repoint_differs"), "arm_batt", "r8_repoint.py"),                 # r8_repoint.py is not the pod's
+    (dict(ovfile="missing"), "arm_eval_override_file", "f_agents_3d.jsonl.xz"),  # a file the override names is absent
+    (dict(ovfile="md5_bad"), "arm_eval_override_md5", "f_agents.jsonl.xz"),      # its md5 differs from the paired list
+    (dict(ovfile="no_md5_line"), "arm_eval_override_md5", "f_agents.jsonl.xz"),  # no md5 line at all
+])
+def test_RED_nt_D8e_each_refusal_by_name_dry_and_live(tmp_path, kw, marker, frag):
+    kw = dict(dict(eq="pass"), **kw)
+    p = Pod(tmp_path / "dry")
+    p.populate(**kw)
+    rc, out = p.run("pod_r10_nt.sh", "r10scr", "21837", "--dry")
+    assert f"DRY_WOULD_REFUSE ZZREFUSE_{marker}" in out and frag in out, out
+    q = Pod(tmp_path / "live")
+    q.populate(**kw)
+    rc, out = q.run("pod_r10_nt.sh", "r10scr", "21837")
+    assert rc == 10 and f"ZZREFUSE_{marker}" in out and frag in out and "ZZROLLED" not in out and "ZZREFUSE_lever_unreachable" not in out, out
+
+
+@need_bash
+def test_RED_nt_D8e_override_unset_for_an_arm_with_none_refuses_arm_batt(pod):
+    pod.populate(eq="pass")
+    rc, out = pod.run("pod_r10_nt.sh", "r10bev", "21837", "--dry")
+    assert "DRY_WOULD_REFUSE ZZREFUSE_arm_batt" in out and "R10_OVERRIDE_REL=''" in out, out
+
+
+@need_bash
+def test_RED_nt_D8e_an_inherited_R8_BATTERY_CODE_cannot_slip_in(pod):
+    pod.populate(eq="pass")
+    rc, out = pod.run("pod_r10_nt.sh", "r10scr", "21837", "--dry", env={"R8_BATTERY_CODE": f"{pod.C}/batt"})
+    assert "DRY_WOULD_REFUSE ZZREFUSE_arm_batt" not in out, "the script's own env sourcing sets R8_BATTERY_CODE for the arm read, whatever the caller exported"
+
+
+@need_bash
+def test_nt_live_with_every_D8e_gate_green_goes_past_them(pod):
+    pod.populate(eq="pass")
+    rc, out = pod.run("pod_r10_nt.sh", "r10scr", "21837")
+    for m in ("arm_batt", "arm_eval_override_file", "arm_eval_override_md5", "lever_unreachable", "eq_a1xc_not_pass"):
+        assert f"ZZREFUSE_{m}" not in out, out
+    assert "ZZREFUSE_missing_input" in out, out
+
+
+# ---- pod/r10_batt_install.sh in the fake pod -------------------------------------------------------------------------------------------------------------
+def _tree_and_base(pod, **kw):
+    pod.populate(eq="pass", batt="none", **kw)
+    return f"{pod.C}/batt_r10_r10scr_{SCR_COMMIT[:12]}"
+
+
+@need_bash
+def test_batt_install_builds_verifies_and_renames_into_place(pod):
+    tgt = _tree_and_base(pod)
+    rc, out = pod.run("r10_batt_install.sh", "r10scr", "--dry")
+    assert rc == 0 and "ZZR10BATT_DRY_END" in out and not os.path.exists(_io(tgt)), out
+    rc, out = pod.run("r10_batt_install.sh", "r10scr")
+    assert rc == 0 and f"ZZR10BATT_OK r10scr {SCR_COMMIT}" in out, out
+    ov = open(_io(f"{pod.C}/tree_r10_r10scr_{SCR_COMMIT[:12]}/stack/ops/refcv8nt_eval_remap_thor.json"), "rb").read()
+    assert open(_io(f"{tgt}/refcv8_eval_remap_devbox.json"), "rb").read() == ov
+    assert open(_io(f"{tgt}/r8_repoint.py"), "rb").read() == open(_io(f"{pod.C}/batt/r8_repoint.py"), "rb").read() and os.path.exists(_io(f"{tgt}/other.py"))
+    o = open(_io(f"{tgt}/BATT_ORIGIN.txt"), encoding="utf-8").read()
+    assert f"source_dir {pod.C}/batt" in o and "r8_repoint_sha256 " + hashlib.sha256(b"# repoint\n").hexdigest() in o and SCR_COMMIT in o and "stack/ops/refcv8nt_eval_remap_thor.json" in o
+    assert open(_io(f"{pod.C}/batt/refcv8_eval_remap_devbox.json")).read() == "{}\n", "the base battery dir is never touched"
+    rc, out = pod.run("r10_batt_install.sh", "r10scr")
+    assert rc == 10 and "ZZREFUSE_target_exists" in out, out                       # never overwritten
+    assert not [x for x in os.listdir(_io(pod.C)) if ".tmp." in x]
+    rc, out = pod.run("pod_r10_nt.sh", "r10scr", "21837", "--dry")                 # the installed dir satisfies the gate
+    assert "DRY_WOULD_REFUSE ZZREFUSE_arm_batt" not in out, out
+
+
+@need_bash
+def test_RED_batt_install_refuses_by_name(tmp_path):
+    p = Pod(tmp_path / "a")
+    _tree_and_base(p)
+    os.remove(_io(f"{p.C}/tree_r10_r10scr_{SCR_COMMIT[:12]}/stack/ops/refcv8nt_eval_remap_thor.json"))
+    rc, out = p.run("r10_batt_install.sh", "r10scr")
+    assert rc == 10 and "ZZREFUSE_no_override_file" in out, out
+    p = Pod(tmp_path / "b")
+    _tree_and_base(p)
+    p.put(f"{p.C}/tree_r10_r10scr_{SCR_COMMIT[:12]}/TREE_COMMIT.txt", "fb47a583 x\n")
+    rc, out = p.run("r10_batt_install.sh", "r10scr")
+    assert rc == 10 and "ZZREFUSE_arm_tree" in out, out
+    p = Pod(tmp_path / "c")
+    _tree_and_base(p)
+    os.remove(_io(f"{p.C}/batt/r8_repoint.py"))
+    rc, out = p.run("r10_batt_install.sh", "r10scr")
+    assert rc == 10 and "ZZREFUSE_batt_base" in out, out
+    rc, out = p.run("r10_batt_install.sh", "r10wps")
+    assert rc == 9 and "ZZREFUSE_no_arm_tree_commit" in out, out
+    rc, out = p.run("r10_batt_install.sh", "zzz")
+    assert rc == 9 and "ZZREFUSE_bad_arm" in out
+
+
+def test_batt_install_script_never_deletes_or_overwrites_and_has_every_refusal():
+    t = open(os.path.join(KIT, "pod", "r10_batt_install.sh"), encoding="utf-8").read()
+    for z in ("ZZREFUSE_bad_arm", "ZZREFUSE_no_arm_tree_commit", "ZZREFUSE_arm_tree", "ZZREFUSE_no_override_file", "ZZREFUSE_batt_base", "ZZREFUSE_target_exists", "ZZREFUSE_batt_verify", "ZZR10BATT_OK", "BATT_ORIGIN.txt"):
+        assert z in t, z
+    assert not re.search(r"\brm\b|rmtree|rsync --delete", t)
+    assert t.index("ZZREFUSE_target_exists") < t.index('mkdir -p "$TMP"') and t.index('mv "$TMP" "$TARGET"') > t.index("ZZREFUSE_batt_verify build failed")
+
+
+# ---- dev/mk_r10_md5.sh pairs the override's named files (fake ssh / pod.sh; the override json is read from the mirror with `git show`) --------------------------
+MIRROR = "C:/Users/Admin/tanitad-push"
+OV_REAL = {"/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json", "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl", "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+           "/home/nvidia/data/refcv8/nav_compliance_tau_train4572.json", "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents.jsonl.xz", "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents_3d.jsonl.xz"}
+
+
+def _mirror_has_pin():
+    try:
+        return subprocess.run(["git", "-C", MIRROR, "cat-file", "-e", f"{SCR_COMMIT}:stack/ops/refcv8nt_eval_remap_thor.json"], capture_output=True).returncode == 0
+    except Exception:
+        return False
+
+
+def _fake_ssh_env(tmp_path, pod_md5_for=None, missing=None):
+    """fake `ssh` (Thor) and fake pod.sh: md5 of a path string is its md5(path); `pod_md5_for` makes ONE path differ on the pod, `missing` makes it absent there."""
+    d = tmp_path / "fake"
+    d.mkdir(parents=True)
+    ck, cfg = "c" * 32, "d" * 32
+    thor_txt = f"{ck} /workspace/r8ns/nt/runs/nt-r10scr-s0/ckpt_ema_21837.pt THOR\\n"
+    pod_txt = f"{ck} /workspace/r8ns/nt/runs/nt-r10scr-s0/ckpt_ema_21837.pt POD\\n"
+    fake = (f'#!/bin/bash\nc="${{@: -1}}"\nbad="{pod_md5_for or ""}"; miss="{missing or ""}"; side=$1\n'
+            'case "$c" in\n'
+            f'  *md5_thor.txt) printf "{thor_txt}";;\n  *md5_pod.txt) printf "{pod_txt}";;\n  *items.tsv) echo "ok";;\n'
+            f'  "md5sum /home/nvidia/r8ns/nt/runs/nt-r10scr-s0/config.json") echo "{cfg}  x";;\n'
+            f'  "md5sum /workspace/r8ns/nt/runs/nt-r10scr-s0/config.json") echo "{cfg}  x";;\n'
+            '  md5sum*) p=${c#md5sum }; p=${p//\\\'/}; '
+            'if [ "$side" = POD ] && [ "$p" = "$miss" ]; then exit 1; fi; '
+            'h=$(printf "%s" "$p" | md5sum | cut -c1-32); if [ "$side" = POD ] && [ "$p" = "$bad" ]; then h=$(printf "%s" "bad" | md5sum | cut -c1-32); fi; echo "$h  $p";;\n'
+            'esac\n')
+    # the same script serves as ssh (called as `ssh -n -o ... host cmd`; side = THOR) and as pod.sh (`bash pod.sh cmd`; side = POD)
+    (d / "ssh").write_text(fake.replace('side=$1', 'side=THOR'), encoding="utf-8", newline="\n")
+    (d / "pod.sh").write_text(fake.replace('side=$1', 'side=POD'), encoding="utf-8", newline="\n")
+    return d
+
+
+def _run_mk(tmp_path, d):
+    env = dict(os.environ, SSH_BIN=str(d / "ssh").replace("\\", "/"), THOR_SSH="fake-thor-never-resolves", POD_SH=str(d / "pod.sh").replace("\\", "/"), MIRROR=MIRROR, PYX=PY)
+    p = subprocess.run([BASH, os.path.join(KIT, "dev", "mk_r10_md5.sh"), "r10scr", "21837"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=120)
+    return p.returncode, p.stdout + p.stderr
+
+
+@need_bash
+@pytest.mark.skipif(not _mirror_has_pin(), reason="the mirror C:/Users/Admin/tanitad-push does not carry the pinned launch commit")
+def test_mk_md5_pairs_every_override_file_and_refuses_a_mismatch_or_a_missing_file(tmp_path):
+    rc, out = _run_mk(tmp_path, _fake_ssh_env(tmp_path / "g"))
+    assert rc == 0 and "ZZR10MD5_OK" in out, out
+    lines = [ln for ln in out.splitlines() if re.match(r"^[0-9a-f]{32}  ", ln)]
+    assert {ln.split("  ", 1)[1] for ln in lines} >= OV_REAL and any("ckpt_ema_21837.pt" in ln for ln in lines) and any(ln.endswith("/config.json") for ln in lines), out   # old lines kept, override files added
+    bad = "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl"
+    rc, out = _run_mk(tmp_path, _fake_ssh_env(tmp_path / "h", pod_md5_for=bad))
+    assert rc == 10 and f"ZZREFUSE_override_md5_pair {bad}" in out, out
+    rc, out = _run_mk(tmp_path, _fake_ssh_env(tmp_path / "i", missing=bad))
+    assert rc == 10 and f"ZZREFUSE_override_file_missing {bad}" in out, out
+
+
+def test_mk_md5_static_pins():
+    t = open(os.path.join(KIT, "dev", "mk_r10_md5.sh"), encoding="utf-8").read()
+    for s in ("ZZREFUSE_override_md5_pair", "ZZREFUSE_override_file_missing", "ZZREFUSE_no_arm_tree_commit", "refcv8nt_eval_remap_thor.json", "git -C", "ZZREFUSE_cfg_md5_pair", "ZZREFUSE_md5_pair"):
+        assert s in t, s
+    assert t.index("ZZREFUSE_override_md5_pair") < t.index("--write ]")
+
+
+# ---- code/r10_reach.py: eval_override_used -------------------------------------------------------------------------------------------------------------
+BATT = "/home/nvidia/r8ns/code/batt_r10_r10scr_3ef9b2a93ecb"
+
+
+def _remap(src="recorded override", flags=("--agent-join", "--join3d"), ovf=f"{BATT}/refcv8_eval_remap_devbox.json"):
+    return {"remapped": {f: {"thor": "t", "local": "l", "source": src} for f in flags}, "overrides_file": ovf}
+
+
+def test_override_check_green_and_each_red():
+    assert RR.check_override(_remap(), BATT)["ok"]
+    assert not RR.check_override(_remap(src="kit default"), BATT)["ok"]                          # the failure of 2026-12-10: the kit's default file in place of the override
+    assert not RR.check_override(_remap(flags=("--agent-join",)), BATT)["ok"]                     # --join3d not remapped at all
+    assert not RR.check_override(_remap(ovf="/home/nvidia/r8ns/code/batt/refcv8_eval_remap_devbox.json"), BATT)["ok"]   # the default battery dir's json
+    assert not RR.check_override(_remap(ovf=None), BATT)["ok"] and not RR.check_override(None, BATT)["ok"] and not RR.check_override(_remap(), None)["ok"]
+
+
+@needs_stack
+def test_reach_override_check_is_added_only_when_the_loader_record_is_passed():
+    m, cfg, sc = _built(True)
+    assert "eval_override_used" not in _by(_checks(m, cfg, sc))
+    cs = _checks(m, cfg, sc, argv_remap=_remap(), battery_code=BATT)
+    assert RR.verdict_of(cs) == "PASS" and _by(cs)["eval_override_used"], cs
+    cs = _checks(m, cfg, sc, argv_remap=_remap(src="kit default"), battery_code=BATT)
+    assert RR.verdict_of(cs) == "FAIL" and not _by(cs)["eval_override_used"]
+
+
+@needs_stack
+def test_reach_cli_records_env_and_the_remap_record_and_gates_on_it(tmp_path, monkeypatch):
+    """A stand-in bridge whose load_refcv8 returns the real stand-in model + a rec carrying argv_remap; the CLI records the env and the record, or says plainly it is not reachable."""
+    import types
+    m, cfg, sc = _built(True)
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "refcv8_bridge.py").write_text("import _stub\ndef load_refcv8(ckpt, config, device='cpu', precision='auto'):\n    return _stub.MODEL, {}, None, _stub.REC, {}\n", encoding="utf-8")
+    cfgp = tmp_path / "config.json"
+    cfgp.write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setenv("R8_BATTERY_CODE", BATT)
+    monkeypatch.setenv("REFCV7_REMAP_OVERRIDES", f"{BATT}/refcv8_eval_remap_devbox.json")
+    stub = types.ModuleType("_stub")
+    stub.MODEL = m
+    monkeypatch.setitem(sys.modules, "_stub", stub)
+    monkeypatch.delitem(sys.modules, "refcv8_bridge", raising=False)          # an earlier test imported a failing stand-in under this name
+    for rec_in, reachable in ((dict(argv_remap=_remap()), True), (dict(), False)):
+        stub.REC = rec_in
+        sys.modules.pop("refcv8_bridge", None)
+        out = tmp_path / f"r{int(reachable)}.json"
+        RR.main(["--arm", "r10scr", "--pkg-code", str(pkg), "--ckpt", "x.pt", "--config", str(cfgp), "--expect-tree", "T", "--out", str(out)])
+        j = json.loads(out.read_text())
+        assert "eval_override_reachable" in j, j.get("traceback_tail")
+        assert j["eval_override_reachable"] is reachable and j["env_before_build"]["R8_BATTERY_CODE"] == BATT and j["env_after_build"]["REFCV7_REMAP_OVERRIDES"].endswith("refcv8_eval_remap_devbox.json")
+        names = [c["name"] for c in j["checks"]]
+        assert ("eval_override_used" in names) is reachable, names
+        if reachable:
+            assert j["argv_remap"]["overrides_file"].endswith("refcv8_eval_remap_devbox.json")
+    sys.modules.pop("refcv8_bridge", None)
+
+
+# ---- docs ----------------------------------------------------------------------------------------------------------------------------------------------------
+D8E_HEAD = "**D8(e) (MM 2026-12-10, pre-data: R10-SCR's read refused at the reach check before any roll).**"
+D8E_TAIL = "MEASURED by hand before any roll: with such a dir the reach check reads PASS on all seven checks."
+
+
+def test_D8e_is_appended_verbatim_after_D8():
+    t = open(os.path.join(KIT, "MM_RULINGS_R10READ.md"), encoding="utf-8").read()
+    assert t.count(D8E_HEAD) == 1 and D8E_TAIL in t and t.index(D8E_HEAD) > t.index("## D8 (MM 2026-12-10")
+    body = t[t.index(D8E_HEAD):]
+    for s in ("`stack/ops/refcv8nt_eval_remap_thor.json` at the launch commit", "`G-EVAL.json` records it as `overrides_file`", "forces `REFCV7_REMAP_OVERRIDES` to `<R8_BATTERY_CODE>/refcv8_eval_remap_devbox.json`",
+              "`/home/nvidia/r8ns/code/batt_r10_<arm>_<c12>`", "md5-paired with Thor, or the read refuses by name", "keeps the default `code/batt`, as A1X-C's banked read did"):
+        assert s in body, s
+    rb = open(os.path.join(KIT, "RUNBOOK.md"), encoding="utf-8").read()
+    for s in ("r10_batt_install.sh", "R10SCRL", "arm_batt", "arm_eval_override_file", "arm_eval_override_md5"):
+        assert s in rb, s

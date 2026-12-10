@@ -29,6 +29,17 @@ export PYTHONPATH=$R10TREE/stack:$R10TREE/taniteval:$R/overlay_scipy            
 R7CODE=$R10TREE/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-28-refcv7-standard-tests/navsim/code
 R6IN=$R10TREE/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs
 ROAD=$R6IN/road_plane_navhard_warmup_logs.json; SPEED=$R6IN/speed_limits_navtest.json.gz     # x2x3_env.sh derived these from the OLD R6IN
+# ---- MM RULING D8(e) (2026-12-10): the arm's model is built with the eval-time path override its own launch gate's G-EVAL used ----------------------------------------------------
+# The bridge's r8_repoint.configure_env() FORCES REFCV7_REMAP_OVERRIDES = <R8_BATTERY_CODE>/refcv8_eval_remap_devbox.json (and REFCV7_KIT / REFCV7_REPO from R8_EVAL_KIT / R8_LAUNCH_TREE) and refuses a
+# disagreeing REFCV6_*; so an arm read points R8_BATTERY_CODE at a PER-ARM copy of $C/batt whose json is a byte copy of the arm's recorded override (pod/r10_batt_install.sh). EQ-A1XC keeps $C/batt.
+case "$R10_ARM" in
+  r10scr) R10_OVERRIDE_REL=stack/ops/refcv8nt_eval_remap_thor.json;;       # R10-SCR's G-EVAL.json overrides_file (at the launch commit)
+  *) R10_OVERRIDE_REL="";;
+esac
+R10_BATT_BASE=$C/batt                                                      # x2x3_env.sh's R8_BATTERY_CODE (A1X-C's banked read was built with it)
+if [ -n "$R10_TREE_COMMIT" ]; then R10_BATT=$C/batt_r10_${R10_ARM}_${R10_TREE_COMMIT:0:12}; else R10_BATT=$C/batt_r10_${R10_ARM}_UNPINNED; fi   # UNPINNED never exists
+unset REFCV6_REMAP_OVERRIDES REFCV7_REMAP_OVERRIDES REFCV6_KIT REFCV7_KIT REFCV6_REPO REFCV7_REPO         # r8_repoint sets them; an inherited one must never disagree or leak
+if [ "${R10_EQ_A1XC:-}" = 1 ]; then export R8_BATTERY_CODE=$R10_BATT_BASE; else export R8_BATTERY_CODE=$R10_BATT; fi
 A1_BRIDGE_CFG=$CFG                                                                  # A1's bridge config (x2x3_env.sh): used ONLY by the EQ-A1XC control
 if [ "${R10_EQ_A1XC:-}" = 1 ]; then
   # D8(d) equivalence control: A1X-C's EMA rolled under THIS arm's tree with A1's bridge config. Outputs under $R10X/eq_a1xc; never the arm's read dirs.
