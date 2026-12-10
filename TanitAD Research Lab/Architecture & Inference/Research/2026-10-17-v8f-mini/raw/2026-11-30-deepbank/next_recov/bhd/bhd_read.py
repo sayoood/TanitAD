@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
 NR = (os.environ.get("BHD_NR") or os.path.dirname(HERE)).replace("\\", "/")
 DB = os.path.dirname(NR).replace("\\", "/")
 sys.dont_write_bytecode = True
-for _p in (NR + "/statepart", NR + "/statepart2", NR + "/statepart4"):
+for _p in (NR + "/statepart", NR + "/statepart2", NR + "/statepart4", HERE):  # HERE: python -I drops the script dir (bhd_roll at main)
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import statepart as SP  # noqa: E402

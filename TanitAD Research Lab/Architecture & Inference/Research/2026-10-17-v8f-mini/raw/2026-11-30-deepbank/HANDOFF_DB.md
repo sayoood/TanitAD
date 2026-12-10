@@ -354,3 +354,34 @@
 * Read port next_recov/bhd built (agent): test_bhd_read 48 passed; PORT_CHECK_L2B.json reproduces RESULT_L2B D_B -0.035026 + CI + per-seed with max abs diff 0.0; r on banked L2B 0.0143 / 0.0101 (HEAD-SILENT); ARGV_DIFF 16/16 pass; 2-window T9r smoke rc 0. Mutants (48) running detached (cmd PID 39212) -> MUTANTS_RESULT_BHD.txt, mutants_run.rc.
 * Read driver launched 06:37:02Z (WMI cmd PID 34504): P0 PASS; T9r rollouts + replays + C1 run now; BHD steps wait for BHD_s0/s1 ARM_DONE + bhd_chain.rc RC 0. Log run_bhd_read.out, record BHD_SEQ.json, rc run_bhd_read.rc.
 * Waiting on: kit11 agent (launch kit). Then PI_GO_BHD.json + chain launch + land hold bd.
+
+## 2026-12-10T06:54:14Z MM (date -u)
+* kit11 built (agent): bhd_argv selftest 72; test_bhd_gate 28 passed; mutants 53/53 RED; dry mint green + 14 mutants refused; chain dry PASS. MM decision: the t7/t8/t9_gate_on_bhd_checker steps run kit11/shim_tests (paths only) with TREE_RECOV = kit11/shim_tree/tree_recov, an NTFS junction over tree_recov_f (verified copy); re-run 16/22/25 passed (SHIM_T*_ON_BHD_JUNCTION.txt); chain dry PASS after the edit. Recorded in KIT11_LAUNCH.md.
+* PI_GO_BHD.json written (granted 2026-12-10T06:00:00Z). Chain launched 06:51:15Z (WMI cmd PID 39668; log C:/Users/Admin/deepbank/bhd_chain.out, rc bhd_chain.rc).
+* Landed bd = aa5bb38f (PREREG_L2_BHD + sha, kit11, next_recov/bhd without its in-progress logs, H-ST-BHD-1 PRE-REGISTERED, card answer); ls-remote verified.
+* Not deleted (top-level F: delete refused by the tool): F:/TanitAD-scratch/kit11_tmp (1.7 MB, shim re-run basetemps) and F:/TanitAD-scratch/kit11_chain_before_shim.py (18 KB); asked the PI to remove them.
+* Next MM: on bhd_chain.rc -> check smokes (records/smoke_BHD_s*.json: along_head_probe, C5), ARM_DONE x2, C3; register H-ST-BHD-1 arms trained. On BHD.done -> RESULT_BHD.json name + head name + four families, register, report, land; then the committed next arm.
+
+## 2026-12-10T08:54:21Z MM: B-hd arms trained; read C1 PASS; read port mutants 48/48 RED
+* bhd_chain.rc RC 0 at 2026-12-10T08:52:59Z. Every CPU step rc 0 (tree identity, argv, test_bhd_gate, t7/t8/t9/l2b gate tests on the BHD checker, bhd mutants, records gate); dry mints rc 1 accepted by their check; real mints rc 0.
+* GPU smokes PASS (RTX 4060, peak 88 MiB reserved): along_head_probe pass on both real argvs (zero_init, identity 0.0, bias_x 6.0 at 6 s, control_y_head_grad 0.0, control_prior_grad 0.0, last-layer grad 2.35 / 5.07); C5 label reach pass (replaced by tick s0 4580/3011/1170, s1 5178/3025/1758).
+* Training: BHD_s0 965 s, BHD_s1 962 s, 3,000 steps each, ARM_DONE 08:18:49Z / 08:52:58Z; summary along_head on, ALONG 262,657 params, 7,477,152 trainable, dagger_p 0.5, label speed_v1. Checkpoints C:/Users/Admin/lever3/runs/BHD_sK/train/ckpt_last.pt (single copies, re-creatable from the kit).
+* Read: C1 PASS: T9r reproduces the dose read's per-seed D_T9 exactly (-0.5472 / -0.5363, diff 0.0 on both seeds; D_T9r -0.5418, CI [-0.8278, -0.2846], 141 episodes). C1 runs the primary path on the new out/t1/I10T9r_* dumps.
+* Read port mutants: ALL RED 48 of 48, control green (next_recov/bhd/MUTANTS_RESULT_BHD.txt, mutants_run.rc RC 0).
+* Chain cleanup deleted its own test basetemps on C: (bhd_test_bt 4.46 MB, _t7 0.86 MB, _t8 0.40 MB, _t9 0.40 MB, _l2b 4.44 MB).
+* Next: the read continues by itself (BHD rollouts, replays, dv_hat, engine, read) to next_recov/bhd/BHD.done. C3 is checked inside the read.
+
+## 2026-12-10T09:45:05Z MM: B-s built in scratch tree_bs (CPU only, nothing trained; needs a PI go to train)
+* Agent (Sonnet) built B-s per next_recov/bs/BRIEF_BS_BUILD.md. tree_bs/stack = copy of tree_l2b/stack, only stack/scripts/v8f_mini_train.py patched (+ tests/test_v8f_along_sup.py). Diff: next_recov/bs/TREE_BS_DIFF.json.
+* Flags --w-along-sup (default 0.0), --along-sup-windows {swap,all} (default swap); loss key along_sup = w * masked mean smooth_l1(dv_hat, dv_tgt); dv_tgt = logged speed minus own speed at NOW = -dv of the read (offset_replay.py:61 -> pre_offsets own_v). Unswapped rows: target 0.0, masked under swap.
+* MEASURED: 24 passed (11 new + 13 along_head); w 0.0 equals the L2B trainer bit for bit; mutants 7 of 7 RED, control GREEN (MM checked MUTANTS_RESULT_BS.txt; restored sha 53c953b9 == original).
+* Agent recommendation (ESTIMATED): w 1.0 (term ~1.45 at dv_hat 0, about 6 % of BHD_s0's last total 22.7), swap windows first. Open: the term also trains O's trunk (no h.detach variant built).
+* UNVERIFIED: bank kin3[:,0] equals the read's own speed on the real bank (a launch-kit check). Launch kit still needs: G-DVB entries for both flags, GPU smoke probe extended, pinned-file update + launch_gate tests.
+* All single copies on F: scratch (re-creatable from tree_l2b + next_recov/bs/apply_patch_bs.py).
+
+## 2026-12-10T09:50:16Z MM: B-hd read crashed at its last step (import under python -I); fixed and relaunched
+* 09:47:08Z STOP_READ rc 1: bhd_read.py:583 'import bhd_roll' -> ModuleNotFoundError. python -I drops the script's own folder from sys.path; pytest adds it, so the 48 tests and 48 mutants could not see it (TRAPS: an analysis-time import that fails after the rollout). Every data step before it passed (BHD rollouts x4, replays x2, dv_hat x2, engine).
+* Fix: bhd_read.py:27 path loop gains HERE (one line; analysis unchanged). Backup next_recov/bhd/tmp/bhd_read.before_syspath.py.
+* Relaunched run_bhd_read.cmd via launch_wmi (relaunch skips finished steps; failed BHD.done moved aside by the driver).
+* Beside: the aged four-family read's q3 rc 2 is q1 (eval-141 window count) failing by construction on the 1,271-window grid, accepted as in L2B; fresh and aged engines otherwise PASS.
+* dv_hat diag (first 20 clips): s0 abs_p50 0.0254, s1 abs_p50 0.0288 m/s (L2B r was 0.0143 / 0.0101; r itself comes from the read).
