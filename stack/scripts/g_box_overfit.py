@@ -773,6 +773,12 @@ R10_TRAINONLY = {
     "--r10-wps": ("--w-r10-wps", "--r10-wps-labels", "--r10-wps-labels-md5"),
 }
 R10_FLAGS = tuple(R10_TRAINONLY)
+#: The P4 dose controller's five flags go WITH their heads (each takes exactly one value token): a dose on a term whose head is stripped would exit in
+#: ``r10_dose_wire`` ("dosed but --r10-wps is off"). A dose naming a stripped term AND a still-built one is REFUSED (the harness cannot re-scope it).
+#: Pinned equal to ``launch_gate._R10D_FLAGS`` / ``_R10D_ENABLE`` by a test (no launch_gate import: closure weight).
+R10_DOSE_TERMS_FLAG = "--r10-dose-terms"
+R10_DOSE_FLAGS = (R10_DOSE_TERMS_FLAG, "--r10-dose-band", "--r10-dose-every", "--r10-dose-w-hi", "--r10-dose-damping")
+R10_DOSE_ENABLE = {"r10_bev_sem": "--r10-bev-sem", "r10_wps": "--r10-wps"}
 R10_STAMP = "r10_heads_not_certified"
 R10_STAMP_WHY = "r10_heads_not_certified_why"
 R10_WHY = ("training-only R10 head(s) (BEV semantic / waypoint-score): never called at inference and not built by this harness (they refuse a batch "
@@ -787,15 +793,31 @@ R10_SCR_WHY = ("the R10-SCR heads (core.decoder.r10_scr) are built exactly as tr
 
 def strip_r10(launch_argv: list) -> tuple:
     """-> (the argv without the R10 training-only switches and their value flags + value token(s), the R10 switches present, in ``R10_FLAGS`` order).
-    ``--flag=value`` is one token. Nothing else is touched."""
+    ``--flag=value`` is one token. When a switch is stripped and ``--r10-dose-terms`` names only stripped terms, the five dose flags go too; a dose naming
+    a stripped AND a built term is refused (SystemExit). Nothing else is touched."""
     valued = {v for vs in R10_TRAINONLY.values() for v in vs}
+    present = [f for f in R10_FLAGS if any(str(x).split("=", 1)[0] == f for x in launch_argv)]
+    drop_dose = False
+    if present:
+        stripped = {t for t, sw in R10_DOSE_ENABLE.items() if sw in present}
+        for k, t in enumerate(launch_argv):
+            if str(t).split("=", 1)[0] == R10_DOSE_TERMS_FLAG:
+                val = str(t).split("=", 1)[1] if "=" in str(t) else (str(launch_argv[k + 1]) if k + 1 < len(launch_argv) else "")
+                named = {x.strip() for x in val.split(",") if x.strip()}
+                if named & stripped:
+                    if not named <= stripped:
+                        raise SystemExit(f"[gbo] {R10_DOSE_TERMS_FLAG} {sorted(named)} mixes R10 term(s) {sorted(named & stripped)} whose head this harness "
+                                         f"strips with term(s) {sorted(named - stripped)} that stay built: the harness cannot re-scope a mixed dose")
+                    drop_dose = True
+                break
+    dose = set(R10_DOSE_FLAGS) if drop_dose else set()
     out, i = [], 0
     while i < len(launch_argv):
         t = launch_argv[i]
         head = str(t).split("=", 1)[0] if str(t).startswith("--") else None
         if head in R10_TRAINONLY:                                   # valueless switch
             i += 1
-        elif head in valued:                                        # flag + its value token(s)
+        elif head in valued or head in dose:                        # flag + its value token(s)
             i += 1
             if "=" not in str(t):
                 while i < len(launch_argv) and not str(launch_argv[i]).startswith("--"):
@@ -803,7 +825,7 @@ def strip_r10(launch_argv: list) -> tuple:
         else:
             out.append(t)
             i += 1
-    return out, [f for f in R10_FLAGS if any(str(x).split("=", 1)[0] == f for x in launch_argv)]
+    return out, present
 
 
 def b3_record_fields(launch_argv: list) -> dict:

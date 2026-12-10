@@ -93,3 +93,54 @@ def test_judge_pass_and_deliberate_regressions():
 def test_judge_wired_at_both_box_sites():
     for fn in (LG.judge_box_overfit, LG.judge_box_own_record):
         assert "box_r10_stamp_reasons(tag, rec, argv)" in inspect.getsource(fn)
+
+
+# ---- R10-WPS box fix (MM 2026-12-10): the P4 dose flags go with their heads -------------------------------------------------------------------------
+DOSE = ["--r10-dose-terms", "r10_wps", "--r10-dose-band", "0.05,0.15", "--r10-dose-damping", "0.5", "--r10-dose-w-hi", "109.0", "--r10-dose-every", "500"]
+WPS = ["--r10-wps", "--w-r10-wps", "93.4", "--r10-wps-labels", "/x/w.npz", "--r10-wps-labels-md5", "abc"]
+
+
+def test_dose_flags_stripped_with_wps_head():
+    argv = ["--w-box3d", "1.0"] + WPS + DOSE + ["--seed", "3"]
+    out, present = G.strip_r10(argv)
+    assert out == ["--w-box3d", "1.0", "--seed", "3"] and present == ["--r10-wps"]
+    assert not [t for t in out if t.startswith("--r10-dose")] and not {"r10_wps", "0.05,0.15", "109.0", "500", "0.5"} & set(out)
+
+
+def test_dose_flags_equals_form_stripped():
+    argv = ["--a", "1"] + WPS + ["--r10-dose-terms=r10_wps", "--r10-dose-band=0.05,0.15", "--r10-dose-damping=0.5", "--r10-dose-w-hi=109.0",
+                                 "--r10-dose-every=500", "--b"]
+    assert G.strip_r10(argv) == (["--a", "1", "--b"], ["--r10-wps"])
+
+
+def test_dose_without_r10_switch_untouched():
+    argv = ["--w-box3d", "1.0"] + ["--r10-dose-terms", "traj", "--r10-dose-band", "0.05,0.15"] + ["--seed", "3"]
+    assert G.strip_r10(argv) == (argv, [])
+    argv2 = argv + WPS                                                # a switch stripped, but the dose names only a term that stays built
+    out, present = G.strip_r10(argv2)
+    assert present == ["--r10-wps"] and out == argv
+
+
+def test_mixed_dose_refused():
+    import pytest
+    with pytest.raises(SystemExit, match="mixed dose"):
+        G.strip_r10(WPS + ["--r10-dose-terms", "traj,r10_wps", "--r10-dose-band", "0.05,0.15"])
+    with pytest.raises(SystemExit, match="mixed dose"):
+        G.strip_r10(WPS + ["--r10-dose-terms=r10_wps,traj"])
+
+
+def test_real_wps_argv_through_harness_build():
+    import json
+    p = STACK / "ops" / "runs.d" / "nt-r10wps-s0.argv.json"
+    obj = json.loads(p.read_text(encoding="utf-8"))
+    argv = obj["argv"] if isinstance(obj, dict) else obj
+    assert "--r10-dose-terms" in argv and "--r10-wps" in argv         # the fixture is the real WPS argv
+    build, rec = G.harness_build_argv(argv)
+    assert not [t for t in build if str(t).startswith("--r10-dose")] and "r10_wps" not in build and "--r10-wps" not in build
+    assert rec["r10_flags_not_built"] == ["--r10-wps"]
+
+
+def test_dose_constants_pinned_to_gate():
+    assert tuple(G.R10_DOSE_FLAGS) == tuple(LG._R10D_FLAGS)
+    assert G.R10_DOSE_TERMS_FLAG == LG._R10D_TERMS
+    assert dict(G.R10_DOSE_ENABLE) == dict(LG._R10D_ENABLE)
