@@ -45,7 +45,8 @@ assert TERMS == tuple(L2.TERMS)
 STATE_DIR = "state"
 STATE_FORMAT = S.STATE_FORMAT
 POOLS = ("union", "real")
-SSP_REGRESSION_ARMS = ("ssp_resume_opt_lost", "ssp_resume_rng_lost", "ssp_resume_lr_restart", "ssp_state_every_ignored", "ssp_unit_steps_ignored", "ssp_pool_flag_ignored")
+SSP_REGRESSION_ARMS = ("ssp_resume_opt_lost", "ssp_resume_rng_lost", "ssp_resume_lr_restart", "ssp_state_every_ignored", "ssp_unit_steps_ignored", "ssp_pool_flag_ignored",
+                       "ssp_rng_unseeded")
 REGRESSION_ARMS = tuple(L2.REGRESSION_ARMS) + SSP_REGRESSION_ARMS
 
 
@@ -152,6 +153,17 @@ def device_model(dev) -> str:
     if torch.device(dev).type != "cuda":
         return "cpu"
     return str(torch.cuda.get_device_name(torch.device(dev)))
+
+
+def seed_all(seed: int, regress=None) -> None:
+    """Seed EVERY global RNG the state carries (torch, python, numpy).  G-RESUME compares all three between a straight process and a resumed one: python's and numpy's global RNGs
+    start from OS entropy in each new process, so leaving them unseeded makes two processes of the same argv differ even when nothing draws from them (MEASURED on the pod 2026-12-10,
+    gate FAIL_22660536f06f: torch + cuda equal, python + numpy differ; within the resumed run step 1 == step 2).  Regression arm ssp_rng_unseeded = the old behaviour (torch only)."""
+    import torch
+    torch.manual_seed(seed)
+    if regress != "ssp_rng_unseeded":
+        random.seed(seed)
+        np.random.seed(int(seed) % (2 ** 32))
 
 
 def rng_snapshot() -> dict:
@@ -321,7 +333,7 @@ def run_train(argv: list) -> int:
     ctl = RunControl(cfg.smoke_unit, cfg.smoke_unit, regress) if cfg.smoke_unit else RunControl(cfg.state_every, cfg.unit_steps, regress)      # a smoke unit = one state per unit
     t0 = time.time()
     torch.set_num_threads(max(1, int(cfg.io_threads)))
-    torch.manual_seed(cfg.seed)
+    seed_all(cfg.seed, regress)
     if regress == "l2_tf32_flipped":
         C.apply_tf32({"on": "off", "off": "on"}[cfg.tf32])
     elif regress != "l2_tf32_late":

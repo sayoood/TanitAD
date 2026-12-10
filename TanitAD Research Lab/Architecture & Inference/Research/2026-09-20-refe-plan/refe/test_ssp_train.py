@@ -202,6 +202,30 @@ def test_resume_rng_state_is_restored_unit_level(env, monkeypatch):
     assert not torch.equal(T.rng_snapshot()["torch"], saved["torch"])                                   # mutation: RNG restore skipped -> RED
 
 
+_RNG_PROBE = ("import hashlib, random, sys\nsys.path.insert(0, sys.argv[1])\nimport numpy as np\nimport torch\nimport ssp_train as T\n"
+              "T.seed_all(int(sys.argv[2]), sys.argv[3] or None)\ns = T.rng_snapshot()\n"
+              "print('ZZRNG', hashlib.sha256(repr(s['python']).encode() + s['numpy'][1].tobytes() + s['torch'].numpy().tobytes()).hexdigest())")
+
+
+def _rng_in_a_new_process(seed, arm=""):
+    import subprocess
+    r = subprocess.run([sys.executable, "-c", _RNG_PROBE, str(HERE), str(seed), arm], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(HERE))
+    assert r.returncode == 0, r.stderr[-800:]
+    return [ln.split()[1] for ln in r.stdout.splitlines() if ln.startswith("ZZRNG ")][0]
+
+
+def test_every_global_rng_is_seeded_so_two_processes_agree_and_the_unseeded_arm_goes_red():
+    """G-RESUME runs the straight and the resumed run as SEPARATE processes and compares torch + python + numpy RNG states.  The in-process tests above share one interpreter, so an
+    unseeded python / numpy RNG passes them and fails the real gate (2026-12-10, FAIL_22660536f06f).  Two fresh processes with the same seed must agree; another seed must not;
+    and the regression arm (torch-only seeding) must differ between two processes with the SAME seed."""
+    a, b = _rng_in_a_new_process(5), _rng_in_a_new_process(5)
+    assert a == b
+    assert _rng_in_a_new_process(6) != a
+    assert "ssp_rng_unseeded" in T.REGRESSION_ARMS
+    u1, u2 = _rng_in_a_new_process(5, "ssp_rng_unseeded"), _rng_in_a_new_process(5, "ssp_rng_unseeded")
+    assert u1 != u2, "ssp_rng_unseeded: two processes agree, so the cross-process RNG check is blind"
+
+
 def real_units(env, monkeypatch, name, steps="6", state_every="2", unit_steps="2", index=None, pool="real"):
     monkeypatch.setattr(T, "require_token", lambda argv: {"token": "x", "token_sha256": "x", "profile": "x", "binding": None})
     return TK.ss_argv(index or env["real"], env["tmp"] / name, pool=pool, state_every=state_every, unit_steps=unit_steps, **{"--steps": steps, "--save-steps": "0,3,6", "--warmup": "3"})
