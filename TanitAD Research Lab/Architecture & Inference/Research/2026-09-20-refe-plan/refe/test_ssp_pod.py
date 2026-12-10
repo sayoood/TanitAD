@@ -255,8 +255,11 @@ def test_chain_dry_prints_argvs_the_real_gate_accepts(tmp_path):
     # the pods' stages
     assert "ssp_pod_check.py --pod-index" in out and "ssp_union.py --ss-only-from" in out and "l2_repro.py" in out and "--smoke-steps 20" in out
     oof = [ln for ln in out.splitlines() if "ssp_train.py oof" in ln]
-    assert oof and all("index_l2p_pod.csv" in ln and "index_ss_pod.csv" not in ln for ln in oof)      # OOF reads the REAL pod index only
-    assert all("/index_l2p_pod.csv" in ln for ln in out.splitlines() if "l2_cv.py" in ln)
+    # AMENDMENT_1_SSPOOL: OOF and CV read the JUDGE pod index (DB-route labels) only: never the training index (metadata route), never a SimScale row
+    judge_only = lambda ln: "/index_judge_pod.csv" in ln and "index_l2p_pod.csv" not in ln and "index_ss_pod.csv" not in ln and "index_ss_only_pod.csv" not in ln
+    assert oof and all(judge_only(ln) for ln in oof)
+    cv = [ln for ln in out.splitlines() if "l2_cv.py" in ln]
+    assert cv and all(judge_only(ln) for ln in cv)
     assert "ssp_controls.py oofreal" in out
     # the l2p s1 arm only when the comparator is L2p (Q3), the s1 arms only after S1_GO (R7): in a real run (DRY off) they are not listed
     env2 = with_flock_shim(dict(env, DRY="0", STAGES="GATE"), tmp_path)
