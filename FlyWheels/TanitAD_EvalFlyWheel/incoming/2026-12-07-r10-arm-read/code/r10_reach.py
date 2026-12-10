@@ -17,7 +17,8 @@ R10-SCR (code at launch commit 3ef9b2a9; line numbers are THAT commit):
                        in training mode it returns ``blended`` UNCHANGED (the same object) -- the rank key IS the heads' NAVSIM aggregate (PREREG_R10SCR line 14).
   eval_override_used   (D8e; only when the loader's argv_remap record is passed, i.e. ``load_refcv8``'s 4th return ``rec["argv_remap"]``) ``--agent-join`` and ``--join3d`` are remapped with
                        ``"source": "recorded override"`` and ``overrides_file`` is ``$R8_BATTERY_CODE/refcv8_eval_remap_devbox.json`` (the per-arm battery dir, pod/r10_batt_install.sh).
-Any other arm: FAIL (``no_lever_check_defined``): a lever with no check is not reachable by this tool (R10-WPS / R10-BEV refuse until the MM adds theirs).
+R10-WPS (``check_wps``, launch commit 36e701ca): the heads are TRAINING-ONLY, so there is no inference selector; it checks tree, config, heads built (count + params vs config), eval mode, the tap's training gate and the override (see its docstring).
+Any other arm: FAIL (``no_lever_check_defined``): a lever with no check is not reachable by this tool (R10-BEV refuses until the MM adds its check).
 Writes JSON ``{"verdict": "PASS"|"FAIL", "checks": [...]}`` (indent 1, so the pod greps ``"verdict": "PASS"``); exit 0 PASS, 3 FAIL, 2 bad usage. A build that RAISES is a FAIL with the text.
 """
 import argparse
@@ -108,6 +109,62 @@ def check_scr(model, cfg_json=None, expect_tree=None, scorer=None, model_src=Non
     return out
 
 
+WPS_HEAD_PREFIX = "_perception.r10_wps."
+WPS_TAP_GATE = re.compile(r"self\._wps_tap\s+is\s+not\s+None\s+and\s+self\.training")
+
+
+def check_wps(model, cfg_json=None, expect_tree=None, sampler_src=None, tanitad_file=None, argv_remap=_NOT_GIVEN, battery_code=None):
+    """The R10-WPS checks on a BUILT model. There is NO inference selector to check, and that is established from source at launch commit 36e701ca (line numbers are THAT commit):
+    the heads are TRAINING ONLY -- ``refcv10_wps.py:14-15`` ("called by `loss_term` and nowhere else, so every eval forward is the OFF forward bit for bit"; ``stamp`` :381 records
+    ``"training_only": "called by loss_term only; never by RefCV3Model.forward"``), the tap that feeds them fires only in training (``refc_bev_coupling.py:256``
+    ``if self._wps_tap is not None and self.training``), and no ``refc.py`` / ``refc_v3.py`` line reads ``r10_wps`` (``git grep r10_wps 36e701ca -- stack/tanitad`` hits only refcv10_wps*,
+    refc_bev_coupling, the dose wire / grad_share, the loader's dose stub and the perc rig). The sealed card says the same (PREREG_R10WPS.md:16-17: the sampled BEV is what changes, through the
+    gradient; inference inputs gain nothing). So the lever can only be CARRIED by the trained weights, and what a read can verify on the built model is that they are the arm's:
+      tree_is_arm_tree     the imported ``tanitad`` lives under --expect-tree/stack
+      config_declares      config.json[r10_wps] built (``refcv10_wps.stamp``: "built": true) and ``n_heads`` / ``n_params`` recorded
+      heads_built          ``model._perception.r10_wps`` exists with parameters, its state_dict carries ``_perception.r10_wps.*`` (KEY_PREFIX, refcv10_wps.py:47), and head count / parameter
+                           count equal config's ``n_heads`` / ``n_params`` (a checkpoint strict-loaded into a model with fewer heads would already have raised in the build)
+      eval_mode            ``model.training`` is False
+      tap_gated_on_training  the sampler module source keeps the ``self._wps_tap is not None and self.training`` gate (so an eval forward never taps)
+      eval_override_used   as for R10-SCR (``check_override``; only when the loader's argv_remap record is passed)"""
+    out = []
+    if expect_tree is not None:
+        tf = (tanitad_file or "").replace("\\", "/")
+        want = expect_tree.replace("\\", "/").rstrip("/") + "/stack/"
+        out.append(chk("tree_is_arm_tree", tf.startswith(want), f"tanitad at {tf!r}, want under {want!r}"))
+    st = (cfg_json or {}).get("r10_wps")
+    c_heads = st.get("n_heads") if isinstance(st, dict) else None
+    c_par = st.get("n_params") if isinstance(st, dict) else None
+    out.append(chk("config_declares", isinstance(st, dict) and st.get("built") is True and isinstance(c_heads, int) and c_heads > 0 and isinstance(c_par, int) and c_par > 0,
+                   f"config.json[r10_wps]={'absent' if st is None else json.dumps({k: st.get(k) for k in ('built', 'n_heads', 'n_params')} if isinstance(st, dict) else st)[:160]}"))
+    heads = getattr(getattr(model, "_perception", None), "r10_wps", None)
+    n_heads = len(heads) if heads is not None and hasattr(heads, "__len__") else 0
+    n_params = int(sum(p.numel() for p in heads.parameters())) if heads is not None else 0
+    keys = [k for k in model.state_dict() if k.startswith(WPS_HEAD_PREFIX)] if hasattr(model, "state_dict") else []
+    out.append(chk("heads_built", heads is not None and n_params > 0 and len(keys) > 0 and n_heads == c_heads and n_params == c_par,
+                   f"_perception.r10_wps {'absent' if heads is None else 'present'}, n_heads={n_heads} (config {c_heads}), n_params={n_params} (config {c_par}), state_dict keys={len(keys)}"))
+    out.append(chk("eval_mode", getattr(model, "training", True) is False, f"model.training={getattr(model, 'training', None)}"))
+    try:
+        ssrc = sampler_src if sampler_src is not None else _wps_sampler_src(model)
+    except Exception as e:
+        ssrc = ""
+        out.append(chk("sampler_source", False, f"cannot read the sampler module source: {e}"))
+    out.append(chk("tap_gated_on_training", bool(WPS_TAP_GATE.search(ssrc)), "sampler source taps only in training (`self._wps_tap is not None and self.training`)" if WPS_TAP_GATE.search(ssrc) else "no `self._wps_tap is not None and self.training` gate in the sampler module source"))
+    if argv_remap is not _NOT_GIVEN:
+        out.append(check_override(argv_remap, battery_code))
+    return out
+
+
+def _wps_sampler_src(model):
+    import importlib
+    dec = getattr(getattr(model, "core", None), "decoder", None)
+    for ly in getattr(dec, "layers", []):
+        s = getattr(ly, "bev_wp", None)
+        if s is not None:
+            return inspect.getsource(importlib.import_module(type(s).__module__))
+    raise LookupError("no decoder layer carries a bev_wp sampler")
+
+
 def _selector_functional(scorer=None):
     try:
         import torch
@@ -129,7 +186,7 @@ def _selector_functional(scorer=None):
         return chk("selector_reads_heads", False, f"{type(e).__name__}: {e}")
 
 
-CHECKS = {"r10scr": check_scr}
+CHECKS = {"r10scr": check_scr, "r10wps": check_wps}
 
 
 def evaluate(arm, model, cfg_json, expect_tree, **kw):

@@ -172,7 +172,7 @@ def test_env_r10scr_points_every_tree_name_at_the_arm_tree_and_cfg_at_the_arm_co
 
 
 @need_bash
-@pytest.mark.parametrize("arm", ["r10wps", "r10bev"])
+@pytest.mark.parametrize("arm", ["r10bev"])
 def test_env_unpinned_arms_have_no_commit_and_a_tree_that_cannot_exist(pod, arm):
     v, out = source_env(pod, arm)
     assert v["R10_TREE_COMMIT"] == "" and v["R10TREE"].endswith(f"tree_r10_{arm}_UNPINNED"), out
@@ -287,7 +287,7 @@ def test_RED_eq_runner_refuses_without_the_arm_tree_and_for_an_unpinned_arm(pod)
     pod.populate(tree=False, eq=None)
     rc, out = pod.run("pod_r10_eq.sh", "r10scr", "--dry")
     assert "DRY_WOULD_REFUSE ZZREFUSE_arm_tree" in out, out
-    rc, out = pod.run("pod_r10_eq.sh", "r10wps", "--dry")
+    rc, out = pod.run("pod_r10_eq.sh", "r10bev", "--dry")
     assert "DRY_WOULD_REFUSE ZZREFUSE_no_arm_tree_commit" in out, out
     rc, out = pod.run("pod_r10_eq.sh", "zzz", "--dry")
     assert "ZZREFUSE_bad_arm" in out and rc == 9
@@ -527,7 +527,7 @@ def test_RED_reach_each_mutation_turns_exactly_its_check_red():
 
 @needs_stack
 def test_reach_an_arm_with_no_defined_check_FAILS_and_the_cli_records_a_failed_build(tmp_path):
-    assert RR.verdict_of(RR.evaluate("r10wps", object(), {}, "x")) == "FAIL"
+    assert RR.verdict_of(RR.evaluate("r10bev", object(), {}, "x")) == "FAIL"
     pkg = tmp_path / "pkg"
     pkg.mkdir()
     (pkg / "refcv8_bridge.py").write_text("def load_refcv8(ckpt, config, device='cpu', precision='auto'):\n"
@@ -640,7 +640,7 @@ def test_RED_env_eq_mode_never_points_at_the_arm_batt_even_with_it_inherited_and
 
 
 @need_bash
-@pytest.mark.parametrize("arm", ["r10wps", "r10bev"])
+@pytest.mark.parametrize("arm", ["r10bev"])
 def test_env_unpinned_arms_have_no_override_and_a_batt_that_cannot_exist(pod, arm):
     v, out = source_env(pod, arm, show=ENV_SHOW)
     assert v["R10_OVERRIDE_REL"] == "" and v["R10_BATT"].endswith(f"batt_r10_{arm}_UNPINNED") and not os.path.exists(_io(v["R10_BATT"])), out
@@ -741,7 +741,7 @@ def test_RED_batt_install_refuses_by_name(tmp_path):
     os.remove(_io(f"{p.C}/batt/r8_repoint.py"))
     rc, out = p.run("r10_batt_install.sh", "r10scr")
     assert rc == 10 and "ZZREFUSE_batt_base" in out, out
-    rc, out = p.run("r10_batt_install.sh", "r10wps")
+    rc, out = p.run("r10_batt_install.sh", "r10bev")
     assert rc == 9 and "ZZREFUSE_no_arm_tree_commit" in out, out
     rc, out = p.run("r10_batt_install.sh", "zzz")
     assert rc == 9 and "ZZREFUSE_bad_arm" in out

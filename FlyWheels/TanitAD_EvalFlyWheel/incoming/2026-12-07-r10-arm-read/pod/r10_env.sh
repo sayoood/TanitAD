@@ -21,7 +21,8 @@ mkdir -p $R10X 2>/dev/null
 # Pinned launch commits (ONLY the MM pins one; an unpinned arm refuses in pod_r10_nt.sh with ZZREFUSE_no_arm_tree_commit):
 case "$R10_ARM" in
   r10scr) R10_TREE_COMMIT=3ef9b2a93ecbc6a1161a55871390ab32ad2e0f0e;;
-  *) R10_TREE_COMMIT="";;                    # r10wps, r10bev: none yet
+  r10wps) R10_TREE_COMMIT=36e701cab85228089498b9144ef71db712fdc3e2;;   # MM ruling D9 (2026-12-10, pre-data): R10-WPS's launch commit (PASS_36e701cab852)
+  *) R10_TREE_COMMIT="";;                    # r10bev: none yet
 esac
 if [ -n "$R10_TREE_COMMIT" ]; then R10TREE=$C/tree_r10_${R10_ARM}_${R10_TREE_COMMIT:0:12}; else R10TREE=$C/tree_r10_${R10_ARM}_UNPINNED; fi   # UNPINNED never exists: a use fails loudly
 export TANITAD_REPO=$R10TREE R8_LAUNCH_TREE=$R10TREE
@@ -34,6 +35,7 @@ ROAD=$R6IN/road_plane_navhard_warmup_logs.json; SPEED=$R6IN/speed_limits_navtest
 # disagreeing REFCV6_*; so an arm read points R8_BATTERY_CODE at a PER-ARM copy of $C/batt whose json is a byte copy of the arm's recorded override (pod/r10_batt_install.sh). EQ-A1XC keeps $C/batt.
 case "$R10_ARM" in
   r10scr) R10_OVERRIDE_REL=stack/ops/refcv8nt_eval_remap_thor.json;;       # R10-SCR's G-EVAL.json overrides_file (at the launch commit)
+  r10wps) R10_OVERRIDE_REL=stack/ops/refcv8nt_eval_remap_thor.json;;       # R10-WPS's G-EVAL.json overrides_file (gate_36e701cab852_nt-r10wps-s0, MEASURED 2026-12-10)
   *) R10_OVERRIDE_REL="";;
 esac
 R10_BATT_BASE=$C/batt                                                      # x2x3_env.sh's R8_BATTERY_CODE (A1X-C's banked read was built with it)
