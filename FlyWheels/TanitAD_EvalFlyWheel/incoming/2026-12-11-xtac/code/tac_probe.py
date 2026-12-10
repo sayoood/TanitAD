@@ -60,9 +60,12 @@ NEEDS_DONOR = ("K-SHUF", "O-SHARP")
 CONST_SCHEMA = "xtac-hier-const-v1"
 #: parameters scaled by ``--d1-scale`` (the D-1 intervention of SPEC sec. 2.4, "every tactical-head parameter"): NOT ``tac_latent_proj`` (it BUILDS F4's
 #: constant), NOT ``tac_behaviour_gate_v6`` (it maps F2's constant), NOT ``scorer``.  Aligning this list with WP7's D-1 is an MM question.
-D1_PREFIXES = ("tac_decoder_v6.", "tac_goal_head.", "tac_goal_tok_head.", "phi_tac.", "lat_head_tac.", "lon_head_tac.", "str_goal_head.", "gstr_embed.",
-               "gstr_film.", "gp_head.", "gp_cond.", "nav_inj.", "nav_to_tac.", "nav_to_str.", "nav_arg_proj.", "ego_inj.", "ego_to_tac.",
-               "ego_to_str.", "max_speed_cond.")
+# MM 2026-12-11, PREREG_XTAC Amendment 3: WP7's D-1 list, validated on the REAL RefCV3Model (stack/tests/test_r10_l8_wiring.py TAC_PREFIXES;
+# a test pins the equality). The draft's extras (gp_head, gp_cond, nav_arg_proj, ego_inj, ego_to_tac, ego_to_str, max_speed_cond) are dropped:
+# they condition the planner directly, so scaling them would move the plan for a reason that is not the tactical feeds.
+D1_PREFIXES = ("tac_decoder_v6.", "phi_tac.", "lat_head_tac.", "lon_head_tac.", "tac_goal_head.", "tac_goal_tok_head.",
+               "r10_tgp.", "str_goal_head.", "gstr_embed.", "gstr_film.", "nav_inj.", "nav_to_tac.", "nav_to_str.",
+               "core.strategic.")
 
 
 class ProbeRefused(RuntimeError):

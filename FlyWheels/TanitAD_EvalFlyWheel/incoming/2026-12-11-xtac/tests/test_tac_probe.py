@@ -241,3 +241,15 @@ def test_arms_refuse_missing_inputs(tmp_path):
         TP.Probe("K-CUT", str(tmp_path))
     with pytest.raises(TP.ProbeRefused):
         TP.Probe("O-SHARP", str(tmp_path))
+
+
+def test_d1_prefixes_equal_wp7s_real_model_list():
+    """PREREG_XTAC Amendment 3: the D-1 list IS WP7's TAC_PREFIXES (stack/tests/test_r10_l8_wiring.py), read by AST so the two cannot drift."""
+    import ast
+    import conftest as CF2
+    src = os.path.join(CF2.ROOT, "stack", "tests", "test_r10_l8_wiring.py")
+    if not os.path.exists(src):
+        pytest.skip(f"WP7's test file is absent under {CF2.ROOT}")
+    tree = ast.parse(open(src, encoding="utf-8").read())
+    val = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(getattr(x, "id", "") == "TAC_PREFIXES" for x in n.targets)]
+    assert len(val) == 1 and tuple(val[0]) == tuple(TP.D1_PREFIXES), (val, TP.D1_PREFIXES)
