@@ -833,6 +833,18 @@ def test_override_check_green_and_each_red():
     assert not RR.check_override(_remap(ovf=None), BATT)["ok"] and not RR.check_override(None, BATT)["ok"] and not RR.check_override(_remap(), None)["ok"]
 
 
+def test_override_check_compares_resolved_paths(monkeypatch):
+    """MEASURED 2026-12-10 on the pod: the loader recorded overrides_file as /workspace/r8ns/code/<batt>/... (r8_repoint resolves __file__) while
+    R8_BATTERY_CODE named /home/nvidia/r8ns/code/<batt> (a symlink to the same dir), and an abspath comparison failed the correct file.
+    The fake realpath stands in for that symlink; with abspath in _norm the first assert goes RED."""
+    def fake_realpath(p, *a, **k):
+        s = str(p).replace("\\", "/")
+        return "/workspace/r8ns/" + s[len("/home/nvidia/r8ns/"):] if s.startswith("/home/nvidia/r8ns/") else s
+    monkeypatch.setattr(RR.os.path, "realpath", fake_realpath)
+    assert RR.check_override(_remap(ovf="/workspace/r8ns/code/batt_r10_r10scr_3ef9b2a93ecb/refcv8_eval_remap_devbox.json"), BATT)["ok"]
+    assert not RR.check_override(_remap(ovf="/workspace/r8ns/code/batt/refcv8_eval_remap_devbox.json"), BATT)["ok"]   # the default dir still fails
+
+
 @needs_stack
 def test_reach_override_check_is_added_only_when_the_loader_record_is_passed():
     m, cfg, sc = _built(True)

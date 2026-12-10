@@ -58,7 +58,10 @@ def _src_of(obj, text=None):
 
 
 def _norm(p):
-    return os.path.normcase(os.path.abspath(str(p))).replace("\\", "/") if p else ""
+    # realpath, not abspath: r8_repoint records Path(__file__).resolve(), so on the pod the loader names the battery json as
+    # /workspace/r8ns/code/... while R8_BATTERY_CODE says /home/nvidia/r8ns/code/... (a symlink to the same dir). MEASURED 2026-12-10: abspath
+    # failed the check on the correct file; realpath compares the files, and the default battery dir still resolves elsewhere and fails.
+    return os.path.normcase(os.path.realpath(str(p))).replace("\\", "/") if p else ""
 
 
 def check_override(argv_remap, battery_code, flags=SCR_OVERRIDE_FLAGS):
