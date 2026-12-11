@@ -92,6 +92,18 @@ for f in $PREP/shard_k0of4.json $PREP/shard_k1of4.json $PREP/shard_k2of4.json $P
   pc_need "$f" ZZREFUSE_missing_input
 done
 pc_gpu_info; pc_do "mkdir -p $X23/navtest"
+# WP15 R10S3-TGPSEAM (S3 arms ONLY; an S2 arm never enters this block): the roll goes through the derived S3 launcher, which wraps the UNEDITED bridge so the seam also carries tgp_xy / tgp_valid (code/r10_s3_tgpseam.py).
+# Same body as pod_common_r10.sh's pc_roll_nt with ONE name changed (r10_navtest_read.sh -> r10_s3_navtest_read.sh); tests/test_s3_tgpseam.py pins that.
+if [ -n "${R10_S3:-}" ]; then
+pc_roll_nt() {
+  local tag=$1 ck=$2 md5=$3 knock=$4 mode=$5 out
+  out=$X23/nt_${tag}_${mode}.out
+  pc_nt_preflight "$ck" "$md5" "$knock" "$mode"
+  pc_do "bash $K/r10_s3_navtest_read.sh $tag $ck $md5 $knock $mode > $out 2>&1"
+  pc_assert_grep "ZZNAVTESTDONE_$tag" "$out" "ZZFAIL_roll_${tag}_$mode"
+  pc_emit "ZZROLLED_${tag}_$mode"
+}
+fi
 if stage_done smoke; then echo "SKIP smoke"; else pc_roll_nt $R10_TAG $CK $MD5 none SMOKE20; stage_mark smoke; fi
 if stage_done full; then echo "SKIP full"; else pc_roll_nt $R10_TAG $CK $MD5 none FULL; stage_mark full; fi
 pc_score_all "$R10_TAG|$R10_TAG|R8_LEGAL=$X23/navtest/$R10_TAG/bridge_navtest/seam_R8_LEGAL.npz|R8_LEGAL_s1=$X23/navtest/$R10_TAG/bridge_navtest/seam_R8_LEGAL_s1.npz"
