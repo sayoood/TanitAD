@@ -1,0 +1,202 @@
+"""build_r10s3_argv.py: the S3 argv generator composes H and F argvs the gate accepts (stand-in pins), H and F differ only in R10S3_PAIR_FLAGS, a dosed lever is FIXED (controller off), and every RED arm refuses.
+
+Evidence classes: MEASURED here (pytest). The gate's open values (admitted list, card blob, cost cap, the two md5s) are STAND-INS written into a profile COPY via `_r10s3_profile(...)`; nothing registered is touched.
+⚠ GATE MISMATCH (HANDOFF_WP18 Q1): `_r10s3_s2_delta` REQUIRES an admitted dosed lever's controller flags and S2 weight, while PREREG_R10S3 sec. 9 item 3 says controller OFF + fixed dose. The REAL gate therefore
+refuses the dosed argv (pinned below by name); the dosed zero-reason check runs against a SHIM of `_r10s3_s2_delta` (the controller flags dropped, the weight = the dose) = what the gate must become.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+STACK = Path(__file__).resolve().parents[1]
+for _p in (str(STACK), str(STACK / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import launch_gate as LG  # noqa: E402
+import build_r10s3_argv as B  # noqa: E402
+
+TAU_RECORD = STACK / "tanitad/configs/refcv8_nav_compliance_tau_train4572.json"
+ACK_FILE = STACK / "tanitad/configs/refcv8_nt/AMENDMENT_ACK_NT.txt"
+ACK_PMAP = [("/home/nvidia/r8ns/nt/inputs", str(ACK_FILE.parent))]
+STR_MD5, CONST_MD5 = "1" * 32, "2" * 32
+STANDINS = {"@@FILL:r10_str_labels@@": "/x/r10_str.zip", "@@FILL:r10_str_labels_md5@@": STR_MD5, "@@FILL:r10_hier_const@@": "/x/r10_hier_const.json",
+            "@@FILL:r10_hier_const_md5@@": CONST_MD5, "@@FILL:r10_metric_cache@@": "/x/mc", "@@FILL:r10_pdm_code_dir@@": "/x/pdm", "@@FILL:r10_bev_labels@@": "/x/bev.zip",
+            "@@FILL:r10_bev_labels_md5@@": LG.R10B_LABELS_MD5}
+SETS = [((), {}), (("r10wps",), {"r10wps": "88.5"}), (("r10scr",), {}), (("r10wps", "r10scr"), {"r10wps": "88.5"}), (("p3wpi",), {}), (("r10bev", "r10scr"), {"r10bev": "17.2"})]
+IDS = ["none", "wps", "scr", "wps+scr", "p3wpi", "bev+scr"]
+
+
+def fill(argv):
+    return [STANDINS.get(t, t) for t in argv]
+
+
+def prof(arm, adm):
+    return LG._r10s3_profile(arm, adm, hier_const_md5=CONST_MD5, str_labels_md5=STR_MD5, prereg_blob="3" * 40, cost_cap="10.5", decided=True)
+
+
+def rules(arm, adm, argv):
+    return LG.profile_argv_rules(prof(arm, adm), argv, {"nav_tau_record": str(TAU_RECORD)}, ACK_PMAP)[0]
+
+
+def shim_delta(doses):
+    """What the gate must become for a FIXED dose: the S2 delta minus the controller flags, the weight = the dose."""
+    real = LG._r10s3_s2_delta
+
+    def f(name):
+        d = real(name)
+        if name in doses:
+            wflag, ctl = B.DOSE_SPEC[name]
+            d = dict(d, flags=tuple(x for x in d["flags"] if x not in ctl), values={k: (doses[name] if k == wflag else v) for k, v in d["values"].items() if k not in ctl})
+        return d
+    return f
+
+
+def gate_ok(adm, doses, docs, monkeypatch):
+    if doses:
+        monkeypatch.setattr(LG, "_r10s3_s2_delta", shim_delta(doses))
+    h, f = fill(docs["h"]["argv"]), fill(docs["f"]["argv"])
+    # the dosed weight is a required VALUE in the shimmed profile; the undosed levers' values come from their S2 profiles
+    return rules("h", adm, h), rules("f", adm, f), LG.r10s3_pair_reasons(h, f)
+
+
+@pytest.mark.parametrize("adm,doses", SETS, ids=IDS)
+def test_generated_argvs_pass_the_gate_with_zero_reasons(adm, doses, monkeypatch):
+    docs = B.build(adm, doses)
+    rh, rf, rp = gate_ok(adm, doses, docs, monkeypatch)
+    assert rh == [] and rf == [] and rp == [], (rh, rf, rp)
+    for arm in "hf":
+        assert LG.r10s3_argv_reasons(prof(arm, adm), fill(docs[arm]["argv"]))[0] == []
+        assert docs[arm]["run"] == f"nt-r10s3{arm}-s0"
+
+
+def test_the_real_gate_refuses_a_fixed_dose_argv_by_name_the_pinned_mismatch():
+    """Q1 evidence: with the REAL gate a controller-off dosed argv is refused for exactly the controller flags and the weight; the controller-ON S2 argv is accepted (the existing gate test)."""
+    adm, doses = ("r10wps",), {"r10wps": "88.5"}
+    docs = B.build(adm, doses)
+    r = rules("h", adm, fill(docs["h"]["argv"]))
+    assert r and all(any(f in x for f in list(LG.R10W_DOSE_FLAGS) + ["--w-r10-wps"]) for x in r), r
+    assert {f for f in LG.R10W_DOSE_FLAGS if any(f in x for x in r)} == set(LG.R10W_DOSE_FLAGS)
+
+
+@pytest.mark.parametrize("adm,doses", SETS, ids=IDS)
+def test_h_and_f_differ_only_in_the_pair_flags(adm, doses):
+    docs = B.build(adm, doses)
+    ph, pf = dict(), dict()
+    for d, argv in ((ph, docs["h"]["argv"]), (pf, docs["f"]["argv"])):
+        for f, v in LG.flag_pairs(argv):
+            d.setdefault(f, []).append(tuple(v))
+    diff = {f for f in set(ph) | set(pf) if ph.get(f) != pf.get(f)}
+    assert diff == set(LG.R10S3_PAIR_FLAGS), diff
+    assert ph["--r10-hier-feed"] == [("live",)] and pf["--r10-hier-feed"] == [("const",)]
+    assert not any(f in ph for f in LG.R10S3_CONST_FLAGS) and all(f in pf for f in LG.R10S3_CONST_FLAGS)
+
+
+@pytest.mark.parametrize("adm,doses", SETS, ids=IDS)
+def test_every_L8_flag_and_value_is_present_and_the_instrument_is_the_gates(adm, doses):
+    for arm in "hf":
+        a = B.build(adm, doses)[arm]["argv"]
+        for f in LG.R10S3_L8_FLAGS:
+            assert LG.has_flag(a, f), f
+        for f, v in LG.R10S3_L8_VALUES.items():
+            assert LG.flag_values(a, f) == [v], f                                        # includes --uplink-grad on and --stop-at-step 21837 (defaults that would disable)
+        t, at = LG.r10s3_instrument(LG.r10s3_validate_admitted(adm))
+        assert LG.flag_values(a, "--grad-share-terms") == [t] and LG.flag_values(a, "--grad-share-at") == [at]
+        assert any("@@FILL" in x for x in a)                                           # the placeholders survive in the written argv
+
+
+def test_placeholders_for_the_labels_and_the_const_table():
+    d = B.build((), {})
+    assert LG.flag_values(d["h"]["argv"], "--r10-str-labels-md5") == ["@@FILL:r10_str_labels_md5@@"]
+    assert LG.flag_values(d["f"]["argv"], "--r10-hier-const") == ["@@FILL:r10_hier_const@@"]
+    assert not any("@@FILL" in x for x in B.build((), {})["h"]["argv"] if "labels" not in x and "str" not in x and "r10_" not in x)
+
+
+def test_a_lever_block_is_its_S2_argv_verbatim_and_a_dosed_one_is_fixed_with_the_controller_off():
+    a = B.build(("r10scr",), {})["h"]["argv"]
+    s2 = json.loads((B.RUNS_D / "nt-r10scr-s0.argv.json").read_text(encoding="utf-8"))["argv"]
+    for f, v in B.lever_block("r10scr", json.loads((B.RUNS_D / "nt-a1x-cont-s0.argv.json").read_text(encoding="utf-8"))["argv"], B.RUNS_D):
+        assert LG.flag_values(a, f) == list(v) == LG.flag_values(s2, f)
+    a = B.build(("r10wps",), {"r10wps": "88.5"})["h"]["argv"]
+    assert LG.flag_values(a, "--w-r10-wps") == ["88.5"] and not any(LG.has_flag(a, f) for f in LG.R10W_DOSE_FLAGS)
+    assert LG.has_flag(a, "--r10-wps") and LG.flag_values(a, "--r10-wps-labels-md5") == [LG.R10W_LABELS_MD5]
+    a = B.build(("r10bev",), {"r10bev": "17.2"})["h"]["argv"]
+    assert LG.flag_values(a, "--w-r10-bev-sem") == ["17.2"] and not any(LG.has_flag(a, f) for f in B.DOSE_SPEC["r10bev"][1])
+
+
+def test_the_seed1_pair_names_reseed_and_passes_the_pair_rule():
+    d = B.build((), {}, pair_seed=1)
+    assert d["h"]["run"] == "nt-r10s3h-s1" and LG.flag_values(d["f"]["argv"], "--r10-reseed") == ["1"]
+    assert LG.r10s3_pair_reasons(fill(d["h"]["argv"]), fill(d["f"]["argv"])) == []
+    assert rules("h", (), fill(d["h"]["argv"])) == []
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------- RED arms
+def test_RED_dropping_one_L8_flag_is_refused_by_the_gate():
+    docs = B.build((), {})
+    for drop in list(LG.R10S3_L8_VALUES) + ["--r10-tgp", "--r10-strategic-tac"]:
+        a = fill(docs["h"]["argv"])
+        assert rules("h", (), a) == []                                                  # control: the full argv is clean
+        r = rules("h", (), LG.set_flag(a, drop, None))
+        assert r and any(drop in x for x in r), (drop, r)
+
+
+def test_RED_f_with_a_live_feed_is_refused_by_the_pair_rule_and_the_profile():
+    docs = B.build((), {})
+    h, f = fill(docs["h"]["argv"]), fill(docs["f"]["argv"])
+    bad = LG.set_flag(f, "--r10-hier-feed", ["live"])
+    assert LG.r10s3_pair_reasons(h, bad) and any("--r10-hier-feed" in x for x in rules("f", (), bad))
+
+
+@pytest.mark.parametrize("lever", ["r10wps", "r10bev"])
+def test_RED_a_dosed_lever_without_dose_is_refused(lever):
+    with pytest.raises(B.Refused, match="--dose"):
+        B.build((lever,), {})
+    assert B.main(["--admitted", lever, "--out-dir", "x"]) == 3
+
+
+def test_RED_dose_for_an_undosed_or_unadmitted_lever_two_dosed_levers_and_bad_inputs_refuse():
+    for adm, doses in (((), {"r10wps": "9"}), (("r10scr",), {"r10scr": "9"}), (("r10bev", "r10wps"), {"r10bev": "1", "r10wps": "1"}), (("nope",), {})):
+        with pytest.raises(B.Refused):
+            B.build(adm, doses)
+    for bad in ("r10wps=0", "r10wps=-1", "r10wps", "r10wps=x", "r10wps=1,r10wps=2"):
+        with pytest.raises(B.Refused):
+            B.parse_doses([bad])
+    with pytest.raises(B.Refused):
+        B.build((), {}, pair_seed=-1)
+
+
+def test_RED_the_gate_catches_a_drifted_generated_argv():
+    docs = B.build(("r10scr",), {})
+    a = fill(docs["h"]["argv"])
+    assert rules("h", ("r10scr",), a) == []
+    assert rules("h", ("r10scr",), LG.set_flag(a, "--uplink-grad", ["off"]))
+    assert rules("h", ("r10scr",), LG.set_flag(a, "--online-pdm-scorer", None))
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------- the CLI
+def test_cli_writes_and_check_is_silent_on_a_match_and_fails_on_a_difference(tmp_path, capsys):
+    out = tmp_path / "o"
+    assert B.main(["--admitted", "r10scr", "--out-dir", str(out)]) == 0
+    capsys.readouterr()
+    assert B.main(["--admitted", "r10scr", "--out-dir", str(out), "--check"]) == 0
+    assert capsys.readouterr().out == ""
+    p = out / "nt-r10s3f-s0.argv.json"
+    p.write_bytes(p.read_bytes().replace(b"const", b"cOnst", 1))                        # RED: a hand edit
+    assert B.main(["--admitted", "r10scr", "--out-dir", str(out), "--check"]) == 1
+    assert B.main(["--admitted", "none", "--out-dir", str(out), "--check"]) == 1       # a different admitted set is a different file
+    assert sorted(x.name for x in out.iterdir()) == ["nt-r10s3f-s0.argv.json", "nt-r10s3h-s0.argv.json"]
+    raw = (out / "nt-r10s3h-s0.argv.json").read_bytes()
+    assert b"\r" not in raw and raw.endswith(b"\n")
+
+
+def test_RED_a_dose_other_than_the_one_the_profile_names_is_refused(monkeypatch):
+    docs = B.build(("r10wps",), {"r10wps": "88.5"})
+    monkeypatch.setattr(LG, "_r10s3_s2_delta", shim_delta({"r10wps": "77.0"}))          # the profile names 77.0; the argv carries 88.5
+    r = rules("h", ("r10wps",), fill(docs["h"]["argv"]))
+    assert r and any("--w-r10-wps" in x for x in r), r
