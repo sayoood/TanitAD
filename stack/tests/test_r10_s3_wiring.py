@@ -391,8 +391,8 @@ def test_the_trainer_and_loader_call_every_l8_hop():
     assert len(c["loader_attach"]) == 1 and c["loader_attach_before_strict_load"]
     assert len(c["train_stop_plan"]) == 1 and len(c["train_warm"]) >= 5       # the union exemption beside the four single-lever ones
     src = TRAINER.read_text(encoding="utf-8")
-    for needle in ("_r10str.attach_dataset(ds, args", "_r10str.item_fields(self._r10_str", "_r10s3res.warm_resume(model, opt, state, _r10s3_adm)",
-                   "_r10s3res.extend_ema_state(_ema_resume, _ema, model, _r10s3_adm)", "_r10run.reseed_data_position(", "_r10run.reseed_rng_state(",
+    for needle in ("_r10str.attach_dataset(ds, args", "_r10str.item_fields(self._r10_str", "_r10s3res.warm_resume(model, opt, state, _r10s3_adm, reopened=_r10s3res.reopened_for(args))",
+                   "_r10s3res.extend_ema_state(_ema_resume, _ema, model, _r10s3_adm, reopened=_r10s3res.reopened_for(args))", "_r10run.reseed_data_position(", "_r10run.reseed_rng_state(",
                    "_r10run.data_pos_extra(", "_stop.should_stop(step)", "_stop.is_final(step)", "**_dpos.get(\"_r10_extra\", {})", "dpos.get(\"_r10_extra\", {})"):
         assert needle in src, needle
     assert "    while step < args.steps:" in src                           # the pinned loop header of test_refc_v3_save_before_eval

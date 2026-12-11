@@ -11652,7 +11652,7 @@ def train(args) -> dict:
         if _r10s3_adm is not None:
             if _r10s3_union_warm:
                 # refcv10 S3: A1's ckpt.pt carries NONE of the declared groups -- the UNION exemption (refcv10_s3_resume): the missing keys must equal the admitted levers' declared prefixes, nothing else relaxes
-                _r10s3_warm = _r10s3res.warm_resume(model, opt, state, _r10s3_adm)
+                _r10s3_warm = _r10s3res.warm_resume(model, opt, state, _r10s3_adm, reopened=_r10s3res.reopened_for(args))      # MM 2026-12-11: + the modules A1 froze (--r10-strategic-tac)
                 print("[r10-s3] union warm restart: admitted %s, %d new tensors %s, optimiser re-keyed by position" % (
                     _r10s3_warm["admitted"], _r10s3_warm["n_new_keys"], _r10s3_warm["n_new_keys_by_lever"]), flush=True)
             else:
@@ -11693,7 +11693,8 @@ def train(args) -> dict:
         # refcv10 S3 --r10-reseed N (MM Q2): on a WARM restart only, the sampler permutation and every RNG stream come from N (r10_s3_run); an ordinary resume of a reseeded run rebuilds
         # the sampler from the recorded N. OFF: `resume_data_position` exactly as before (the sampler seed is --seed).
         _r10_reseed = _r10run.reseed_of(args)
-        _r10run.check_context(args, warm_restart=_r10s3_warm is not None, state=state)
+        if _r10run.check_context(args, warm_restart=_r10s3_warm is not None, state=state) == "resume":
+            _r10_reseed = None              # MM 2026-12-11: the supervisor's relaunch of a reseeded run -- the recorded N is in effect; resume exactly
         if _r10_reseed is not None:
             _data_order.update({"r10_reseed": _r10run.reseed_data_position(state, _train_sampler, len(ds), args.batch, _r10_reseed)})
         else:
@@ -11708,6 +11709,7 @@ def train(args) -> dict:
         if _r10_reseed is not None:                 # refcv10 S3: every stream of the checkpoint replaced by one derived from N (same schema: rng_state_restore consumes it unchanged)
             if _rng_resume is None:
                 _r10run.seed_global_streams(_r10_reseed)
+                _data_order["r10_reseed_dedicated"] = _r10run.reseed_dedicated_owners(_dedicated_generator_owners(model), _r10_reseed)      # MM 2026-12-11: A1's ckpt has no rng -> r8_gen would replay seed 0's draws
             else:
                 _rng_resume = _r10run.reseed_rng_state(_rng_resume, _r10_reseed)
                 _data_order["r10_reseed_rng_digest"] = _r10run.rng_digest(_rng_resume)
@@ -12250,7 +12252,7 @@ def train(args) -> dict:
                 if _wpi_warm is not None:                  # refcv10 P3 --wp-index: the shadow gains the four bias heads (live init); everything else is the checkpoint's
                     _ema_resume = _wpires.extend_ema_state(_ema_resume, _ema, model)
                 if _r10s3_warm is not None:                # refcv10 S3: the shadow gains the UNION's new tensors (live init); everything else is the checkpoint's
-                    _ema_resume = _r10s3res.extend_ema_state(_ema_resume, _ema, model, _r10s3_adm)
+                    _ema_resume = _r10s3res.extend_ema_state(_ema_resume, _ema, model, _r10s3_adm, reopened=_r10s3res.reopened_for(args))
                 _ema.load_state_dict(_ema_resume, model)
             except _wema.EMAStateError as e:
                 raise SystemExit(f"[v3] ⛔ resume REFUSED: the checkpoint's EMA does not fit this run: {e}")

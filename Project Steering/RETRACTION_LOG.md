@@ -19244,3 +19244,23 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - Same family as "a correct formula applied under the wrong units".
 - Before comparing a gradient statistic with a band, name the formula of BOTH: the one the number came from and the one the band is defined on.
 - `ratio`, `cos`, `proj` and projection `share` are four different statistics that are all logged as fractions.
+
+## 2026-12-11 — R-S3-A1STR-1: I recorded that A1's strategic parameters trained because A1's zero-gradient gate listed no strategic offender; they never trained -- A1 froze them, and a frozen parameter is not in the population that gate checks (Master Mind)
+
+**What was claimed.**
+- GOALS `D-S3-GATE-1` (landed bc588869): "A1 strategic premise (SPEC 2.3 UNVERIFIED) RESOLVED ... the strategic allow patterns matched NO offender, so every strategic param has non-zero Adam state (MEASURED by the gate)."
+- Source: `/home/nvidia/r8ns/nt/runs/nt-a1-s0/zerograd_gate.txt` (VERDICT PASS; registered 822, trained 801; 'WARN unused --allow pattern' for every strategic pattern).
+
+**What is true (MEASURED on A1's real ckpt.pt, md5 ab27768c, by the S3 warm-restart rehearsal).**
+- A1 trained under `--no-strategic`. The six modules `--r10-strategic-tac` re-opens are in A1's state_dict, but in neither its optimiser (822 params) nor its EMA shadow (1,035 tensors).
+- Their values are init: `gstr_film` and `nav_to_str` are exactly 0, the rest at init magnitude.
+- The gate's 'registered' population IS the optimiser's parameters. A frozen parameter is never registered, so it can never be an offender: 'no offender matched the pattern' said nothing about it.
+
+**How it was found.** The real-checkpoint rehearsal (needed because the launch gate's G-LIVE smoke never loads A1's checkpoint) refused at the optimiser re-key: 506 saved tensors against 520 built ones, the 14 extra being exactly those modules.
+
+**Impact.** No GPU-hour was decided on it. It was corrected before any S3 card was sealed; the S3 card must state that the strategic layer trains from init. Without the rehearsal the first S3 fire would have refused at its warm restart.
+
+**Class / rule: AN EMPTY OFFENDER LIST IS A CLAIM ABOUT THE PROBE'S POPULATION.**
+- Same family as "a zero is a claim about the probe" and "absence found at one location is not absence".
+- Before reading 'no offender' as 'trained', name the population the probe enumerates (here: optimiser params) and check the object is IN it.
+- An 'unused allow pattern' warning means the pattern matched nothing in that population -- which is also what a frozen or unbuilt module gives.

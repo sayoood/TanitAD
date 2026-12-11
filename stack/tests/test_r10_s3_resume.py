@@ -432,3 +432,146 @@ def test_tgp_prefixes_are_wp2s_own_constant():
     from tanitad.refs import refcv10_s3_resume as R
     from tanitad.refs import refcv10_tgp as T
     assert R._TGP_PREFIXES == tuple(T.KEY_PREFIXES) and len(R._TGP_PREFIXES) == 3
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------- F-4
+# MM 4a3d05 2026-12-11: what the warm-restart rehearsal on A1's REAL ckpt.pt (md5 ab27768c) found and the toys above never modelled:
+# A1 trained under --no-strategic, so the six modules --r10-strategic-tac re-opens are IN its state_dict but in NEITHER its optimiser NOR its
+# EMA shadow. They are a DECLARED re-opened set (WP8's R10_STR_TAC_REOPENED): loaded bit-exact, fresh Adam state, EMA from the loaded values.
+from tanitad.refs import refcv8_conditioning as r8c  # noqa: E402
+from tanitad.train import declared_vs_built as dvb  # noqa: E402
+
+
+class ToyS(Toy):
+    """Toy + the six strategic modules under their REAL names (WP8's constant)."""
+
+    def __init__(self, levers=(), frozen_strategic=False):
+        super().__init__(levers)
+        self.core.strategic = nn.Module()
+        self.core.strategic.gru = nn.Linear(2, 2)
+        self.core.strategic.proj = nn.Linear(2, 2)
+        self.nav_to_str = nn.Linear(2, 2)
+        self.str_goal_head = nn.Linear(2, 2)
+        self.gstr_embed = nn.Linear(2, 2)
+        self.gstr_film = nn.Linear(2, 2)
+        if frozen_strategic:
+            for n, q in self.named_parameters():
+                if any(n == s or n.startswith(s + ".") for s in dvb.R10_STR_TAC_REOPENED):
+                    q.requires_grad_(False)
+
+
+def _opt_trainable(model):
+    g0 = [q for n, q in model.named_parameters() if n.startswith("core.") and q.requires_grad]
+    g1 = [q for n, q in model.named_parameters() if not n.startswith("core.") and q.requires_grad]
+    return torch.optim.Adam([{"params": g0, "lr": 1e-3}, {"params": g1, "lr": 2e-3}])
+
+
+def _strategic_names(m):
+    return [n for n, _ in m.named_parameters() if any(n == s or n.startswith(s + ".") for s in dvb.R10_STR_TAC_REOPENED)]
+
+
+def _a1_frozen_ckpt(trained_strategic=False, steps=3):
+    """A1's SHAPE: strategic frozen (not in the optimiser, not in the EMA shadow); `trained_strategic` = a source that DID train them."""
+    torch.manual_seed(0)
+    m = ToyS(frozen_strategic=not trained_strategic)
+    opt = _opt_trainable(m)
+    ema = wema.WeightEMA(m, 0.9)
+    for _ in range(steps):
+        opt.zero_grad()
+        loss = m(torch.randn(5, 4)).pow(2).mean() + sum(q.pow(2).sum() for n, q in m.named_parameters() if n in _strategic_names(m) and q.requires_grad)
+        loss.backward()
+        opt.step()
+        ema.update(m)
+    esd = copy.deepcopy(ema.state_dict())
+    if not trained_strategic:
+        for n in _strategic_names(m):
+            esd["shadow"].pop(n, None)                                       # A1's EMA holds none of them (MEASURED: 1,035 tensors, no strategic)
+    return {"model": {k: v.clone() for k, v in m.state_dict().items()}, "opt": copy.deepcopy(opt.state_dict()), "ema": esd, "step": steps}
+
+
+def _on():
+    return argparse.Namespace(r10_strategic_tac=True)
+
+
+def test_f4_reopened_for_is_wp8s_constant_and_off_is_empty():
+    assert U.reopened_for(_on()) == tuple(dvb.R10_STR_TAC_REOPENED) and len(U.reopened_for(_on())) == 6
+    assert U.reopened_for(argparse.Namespace()) == () and U.reopened_for(argparse.Namespace(r10_strategic_tac=False)) == ()
+
+
+def test_f4_the_a1_shape_REFUSES_without_the_declared_set_and_restarts_with_it():
+    st = _a1_frozen_ckpt()
+    lev = ("r10_tgp",)
+    m, opt = (lambda mm: (mm, _opt_trainable(mm)))(ToyS(lev))
+    with pytest.raises(SystemExit, match="refusing to re-key by position"):       # the rehearsal's MEASURED refusal, reproduced on the toy
+        U.warm_resume(m, opt, st, lev)
+    torch.manual_seed(1)
+    m, opt = (lambda mm: (mm, _opt_trainable(mm)))(ToyS(lev))
+    rec = U.warm_resume(m, opt, st, lev, reopened=U.reopened_for(_on()))
+    strat = _strategic_names(m)
+    assert rec["reopened"]["n_tensors"] == len(strat) == 12 and rec["reopened"]["prefixes"] == list(dvb.R10_STR_TAC_REOPENED)
+    for k, v in st["model"].items():                                           # every A1 tensor bit-exact, the re-opened ones included
+        assert torch.equal(m.state_dict()[k], v)
+    names = {id(q): n for n, q in m.named_parameters()}
+    carried = [names[id(q)] for q in opt.state]
+    assert len(carried) == len(st["opt"]["state"]) and not set(carried) & set(strat)    # Adam state for A1's trained params only
+    assert not any(U.is_declared(n, lev) for n in carried)
+    ema = wema.WeightEMA(m, 0.9)
+    with pytest.raises(SystemExit, match="live tensors outside the union are absent"):  # the EMA half without the set: still REFUSES
+        U.extend_ema_state(st["ema"], ema, m, lev)
+    out = U.extend_ema_state(st["ema"], ema, m, lev, reopened=U.reopened_for(_on()))
+    assert sorted(out["r10_s3_added_reopened"]) == sorted(strat)
+    for n in strat:                                                            # the re-opened shadow starts from the LOADED (A1) values
+        assert torch.equal(out["shadow"][n], st["model"][n])
+    assert all(U.is_declared(n, lev) for n in out["r10_s3_added"])
+
+
+def test_f4_RED_a_source_that_trained_the_modules_or_a_build_that_keeps_them_frozen_refuses():
+    lev = ("r10_tgp",)
+    st = _a1_frozen_ckpt(trained_strategic=True)                              # they ARE in its optimiser: re-opening them would drop real state
+    m = ToyS(lev)
+    with pytest.raises(SystemExit, match="refusing to re-key by position"):
+        U.warm_resume(m, _opt_trainable(m), st, lev, reopened=U.reopened_for(_on()))
+    st = _a1_frozen_ckpt()
+    m = ToyS(lev, frozen_strategic=True)                                       # declared re-opened, but the build left them frozen
+    with pytest.raises(SystemExit, match="still frozen"):
+        U.warm_resume(m, _opt_trainable(m), st, lev, reopened=U.reopened_for(_on()))
+    m = ToyS(lev)
+    st2 = copy.deepcopy(st)
+    st2["model"] = {k: v for k, v in st2["model"].items() if not k.startswith("gstr_film.")}
+    with pytest.raises(SystemExit):                                            # a re-opened module absent from the checkpoint is never fresh-initialised
+        U.warm_resume(m, _opt_trainable(m), st2, lev, reopened=U.reopened_for(_on()))
+
+
+def test_f4_the_supervisors_relaunch_of_a_reseeded_run_resumes_and_a_different_n_refuses():
+    on = argparse.Namespace(r10_reseed=1)
+    st = {"data_pos": {"step": 100, "r10_reseed": 1}}
+    assert R.check_context(on, warm_restart=False, state=st) == "resume"     # same gated argv after a crash: resume exactly
+    with pytest.raises(SystemExit, match="plain resume"):
+        R.check_context(argparse.Namespace(r10_reseed=2), warm_restart=False, state=st)
+    with pytest.raises(SystemExit, match="plain resume"):
+        R.check_context(on, warm_restart=False, state={"data_pos": {"step": 100}})     # never reseeded
+    assert R.check_context(on, warm_restart=True, state={"data_pos": {"step": 0}}) == "warm"
+    assert R.check_context(argparse.Namespace(), warm_restart=False, state=st) is None
+
+
+def test_f4_dedicated_generators_are_reseeded_from_n_when_the_checkpoint_has_no_rng(T):
+    class Holder(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.dec = nn.Linear(2, 2)
+            self.dec.r8_gen = r8c.R8Generator(0)
+
+    a, b = Holder(), Holder()
+    base = a.dec.r8_gen.rand((4,), "cpu")                                     # the build seed's draws (both pairs, before the fix)
+    ow_a, ow_b = T._dedicated_generator_owners(a), T._dedicated_generator_owners(b)
+    assert list(ow_a) == ["dec:r8_gen"]
+    sa = R.reseed_dedicated_owners(ow_a, 1)
+    sb = R.reseed_dedicated_owners(ow_b, 1)
+    assert sa == sb and sa["dec:r8_gen"] != 0 and a.dec.r8_gen._g == {}           # the stale per-device generator is dropped
+    da, db = a.dec.r8_gen.rand((4,), "cpu"), b.dec.r8_gen.rand((4,), "cpu")
+    assert torch.equal(da, db) and not torch.equal(da, base)                   # deterministic in N, and NOT the seed-0 stream
+    c = Holder()
+    R.reseed_dedicated_owners(T._dedicated_generator_owners(c), 2)
+    assert not torch.equal(c.dec.r8_gen.rand((4,), "cpu"), da)                 # another N, another stream
+    with pytest.raises(SystemExit, match="no \\(seed, _g\\)"):
+        R.reseed_dedicated_owners({"x:y": object()}, 1)

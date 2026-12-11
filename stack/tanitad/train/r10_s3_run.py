@@ -88,20 +88,27 @@ def check_args(args) -> None:
         raise SystemExit(f"{_TAG} --stop-at-step {k}: must lie in (0, --steps {int(args.steps)}] -- a step past --steps is never reached")
 
 
-def check_context(args, *, warm_restart: bool, state: dict | None) -> None:
-    """``--r10-reseed`` needs a WARM restart (A1's checkpoint into a new S3 run). Refuses a fresh start and a plain (strict) resume
-    of an S3 run, and a checkpoint that already records a reseed. OFF (``None``): returns without looking at anything."""
+def check_context(args, *, warm_restart: bool, state: dict | None):
+    """``--r10-reseed`` needs a WARM restart (A1's checkpoint into a new S3 run). Refuses a fresh start, a plain resume of a run that
+    was NOT reseeded with the same N, and a warm restart from a checkpoint that already records a reseed. OFF (``None``): returns None
+    without looking at anything. Returns "warm" (apply the reseed) or "resume" (MM 4a3d05 2026-12-11: the SUPERVISOR's relaunch of
+    a reseeded run carries the same gated argv, `--r10-reseed N` included; the checkpoint records the same N, so the reseed is already
+    in effect and is NOT applied again -- the run resumes exactly. Without this a seed-1 run could not survive one crash)."""
     n = reseed_of(args)
     if n is None:
-        return
+        return None
     if state is None:
         raise SystemExit(f"{_TAG} --r10-reseed {n} REFUSED: there is no checkpoint to restart from (a fresh start has no order to replace)")
     if not warm_restart:
+        rec = (state.get("data_pos") or {}).get("r10_reseed")
+        if rec is not None and int(rec) == int(n):
+            return "resume"
         raise SystemExit(f"{_TAG} --r10-reseed {n} REFUSED: this launch is a plain resume, not a warm restart. A reseed is declared "
                          "once, at the warm restart, and recorded; resume the S3 run without the flag")
     dp = state.get("data_pos") or {}
     if "r10_reseed" in dp:
         raise SystemExit(f"{_TAG} --r10-reseed {n} REFUSED: the checkpoint already records reseed {dp['r10_reseed']}")
+    return "warm"
 
 
 # --------------------------------------------------------------------------- #
@@ -191,6 +198,22 @@ def reseed_rng_state(rng_state: dict, n: int) -> dict:
     out["dedicated"] = {k: {dk: _gen_state(st.detach().cpu().to(torch.uint8), _sub_seed(n, f"{k}/{dk}"), f"{k}/{dk}")
                             for dk, st in sorted(d.items())} for k, d in (rng_state.get("dedicated") or {}).items()}
     out["r10_reseed"] = n
+    return out
+
+
+def reseed_dedicated_owners(owners: dict, n: int) -> dict:
+    """MM 4a3d05 2026-12-11 (MEASURED by the real-ckpt rehearsal): A1's ckpt.pt has NO ``rng``, so no dedicated generator is restored
+    and every model-owned R8Generator-type owner (the decoder's ``r8_gen``: the TGP teacher, man-TF and r8 coins) restarts at its BUILD
+    seed -- the SAME draws in the seed-0 and the seed-1 pair. ``owners`` = the trainer's ``_dedicated_generator_owners(model)``; each
+    owner gets the seed derived from (N, its key) and drops its per-device generators so they re-seed lazily. Returns {key: seed}."""
+    out = {}
+    for k, o in sorted(owners.items()):
+        if not hasattr(o, "seed") or not isinstance(getattr(o, "_g", None), dict):
+            raise SystemExit(f"{_TAG} --r10-reseed REFUSED: dedicated generator owner {k!r} has no (seed, _g) to reseed")
+        s = _sub_seed(int(n), "dedicated/" + k)
+        o.seed = s
+        o._g.clear()
+        out[k] = s
     return out
 
 

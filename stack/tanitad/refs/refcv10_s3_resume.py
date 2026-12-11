@@ -48,6 +48,23 @@ _TAG = "[r10-s3]"
 from tanitad.refs import refcv10_tgp as _tgp  # noqa: E402  (MM 2026-12-10, Q-A: WP2 landed at 043f2b0b; its own constant, so it cannot drift)
 _TGP_PREFIXES = tuple(_tgp.KEY_PREFIXES)
 
+#: MM 4a3d05 2026-12-11 (MEASURED by the warm-restart rehearsal on A1's REAL ckpt.pt, md5 ab27768c): A1 trained under `--no-strategic`, so
+#: the six modules `--r10-strategic-tac` re-opens are IN A1's state_dict (init values: `gstr_film` / `nav_to_str` exactly 0) but in
+#: NEITHER its optimiser (822 params) NOR its EMA shadow (1,035 tensors). They are not NEW keys (the strict load takes them, bit-exact),
+#: so the union cannot hold them; they are a separate DECLARED set: excluded from the by-position re-key (fresh Adam state, as a frozen
+#: parameter never had any), and their EMA shadow starts from the loaded values. The set is WP8's own constant (the bypass exemption,
+#: SPEC 8.1 Q11), so the two cannot drift. Empty unless the lever is on (`reopened_for`).
+from tanitad.train.declared_vs_built import R10_STR_TAC_REOPENED as _STR_REOPENED  # noqa: E402
+
+
+def reopened_for(args) -> tuple:
+    """The re-opened module paths of this launch: the six strategic modules when `--r10-strategic-tac` is on, else ()."""
+    return tuple(_STR_REOPENED) if bool(getattr(args, "r10_strategic_tac", False)) else ()
+
+
+def _in_reopened(name: str, reopened) -> bool:
+    return any(name == p or name.startswith(p + ".") for p in reopened)
+
 
 @dataclass(frozen=True)
 class Lever:
@@ -120,10 +137,12 @@ def load_model(model, state_model: dict, admitted) -> dict:
     return {"new_keys": missing, "by_lever": by_lever}
 
 
-def remap_optimizer_state(opt, saved: dict, model, admitted) -> dict:
-    """A state dict loadable into ``opt`` from a checkpoint optimiser saved WITHOUT the union's parameters (re-keyed by position)."""
+def remap_optimizer_state(opt, saved: dict, model, admitted, reopened=()) -> dict:
+    """A state dict loadable into ``opt`` from a checkpoint optimiser saved WITHOUT the union's parameters (re-keyed by position).
+    ``reopened``: module paths FROZEN in the source run (in its state_dict, not in its optimiser): excluded from the re-key like the
+    union's, so they start with fresh Adam state. A source that DID train them has them in its groups, and the count then REFUSES."""
     levers = declared(admitted)
-    new_ids = {id(p) for n, p in model.named_parameters() if any(lv.matches(n) for lv in levers)}
+    new_ids = {id(p) for n, p in model.named_parameters() if any(lv.matches(n) for lv in levers) or _in_reopened(n, reopened)}
     sg = saved["param_groups"]
     if len(sg) != len(opt.param_groups):
         raise SystemExit(f"{_TAG} optimiser groups: checkpoint {len(sg)} != built {len(opt.param_groups)}")
@@ -133,7 +152,7 @@ def remap_optimizer_state(opt, saved: dict, model, admitted) -> dict:
         old_in_cur = [p for p in g_cur["params"] if id(p) not in new_ids]
         if len(old_in_cur) != len(g_old["params"]):
             raise SystemExit(f"{_TAG} optimiser group {gi}: the checkpoint has {len(g_old['params'])} tensors, the built group has "
-                             f"{len(old_in_cur)} non-union tensors -- refusing to re-key by position")
+                             f"{len(old_in_cur)} non-union tensors (re-opened excluded: {list(reopened)}) -- refusing to re-key by position")
         cur_ids = cur_sd["param_groups"][gi]["params"]
         pos = {id(p): cur_ids[k] for k, p in enumerate(g_cur["params"])}
         for p_old_idx, p in zip(g_old["params"], old_in_cur):
@@ -145,16 +164,20 @@ def remap_optimizer_state(opt, saved: dict, model, admitted) -> dict:
     return {"state": new_state, "param_groups": new_groups}
 
 
-def extend_ema_state(ema_sd: dict, ema, model, admitted) -> dict:
-    """A copy of the checkpoint's EMA state whose shadow also holds the union's new tensors (from the live fresh values)."""
+def extend_ema_state(ema_sd: dict, ema, model, admitted, reopened=()) -> dict:
+    """A copy of the checkpoint's EMA state whose shadow also holds the union's new tensors (from the live fresh values) and the
+    re-opened modules' tensors (from the live values = the checkpoint's state_dict, which the strict load put there)."""
     levers = declared(admitted)
     live = ema._live_checked(model)
     sh = dict(ema_sd["shadow"])
-    added = []
+    added, added_reopened = [], []
     for n in live:
         if any(lv.matches(n) for lv in levers) and n not in sh:
             sh[n] = ema.shadow[n].detach().clone()
             added.append(n)
+        elif _in_reopened(n, reopened) and n not in sh:
+            sh[n] = ema.shadow[n].detach().clone()
+            added_reopened.append(n)
     if not added:
         raise SystemExit(f"{_TAG} EMA: the model has no union tensors missing from the checkpoint's shadow")
     stray = [n for n in live if n not in sh]
@@ -163,15 +186,40 @@ def extend_ema_state(ema_sd: dict, ema, model, admitted) -> dict:
     out = dict(ema_sd)
     out["shadow"] = sh
     out["r10_s3_added"] = added
+    out["r10_s3_added_reopened"] = added_reopened
     return out
 
 
-def warm_resume(model, opt, state: dict, admitted) -> dict:
+def _check_reopened(model, opt, state_model: dict, reopened) -> dict:
+    """Each declared re-opened module must be BUILT, TRAINABLE (in the optimiser) and IN the checkpoint's state_dict."""
+    if not reopened:
+        return {"prefixes": [], "n_tensors": 0, "n_params": 0}
+    in_opt = {id(p) for g in opt.param_groups for p in g["params"]}
+    named = dict(model.named_parameters())
+    bad = []
+    for pre in reopened:
+        ps = [n for n in named if _in_reopened(n, (pre,))]
+        if not ps:
+            bad.append(f"{pre}: not built")
+        elif not all(id(named[n]) in in_opt for n in ps):
+            bad.append(f"{pre}: built but not in the optimiser (still frozen)")
+        elif not all(n in state_model for n in ps):
+            bad.append(f"{pre}: absent from the checkpoint (a re-opened module is loaded, never initialised fresh)")
+    if bad:
+        raise SystemExit(f"{_TAG} warm restart REFUSED: declared re-opened module(s) {bad}")
+    ns = sorted(n for n in named if _in_reopened(n, reopened))
+    return {"prefixes": list(reopened), "n_tensors": len(ns), "n_params": int(sum(named[n].numel() for n in ns)), "tensors": ns}
+
+
+def warm_resume(model, opt, state: dict, admitted, reopened=()) -> dict:
     """The model + optimiser half of the exempt resume (the EMA half runs where the EMA exists). Returns the record for config.json."""
     if not needs_warm_restart(state, admitted):
         raise SystemExit(f"{_TAG} warm restart: the checkpoint already carries every declared group -- use the strict resume")
     info = load_model(model, state["model"], admitted)
-    opt.load_state_dict(remap_optimizer_state(opt, state["opt"], model, admitted))
+    reo = _check_reopened(model, opt, state["model"], reopened)
+    opt.load_state_dict(remap_optimizer_state(opt, state["opt"], model, admitted, reopened))
     return {"schema": SCHEMA, "admitted": sorted(admitted), "new_keys": info["new_keys"], "n_new_keys": len(info["new_keys"]),
             "n_new_keys_by_lever": {k: len(v) for k, v in info["by_lever"].items()},
-            "optimizer": "re-keyed by position; new params fresh (lazy Adam state)", "ema": "new tensors from live init"}
+            "reopened": {k: v for k, v in reo.items() if k != "tensors"},
+            "optimizer": "re-keyed by position; new + re-opened params fresh (lazy Adam state)",
+            "ema": "new tensors from live init; re-opened tensors from the loaded checkpoint values"}
