@@ -131,11 +131,13 @@ def val(flag):
             v = a[i + 1]
     return v
 # no trailing newline: a Windows python writes "\r\n" into $(...), and bash keeps the \r
-sys.stdout.write((val("--out") or "") + "\t" + (val("--steps") or ""))
+sys.stdout.write((val("--out") or "") + "\t" + (val("--steps") or "") + "\t" + (val("--stop-at-step") or ""))
 PYEOF
 )"
 ARGV_OUT="${ARGV_FACTS%%$'\t'*}"
-ARGV_STEPS="${ARGV_FACTS##*$'\t'}"
+ARGV_REST="${ARGV_FACTS#*$'\t'}"
+ARGV_STEPS="${ARGV_REST%%$'\t'*}"
+ARGV_STOP="${ARGV_REST#*$'\t'}"
 if [ -z "$ARGV_OUT" ] || [ -z "$ARGV_STEPS" ]; then
   echo "[sup:${ARM}] REFUSED: the gated argv ${GATE_ARGV_FILE} carries no --out / --steps"
   exit 5
@@ -150,6 +152,26 @@ if [ -n "${STEPS:-}" ] && [ "$STEPS" != "$ARGV_STEPS" ]; then
 fi
 OUT_DIR="$ARGV_OUT"
 STEPS="$ARGV_STEPS"
+
+# refcv10 S3 --stop-at-step K (WP12): the trainer leaves the loop after step K while the LR schedule still reads --steps
+# (r10_s3_run.StopPlan). The COMPLETION target is then K, not STEPS: a stopped run is finished at K and a relaunch would be
+# refused by the trainer ("nothing to do"). STEPS (the schedule, checked against the manifest) is unchanged. Default OFF:
+# with no --stop-at-step in the gated argv (or K == --steps, which the trainer treats as no stop) TARGET == STEPS and every
+# path below is today's. The trainer logs a metrics row on the final step, so the test is >= K (no -1 slack needed).
+STOP_AT=""
+TARGET="$STEPS"
+if [ -n "$ARGV_STOP" ]; then
+  case "$ARGV_STOP$STEPS" in
+    *[!0-9]*) echo "[sup:${ARM}] REFUSED: the gated argv carries --stop-at-step ${ARGV_STOP} / --steps ${STEPS}: both must be positive integers"; exit 5 ;;
+  esac
+  if [ "$ARGV_STOP" -le 0 ] || [ "$ARGV_STOP" -gt "$STEPS" ]; then
+    echo "[sup:${ARM}] REFUSED: --stop-at-step ${ARGV_STOP} must lie in (0, --steps ${STEPS}]"; exit 5
+  fi
+  if [ "$ARGV_STOP" -lt "$STEPS" ]; then
+    STOP_AT="$ARGV_STOP"
+    TARGET="$STOP_AT"
+  fi
+fi
 
 LOCK="${RUNS_DIR}/${ARM}.lock"
 LOG="${OUT_DIR}/train.log"
@@ -273,7 +295,7 @@ PYEOF
 run_is_complete() {
   local mj="${OUT_DIR}/metrics.jsonl"
   [ -s "$mj" ] || return 1
-  "$PYTHON" - "$mj" "$STEPS" <<'PYEOF' 200>&-
+  "$PYTHON" - "$mj" "$STEPS" "$STOP_AT" <<'PYEOF' 200>&-
 import json, sys
 steps = []
 try:
@@ -290,15 +312,27 @@ try:
                 steps.append(r["step"])
 except Exception:
     sys.exit(1)
+if sys.argv[3]:                      # --stop-at-step K: the trainer's last row is step K itself
+    sys.exit(0 if steps and max(steps) >= int(sys.argv[3]) else 1)
 sys.exit(0 if steps and max(steps) >= int(sys.argv[2]) - 1 else 1)
 PYEOF
 }
 
 write_done_marker() {
   local final_step="$1"
-  "$PYTHON" - "$DONE_MARKER" "$ARM" "$final_step" "$STEPS" "$OUT_DIR" "$GATE_TOKEN" "$ZG_SUMMARY" <<'PYEOF' 200>&-
+  "$PYTHON" - "$DONE_MARKER" "$ARM" "$final_step" "$STEPS" "$OUT_DIR" "$GATE_TOKEN" "$ZG_SUMMARY" "$STOP_AT" <<'PYEOF' 200>&-
 import json, sys, time
-path, arm, final_step, steps, out_dir, token, zg_summary = sys.argv[1:8]
+path, arm, final_step, steps, out_dir, token, zg_summary, stop_at = sys.argv[1:9]
+extra = {}
+if stop_at:                            # --stop-at-step K: carry the trainer's own r10_stop record (read BEFORE the overwrite)
+    extra["stop_at_step"] = int(stop_at)
+    try:
+        with open(path, "r", encoding="utf-8") as sfh:
+            r10 = json.load(sfh).get("r10_stop")
+        if isinstance(r10, dict):
+            extra["r10_stop"] = r10
+    except Exception:
+        pass                           # absent / unreadable summary: nothing carried, never an error
 try:                                   # G5: the zero-gradient gate's record rides in the marker
     with open(zg_summary, "r", encoding="utf-8") as zfh:
         zg = json.load(zfh)
@@ -308,6 +342,7 @@ with open(path, "w", encoding="utf-8") as fh:
     json.dump({
         "done": True, "arm": arm,
         "final_step": int(final_step), "steps_requested": int(steps),
+        **extra,
         "out_dir": out_dir, "gate_token": token,
         "zerograd_gate": zg,
         "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -325,8 +360,8 @@ PYEOF
 zg_decide() {
   "$PYTHON" - "$@" <<'PYEOF' 200>&-
 import json, sys
-mode, rc, jp, ckpt, outp, final_step, steps = sys.argv[1:8]
-pats = sys.argv[8:]
+mode, rc, jp, ckpt, outp, final_step, steps, target, stop_at = sys.argv[1:10]
+pats = sys.argv[10:]
 def _flags(flag):
     return [pats[i + 1] for i in range(0, len(pats) - 1, 2) if pats[i] == flag]
 rc = int(rc)
@@ -364,7 +399,7 @@ summary = {
     "status": status, "reason": reason, "gate_exit_code": rc, "gate_verdict": (rep or {}).get("verdict"),
     "gate_version": (rep or {}).get("gate_version"), "ckpt": ckpt, "ckpt_step": ckstep,
     "final_step": int(final_step), "steps_requested": int(steps),
-    "ckpt_step_is_final": (ckstep is not None and int(ckstep) >= int(steps)),
+    "ckpt_step_is_final": (ckstep is not None and int(ckstep) >= int(target)),
     "n_registered": opt.get("n_registered"), "n_trained": opt.get("n_trained"),
     "n_untrained": len(off), "untrained": off,
     "failed_controls": [c.get("pattern") for c in ((rep or {}).get("controls") or []) if not c.get("ok")],
@@ -373,6 +408,8 @@ summary = {
     "param_names_source": ((rep or {}).get("alignment") or {}).get("param_names_source"),
     "gate_report": jp,
 }
+if stop_at:
+    summary["stop_at_step"] = int(stop_at)
 with open(outp, "w", encoding="utf-8") as fh:
     json.dump(summary, fh, indent=2)
 sys.stdout.write(status)
@@ -411,10 +448,10 @@ zerograd_check() {   # $1 = final step
     "$PYTHON" "$ZG_SCRIPT" --ckpt "$ZG_CKPT" --json-out "$ZG_JSON" --sha256 ${ZG_ARGS[@]+"${ZG_ARGS[@]}"} > "$ZG_TXT" 2>&1 200>&-
     zrc=$?
   fi
-  ZG_STATUS="$(zg_decide "$ZG_MODE" "$zrc" "$ZG_JSON" "$ZG_CKPT" "$ZG_SUMMARY" "$fs" "$STEPS" ${ZG_ARGS[@]+"${ZG_ARGS[@]}"})"
+  ZG_STATUS="$(zg_decide "$ZG_MODE" "$zrc" "$ZG_JSON" "$ZG_CKPT" "$ZG_SUMMARY" "$fs" "$STEPS" "$TARGET" "$STOP_AT" ${ZG_ARGS[@]+"${ZG_ARGS[@]}"})"
   [ -n "$ZG_STATUS" ] || ZG_STATUS=UNEVALUATED
   if grep -q '"ckpt_step_is_final": false' "$ZG_SUMMARY" 2>/dev/null 200>&-; then
-    log "⚠️ the gate read a checkpoint whose step is BELOW the requested ${STEPS} (or carries none): its verdict is"
+    log "⚠️ the gate read a checkpoint whose step is BELOW the requested ${TARGET} (or carries none): its verdict is"
     log "   about that earlier state, not the final one -- see ckpt_step in ${ZG_SUMMARY}."
   fi
   if [ -s "$ZG_TXT" ]; then
@@ -424,9 +461,9 @@ zerograd_check() {   # $1 = final step
 }
 
 write_zerograd_fail_marker() {   # $1 = final step
-  "$PYTHON" - "$ZG_FAIL_MARKER" "$ARM" "$1" "$STEPS" "$OUT_DIR" "$ZG_SUMMARY" "$ZG_JSON" <<'PYEOF' 200>&-
+  "$PYTHON" - "$ZG_FAIL_MARKER" "$ARM" "$1" "$STEPS" "$OUT_DIR" "$ZG_SUMMARY" "$ZG_JSON" "$STOP_AT" <<'PYEOF' 200>&-
 import json, sys, time
-path, arm, final_step, steps, out_dir, zg_summary, zg_json = sys.argv[1:8]
+path, arm, final_step, steps, out_dir, zg_summary, zg_json, stop_at = sys.argv[1:9]
 def _load(p):
     try:
         with open(p, "r", encoding="utf-8") as fh:
@@ -437,7 +474,9 @@ summary = _load(zg_summary) or {"status": "UNEVALUATED", "reason": "no zerograd 
 with open(path, "w", encoding="utf-8") as fh:
     json.dump({
         "zerograd_fail": True, "status": summary.get("status"), "reason": summary.get("reason"), "arm": arm,
-        "final_step": int(final_step), "steps_requested": int(steps), "out_dir": out_dir,
+        "final_step": int(final_step), "steps_requested": int(steps),
+        **({"stop_at_step": int(stop_at)} if stop_at else {}),
+        "out_dir": out_dir,
         "zerograd_summary": summary, "gate_report": _load(zg_json),
         "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "note": ("Written by sup_refcv7.sh INSTEAD of the done-marker. Its presence makes every later supervisor "
@@ -617,7 +656,7 @@ while [ "$launch" -lt "$MAX_RELAUNCH" ]; do
 
   if run_is_complete; then
     fs="$(final_step_from_metrics)"
-    log "metrics.jsonl already reaches step ${fs} >= ${STEPS} -- gating (zero-gradient), then writing done-marker."
+    log "metrics.jsonl already reaches step ${fs} >= ${TARGET} -- gating (zero-gradient), then writing done-marker."
     finalize_run "$fs"
     exit $?
   fi
@@ -692,13 +731,13 @@ while [ "$launch" -lt "$MAX_RELAUNCH" ]; do
 
   if run_is_complete; then
     fs="$(final_step_from_metrics)"
-    log "ARTIFACT CHECK PASSED: metrics.jsonl reaches step ${fs} >= ${STEPS}."
+    log "ARTIFACT CHECK PASSED: metrics.jsonl reaches step ${fs} >= ${TARGET}."
     finalize_run "$fs"
     exit $?
   fi
 
   cur="$(final_step_from_metrics)"
-  log "ARTIFACT CHECK FAILED: metrics.jsonl reaches ${cur}, wanted >= ${STEPS}."
+  log "ARTIFACT CHECK FAILED: metrics.jsonl reaches ${cur}, wanted >= ${TARGET}."
   log "relaunching into the SAME out dir: train() RESUMES from ckpt.pt (model, optimiser,"
   log "   step, data position); the gate re-verifies first. MAX_RELAUNCH=1 forbids it."
   sleep 30 200>&-
