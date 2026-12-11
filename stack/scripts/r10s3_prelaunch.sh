@@ -2,9 +2,9 @@
 # DERIVED from stack/scripts/r10wps_prelaunch.sh (sha256 5a0a4d92e3315e97) by FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-r10s3-launch-kit/gen/mk_r10s3_prelaunch.py -- edits: S0-header, S1-arm-default,
 #   S2-arm-case (arm -> profile + feed), S3a-e-profile, S4-filled-dir, S5-stage-record, S6-say-tag/manifest, S7-usage, S8-code-not-another-arms-tree, S9-open-values-and-fill (replaces the WPS dose step),
 #   S11-store-md5-lines, S12-helper-functions, S13-S14-dry-notes, S15-H-before-F (+ store md5 recheck at fire). Re-run with --check: the committed file is the generator's output byte for byte.
-# refcv10 S3 pre-launch kit: arms nt-r10s3h-s0 (profile r10s3-h, --r10-hier-feed live) and nt-r10s3f-s0 (profile r10s3-f, const), each a WARM RESTART from A1's step-12,478 ckpt.pt staged into --out (R1/R2, kept).
+# refcv10 S3 pre-launch kit: arms nt-r10s3h-s<N> (profile r10s3-h, --r10-hier-feed live) and nt-r10s3f-s<N> (profile r10s3-f, const), N any non-negative integer, each a WARM RESTART from A1's step-12,478 ckpt.pt staged into --out (R1/R2, kept).
 # Modes: bind | gate | fire (+ --dry-run). Env for the argv's @@FILL markers: R10S3_STR_LABELS, R10S3_STR_LABELS_MD5 (both arms), R10S3_HIER_CONST, R10S3_HIER_CONST_MD5 (R10-F), R10S3_FILL_<NAME> for any other marker.
-#   REFUSES (gate and fire; bind may run): any of the five open launch_gate values (R10S3_ADMITTED_S2, _R10S3_PREREG_BLOB, _R10S3_COST_CAP, _R10S3_STR_LABELS_MD5, _R10S3_HIER_CONST_MD5) still None in --code; a filled argv that
+#   REFUSES (gate and fire; bind may run): any of the open launch_gate values (R10S3_ADMITTED_S2, _R10S3_PREREG_BLOB, _R10S3_COST_CAP, _R10S3_STR_LABELS_MD5, and for R10-F only _R10S3_HIER_CONST_MD5) still None in --code; a filled argv that
 #   still carries @@FILL / PENDING; a store whose md5 differs from the pinned one; a --code that is another arm's tree; and (fire) R10-F before R10-H's PASS token exists for the same commit (SPEC order: H first).
 # Everything below this line is r10wps_prelaunch.sh's header (itself r10bev's), kept for the record: it describes the earlier kits; read the lines above for what is different.
 # A1X-C (PREREG_NT_DECIDE_AMENDMENT2) pre-launch kit: profile refcv8-nt-x4c, arm nt-a1x-cont-s0. Modes: bind | gate | fire (+ --dry-run).
@@ -43,7 +43,9 @@ while [ $# -gt 0 ]; do case "$1" in
   --devbox-evidence) DEVEV="$2"; shift 2;; --suite-verdict) SUITE="$2"; shift 2;; --pi-cost-approval) PICOST="$2"; shift 2;;
   --out-root) OUTROOT="$2"; shift 2;;
   *) echo "REFUSED: unknown argument $1"; exit 2;; esac; done
-case "$ARM" in nt-r10s3h-s0) PROF=r10s3-h; FEED=live;; nt-r10s3f-s0) PROF=r10s3-f; FEED=const;; *) echo "REFUSED: --arm must be nt-r10s3h-s0 (R10-H) or nt-r10s3f-s0 (R10-F) (R10-WPS is launched by r10wps_prelaunch.sh, R10-SCR by r10scr_prelaunch.sh, R10-BEV by r10bev_prelaunch.sh, A1X-C by a1x_prelaunch.sh, A1 by nt_prelaunch.sh)"; exit 2;; esac
+REFUSE_ARM() { echo "REFUSED: --arm must be nt-r10s3h-s<N> (R10-H) or nt-r10s3f-s<N> (R10-F), N a non-negative integer (R10-WPS is launched by r10wps_prelaunch.sh, R10-SCR by r10scr_prelaunch.sh, R10-BEV by r10bev_prelaunch.sh, A1X-C by a1x_prelaunch.sh, A1 by nt_prelaunch.sh)"; exit 2; }
+case "$ARM" in nt-r10s3h-s*|nt-r10s3f-s*) case "${ARM##*-s}" in ""|*[!0-9]*) REFUSE_ARM;; esac;; *) REFUSE_ARM;; esac
+case "$ARM" in nt-r10s3h-s*) PROF=r10s3-h; FEED=live;; *) PROF=r10s3-f; FEED=const;; esac
 
 say() { echo "[r10s3-prelaunch:$MODE:$ARM] $*"; }
 die() { say "REFUSED: $*"; echo "ZZNTPRELAUNCH-REFUSEDZZ"; exit 10; }
@@ -61,7 +63,7 @@ gpu_take() {  # the protocol: the yield marker, then a blocking lock, then an EM
   [ "$NAPPS" = 0 ] || die "the GPU is not empty under the lock ($NAPPS compute app(s)): never share the GPU"
 }
 
-[ -n "$MODE" ] || { echo "usage: r10s3_prelaunch.sh [--dry-run] bind|gate|fire --code DIR --commit SHA40 [--arm nt-r10s3h-s0|nt-r10s3f-s0]  (env R10S3_STR_LABELS, R10S3_STR_LABELS_MD5; R10-F also R10S3_HIER_CONST, R10S3_HIER_CONST_MD5)"; exit 2; }
+[ -n "$MODE" ] || { echo "usage: r10s3_prelaunch.sh [--dry-run] bind|gate|fire --code DIR --commit SHA40 [--arm nt-r10s3h-s<N>|nt-r10s3f-s<N>]  (env R10S3_STR_LABELS, R10S3_STR_LABELS_MD5; R10-F also R10S3_HIER_CONST, R10S3_HIER_CONST_MD5)"; exit 2; }
 # R10-S3 (S12): the stores' md5 lines, judged against the PINNED md5s of launch_gate (not just the argv's): real mode always, dry mode only where the file exists (Thor).
 s3_md5_line() { local nm="$1" P="$2" PIN="$3" M
   if [ "$DRY" != 1 ] || [ -e "$P" ]; then M="$(md5sum "$P" 2>/dev/null | cut -c1-32)"; [ "${#M}" = 32 ] && [ "$M" = "$PIN" ] && echo "PF-OK md5--$nm" || echo "PF-FAIL md5--$nm:${M:-missing}-pin-$PIN"
@@ -81,7 +83,7 @@ GATE_OUT="$OUTROOT/gate_${C12}_$ARM"; WORK="$GATE_OUT/prelaunch"; EVO="$CODE/sta
 # (the @@FILL markers from the environment; the git file is never written; an existing copy must be byte-identical: a bound argv is never rewritten); (3) the copy must be this arm's (feed, run dir).
 # Verdicts are read from values / marker lines, never from $?.
 mkdir -p "$WORK" "$(dirname "$ARGV")" 2>/dev/null
-S3_OPEN="$(pyval 'import sys; sys.path.insert(0, sys.argv[1] + "/stack/scripts"); import launch_gate as L; o = [n for n, v in (("R10S3_ADMITTED_S2", L.R10S3_ADMITTED_S2), ("_R10S3_PREREG_BLOB", L._R10S3_PREREG_BLOB), ("_R10S3_COST_CAP", L._R10S3_COST_CAP), ("_R10S3_STR_LABELS_MD5", L._R10S3_STR_LABELS_MD5), ("_R10S3_HIER_CONST_MD5", L._R10S3_HIER_CONST_MD5)) if v is None]; print(" ".join(o) if o else "ALLSET")' "$CODE" 2>/dev/null)"
+S3_OPEN="$(pyval 'import sys; sys.path.insert(0, sys.argv[1] + "/stack/scripts"); import launch_gate as L; o = [n for n, v in (("R10S3_ADMITTED_S2", L.R10S3_ADMITTED_S2), ("_R10S3_PREREG_BLOB", L._R10S3_PREREG_BLOB), ("_R10S3_COST_CAP", L._R10S3_COST_CAP), ("_R10S3_STR_LABELS_MD5", L._R10S3_STR_LABELS_MD5), ("_R10S3_HIER_CONST_MD5", L._R10S3_HIER_CONST_MD5)) if v is None and (n != "_R10S3_HIER_CONST_MD5" or "r10s3f" in sys.argv[2])]; print(" ".join(o) if o else "ALLSET")' "$CODE" "$ARM" 2>/dev/null)"
 [ -n "$S3_OPEN" ] || die "could not read the five S3 values from $CODE/stack/scripts/launch_gate.py"
 case "$MODE" in gate|fire) [ "$S3_OPEN" = ALLSET ] || die "launch_gate.py in $CODE still has OPEN S3 value(s): $S3_OPEN (the MM / the PI close them by a reviewed code change; this kit never guesses one)";; esac
 S3_PINS=""; case "$MODE" in gate|fire) S3_PINS="$(pyval 'import sys; sys.path.insert(0, sys.argv[1] + "/stack/scripts"); import launch_gate as L; print(L._R10S3_STR_LABELS_MD5, L._R10S3_HIER_CONST_MD5)' "$CODE" 2>/dev/null)";; esac
@@ -276,7 +278,7 @@ fire)
   TOK="$GATE_OUT/PASS_$C12.json"; VJ="$WORK/verify.json"; ENVF="$OUTROOT/runs.d/$ARM.env"
   [ -s "$TOK" ] || die "no PASS token at $TOK"
   # R10-S3 (S15): SPEC order, H first. R10-F is never fired before R10-H's PASS token exists for THIS commit (and, for real, reads PASS).
-  if [ "$FEED" = const ]; then HTOK="$OUTROOT/gate_${C12}_nt-r10s3h-s0/PASS_$C12.json"
+  if [ "$FEED" = const ]; then HTOK="$OUTROOT/gate_${C12}_nt-r10s3h-s${ARM##*-s}/PASS_$C12.json"
     [ -s "$HTOK" ] || die "R10-F before R10-H: no R10-H PASS token at $HTOK (SPEC order: R10-H first, same commit)"
     if [ "$DRY" != 1 ]; then [ "$(pyval 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","NONE"))' "$HTOK")" = PASS ] || die "the R10-H token $HTOK does not read PASS"; fi; fi
   S3_BAD="$(s3_store_lines | grep '^PF-FAIL' | head -3 | tr '\n' ' ')"; [ -z "$S3_BAD" ] || die "a store's md5 differs from the pinned one: $S3_BAD"
@@ -318,5 +320,5 @@ EOF
   NS="$(ps -eo args | grep -c "sup_refcv[7].sh $ARM")"
   [ "$NS" -ge 1 ] || die "no supervisor process after start (see $OUTROOT/sup_$ARM.out)"
   say "supervisor up"; echo "ZZNTFIRE-OKZZ";;
-*) echo "usage: r10s3_prelaunch.sh [--dry-run] bind|gate|fire --code DIR --commit SHA40 [--arm nt-r10s3h-s0|nt-r10s3f-s0]"; exit 2;;
+*) echo "usage: r10s3_prelaunch.sh [--dry-run] bind|gate|fire --code DIR --commit SHA40 [--arm nt-r10s3h-s<N>|nt-r10s3f-s<N>]"; exit 2;;
 esac

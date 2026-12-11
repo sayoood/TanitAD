@@ -8,9 +8,9 @@ then each admitted S2 lever's block VERBATIM (the S2 argv's pairs that A1X-C's a
 changed. Label paths and md5s stay `@@FILL:<name>@@` in the written JSON (filled at launch, as R10-BEV's argv).
 
 A DOSED admitted lever (r10wps, r10bev) needs `--dose <lever>=<w>`: PREREG_R10S3 sec. 9 item 3 = a FIXED dose, identical in H and F, controller OFF, w = that S2 arm's controlled weight at step
-21,837 (read from its metrics.jsonl by the MM; never a default here). The controller flags are DROPPED. ⚠ The gate (`_r10s3_s2_delta`) currently REQUIRES those controller flags and the S2 weight for an
-admitted dosed lever, so the gate refuses this argv until the MM changes it (HANDOFF_WP18 question 1). REFUSES (exit 3, `REFUSED: ...`): an unknown / repeated / two-dosed admitted set; a dosed lever
-without `--dose` (or a `--dose` for a lever that is not an admitted dosed lever); a bad dose; an S2 argv that is not A1X-C's + its block. `--check` regenerates into a temp dir and compares the bytes
+21,837 (read from its metrics.jsonl by the MM; never a default here). The controller flags are DROPPED; the gate (WP19: `_r10s3_profile` forbids them and requires `--w-r10-*` == `_R10S3_FIXED_DOSE[lever]`)
+accepts exactly this shape. REFUSES (exit 3, `REFUSED: ...`): an unknown / repeated / two-dosed admitted set; a dosed lever without `--dose` (or a `--dose` for a lever that is not an admitted dosed lever);
+a bad dose; a `--dose` that differs from the gate's pin `_R10S3_FIXED_DOSE[lever]` once that pin is written; an S2 argv that is not A1X-C's + its block. `--check` regenerates into a temp dir and compares the bytes
 with the files in --out-dir (silent on a match, exit 1 on a difference).
 """
 from __future__ import annotations
@@ -32,9 +32,8 @@ import launch_gate as LG  # noqa: E402
 RUNS_D = _HERE.parent / "ops" / "runs.d"
 BASE_RUN = "nt-a1x-cont-s0"
 S2_RUN = {"r10scr": "nt-r10scr-s0", "r10bev": "nt-r10bev-s0", "r10wps": "nt-r10wps-s0", "p3wpi": "nt-p3wpi-s0"}
-#: dosed lever -> (its weight flag, the controller flags that a FIXED dose drops). The wps controller flags are the gate's own `R10W_DOSE_FLAGS`.
-DOSE_SPEC = {"r10wps": ("--w-r10-wps", tuple(LG.R10W_DOSE_FLAGS)),
-             "r10bev": ("--w-r10-bev-sem", ("--r10-bev-share-target", "--r10-bev-share-every", "--r10-bev-share-group", "--r10-bev-w-bounds"))}
+#: dosed lever -> (its weight flag, the controller flags that a FIXED dose drops): the GATE's own table (never a copy).
+DOSE_SPEC = dict(LG._R10S3_FIXED_DOSE_FLAGS)
 INSTRUMENT_FLAGS = ("--grad-share-terms", "--grad-share-at")
 #: the @@FILL markers (flag -> marker); the env var names are r10s3_prelaunch.sh's
 FILL = {"--r10-str-labels": "@@FILL:r10_str_labels@@", "--r10-str-labels-md5": "@@FILL:r10_str_labels_md5@@",
@@ -100,6 +99,10 @@ def build(admitted, doses: dict[str, str] | None = None, pair_seed: int = 0, run
     for x in dosed:
         if x not in doses:
             raise Refused(f"admitted dosed lever {x}: --dose {x}=<w> is required (PREREG_R10S3 sec. 9 item 3: the fixed dose is its S2 arm's controlled weight at step 21,837, read from metrics.jsonl)")
+    for x in dosed:                                                            # the gate's pin, once written, is THE dose: an argv with another weight is one the gate refuses
+        pin = LG._R10S3_FIXED_DOSE.get(x)
+        if pin is not None and float(pin) != float(doses[x]):
+            raise Refused(f"--dose {x}={doses[x]} differs from the gate's pin launch_gate._R10S3_FIXED_DOSE[{x!r}] = {pin} (the S2 arm's controlled weight at step 21,837); the gate would refuse this argv")
     stray = [x for x in doses if x not in dosed]
     if stray:
         raise Refused(f"--dose for {stray}: not an admitted dosed lever (admitted: {list(adm) or 'none'})")

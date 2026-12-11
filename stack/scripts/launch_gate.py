@@ -1457,6 +1457,10 @@ _R10S3_S2_SWITCH = {"r10scr": ("--online-pdm-scorer",), "r10bev": ("--r10-bev-se
 _R10S3_S2_GS_TERM = {"r10scr": None, "r10bev": "r10_bev_sem", "r10wps": "r10_wps", "p3wpi": None}
 #: the levers that run a dose controller: two of them do NOT compose by default (SPEC sec. 1.2 (4) / Q6: a joint short calibration, never two alone-calibrated doses stacked)
 _R10S3_S2_DOSED = ("r10bev", "r10wps")
+#: WP19 (S3 card sec. 9 item 3, MM decision): a DOSED admitted S2 lever runs at a FIXED dose in S3 -- identical in R10-H and R10-F, its controller OFF -- so H and F differ in the L8 switch only.
+#: lever -> (the weight flag, the controller flags that stay ABSENT). The S2 profile's controller block and its w_cal are NOT inherited by an S3 profile.
+_R10S3_FIXED_DOSE_FLAGS = {"r10wps": ("--w-r10-wps", tuple(R10W_DOSE_FLAGS)),
+                           "r10bev": ("--w-r10-bev-sem", ("--r10-bev-share-target", "--r10-bev-share-every", "--r10-bev-share-group", "--r10-bev-w-bounds"))}
 #: A1X-C's own instrument values (asserted equal to `nt-a1x-cont-s0.argv.json` by tests/test_r10_s3_gate.py)
 R10S3_GS_BASE_TERMS = ("tac_v6", "map_hires")
 R10S3_GS_BASE_AT = (18700, 24950)
@@ -1490,6 +1494,9 @@ _R10S3_PREREG_BLOB: str | None = None          # the S3 card seal (the MM seals 
 _R10S3_COST_CAP: str | None = None             # the PI's s/step stop line for the S3 arms (asked at the R10-H s0 gate with the measured G-LIVE pace)
 _R10S3_STR_LABELS_MD5: str | None = None       # md5 of the strategic label store `r10_str` zip WP10 builds on Thor (build_r10_str_labels.py)
 _R10S3_HIER_CONST_MD5: str | None = None       # md5 of `r10_hier_const.json` WP10 builds on Thor (build_r10_hier_const.py); R10-F only
+#: the FIXED weight of an admitted dosed lever = that S2 arm's controlled weight at step 21,837, MEASURED from its `metrics.jsonl` and stamped before the fire (S3 card sec. 9 item 3); a decimal string.
+#: None = not measured yet = an open item `R10S3-FIXDOSE-<lever>` while that lever is admitted.
+_R10S3_FIXED_DOSE: dict[str, str | None] = {"r10wps": None, "r10bev": None}
 
 
 def r10s3_validate_admitted(adm) -> tuple[str, ...]:
@@ -1535,7 +1542,8 @@ def r10s3_instrument(adm: tuple[str, ...]) -> tuple[str, str]:
 
 
 def _r10s3_profile(arm: str, admitted=None, base: dict | None = None, *, hier_const_md5: str | None = None, str_labels_md5: str | None = None,
-                   prereg_blob: str | None = None, cost_cap: str | None = None, decided: bool = True, out_re: bool = True, name: str | None = None) -> dict:
+                   prereg_blob: str | None = None, cost_cap: str | None = None, decided: bool = True, out_re: bool = True, name: str | None = None,
+                   fixed_dose: dict | None = None) -> dict:
     """The profile of S3 arm `arm` ('h' = hierarchy live, 'f' = const). `base` defaults to `refcv8-nt-x4c` (tests pass a tiny stand-in with the same keys); `admitted` is validated by
     `r10s3_validate_admitted`; the pins default to None = open. `decided=False` adds the R10S3-ADMITTED open item (the list is not decided yet)."""
     if arm not in R10S3_ARMS:
@@ -1578,8 +1586,30 @@ def _r10s3_profile(arm: str, admitted=None, base: dict | None = None, *, hier_co
         positive += tuple(f for f in d["positive"] if f not in positive)
         fvals.update(d["forbidden_values"])
         fvwhy.update(d["forbidden_values_why"])
-        opens += [i for i in d["open_items"] if i not in opens]
+        opens += [i for i in d["open_items"] if i not in opens and not (x in _R10S3_FIXED_DOSE_FLAGS and str(i.get("id", "")).endswith("-CALIBRATION"))]
     item = lambda i, w, o: {"id": i, "what": w, "owner": o}                     # noqa: E731
+    fixed_dose = fixed_dose or {}
+    fd_forb = ()
+    for x in adm:                                                              # WP19: a DOSED admitted lever runs at a FIXED dose, controller OFF (flags forbidden, weight pinned)
+        if x not in _R10S3_FIXED_DOSE_FLAGS:
+            continue
+        wflag, ctl = _R10S3_FIXED_DOSE_FLAGS[x]
+        flags = tuple(f for f in flags if f not in ctl)
+        for dct in (fwhy, vals, why, fvals, fvwhy):
+            for f in ctl:
+                dct.pop(f, None)
+        pin = fixed_dose.get(x)
+        for dct in (fvals, fvwhy, vals):
+            dct.pop(wflag, None)
+        if pin is None:
+            opens.append(item(f"R10S3-FIXDOSE-{x}", f"the FIXED dose of {x} (`{wflag}`): the S2 arm's controlled weight at step 21,837, MEASURED from its metrics.jsonl and stamped before the fire; "
+                                                    f"closing it = writing it into `_R10S3_FIXED_DOSE[{x!r}]`", "the Master Mind"))
+        else:
+            vals[wflag] = str(pin)
+            why[wflag] = f"S3 FIXED DOSE ({x}): the S2 arm's controlled weight at step 21,837 (MEASURED), identical in R10-H and R10-F, controller OFF (S3 card sec. 9 item 3)"
+            fvals[wflag] = (R10W_PENDING_CAL,) if x == "r10wps" else (R10B_PENDING_CAL,)
+            fvwhy[wflag] = f"S3 FIXED DOSE ({x}): the fixed weight is measured, never the S2 placeholder"
+        fd_forb += ((ctl, f"S3 FIXED DOSE ({x}): the dose controller is OFF in S3 (identical fixed weight in R10-H and R10-F; S3 card sec. 9 item 3)"),)
     if not decided:
         opens.append(item("R10S3-ADMITTED", "the admitted S2 lever list (`R10S3_ADMITTED_S2`) is not decided: it waits on the R10-WPS read and the R10-BEV relaunch (SPEC sec. 1.1); closing it = writing the tuple "
                                             "(() = none admitted) by a reviewed code change", "the Master Mind"))
@@ -1595,7 +1625,7 @@ def _r10s3_profile(arm: str, admitted=None, base: dict | None = None, *, hier_co
         opens.append(item("R10S3-HIER-CONST", "the const table (WP3 `build_r10_hier_const.py`, written as `r10_hier_const.json`, MM Q-W8-2) is built on Thor and its md5 is written into `_R10S3_HIER_CONST_MD5` "
                                               "(a required VALUE of `--r10-hier-const-md5`)", "the Master Mind (WP10)"))
     # forbidden levers: every S2 lever NOT admitted stays off; the const table flags are not R10-H's; --r9-plan-box-tokens is refused beside --wp-index (plan_wires_flag.py)
-    forb = tuple(base.get("forbidden_levers") or ())
+    forb = tuple(base.get("forbidden_levers") or ()) + fd_forb
     off = tuple(f for x in R10S3_S2_LEVERS if x not in adm for f in _R10S3_S2_SWITCH[x])
     if off:
         forb += ((off, "S3 admits only the S2 levers named in `R10S3_ADMITTED_S2` (" + (", ".join(adm) or "none") + "); every other S2 lever stays OFF (SPEC sec. 1.2)"),)
@@ -1618,7 +1648,7 @@ def _r10s3_register() -> None:
     adm = r10s3_validate_admitted(R10S3_ADMITTED_S2)
     for arm in R10S3_ARMS:
         PROFILES[f"r10s3-{arm}"] = _r10s3_profile(arm, adm, hier_const_md5=_R10S3_HIER_CONST_MD5, str_labels_md5=_R10S3_STR_LABELS_MD5, prereg_blob=_R10S3_PREREG_BLOB,
-                                                  cost_cap=_R10S3_COST_CAP, decided=R10S3_ADMITTED_S2 is not None)
+                                                  cost_cap=_R10S3_COST_CAP, decided=R10S3_ADMITTED_S2 is not None, fixed_dose=_R10S3_FIXED_DOSE)
 
 
 _r10s3_register()

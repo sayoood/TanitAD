@@ -1,8 +1,8 @@
 """build_r10s3_argv.py: the S3 argv generator composes H and F argvs the gate accepts (stand-in pins), H and F differ only in R10S3_PAIR_FLAGS, a dosed lever is FIXED (controller off), and every RED arm refuses.
 
 Evidence classes: MEASURED here (pytest). The gate's open values (admitted list, card blob, cost cap, the two md5s) are STAND-INS written into a profile COPY via `_r10s3_profile(...)`; nothing registered is touched.
-⚠ GATE MISMATCH (HANDOFF_WP18 Q1): `_r10s3_s2_delta` REQUIRES an admitted dosed lever's controller flags and S2 weight, while PREREG_R10S3 sec. 9 item 3 says controller OFF + fixed dose. The REAL gate therefore
-refuses the dosed argv (pinned below by name); the dosed zero-reason check runs against a SHIM of `_r10s3_s2_delta` (the controller flags dropped, the weight = the dose) = what the gate must become.
+WP19: the gate now implements PREREG_R10S3 sec. 9 item 3 (a dosed admitted lever = a FIXED dose, controller flags FORBIDDEN, weight == `_R10S3_FIXED_DOSE[lever]`): the dosed zero-reason checks run against the
+REAL gate with `_R10S3_FIXED_DOSE` monkeypatched to the dose (no shim); the gate refuses a weight other than the pin, and the builder refuses a `--dose` that differs from a written pin.
 """
 from __future__ import annotations
 
@@ -37,31 +37,17 @@ def fill(argv):
 
 
 def prof(arm, adm):
-    return LG._r10s3_profile(arm, adm, hier_const_md5=CONST_MD5, str_labels_md5=STR_MD5, prereg_blob="3" * 40, cost_cap="10.5", decided=True)
+    return LG._r10s3_profile(arm, adm, hier_const_md5=CONST_MD5, str_labels_md5=STR_MD5, prereg_blob="3" * 40, cost_cap="10.5", decided=True, fixed_dose=LG._R10S3_FIXED_DOSE)
 
 
 def rules(arm, adm, argv):
     return LG.profile_argv_rules(prof(arm, adm), argv, {"nav_tau_record": str(TAU_RECORD)}, ACK_PMAP)[0]
 
 
-def shim_delta(doses):
-    """What the gate must become for a FIXED dose: the S2 delta minus the controller flags, the weight = the dose."""
-    real = LG._r10s3_s2_delta
-
-    def f(name):
-        d = real(name)
-        if name in doses:
-            wflag, ctl = B.DOSE_SPEC[name]
-            d = dict(d, flags=tuple(x for x in d["flags"] if x not in ctl), values={k: (doses[name] if k == wflag else v) for k, v in d["values"].items() if k not in ctl})
-        return d
-    return f
-
-
 def gate_ok(adm, doses, docs, monkeypatch):
-    if doses:
-        monkeypatch.setattr(LG, "_r10s3_s2_delta", shim_delta(doses))
+    if doses:                                                                  # the MM's measurement (stand-in): the pin the gate requires
+        monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", dict(LG._R10S3_FIXED_DOSE, **doses))
     h, f = fill(docs["h"]["argv"]), fill(docs["f"]["argv"])
-    # the dosed weight is a required VALUE in the shimmed profile; the undosed levers' values come from their S2 profiles
     return rules("h", adm, h), rules("f", adm, f), LG.r10s3_pair_reasons(h, f)
 
 
@@ -75,13 +61,18 @@ def test_generated_argvs_pass_the_gate_with_zero_reasons(adm, doses, monkeypatch
         assert docs[arm]["run"] == f"nt-r10s3{arm}-s0"
 
 
-def test_the_real_gate_refuses_a_fixed_dose_argv_by_name_the_pinned_mismatch():
-    """Q1 evidence: with the REAL gate a controller-off dosed argv is refused for exactly the controller flags and the weight; the controller-ON S2 argv is accepted (the existing gate test)."""
-    adm, doses = ("r10wps",), {"r10wps": "88.5"}
-    docs = B.build(adm, doses)
-    r = rules("h", adm, fill(docs["h"]["argv"]))
-    assert r and all(any(f in x for f in list(LG.R10W_DOSE_FLAGS) + ["--w-r10-wps"]) for x in r), r
-    assert {f for f in LG.R10W_DOSE_FLAGS if any(f in x for x in r)} == set(LG.R10W_DOSE_FLAGS)
+def test_the_real_gate_accepts_a_fixed_dose_argv_once_the_pin_is_written_and_names_the_open_item_before(monkeypatch):
+    """WP18 Q1 resolved (WP19): with the pin unwritten the profile carries the open item and requires no weight value; with the pin written the REAL gate accepts the builder's argv (controller flags absent)."""
+    for lever, dose in (("r10wps", "88.5"), ("r10bev", "17.2")):
+        adm, doses = (lever,), {lever: dose}
+        docs = B.build(adm, doses)
+        assert LG._R10S3_FIXED_DOSE[lever] is None
+        assert f"R10S3-FIXDOSE-{lever}" in {i["id"] for i in prof("h", adm)["open_items"]}
+        monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", dict(LG._R10S3_FIXED_DOSE, **doses))
+        assert f"R10S3-FIXDOSE-{lever}" not in {i["id"] for i in prof("h", adm)["open_items"]}
+        for arm in "hf":
+            assert rules(arm, adm, fill(docs[arm]["argv"])) == []
+        monkeypatch.undo()
 
 
 @pytest.mark.parametrize("adm,doses", SETS, ids=IDS)
@@ -197,6 +188,21 @@ def test_cli_writes_and_check_is_silent_on_a_match_and_fails_on_a_difference(tmp
 
 def test_RED_a_dose_other_than_the_one_the_profile_names_is_refused(monkeypatch):
     docs = B.build(("r10wps",), {"r10wps": "88.5"})
-    monkeypatch.setattr(LG, "_r10s3_s2_delta", shim_delta({"r10wps": "77.0"}))          # the profile names 77.0; the argv carries 88.5
+    monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", {"r10wps": "77.0", "r10bev": None})        # the pin names 77.0; the argv carries 88.5
     r = rules("h", ("r10wps",), fill(docs["h"]["argv"]))
     assert r and any("--w-r10-wps" in x for x in r), r
+
+
+@pytest.mark.parametrize("lever,pin,dose", [("r10wps", "77.0", "88.5"), ("r10bev", "9.9", "17.2")])
+def test_RED_the_builder_refuses_a_dose_that_differs_from_a_written_pin_and_accepts_the_equal_one(monkeypatch, lever, pin, dose):
+    assert B.build((lever,), {lever: dose})                                                 # CONTROL: no pin written -> any measured dose is built
+    monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", dict(LG._R10S3_FIXED_DOSE, **{lever: pin}))
+    with pytest.raises(B.Refused, match="differs from the gate's pin"):
+        B.build((lever,), {lever: dose})
+    assert B.main(["--admitted", lever, "--dose", f"{lever}={dose}", "--out-dir", "x"]) == 3
+    docs = B.build((lever,), {lever: pin})                                                  # the equal dose (also written as 77 / 77.00) is accepted
+    assert LG.flag_values(docs["h"]["argv"], DOSE_FLAG[lever]) == [pin]
+    assert B.build((lever,), {lever: pin + "0"})
+
+
+DOSE_FLAG = {"r10wps": "--w-r10-wps", "r10bev": "--w-r10-bev-sem"}

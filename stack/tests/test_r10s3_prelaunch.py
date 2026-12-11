@@ -71,7 +71,7 @@ def gate_text(skip: str | None = None) -> str:
     return t
 
 
-def _write_tree(code: Path, gate: str, argv_edit=None):
+def _write_tree(code: Path, gate: str, argv_edit=None, pair_seed: int = 0):
     (code / "stack" / "scripts").mkdir(parents=True)
     (code / "stack" / "ops" / "runs.d").mkdir(parents=True)
     for n in ("r10s3_prelaunch.sh", "refcv8_assemble_argv.py", "refcv8_bind_map.args.tpl", "refcv8nt_bind_box.args.tpl"):
@@ -82,7 +82,7 @@ def _write_tree(code: Path, gate: str, argv_edit=None):
     for rel in [*p["clock_reference"], p["nav_tau_record_default"]]:
         (code / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / rel, code / rel)
-    docs = B.build((), {})
+    docs = B.build((), {}, pair_seed=pair_seed)
     for arm in "hf":
         argv = docs[arm]["argv"]
         if argv_edit:
@@ -102,13 +102,13 @@ def tree(tmp_path_factory):
     return code, root / "out_root"
 
 
-def mutated(name, *, gate=None, argv_edit=None, dirname="launch_tree_r10s3_m"):
+def mutated(name, *, gate=None, argv_edit=None, dirname="launch_tree_r10s3_m", pair_seed=0):
     """A fresh tree with one deliberate regression -> (code, out_root)."""
     root = Path(os.environ.get("R10S3_TEST_TMP", str(REPO / "bt_mut"))) / name
     if root.exists():
         shutil.rmtree(root)
     code = root / dirname
-    _write_tree(code, gate if gate is not None else gate_text(), argv_edit)
+    _write_tree(code, gate if gate is not None else gate_text(), argv_edit, pair_seed)
     return code, root / "out_root"
 
 
@@ -245,18 +245,25 @@ def test_RED_fire_of_f_before_h_is_refused_and_h_does_not_need_f():
 def test_RED_an_open_launch_gate_value_refuses_gate_and_fire_and_bind_may_run(mode, name):
     code, out = mutated(f"open_{mode}_{list(PINS).index(name)}", gate=gate_text(skip=name))
     put_token(out, H)
-    o = run_kit(code, out, mode, arm=H)
-    assert "REFUSED" in o and "OPEN S3 value(s)" in o and name in o and "ZZNTPRELAUNCH-REFUSEDZZ" in o, o
-    assert "DRYOKZZ" not in o
-    o = run_kit(code, out, "bind", arm=H)                                  # bind may run on an open tree
-    assert "ZZNTBIND-DRYOKZZ" in o and "REFUSED" not in o, o
+    put_token(out, F)
+    for arm in (H, F):
+        o = run_kit(code, out, mode, arm=arm)
+        if name == "_R10S3_HIER_CONST_MD5" and arm == H:                   # R10-H runs the LIVE hierarchy and has no const table: this value is R10-F's alone
+            assert "REFUSED" not in o and ("ZZNTGATE-DRYOKZZ" in o or "ZZNTFIRE-DRYOKZZ" in o), o
+            continue
+        assert "REFUSED" in o and "OPEN S3 value(s)" in o and name in o and "ZZNTPRELAUNCH-REFUSEDZZ" in o, (arm, o)
+        assert "DRYOKZZ" not in o
+        o = run_kit(code, out, "bind", arm=arm)                            # bind may run on an open tree
+        assert "ZZNTBIND-DRYOKZZ" in o and "REFUSED" not in o, o
 
 
 @needs_bash
 def test_the_real_tip_launch_gate_has_all_five_values_open_and_the_kit_refuses_it_in_gate():
     code, out = mutated("realtip", gate=(SCRIPTS / "launch_gate.py").read_text(encoding="utf-8"))
-    o = run_kit(code, out, "gate")
+    o = run_kit(code, out, "gate", arm=F)
     assert "REFUSED" in o and all(n in o for n in PINS), o
+    o = run_kit(code, out, "gate", arm=H)                                  # R10-H does not name the const table's md5
+    assert "REFUSED" in o and all(n in o for n in PINS if n != "_R10S3_HIER_CONST_MD5") and "_R10S3_HIER_CONST_MD5" not in o, o
 
 
 @needs_bash
@@ -351,11 +358,31 @@ def test_RED_the_r10bev_tree_is_refused(tree, mode, code_arg):
 
 
 @needs_bash
-@pytest.mark.parametrize("other", ["nt-r10wps-s0", "nt-r10scr-s0", "nt-r10bev-s0", "nt-a1x-cont-s0", "nt-a1-s0", "nt-r10s3h-s1"])
+@pytest.mark.parametrize("other", ["nt-r10wps-s0", "nt-r10scr-s0", "nt-r10bev-s0", "nt-a1x-cont-s0", "nt-a1-s0", "nt-r10s3h-s", "nt-r10s3f-sx", "nt-r10s3h-s1x", "nt-r10s3h-s-1",
+                                    "nt-r10s3x-s0", "nt-r10s3h-s1/../x", "r10s3h-s0"])
 def test_RED_refuses_another_arm(tree, other):
     code, out = tree
     o = run_kit(code, out, "gate", arm=other)
-    assert "REFUSED: --arm must be nt-r10s3h-s0 (R10-H) or nt-r10s3f-s0 (R10-F)" in o and "ZZNTGATE-DRYOKZZ" not in o, o
+    assert "REFUSED: --arm must be nt-r10s3h-s<N> (R10-H) or nt-r10s3f-s<N> (R10-F)" in o and "ZZNTGATE-DRYOKZZ" not in o, o
+
+
+@needs_bash
+@pytest.mark.parametrize("n", [1, 7, 12])
+def test_arms_for_any_seed_N_are_accepted_pair_with_their_own_H_token_and_match_the_gates_out_regex(n):
+    code, out = mutated(f"seed{n}", pair_seed=n)
+    h, f = f"nt-r10s3h-s{n}", f"nt-r10s3f-s{n}"
+    for arm, prof in ((h, "r10s3-h"), (f, "r10s3-f")):
+        assert re.search(LG._R10S3_OUT_RE[arm[8]], arm)                   # the name is one the gate's --out rule accepts
+        o = run_kit(code, out, "bind", arm=arm)
+        assert "ZZNTBIND-DRYOKZZ" in o and "REFUSED" not in o and f"--profile {prof} --out" in o and f"[r10s3-prelaunch:bind:{arm}]" in o, o
+    o = run_kit(code, out, "gate", arm=f)
+    assert "ZZNTGATE-DRYOKZZ" in o and "REFUSED" not in o, o
+    put_token(out, f)                                                      # F's token alone: R10-F still needs R10-H's token of the SAME seed ...
+    put_token(out, f"nt-r10s3h-s{n + 1}")                                  # ... another seed's H token does not count
+    o = run_kit(code, out, "fire", arm=f)
+    assert "R10-F before R10-H" in o and f"gate_{C12}_{h}" in o and "ZZNTFIRE-DRYOKZZ" not in o, o
+    put_token(out, h)
+    assert "ZZNTFIRE-DRYOKZZ" in run_kit(code, out, "fire", arm=f)
 
 
 @needs_bash

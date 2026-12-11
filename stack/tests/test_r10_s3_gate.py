@@ -246,26 +246,91 @@ def test_the_registered_profiles_follow_the_named_input_and_an_undecided_list_is
     assert "R10S3-ADMITTED" not in ids                                                      # () is a DECISION (none admitted)
 
 
-def test_an_admitted_lever_is_required_verbatim_from_its_S2_profile_and_the_others_stay_forbidden():
-    wps = LG.PROFILES["r10wps"]
-    p = LG._r10s3_profile("h", ("r10wps",), **_pins())
-    for f in LG._R10W_LEVER_FLAGS + tuple(LG.R10W_DOSE_FLAGS):
-        assert f in p["required_flags"], f
-    for f, v in LG.R10W_DOSE_FLAGS.items():
-        assert p["required_values"][f] == v
-    assert p["required_values"]["--r10-wps-labels-md5"] == LG.R10W_LABELS_MD5 and p["required_values"]["--w-r10-wps"] == wps["required_values"]["--w-r10-wps"]
-    assert "--w-r10-wps" in p["required_positive"]
-    assert p["required_values"]["--grad-share-terms"] == "tac_v6,map_hires,r10_wps,r10_tgp" and p["required_values"]["--grad-share-at"] == LG.R10W_GS_AT
-    a = s3_argv("h", WPS_ARGV, admitted=("r10wps",))
-    assert refusals_of(p, a) == [], refusals_of(p, a)
-    b = LG.set_flag(a, "--r10-wps", None)                                                   # the lever's own switch missing
-    assert any("--r10-wps" in x for x in refusals_of(p, b))
-    c = LG.set_flag(a, "--r10-wps-labels-md5", ["0" * 32])
-    assert any("--r10-wps-labels-md5" in x for x in refusals_of(p, c))
-    assert any("--r10-bev-sem" in x for x in refusals_of(p, a + ["--r10-bev-sem"]))      # a lever that is not admitted stays refused
-    assert not any("--r10-wps" in x and "forbidden" in x for x in refusals_of(p, a))
-    q = LG.PROFILES["r10s3-h"]                                                              # the registered (empty) profile refuses the same argv
-    assert any("--r10-wps" in x for x in refusals_of(q, a))
+def test_an_admitted_NON_dosed_lever_is_required_verbatim_from_its_S2_profile():
+    for lever, flags in (("r10scr", ("--online-pdm-scorer",)), ("p3wpi", ("--wp-index",))):
+        d = LG._r10s3_s2_delta(lever)
+        p = LG._r10s3_profile("h", (lever,), **_pins())
+        for f in d["flags"]:
+            assert f in p["required_flags"], f
+        for k, v in d["values"].items():
+            assert p["required_values"][k] == v
+        assert not any(i["id"].startswith("R10S3-FIXDOSE") for i in p["open_items"])             # a non-dosed lever has no fixed dose
+
+
+# ---- WP19: a DOSED admitted lever runs at a FIXED dose, controller OFF (S3 card sec. 9 item 3)
+FIXED = {"r10wps": ("--w-r10-wps", WPS_ARGV, tuple(LG.R10W_DOSE_FLAGS), "--r10-wps", "88.8"),
+         "r10bev": ("--w-r10-bev-sem", STACK / "ops/runs.d/nt-r10bev-s0.argv.json", ("--r10-bev-share-target", "--r10-bev-share-every", "--r10-bev-share-group", "--r10-bev-w-bounds"),
+                    "--r10-bev-sem", "17.7")}
+
+
+def fixed_argv(lever: str, arm: str = "h", w: str | None = None):
+    wflag, path, ctl, _sw, wv = FIXED[lever]
+    a = s3_argv(arm, path, admitted=(lever,))
+    for f in ctl:
+        a = LG.set_flag(a, f, None)
+    if lever == "r10bev":
+        a = LG.set_flag(a, "--r10-bev-labels-md5", [LG.R10B_LABELS_MD5])      # the argv JSON carries a @@FILL@@ placeholder until the mint
+    return LG.set_flag(a, wflag, [w or wv])
+
+
+@pytest.mark.parametrize("lever", ["r10wps", "r10bev"])
+def test_a_dosed_lever_is_required_at_the_pinned_FIXED_weight_with_its_controller_forbidden(lever):
+    wflag, path, ctl, sw, wv = FIXED[lever]
+    d = LG._r10s3_s2_delta(lever)
+    pins = _pins(fixed_dose={lever: wv})
+    for arm in "hf":
+        p = LG._r10s3_profile(arm, (lever,), **pins)
+        for f in ctl:                                                                          # the controller block is NOT inherited ...
+            assert f not in p["required_flags"] and f not in p["required_values"], f
+        assert any(set(ctl) == set(names) for names, _w in p["forbidden_levers"])             # ... it is FORBIDDEN
+        assert sw in p["required_flags"] and wflag in p["required_flags"] and wflag in p["required_positive"]
+        assert p["required_values"][wflag] == wv != d["values"].get(wflag)                     # the pin, not the S2 profile's w_cal
+        assert not any(i["id"].startswith("R10S3-FIXDOSE") or i["id"].endswith("-CALIBRATION") for i in p["open_items"])
+        a = fixed_argv(lever, arm)
+        assert refusals_of(p, a) == [], refusals_of(p, a)
+        for f in ctl:                                                                          # each controller flag, passed, refuses and is named
+            b = a + [f, "0.1"]
+            assert any(f in x for x in refusals_of(p, b)), f
+        assert any(wflag in x for x in refusals_of(p, LG.set_flag(a, wflag, ["1.0"])))         # a weight other than the pin
+        assert any(wflag in x for x in refusals_of(p, LG.set_flag(a, wflag, ["PENDING-CALIBRATION"])))
+        assert any(wflag in x for x in refusals_of(p, LG.set_flag(a, wflag, None)))            # the weight flag missing
+        assert any(sw in x for x in refusals_of(p, LG.set_flag(a, sw, None)))                  # the lever's own switch missing
+        other = "--r10-bev-sem" if lever == "r10wps" else "--r10-wps"
+        assert any(other in x for x in refusals_of(p, a + [other]))                            # another lever stays refused
+    q = LG.PROFILES["r10s3-h"]                                                                 # the registered (empty) profile refuses the same argv
+    assert any(sw in x for x in refusals_of(q, fixed_argv(lever)))
+
+
+@pytest.mark.parametrize("lever", ["r10wps", "r10bev"])
+def test_an_unmeasured_fixed_dose_is_an_open_item_owned_by_the_MM_and_the_pin_is_the_default(lever):
+    assert LG._R10S3_FIXED_DOSE == {"r10wps": None, "r10bev": None}
+    for arm in "hf":
+        p = LG._r10s3_profile(arm, (lever,), **_pins())                                        # no fixed_dose given = every pin None
+        it = [i for i in p["open_items"] if i["id"] == f"R10S3-FIXDOSE-{lever}"]
+        assert len(it) == 1 and it[0]["owner"] == "the Master Mind" and "21,837" in it[0]["what"] and "metrics.jsonl" in it[0]["what"]
+        assert FIXED[lever][0] not in p["required_values"]                                     # no value is required until the pin is written
+        q = LG._r10s3_profile(arm, (lever,), **_pins(fixed_dose={lever: None}))
+        assert [i["id"] for i in q["open_items"]] == [i["id"] for i in p["open_items"]]
+        r = LG._r10s3_profile(arm, (lever,), **_pins(fixed_dose={lever: "5.5"}))
+        assert not any(i["id"].startswith("R10S3-FIXDOSE") for i in r["open_items"])
+    other = "r10bev" if lever == "r10wps" else "r10wps"                                        # the pin of a lever that is not admitted adds nothing
+    p = LG._r10s3_profile("h", (lever,), **_pins(fixed_dose={other: "9.9"}))
+    assert [i["id"] for i in p["open_items"] if "FIXDOSE" in i["id"]] == [f"R10S3-FIXDOSE-{lever}"]
+
+
+def test_the_fixed_dose_change_touches_no_other_profile_and_no_non_dosed_s3_build():
+    before = {k: json.dumps(v, sort_keys=True, default=repr) for k, v in LG.PROFILES.items()}
+    for lever in ("r10wps", "r10bev"):
+        for arm in "hf":
+            LG._r10s3_profile(arm, (lever,), **_pins(fixed_dose={lever: "7.7"}))
+    assert {k: json.dumps(v, sort_keys=True, default=repr) for k, v in LG.PROFILES.items()} == before       # a build never mutates a registered profile
+    for arm in "hf":
+        for adm in ((), ("r10scr",), ("p3wpi",), ("r10scr", "p3wpi")):                         # a non-dosed build ignores the fixed-dose pins entirely
+            a = LG._r10s3_profile(arm, adm, **_pins())
+            b = LG._r10s3_profile(arm, adm, **_pins(fixed_dose={"r10wps": "1.0", "r10bev": "2.0"}))
+            assert json.dumps(a, sort_keys=True, default=repr) == json.dumps(b, sort_keys=True, default=repr)
+    for lever in ("r10wps", "r10bev"):                                                         # the S2 profiles keep their controller block
+        assert LG.PROFILES[lever]["required_values"][FIXED[lever][2][0]]
 
 
 @pytest.mark.parametrize("lever", ["r10scr", "r10bev", "r10wps", "p3wpi"])
@@ -273,11 +338,17 @@ def test_each_lever_delta_is_read_off_its_profile_and_unions_cleanly(lever):
     d = LG._r10s3_s2_delta(lever)
     assert d["flags"] or d["values"]                                                        # every S2 profile adds SOMETHING to A1X-C
     p = LG._r10s3_profile("f", (lever,), **_pins())
+    fixed = lever in LG._R10S3_FIXED_DOSE_FLAGS                                             # WP19: a dosed lever's controller block and w_cal are NOT inherited (fixed dose, controller OFF)
+    wf, ctl = LG._R10S3_FIXED_DOSE_FLAGS[lever] if fixed else (None, ())
     for f in d["flags"]:
-        assert f in p["required_flags"]
+        assert (f not in p["required_flags"]) if f in ctl else (f in p["required_flags"])
     for k, v in d["values"].items():
-        assert p["required_values"][k] == v
-    assert {i["id"] for i in d["open_items"]} <= {i["id"] for i in p["open_items"]}         # an S2 lever's own open items travel with it
+        if k in ctl:
+            assert k not in p["required_values"]
+        elif k != wf:                                                                       # the weight is the pin (None here = not required yet)
+            assert p["required_values"][k] == v
+    inherited = {i["id"] for i in d["open_items"] if not (fixed and i["id"].endswith("-CALIBRATION"))}
+    assert inherited <= {i["id"] for i in p["open_items"]}                                  # an S2 lever's own open items travel with it (its w_cal calibration is replaced by R10S3-FIXDOSE-*)
     terms, at = LG.r10s3_instrument((lever,))
     assert terms.endswith(",r10_tgp") and terms.startswith("tac_v6,map_hires")
     assert set(int(x) for x in at.split(",")) >= set(LG.R10S3_GS_BASE_AT) | set(d["gs_at"])
