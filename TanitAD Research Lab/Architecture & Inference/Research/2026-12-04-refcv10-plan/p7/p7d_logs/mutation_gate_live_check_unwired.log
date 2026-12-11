@@ -1,0 +1,21 @@
+mutation gate_live_check_unwired: stack/scripts/launch_gate.py
+OLD: reasons += llr
+NEW: pass  # MUTATION: the R10-LIGHT G-LIVE reasons dropped
+rc=1 (RED expected)
+failed tests: ['test_the_gate_wires_the_live_check_into_its_reasons']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+....................................F                                    [100%]
+================================== FAILURES ===================================
+_____________ test_the_gate_wires_the_live_check_into_its_reasons _____________
+
+    def test_the_gate_wires_the_live_check_into_its_reasons():
+        src = inspect.getsource(LG)
+>       assert "llr, lld = r10light_live_reasons(launch_argv, rows)" in src and "reasons += llr" in src
+E       assert ('llr, lld = r10light_live_reasons(launch_argv, rows)' in '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n' and 'reasons += llr' in '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n')
+
+tests\test_r10_light_labels.py:478: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_light_labels.py::test_the_gate_wires_the_live_check_into_its_reasons
+1 failed, 36 passed in 17.02s

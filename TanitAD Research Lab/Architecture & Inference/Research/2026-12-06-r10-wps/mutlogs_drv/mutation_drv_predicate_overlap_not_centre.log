@@ -1,0 +1,86 @@
+mutation drv_predicate_overlap_not_centre: stack/tanitad/refs/refcv10_wps_labels.py
+OLD: m = points_in_polygon(cx, cy, loc[0], loc[1:])
+NEW: m = np.zeros(cx.size, bool)  # MUTATION: a cell is drivable if the polygon touches its square (the fillPoly edge fattening), not its centre
+        for ox, oy in ((0.0, 0.0), (-.125, -.125), (.125, -.125), (-.125, .125), (.125, .125)):
+            m |= points_in_polygon(cx + ox, cy + oy, loc[0], loc[1:])
+rc=1 (RED expected)
+failed tests: ['test_known_value_a_cell_aligned_rectangle_is_exact_no_edge_fattening', 'test_a_cell_whose_centre_is_outside_but_whose_square_overlaps_is_not_drivable', 'test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable', 'test_intersection_and_carpark_are_drivable_and_a_hole_is_not', 'test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+.FFFF..sF                                                                [100%]
+================================== FAILURES ===================================
+____ test_known_value_a_cell_aligned_rectangle_is_exact_no_edge_fattening _____
+
+    def test_known_value_a_cell_aligned_rectangle_is_exact_no_edge_fattening():
+        a = _drv(ROADBLOCK=[_rect(0, 20, -4, 4)])                 # edges on cell edges, centres 0.125 away: exactly 80 x 32 cells, not one more
+        assert a.shape == L.FRAME.shape and a.dtype == bool
+>       assert int(a.sum()) == 80 * 32
+E       assert 2689 == (80 * 32)
+E        +  where 2689 = int(np.int64(2689))
+E        +    where np.int64(2689) = <built-in method sum of numpy.ndarray object at 0x0000016F2D4B6190>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x0000016F2D4B6190> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:72: AssertionError
+_ test_a_cell_whose_centre_is_outside_but_whose_square_overlaps_is_not_drivable _
+
+    def test_a_cell_whose_centre_is_outside_but_whose_square_overlaps_is_not_drivable():
+        a = _drv(ROADBLOCK=[_rect(0, 10.1, -4.1, 4.1)])            # x edge 10.1 lies inside cell i=40 (10.0..10.25, centre 10.125); y edge -4.1 inside j=47 (-4.25..-4.0, centre -4.125)
+>       assert a[39, 64] and not a[40, 64]
+E       assert (np.True_ and not np.True_)
+
+tests\test_r10_wps_drv.py:78: AssertionError
+_ test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable _
+
+    def test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable():
+        road = _rect(0, 30, -2, 2)
+        conn = _rect(0, 30, -8, 8)                                  # the connector's own polygon is wider than the lane(s) that make it up
+        lane_conn = _rect(0, 30, -2, 2)
+        a = _drv(ROADBLOCK=[road], ROADBLOCK_CONNECTOR=[conn], LANE_CONNECTOR=[lane_conn])
+>       assert int(a.sum()) == 120 * 16                             # only the ROADBLOCK
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 2051 == (120 * 16)
+E        +  where 2051 = int(np.int64(2051))
+E        +    where np.int64(2051) = <built-in method sum of numpy.ndarray object at 0x0000016F2D6DD050>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x0000016F2D6DD050> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:88: AssertionError
+________ test_intersection_and_carpark_are_drivable_and_a_hole_is_not _________
+
+    def test_intersection_and_carpark_are_drivable_and_a_hole_is_not():
+        ring = _rect(5, 25, -10, 10)
+        hole = _rect(10, 15, -2, 2)[::-1]
+        a = _drv(ROADBLOCK=[(ring, [hole])], INTERSECTION=[_rect(40, 45, 0, 5)], CARPARK_AREA=[_rect(50, 52, -3, -1)])
+>       assert int(a.sum()) == (80 * 80 - 20 * 16) + 20 * 20 + 8 * 8
+E       assert 6870 == ((((80 * 80) - (20 * 16)) + (20 * 20)) + (8 * 8))
+E        +  where 6870 = int(np.int64(6870))
+E        +    where np.int64(6870) = <built-in method sum of numpy.ndarray object at 0x0000016F2D570450>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x0000016F2D570450> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:98: AssertionError
+_ test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5 _
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-3030/test_store_carries_drv_def_and0')
+
+    def test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5(tmp_path):
+        drv = [_drv(ROADBLOCK=[_rect(0, 20, -4, 4)])] * 2
+        fr = [(np.array([[10.0, 0.0, 0.0, 4.0, 2.0]], np.float32), np.array([0], np.uint8))] + [(np.zeros((0, 5), np.float32), np.zeros(0, np.uint8))] * 7
+        st = L.write_store(tmp_path / "new.zip", ["t0", "t1"], ["c0", "c1"], drv, [fr, fr], {"now_row": 9})
+        s = L.WpsStore(st["path"], st["md5"])
+        assert s.meta["drv_def"] == L.DRV_DEF
+>       assert int(s.drivable("c0").sum()) == 80 * 32
+E       AssertionError: assert 2689 == (80 * 32)
+E        +  where 2689 = int(np.uint64(2689))
+E        +    where np.uint64(2689) = <built-in method sum of numpy.ndarray object at 0x0000016F2DCE9350>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x0000016F2DCE9350> = array([[0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       ...,\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0]], shape=(240, 128), dtype=uint8).sum
+E        +        where array([[0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       ...,\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0],\n       [0, 0, 0, ..., 0, 0, 0]], shape=(240, 128), dtype=uint8) = drivable('c0')
+E        +          where drivable = <tanitad.refs.refcv10_wps_labels.WpsStore object at 0x0000016F2DC5DE80>.drivable
+
+tests\test_r10_wps_drv.py:143: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps_drv.py::test_known_value_a_cell_aligned_rectangle_is_exact_no_edge_fattening
+FAILED tests/test_r10_wps_drv.py::test_a_cell_whose_centre_is_outside_but_whose_square_overlaps_is_not_drivable
+FAILED tests/test_r10_wps_drv.py::test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable
+FAILED tests/test_r10_wps_drv.py::test_intersection_and_carpark_are_drivable_and_a_hole_is_not
+FAILED tests/test_r10_wps_drv.py::test_store_carries_drv_def_and_the_reader_refuses_a_store_without_it_even_with_the_right_md5
+5 failed, 3 passed, 1 skipped in 6.25s

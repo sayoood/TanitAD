@@ -1,0 +1,5 @@
+# HANDOFF (vagt/confirm) - DONE (build + C1-only tests)
+Files: vagt_confirm.py, shifted_list.py, TIME_SHIFTED_NAVTEST.json, tests/{test_confirm.py (12 pass), make_test_picks.py}, CONFIRM_REPORT.md, logs/, work/{picks,c1,c1_out,perm,perm_out} (smoke evidence, re-creatable).
+Exact next step (MM): after the read driver writes picks_navtest.npz, run `python vagt_confirm.py cmd --out <read out dir> --tip <tip dir>` and execute the printed sequence (tip export, seams, SMOKE=50 chain, full chain, confirm); re-run `read --external <external_ctrl_t.json> --families <families_for_read.json>`. No patch to vagt_check_run.py needed. Optional: replace its hard-coded `time_shifted_45_subset` UNMEASURED string with CONFIRM.json `time_shifted_45`.
+Deleted (own temp, literal paths): vagt/confirm/tip (re-creatable git export, ~330 MB real), work/c1/fam_smoke50/plans, work/perm/fam_smoke50/plans, vagt/confirm/__pycache__, vagt/confirm/tests/__pycache__.
+Also deleted after the addendum: tip (re-exported for selq work).

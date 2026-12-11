@@ -1,0 +1,21 @@
++ C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I F:/TanitAD-scratch/rollhist/lever3/kit/rh_evidence.py --ue-evidence F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/dscale10k/gate/evidence_UE_s0.json --gsuite F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/rollhist/gsuite_result_rh.json --commit 97fe0a56767320dbc5f4b823d67fb07a3209a745 --out C:/Users/Admin/lever3/runs/T6_s0/gate/evidence_T6_s0.json
+ZZ RH-EVIDENCE WRITTEN
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1550, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1543, in main
+    bad = mint(a)
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1379, in mint
+    mb, union_md5 = c_merge_problems(a.merge_record)
+                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 709, in c_merge_problems
+    if inp["v9_corpus"] and md5_file(inp["v9_corpus"]) != M.CORPUS_V9_MD5 or md5_file(inp["v9_tenk"]) != M.TENK_V9_MD5:
+                            ~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 147, in md5_file
+    return M.md5_file(p)
+           ~~~~~~~~~~^^^
+  File "F:\TanitAD-scratch\rollhist\lever3\kit\dscale10k_merge.py", line 79, in md5_file
+    with open(p, "rb") as f:
+         ~~~~^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'F:/TanitAD-scratch/rollhist/lever3/labels/in/corpus/v9_labels_train.npz'

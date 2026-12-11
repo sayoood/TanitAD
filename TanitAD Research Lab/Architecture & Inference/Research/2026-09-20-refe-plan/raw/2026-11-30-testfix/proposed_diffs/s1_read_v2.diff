@@ -1,0 +1,12 @@
+--- a/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/s1_read_v2.py
++++ b/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/s1_read_v2.py
+@@ -47,7 +47,8 @@
+     here = os.path.dirname(os.path.abspath(__file__))
+     cands = [explicit, os.environ.get("S1_READ_V1"), os.path.join(here, "s1_read.py"), os.path.join(here, "..", V1_REL), os.path.join(here, "..", "..", V1_REL)]
+     for c in cands:
+-        if c and os.path.isfile(c):
++        # skip a same-named file that is not the frozen reader (eval/s1_read.py is the A7/A8-amended driver, a different file)
++        if c and os.path.isfile(c) and V1_SHA256 in (_sha(c), _sha(c, True)):
+             return os.path.abspath(c)
+     raise SystemExit("REFUSED: the frozen S1a reader s1_read.py was not found (set S1_READ_V1 or place it beside this file): no fallback")
+ 

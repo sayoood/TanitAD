@@ -1,0 +1,11 @@
+B-s mutants, 2026-12-10 10:22; target F:/TanitAD-scratch/rollhist/deepbank/tree_bs/stack/scripts/v8f_mini_train.py; original sha256 53c953b997a660520806b15c12d7ca84ea5238724cb1ace7d58bbbc99aae9909
+CONTROL (unmutated): rc 0 -> GREEN | 10 passed, 1 warning in 109.17s (0:01:49)
+M1 delete the loss line (AlongSup.add is never called): rc 1 -> RED (caught) | 1 failed, 9 passed, 1 warning in 96.37s (0:01:36) | FAILED tests/test_v8f_along_sup.py::test_e_end_to_end_the_term_is_logged_the_levers_carry_both_flags_and_the_head_leaves_its_zero_init
+M2 zero the mask (ok all False): rc 1 -> RED (caught) | 1 failed, 1 passed in 2.38s | FAILED tests/test_v8f_along_sup.py::test_c_label_on_a_synthetic_window_both_window_kinds
+M3 swap the sign of dv_tgt: rc 1 -> RED (caught) | 1 failed, 1 passed in 2.44s | FAILED tests/test_v8f_along_sup.py::test_c_label_on_a_synthetic_window_both_window_kinds
+M4 drop the flag from the summary levers: rc 1 -> RED (caught) | 1 failed, 9 passed, 1 warning in 84.98s (0:01:24) | FAILED tests/test_v8f_along_sup.py::test_e_end_to_end_the_term_is_logged_the_levers_carry_both_flags_and_the_head_leaves_its_zero_init
+M5 the hook is never attached: rc 1 -> RED (caught) | 1 failed, 9 passed, 1 warning in 79.20s (0:01:19) | FAILED tests/test_v8f_along_sup.py::test_e_end_to_end_the_term_is_logged_the_levers_carry_both_flags_and_the_head_leaves_its_zero_init
+M6 the window kind is ignored (swap behaves as all): rc 1 -> RED (caught) | 1 failed, 1 passed in 2.55s | FAILED tests/test_v8f_along_sup.py::test_c_label_on_a_synthetic_window_both_window_kinds
+M7 the logged speed is lost (label = -own speed): rc 0 -> GREEN (NOT caught) | 10 passed, 1 warning in 96.20s (0:01:36) | 
+restored sha256 53c953b997a660520806b15c12d7ca84ea5238724cb1ace7d58bbbc99aae9909 == original
+RESULT: FAILED

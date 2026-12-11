@@ -1,0 +1,451 @@
+{
+ "NOT_A_RESULT": true,
+ "note": "stand-in, not a result: synthetic tokens / scores / labels / run rows (tests/standin.py)",
+ "scenarios": {
+  "green": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "one_seed_arm_equals_control": {
+   "expected": "NULL",
+   "got": "NULL",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "dac_worse": {
+   "expected": "ADVERSE",
+   "got": "ADVERSE",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": false,
+   "cap_guard_holds": false,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "cap9_slice_worse_both_seeds": {
+   "expected": "ADVERSE",
+   "got": "ADVERSE",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": false,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "labelled_below_batch": {
+   "expected": "FAIL-BUILD",
+   "got": "FAIL-BUILD",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [
+    "r10_bev_n_labelled < batch on 1 rows (first step 100)"
+   ],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "training_only_shortfall_clean_glive": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 399.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 0.9975,
+    "rows_with_shortfall": 1,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "dose_mean_out_of_band": {
+   "expected": "INVALID-DOSE",
+   "got": "INVALID-DOSE",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.03,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT TESTED"
+  },
+  "r10scr_green": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_null": {
+   "expected": "NULL",
+   "got": "NULL",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_dac_worse": {
+   "expected": "ADVERSE",
+   "got": "ADVERSE",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": false,
+   "cap_guard_holds": false,
+   "dose_mean_share": null,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_labelled_below_batch": {
+   "expected": "FAIL-BUILD",
+   "got": "FAIL-BUILD",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [
+    "r10_n_labelled < batch on 1 rows (first step 100; batch = labelled + r10_n_failed+r10_n_no_parts)"
+   ],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_glive_no_parts": {
+   "expected": "FAIL-BUILD",
+   "got": "FAIL-BUILD",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [
+    "r10_n_labelled < batch on 1 rows (first step 50; batch = labelled + r10_n_failed+r10_n_no_parts)"
+   ],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_training_only_no_parts_clean_glive": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 398.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 0.995,
+    "rows_with_shortfall": 1,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 2.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10scr_out_of_band_dcb_rows_ignored_no_invalid_dose": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": null,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "totals_r10_n_failed": 0.0,
+    "totals_r10_n_no_parts": 0.0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NONE REGISTERED"
+  },
+  "r10wps_green": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_null": {
+   "expected": "NULL",
+   "got": "NULL",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_dac_worse": {
+   "expected": "ADVERSE",
+   "got": "ADVERSE",
+   "ok": true,
+   "lever_pass": false,
+   "metric_guard_holds": false,
+   "cap_guard_holds": false,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_labelled_below_batch": {
+   "expected": "FAIL-BUILD",
+   "got": "FAIL-BUILD",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [
+    "r10_wps_n_labelled != batch on 1 rows (first step 100)"
+   ],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_no_waypoint_supervised_over_the_smoke": {
+   "expected": "FAIL-BUILD",
+   "got": "FAIL-BUILD",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [
+    "r10_wps_n_wp == 0 over the G-LIVE smoke rows (no waypoint was supervised)"
+   ],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_training_only_shortfall_clean_glive": {
+   "expected": "PASS",
+   "got": "PASS",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.1,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 399.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 0.9975,
+    "rows_with_shortfall": 1,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  },
+  "r10wps_dose_mean_out_of_band": {
+   "expected": "INVALID-DOSE",
+   "got": "INVALID-DOSE",
+   "ok": true,
+   "lever_pass": true,
+   "metric_guard_holds": true,
+   "cap_guard_holds": true,
+   "dose_mean_share": 0.03,
+   "fail_build_reasons": [],
+   "training_rows_reported_never_decides": {
+    "rows_used": 25,
+    "rows_training": 25,
+    "total_labelled": 400.0,
+    "total_batch": 400.0,
+    "labelled_fraction": 1.0,
+    "rows_with_shortfall": 0,
+    "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"
+   },
+   "prediction_2": "NOT APPLICABLE"
+  }
+ },
+ "ALL_OK": true
+}

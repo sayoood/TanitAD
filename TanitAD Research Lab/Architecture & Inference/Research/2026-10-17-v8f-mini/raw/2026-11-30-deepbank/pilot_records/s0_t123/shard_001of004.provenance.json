@@ -1,0 +1,247 @@
+{
+ "schema": "v8f-dagger-bank-v1",
+ "kind": "shard",
+ "created_unix": 1796074662.1225777,
+ "argv": [
+  "C:/Users/Admin/deepbank/tree_db/stack/scripts/v8f_dagger_bank.py",
+  "gen",
+  "--ckpt",
+  "C:/Users/Admin/lever3/init/UE_s0/A/ckpt_last.pt",
+  "--m2b-argv",
+  "C:/Users/Admin/deepbank/pilot/s0_t123/m2b_argv.json",
+  "--cache-dir",
+  "E:/TanitAD-scratch/lever3/cache_union",
+  "--tracks",
+  "C:/Users/Admin/lever3/merged/native_tracks_union.pt",
+  "--join-train",
+  "C:/Users/Admin/lever3/merged/join_union.npz",
+  "--eval-grid",
+  "F:/TanitAD-scratch/rollhist/lever3/kit/inputs/eval_grid_windows.json",
+  "--out-dir",
+  "C:/Users/Admin/deepbank/pilot/s0_t123",
+  "--n-shards",
+  "4",
+  "--device",
+  "cpu",
+  "--threads",
+  "4",
+  "--readout",
+  "causal_g",
+  "--acc-gain",
+  "1",
+  "--path-exec",
+  "--kappa-max",
+  "0.2",
+  "--ticks",
+  "1,2,3",
+  "--limit-clips",
+  "20",
+  "--shard",
+  "1"
+ ],
+ "plan": {
+  "mode": "gen",
+  "shard": [
+   1,
+   4
+  ],
+  "n_train_clips": 14512,
+  "n_train_windows": 985048,
+  "window_list_sha256": "c13477163d6515f75bbe8c18f64ff45b0dc33ae356706efa33df0b2f74448e60",
+  "train_sha256": "9844151fcb15504fe9e729fdc6235aebd3e31bfd363cb362994852931ada60f4",
+  "limit_clips": 20,
+  "partial": true,
+  "shard_clips": 5,
+  "shard_windows": 339,
+  "chunks": 11,
+  "batch": 32,
+  "est_records": 1017,
+  "est_shard_bytes": 1114632,
+  "replay_chunks": 1,
+  "eval_clips": 141,
+  "eval_overlap": 0,
+  "ckpt_sha256": null,
+  "hmax": 16,
+  "readable_rows": {
+   "j_min": 13,
+   "first_row_read": 4
+  },
+  "device": "cpu",
+  "generator": {
+   "readout": "causal_g",
+   "acc_gain": 1.0,
+   "path_exec": true,
+   "kappa_max": "0.2"
+  },
+  "ticks": [
+   1,
+   2,
+   3
+  ]
+ },
+ "generator": {
+  "readout": "causal_g",
+  "acc_gain": 1.0,
+  "path_exec": true,
+  "kappa_max": "0.2"
+ },
+ "ticks": [
+  1,
+  2,
+  3
+ ],
+ "inputs": {
+  "ckpt": {
+   "path": "C:/Users/Admin/lever3/init/UE_s0/A/ckpt_last.pt",
+   "sha256": "2fd4b747532f55b24523c578948cb713fb80fa0e698586c329dd23ba6e6df914",
+   "bytes": 86970901
+  },
+  "m2b_argv": {
+   "path": "C:/Users/Admin/deepbank/pilot/s0_t123/m2b_argv.json",
+   "sha256": "b88b19f10bccd842b5237edd013f3a4db95c713f7fd6705d9a4d1023f3dadb98",
+   "bytes": 738
+  },
+  "tracks": {
+   "path": "C:/Users/Admin/lever3/merged/native_tracks_union.pt",
+   "sha256": "938bc57277e5b5f71bef9a9972004ce6332a377495a785c892c3759749724fc4",
+   "bytes": 51494151
+  },
+  "join_train": {
+   "path": "C:/Users/Admin/lever3/merged/join_union.npz",
+   "sha256": "4d3d5169e0c7760c1b5f3e78eb1c9b09918486974601116ca3822705a493a597",
+   "bytes": 107394606
+  },
+  "eval_grid": {
+   "path": "F:/TanitAD-scratch/rollhist/lever3/kit/inputs/eval_grid_windows.json",
+   "sha256": "659c3b65e364ea5de87a4e17d076eba5645df95cdcf39d8abc08caab1b2d594c",
+   "bytes": 21050
+  }
+ },
+ "tool_sha256": {
+  "stack/tanitad/data/v8f_dagger.py": "796e3e7dd78b4e3bd6e0c3d0f47ff629faad360a4949755ae829221b72a73fd1",
+  "stack/scripts/v8f_dagger_bank.py": "ed65cdb36b78f15a4ab3ace0fe4bc8b3f0bb3ca09fc8a6a06641dcffb84fbbc1",
+  "stack/scripts/v8f_t1_eval.py": "61e140edb9da01acbbba4eef81e74bbb68b57e2ff31842e05958759446d97397",
+  "stack/tanitad/data/v8f_mini_data.py": "2cf0b10e46bd382c0b9dd02c87765302211fa3d1013c529f04f757cb020bfc72",
+  "stack/tanitad/models/v8f_mini.py": "388f453a752d9c0cf20f04838d6c63d03ee7a9c0a7511401433d205bd91c9dd3",
+  "stack/scripts/v8f_t1_readout.py": "36025248e6afca56be5f20bf1f5a12e7c39ec1c711a77c2f09a3b299ac640c9e",
+  "stack/scripts/v8f_t1_eval_hb.py": "74fd8445e377e763d17b1fa4c60753f23b8240eb94d0bdf7f4633a9e3ef80608"
+ },
+ "versions": {
+  "torch": "2.11.0+cu128",
+  "numpy": "2.5.1",
+  "python": "3.13.5"
+ },
+ "device": "cpu",
+ "threads": 4,
+ "n_records": 1017,
+ "reasons_by_tick": {
+  "1": {
+   "ok": 291,
+   "off_lat": 0,
+   "off_head": 0,
+   "end_edge": 48,
+   "nonfinite": 0
+  },
+  "2": {
+   "ok": 217,
+   "off_lat": 44,
+   "off_head": 1,
+   "end_edge": 77,
+   "nonfinite": 0
+  },
+  "3": {
+   "ok": 122,
+   "off_lat": 135,
+   "off_head": 5,
+   "end_edge": 77,
+   "nonfinite": 0
+  }
+ },
+ "coverage": {
+  "n_windows": 339,
+  "n_eligible": 264,
+  "fraction": 0.7787610619469026,
+  "min": 0.5,
+  "blocked": false
+ },
+ "kb0_tick0_identity": {
+  "checked": 339,
+  "mismatch": 0
+ },
+ "kb1_replay": {
+  "chunks": 1,
+  "windows": 32,
+  "mismatch_chunks": 0,
+  "frac": 0.005,
+  "seed": 0
+ },
+ "kb3_eval_disjoint": {
+  "n_eval_clips": 141,
+  "overlap": 0
+ },
+ "controls": {
+  "K-B4": {
+   "PASS": true,
+   "cases": {
+    "straight": true,
+    "stationary_tie": true,
+    "lateral_cut": true,
+    "heading_cut": true,
+    "end_edge": true,
+    "loop": true
+   }
+  },
+  "K-B5": {
+   "PASS": true,
+   "max_pose_now_err_m": 0.0,
+   "max_pose_now_yaw_err_rad": 0.0,
+   "max_reanchor_vs_pose_now_m": 0.0,
+   "max_rel_transform_err_m": 3.0174319662641056e-05,
+   "max_rel_transform_yaw_err_rad": 4.3535723825982586e-07,
+   "max_rel_transform_err_float64_m": 1.0378014231529302e-13,
+   "tol_m": 0.0001,
+   "n_records": 1017,
+   "n_skipped_nonfinite": 0,
+   "n_pairs": 259897,
+   "sample": "all records with a finite own pose and a logged row at r' (reason != nonfinite); no sampling, no seed",
+   "measured_on": "the float32 tensors the swap emits (reanchor_rows, cast to float32), against the logged float64 poses",
+   "log_pose_sha256": "e31703bc3ebf5fd7e3335af968b4f558a5ab2f52a7bedaa35430b8b26e2a6efd"
+  }
+ },
+ "causal_bucket_stats": {
+  "ticks": 1113,
+  "confusion_logged_x_causal": [
+   [
+    199,
+    1,
+    3,
+    1
+   ],
+   [
+    274,
+    23,
+    0,
+    0
+   ],
+   [
+    0,
+    145,
+    465,
+    2
+   ],
+   [
+    0,
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "file_sha256": "422c399482d92cfe785b9d2e5880d83e3ab73bb0ba8e5fae08478cce6fb597ad",
+ "content_sha256": "e0048fb69d45c17ff09f781f6e29c7dd31686db88fd13c798a5e7ed0b93ea2fd",
+ "seconds": {
+  "rollout": 19.48311710357666,
+  "total": 25.867373943328857
+ },
+ "warnings": []
+}

@@ -1,0 +1,158 @@
+diff --git a/v8f_mini_train.py.a180orig b/tree_a184/stack/scripts/v8f_mini_train.py
+index 662bb74..6b69571 100644
+--- a/v8f_mini_train.py.a180orig
++++ b/tree_a184/stack/scripts/v8f_mini_train.py
+@@ -148,6 +148,8 @@ FLAG_CHECKS = {
+     "w_act_cons": "data:act_cons", "act_cons_probe": "data:act_cons", "act_cons_probe_sha256": "data:act_cons", "act_cons_max": "data:act_cons",
+     # PREREG_V8F_PROOF_ADD180: --act-cons-level read back from the BUILT record info["act_cons"]["level"] (ACLV.build_record) by bad_act_cons -> ACLV.check_record; W 0 + a non-default level = refused
+     "act_cons_level": "data:act_cons",
++    # PREREG_V8F_PROOF_ADD184: --act-cons-target read back from the BUILT record info["act_cons"]["target"] (ACLV.build_record -> ACV.build_record_vec) by bad_act_cons -> ACLV.check_record; W 0 + a non-default target = refused
++    "act_cons_target": "data:act_cons",
+ }
+ 
+ LORA_PARSER_DEFAULTS = {"lora_r": 32, "lora_alpha": 32.0, "lora_targets": "q,v", "lora_lr": None, "frames_root": None, "accum": 1, "enc_ckpt": False}
+@@ -189,6 +191,9 @@ def build_parser():
+                     help="ACTCONS (PREREG_V8F_PROOF_ADD180): 2 (default) = the ADD157 level-2 term, bit for bit; 1 = the LEVEL-1 probe form: the level-1 predictor rolled 10 steps (2.0 s) from the DETACHED level-1 state "
+                          "of frame s under the logged / offset level-1 actions, read at steps 6 and 10 (T 1.2 / 2.0 s) by a FROZEN level-1 probe (meta.level 1); gradient reaches the level-1 predictor and the "
+                          "action embedding only. A value other than the default needs --w-act-cons > 0")
++    ap.add_argument("--act-cons-target", dest="act_cons_target", choices=ACLV.TARGETS, default=ACLV.TARGET_DEFAULT,
++                    help="ACTCONS (PREREG_V8F_PROOF_ADD184): scalar (default) = the ADD157 / ADD182 term bit for bit (resid = w . (z_off - z_ref) + 0.5 d T^2); vector = the whole direction-space target "
++                         "r = (z_off - z_ref) + 0.5 d T^2 beta, beta = w / |w|^2, term = |r| / |beta| (>= the scalar term). Level 2 only; needs a u_response_direction probe (b 0). A value other than the default needs --w-act-cons > 0")
+     ap.add_argument("--launch-intent-w", dest="launch_intent_w", type=float, default=0.0,
+                     help="PREREG_V8F_LAUNCH_INTENT: W, the EXTRA weight on O's along-track distance over knots 1-12 (tau 0.2-2.4 s, the executed horizon at m = 10) for GT-launch TRAIN samples (the LOGGED v0 < 6 m/s and the GT chord speed over the "
+                          "last 0.2 s of the 6 s horizon >= v0 + 1 m/s; label-side, nothing of it is read at inference). The term is W x the along-axis, knots 1-12 slice of ADE's own per-knot distance, on launch samples only: on a launch sample that slice "
+@@ -1682,8 +1687,10 @@ def bad_act_cons(a, cfg, model, data_info) -> list:
+             bad.append(f"act_cons_max {a.act_cons_max} declared with --w-act-cons 0: a lever that is declared and does nothing")
+         if getattr(a, "act_cons_level", ACLV.LEVEL_DEFAULT) != ACLV.LEVEL_DEFAULT:
+             bad.append(f"act_cons_level {a.act_cons_level} declared with --w-act-cons 0: a lever that is declared and does nothing")
++        if getattr(a, "act_cons_target", ACLV.TARGET_DEFAULT) != ACLV.TARGET_DEFAULT:                                              # PREREG_V8F_PROOF_ADD184
++            bad.append(f"act_cons_target {a.act_cons_target} declared with --w-act-cons 0: a lever that is declared and does nothing")
+         return bad
+-    bad += ACLV.check_buildable(cfg, model, getattr(a, "act_cons_level", ACLV.LEVEL_DEFAULT))                                     # PREREG_V8F_PROOF_ADD180: level 2 = ACR.check_buildable
++    bad += ACLV.check_buildable(cfg, model, getattr(a, "act_cons_level", ACLV.LEVEL_DEFAULT), getattr(a, "act_cons_target", ACLV.TARGET_DEFAULT))                                     # PREREG_V8F_PROOF_ADD180: level 2 = ACR.check_buildable
+     if not a.act_cons_probe:
+         bad.append("w_act_cons > 0 declared without --act-cons-probe: the term has no gap read")
+     if not rec:
+@@ -1691,7 +1698,7 @@ def bad_act_cons(a, cfg, model, data_info) -> list:
+     for k in ("w_act_cons", "act_cons_max", "act_cons_probe", "act_cons_probe_sha256"):
+         if rec.get(k) != getattr(a, k):
+             bad.append(f"{k}: declared {getattr(a, k)!r} but built {rec.get(k)!r}")
+-    bad += ACLV.check_record(rec, cfg, getattr(a, "act_cons_level", ACLV.LEVEL_DEFAULT))                                         # PREREG_V8F_PROOF_ADD180: declared level vs the BUILT record (level 2: the ADD157 condition verbatim)
++    bad += ACLV.check_record(rec, cfg, getattr(a, "act_cons_level", ACLV.LEVEL_DEFAULT), getattr(a, "act_cons_target", ACLV.TARGET_DEFAULT))                                         # PREREG_V8F_PROOF_ADD180: declared level vs the BUILT record (level 2: the ADD157 condition verbatim)
+     if rec.get("probe_width") != int(cfg.wm_dim):
+         bad.append(f"act_cons: probe width {rec.get('probe_width')} != wm_dim {cfg.wm_dim}")
+     want_base = ((data_info or {}).get("init_ckpt") or {}).get("sha256")
+@@ -3329,7 +3336,7 @@ def act_cons_probe(model, batch, cfg, a, probe_ac) -> dict:
+     def term_grads(bb):
+         m.zero_grad(set_to_none=True)
+         out = m.loss(dict(bb), p_gt=0.5, gen=torch.Generator().manual_seed(11))
+-        r = ACLV.act_cons_term(m, out["adapt"], bb, d, a.act_cons_max, probe_ac, a.act_cons_level)
++        r = ACLV.act_cons_term(m, out["adapt"], bb, d, a.act_cons_max, probe_ac, a.act_cons_level, a.act_cons_target)
+         if r["term"].requires_grad:
+             r["term"].backward()
+         return r
+@@ -3337,6 +3344,8 @@ def act_cons_probe(model, batch, cfg, a, probe_ac) -> dict:
+     r = term_grads(bt)
+     rec = {"act_cons": "on", "w_act_cons": a.w_act_cons, "act_cons_max": a.act_cons_max, "probe_sha256": probe_ac["sha256"], "term": float(r["term"].detach()), "n_valid": float(r["n_valid"]),
+            "n_rows": float(r["n_rows"]), "n_batch": int(bt["frame_ok"].shape[0]), "starts": ACR.valid_starts(cfg.hmax)}
++    if a.act_cons_target == "vector":                                                             # PREREG_V8F_PROOF_ADD184: the along-beta / orthogonal split of the probe batch
++        rec["target"], rec["par"], rec["perp"] = "vector", float(r["par"]), float(r["perp"])
+     for k, ps in reach.items():
+         rec[f"grad_norm_{k}"] = g(ps)
+     rec["grad_abs_sum_elsewhere"] = g([p for p in m.parameters() if id(p) not in ids])
+@@ -3344,21 +3353,26 @@ def act_cons_probe(model, batch, cfg, a, probe_ac) -> dict:
+     out = m.loss(dict(bt), p_gt=0.5, gen=torch.Generator().manual_seed(11))
+     TT = {"total": out["terms"]["total"]}
+     tot0 = float(TT["total"].detach())                                                            # total(0) of the SAME forward
+-    if a.act_cons_level == ACLV.LEVEL_DEFAULT:                                                     # PREREG_V8F_PROOF_ADD180: level 2 = the ADD157 line, unchanged
++    if a.act_cons_level == ACLV.LEVEL_DEFAULT and a.act_cons_target == "scalar":                    # PREREG_V8F_PROOF_ADD180: level 2 = the ADD157 line, unchanged
+         r1 = ACR.apply_act_cons(TT, m, out, bt, a.w_act_cons, d, a.act_cons_max, probe_ac)             # the loop's own call
+     else:
+-        r1 = ACLV.apply_act_cons(TT, m, out, bt, a.w_act_cons, d, a.act_cons_max, probe_ac, a.act_cons_level)   # the loop's own level-1 call
++        r1 = ACLV.apply_act_cons(TT, m, out, bt, a.w_act_cons, d, a.act_cons_max, probe_ac, a.act_cons_level, a.act_cons_target)   # the loop's own level-1 / vector call
+     rec["total_diff"] = float(TT["total"].detach()) - tot0
+     rec["w_x_term"] = a.w_act_cons * float(r1["term"].detach())
+     ctl = dict(bt)
+     ctl["ac_gap"] = torch.full_like(bt["ac_gap"], float("nan"))                                   # no label lead anywhere
+     m.zero_grad(set_to_none=True)
+-    rc = ACLV.act_cons_term(m, m.loss(dict(ctl), p_gt=0.5, gen=torch.Generator().manual_seed(11))["adapt"], ctl, d, a.act_cons_max, probe_ac, a.act_cons_level)
++    rc = ACLV.act_cons_term(m, m.loss(dict(ctl), p_gt=0.5, gen=torch.Generator().manual_seed(11))["adapt"], ctl, d, a.act_cons_max, probe_ac, a.act_cons_level, a.act_cons_target)
+     rec["control_all_invalid_term"], rec["control_all_invalid_has_graph"] = float(rc["term"]), bool(rc["term"].requires_grad)
+     if not (rec["n_valid"] > 0.0 and math.isfinite(rec["term"])):
+         raise AssertionError(f"act cons probe: no valid (sample, start) pair on the probe batch or the term is not finite: {rec}")
+     if not all(rec[f"grad_norm_{k}"] > 0.0 for k in reach):
+         raise AssertionError(f"act cons probe: the term does not reach its declared parameter groups {sorted(reach)} (level {a.act_cons_level}): {rec}")
++    if a.act_cons_target == "vector":                                                             # PREREG_V8F_PROOF_ADD184: the decomposition and the split keys
++        if not (math.isfinite(rec["par"]) and math.isfinite(rec["perp"]) and rec["par"] <= rec["term"] + 1e-6 and rec["perp"] <= rec["term"] + 1e-6):
++            raise AssertionError(f"act cons probe (vector): par / perp not finite or above the term (the decomposition term^2 >= par^2 + perp^2 fails): {rec}")
++        if "act_cons_perp" not in TT or "act_cons_par" not in TT:
++            raise AssertionError(f"act cons probe (vector): apply_act_cons did not log act_cons_par / act_cons_perp: {rec}")
+     if rec["grad_abs_sum_elsewhere"] != 0.0:
+         raise AssertionError(f"act cons probe: the term reaches a parameter outside the level-2 predictor / macro encoder / action embedding (must be exactly 0.0): {rec}")
+     if not math.isclose(rec["total_diff"], rec["w_x_term"], rel_tol=1e-4, abs_tol=1e-6 * max(1.0, abs(tot0))) or (rec["w_x_term"] != 0.0 and rec["total_diff"] == 0.0):
+@@ -3438,11 +3452,11 @@ def main(argv=None):
+             probe_ac = ACR.load_probe(a.act_cons_probe, a.act_cons_probe_sha256, int(cfg.wm_dim), (info.get("init_ckpt") or {}).get("sha256"))
+         except (ValueError, OSError) as e:
+             raise SystemExit(f"ZZDVB-REFUSEDZZ act-cons-probe {a.act_cons_probe}: {e}")
+-        why = ACLV.check_buildable(cfg, model, a.act_cons_level) + ACLV.check_probe_level(probe_ac, a.act_cons_level)   # PREREG_V8F_PROOF_ADD180: a probe of another level reads nothing
++        why = ACLV.check_buildable(cfg, model, a.act_cons_level, a.act_cons_target) + ACLV.check_probe_level(probe_ac, a.act_cons_level) + ACLV.check_probe_target(probe_ac, a.act_cons_target)   # PREREG_V8F_PROOF_ADD180: a probe of another level reads nothing
+         if why:
+             info["act_cons_refused"] = why                           # no record: bad_act_cons refuses with the reasons
+         else:
+-            info["act_cons"] = ACLV.build_record(a.w_act_cons, a.act_cons_max, cfg, model, probe_ac, a.act_cons_level)   # level 2 = ACR.build_record
++            info["act_cons"] = ACLV.build_record(a.w_act_cons, a.act_cons_max, cfg, model, probe_ac, a.act_cons_level, a.act_cons_target)   # level 2 scalar = ACR.build_record; vector = ACV.build_record_vec
+             gap = np.full(len(J["lead_gap"]), 20.0, np.float32) if a.synthetic else np.asarray(J["lead_gap"], np.float32)   # synthetic: a PLANTED 20 m lead (its join has none); real: the join's row-aligned gap
+             ACL = {"gap": gap, "off": np.asarray(J["off"]), "n": np.asarray(J["n"])}
+             info["act_cons"]["labels"] = "synthetic-planted-20m" if a.synthetic else "join lead_gap (finite rows)"
+@@ -3597,6 +3611,8 @@ def main(argv=None):
+             levers[k_] = info["act_cons"][k_]
+         if info["act_cons"]["level"] != ACLV.LEVEL_DEFAULT:                # PREREG_V8F_PROOF_ADD180: level-1 arms only (read from the BUILT record)
+             levers["act_cons_level"] = info["act_cons"]["level"]
++        if info["act_cons"].get("target", ACLV.TARGET_DEFAULT) != ACLV.TARGET_DEFAULT:   # PREREG_V8F_PROOF_ADD184: vector arms only (scalar arms keep the ADD157 key set)
++            levers["act_cons_target"] = info["act_cons"]["target"]
+     if a.wm_strides is not None:                                         # PREREG_V8F_LFS: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT strides and the transitions per level
+         levers["wm_strides_readback"] = wm_strides_readback(a, cfg, model)
+     if wm_ladder_named(a):                                              # PREREG_V8F_LADDER: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT measurements
+@@ -3658,7 +3674,7 @@ def main(argv=None):
+     level_on = cfg.level_head == "on"                              # PREREG_V8F_LEVEL: off (the default) = the loop runs no new line
+     lead_on = cfg.lead_head == "on"                                # PREREG_LEVELHEAD_A2: off (the default) = the loop runs no new line
+     ac_on = a.w_act_cons > 0.0                                     # PREREG_V8F_PROOF_ADD157: off (the default) = the loop runs no new line
+-    ac_tot = {"n_valid": 0.0, "term_sum": 0.0, "steps": 0}
++    ac_tot = {"n_valid": 0.0, "term_sum": 0.0, "steps": 0, "par_sum": 0.0, "perp_sum": 0.0}
+     launch_tot = {"rows": 0, "eligible": 0, "n": 0}                # ... run totals: rows seen, GT-valid rows (the along-track label exists), GT-launch rows; carried in the checkpoint of an arm that has the lever ON only
+     launch_int = {"rows": 0, "eligible": 0, "n": 0}                # ... and since the last log line
+     perf_rec = None                                                  # AMENDMENT_V8F_LORA_5: set only by a resume across --accum / --enc-ckpt under --resume-perf-levers
+@@ -3787,15 +3803,20 @@ def main(argv=None):
+                 with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=amp):
+                     out = model.wm_only_loss(b) if a.wm_only else model.loss(b, p_gt=p_gt, gen=None)       # PREREG_V8F_MRATE: ONLY the WM terms (the adapter is detached inside, the rest is frozen and not run)
+                 T = out["terms"]
+-                if ac_on and a.act_cons_level != ACLV.LEVEL_DEFAULT:   # PREREG_V8F_PROOF_ADD180: the LEVEL-1 form; ONE call adds W x term to the total (ACLV.apply_act_cons; the same offset generator)
++                if ac_on and not (a.act_cons_level == ACLV.LEVEL_DEFAULT and a.act_cons_target == "scalar"):   # PREREG_V8F_PROOF_ADD180 / ADD184: the LEVEL-1 form and the VECTOR form; ONE call adds W x term to the total (ACLV.apply_act_cons; the same offset generator)
+                     d_ac = ACR.draw_offsets(a.seed, step, int(b["frame_ok"].shape[0]), a.act_cons_max)
+-                    ACLV.apply_act_cons(T, model, out, b, a.w_act_cons, d_ac, a.act_cons_max, probe_ac, a.act_cons_level)   # <- the loop's level-1 call (a mutation deletes it: the guard below goes RED)
++                    ACLV.apply_act_cons(T, model, out, b, a.w_act_cons, d_ac, a.act_cons_max, probe_ac, a.act_cons_level, a.act_cons_target)   # <- the loop's level-1 / vector call (a mutation deletes it: the guard below goes RED)
++                    if a.act_cons_target == "vector":                                                              # PREREG_V8F_PROOF_ADD184
++                        if "act_cons_perp" not in T or "act_cons_par" not in T:
++                            raise SystemExit(f"ZZACT-CONS-VEC-NOT-APPLIEDZZ step {step}: --w-act-cons {a.w_act_cons} --act-cons-target vector but the loop did not apply the vector term (no act_cons_par / act_cons_perp key in the step's terms)")
++                        ac_tot["par_sum"] += float(T["act_cons_par"])
++                        ac_tot["perp_sum"] += float(T["act_cons_perp"])
+                     if "act_cons" not in T:
+                         raise SystemExit(f"ZZACT-CONS-NOT-APPLIEDZZ step {step}: --w-act-cons {a.w_act_cons} --act-cons-level {a.act_cons_level} but the loop did not apply the term (no act_cons key in the step's terms)")
+                     ac_tot["n_valid"] += float(T["act_cons_n"])
+                     ac_tot["term_sum"] += float(T["act_cons"])
+                     ac_tot["steps"] += 1
+-                if ac_on and a.act_cons_level == ACLV.LEVEL_DEFAULT:   # PREREG_V8F_PROOF_ADD157 (level 2, body unchanged): ONE call adds W x term to the total (ACR.apply_act_cons; offsets from a dedicated generator)
++                if ac_on and a.act_cons_level == ACLV.LEVEL_DEFAULT and a.act_cons_target == "scalar":   # PREREG_V8F_PROOF_ADD157 (level 2, body unchanged): ONE call adds W x term to the total (ACR.apply_act_cons; offsets from a dedicated generator)
+                     d_ac = ACR.draw_offsets(a.seed, step, int(b["frame_ok"].shape[0]), a.act_cons_max)
+                     ACR.apply_act_cons(T, model, out, b, a.w_act_cons, d_ac, a.act_cons_max, probe_ac)   # <- the loop's ONE call (a mutation deletes it: the guard below goes RED)
+                     if "act_cons" not in T:
+@@ -3883,6 +3904,9 @@ def main(argv=None):
+         summary["act_cons_n_valid"], summary["act_cons_term_mean"] = ac_tot["n_valid"], ac_tot["term_sum"] / max(ac_tot["steps"], 1)
+         if a.act_cons_level != ACLV.LEVEL_DEFAULT:                         # PREREG_V8F_PROOF_ADD180: level-1 arms only
+             summary["act_cons_level"] = a.act_cons_level
++        if a.act_cons_target != ACLV.TARGET_DEFAULT:                       # PREREG_V8F_PROOF_ADD184: vector arms only
++            summary["act_cons_target"] = a.act_cons_target
++            summary["act_cons_par_mean"], summary["act_cons_perp_mean"] = ac_tot["par_sum"] / max(ac_tot["steps"], 1), ac_tot["perp_sum"] / max(ac_tot["steps"], 1)
+     if enc is not None:
+         summary["encoder"] = "lora"
+     if a.wm_only:                                                          # PREREG_V8F_MRATE: the WM-only arm's run record (a flag-off summary.json keeps its key set)

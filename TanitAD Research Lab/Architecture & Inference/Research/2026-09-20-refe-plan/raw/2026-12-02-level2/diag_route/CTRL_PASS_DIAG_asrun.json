@@ -1,0 +1,142 @@
+{
+ "tool": "ctrl_pass_diag/1",
+ "mode": "asrun",
+ "evidence": "MEASURED (real C1, real frames, cuda)",
+ "cuda": "NVIDIA GeForce RTX 4060",
+ "torch": "2.7.1+cu128",
+ "tree": "F:/l2_run/tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe",
+ "tf32": {
+  "cudnn_allow_tf32": true,
+  "matmul_allow_tf32": false
+ },
+ "deterministic_algorithms": false,
+ "cublas_workspace_config": null,
+ "fix16_first": {
+  "rows": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "folds": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "D1_trunk_twice": {
+  "equal": true,
+  "max_abs": 0.0
+ },
+ "D2_reference_twice": {
+  "equal": false,
+  "max_abs": 1.2601958587765694e-07
+ },
+ "D3_ctrl_pass_fix16_first": {
+  "pass": false,
+  "n_models": 12,
+  "n_bit_identical": 2,
+  "mismatched_models": [
+   "s0/f1",
+   "s0/f2",
+   "s0/f3",
+   "s0/f4",
+   "s0/full",
+   "red/f1",
+   "red/f2",
+   "red/f3",
+   "red/f4",
+   "red/full"
+  ],
+  "per_model": {
+   "s0/f0": {
+    "equal": true,
+    "max_abs": 0.0,
+    "n_updates": 0
+   },
+   "s0/f1": {
+    "equal": false,
+    "max_abs": 1.5576370060443878e-07,
+    "n_updates": 2
+   },
+   "s0/f2": {
+    "equal": false,
+    "max_abs": 1.1379597708582878e-07,
+    "n_updates": 2
+   },
+   "s0/f3": {
+    "equal": false,
+    "max_abs": 2.6702764444053173e-07,
+    "n_updates": 2
+   },
+   "s0/f4": {
+    "equal": false,
+    "max_abs": 1.8422724679112434e-07,
+    "n_updates": 2
+   },
+   "s0/full": {
+    "equal": false,
+    "max_abs": 1.5739351511001587e-07,
+    "n_updates": 2
+   },
+   "red/f0": {
+    "equal": true,
+    "max_abs": 0.0,
+    "n_updates": 0
+   },
+   "red/f1": {
+    "equal": false,
+    "max_abs": 5.459878593683243e-07,
+    "n_updates": 2
+   },
+   "red/f2": {
+    "equal": false,
+    "max_abs": 2.4866312742233276e-07,
+    "n_updates": 2
+   },
+   "red/f3": {
+    "equal": false,
+    "max_abs": 3.6119308788329363e-07,
+    "n_updates": 2
+   },
+   "red/f4": {
+    "equal": false,
+    "max_abs": 4.7404319047927856e-07,
+    "n_updates": 2
+   },
+   "red/full": {
+    "equal": false,
+    "max_abs": 5.974434316158295e-07,
+    "n_updates": 2
+   }
+  },
+  "regress": null
+ },
+ "D3_reproduces_failure": true,
+ "elapsed_s": 423.0
+}

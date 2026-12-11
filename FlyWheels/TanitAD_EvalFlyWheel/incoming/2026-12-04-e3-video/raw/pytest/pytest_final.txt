@@ -1,0 +1,19 @@
+.................F...........                                            [100%]
+================================== FAILURES ===================================
+________________ test_c_install_feed_is_the_pf_battery_wiring _________________
+
+    def test_c_install_feed_is_the_pf_battery_wiring():
+        import tanitad
+>       assert "Lfb47a58376" in str(Path(tanitad.__file__).resolve()), f"tanitad imported from {tanitad.__file__}, not the launch tree"
+E       AssertionError: tanitad imported from C:\Users\Admin\e3video_work\work\tree\stack\tanitad\__init__.py, not the launch tree
+E       assert 'Lfb47a58376' in 'C:\\Users\\Admin\\e3video_work\\work\\tree\\stack\\tanitad\\__init__.py'
+E        +  where 'C:\\Users\\Admin\\e3video_work\\work\\tree\\stack\\tanitad\\__init__.py' = str(WindowsPath('C:/Users/Admin/e3video_work/work/tree/stack/tanitad/__init__.py'))
+E        +    where WindowsPath('C:/Users/Admin/e3video_work/work/tree/stack/tanitad/__init__.py') = resolve()
+E        +      where resolve = WindowsPath('C:/Users/Admin/e3video_work/work/tree/stack/tanitad/__init__.py').resolve
+E        +        where WindowsPath('C:/Users/Admin/e3video_work/work/tree/stack/tanitad/__init__.py') = Path('C:\\Users\\Admin\\e3video_work\\work\\tree\\stack\\tanitad\\__init__.py')
+E        +          where 'C:\\Users\\Admin\\e3video_work\\work\\tree\\stack\\tanitad\\__init__.py' = <module 'tanitad' from 'C:\\Users\\Admin\\e3video_work\\work\\tree\\stack\\tanitad\\__init__.py'>.__file__
+
+test_r8v_feed_parity.py:92: AssertionError
+=========================== short test summary info ===========================
+FAILED test_r8v_feed_parity.py::test_c_install_feed_is_the_pf_battery_wiring
+1 failed, 28 passed in 15.70s

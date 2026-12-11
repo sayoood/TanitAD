@@ -1,0 +1,140 @@
+{
+ "prereg": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/l2/PREREG_L2_PROBE.md",
+ "prereg_sha256": "8a032a663df667817fbe4690769103071add40a48b9ea95a6147ceede8cca4a3",
+ "tier": "T1-kin aged P30 replay features (h = head_o input), T6 seeds 0,1; names nothing about driving",
+ "estimator": "ridge, 5-fold GroupKFold by episode, alpha by inner 4-fold GroupKFold on the training fold; paired episode-cluster bootstrap over 141 episodes of the fixed OOF predictions, B 2000, rng 0, 95 % percentile; seeds averaged; episode question only",
+ "evidence_class": "MEASURED, l2_probe.py",
+ "controls": {
+  "C1": {
+   "R2_oof": {
+    "T6_s0": -0.07666138007923551,
+    "T6_s1": -0.07329771995552892
+   },
+   "limit": 0.02,
+   "pass": true
+  },
+  "C2": {
+   "R2_oof": {
+    "T6_s0": 0.9987348750645801,
+    "T6_s1": 0.9995619191463813
+   },
+   "limit": 0.9,
+   "pass": true
+  },
+  "C3": {
+   "planted_name": "VISION-CARRIES",
+   "planted": {
+    "dR2_mean": 0.5368554727929601,
+    "ci95": [
+     0.4614296923358579,
+     0.6145215902078656
+    ],
+    "dR2_per_seed": {
+     "T6_s0": 0.5117031473641129,
+     "T6_s1": 0.5620077982218072
+    },
+    "R2_b_per_seed": {
+     "T6_s0": 0.5298536239459668,
+     "T6_s1": 0.5752290929611062
+    },
+    "R2_a_per_seed": {
+     "T6_s0": 0.01815047658185387,
+     "T6_s1": 0.013221294739299005
+    },
+    "R2_b_mean": 0.5525413584535366,
+    "name": "VISION-CARRIES"
+   },
+   "pass": true
+  },
+  "C4": {
+   "keys_equal": true,
+   "n": {
+    "T6_s0": 1271,
+    "T6_s1": 1271
+   },
+   "finite": true,
+   "n_episodes": 141,
+   "pass": true
+  }
+ },
+ "controls_all_pass": true,
+ "primary_y6": {
+  "dR2_mean": 0.30798476960443527,
+  "ci95": [
+   0.2023829912026226,
+   0.40892101001890097
+  ],
+  "dR2_per_seed": {
+   "T6_s0": 0.29658680103427915,
+   "T6_s1": 0.3193827381745914
+  },
+  "R2_b_per_seed": {
+   "T6_s0": 0.314737277616133,
+   "T6_s1": 0.3326040329138904
+  },
+  "R2_a_per_seed": {
+   "T6_s0": 0.01815047658185387,
+   "T6_s1": 0.013221294739299005
+  },
+  "R2_b_mean": 0.3236706552650117,
+  "name": "VISION-CARRIES"
+ },
+ "name": "VISION-CARRIES",
+ "beside_y3_names_nothing": {
+  "dR2_mean": 0.27368523386035076,
+  "ci95": [
+   0.16756249964398662,
+   0.3734844367070837
+  ],
+  "dR2_per_seed": {
+   "T6_s0": 0.2896369815828411,
+   "T6_s1": 0.2577334861378604
+  },
+  "R2_b_per_seed": {
+   "T6_s0": 0.31900216602146325,
+   "T6_s1": 0.2821836353445635
+  },
+  "R2_a_per_seed": {
+   "T6_s0": 0.029365184438622127,
+   "T6_s1": 0.024450149206703076
+  },
+  "R2_b_mean": 0.30059290068301336,
+  "name": "VISION-CARRIES"
+ },
+ "alphas": {
+  "T6_s0": {
+   "a": [
+    316.22776601683796,
+    100.0,
+    316.22776601683796,
+    100.0,
+    100.0
+   ],
+   "b": [
+    1000.0,
+    10000.0,
+    1000.0,
+    10000.0,
+    3162.2776601683795
+   ]
+  },
+  "T6_s1": {
+   "a": [
+    316.22776601683796,
+    100.0,
+    100.0,
+    316.22776601683796,
+    316.22776601683796
+   ],
+   "b": [
+    316.22776601683796,
+    1000.0,
+    316.22776601683796,
+    316.22776601683796,
+    3162.2776601683795
+   ]
+  }
+ },
+ "stated_guess_before_data": "dR2 between 0.05 and 0.25 (HYPOTHESIS, PREREG_L2_PROBE)",
+ "wall_s": 117.2
+}

@@ -1,0 +1,37 @@
+diff --git a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt b/b/stack/tanitad/refs/refc.py
+index 94399ab..8a1cc7a 100644
+--- a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt
++++ b/b/stack/tanitad/refs/refc.py
+@@ -3906,6 +3906,14 @@ class AnchoredDiffusionDecoder(nn.Module):
+             if self.r8_sub is not None and self._r8_last_q is not None:
+                 _r8_sub_logits, _comb = self.r8_sub(self._r8_last_q, _r8x['phi'], x)
+                 _r8t = _r8t + _comb.to(_r8t.dtype)
++            # ⭐ refcv10 R10-SCR (--online-pdm-scorer): the per-term PDM heads on the SAME emitting-pass query. NOT added to the
++            # rank score here (training sel_score is unchanged); the eval-mode pick is `refcv10_scorer.selection_override`.
++            _r10_scr = getattr(self, 'r10_scr', None)
++            _r10_logits = None
++            if _r10_scr is not None:
++                if self._r8_last_q is None:
++                    raise ValueError('[r10] the PDM scorer is built but the decoder kept no emitting-pass query (_r8_last_q)')
++                _r10_logits = _r10_scr(self._r8_last_q, _r8x['phi'], x)
+             r_terms.append(_r8t.to(base.dtype))
+             tele['r8_beta_lat'] = round(float(self.r8_sel.beta_lat.detach()), 6)
+             tele['r8_beta_lon'] = round(float(self.r8_sel.beta_lon.detach()), 6)
+@@ -4048,6 +4056,8 @@ class AnchoredDiffusionDecoder(nn.Module):
+                 out['r8_hyp_alloc'] = _r8x['hyp']
+             if _r8_sub_logits is not None:
+                 out['r8_sub_logits'] = _r8_sub_logits
++            if _r10_logits is not None:
++                out['r10_term_logits'] = _r10_logits
+         self._r8_phi = None
+         self._r8_last_q = None
+         self._r8_split_nb = None
+@@ -5366,7 +5376,7 @@ class RefCModel(nn.Module):
+         if "cons_score" in dec:
+             out["cons_score"] = dec["cons_score"]
+         for _k in dec:                    # refcv8 WP-B: every `r8_*` decoder output, verbatim
+-            if _k.startswith("r8_"):
++            if _k.startswith("r8_") or _k.startswith("r10_"):          # refcv10 R10-SCR: `r10_term_logits` (the core copies a whitelisted prefix, nothing else)
+                 out[_k] = dec[_k]
+         # ⭐ refcv7 NEW-2: trunk-side keys that ride the same pass-through declaration.
+         _trunk_passthrough = {"fmap_s8": fmap_s8}

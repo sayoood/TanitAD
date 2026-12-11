@@ -72,3 +72,79 @@ def test_archive_is_reattempted_after_failure(tmp_path, monkeypatch):
 
     atomic_archive(src, dst)         # the next save
     assert dst.read_bytes() == src.read_bytes()
+
+
+# --------------------------------------------------------------------------------------
+# atomic_torch_save: a SIGKILL / disk-full mid-write must never leave a truncated ckpt.pt
+# --------------------------------------------------------------------------------------
+
+def _payload(n: int = 8) -> dict:
+    import torch
+    return {"model": {"w": torch.arange(n, dtype=torch.float32)}, "step": 7}
+
+
+def _partial_then_die(obj, f, *a, **k):
+    """Stand-in for torch.save killed mid-write: some bytes reach the file, then the process dies."""
+    if hasattr(f, "write"):
+        f.write(b"PARTIAL-BYTES")
+        f.flush()
+    else:
+        Path(f).write_bytes(b"PARTIAL-BYTES")
+    raise OSError("simulated kill mid-write")
+
+
+def test_atomic_torch_save_round_trip(tmp_path: Path):
+    import torch
+    from tanitad.train.ckpt_io import atomic_torch_save
+
+    dst = tmp_path / "ckpt.pt"
+    assert atomic_torch_save(_payload(), dst) == dst
+    got = torch.load(dst, map_location="cpu", weights_only=False)
+    assert got["step"] == 7 and torch.equal(got["model"]["w"], _payload()["model"]["w"])
+    assert not dst.with_name("ckpt.pt.tmp").exists()
+    # overwrite in place of a previous complete save
+    new = _payload(16)
+    new["step"] = 8
+    atomic_torch_save(new, dst)
+    assert torch.load(dst, map_location="cpu", weights_only=False)["step"] == 8
+
+
+def test_interrupted_atomic_save_leaves_previous_ckpt_byte_identical(tmp_path, monkeypatch):
+    import torch
+    from tanitad.train.ckpt_io import atomic_torch_save
+
+    dst = tmp_path / "ckpt.pt"
+    atomic_torch_save(_payload(), dst)
+    before = dst.read_bytes()
+    monkeypatch.setattr(torch, "save", _partial_then_die)
+    with pytest.raises(OSError):
+        atomic_torch_save(_payload(32), dst)
+    assert dst.read_bytes() == before, "the previous complete ckpt was damaged by an interrupted save"
+    assert not dst.with_name("ckpt.pt.tmp").exists(), "multi-GB temp leaked"
+
+
+def test_interrupted_atomic_save_with_no_previous_ckpt_creates_nothing(tmp_path, monkeypatch):
+    import torch
+    from tanitad.train.ckpt_io import atomic_torch_save
+
+    dst = tmp_path / "ckpt.pt"
+    monkeypatch.setattr(torch, "save", _partial_then_die)
+    with pytest.raises(OSError):
+        atomic_torch_save(_payload(), dst)
+    assert not dst.exists() and not dst.with_name("ckpt.pt.tmp").exists()
+
+
+def test_regression_arm_plain_in_place_save_is_corrupted_by_the_same_fault(tmp_path, monkeypatch):
+    """DELIBERATE-REGRESSION ARM. The old trainer wrote ``torch.save(obj, path)`` straight to the final name.
+    The SAME fault through that route destroys the previous good file, which proves the byte-identity test
+    above can detect the defect (if this arm stopped corrupting, the test above would prove nothing)."""
+    import torch
+
+    dst = tmp_path / "ckpt.pt"
+    torch.save(_payload(), dst)
+    before = dst.read_bytes()
+    monkeypatch.setattr(torch, "save", _partial_then_die)
+    with pytest.raises(OSError):
+        torch.save(_payload(32), dst)          # the in-place route; the fault writes through the final name
+    assert dst.read_bytes() != before
+    assert dst.read_bytes() == b"PARTIAL-BYTES"

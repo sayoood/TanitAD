@@ -1,0 +1,1415 @@
+{
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU, logged frames; no T2 claim",
+ "prereg": [
+  "F:/TanitAD-scratch/rollhist/deepbank/next_recov/l2/PREREG_L2_BHD.md"
+ ],
+ "bar_m": 1.0,
+ "estimator": "episode-cluster bootstrap over episodes (clip_index), B 2000, rng seed 0, 95 % percentile, seeds pooled, same resampling of episodes for both seeds; episode question only (H-ESTIM-SEED-1)",
+ "evidence_class": "MEASURED, bhd_read.py",
+ "controls": {
+  "P0": {
+   "pass": true,
+   "files": {
+    "F:/TanitAD-scratch/rollhist/deepbank/next_recov/l2/PREREG_L2_BHD.md": {
+     "expected": "7705a553ccf226bb1b273130c879056fc5a4ebb19ee38c48f82e16093364114d",
+     "found": "7705a553ccf226bb1b273130c879056fc5a4ebb19ee38c48f82e16093364114d",
+     "sha_file_value": "7705a553ccf226bb1b273130c879056fc5a4ebb19ee38c48f82e16093364114d",
+     "pass": true
+    }
+   }
+  },
+  "C1": {
+   "pass": true,
+   "tol_m": 0.05,
+   "per_seed_diff_m": [
+    0.0,
+    0.0
+   ],
+   "dose_per_seed_D_T9": [
+    -0.5472477913848965,
+    -0.536346048112939
+   ],
+   "prereg_per_seed_D_T9": [
+    -0.5472,
+    -0.5363
+   ],
+   "dose_numbers_equal_prereg_to_4dp": true,
+   "D_T9r": {
+    "D": -0.5417969197489176,
+    "ci95": [
+     -0.8278400964674363,
+     -0.28463630277526264
+    ],
+    "per_seed_D": [
+     -0.5472477913848965,
+     -0.536346048112939
+    ],
+    "n_windows_per_seed": [
+     1254,
+     1254
+    ],
+    "n_episodes": 141
+   },
+   "dose_D_T9": {
+    "D": -0.5417969197489176,
+    "ci95": [
+     -0.8278400964674363,
+     -0.28463630277526264
+    ]
+   },
+   "D_difference_pooled_m": 0.0
+  },
+  "C2": {
+   "pass": true,
+   "arms": {
+    "BHD_s0": {
+     "pass": true,
+     "problems": [],
+     "numbers": {
+      "identity_max_abs": 0.0,
+      "bias_x_err": 7.62939453125e-06,
+      "bias_x_at_6s": 6.0,
+      "loss_grad_last_layer": 2.347534693777561,
+      "control_y_head_grad": 0.0,
+      "control_prior_grad": 0.0
+     },
+     "record_own_pass_field_NOT_USED": true,
+     "levers_along_head": "on",
+     "path": "C:/Users/Admin/lever3/runs/BHD_s0/selfcheck/selfcheck.json"
+    },
+    "BHD_s1": {
+     "pass": true,
+     "problems": [],
+     "numbers": {
+      "identity_max_abs": 0.0,
+      "bias_x_err": 6.198883056640625e-06,
+      "bias_x_at_6s": 6.0,
+      "loss_grad_last_layer": 5.07268700748682,
+      "control_y_head_grad": 0.0,
+      "control_prior_grad": 0.0
+     },
+     "record_own_pass_field_NOT_USED": true,
+     "levers_along_head": "on",
+     "path": "C:/Users/Admin/lever3/runs/BHD_s1/selfcheck/selfcheck.json"
+    }
+   }
+  },
+  "C3": {
+   "pass": true,
+   "arms": {
+    "BHD_s0": {
+     "path": "C:/Users/Admin/lever3/runs/BHD_s0/train/ckpt_last.pt",
+     "pass": true,
+     "problems": [],
+     "weight_key": "along_head.2.weight",
+     "weight_abs_sum": 1.3257660865783691,
+     "head_params": [
+      "along_head.0.weight",
+      "along_head.2.weight",
+      "along_head.0.bias",
+      "along_head.2.bias"
+     ],
+     "head_params_without_state": [],
+     "n_registered": 256,
+     "n_trainable_built": 256,
+     "map_verified": true,
+     "strict_load_ok": true,
+     "cfg_along_head": "on",
+     "sha256": "0daf82261622a380f5ab192033d8773581f0aa91e576a285230b1427394767d0",
+     "bytes": 90128789
+    },
+    "BHD_s1": {
+     "path": "C:/Users/Admin/lever3/runs/BHD_s1/train/ckpt_last.pt",
+     "pass": true,
+     "problems": [],
+     "weight_key": "along_head.2.weight",
+     "weight_abs_sum": 1.4488298892974854,
+     "head_params": [
+      "along_head.0.weight",
+      "along_head.2.weight",
+      "along_head.0.bias",
+      "along_head.2.bias"
+     ],
+     "head_params_without_state": [],
+     "n_registered": 256,
+     "n_trainable_built": 256,
+     "map_verified": true,
+     "strict_load_ok": true,
+     "cfg_along_head": "on",
+     "sha256": "ede3713c7974a1169beff2d98053f6e2f7d04a187e311df812bc722e4a6b43f2",
+     "bytes": 90128789
+    }
+   }
+  },
+  "C4": {
+   "pass": true,
+   "primary": {
+    "aged_s0": {
+     "n_arm": 1271,
+     "n_ctl": 1271,
+     "n_T6": 1271,
+     "equal_to_ctl": true,
+     "equal_to_T6": true,
+     "equal": true,
+     "n_only_arm": 0,
+     "n_only_ctl": 0
+    },
+    "aged_s1": {
+     "n_arm": 1271,
+     "n_ctl": 1271,
+     "n_T6": 1271,
+     "equal_to_ctl": true,
+     "equal_to_T6": true,
+     "equal": true,
+     "n_only_arm": 0,
+     "n_only_ctl": 0
+    },
+    "fresh_s0": {
+     "n_arm": 2399,
+     "n_ctl": 2399,
+     "n_T6": 2399,
+     "equal_to_ctl": true,
+     "equal_to_T6": true,
+     "equal": true,
+     "n_only_arm": 0,
+     "n_only_ctl": 0
+    },
+    "fresh_s1": {
+     "n_arm": 2399,
+     "n_ctl": 2399,
+     "n_T6": 2399,
+     "equal_to_ctl": true,
+     "equal_to_T6": true,
+     "equal": true,
+     "n_only_arm": 0,
+     "n_only_ctl": 0
+    }
+   },
+   "blind_reported": {
+    "BHDcam_s0": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10BHDcam_RR50E1P30_s0', 0))"
+    },
+    "BHDcam_s1": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10BHDcam_RR50E1P30_s1', 0))"
+    },
+    "BHDoff_s0": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10BHDoff_RR50E1P30_s0', 0))"
+    },
+    "BHDoff_s1": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10BHDoff_RR50E1P30_s1', 0))"
+    },
+    "T9rcam_s0": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10T9rcam_RR50E1P30_s0', 0))"
+    },
+    "T9rcam_s1": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10T9rcam_RR50E1P30_s1', 0))"
+    },
+    "T9roff_s0": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10T9roff_RR50E1P30_s0', 0))"
+    },
+    "T9roff_s1": {
+     "equal_to_ctl_aged": null,
+     "problem": "AssertionError(('I10T9roff_RR50E1P30_s1', 0))"
+    }
+   },
+   "share_beside": {
+    "BHD": {
+     "n_aged": 2542,
+     "n_excluded": 34,
+     "share": 0.013375295043273014,
+     "per_seed_share": [
+      0.013375295043273014,
+      0.013375295043273014
+     ]
+    },
+    "T9r": {
+     "n_aged": 2542,
+     "n_excluded": 34,
+     "share": 0.013375295043273014,
+     "per_seed_share": [
+      0.013375295043273014,
+      0.013375295043273014
+     ]
+    },
+    "n_aged_expected": 2542
+   }
+  },
+  "C5": {
+   "pass": true,
+   "rollouts": {
+    "aged_s0": {
+     "BHD_vs_T9r_diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s0/ticks/readout_log_I10BHD_RR50E1P30_s0.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks/readout_log_I10T9r_RR50E1P30_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 24,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s0/ticks/rule_log_I10BHD_RR50E1P30_s0.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks/rule_log_I10T9r_RR50E1P30_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--ckpt",
+       "ours": "C:/Users/Admin/lever3/runs/BHD_s0/train/ckpt_last.pt",
+       "ref": "C:/Users/Admin/lever3/runs/T9_s0/train/ckpt_last.pt",
+       "ok": true
+      },
+      {
+       "pos": 29,
+       "flag": "--tag",
+       "ours": "I10BHD_RR50E1P30_s0_m10_causal_heads",
+       "ref": "I10T9r_RR50E1P30_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 39,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s0",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0",
+       "ok": true
+      },
+      {
+       "pos": 51,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s0/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks",
+       "ok": true
+      }
+     ],
+     "T9r_vs_dose_T9_diffs": [
+      {
+       "pos": 3,
+       "flag": "--tree",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/read_tree_l2b",
+       "ref": "F:/TanitAD-scratch/rollhist/read/tree",
+       "ok": true
+      },
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks/readout_log_I10T9r_RR50E1P30_s0.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s0/ticks/readout_log_I10T9_RR50E1P30_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 24,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks/rule_log_I10T9r_RR50E1P30_s0.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s0/ticks/rule_log_I10T9_RR50E1P30_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 29,
+       "flag": "--tag",
+       "ours": "I10T9r_RR50E1P30_s0_m10_causal_heads",
+       "ref": "I10T9_RR50E1P30_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 39,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s0",
+       "ok": true
+      },
+      {
+       "pos": 51,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s0/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s0/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    },
+    "fresh_s0": {
+     "BHD_vs_T9r_diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s0/ticks/readout_log_I10BHD_RR50E1_s0.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks/readout_log_I10T9r_RR50E1_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 22,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s0/ticks/rule_log_I10BHD_RR50E1_s0.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks/rule_log_I10T9r_RR50E1_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 25,
+       "flag": "--ckpt",
+       "ours": "C:/Users/Admin/lever3/runs/BHD_s0/train/ckpt_last.pt",
+       "ref": "C:/Users/Admin/lever3/runs/T9_s0/train/ckpt_last.pt",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--tag",
+       "ours": "I10BHD_RR50E1_s0_m10_causal_heads",
+       "ref": "I10T9r_RR50E1_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 37,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s0",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0",
+       "ok": true
+      },
+      {
+       "pos": 49,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s0/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks",
+       "ok": true
+      }
+     ],
+     "T9r_vs_dose_T9_diffs": [
+      {
+       "pos": 3,
+       "flag": "--tree",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/read_tree_l2b",
+       "ref": "F:/TanitAD-scratch/rollhist/read/tree",
+       "ok": true
+      },
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks/readout_log_I10T9r_RR50E1_s0.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s0/ticks/readout_log_I10T9_RR50E1_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 22,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks/rule_log_I10T9r_RR50E1_s0.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s0/ticks/rule_log_I10T9_RR50E1_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--tag",
+       "ours": "I10T9r_RR50E1_s0_m10_causal_heads",
+       "ref": "I10T9_RR50E1_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 37,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s0",
+       "ok": true
+      },
+      {
+       "pos": 49,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s0/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s0/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    },
+    "aged_s1": {
+     "BHD_vs_T9r_diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s1/ticks/readout_log_I10BHD_RR50E1P30_s1.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks/readout_log_I10T9r_RR50E1P30_s1.json",
+       "ok": true
+      },
+      {
+       "pos": 24,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s1/ticks/rule_log_I10BHD_RR50E1P30_s1.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks/rule_log_I10T9r_RR50E1P30_s1.npz",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--ckpt",
+       "ours": "C:/Users/Admin/lever3/runs/BHD_s1/train/ckpt_last.pt",
+       "ref": "C:/Users/Admin/lever3/runs/T9_s1/train/ckpt_last.pt",
+       "ok": true
+      },
+      {
+       "pos": 29,
+       "flag": "--tag",
+       "ours": "I10BHD_RR50E1P30_s1_m10_causal_heads",
+       "ref": "I10T9r_RR50E1P30_s1_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 39,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s1",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1",
+       "ok": true
+      },
+      {
+       "pos": 51,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1P30_s1/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks",
+       "ok": true
+      }
+     ],
+     "T9r_vs_dose_T9_diffs": [
+      {
+       "pos": 3,
+       "flag": "--tree",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/read_tree_l2b",
+       "ref": "F:/TanitAD-scratch/rollhist/read/tree",
+       "ok": true
+      },
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks/readout_log_I10T9r_RR50E1P30_s1.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s1/ticks/readout_log_I10T9_RR50E1P30_s1.json",
+       "ok": true
+      },
+      {
+       "pos": 24,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks/rule_log_I10T9r_RR50E1P30_s1.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s1/ticks/rule_log_I10T9_RR50E1P30_s1.npz",
+       "ok": true
+      },
+      {
+       "pos": 29,
+       "flag": "--tag",
+       "ours": "I10T9r_RR50E1P30_s1_m10_causal_heads",
+       "ref": "I10T9_RR50E1P30_s1_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 39,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s1",
+       "ok": true
+      },
+      {
+       "pos": 51,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1P30_s1/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1P30_s1/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    },
+    "fresh_s1": {
+     "BHD_vs_T9r_diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s1/ticks/readout_log_I10BHD_RR50E1_s1.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks/readout_log_I10T9r_RR50E1_s1.json",
+       "ok": true
+      },
+      {
+       "pos": 22,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s1/ticks/rule_log_I10BHD_RR50E1_s1.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks/rule_log_I10T9r_RR50E1_s1.npz",
+       "ok": true
+      },
+      {
+       "pos": 25,
+       "flag": "--ckpt",
+       "ours": "C:/Users/Admin/lever3/runs/BHD_s1/train/ckpt_last.pt",
+       "ref": "C:/Users/Admin/lever3/runs/T9_s1/train/ckpt_last.pt",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--tag",
+       "ours": "I10BHD_RR50E1_s1_m10_causal_heads",
+       "ref": "I10T9r_RR50E1_s1_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 37,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s1",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1",
+       "ok": true
+      },
+      {
+       "pos": 49,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10BHD_RR50E1_s1/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks",
+       "ok": true
+      }
+     ],
+     "T9r_vs_dose_T9_diffs": [
+      {
+       "pos": 3,
+       "flag": "--tree",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/read_tree_l2b",
+       "ref": "F:/TanitAD-scratch/rollhist/read/tree",
+       "ok": true
+      },
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks/readout_log_I10T9r_RR50E1_s1.json",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s1/ticks/readout_log_I10T9_RR50E1_s1.json",
+       "ok": true
+      },
+      {
+       "pos": 22,
+       "flag": "--rule-log",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks/rule_log_I10T9r_RR50E1_s1.npz",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s1/ticks/rule_log_I10T9_RR50E1_s1.npz",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--tag",
+       "ours": "I10T9r_RR50E1_s1_m10_causal_heads",
+       "ref": "I10T9_RR50E1_s1_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 37,
+       "flag": "--out-dir",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s1",
+       "ok": true
+      },
+      {
+       "pos": 49,
+       "flag": "--dump-ticks",
+       "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/out/t1/I10T9r_RR50E1_s1/ticks",
+       "ref": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/dose/out/t1/I10T9_RR50E1_s1/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    }
+   }
+  }
+ },
+ "controls_all_pass": true,
+ "F_card_m": 0.248,
+ "stated_guess_before_data": "HEAD-PARTIAL (r between 0.05 and 0.25 on at least one seed); D_HD between -0.1 and -0.6 m, so HD-NO-EFFECT is the most likely name (HYPOTHESIS, PREREG_L2_BHD)",
+ "D_HD": {
+  "D": 0.014619296509236346,
+  "ci95": [
+   -0.05291911497872728,
+   0.08135516866058284
+  ],
+  "per_seed_D": [
+   0.012213568804607288,
+   0.01702502421386539
+  ],
+  "n_windows_per_seed": [
+   1254,
+   1254
+  ],
+  "n_episodes": 141
+ },
+ "name": "HD-NO-EFFECT",
+ "meaning_committed": [
+  {
+   "primary": "HD-LOWERS",
+   "head": "any",
+   "next": "the lever is found at dose 0.5: wording per the blind reads, the fresh guard; then a third seed and a camera-only head (B-v) as the admissibility check (each needs a PI go)"
+  },
+  {
+   "primary": "HD-NO-EFFECT",
+   "head": "HEAD-SILENT",
+   "next": "the plan loss does not train the head even at dose 0.5: next B-s, the head's own supervised loss toward the recovery speed (needs a PI go)"
+  },
+  {
+   "primary": "HD-NO-EFFECT",
+   "head": "SPEAKS or PARTIAL",
+   "next": "the head speaks but a linear speed offset does not lower the excess: next B-s or a per-knot head (PI card)"
+  },
+  {
+   "primary": "HD-RAISES",
+   "head": "any",
+   "next": "report it; next B-s (PI card)"
+  },
+  {
+   "primary": "UNRESOLVED",
+   "head": "any",
+   "next": "a third seed for both arms (needs a PI go)"
+  },
+  {
+   "primary": "BLOCKED",
+   "head": "-",
+   "next": "fix the failed control and re-read; no new training"
+  }
+ ],
+ "secondary": {
+  "head_name": "HEAD-SILENT",
+  "r": [
+   0.018658342376436578,
+   0.021312042712198484
+  ],
+  "arms": {
+   "BHD_s0": {
+    "r": 0.018658342376436578,
+    "median_abs_dv_hat": 0.02543233335018158,
+    "median_abs_dv": 1.3630542755126953,
+    "n_windows_dv": 1271,
+    "n_dvhat_values": 1080,
+    "problems": [],
+    "mean_dv_hat": 0.019826528043227477,
+    "mean_dv": -0.4663931963229618,
+    "abs_p90_dv_hat": 0.11394310146570207,
+    "source": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/diag/DVHAT_BHD_s0.json"
+   },
+   "BHD_s1": {
+    "r": 0.021312042712198484,
+    "median_abs_dv_hat": 0.02879008650779724,
+    "median_abs_dv": 1.3508834838867188,
+    "n_windows_dv": 1271,
+    "n_dvhat_values": 1080,
+    "problems": [],
+    "mean_dv_hat": 0.04353376943424034,
+    "mean_dv": -0.2223269563779399,
+    "abs_p90_dv_hat": 0.1304167315363884,
+    "source": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/diag/DVHAT_BHD_s1.json"
+   }
+  },
+  "bars": {
+   "HEAD-SPEAKS": "r >= 0.25 on both seeds",
+   "HEAD-SILENT": "r < 0.05 on both seeds",
+   "HEAD-PARTIAL": "otherwise"
+  },
+  "L2B_reference_r": [
+   0.0143,
+   0.0101
+  ],
+  "note": "L2B reads r 0.0143 / 0.0101 under this rule (HEAD-SILENT; diagnostic, not pre-registered)"
+ },
+ "head_name": "HEAD-SILENT",
+ "meaning_of_this_name": [
+  "the plan loss does not train the head even at dose 0.5: next B-s, the head's own supervised loss toward the recovery speed (needs a PI go)"
+ ],
+ "blind_reads": "not run (primary is not HD-LOWERS)",
+ "wording": [
+  "no wording rule applies: the name is not HD-LOWERS"
+ ],
+ "beside_names_nothing": {
+  "note": "names nothing; a failure here is recorded and never blocks the name",
+  "cross_track_delta_BHD_minus_T9r": {
+   "D": 0.018654199451145336,
+   "ci95": [
+    -0.0212124365374238,
+    0.0550057836960157
+   ],
+   "per_seed_D": [
+    0.04261994483022255,
+    -0.005311545927931886
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "BHD_minus_T6_along_excess": {
+   "D": -0.5271776232396813,
+   "ci95": [
+    -0.8251589940800136,
+    -0.24602905709504452
+   ],
+   "per_seed_D": [
+    -0.5350342225802892,
+    -0.5193210238990735
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "T9r_seed_spread": {
+   "per_seed_mean_along_excess_m": [
+    5.477352414574803,
+    5.240528195193255
+   ],
+   "abs_diff_between_seeds_m": 0.23682421938154796,
+   "F_card_m": 0.248,
+   "per_seed_D_T9r_minus_T6_m": [
+    -0.5472477913848965,
+    -0.536346048112939
+   ],
+   "abs_diff_per_seed_D_m": 0.010901743271957587
+  },
+  "beta_on_dv_times_t_k": {
+   "BHD": {
+    "beta": 0.9241114179636684,
+    "intercept_m": -2.10930303047515,
+    "R2": 0.665229820096425,
+    "n_points": 50160,
+    "reading": "signed along error of the model's plan at knot k (plan minus own-pose reference) on dv * t_k, knots 10..29; 1 = keeps its own speed gap, 0 = recovers at once"
+   },
+   "T9r": {
+    "beta": 0.9312594810671307,
+    "intercept_m": -2.0466049337605043,
+    "R2": 0.6669541697199133,
+    "n_points": 50160,
+    "reading": "signed along error of the model's plan at knot k (plan minus own-pose reference) on dv * t_k, knots 10..29; 1 = keeps its own speed gap, 0 = recovers at once"
+   },
+   "L2B": {
+    "beta": 0.9472378736273984,
+    "intercept_m": -2.364426571038174,
+    "R2": 0.6495923029851709,
+    "n_points": 50160,
+    "reading": "signed along error of the model's plan at knot k (plan minus own-pose reference) on dv * t_k, knots 10..29; 1 = keeps its own speed gap, 0 = recovers at once"
+   }
+  },
+  "dv_hat_sign_vs_minus_dv": {
+   "BHD_s0": {
+    "mean_dv_hat": 0.019826528043227477,
+    "minus_mean_dv": 0.4663931963229618,
+    "sign_dv_hat": 1,
+    "sign_minus_dv": 1,
+    "same_sign": true
+   },
+   "BHD_s1": {
+    "mean_dv_hat": 0.04353376943424034,
+    "minus_mean_dv": 0.2223269563779399,
+    "sign_dv_hat": 1,
+    "sign_minus_dv": 1,
+    "same_sign": true
+   }
+  },
+  "replay_fidelity_beside_not_a_control": {
+   "T9r_s0": {
+    "n": 1271,
+    "n_banked_model": 1271,
+    "pearson": 0.9999993233593086,
+    "median_abs_d_m": 5.774085493515102e-06,
+    "max_abs_d_m": 0.22864077320064968,
+    "pass": true
+   },
+   "T9r_s1": {
+    "n": 1271,
+    "n_banked_model": 1271,
+    "pearson": 0.999976562691403,
+    "median_abs_d_m": 5.4066852673839705e-06,
+    "max_abs_d_m": 1.3989857799966685,
+    "pass": true
+   },
+   "BHD_s0": {
+    "n": 1271,
+    "n_banked_model": 1271,
+    "pearson": 0.9999999898962139,
+    "median_abs_d_m": 6.4186612753758254e-06,
+    "max_abs_d_m": 0.020338436515292102,
+    "pass": true
+   },
+   "BHD_s1": {
+    "n": 1271,
+    "n_banked_model": 1271,
+    "pearson": 0.9999999769652956,
+    "median_abs_d_m": 4.824083937648993e-06,
+    "max_abs_d_m": 0.026289670599738635,
+    "pass": true
+   }
+  },
+  "four_families_BHD_minus_T9r": {
+   "start_utc": "2026-12-10T09:52:53Z",
+   "note": "BESIDE ONLY; names nothing; pair BHD - T9r; floor = spread of T9r over seeds 0,1",
+   "aged_engine": {
+    "engine_controls_pass": true,
+    "pairs": {
+     "aged:BHD_minus_T9r": {
+      "A": "BHD_RR50E1P30",
+      "B": "T9r_RR50E1P30",
+      "cells": {
+       "LONGITUDINAL:speed_mae_mps": {
+        "D": -0.0005753063069759149,
+        "interval": [
+         -0.018408969891215436,
+         0.0189948962407571
+        ],
+        "per_seed": [
+         0.0005017270684480111,
+         -0.001652339682399841
+        ],
+        "F": 0.07122368211340424,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": false,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       },
+       "LONGITUDINAL:along_mae_m": {
+        "D": 0.02817859491149965,
+        "interval": [
+         -0.0753862302836278,
+         0.13552909133306654
+        ],
+        "per_seed": [
+         0.0174634092882796,
+         0.0388937805347197
+        ],
+        "F": 0.3016358759827167,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": false,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       },
+       "HEADWAY:U": {
+        "D": -0.0035714285714285713,
+        "interval": [
+         -0.012743891140342906,
+         0.004762779173834588
+        ],
+        "per_seed": [
+         -0.0035714285714285713,
+         -0.0035714285714285713
+        ],
+        "F": 0.007142857142857145,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": false,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       },
+       "LATERAL:heading_mae_deg": {
+        "D": 0.005842433629796112,
+        "interval": [
+         -0.27692880407010995,
+         0.2666727204731098
+        ],
+        "per_seed": [
+         0.11364820009492897,
+         -0.10196333283533675
+        ],
+        "F": 0.06670436756272125,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": true,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       },
+       "LATERAL:yaw_rate_mae_degps": {
+        "D": 0.04092091771405572,
+        "interval": [
+         -0.32320762167070627,
+         0.37188732026891885
+        ],
+        "per_seed": [
+         -0.13921272738075072,
+         0.22105456280886215
+        ],
+        "F": 3.7280386373049605,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": false,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       },
+       "TACTICAL:ade_tac_m": {
+        "D": 0.046420724282407726,
+        "interval": [
+         -0.09894016742164147,
+         0.1937976572667308
+        ],
+        "per_seed": [
+         0.07083342226818759,
+         0.022008026296627865
+        ],
+        "F": 0.31883141272939497,
+        "verdict": "NOT-SEPARATED",
+        "straddles_floor": false,
+        "straddle_sign_verdict": null,
+        "seeds_opposite_beyond_floor": false,
+        "floor_source": "spread of T9r_RR50E1P30 over seeds"
+       }
+      },
+      "families": {
+       "LONGITUDINAL": "NOT-SEPARATED",
+       "LATERAL": "NOT-SEPARATED",
+       "TACTICAL": "NOT-SEPARATED",
+       "STRATEGIC": "NOT-SEPARATED"
+      },
+      "beside": {
+       "C": {
+        "D": 0.0015384615384615385,
+        "A_lo": 0.0,
+        "A_hi": 0.006055469043948962,
+        "d_s": [
+         0.0,
+         0.003076923076923077
+        ]
+       },
+       "F": {
+        "D": 0.016923076923076923,
+        "A_lo": 0.0008717669761484025,
+        "A_hi": 0.03202985574164658,
+        "d_s": [
+         0.018461538461538463,
+         0.015384615384615385
+        ]
+       }
+      }
+     }
+    },
+    "aged_strategic_all_pass": true,
+    "fresh_strategic_families": {
+     "fresh:BHD_minus_T9r": "NOT-SEPARATED"
+    },
+    "fresh_strategic_all_pass": true,
+    "fresh_strategic_cells": {
+     "fresh:BHD_minus_T9r": [
+      {
+       "D": -0.0058443207570683395,
+       "interval": [
+        -0.05485834074959334,
+        0.03918902764013267
+       ],
+       "per_seed": [
+        0.04304132886679339,
+        -0.054729970380930075
+       ],
+       "F": 0.04775597615009097,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 30.0,
+       "instrument_verdict": "NOT-SEPARATED"
+      },
+      {
+       "D": 0.013191288884783754,
+       "interval": [
+        -0.08213852735400928,
+        0.11362278796535064
+       ],
+       "per_seed": [
+        0.12801072912480468,
+        -0.10157820814504145
+       ],
+       "F": 0.04243369437081057,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": true,
+       "arc_m": 50.0,
+       "instrument_verdict": "NOT-SEPARATED"
+      },
+      {
+       "D": -0.0020517676088352994,
+       "interval": [
+        -0.17967207691230913,
+        0.1798733150900256
+       ],
+       "per_seed": [
+        0.161886734001884,
+        -0.16599026921955462
+       ],
+       "F": 0.04651396630570126,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": true,
+       "arc_m": 80.0,
+       "instrument_verdict": "NOT-SEPARATED"
+      }
+     ]
+    }
+   },
+   "frozen_status": {
+    "hw_fresh": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "q3_fresh": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "hw_aged": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "q3_aged": {
+     "rc": 2,
+     "accepted": true,
+     "why": "beside-only aged read: q1 (eval-141 window count) fails by construction on the 1,271-window grid; every other control PASS"
+    }
+   },
+   "frozen_decide": {
+    "fresh:BHD_minus_T9r": {
+     "A": "BHD_RR50E1",
+     "B": "T9r_RR50E1",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": -0.0010040339300297929,
+       "interval": [
+        -0.007275245264858112,
+        0.0070634913683760014
+       ],
+       "per_seed": [
+        0.0018540789876564147,
+        -0.003862146847716
+       ],
+       "F": 0.03083123999599313,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 0.0009118833479336095,
+       "interval": [
+        -0.024212992240187168,
+        0.028653614368852214
+       ],
+       "per_seed": [
+        0.017387754124829076,
+        -0.015563987428961857
+       ],
+       "F": 0.0667093165942183,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.0008896797153024913,
+       "interval": [
+        -0.00617284525647979,
+        0.008114259493461359
+       ],
+       "per_seed": [
+        0.005338078291814947,
+        -0.0035587188612099642
+       ],
+       "F": 0.00889679715302491,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -0.004709232966116212,
+       "interval": [
+        -0.0818599175264757,
+        0.05998966517281059
+       ],
+       "per_seed": [
+        0.023266645966212175,
+        -0.0326851118984446
+       ],
+       "F": 0.045127764088699784,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": 0.05869919302110278,
+       "interval": [
+        -0.06849935768588218,
+        0.23260808615330733
+       ],
+       "per_seed": [
+        0.002142832399131125,
+        0.11525555364307444
+       ],
+       "F": 0.22791488003944416,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": -0.0024692631011498196,
+       "interval": [
+        -0.03251079294064166,
+        0.0290401846911009
+       ],
+       "per_seed": [
+        0.012907439505486127,
+        -0.017845965707785766
+       ],
+       "F": 0.12101520305774383,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "NOT-SEPARATED",
+      "LATERAL": "NOT-SEPARATED",
+      "TACTICAL": "NOT-SEPARATED",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.001557632398753894,
+       "A_lo": 0.0,
+       "A_hi": 0.004050725924172484,
+       "d_s": [
+        0.001557632398753894,
+        0.001557632398753894
+       ]
+      },
+      "F": {
+       "D": -0.006230529595015576,
+       "A_lo": -0.015320211330289718,
+       "A_hi": 4.886914940988717e-06,
+       "d_s": [
+        -0.003115264797507788,
+        -0.009345794392523364
+       ]
+      }
+     }
+    },
+    "aged:BHD_minus_T9r": {
+     "A": "BHD_RR50E1P30",
+     "B": "T9r_RR50E1P30",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": -0.003513000055811054,
+       "interval": [
+        -0.02599249749292218,
+        0.019049836197539773
+       ],
+       "per_seed": [
+        -0.005991608107640802,
+        -0.0010343920039813056
+       ],
+       "F": 0.07710512836189398,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 0.02817859491149965,
+       "interval": [
+        -0.0753862302836278,
+        0.13552909133306654
+       ],
+       "per_seed": [
+        0.0174634092882796,
+        0.0388937805347197
+       ],
+       "F": 0.3016358759827167,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.005357142857142857,
+       "interval": [
+        -0.011986709905209742,
+        0.024999615199863743
+       ],
+       "per_seed": [
+        0.0,
+        0.010714285714285714
+       ],
+       "F": 0.04999999999999993,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -0.8608019278623034,
+       "interval": [
+        -1.8144783165504372,
+        -0.2085453665467634
+       ],
+       "per_seed": [
+        -0.6550722517787235,
+        -1.0665316039458832
+       ],
+       "F": 3.6108306613625096,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": true,
+       "straddle_sign_verdict": "BETTER",
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": 0.448367791796742,
+       "interval": [
+        -0.08298680061613016,
+        1.171706535034999
+       ],
+       "per_seed": [
+        0.7323333174371944,
+        0.16440226615628964
+       ],
+       "F": 4.390008561877501,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": 0.046420724282407726,
+       "interval": [
+        -0.09894016742164147,
+        0.1937976572667308
+       ],
+       "per_seed": [
+        0.07083342226818759,
+        0.022008026296627865
+       ],
+       "F": 0.31883141272939497,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "NOT-SEPARATED",
+      "LATERAL": "NOT-SEPARATED",
+      "TACTICAL": "NOT-SEPARATED",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.0015384615384615385,
+       "A_lo": 0.0,
+       "A_hi": 0.006055469043948962,
+       "d_s": [
+        0.0,
+        0.003076923076923077
+       ]
+      },
+      "F": {
+       "D": 0.016923076923076923,
+       "A_lo": 0.0008717669761484025,
+       "A_hi": 0.03202985574164658,
+       "d_s": [
+        0.018461538461538463,
+        0.015384615384615385
+       ]
+      }
+     }
+    }
+   },
+   "end_utc": "2026-12-10T09:53:23Z"
+  }
+ },
+ "fresh_guard": {
+  "status": "NONE-SEPARATED-WORSE",
+  "pair": "fresh:BHD_minus_T9r",
+  "n_cells_read": 9,
+  "worse_cells": [],
+  "straddle_or_uncomputable_listed_apart": [],
+  "strategic_fresh": {
+   "family": "NOT-SEPARATED",
+   "cells": [
+    {
+     "D": -0.0058443207570683395,
+     "interval": [
+      -0.05485834074959334,
+      0.03918902764013267
+     ],
+     "per_seed": [
+      0.04304132886679339,
+      -0.054729970380930075
+     ],
+     "F": 0.04775597615009097,
+     "verdict": "NOT-SEPARATED",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": false,
+     "arc_m": 30.0,
+     "instrument_verdict": "NOT-SEPARATED"
+    },
+    {
+     "D": 0.013191288884783754,
+     "interval": [
+      -0.08213852735400928,
+      0.11362278796535064
+     ],
+     "per_seed": [
+      0.12801072912480468,
+      -0.10157820814504145
+     ],
+     "F": 0.04243369437081057,
+     "verdict": "NOT-SEPARATED",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": true,
+     "arc_m": 50.0,
+     "instrument_verdict": "NOT-SEPARATED"
+    },
+    {
+     "D": -0.0020517676088352994,
+     "interval": [
+      -0.17967207691230913,
+      0.1798733150900256
+     ],
+     "per_seed": [
+      0.161886734001884,
+      -0.16599026921955462
+     ],
+     "F": 0.04651396630570126,
+     "verdict": "NOT-SEPARATED",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": true,
+     "arc_m": 80.0,
+     "instrument_verdict": "NOT-SEPARATED"
+    }
+   ]
+  },
+  "families_fresh": {
+   "LONGITUDINAL": "NOT-SEPARATED",
+   "LATERAL": "NOT-SEPARATED",
+   "TACTICAL": "NOT-SEPARATED",
+   "STRATEGIC": "NOT-READ-HERE"
+  },
+  "note": "reported with every name; estimator: episode-cluster bootstrap, seeds pooled; a separated cell answers the episode question only (H-ESTIM-SEED-1)"
+ },
+ "wall_s": 40.7
+}

@@ -1,0 +1,32 @@
+{
+ "refuses_without_go_record_inproc": true,
+ "refuses_without_go_record_subprocess": true,
+ "runs_plan_in_order": true,
+ "no_step_names_a_label_cache": true,
+ "gpu_steps_are_smoke_and_train_only": true,
+ "gpu_steps_run_through_fastlock": true,
+ "train_steps_use_t8_arm_run": true,
+ "t7_gate_step_targets_t8_checker": true,
+ "done_dir_created_only_after_go": true,
+ "stops_at_first_failure": true,
+ "go_record_reread_before_gpu": true,
+ "dry_ok_green_accepted": true,
+ "dry_ok_stale_refused": true,
+ "dry_ok_t8_pins_failing_refused": true,
+ "dry_ok_t8_pins_absent_refused": true,
+ "dry_ok_other_failing_refused": true,
+ "smoke_ok_no_c5_refused": true,
+ "smoke_ok_green_accepted": true,
+ "smoke_ok_c5_fail_refused": true,
+ "smoke_ok_smoke_not_pass_refused": true,
+ "t7_gate_step_env_names_t8_checker": true
+}
+ZZ T8 CHAIN DRY TEST PASS
+M1 go check removed RED ['refuses_without_go_record_inproc']
+M2 go not re-read before GPU RED ['go_record_reread_before_gpu']
+M3 a label-cache step added RED ['runs_plan_in_order', 'no_step_names_a_label_cache']
+M4 dry_ok freshness removed RED ['dry_ok_stale_refused']
+M5 smoke does not read C5 RED ['smoke_ok_no_c5_refused', 'smoke_ok_c5_fail_refused']
+M6 GPU step without the shared lock wrapper RED ['gpu_steps_run_through_fastlock']
+control (unmutated): {}
+ZZ T8 CHAIN DRY MUTANTS ALL RED, control green

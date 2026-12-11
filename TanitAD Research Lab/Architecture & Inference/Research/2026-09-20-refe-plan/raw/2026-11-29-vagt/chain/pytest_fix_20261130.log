@@ -1,0 +1,83 @@
+.................                                                        [100%]
+17 passed in 16.69s
+pytest rc=0
+== test_vagt_gate.py (script)
+fixture: pool logs 3 keys 109, hc40 logs 2
+PASS BASE f0 G-HYG PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f0 G-DVB PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f0 G-LIVE PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f0 G-EVAL PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f0 G-CKPT PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f8 G-HYG PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f8 G-DVB PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f8 G-LIVE PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f8 G-EVAL PASSES on the unmutated fixture  [PASS: ]
+PASS BASE f8 G-CKPT PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_s1 G-HYG PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_s1 G-DVB PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_s1 G-LIVE PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_s1 G-EVAL PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_s1 G-CKPT PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_shuf G-HYG PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_shuf G-DVB PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_shuf G-LIVE PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_shuf G-EVAL PASSES on the unmutated fixture  [PASS: ]
+PASS BASE refe_vagt_f8_shuf G-CKPT PASSES on the unmutated fixture  [PASS: ]
+PASS G-HYG arm vagt_hyg_cfg_guard_removed (f0) -> FAIL  [FAIL: VagtTrainConfig ACCEPTED an undeclared attribute (the frozen guard is absent)]
+PASS G-HYG arm vagt_hyg_undeclared_read (f0) -> FAIL  [FAIL: the trainer reads namespace attributes its parser does not declare: ['undeclared_lever_g_hyg']]
+PASS G-DVB arm vagt_dvb_new_flag (f0) -> FAIL  [FAIL: parser flag(s) ['undeclared_new_lever'] have no G-DVB entry: REFUSED (a new lever arrives with its check)]
+PASS G-DVB arm vagt_dvb_lr_drift (f0) -> FAIL  [FAIL: G-DVB lr: argv 0.0002 != the optimiser's [0.0004]]
+PASS G-DVB arm vagt_dvb_epochs_drift (f0) -> FAIL  [FAIL: G-DVB epochs: argv 2 != built 1; G-DVB sampler: {'kind': 'DataLoader(shuffle=True, generator=manual_seed(seed), drop_last=True), re-iterated per epoch (vdt_trai]
+PASS G-DVB arm vagt_dvb_include_ignored (f0) -> FAIL  [FAIL: G-DVB pool: 189 training keys != the registered 109; G-DVB POOL50: 3 listed logs (registered 3), 0 in HC40, 1 pool logs outside the list]
+PASS G-DVB arm VAGT_MUTATE_NOEXCLUDE (f0) -> FAIL  [FAIL: G-DVB pool: 267 training keys != the registered 109; G-DVB POOL50: 3 listed logs (registered 3), 0 in HC40, 3 pool logs outside the list; G-DVB exclusion: 2 HC4]
+PASS G-DVB arm vagt_dvb_index_key_dropped (f0) -> FAIL  [FAIL: G-DVB frame map: --vagt-frame-index lacks 1 training keys (must be 0; a key without its frame map is refused, never skipped)]
+PASS G-DVB arm vagt_dvb_index_sha_unbound (f0) -> FAIL  [FAIL: G-DVB frame map: argv sha256 95f196012fa9 / built 000000000000 is not the registered 95f196012fa9]
+PASS G-DVB arm vagt_dvb_weight_drift (f0) -> FAIL  [FAIL: G-DVB loss weight vel: argv 0.1 != built 0.2]
+PASS G-DVB arm vagt_dvb_fut_dropped (f8) -> FAIL  [FAIL: G-DVB fut_steps: argv 8 != built 0; G-DVB head parameters 2390797 / in the optimiser 2390797 != the registered 2396965]
+PASS G-DVB arm vagt_dvb_backbone_drift (f0) -> FAIL  [FAIL: G-DVB backbone: argv 'vitl16' != built 'vitb16']
+PASS DVB backbone is `built` (D12): the profile judges --vagt-backbone built and the built fact is carried  [built]
+PASS DVB backbone unit: equal argv/built/meta -> no reason
+PASS DVB backbone unit regression: argv != built -> reason; argv != ckpt meta -> reason; no built fact -> reason
+PASS DERANGE unit: label_derangement is a no-fixed-point, deterministic, seed-sensitive bijection
+PASS DERANGE unit regression arm (identity map) -> the unit test FAILS  [16 findings, e.g. ['n=2 seed=1: 2 fixed points']]
+PASS DERANGE unit: seed 0 (off) and n < 2 are refused by the function
+PASS DERANGE unit: label_map_for(off) is None; on is the derangement
+PASS DERANGE unit: the identity regression arm of label_map_for is the identity
+PASS DERANGE dataset: off serves each item its own labels; on serves none its own, and the multiset of label keys is kept
+PASS G-DVB arm vagt_dvb_derange_identity (f8) -> FAIL  [FAIL: G-DVB label_derange: the label map has 109 fixed points over 109 keys (must be 0 over the 109 pool keys): the labels are not deranged]
+PASS G-LIVE arm vagt_dvb_derange_identity (f8) -> FAIL  [FAIL: label derange 1: the DATASET serves 78 of 78 items with their own labels (must be 0): the flag does not reach the data]
+PASS ARMS four profiles registered; f8, f8_s1, f8_shuf mintable True (frozen card), f0 mintable False
+PASS ARMS every profile names the frozen card by its sha256
+PASS ARMS s0 unchanged: refe_vagt_f8 pins seed 0, derange 0, 5000 updates, w-fut 0.1; refe_vagt_f0 likewise at fut 0
+PASS ARMS s1 pins seed 1 and derange 0; shuf pins seed 0 and derange 1; they differ from s0 in exactly that one flag
+PASS ARMS refe_vagt_f0: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8_s1: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8_shuf: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS the s1 argv under the s0 profile is refused (seed pinned)
+PASS ARMS the shuf argv under the s0 profile is refused (derange pinned)
+PASS ARMS an argv that does not NAME --vagt-label-derange is refused (no disabling default)
+PASS ARMS an unregistered (seed 2, derange 1) argv has no profile
+PASS ARMS fut 0 with seed 1 has no profile (only f8 has the replicate and shuffled arms)
+PASS G-LIVE arm vagt_live_head_detached (f0) -> FAIL  [FAIL: update 1: the head received NO gradient (head_grad_abs 0.0); update 2: the head received NO gradient (head_grad_abs 0.0); update 3: the head received NO gradien]
+PASS G-LIVE arm VAGT_MUTATE_TRUNK_LEAK (f0) -> FAIL  [FAIL: live probe: C1's trunk received a gradient (50 of 225 armed parameters, max |g| 4.482110023498535); it must be EXACTLY 0.0]
+PASS G-LIVE arm VAGT_MUTATE_TRUNK_DRIFT (f0) -> FAIL  [FAIL: the real-data smoke failed (rc 3): ", "step": 3, "total": 4.914521217346191, "exist": 0.16425302624702454, "cls": 1.245879888534546, "box": 10.12388801574707, "]
+PASS G-LIVE arm vagt_live_head_detached (f8) -> FAIL  [FAIL: update 1: the head received NO gradient (head_grad_abs 0.0); update 2: the head received NO gradient (head_grad_abs 0.0); update 3: the head received NO gradien]
+PASS G-EVAL arm VAGT_MUTATE_CTX_TAP (f0) -> FAIL  [FAIL: ctx identity: the ctx the trainer feeds the head differs from the model's visual_ctx by 2.7373263835906982 (2 scene_proj calls)]
+PASS G-CKPT arm vagt_ckpt_head_dropped (f0) -> FAIL  [FAIL: round trip: the head loaded from vagt_head.pt is not the in-memory head that was saved]
+PASS G-SUITE base (a passing suite) PASSES  [PASS: ]
+PASS G-SUITE arm suite_failing_test -> FAIL
+PASS REFUSALS base argv: none  [[]]
+PASS REFUSALS a missing recipe lever (--vagt-lr) is refused
+PASS REFUSALS an extra control flag (--vagt-smoke-steps) is refused
+PASS REFUSALS fut-steps 0 with a nonzero w-fut is refused (weight on an unbuilt head)
+PASS REFUSALS fut-steps 8 with w-fut 0 is refused (an untrained future head)
+PASS REFUSALS profile_name_for_argv routes by --vagt-fut-steps
+PASS PROFILES f0 is mintable False and f8 (HA-s0) is mintable True (frozen card)
+PASS TRAINER production launch without a gate token is REFUSED  [REFUSED: no launch-gate token (TANITAD_VAGT_GATE_TOKEN unset). Run `launch_gate.py run --profile refe_vagt_f0|refe_vagt_f8` first (CLAUDE.md, PI 2026-09-26)
+]
+PASS TRAINER production launch under a regression switch is REFUSED
+PASS TRAINER fut-steps 0 with w-fut 0.5 is REFUSED before the token
+SUMMARY: 74 passed, 0 failed, 74 lines
+ZZVAGT_GATE_PASS
+gate-test rc=0

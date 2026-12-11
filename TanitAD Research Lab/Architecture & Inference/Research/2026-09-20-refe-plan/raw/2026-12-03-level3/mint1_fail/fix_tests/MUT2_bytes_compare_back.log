@@ -1,0 +1,17 @@
+cgate: free commit 10124 MB, floor 4000 MB, ok 1/3
+cgate: free commit 11151 MB, floor 4000 MB, ok 2/3
+cgate: free commit 10886 MB, floor 4000 MB, ok 3/3
+........F                                                                [100%]
+================================== FAILURES ===================================
+__________________ test_ckpt_check_uses_the_content_compare ___________________
+
+    def test_ckpt_check_uses_the_content_compare():
+        import inspect
+        src = inspect.getsource(G.check_ckpt)
+>       assert 'metrics_content(runs["A1"] / "metrics.jsonl") != metrics_content(runs["A2"] / "metrics.jsonl")' in src
+E       assert 'metrics_content(runs["A1"] / "metrics.jsonl") != metrics_content(runs["A2"] / "metrics.jsonl")' in 'def check_ckpt(prof: dict, argv: list, work: Path, arm=None, rehearsal=False) -> dict:\n    reasons, det = [], {}\n  ...t(\'ckpt_sha256\'))[:12]} is not C1\'s")\n    return C.verdict("G-CKPT", reasons, det, arm=arm, rehearsal=rehearsal)\n'
+
+test_l3_gate.py:113: AssertionError
+=========================== short test summary info ===========================
+FAILED test_l3_gate.py::test_ckpt_check_uses_the_content_compare - assert 'me...
+1 failed, 8 passed in 0.65s

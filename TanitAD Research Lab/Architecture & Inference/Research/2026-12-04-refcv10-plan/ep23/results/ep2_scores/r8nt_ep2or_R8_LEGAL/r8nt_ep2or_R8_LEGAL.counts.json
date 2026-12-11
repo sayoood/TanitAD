@@ -1,0 +1,92 @@
+{
+ "label": "r8nt_ep2or_R8_LEGAL",
+ "backend": "thor",
+ "status": "PASS",
+ "failures": [],
+ "n_expected": 12146,
+ "csv_valid_rows": 12146,
+ "seam_sha256": "4dd4a7d0612507a34605654b170324de566b8ac65236d83b43631608b2bc7544",
+ "agent_calls": {
+  "seam": 12146
+ },
+ "summary": {
+  "NC": 0.9629919315000823,
+  "DAC": 0.9204676436686975,
+  "EP": 0.7713515203938525,
+  "TTC": 0.9077062407376915,
+  "C": 1.0,
+  "DDC": 0.9674790054338877,
+  "PDMS": 0.8182624726224642,
+  "devkit_average_row_score": 0.8182624726224642,
+  "n": 12146
+ },
+ "summary_x100_4dp": {
+  "NC": 96.2992,
+  "DAC": 92.0468,
+  "EP": 77.1352,
+  "TTC": 90.7706,
+  "C": 100.0,
+  "DDC": 96.7479,
+  "PDMS": 81.8262
+ },
+ "shards": [
+  {
+   "k": 0,
+   "status": "PASS",
+   "n": 3037,
+   "agent_calls": {
+    "seam": 3037
+   },
+   "wall_s": 1336.1,
+   "C1_max_abs_delta": 0.0,
+   "failures": []
+  },
+  {
+   "k": 1,
+   "status": "PASS",
+   "n": 3037,
+   "agent_calls": {
+    "seam": 3037
+   },
+   "wall_s": 1317.4,
+   "C1_max_abs_delta": 0.0,
+   "failures": []
+  },
+  {
+   "k": 2,
+   "status": "PASS",
+   "n": 3036,
+   "agent_calls": {
+    "seam": 3036
+   },
+   "wall_s": 1221.5,
+   "C1_max_abs_delta": 0.0,
+   "failures": []
+  },
+  {
+   "k": 3,
+   "status": "PASS",
+   "n": 3036,
+   "agent_calls": {
+    "seam": 3036
+   },
+   "wall_s": 1164.9,
+   "C1_max_abs_delta": 0.0,
+   "failures": []
+  }
+ ],
+ "merge": {
+  "rc": 0,
+  "stdout": "{\"rows\": 12146, \"average_score\": 0.8182624726224642, \"out\": \"/workspace/ep23/x23/navtest/ep2or/scores_navtest/r8nt_ep2or_R8_LEGAL/r8nt_ep2or_R8_LEGAL.csv\"}",
+  "stderr": ""
+ },
+ "csv_sha256": "98586507331bec0960da00ce40cf942e5849a5048a58e9b18642daa7488d3b0a",
+ "how": "4 token-disjoint shards (sorted navtest tokens, index % 4) scored by score_navtest_thor.py (W3 cmd_score unchanged), merged by merge_shards.py navtest (v1.1 main() average row verbatim)",
+ "policy": "RULING_BACKEND_POLICY.md (2026-10-04-navsim-thor-backend)",
+ "arm": "SEAM:/workspace/ep23/out/roll_full0/bridge/seam_R8_LEGAL.npz",
+ "rows_jsonl_tokens": 12146,
+ "r8nt": {
+  "how": "r8nt_score.py finalize: finalize_navtest_arm.py + 'arm' field + shard rows concatenated",
+  "order_ref": "/home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv"
+ }
+}

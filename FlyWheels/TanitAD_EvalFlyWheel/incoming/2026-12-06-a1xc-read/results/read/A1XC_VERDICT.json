@@ -1,0 +1,864 @@
+{
+ "id": "A1XC_VERDICT",
+ "prereg": "PREREG_NT_DECIDE.md + AMENDMENT2 (A1X-C) + AMENDMENT3; verdict table = nt_decide_rules.verdict (unchanged)",
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, backend B_POD (RTX A5000 CUDA roll, pod CPU scorer; never closed loop)",
+ "estimator": {
+  "name": "paired_navsim_log_cluster_bootstrap",
+  "aggregation": "single_stage_token_mean",
+  "B": 2000,
+  "seed": 0,
+  "cluster": "log_name",
+  "sensitivity": "nuplan_drive",
+  "n_logs": 136,
+  "n_tokens": 12146,
+  "answers": "another draw of LOGS only; inference = F_inf; training = A1r (H-ESTIM-SEED-1)"
+ },
+ "inputs": {
+  "a1": {
+   "s0": {
+    "path": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.csv",
+    "sha256": "136a2a784217cd670a6e95c53b7eadcaf13e1bb488328e19b1a1af4dfad9a3da"
+   },
+   "s1": {
+    "path": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.csv",
+    "sha256": "2a5bae8ee4cef128f51ca5e9130ff80bc74d6e0acccf8fe85f88c465337a5828"
+   }
+  },
+  "a0": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.csv",
+    "sha256": "63807bfca2b8ce5ed0a32c8896f27d79d24ba181138de11a903e14f377a88975"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.csv",
+    "sha256": "b7e238f0ec3d4a37ffc6f4338275423bb19113c179214866aa68dfff6bd0fadb"
+   }
+  },
+  "prior": {
+   "s0": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.csv",
+    "sha256": "b44a98112e5dbf0b52617ff768bcb94685eaa50c558c1111bfef4a2524e497a4"
+   },
+   "s1": {
+    "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.csv",
+    "sha256": "b44a98112e5dbf0b52617ff768bcb94685eaa50c558c1111bfef4a2524e497a4"
+   }
+  },
+  "inputs_json": {
+   "path": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz",
+   "sha256": "b0dc05f3037d0daf4a3a3844f8f1a4c897aa788176b022eddf31abdf3139a990"
+  }
+ },
+ "status": "OK",
+ "failed_controls": [],
+ "P": 84.0609,
+ "P_definition": "A1 navtest PDMS x100, arm R8_LEGAL, mean over inference seeds 0 and 1",
+ "A1_per_inference_seed": {
+  "s0": 84.0963,
+  "s1": 84.0254
+ },
+ "A1_inference_seed_mean": 84.0609,
+ "A0_score": 70.1513,
+ "A0_per_inference_seed": {
+  "s0": 70.0815,
+  "s1": 70.2211
+ },
+ "paired_A1_minus_A0": {
+  "per_inference_seed": {
+   "s0": {
+    "delta_x100": 14.0148,
+    "wins": 6269,
+    "ties": 2850,
+    "losses": 3027,
+    "n": 12146,
+    "log_name": {
+     "lo": 12.8044,
+     "hi": 15.2197,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 12.5079,
+     "hi": 15.5345,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   },
+   "s1": {
+    "delta_x100": 13.8043,
+    "wins": 6249,
+    "ties": 2851,
+    "losses": 3046,
+    "n": 12146,
+    "log_name": {
+     "lo": 12.5432,
+     "hi": 15.0636,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 12.2718,
+     "hi": 15.3666,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   }
+  },
+  "seed_mean_pairing_beside": {
+   "delta_x100": 13.9095,
+   "wins": 6629,
+   "ties": 2473,
+   "losses": 3044,
+   "n": 12146,
+   "log_name": {
+    "lo": 12.7033,
+    "hi": 15.1389,
+    "n_clusters": 136,
+    "above_0": true
+   },
+   "nuplan_drive": {
+    "lo": 12.4129,
+    "hi": 15.4324,
+    "n_clusters": 44,
+    "above_0": true
+   },
+   "separated_above_0": true
+  },
+  "separated_log_name_both_seeds": true,
+  "separated_nuplan_drive_both_seeds": true
+ },
+ "selection": {
+  "chosen_step": 21837,
+  "F_inf": 0.1836250000000028,
+  "plateau_holds": true,
+  "plateau_gap": 0.1732499999999959,
+  "plateau_threshold": 1.0,
+  "means": {
+   "12478": 89.56675,
+   "15598": 89.90325,
+   "18717": 90.12255,
+   "21837": 90.31225,
+   "24956": 90.2958
+  }
+ },
+ "F_inf_navtest_beside": {
+  "A1": 0.0709,
+  "A0": 0.1396
+ },
+ "verdict": "BAND",
+ "verdict_41": "BOTH",
+ "rules_raw": {
+  "verdict": "BOTH",
+  "needs_A1r_replicate": true,
+  "D": 0.7383524340851548,
+  "D_M": 0.9721078784236171,
+  "D_M_reading": "keep the refc trunk, port the PDM scorer first",
+  "residual": 4.929099999999991,
+  "L_D": 84.5
+ },
+ "R2_DATA_NOT_SHOWN": false,
+ "needs_A1r_replicate": true,
+ "provisional_if_band": "BOTH",
+ "D": 0.7383524340851548,
+ "D_M": 0.9721078784236171,
+ "D_M_reading": "keep the refc trunk, port the PDM scorer first",
+ "residual": 4.929099999999991,
+ "D_share_ci_beside": null,
+ "split_names": "the three variances: episodes/logs = this bootstrap; inference = F_inf; training = A1r (not trained)",
+ "refe_lines_from_csv": {},
+ "sub_scores_x100": {
+  "NC": {
+   "A1": {
+    "s0": 97.2007,
+    "s1": 97.1966
+   },
+   "A0": {
+    "s0": 91.7545,
+    "s1": 91.7504
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 5.4462,
+     "wins": 870,
+     "ties": 11109,
+     "losses": 167,
+     "n": 12146,
+     "log_name": {
+      "lo": 4.5127,
+      "hi": 6.4575,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 4.1966,
+      "hi": 6.9331,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 5.4462,
+     "wins": 859,
+     "ties": 11128,
+     "losses": 159,
+     "n": 12146,
+     "log_name": {
+      "lo": 4.4476,
+      "hi": 6.4919,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 4.1784,
+      "hi": 6.8415,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  },
+  "DAC": {
+   "A1": {
+    "s0": 93.4052,
+    "s1": 93.3147
+   },
+   "A0": {
+    "s0": 86.7693,
+    "s1": 86.8516
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 6.6359,
+     "wins": 1127,
+     "ties": 10698,
+     "losses": 321,
+     "n": 12146,
+     "log_name": {
+      "lo": 5.4447,
+      "hi": 7.6309,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 5.5559,
+      "hi": 7.6685,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 6.463,
+     "wins": 1115,
+     "ties": 10701,
+     "losses": 330,
+     "n": 12146,
+     "log_name": {
+      "lo": 5.3467,
+      "hi": 7.4629,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 5.4242,
+      "hi": 7.4532,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  },
+  "TTC": {
+   "A1": {
+    "s0": 92.2938,
+    "s1": 92.409
+   },
+   "A0": {
+    "s0": 82.8668,
+    "s1": 82.9327
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 9.427,
+     "wins": 1433,
+     "ties": 10425,
+     "losses": 288,
+     "n": 12146,
+     "log_name": {
+      "lo": 8.1567,
+      "hi": 10.846,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 7.5335,
+      "hi": 11.4713,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 9.4764,
+     "wins": 1432,
+     "ties": 10433,
+     "losses": 281,
+     "n": 12146,
+     "log_name": {
+      "lo": 8.1659,
+      "hi": 10.8711,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 7.6045,
+      "hi": 11.487,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  },
+  "EP": {
+   "A1": {
+    "s0": 79.1941,
+    "s1": 79.0542
+   },
+   "A0": {
+    "s0": 64.3435,
+    "s1": 64.5298
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 14.8506,
+     "wins": 5833,
+     "ties": 3114,
+     "losses": 3199,
+     "n": 12146,
+     "log_name": {
+      "lo": 13.4485,
+      "hi": 16.2153,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 13.3746,
+      "hi": 16.5132,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 14.5244,
+     "wins": 5792,
+     "ties": 3112,
+     "losses": 3242,
+     "n": 12146,
+     "log_name": {
+      "lo": 13.0376,
+      "hi": 15.9513,
+      "n_clusters": 136,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 12.971,
+      "hi": 16.2398,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  },
+  "C": {
+   "A1": {
+    "s0": 99.9918,
+    "s1": 99.9918
+   },
+   "A0": {
+    "s0": 99.9506,
+    "s1": 99.9341
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 0.0412,
+     "wins": 6,
+     "ties": 12139,
+     "losses": 1,
+     "n": 12146,
+     "log_name": {
+      "lo": -0.0083,
+      "hi": 0.1053,
+      "n_clusters": 136,
+      "above_0": false
+     },
+     "nuplan_drive": {
+      "lo": -0.0083,
+      "hi": 0.1141,
+      "n_clusters": 44,
+      "above_0": false
+     },
+     "separated_above_0": false
+    },
+    "s1": {
+     "delta_x100": 0.0576,
+     "wins": 8,
+     "ties": 12137,
+     "losses": 1,
+     "n": 12146,
+     "log_name": {
+      "lo": 0.0,
+      "hi": 0.1484,
+      "n_clusters": 136,
+      "above_0": false
+     },
+     "nuplan_drive": {
+      "lo": -0.0072,
+      "hi": 0.1551,
+      "n_clusters": 44,
+      "above_0": false
+     },
+     "separated_above_0": false
+    }
+   }
+  }
+ },
+ "cells": {
+  "straight": {
+   "n": 8070,
+   "A1": {
+    "s0": 86.3654,
+    "s1": 86.0885
+   },
+   "A0": {
+    "s0": 73.078,
+    "s1": 73.1282
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 13.2874,
+     "wins": 3879,
+     "ties": 1878,
+     "losses": 2313,
+     "n": 8070,
+     "log_name": {
+      "lo": 11.9858,
+      "hi": 14.5731,
+      "n_clusters": 134,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 11.5168,
+      "hi": 14.9393,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 12.9603,
+     "wins": 3834,
+     "ties": 1896,
+     "losses": 2340,
+     "n": 8070,
+     "log_name": {
+      "lo": 11.5152,
+      "hi": 14.3168,
+      "n_clusters": 134,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 11.2457,
+      "hi": 14.5457,
+      "n_clusters": 44,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  },
+  "turn": {
+   "n": 4076,
+   "A1": {
+    "s0": 79.6038,
+    "s1": 79.9406
+   },
+   "A0": {
+    "s0": 64.1489,
+    "s1": 64.4654
+   },
+   "paired_A1_minus_A0": {
+    "s0": {
+     "delta_x100": 15.4549,
+     "wins": 2390,
+     "ties": 972,
+     "losses": 714,
+     "n": 4076,
+     "log_name": {
+      "lo": 13.0828,
+      "hi": 17.6895,
+      "n_clusters": 113,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 12.9776,
+      "hi": 18.2454,
+      "n_clusters": 41,
+      "above_0": true
+     },
+     "separated_above_0": true
+    },
+    "s1": {
+     "delta_x100": 15.4752,
+     "wins": 2415,
+     "ties": 955,
+     "losses": 706,
+     "n": 4076,
+     "log_name": {
+      "lo": 13.1571,
+      "hi": 17.588,
+      "n_clusters": 113,
+      "above_0": true
+     },
+     "nuplan_drive": {
+      "lo": 12.9996,
+      "hi": 18.378,
+      "n_clusters": 41,
+      "above_0": true
+     },
+     "separated_above_0": true
+    }
+   }
+  }
+ },
+ "floors": {
+  "STOP": 61.8202,
+  "PRIOR_ha0p": {
+   "s0": 58.6613,
+   "s1": 58.6613
+  },
+  "A1_minus_PRIOR": {
+   "s0": {
+    "delta_x100": 25.435,
+    "wins": 6365,
+    "ties": 2723,
+    "losses": 3058,
+    "n": 12146,
+    "log_name": {
+     "lo": 23.4737,
+     "hi": 27.2351,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 23.2476,
+     "hi": 27.4704,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   },
+   "s1": {
+    "delta_x100": 25.3641,
+    "wins": 6350,
+    "ties": 2743,
+    "losses": 3053,
+    "n": 12146,
+    "log_name": {
+     "lo": 23.3897,
+     "hi": 27.1546,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 23.2847,
+     "hi": 27.3359,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   }
+  }
+ },
+ "a1r": null,
+ "a1r_selection": null,
+ "families": "NOT PRODUCED HERE: RUNBOOK step 8 (paired_families_navsim.py). STRATEGIC = UNAVAILABLE, n = 0: the bridge runs with strategic_off and A1X-C's strategic modules are on the zero-grad allow list (summary.json), so there is no trained strategic output to score",
+ "controls": {
+  "checked": {
+   "K6_self_pair_zero": {
+    "pass": true,
+    "delta_x100": 0.0,
+    "log_ci": [
+     0.0,
+     0.0
+    ],
+    "drive_ci": [
+     0.0,
+     0.0
+    ],
+    "known": "exactly 0.0 with CI [0, 0]"
+   },
+   "K6_shuffled_pairing_widens": {
+    "pass": true,
+    "log_ci": [
+     -1.6004,
+     1.5599
+    ],
+    "known": "token-shuffled self-pairing: interval widens to lo < 0 < hi (a [0, 0] here = blind to a mis-joined pair)"
+   },
+   "identical_tokens_all_arms": {
+    "pass": true,
+    "n": 12146,
+    "note": "read_arm refused any set that differs from the inputs' token set"
+   },
+   "scorer_count_guards": {
+    "pass": true,
+    "guards": {
+     "a1_s0": {
+      "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.counts.json",
+      "status": "PASS"
+     },
+     "a1_s1": {
+      "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.counts.json",
+      "status": "PASS"
+     },
+     "a0_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.counts.json",
+      "status": "PASS"
+     },
+     "a0_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.counts.json",
+      "status": "PASS"
+     },
+     "prior_s0": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+      "status": "PASS"
+     },
+     "prior_s1": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+      "status": "PASS"
+     },
+     "stop": {
+      "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_STOP/r8nt_pod_STOP.counts.json",
+      "status": "PASS"
+     }
+    },
+    "bad": {},
+    "unverified": []
+   },
+   "K5_blind_below_STOP": {
+    "pass": true,
+    "read": 22.8417,
+    "known": "< STOP 67.57"
+   },
+   "K5_wrong_token_lowers_turn_cell": {
+    "pass": true,
+    "chosen_turn": 88.8366,
+    "wrong_token_turn": 67.2476,
+    "n_turn": 645,
+    "known": "wrong_token turn-cell PDMS < unmutated chosen turn-cell PDMS"
+   },
+   "A1_navtest_reads_banked_value": {
+    "pass": true,
+    "read": {
+     "s0": 83.3449,
+     "s1": 83.2153
+    },
+    "known": {
+     "s0": 83.3449,
+     "s1": 83.2153
+    },
+    "source": "results/x2_pod/ of the A1 read (X2_VERDICT.json)"
+   },
+   "A0_navtest_reads_banked_value": {
+    "pass": true,
+    "read": {
+     "s0": 70.0815,
+     "s1": 70.2211
+    },
+    "known": {
+     "s0": 70.0815,
+     "s1": 70.2211
+    },
+    "source": "results/x2_pod/ of the A1 read (X2_VERDICT.json)"
+   }
+  },
+  "not_checked_by_this_reader": {
+   "REFe_P2_reads_88.99": "refe_p2 CSVs not supplied",
+   "REFe_method_reads_84.46": "refe_method CSV not supplied",
+   "K0_A0_sample_reads_76.36_75.68": "sample a0_s0 / a0_s1 CSVs not supplied (K0 itself is K0_BRIDGE.json, Thor)",
+   "K1_train_eq_inference_feed": "pre-launch, on Thor: nt/labels/a1_controls/CONTROLS_B_final.json",
+   "K2_independent_targets": "pre-launch, CONTROLS_B_final.json",
+   "K3_exclusion": "pre-launch, CONTROLS_B_final.json",
+   "K4_map_off": "pre-launch smoke grads, trainer side",
+   "K7_trunk_trained": "needs checkpoints + metrics.jsonl: nt_controls.py k7-trunk -> K7.json (Thor / dev box CPU)",
+   "K8_launch_gate": "PASS token file nt/gate_009d1cbad678_nt-a1-s0/PASS_009d1cbad678.json",
+   "K0_row_bit_identity": "rows live on Thor: K0_BRIDGE.json (ZZK0_PASS)"
+  },
+  "all_checked_pass": true
+ },
+ "count_guards": {
+  "a1_s0": {
+   "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.counts.json",
+   "status": "PASS"
+  },
+  "a1_s1": {
+   "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.counts.json",
+   "status": "PASS"
+  },
+  "a0_s0": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.counts.json",
+   "status": "PASS"
+  },
+  "a0_s1": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.counts.json",
+   "status": "PASS"
+  },
+  "prior_s0": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+   "status": "PASS"
+  },
+  "prior_s1": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.counts.json",
+   "status": "PASS"
+  },
+  "stop": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/floors/scores_navtest/r8nt_pod_STOP/r8nt_pod_STOP.counts.json",
+   "status": "PASS"
+  }
+ },
+ "rule_zero": "a SENSORS/BACKBONE, BOTH, UNDERTRAINED or DATA NOT SHOWN verdict is a waypoint: the next arm in PREREG 4.2 is executed, or its blocker named",
+ "selection_a1xc": {
+  "chosen_step": 21837,
+  "chosen_mean": 90.31225,
+  "F_inf": 0.1836250000000028,
+  "plateau_gap": 0.1732499999999959,
+  "plateau_threshold": 1.0,
+  "plateau_holds": true,
+  "means": {
+   "12478": 89.56675,
+   "15598": 89.90325,
+   "18717": 90.12255,
+   "21837": 90.31225,
+   "24956": 90.2958
+  }
+ },
+ "reader_labels_from_x2_read_ignore": {
+  "verdict": "BAND: A1r pending",
+  "needs_A1r_replicate": true,
+  "note": "x2_read names its band 'A1r pending'; for A1X-C the registered outcome is a1xc_outcome"
+ },
+ "a1xc_outcome": {
+  "outcome": "BAND",
+  "verdict_41_if_no_band": "BOTH",
+  "note": "no verdict is drawn (Amendment 2 lines 52-55); a training-seed replicate of A1X-C (~32 Thor-h, ESTIMATED) is a named PI compute item",
+  "r2": "apply"
+ },
+ "P_X": 84.0609,
+ "P_X_definition": "A1X-C navtest PDMS x100, arm R8_LEGAL, mean over inference seeds 0 and 1 (Amendment 2 line 44)",
+ "A1_navtest_for_context": {
+  "s0": 83.3449,
+  "s1": 83.2153,
+  "mean": 83.2801
+ },
+ "paired_A1X_minus_A1_beside_never_deciding": {
+  "per_inference_seed": {
+   "s0": {
+    "delta_x100": 0.7514,
+    "wins": 4208,
+    "ties": 4346,
+    "losses": 3592,
+    "n": 12146,
+    "log_name": {
+     "lo": 0.322,
+     "hi": 1.1543,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 0.3223,
+     "hi": 1.2154,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   },
+   "s1": {
+    "delta_x100": 0.81,
+    "wins": 4230,
+    "ties": 4371,
+    "losses": 3545,
+    "n": 12146,
+    "log_name": {
+     "lo": 0.3957,
+     "hi": 1.2046,
+     "n_clusters": 136,
+     "above_0": true
+    },
+    "nuplan_drive": {
+     "lo": 0.3853,
+     "hi": 1.2171,
+     "n_clusters": 44,
+     "above_0": true
+    },
+    "separated_above_0": true
+   }
+  },
+  "seed_mean_pairing": {
+   "delta_x100": 0.7807,
+   "wins": 4348,
+   "ties": 4024,
+   "losses": 3774,
+   "n": 12146,
+   "log_name": {
+    "lo": 0.3964,
+    "hi": 1.148,
+    "n_clusters": 136,
+    "above_0": true
+   },
+   "nuplan_drive": {
+    "lo": 0.3788,
+    "hi": 1.1719,
+    "n_clusters": 44,
+    "above_0": true
+   },
+   "separated_above_0": true
+  },
+  "note": "interval answers another draw of LOGS only; training variance needs an A1X-C replicate"
+ },
+ "s1a_reading": "plateau holds -> length is saturated at this recipe; S3 trains ~4-epoch scale and the gains must come from L2/L3",
+ "r2_ruling_used": "apply",
+ "count_guards_a1x_a1_a0": {
+  "a1_s0": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL/r8nt_a1_R8_LEGAL.counts.json",
+   "status": "PASS"
+  },
+  "a1_s1": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL_s1/r8nt_a1_R8_LEGAL_s1.counts.json",
+   "status": "PASS"
+  },
+  "a1x_s0": {
+   "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.counts.json",
+   "status": "PASS"
+  },
+  "a1x_s1": {
+   "counts_json": "C:/Users/Admin/a1xc_read/W/navtest/x4c/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.counts.json",
+   "status": "PASS"
+  },
+  "a0_s0": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL/r8nt_a0_R8_LEGAL.counts.json",
+   "status": "PASS"
+  },
+  "a0_s1": {
+   "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a0/scores_navtest/r8nt_a0_R8_LEGAL_s1/r8nt_a0_R8_LEGAL_s1.counts.json",
+   "status": "PASS"
+  }
+ }
+}

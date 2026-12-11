@@ -1,0 +1,32 @@
+mutation drv_builder_reads_every_layer: stack/scripts/build_r10_wps_labels.py
+OLD: for layer in layers:
+        for mo in objs[layer]:
+            for ext, hl in L.rings_of(mo.polygon):
+NEW: for layer in objs:  # MUTATION: every fetched layer (incl. ROADBLOCK_CONNECTOR) is unioned
+        for mo in objs[layer]:
+            for ext, hl in L.rings_of(mo.polygon):
+rc=1 (RED expected)
+failed tests: ['test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...F...s.                                                                [100%]
+================================== FAILURES ===================================
+_ test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable _
+
+    def test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable():
+        road = _rect(0, 30, -2, 2)
+        conn = _rect(0, 30, -8, 8)                                  # the connector's own polygon is wider than the lane(s) that make it up
+        lane_conn = _rect(0, 30, -2, 2)
+        a = _drv(ROADBLOCK=[road], ROADBLOCK_CONNECTOR=[conn], LANE_CONNECTOR=[lane_conn])
+>       assert int(a.sum()) == 120 * 16                             # only the ROADBLOCK
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 7680 == (120 * 16)
+E        +  where 7680 = int(np.int64(7680))
+E        +    where np.int64(7680) = <built-in method sum of numpy.ndarray object at 0x0000029CB2771650>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x0000029CB2771650> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:88: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps_drv.py::test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable
+1 failed, 7 passed, 1 skipped in 4.18s

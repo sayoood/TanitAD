@@ -1,0 +1,84 @@
+{
+ "at": "2026-12-10T19:39:07Z",
+ "base": {
+  "n_error": 98,
+  "n_fail": 352,
+  "n_pass": 13893,
+  "n_skip": 1651,
+  "n_tests": 15994
+ },
+ "base_note": "base = tree_l2b's OWN suite result of the kit10 run (F:/.../deepbank/l2b_suite/new, read in place, whose manifest c81acc5a... must equal tree_l2b on disk now); new = tree_bs = tree_l2b + the patched trainer + test_v8f_along_sup.py. Pytest temps on F: (kit12/tmp)",
+ "base_tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_l2b",
+ "base_tree_manifest_sha256": "c81acc5a58f88a22041aa121f3b6c98fc49706bf1f732d4f683b6853d490f696",
+ "candidates_before_rerun": {
+  "new_test_failures": [],
+  "regressions": [
+   "tests.test_mm_commit_page_fault_fallback::test_empty_diff_is_not_believed",
+   "tests.test_v8f_t2bank::test_reachability_from_the_caller_source"
+  ]
+ },
+ "junit_files": {
+  "base": 771,
+  "new": 772
+ },
+ "missing_in_new": [],
+ "n_fail_on_both": 450,
+ "n_new_only": 11,
+ "n_regressions": 1,
+ "new": {
+  "n_error": 99,
+  "n_fail": 353,
+  "n_pass": 13902,
+  "n_skip": 1651,
+  "n_tests": 16005
+ },
+ "new_along_sup_tests": {
+  "keys": [
+   "tests.test_v8f_along_sup::test_a_w_zero_is_the_l2b_loss_bit_for_bit",
+   "tests.test_v8f_along_sup::test_b_add_puts_w_times_the_term_into_the_total_and_nothing_else",
+   "tests.test_v8f_along_sup::test_b_every_along_head_parameter_gets_a_nonzero_gradient_from_the_new_term_alone",
+   "tests.test_v8f_along_sup::test_c_label_on_a_real_swap_equals_the_banks_own_speed_minus_the_logged_one",
+   "tests.test_v8f_along_sup::test_c_label_on_a_synthetic_window_both_window_kinds",
+   "tests.test_v8f_along_sup::test_c_the_label_never_enters_a_model_input",
+   "tests.test_v8f_along_sup::test_d_gate_refusals",
+   "tests.test_v8f_along_sup::test_d_the_real_trainer_refuses_w_without_the_head",
+   "tests.test_v8f_along_sup::test_e_end_to_end_the_term_is_logged_the_levers_carry_both_flags_and_the_head_leaves_its_zero_init",
+   "tests.test_v8f_along_sup::test_e_the_loop_takes_the_logged_speed_before_the_stages",
+   "tests.test_v8f_along_sup::test_flags_exist_default_off_and_have_a_gate_entry"
+  ],
+  "n": 11,
+  "n_pass": 11
+ },
+ "new_test_failures": [],
+ "new_tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_bs",
+ "new_tree_manifest_sha256": "d5ed2cac2f80d8916d4c5835e51dd10cd1eb494fc2f8f30b3485c2898b8e1fab",
+ "pass": false,
+ "problems": [
+  "regressions / new-test failures / missing tests"
+ ],
+ "rc_files": {
+  "base": 771,
+  "new": 772
+ },
+ "regression_arm": {
+  "flipped_test": "tests.test_accel_probe::test_r2_constant_target_is_zero_not_nan",
+  "reads_as_regression": true
+ },
+ "regressions": [
+  "tests.test_v8f_t2bank::test_reachability_from_the_caller_source"
+ ],
+ "reruns": {
+  "tests.test_mm_commit_page_fault_fallback::test_empty_diff_is_not_believed": {
+   "first_new": "error",
+   "rerun_base": "pass",
+   "rerun_new": "pass"
+  },
+  "tests.test_v8f_t2bank::test_reachability_from_the_caller_source": {
+   "first_new": "fail",
+   "rerun_base": "pass",
+   "rerun_new": "fail"
+  }
+ },
+ "schema": "bs-gsuite-result-v1",
+ "written_by": "bs_suite.py compare"
+}

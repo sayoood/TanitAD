@@ -1,0 +1,190 @@
+diff --git a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt b/b/stack/scripts/refc_v3_train.py
+index f17c9fe..8ca3bf7 100644
+--- a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt
++++ b/b/stack/scripts/refc_v3_train.py
+@@ -98,6 +98,8 @@ from tanitad.refs import tac_goal_head as _tac_goal_head  # noqa: E402
+ from tanitad.refs import refcv6_tactical as v6tac  # noqa: E402
+ from tanitad.refs import refcv8_conditioning as r8c  # noqa: E402  refcv8 WP-B
+ from tanitad.train import refcv8_train as r8train  # noqa: E402  refcv8 WP-B (trainer side)
++from tanitad.refs import refcv10_scorer as _r10s  # noqa: E402  refcv10 R10-SCR (the online per-term PDM scorer)
++from tanitad.refs import refcv10_resume as _r10res  # noqa: E402  refcv10 R10-SCR (the warm restart admitting the new heads)
+ from tanitad.train import grad_share as _gshare  # noqa: E402  refcv8 X4: the in-run P-GRAD statistic
+ from tanitad.train import map_dose_ctl as _mdc  # noqa: E402  K2DC: the map-dose share controller (--map-hires-share-*; OFF = target None: nothing built)
+ from tanitad.train import map_trunk_gs as _mgs  # noqa: E402  K2DC next lever: --map-hires-trunk-grad-scale (1.0 = OFF: no op inserted)
+@@ -3047,6 +3049,18 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
+         "mask": None,
+         "already": "_pin_refcv8 (dead flag without --refcv8) + G-DVB `w_r8_subscore` (head built iff weight)",
+     },
++    "w_r10_scorer": {
++        "flag": "--w-r10-scorer",
++        "term": "refcv10 R10-SCR joint online per-term PDM scorer BCE (NC, DAC, TTC, C, EP on the model's own fan, lag-0 labels)",
++        # the heads are built IFF --online-pdm-scorer (G-DVB `online_pdm_scorer` / `w_r10_scorer` read it off the decoder);
++        # they read the emitting pass's query, which exists only with --refcv8
++        "gate": lambda a: (bool(getattr(a, "online_pdm_scorer", False)) and bool(getattr(a, "refcv8", False)),
++                           "--w-r10-scorer needs --online-pdm-scorer AND --refcv8 (no heads / no `r10_term_logits` => the "
++                           "term is skipped)"),
++        "mask": None,
++        "already": "_pin_r10 (both directions: the switch with weight 0, or the weight without the switch) + G-DVB "
++                   "`online_pdm_scorer` / `w_r10_scorer` (heads built iff the switch)",
++    },
+     "w_r8_drivable": {
+         "flag": "--w-r8-drivable",
+         "term": "refcv8 drivable-area critic BCE (SAM3 10 cm label of each candidate's footprint)",
+@@ -3204,6 +3218,64 @@ def effective_weight_rows_v3(args) -> tuple[list[_ew.WeightRow], str]:
+     return _ew.classify_all(refc_weight_specs(args), explicit), src
+ 
+ 
++def _pin_r10(args) -> None:
++    """refcv10 R10-SCR: the lever's own refusals, BOTH directions (the `tac_goal_tok_head` / `--w-tac-goal` default-0.0 class)."""
++    on = bool(getattr(args, "online_pdm_scorer", False))
++    w = float(getattr(args, "w_r10_scorer", 0.0) or 0.0)
++    if on and w <= 0.0:
++        raise SystemExit("[r10] --online-pdm-scorer with --w-r10-scorer <= 0: the heads would be built and never trained (an eval pick "
++                         "from random heads). Name a positive weight in the argv.")
++    if (not on) and w > 0.0:
++        raise SystemExit("[r10] --w-r10-scorer > 0 without --online-pdm-scorer: the weight reaches nothing")
++    if not on:
++        return
++    if not bool(getattr(args, "refcv8", False)):
++        raise SystemExit("[r10] --online-pdm-scorer needs --refcv8 (the heads read the emitting pass's per-candidate query)")
++    if not getattr(args, "v2_cache", None):
++        raise SystemExit("[r10] --online-pdm-scorer needs --v2-cache with --nt-token-table (the labels are NAVSIM tokens)")
++    if not getattr(args, "nt_token_table", None):
++        raise SystemExit("[r10] --online-pdm-scorer needs --nt-token-table: it is the clip -> (token, log) map the labeller resolves")
++    be = str(getattr(args, "r10_label_backend", "pdm"))
++    if be == "pdm" and not getattr(args, "r10_metric_cache", None):
++        raise SystemExit("[r10] --r10-label-backend pdm needs --r10-metric-cache (the NAVSIM v1.1 metric cache of every train token)")
++
++
++def _r10_setup(model, args, cfg) -> None:
++    """Attach the labeller, the resolver and the weight to the model (read by compute_losses_v3). OFF: no attribute exists."""
++    if not cfg.enabled:
++        return
++    import glob as _glob
++    from tanitad.refs import refcv10_labeller as _r10l
++    from tanitad.train import nt_guard as _ntg
++    sid2clip, _n = _clip_table_for_caches(args.v2_cache)
++    table = _ntg.load_token_table(args.nt_token_table)          # {clip_id: {token, log_name, ...}}
++    index = {}
++    if cfg.backend == "pdm":
++        for pth in _glob.glob(os.path.join(str(args.r10_metric_cache), "**", "metric_cache.pkl"), recursive=True):
++            index[os.path.basename(os.path.dirname(pth))] = pth
++        if not index:
++            raise SystemExit(f"[r10] --r10-metric-cache {args.r10_metric_cache!r} holds no metric_cache.pkl")
++    cache: dict[int, dict] = {}
++
++    def resolver(sid: int) -> dict:
++        m = cache.get(sid)
++        if m is None:
++            cid = sid2clip.get(int(sid))
++            if cid is None or cid not in table:
++                raise SystemExit(f"[r10] episode {sid}: no clip / token in the v2 manifest + --nt-token-table (unknown provenance)")
++            row = table[cid]
++            tok = str(row["token"])
++            path = index.get(tok) if cfg.backend == "pdm" else None
++            m = cache[sid] = {"log_name": str(row["log_name"]), "token": tok, "path": path}
++        return m
++
++    model._r10_labeller = _r10l.OnlineLabeller(
++        backend=cfg.backend, workers=int(getattr(args, "r10_label_workers", 8)), code_dir=str(getattr(args, "r10_pdm_code_dir", "") or ""),
++        timeout_s=float(getattr(args, "r10_label_timeout", 900.0)), python=getattr(args, "r10_label_python", None), n_cand=0)
++    model._r10_resolver = resolver
++    model._w_r10 = float(args.w_r10_scorer)
++
++
+ def check_effective_weights(args) -> None:
+     """⛔ REFUSE, AT START, a weight whose loss term can never be reached.
+ 
+@@ -7163,6 +7235,13 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
+         extra["r9_total"] = _l9.detach()
+         if _r9p.calib_stage_active(model):
+             loss = _l9
++    # ---- refcv10 R10-SCR: the joint online per-term PDM scorer (TRAINING forward only; heads absent: nothing is added) ---- #
++    if model.training and getattr(model, "_r10_labeller", None) is not None:
++        _l10, _t10 = _r10s.scorer_loss(model, out, batch, model._r10_labeller, model._r10_resolver)
++        loss = loss + float(model._w_r10) * _l10
++        extra["r10_total"] = (float(model._w_r10) * _l10).detach()
++        extra["r10"] = float(model._w_r10) * _l10         # attached, ALREADY weighted
++        extra.update(_t10)
+     # ---- FAM-1 FL2: the trunk L2-SP anchor (`--w-trunk-l2sp`; absent attribute / weight 0 / an eval forward: returns None, nothing is added) ---- #
+     _l2sp_term = _fam1.loss_term(model, extra)
+     if _l2sp_term is not None:
+@@ -11228,6 +11307,9 @@ def train(args) -> dict:
+ 
+     withheld_stamp = _apply_withheld_bank(model, args, eps, device)
+ 
++    _pin_r10(args)                                       # refcv10 R10-SCR: switch <-> weight <-> refcv8 <-> label inputs (both directions)
++    _r10_cfg = _r10s.attach(model, args)                 # BEFORE the optimiser: the heads' parameters must be in it (OFF: nothing built, nothing touched)
++    _r10_setup(model, args, _r10_cfg)                    # the labeller + the clip -> (token, metric-cache path) resolver (OFF: nothing)
+     opt = build_optimizer(model, args)
+     # ⛔ THE RECIPE IS CHECKED ON THE OBJECT THAT WILL RUN, AT STARTUP. See
+     # `assert_optimizer_matches_recipe`: the 2026-09-22 review measured the encoder
+@@ -11254,6 +11336,7 @@ def train(args) -> dict:
+     _fam1.attach_anchor(model, args)      # FAM-1 FL2: theta_0 from --r9-trunk-l2sp-ref, frozen (train() only; OFF: nothing)
+     _fam1.anchor_check(model, args)       # FAM-1 FL2: the anchor covers exactly the trainable core.encoder tensors, is frozen and is not in the state_dict
+     _ema_resume = _b1_resume = None       # refcv8 R8-WARMUP: what the resumed checkpoint carries
++    _r10_warm = None                      # refcv10 R10-SCR: the exempt warm-restart record (None: strict resume, or a fresh start)
+     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
+     if ck.exists():
+         state = torch.load(ck, map_location=device, weights_only=False)
+@@ -11261,8 +11344,14 @@ def train(args) -> dict:
+         _resume_p10_guard(state, model)                              # v8F alpha-1: the same P10, or REFUSE
+         _fam1.drop_dose_state(state, args)                           # FAM-1 FL1: its controller-ON source ckpt carries a controller state this launch deliberately drops (detach + no controller only; else nothing)
+         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
+-        model.load_state_dict(state["model"])          # strict — resume exact
+-        opt.load_state_dict(state["opt"])
++        if _r10_cfg.enabled and not _r10res.state_has_new_keys(state):
++            # refcv10 R10-SCR: A1's ckpt.pt has no scorer heads -- the ONE declared exemption (refcv10_resume), nothing else relaxes
++            _r10_warm = _r10res.warm_resume(model, opt, state)
++            print("[r10] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
++                _r10_warm["n_new_keys"], _r10res.NEW_PREFIX), flush=True)
++        else:
++            model.load_state_dict(state["model"])          # strict — resume exact
++            opt.load_state_dict(state["opt"])
+         step = int(state["step"])
+         print(f"[v3] resumed {args.arm} at step {step}")
+         _data_order.update(resume_data_position(state, _train_sampler, len(ds),
+@@ -11620,6 +11709,9 @@ def train(args) -> dict:
+         "refcv6_tactical": _refcv6_tactical_block(args, model, tac_goal_stats),
+         # ⭐ refcv8 WP-B: every switch + the dedicated seed + the new-parameter count (None on a refcv7 arm)
+         "init_from": _init_stamp,
++        # refcv10 R10-SCR: what the launch declares AND what was built (None when the switch is off: a default config.json is unchanged)
++        "r10_scorer": (_r10s.declared_stamp(model, args) if _r10_cfg.enabled else None),
++        "r10_warm_restart": _r10_warm,
+         "refcv9": (None if getattr(model, "r9_prog", None) is None else
+                    dict(model.cfg.refcv9.to_dict(), n_params=_r9p.count_params(model.r9_prog), calib_stage=_r9_rec)),
+         # refcv9 --r9-alloc-force-schedule: the schedule, its seed and its p at the first / last step (None when off)
+@@ -11765,6 +11857,8 @@ def train(args) -> dict:
+                                         else None))
+         if _ema_resume is not None:
+             try:
++                if _r10_warm is not None:                  # the shadow gains the new heads (live init); everything else is the checkpoint's
++                    _ema_resume = _r10res.extend_ema_state(_ema_resume, _ema, model)
+                 _ema.load_state_dict(_ema_resume, model)
+             except _wema.EMAStateError as e:
+                 raise SystemExit(f"[v3] ⛔ resume REFUSED: the checkpoint's EMA does not fit this run: {e}")
+@@ -13661,6 +13755,24 @@ def build_parser() -> argparse.ArgumentParser:
+     g8.add_argument("--w-r8-listwise", type=float, default=0.0,
+                     help="X1: > 0 REPLACES the E9 single-winner CE by the listwise soft-target CE")
+     g8.add_argument("--w-r8-subscore", type=float, default=0.0, help="X1h: Hydra-style per-candidate critics")
++    # ---- refcv10 R10-SCR (PI 2026-12-04): the joint ONLINE per-term PDM scorer. ALL DEFAULTS DISABLE IT (the zero-default invariant); the
++    # launch profile `r10scr` REQUIRES the switch AND a positive weight in the argv, so the lever is always named.
++    g8.add_argument("--online-pdm-scorer", action="store_true",
++                    help="R10-SCR: build per-term PDM heads (NC, DAC, TTC, C, EP) on the emitting pass's per-candidate query, train them "
++                         "with lag-0 labels from the pinned NAVSIM v1.1 PDM scorer on the model's OWN fan, and at INFERENCE rank the "
++                         "survivors by the navsim_v1 aggregate. Needs --refcv8 and --w-r10-scorer > 0.")
++    g8.add_argument("--w-r10-scorer", type=float, default=0.0, help="R10-SCR BCE weight; REQUIRED > 0 with --online-pdm-scorer. Default 0.0 = the zero-default invariant")
++    g8.add_argument("--r10-scorer-hidden", type=int, default=256, help="R10-SCR head width (stamped, read back by G-DVB)")
++    g8.add_argument("--r10-label-backend", choices=("pdm", "synthetic"), default="pdm",
++                    help="R10-SCR labeller: the real NAVSIM v1.1 PDM scorer, or a deterministic analytic CONTROL (tests / CPU smokes; the r10scr profile forbids it)")
++    g8.add_argument("--r10-metric-cache", type=str, default=None,
++                    help="R10-SCR: the NAVSIM v1.1 metric-cache root (`<root>/<log>/<scenario_type>/<token>/metric_cache.pkl`) covering EVERY train token")
++    g8.add_argument("--r10-pdm-code-dir", type=str, default="",
++                    help="R10-SCR: directory with REFe's navsim_pdm_targets.py (+ navsim_dac.py) and the `taniteval` package for the labeller workers")
++    g8.add_argument("--r10-label-python", type=str, default=None,
++                    help="R10-SCR: the interpreter of the NAVSIM v1.1 venv when it is not the trainer's (default: the trainer's own)")
++    g8.add_argument("--r10-label-workers", type=int, default=8, help="R10-SCR: labeller worker processes (the s/step overhead is CPU-bound on this)")
++    g8.add_argument("--r10-label-timeout", type=float, default=900.0, help="R10-SCR: seconds a labelled batch may take before the run raises")
+     g8.add_argument("--r8-critic-drivable", action="store_true",
+                     help="MM 2026-10-04 (D6 P1'): a per-candidate DRIVABLE-AREA critic -- its feature read DETACHED "
+                          "from the model's own 10 cm map head (vision only), trained by BCE on the SAM3 label of the "

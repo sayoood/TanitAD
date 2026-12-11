@@ -1,0 +1,1101 @@
+{
+ "instrument": "eval/instruments/strategic_family.py (STRAT-FAM)",
+ "tier": "T1 = NAVSIM v1.1 PDMS-side plan, an ego pseudo-simulation of an open-loop plan against logged agents (self-action open loop, not closed loop); the command is an INPUT of the agent",
+ "estimator": "paired log-cluster bootstrap over the navtest logs, 10,000 resamples, 95 %, seed 20260927: the resample stream of proxy_eval.boot (command_adherence.resample_weights), arm and base on identical tokens and identical resamples; per-token means = resampled sum / resampled count, route-progress = resampled sum of plan arc / resampled sum of logged arc. It answers 'another draw of LOGS'; training variance (one seed per arm, H-ESTIM-SEED-1) is unmeasured; inference is deterministic. A separated interval is necessary, not sufficient, for a lever claim.",
+ "authority": "NONE. STRATEGIC is a REPORTED family (PI 2026-11-16: not paused). It is not a decision bar and carries no authority over any PREREG; PREREG_P5C froze its bars before the ruling. Quote it only with the estimator and n.",
+ "evidence_class": "MEASURED (ours) on the named seams; the logged future is the navtest export's human_future_poses",
+ "tokens": {
+  "n": 12146,
+  "n_logs": 136,
+  "command_counts": {
+   "LEFT": 2501,
+   "STRAIGHT": 8070,
+   "RIGHT": 1575,
+   "UNKNOWN": 0
+  },
+  "turn_active_n": 4076
+ },
+ "seams": {
+  "ENS1": "E:/Projects/TanitAD/data/refe_navtest/seams/stage2_ens_ens1.npz",
+  "C0": "E:/Projects/TanitAD/data/refe_navtest/seams/stage2_p5c_c0.npz"
+ },
+ "base": "C0",
+ "arms": {
+  "ENS1": {
+   "S_DEC": {
+    "all_tokens": {
+     "n": 12146,
+     "n_logs": 136,
+     "accuracy": {
+      "point": 0.8455458587189199,
+      "ci95": [
+       0.8222906236617621,
+       0.8685673300855437
+      ]
+     },
+     "kappa": {
+      "point": 0.7116113549250415,
+      "ci95": [
+       0.6746465558210274,
+       0.7479103242063964
+      ],
+      "n_undefined_resamples": 0
+     },
+     "confusion_command_rows_plan_cols": [
+      [
+       2256.0,
+       219.0,
+       26.0
+      ],
+      [
+       704.0,
+       6711.0,
+       655.0
+      ],
+      [
+       24.0,
+       248.0,
+       1303.0
+      ]
+     ],
+     "rows": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "cols": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "per_command_recall": {
+      "LEFT": 0.9020391843262695,
+      "STRAIGHT": 0.8315985130111524,
+      "RIGHT": 0.8273015873015873
+     },
+     "per_command_n": {
+      "LEFT": 2501.0,
+      "STRAIGHT": 8070.0,
+      "RIGHT": 1575.0
+     },
+     "_what": "ENS1: all tokens"
+    },
+    "turn_active": {
+     "n": 4076,
+     "n_logs": 113,
+     "accuracy": {
+      "point": 0.8731599607458292,
+      "ci95": [
+       0.8442784805715995,
+       0.8985713235930671
+      ]
+     },
+     "kappa": {
+      "point": 0.761032514012588,
+      "ci95": [
+       0.7139067476272835,
+       0.8042916212779752
+      ],
+      "n_undefined_resamples": 0
+     },
+     "confusion_command_rows_plan_cols": [
+      [
+       2256.0,
+       219.0,
+       26.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       24.0,
+       248.0,
+       1303.0
+      ]
+     ],
+     "rows": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "cols": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "per_command_recall": {
+      "LEFT": 0.9020391843262695,
+      "STRAIGHT": null,
+      "RIGHT": 0.8273015873015873
+     },
+     "per_command_n": {
+      "LEFT": 2501.0,
+      "STRAIGHT": 0.0,
+      "RIGHT": 1575.0
+     },
+     "_what": "ENS1: turn-active (LEFT u RIGHT commands) = HEADLINE"
+    },
+    "per_class": {
+     "LEFT": {
+      "n": 2501,
+      "n_logs": 96,
+      "adherence": {
+       "point": 0.9020391843262695,
+       "ci95": [
+        0.875366369816795,
+        0.9272070806944207
+       ]
+      },
+      "executed_direction_counts": [
+       2256.0,
+       219.0,
+       26.0
+      ]
+     },
+     "STRAIGHT": {
+      "n": 8070,
+      "n_logs": 134,
+      "adherence": {
+       "point": 0.8315985130111524,
+       "ci95": [
+        0.7924859984772066,
+        0.8659394139628591
+       ]
+      },
+      "executed_direction_counts": [
+       704.0,
+       6711.0,
+       655.0
+      ]
+     },
+     "RIGHT": {
+      "n": 1575,
+      "n_logs": 93,
+      "adherence": {
+       "point": 0.8273015873015873,
+       "ci95": [
+        0.7808486666493897,
+        0.868506432723991
+       ]
+      },
+      "executed_direction_counts": [
+       24.0,
+       248.0,
+       1303.0
+      ]
+     }
+    }
+   },
+   "S_GOAL": {
+    "LEFT": {
+     "n": 2501,
+     "n_logs": 96,
+     "endpoint_error_m": {
+      "point": 4.5936963271070645,
+      "ci95": [
+       4.150053116500812,
+       5.030982920312525
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.14280095147118482,
+      "ci95": [
+       0.12469676742127206,
+       0.16352607193751237
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0886126478508364,
+      "ci95": [
+       1.0404327118946461,
+       1.1433074002590933
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.4809295671696415,
+      "ci95": [
+       0.06318550172920481,
+       0.9228279796412318
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 2.2882728971916233,
+      "ci95": [
+       2.0209956187603493,
+       2.546840664734377
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.1301093481383133,
+      "n_defined": 2485,
+      "n_excluded_gt_arc_below_min": 16,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "STRAIGHT": {
+     "n": 8070,
+     "n_logs": 134,
+     "endpoint_error_m": {
+      "point": 3.779442438962809,
+      "ci95": [
+       3.429412660673643,
+       4.173716165723805
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.042370911928241606,
+      "ci95": [
+       0.03886962806193434,
+       0.0461935550995237
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0988059059551427,
+      "ci95": [
+       1.075090096008198,
+       1.1244373771671303
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.06734154995262967,
+      "ci95": [
+       -0.026904346146106664,
+       0.15367746734649618
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.677646633025593,
+      "ci95": [
+       0.596578724708613,
+       0.7698747761731585
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.1525127374196715,
+      "n_defined": 7902,
+      "n_excluded_gt_arc_below_min": 168,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "RIGHT": {
+     "n": 1575,
+     "n_logs": 93,
+     "endpoint_error_m": {
+      "point": 4.3012353866456055,
+      "ci95": [
+       3.9123160028408037,
+       4.677200043555453
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.17251881750358022,
+      "ci95": [
+       0.1537850582986254,
+       0.19254321401180097
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.1337907278704649,
+      "ci95": [
+       1.087523444837129,
+       1.1788483555954579
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.9507326586822384,
+      "ci95": [
+       0.48987867381432143,
+       1.3845941964245791
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 2.205621685862178,
+      "ci95": [
+       1.953121827491654,
+       2.4475700876219766
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.1893626195306974,
+      "n_defined": 1559,
+      "n_excluded_gt_arc_below_min": 16,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "TURN_ACTIVE": {
+     "n": 4076,
+     "n_logs": 113,
+     "endpoint_error_m": {
+      "point": 4.480687008847299,
+      "ci95": [
+       4.115131153094106,
+       4.823844739532424
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.15428417988164175,
+      "ci95": [
+       0.1386809341874139,
+       0.17230816228715862
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.104705892864015,
+      "ci95": [
+       1.06090287441194,
+       1.1489733770570363
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.6624653544935716,
+      "ci95": [
+       0.29244458531087214,
+       1.0376621399976165
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 2.2563357878089247,
+      "ci95": [
+       2.063379083098495,
+       2.4327835296878098
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.1529520410415595,
+      "n_defined": 4044,
+      "n_excluded_gt_arc_below_min": 32,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    }
+   },
+   "labeller_provenance": {
+    "n": 12146,
+    "n_heading_held_from_last_moving_step": 563,
+    "n_never_moved": 42,
+    "dt_s": 0.5,
+    "n_poses": 8
+   }
+  },
+  "C0": {
+   "S_DEC": {
+    "all_tokens": {
+     "n": 12146,
+     "n_logs": 136,
+     "accuracy": {
+      "point": 0.859706899390746,
+      "ci95": [
+       0.837767850841769,
+       0.8811643984746225
+      ]
+     },
+     "kappa": {
+      "point": 0.7350084833507999,
+      "ci95": [
+       0.7007065366951157,
+       0.7688614481898571
+      ],
+      "n_undefined_resamples": 0
+     },
+     "confusion_command_rows_plan_cols": [
+      [
+       2288.0,
+       204.0,
+       9.0
+      ],
+      [
+       645.0,
+       6859.0,
+       566.0
+      ],
+      [
+       21.0,
+       259.0,
+       1295.0
+      ]
+     ],
+     "rows": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "cols": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "per_command_recall": {
+      "LEFT": 0.9148340663734507,
+      "STRAIGHT": 0.8499380421313507,
+      "RIGHT": 0.8222222222222222
+     },
+     "per_command_n": {
+      "LEFT": 2501.0,
+      "STRAIGHT": 8070.0,
+      "RIGHT": 1575.0
+     },
+     "_what": "C0: all tokens"
+    },
+    "turn_active": {
+     "n": 4076,
+     "n_logs": 113,
+     "accuracy": {
+      "point": 0.8790480863591756,
+      "ci95": [
+       0.8525199176488165,
+       0.9019789677668563
+      ]
+     },
+     "kappa": {
+      "point": 0.7712658165746878,
+      "ci95": [
+       0.7261742633121765,
+       0.8105099230385722
+      ],
+      "n_undefined_resamples": 0
+     },
+     "confusion_command_rows_plan_cols": [
+      [
+       2288.0,
+       204.0,
+       9.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       21.0,
+       259.0,
+       1295.0
+      ]
+     ],
+     "rows": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "cols": [
+      "LEFT",
+      "STRAIGHT",
+      "RIGHT"
+     ],
+     "per_command_recall": {
+      "LEFT": 0.9148340663734507,
+      "STRAIGHT": null,
+      "RIGHT": 0.8222222222222222
+     },
+     "per_command_n": {
+      "LEFT": 2501.0,
+      "STRAIGHT": 0.0,
+      "RIGHT": 1575.0
+     },
+     "_what": "C0: turn-active (LEFT u RIGHT commands) = HEADLINE"
+    },
+    "per_class": {
+     "LEFT": {
+      "n": 2501,
+      "n_logs": 96,
+      "adherence": {
+       "point": 0.9148340663734507,
+       "ci95": [
+        0.891748236175702,
+        0.9374297346446149
+       ]
+      },
+      "executed_direction_counts": [
+       2288.0,
+       204.0,
+       9.0
+      ]
+     },
+     "STRAIGHT": {
+      "n": 8070,
+      "n_logs": 134,
+      "adherence": {
+       "point": 0.8499380421313507,
+       "ci95": [
+        0.8121473441798911,
+        0.8830419669754659
+       ]
+      },
+      "executed_direction_counts": [
+       645.0,
+       6859.0,
+       566.0
+      ]
+     },
+     "RIGHT": {
+      "n": 1575,
+      "n_logs": 93,
+      "adherence": {
+       "point": 0.8222222222222222,
+       "ci95": [
+        0.774977834586343,
+        0.8631480766102797
+       ]
+      },
+      "executed_direction_counts": [
+       21.0,
+       259.0,
+       1295.0
+      ]
+     }
+    }
+   },
+   "S_GOAL": {
+    "LEFT": {
+     "n": 2501,
+     "n_logs": 96,
+     "endpoint_error_m": {
+      "point": 3.6555926907030134,
+      "ci95": [
+       3.402415136646542,
+       3.9135520095650618
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.13163551199946394,
+      "ci95": [
+       0.1144782116899221,
+       0.15117640288666592
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0227234103649872,
+      "ci95": [
+       0.9908426258402488,
+       1.0575681646309356
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": -0.04304073459871276,
+      "ci95": [
+       -0.3499386762746738,
+       0.2572583619013576
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 1.8914253363657083,
+      "ci95": [
+       1.6917144862630906,
+       2.106996727373397
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.0407241469778548,
+      "n_defined": 2485,
+      "n_excluded_gt_arc_below_min": 16,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "STRAIGHT": {
+     "n": 8070,
+     "n_logs": 134,
+     "endpoint_error_m": {
+      "point": 3.2107810396311782,
+      "ci95": [
+       3.0160054493166157,
+       3.42193825224066
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.04138693631539863,
+      "ci95": [
+       0.038282004395320174,
+       0.044780628611764586
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0602949827661017,
+      "ci95": [
+       1.0435309284487237,
+       1.0776924833931973
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.054492462724445856,
+      "ci95": [
+       -0.02112688678183246,
+       0.12401330259905115
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.6021688861065081,
+      "ci95": [
+       0.5444617463662472,
+       0.6659810435029188
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.1007361350512765,
+      "n_defined": 7902,
+      "n_excluded_gt_arc_below_min": 168,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "RIGHT": {
+     "n": 1575,
+     "n_logs": 93,
+     "endpoint_error_m": {
+      "point": 3.3815765152903086,
+      "ci95": [
+       3.1712123030507313,
+       3.57860111426303
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.1659778852923079,
+      "ci95": [
+       0.14764900593278418,
+       0.1874723510916098
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0672059762382713,
+      "ci95": [
+       1.0340270814215768,
+       1.0983633419078285
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.3449096771619337,
+      "ci95": [
+       -0.04351815487579713,
+       0.7134026911265069
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 1.7930221511894104,
+      "ci95": [
+       1.6125541026609864,
+       1.9587800727406155
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.0989767917010607,
+      "n_defined": 1559,
+      "n_excluded_gt_arc_below_min": 16,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    },
+    "TURN_ACTIVE": {
+     "n": 4076,
+     "n_logs": 113,
+     "endpoint_error_m": {
+      "point": 3.5497105817052197,
+      "ci95": [
+       3.355620749562868,
+       3.7401319384864413
+      ],
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.14490568813690968,
+      "ci95": [
+       0.1295941015325693,
+       0.1632579594259286
+      ],
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 1.0385689007245287,
+      "ci95": [
+       1.0092304047303255,
+       1.067172096034927
+      ],
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.10686650252665969,
+      "ci95": [
+       -0.17308857721635584,
+       0.37767910325281157
+      ],
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 1.8534015344391461,
+      "ci95": [
+       1.7176477462982107,
+       1.9891465054347028
+      ],
+      "n_undefined_resamples": 0
+     },
+     "descriptive_mean_token_ratio": {
+      "mean_per_token_ratio": 1.0631810888976068,
+      "n_defined": 4044,
+      "n_excluded_gt_arc_below_min": 32,
+      "min_gt_arc_m": 1.0,
+      "descriptive_only": true
+     }
+    }
+   },
+   "labeller_provenance": {
+    "n": 12146,
+    "n_heading_held_from_last_moving_step": 534,
+    "n_never_moved": 42,
+    "dt_s": 0.5,
+    "n_poses": 8
+   }
+  }
+ },
+ "paired_vs_base": {
+  "ENS1_minus_C0": {
+   "S_DEC": {
+    "all_tokens": {
+     "n": 12146.0,
+     "n_logs": 136,
+     "accuracy_delta": {
+      "point": -0.014161040671826115,
+      "ci95": [
+       -0.020021057129408545,
+       -0.008361853125280518
+      ],
+      "separated": true
+     },
+     "kappa_delta": {
+      "point": -0.023397128425758473,
+      "ci95": [
+       -0.03425459579857707,
+       -0.01290677488104854
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     }
+    },
+    "turn_active": {
+     "n": 4076.0,
+     "n_logs": 113,
+     "accuracy_delta": {
+      "point": -0.005888125613346418,
+      "ci95": [
+       -0.016065530124295527,
+       0.0039464208424414135
+      ],
+      "separated": false
+     },
+     "kappa_delta": {
+      "point": -0.010233302562099866,
+      "ci95": [
+       -0.026695973078301734,
+       0.006256898781119769
+      ],
+      "separated": false,
+      "n_undefined_resamples": 0
+     }
+    },
+    "per_class": {
+     "LEFT": {
+      "point": -0.012794882047181128,
+      "ci95": [
+       -0.02492676344360605,
+       -0.0013401123564889955
+      ],
+      "separated": true
+     },
+     "STRAIGHT": {
+      "point": -0.018339529120198265,
+      "ci95": [
+       -0.02465717306086189,
+       -0.012083044616753606
+      ],
+      "separated": true
+     },
+     "RIGHT": {
+      "point": 0.005079365079365079,
+      "ci95": [
+       -0.01103317616860391,
+       0.022418945196237945
+      ],
+      "separated": false
+     }
+    }
+   },
+   "S_GOAL": {
+    "LEFT": {
+     "n": 2501,
+     "n_logs": 96,
+     "endpoint_error_m": {
+      "point": 0.9381036364040511,
+      "ci95": [
+       0.6310095318759039,
+       1.2737910118926044
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.011165439471720884,
+      "ci95": [
+       0.005543171132614433,
+       0.01622768408973666
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 0.0658892374858493,
+      "ci95": [
+       0.045347365652465305,
+       0.08770549839966366
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.5239703017683542,
+      "ci95": [
+       0.35934021819079764,
+       0.699701078281748
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.396847560825915,
+      "ci95": [
+       0.2372296846582363,
+       0.56437106998849
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     }
+    },
+    "STRAIGHT": {
+     "n": 8070,
+     "n_logs": 134,
+     "endpoint_error_m": {
+      "point": 0.568661399331631,
+      "ci95": [
+       0.3891409680717961,
+       0.7718078235270746
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.0009839756128429758,
+      "ci95": [
+       -0.0003057691763769538,
+       0.002290943975129061
+      ],
+      "separated": false,
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 0.038510923189041035,
+      "ci95": [
+       0.030052802093747517,
+       0.04745688076319879
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.012849087228183814,
+      "ci95": [
+       -0.01415006545923659,
+       0.03654723571710485
+      ],
+      "separated": false,
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.07547774691908493,
+      "ci95": [
+       0.046515009751071444,
+       0.10838395575439123
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     }
+    },
+    "RIGHT": {
+     "n": 1575,
+     "n_logs": 93,
+     "endpoint_error_m": {
+      "point": 0.9196588713552969,
+      "ci95": [
+       0.6444623324442533,
+       1.1888438098648098
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.006540932211272332,
+      "ci95": [
+       -0.0020802346054306746,
+       0.013833756971744543
+      ],
+      "separated": false,
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 0.06658475163219357,
+      "ci95": [
+       0.05005154772615484,
+       0.08360024020406692
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.6058229815203047,
+      "ci95": [
+       0.48559363862560007,
+       0.716863988390118
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.41259953467276755,
+      "ci95": [
+       0.27547603711910507,
+       0.5399902159320847
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     }
+    },
+    "TURN_ACTIVE": {
+     "n": 4076,
+     "n_logs": 113,
+     "endpoint_error_m": {
+      "point": 0.9309764271420797,
+      "ci95": [
+       0.6810930493933623,
+       1.1837271792696598
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "endpoint_heading_err_rad": {
+      "point": 0.00937849174473207,
+      "ci95": [
+       0.004212286521536353,
+       0.01390747872319892
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "route_progress_ratio": {
+      "point": 0.06613699213948632,
+      "ci95": [
+       0.049361843552586625,
+       0.0834599210155121
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "lateral_offset_m": {
+      "point": 0.5555988519669119,
+      "ci95": [
+       0.4401810142598873,
+       0.6743079069947434
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     },
+     "abs_lateral_offset_m": {
+      "point": 0.4029342533697786,
+      "ci95": [
+       0.27968294044331493,
+       0.5225756295530839
+      ],
+      "separated": true,
+      "n_undefined_resamples": 0
+     }
+    }
+   }
+  }
+ },
+ "gates": {
+  "G_COUNTS": {
+   "ok": true,
+   "observed": {
+    "LEFT": 2501,
+    "STRAIGHT": 8070,
+    "RIGHT": 1575,
+    "UNKNOWN": 0
+   },
+   "n_tokens": 12146,
+   "n_logs": 136
+  }
+ },
+ "n_boot": 10000,
+ "seed": 20260927,
+ "controls": {
+  "logged_future_as_arm": {
+   "ok": true,
+   "violations": [],
+   "expected": "endpoint error 0, heading error 0, lateral offset 0, route-progress ratio 1, CI degenerate at the same value"
+  },
+  "mirror_ENS1": {
+   "ok": true,
+   "turn_active_adherence_real": 0.8731599607458292,
+   "turn_active_adherence_mirrored": 0.01226692836113837,
+   "max_abs_change_by_mirror": 43.18081283569336,
+   "expected": "mirrored turn-active adherence strictly below the real one, and the mirror must actually change the plan"
+  },
+  "mirror_C0": {
+   "ok": true,
+   "turn_active_adherence_real": 0.8790480863591756,
+   "turn_active_adherence_mirrored": 0.007360157016683023,
+   "max_abs_change_by_mirror": 42.03980255126953,
+   "expected": "mirrored turn-active adherence strictly below the real one, and the mirror must actually change the plan"
+  },
+  "self_vs_self_ENS1": {
+   "ok": true,
+   "violations": [],
+   "expected": "delta 0.0, CI [0.0, 0.0] on every cell"
+  }
+ },
+ "seconds": 3.6
+}
