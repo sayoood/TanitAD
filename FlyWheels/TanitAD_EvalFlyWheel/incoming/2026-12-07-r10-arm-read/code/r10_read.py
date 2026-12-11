@@ -111,6 +111,9 @@ ARMS = {
     },
 }
 
+# ---- S3 (R10S3-READKIT, opt-in): the two S3 arm entries live in r10_s3.ARMS, NOT in ARMS above (ARMS stays the S2 table) -------------------------------------------
+import r10_s3 as S3  # noqa: E402
+
 
 class R10Refusal(RuntimeError):
     pass
@@ -421,9 +424,13 @@ def make_f_inf(inputs, c0, c1, ctrl_step, a1read="", bars8="", ci="", require_co
 # ---------------------------------------------------------------------------------------------------------------- the read
 def read(spec: dict) -> dict:
     arm_name = spec["arm"]
-    carm = ARMS.get(arm_name)
+    carm = ARMS.get(arm_name) or S3.ARMS.get(arm_name)
     if carm is None:
         raise R10Refusal(f"arm {arm_name!r}: its sealed fail-build / dose rules are not encoded in r10_read.ARMS (R10-BEV, R10-SCR and R10-WPS only); add them from the arm's sealed card first")
+    if carm.get("s3"):      # S3 arms only: the run name carries the training seed (r10_s3.resolve_arm); S2 arms never take one
+        carm = S3.resolve_arm(carm, spec.get("train_seed"))
+    elif spec.get("train_seed") is not None:
+        raise R10Refusal(f"--train-seed is an S3 option; arm {arm_name!r} is an S2 arm (its run is nt-{arm_name}-s0)")
     sel = load_selection(spec.get("a1xc_selection", ""))
     if int(spec["arm_step"]) != int(spec["ctrl_step"]):
         raise R10Refusal(f"arm step {spec['arm_step']} != control step {spec['ctrl_step']}: the control is A1X-C's matched snapshot (same state, same steps); refused (MM decision D1/D2)")
@@ -498,6 +505,9 @@ def read(spec: dict) -> dict:
                           "beside and go to the PI list, they do not decide (HANDOFF D4). CAP-specific labeller metrics (lane offset, turn direction, ...) need the pod "
                           "labeller on this arm's plans and are NOT in this read (work item).")
 
+    if carm.get("s3"):      # the S3 tail: beside rows + the --stop-at-step run-finished check; no S2 LEVER-PASS / dose / fail-build outcome (r10_s3.finish_read)
+        return S3.finish_read(spec, carm, sel, {"controls": controls, "by_metric": by_metric, "capr": capr, "mg": mg, "cg": cg, "pairs": pairs, "P_arm": P_arm,
+                                                "P_ctrl": P_ctrl, "deltas": deltas, "fi": fi})
     glive = load_glive(spec.get("glive_json", ""), spec.get("glive_metrics", ""), carm)
     run = run_record(spec["run_dir"], carm, glive)
     fbd, dose = run["fail_build"], run["dose"]
@@ -592,6 +602,10 @@ def _jd(o):
 
 
 def main(argv=None) -> int:
+    _av = sys.argv[1:] if argv is None else list(argv)
+    if _av[:1] == ["pair_hf"]:      # S3: the H - F pairing of one training-seed pair (r10_s3.pair_hf)
+        return S3.main_pair_hf(_av[1:])
+    _s3arm = "--arm" in _av and _av[_av.index("--arm") + 1:][:1] != [] and _av[_av.index("--arm") + 1] in S3.ARMS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sp = ap.add_subparsers(dest="cmd", required=True)
     f = sp.add_parser("f_inf")
@@ -602,18 +616,19 @@ def main(argv=None) -> int:
     f.add_argument("--a1xc-selection", required=True, help="A1X-C's sealed SELECTION_A1XC.json (chosen_step, status OK); MM ruling D1/D2")
     f.add_argument("--out", required=True)
     r = sp.add_parser("read")
-    r.add_argument("--arm", required=True, choices=sorted(ARMS))
+    r.add_argument("--arm", required=True, choices=sorted(ARMS) + sorted(S3.ARMS))
     r.add_argument("--inputs", required=True)
     for k in ("arm-s0", "arm-s1", "ctrl-s0", "ctrl-s1", "f-inf-file", "a1xc-selection", "run-dir", "cap-labels-dir", "out-dir"):
         r.add_argument(f"--{k}", required=True)
     r.add_argument("--arm-step", required=True, type=int)
     r.add_argument("--ctrl-step", required=True, type=int)
     for k in ("glive-json", "glive-metrics"):
-        r.add_argument(f"--{k}", required=True, help="D6: the minting gate's evidence/G-LIVE.json and smoke/<ts>/metrics.jsonl (FAIL-BUILD clause 1 is read on them)")
+        r.add_argument(f"--{k}", required=not _s3arm, help="D6: the minting gate's evidence/G-LIVE.json and smoke/<ts>/metrics.jsonl (FAIL-BUILD clause 1 is read on them; OPTIONAL for an S3 arm)")
     for k in ("families-dir", "k0pod-json", "ko-go-file", "ko-result"):
         r.add_argument(f"--{k}", default="")
     r.add_argument("--dry-standin", action="store_true")
     r.add_argument("--no-sub-scores", action="store_true")
+    r.add_argument("--train-seed", type=int, default=None, help="S3 arms only (r10s3h / r10s3f): the training seed N of the run dir nt-r10s3<h|f>-s<N>")
     r.add_argument("--expect-n", type=int, default=12146, help="registered navtest size; other values only for stand-in dry runs")
     for p in (f, r):
         p.add_argument("--a1read-code", default="")
@@ -630,7 +645,8 @@ def main(argv=None) -> int:
         spec = {"arm": a.arm, "inputs": a.inputs, "arm_csv": {"s0": a.arm_s0, "s1": a.arm_s1}, "ctrl_csv": {"s0": a.ctrl_s0, "s1": a.ctrl_s1}, "arm_step": a.arm_step,
                 "ctrl_step": a.ctrl_step, "f_inf_file": a.f_inf_file, "a1xc_selection": a.a1xc_selection, "run_dir": a.run_dir, "glive_json": a.glive_json, "glive_metrics": a.glive_metrics, "cap_labels_dir": a.cap_labels_dir, "families_dir": a.families_dir,
                 "k0pod_json": a.k0pod_json, "ko_go_file": a.ko_go_file, "ko_result": a.ko_result, "dry_standin": a.dry_standin, "sub_scores": not a.no_sub_scores,
-                "require_counts": not a.no_require_counts, "expect_n": a.expect_n, "a1read_code": a.a1read_code, "bars8_path": a.bars8_path, "ci_path": a.ci_path}
+                "require_counts": not a.no_require_counts, "expect_n": a.expect_n, "a1read_code": a.a1read_code, "bars8_path": a.bars8_path, "ci_path": a.ci_path,
+                "train_seed": a.train_seed}
         res = read(spec)
     except (R10Refusal, ValueError) as e:
         print(f"[r10_read] REFUSED: {e}", file=sys.stderr)
@@ -641,7 +657,7 @@ def main(argv=None) -> int:
             return 2
         raise
     os.makedirs(a.out_dir, exist_ok=True)
-    path = os.path.join(a.out_dir, f"R10_{a.arm.upper()}_VERDICT.json")
+    path = os.path.join(a.out_dir, f"R10_{a.arm.upper()}_VERDICT.json" if not _s3arm else f"R10_{a.arm.upper()}_S{a.train_seed}_VERDICT.json")
     json.dump(res, open(path, "w", encoding="utf-8"), indent=1, default=_jd)
     print(json.dumps({"outcome": res["outcome"], "status": res["status"], "presentable": res["presentable"], "out": path}))
     return 0 if res["status"] == "OK" else 3

@@ -36,6 +36,9 @@ R8ARM = {"s0": "R8_LEGAL", "s1": "R8_LEGAL_s1"}
 ARMS_SCORED = ("OWN", "K-CUT", "K-SHUF", "O-SHARP", "O-HYP", "O-GOAL2", "O-ALL")
 TIER = ("OWN / K-CUT / K-SHUF: T1-family (the model conditioned on its own tactical output; NAVSIM v1.1 PDMS, non-reactive open loop, B_POD).  "
         "O-SHARP / O-HYP / O-GOAL2 / O-ALL: T0 ORACLE diagnostics (conditioned on the human future) -- a headroom CEILING, never a driving result.")
+#: R10S3-MECH (opt-in ``read --s3-tgp``): the S3 mechanism check on R10-H s0 has THREE scored arms (SPEC sec. 3.8; PREREG_R10S3 sec. 2.3): OWN, K-SHUF, O-TGP4 (+ SELF on its subset for C2).
+ARMS_SCORED_S3 = ("OWN", "K-SHUF", "O-TGP4")
+TGP4_HEADROOM_LT = 1.0       # PREREG_R10S3 sec. 2.3 (MM 9.1): "O-TGP4 reads < 1.0 PDMS headroom" = the paired mean O-TGP4 - OWN < 1.0 at BOTH inference seeds
 #: SPEC sec. 3.5 constants
 HEADROOM_MIN = 1.0
 NOHEADROOM_BELOW = 0.5
@@ -95,6 +98,44 @@ def decide_tack(recs: dict) -> dict:
     if all(v["hi"] < 0.0 for v in per.values()):
         return {"verdict": "ADVERSE", "per_seed": per}
     return {"verdict": "INCONCLUSIVE", "per_seed": per}
+
+
+def decide_tgp4(recs: dict) -> dict:
+    """S3: O-TGP4 - OWN per inference seed (``recs`` = a - b = O-TGP4 - OWN).  ``lt_1`` per seed = the paired MEAN delta < 1.0 PDMS (MM 9.1; the CI is reported, not used).  The reading
+    is NO-HEADROOM-LT1 only if it holds at BOTH seeds (conservative toward continuing: a stop forfeits the thesis test).  T0: a ceiling, never driving performance."""
+    per = {}
+    for s, r in recs.items():
+        d, lo, hi = _ci(r)
+        per[s] = {"delta": d, "lo": lo, "hi": hi, "lt_1": bool(d < TGP4_HEADROOM_LT)}
+    return {"verdict": "NO-HEADROOM-LT1" if all(v["lt_1"] for v in per.values()) else "HEADROOM-GE1-AT-A-SEED", "per_seed": per}
+
+
+def s3_stop_rule(tack: dict, tgp4: dict) -> dict:
+    """PREREG_R10S3 sec. 2.3 + sec. 9 item 1 (MM): STOP iff K-SHUF on R10-H s0 reads DECORATIVE at BOTH inference seeds (the cost OWN - K-SHUF has a CI that includes 0 at both) AND O-TGP4 reads
+    < 1.0 PDMS headroom at both seeds.  A split across inference seeds (decorative at exactly one) is reported to the PI and the chain CONTINUES.  ``tack`` = ``decide_tack`` output (its
+    ``per_seed.ci_includes_0`` is read per seed, NOT its pooled verdict, which is DECORATIVE at EITHER seed); ``tgp4`` = ``decide_tgp4`` output."""
+    inc = {s: bool(v["ci_includes_0"]) for s, v in tack["per_seed"].items()}
+    lt1 = {s: bool(v["lt_1"]) for s, v in tgp4["per_seed"].items()}
+    dec_both, lt1_both = bool(inc) and all(inc.values()), bool(lt1) and all(lt1.values())
+    split = bool(inc) and any(inc.values()) and not all(inc.values())
+    return {"stop": bool(dec_both and lt1_both), "decorative_at_both_seeds": dec_both, "decorative_per_seed": inc, "tgp4_lt_1_at_both_seeds": lt1_both, "tgp4_lt_1_per_seed": lt1,
+            "split_across_inference_seeds_report_to_PI": split,
+            "consequence": ("STOPPED-BY-RULE: R10-F s0 is stopped, the seed-1 pair is not launched, L8 is redesigned (PREREG_R10S3 sec. 6.1)" if dec_both and lt1_both else
+                            "the chain continues to the seed-1 pair" + ("; K-SHUF split across inference seeds: reported to the PI (MM 9.1)" if split else ""))}
+
+
+def c6_control_s3(floor: float = 0.05) -> dict:
+    """C6 for the S3 rule (mutation): OWN fed as K-SHUF and as O-TGP4 (every Delta 0, CI [0, 0]) must read DECORATIVE-at-both AND LT1 -> stop True; the rule must NOT stop on a load-bearing
+    cost (CI-lo > 0 at both), on a cost decorative at ONE seed only (MM 9.1), or on O-TGP4 >= 1.0 at one seed."""
+    zero = {"delta_x100": 0.0, "interval": {"status": "OK", "lo": 0.0, "hi": 0.0, "n_clusters": 30}}
+    own = s3_stop_rule(decide_tack({s: zero for s in SEEDS}), decide_tgp4({s: zero for s in SEEDS}))
+    lb = {"delta_x100": 2.0, "interval": {"status": "OK", "lo": 1.0, "hi": 3.0, "n_clusters": 30}}
+    lbr = s3_stop_rule(decide_tack({s: lb for s in SEEDS}), decide_tgp4({s: zero for s in SEEDS}))
+    spl = s3_stop_rule(decide_tack({"s0": zero, "s1": lb}), decide_tgp4({s: zero for s in SEEDS}))      # decorative at ONE seed only: MM 9.1 -> reported, the chain continues
+    hr = {"delta_x100": 1.5, "interval": {"status": "OK", "lo": 0.5, "hi": 2.5, "n_clusters": 30}}
+    hdr = s3_stop_rule(decide_tack({s: zero for s in SEEDS}), decide_tgp4({"s0": zero, "s1": hr}))      # O-TGP4 >= 1.0 at one seed: headroom exists at that seed -> no stop
+    return {"pass": bool(own["stop"] is True and lbr["stop"] is False and spl["stop"] is False and spl["split_across_inference_seeds_report_to_PI"] is True and hdr["stop"] is False),
+            "own_as_every_arm_stops": own["stop"], "load_bearing_cost_stops": lbr["stop"], "split_across_seeds_stops": spl["stop"], "headroom_at_one_seed_stops": hdr["stop"]}
 
 
 def headroom_path(goal2: dict | None, hyp: dict | None) -> str:
@@ -193,6 +234,11 @@ def analyse(frames: dict, toks: list, clusters: list, B, cfg: dict, *, own_harne
     if "K-CUT" in vs_own:
         beside["K-CUT_cost_OWN_minus_KCUT"] = decide_tack({s: pair(own[s], frames["K-CUT"][s]) for s in SEEDS})
     res["beside_never_deciding"] = beside
+    if "O-TGP4" in vs_own:      # S3 only; absent in the sealed A1 read, so its result bytes are unchanged
+        res["O-TGP4"] = decide_tgp4(vs_own["O-TGP4"])
+        ctrl["C6c_s3_stop_rule_decision_fed_OWN"] = c6_control_s3(floor)
+        if "X-TACK" in res:
+            res["S3_stop_rule"] = s3_stop_rule(res["X-TACK"], res["O-TGP4"])
     if "X-TACO" in res and "X-TACK" in res:
         path = headroom_path(beside.get("O-GOAL2"), beside.get("O-HYP"))
         res["headroom_path"] = path
@@ -224,7 +270,7 @@ def _seam(root: str, arm: str, seed: str) -> dict | None:
     return out
 
 
-def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list) -> dict:
+def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list, s3: bool = False) -> dict:
     """C2 (SELF == OWN bit-exact on SELF's tokens), C3/C4 (the probe's own records), K-CUT replaced-tensor differences, K-SHUF fed == donor, D-1, C5."""
     c: dict = {}
     c["C5_derangement"] = {"pass": True, **TP.check_derangement(gt.tokens, gt.logs, gt.donor)}
@@ -238,7 +284,7 @@ def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list) -> dict:
         bad = [t for t in common if not np.array_equal(so[t], ss[t])]
         c[f"C2_self_equals_own_{s}"] = {"pass": bool(common) and not bad, "n_compared": len(common), "n_unequal": len(bad)}
     # C3 / C4 from the probe's records
-    for arm in ARMS_SCORED + ("SELF",):
+    for arm in (ARMS_SCORED if not s3 else ARMS_SCORED_S3) + ("SELF",):
         rp = os.path.join(root, f"roll_{arm}", "bridge", TP.RECORD_NAME)
         if not os.path.exists(rp):
             c[f"C3_record_{arm}"] = {"pass": False, "why": "no xtac_record.json"}
@@ -248,7 +294,7 @@ def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list) -> dict:
         n_tok = len(sample_tokens) * 2 if arm != "SELF" else None
         ok = r["rc"] == 0 and (n_tok is None or cn["tokens"] == n_tok) and cn["pairing_checks"] == cn["tokens"]
         exp_rb = {"O-HYP": cn["forced_lat3"] + cn["forced_lon6"], "O-SHARP": cn["forced_lat3"] + cn["forced_lon6"], "O-GOAL2": cn["goal_edits"],
-                  "O-ALL": cn["forced_lat3"] + cn["forced_lon6"] + cn["goal_edits"]}.get(arm)
+                  "O-ALL": cn["forced_lat3"] + cn["forced_lon6"] + cn["goal_edits"], **({"O-TGP4": cn.get("tgp4_edits")} if s3 else {})}.get(arm)
         if exp_rb is not None:
             ok = ok and cn["readbacks_ok"] == exp_rb
         c[f"C3_record_{arm}"] = {"pass": bool(ok), "rc": r["rc"], "counts": cn}
@@ -256,6 +302,8 @@ def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list) -> dict:
             c[f"C4_untagged_{arm}"] = {"n_lat3_untagged": cn["untagged_lat3"], "n_lon6_untagged": cn["untagged_lon6"], "tokens": cn["tokens"]}
         if arm in ("O-GOAL2", "O-ALL"):
             c[f"C4_goal_untagged_{arm}"] = {"n": cn["goal_untagged"]}
+        if s3 and arm == "O-TGP4":
+            c[f"C4_tgp4_untagged_{arm}"] = {"n": cn.get("tgp4_untagged"), "tokens": cn["tokens"]}
     # K-CUT: every replaced tensor differs from OWN on >= 1 token; K-SHUF: fed == the donor token's row (bit exact)
     for s in (0, 1):
         own, kc, ks = _dump(root, "OWN", s), _dump(root, "K-CUT", s), _dump(root, "K-SHUF", s)
@@ -275,8 +323,8 @@ def artifact_controls(root: str, gt: "TP.GT", sample_tokens: list) -> dict:
             bad = []
             for i, t in enumerate(ks["token"]):
                 dt = gt.donor[gt.row(t)]
-                for k in TP.FEED_NAMES:
-                    if dt not in io or not np.array_equal(ks[k][i], own[k][io[dt]]):
+                for k in (TP.FEED_NAMES_S3 if s3 else TP.FEED_NAMES):
+                    if dt not in io or k not in ks or k not in own or not np.array_equal(ks[k][i], own[k][io[dt]]):
                         bad.append((t, k))
             c[f"C4_kshuf_fed_equals_donor_s{s}"] = {"pass": not bad, "n_bad": len(bad), "n_tokens": len(ks["token"])}
     # D-1 on A1 under K-CUT: the plan is bit-identical under the tactical-head scaling (the optional K-CUT_D1 arm, on a token subset)
@@ -329,6 +377,7 @@ def main(argv=None) -> int:
     r.add_argument("--families-dir", default="")
     r.add_argument("--bars8-path", default="")
     r.add_argument("--ci-path", default="")
+    r.add_argument("--s3-tgp", action="store_true", help="R10S3-MECH: read the S3 mechanism check (arms OWN, K-SHUF, O-TGP4 [+ SELF]) of an S3 checkpoint; adds the stop rule")
     k = sub.add_parser("mkconst", help="a FALLBACK hier-const table from OWN's dumps (sample marginals, stamped)")
     k.add_argument("--own-dump", nargs="+", required=True)
     k.add_argument("--out", required=True)
@@ -349,13 +398,14 @@ def main(argv=None) -> int:
     cl = [str(x) for x in ti.loc[toks]["log"]]
     guards: dict = {}
     frames = {}
-    for arm in ARMS_SCORED:
+    arms_scored = ARMS_SCORED_S3 if a.s3_tgp else ARMS_SCORED
+    for arm in arms_scored:
         frames[arm] = {}
         for s in SEEDS:
             lab = score_label(arm, s)
             frames[arm][s] = X.read_arm(B, os.path.join(a.scores_root, lab, lab + ".csv"), f"{arm}_{s}", set(toks), require_counts=True, guards=guards)
     res = analyse(frames, toks, cl, B, cfg)
-    res["controls"].update(artifact_controls(a.roll_root, gt, toks))
+    res["controls"].update(artifact_controls(a.roll_root, gt, toks, s3=a.s3_tgp))
     res["controls"]["C5_scorer_count_guards"] = {"pass": all(g.get("status") == "PASS" for g in guards.values()), "guards": guards}
     # C1: OWN reproduces A1's banked sample rows (same backend / device class) to 1e-5, else NOT-ANCHORED
     anchored = []
@@ -369,11 +419,14 @@ def main(argv=None) -> int:
         res["controls"][f"C1_own_reproduces_banked_{s}"] = {"pass": dmax <= 1e-5, "max_abs_pdms_diff": dmax, "tol": 1e-5}
     res["anchor"] = ("ANCHORED" if anchored and all(x is True for x in anchored) else
                      "NOT-ANCHORED (C1 failed or no --harness csv given)")
-    fam = read_families(a.families_dir, ARMS_SCORED)
+    fam = read_families(a.families_dir, arms_scored)
     res["families"] = fam
     res["families_note"] = ("STRATEGIC: UNAVAILABLE on A1 (the bridge runs strategic_off; n = the sample tokens); distance-keeping UNAVAILABLE (no lead track on the NavSim "
                             "bridge); a work item, not a pass.  The families are reported beside the PDMS rows, per family, never pooled.")
     res["tier"] = TIER
+    if a.s3_tgp:
+        res["s3_tgp"] = True
+        res["tier_s3_note"] = "O-TGP4 injects the GT 4 s pose into R10-H's TGP feed: a T0 diagnostic, a ceiling, never driving performance (PREREG_R10S3 sec. 6.4)."
     # C1 failing = NOT-ANCHORED (stamped, SPEC 3.4), not a stop; every other failed control stops the verdict
     gate = {k: v["pass"] for k, v in res["controls"].items() if isinstance(v, dict) and "pass" in v and not k.startswith("C1_")}
     res["controls_all_pass"] = all(gate.values())

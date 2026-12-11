@@ -5,10 +5,18 @@ case "${R10_ARM:-}" in
   r10bev) R10_TAG=rb; R10_ARMU=R10BEV;;
   r10scr) R10_TAG=rs; R10_ARMU=R10SCR;;
   r10wps) R10_TAG=rw; R10_ARMU=R10WPS;;
+  # R10-S3 (opt-in, PREREG_R10S3.md DRAFT): arms r10s3h / r10s3f, one run per training seed N = R10_TSEED (0 | 1), run dir nt-r10s3<h|f>-s<N>. No launch commit is pinned below until the MM pins it.
+  r10s3h) R10_TAG=r3h; R10_ARMU=R10S3H; R10_S3=1;;
+  r10s3f) R10_TAG=r3f; R10_ARMU=R10S3F; R10_S3=1;;
   *) echo "ZZREFUSE_bad_arm '${R10_ARM:-}' (R10_ARM must be exported: r10bev | r10scr | r10wps)"; return 9 2>/dev/null || exit 9;;
 esac
-R10RUN=$NTD/runs/nt-$R10_ARM-s0               # the arm's run dir on the pod: copied from Thor by thor/<arm>_items.tsv (md5-paired)
-R10X=$NTD/r10read/$R10_ARM                    # everything this arm's read writes (a NEW dir; never x2x3, never x4c)
+R10_RUNNAME=nt-$R10_ARM-s0; R10_MD5_FILE=r10_md5_$R10_ARM.txt; R10_XSUF=""          # S2 arms: exactly the names below, as before
+if [ -n "${R10_S3:-}" ]; then          # S3 arms only: the run, its md5 list, its out dir and its go file carry the training seed (two seeds never share a dir)
+  case "${R10_TSEED:-}" in 0|1) ;; *) echo "ZZREFUSE_bad_train_seed '${R10_TSEED:-}' (an S3 arm needs R10_TSEED exported: 0 | 1)"; return 9 2>/dev/null || exit 9;; esac
+  R10_RUNNAME=nt-$R10_ARM-s$R10_TSEED; R10_MD5_FILE=r10_md5_${R10_ARM}_s$R10_TSEED.txt; R10_XSUF=-s$R10_TSEED; R10_ARMU=${R10_ARMU}_S$R10_TSEED
+fi
+R10RUN=$NTD/runs/$R10_RUNNAME                # the arm's run dir on the pod: copied from Thor by thor/<arm>_items.tsv (md5-paired)
+R10X=$NTD/r10read/$R10_ARM$R10_XSUF           # everything this arm's read writes (a NEW dir; never x2x3, never x4c)
 R10ACK=$NTD/AMENDMENT_ACK_R10READ_${R10_ARMU}.txt   # the arm's go file: the MM writes it with the PI's read go; no script of this kit ever writes it
 A1_X23=$NTD/x2x3                              # A1's banked pod outputs (pod_k0.out): READ ONLY
 A1XC_X4C=$NTD/x4c                             # A1X-C's read outputs (pod_a1xc_nt.out, navtest/xc/...): READ ONLY; the matched control

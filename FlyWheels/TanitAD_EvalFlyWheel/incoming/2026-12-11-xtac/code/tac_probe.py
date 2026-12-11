@@ -49,6 +49,12 @@ R8_KEYS = ("logp_lat3", "logp_lon6", "cons_lat8", "cons_lon8")
 HOOK_KEYS = ("target_latent", "bank_speed_pred")
 CACHE_KEYS = ("g_tac",)
 FEED_NAMES = SCENE_KEYS + R8_KEYS + HOOK_KEYS + CACHE_KEYS
+#: R10S3-MECH (opt-in, ``--s3-tgp``; PREREG_XTAC_AMENDMENT4_DRAFT.md): F6, the tactical goal point's feed of an S3 checkpoint (R10-H), read off ``out["r8"]["tgp"]["feed"]`` (a frozen
+#: ``refcv10_tgp.Feed``: ``goal`` [B, 2] m at t_g, ``b`` [B, 2], ``valid`` [B]).  ``tgp_xy`` is the seam field name (MM Q11).  ``FEED_NAMES`` ITSELF is unchanged: the sealed A1 read
+#: is byte-identical; an S3 run uses ``FEED_NAMES_S3``.
+TGP_NAMES = ("tgp_xy", "tgp_b", "tgp_valid")
+FEED_NAMES_S3 = FEED_NAMES + TGP_NAMES
+ARMS_S3_ONLY = ("O-TGP4",)
 #: the feeds K-CUT replaces (F1-F5 of SPEC sec. 1.4); ``bank_speed_pred`` is NOT one of them (it reads only under ``anchor_withheld_bank == "pred"`` on a withheld
 #: row, ``refc.py:2231-2240``) and is DUMPED and left alone by K-CUT.  F5 is the 2 s slot's (x, y) only.
 KCUT_FEEDS = SCENE_KEYS + R8_KEYS + ("target_latent", "g_tac")
@@ -186,6 +192,7 @@ class GT:
         self.lat3 = z["lat3"].astype(np.int64)
         self.lon6 = z["lon6"].astype(np.int64)
         self.donor = [str(t) for t in z["donor"]]
+        self.goal4 = z["goal4"].astype(np.float64) if "goal4" in z.files else None      # S3 only (build_xtac_gt.py --goal4): human_future_poses[7, :2] = 4.0 s
         self.cons4 = z["cons4"].astype(np.float64)
         self.six_s = bool(z["six_s_available"])
         self.definition = str(z["definition"])
@@ -218,7 +225,7 @@ class DonorSet:
                 raise ProbeRefused(f"no donor dump for inference seed {seed}: {p}")
             z = np.load(p, allow_pickle=False)
             toks = [str(t) for t in z["token"]]
-            arrs = {k: z[k] for k in FEED_NAMES if k in z.files}
+            arrs = {k: z[k] for k in FEED_NAMES_S3 if k in z.files}
             if int(z["slot2s"]) < 0:
                 raise ProbeRefused(f"{p}: bad slot2s")
             z.close()
@@ -327,9 +334,13 @@ def _tensor_like(torch, value, ref):
 
 class Probe:
     def __init__(self, arm: str, out_dir: str, *, gt: GT | None = None, donors: DonorSet | None = None, table: dict | None = None,
-                 d1_scale: float = 0.0, part_every: int = 100):
-        if arm not in ARMS:
-            raise ProbeRefused(f"--xtac-arm {arm!r} not in {ARMS}")
+                 d1_scale: float = 0.0, part_every: int = 100, s3: bool = False):
+        if arm not in ARMS and not (s3 and arm in ARMS_S3_ONLY):
+            raise ProbeRefused(f"--xtac-arm {arm!r} not in {ARMS}" + (" (O-TGP4 needs --s3-tgp)" if arm in ARMS_S3_ONLY else ""))
+        if s3 and arm == "K-CUT":
+            raise ProbeRefused("--s3-tgp: K-CUT is not defined for an S3 checkpoint (its const table is A1's F1-F5; R10-F's const feed is its own arm, PREREG_R10S3 sec. 2.2)")
+        if arm == "O-TGP4" and (gt is None or gt.goal4 is None):
+            raise ProbeRefused("arm O-TGP4 needs --gt WITH goal4 (rebuild the GT with build_xtac_gt.py --goal4)")
         if arm in NEEDS_GT and gt is None:
             raise ProbeRefused(f"arm {arm} needs --gt")
         if arm in NEEDS_DONOR and donors is None:
@@ -337,6 +348,8 @@ class Probe:
         if arm == "K-CUT" and table is None:
             raise ProbeRefused("arm K-CUT needs --hier-const")
         self.arm, self.gt, self.donors, self.table, self.d1_scale = arm, gt, donors, table, float(d1_scale)
+        self.s3 = bool(s3)
+        self.feeds = FEED_NAMES_S3 if self.s3 else FEED_NAMES
         self.store = Store(out_dir, arm, part_every)
         self.pending = None
         self.cur = None
@@ -346,6 +359,8 @@ class Probe:
         self.tap: dict = {}
         self.counts: dict = {"tokens": 0, "forced_lat3": 0, "forced_lon6": 0, "untagged_lat3": 0, "untagged_lon6": 0, "goal_edits": 0, "goal_untagged": 0,
                              "feed_edits": 0, "self_forces": 0, "pairing_checks": 0, "readbacks_ok": 0}
+        if self.s3:
+            self.counts.update(tgp4_edits=0, tgp4_untagged=0)
         self.arm_tokens: dict = {}
         self.consts: dict = {}
         self.d1: dict | None = None
@@ -425,8 +440,10 @@ class Probe:
             raise ProbeRefused("a stale r8 force is pending before this forward")
         self.cur = {"tok": tok, "aseed": aseed}
         self.fires = {"hook": 0, "scene": 0, "force": 0, "goal": 0}
-        for k in FEED_NAMES:
+        for k in self.feeds:
             self.fires["feed:" + k] = 0
+        if self.s3:
+            self.fires["tgp4"] = 0
         self.tap = {}
         self._arm_force(tok, aseed, model)
         return tok, aseed
@@ -479,13 +496,15 @@ class Probe:
                                f"0 = the edit is unreachable from this caller)")
         exp = {}
         if arm in FEED_ARMS:
-            for k in (KCUT_FEEDS if arm == "K-CUT" else FEED_NAMES):
+            for k in (KCUT_FEEDS if arm == "K-CUT" else self.feeds):
                 exp["feed:" + k] = 1
         if arm in FORCE_ARMS:
             wants = self.cur.get("want") or {}
             exp["force"] = 1 if (arm == "SELF" or any(v is not None for v in wants.values())) else 0
         if arm in GOAL_ARMS:
             exp["goal"] = 1 if self.cur.get("goal_ok", True) else 0
+        if arm == "O-TGP4":
+            exp["tgp4"] = 1 if self.cur.get("tgp4_ok", True) else 0
         for k, v in self.fires.items():
             if k in ("hook", "scene"):
                 continue
@@ -502,7 +521,7 @@ class Probe:
             if int(r8["logp_lon6"].argmax()) != int(want["lon6"]):
                 raise ProbeRefused(f"C4: post-force lon6 argmax != the forced class for {tok}")
             self.counts["readbacks_ok"] += 1
-        row = {k: np.asarray(self.tap[k]) for k in FEED_NAMES if k in self.tap}
+        row = {k: np.asarray(self.tap[k]) for k in self.feeds if k in self.tap}
         self.store.add(aseed, tok, row)
         self.counts["tokens"] += 1
         self.arm_tokens.setdefault(aseed, 0)
@@ -546,6 +565,10 @@ class Probe:
                     out[k] = self._replace(k, out[k], vals[k])
             for k in R8_KEYS:
                 r8[k] = self._replace(k, r8[k], vals[k])
+        if self.s3:
+            self._on_tgp(r8)
+        elif r8.get("tgp") is not None:
+            raise ProbeRefused("the scene hook's r8 feed carries a tactical goal point (an S3 checkpoint) but --s3-tgp is off: F6 would be neither dumped nor shuffled; pass --s3-tgp")
         out["r8"] = r8
         for k in SCENE_KEYS:
             self.tap[k] = out[k].detach().float().cpu().numpy()[0]
@@ -553,6 +576,42 @@ class Probe:
         for k in R8_KEYS:
             self.tap[k] = self.tap["r8"][k]
         return out
+
+    def _on_tgp(self, r8: dict) -> None:
+        """S3 (R10S3-MECH): F6.  ``r8['tgp'] = {'feed': Feed(goal [B,2], b [B,2], valid [B]), 'slot': int}`` (refc_v3.py `_r10_scene_feeds`).  Replaces ``r8['tgp']`` by a NEW dict with a NEW
+        frozen Feed (never mutates the model's objects).  K-SHUF: the donor token's goal / b / valid.  O-TGP4: goal := the GT 4 s pose, valid 1, b kept (read back exactly).  Always dumps the fed values."""
+        import dataclasses
+        t = r8.get("tgp")
+        if t is None or t.get("feed") is None:
+            raise ProbeRefused("--s3-tgp: the scene hook's r8 feed has no 'tgp' (this checkpoint has no tactical goal point: the edit would silently do nothing)")
+        feed = t["feed"]
+        if self.arm == "K-SHUF":
+            vals = self._feed_values()
+            miss = [k for k in TGP_NAMES if k not in vals]
+            if miss:
+                raise ProbeRefused(f"K-SHUF --s3-tgp: the donor dump has no {miss} (OWN must be rolled with --s3-tgp)")
+            feed = dataclasses.replace(feed, goal=self._replace("tgp_xy", feed.goal, vals["tgp_xy"]), b=self._replace("tgp_b", feed.b, vals["tgp_b"]),
+                                       valid=self._replace("tgp_valid", feed.valid, vals["tgp_valid"]))
+        elif self.arm == "O-TGP4":
+            g4 = self.gt.goal4[self.gt.row(self.cur["tok"])]
+            if not np.isfinite(g4).all():
+                self.cur["tgp4_ok"] = False
+                self.counts["tgp4_untagged"] += 1
+            else:
+                torch = self.torch
+                goal = torch.as_tensor(g4).to(device=feed.goal.device, dtype=feed.goal.dtype).reshape(1, 2).expand(feed.goal.shape[0], 2).clone()
+                feed = dataclasses.replace(feed, goal=goal, valid=torch.ones_like(feed.valid))
+                self.fires["tgp4"] += 1
+                self.counts["tgp4_edits"] += 1
+                back = feed.goal.detach().double().cpu().numpy()[0]
+                want = torch.as_tensor(g4).to(dtype=feed.goal.dtype).double().numpy()
+                if not np.array_equal(back, want) or float(feed.valid.min()) != 1.0:
+                    raise ProbeRefused(f"C4: the fed TGP read back {back} (valid {float(feed.valid.min())}) != the GT 4 s pose {want} with valid 1")
+                self.counts["readbacks_ok"] += 1
+        r8["tgp"] = {**t, "feed": feed}
+        self.tap["tgp_xy"] = feed.goal.detach().float().cpu().numpy()[0]
+        self.tap["tgp_b"] = feed.b.detach().float().cpu().numpy()[0]
+        self.tap["tgp_valid"] = feed.valid.detach().float().cpu().numpy().reshape(-1)[0]
 
     def on_hook(self, out: dict, cache: dict) -> dict:
         self.fires["hook"] += 1
@@ -634,7 +693,8 @@ def main(argv=None) -> int:
     cut = argv.index("--")
     head, bargv = argv[:cut], argv[cut + 1:]
     arm = _argv_value(head, "--xtac-arm")
-    if not head or arm not in ARMS:
+    s3 = "--s3-tgp" in head
+    if not head or not (arm in ARMS or (s3 and arm in ARMS_S3_ONLY)):
         print(f"ZZREFUSE_xtac_flag: --xtac-arm {{{','.join(ARMS)}}} is mandatory (no default); got {arm!r}", file=sys.stderr)
         return 2
     code = head[0]
@@ -646,7 +706,7 @@ def main(argv=None) -> int:
     donors = DonorSet(_argv_value(head, "--donor")) if _argv_value(head, "--donor") else None
     table = load_const_table(_argv_value(head, "--hier-const"), _argv_value(head, "--hier-const-md5", "")) if _argv_value(head, "--hier-const") else None
     probe = Probe(arm, out, gt=gt, donors=donors, table=table, d1_scale=float(_argv_value(head, "--d1-scale", 0.0)),
-                  part_every=int(_argv_value(head, "--part-every", 100)))
+                  part_every=int(_argv_value(head, "--part-every", 100)), s3=s3)
     sys.path.insert(0, code)
     t0 = time.time()
     import refcv8_bridge as B  # noqa: E402  (the banked bridge, unedited)
@@ -659,6 +719,9 @@ def main(argv=None) -> int:
            "hier_const_md5": None if table is None else table["_md5"], "hier_const_source": None if table is None else table["_source"],
            "donor_md5": None if donors is None else donors.md5, "tokens_per_seed": {str(k): v for k, v in probe.arm_tokens.items()},
            "feeds": list(FEED_NAMES), "kcut_feeds": list(KCUT_FEEDS), "slot2s": getattr(probe, "slot2s", None)}
+    if s3:
+        rec["s3_tgp"] = True
+        rec["feeds"] = list(FEED_NAMES_S3)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, RECORD_NAME), "w", encoding="utf-8") as fh:
         json.dump(rec, fh, indent=1, default=str)

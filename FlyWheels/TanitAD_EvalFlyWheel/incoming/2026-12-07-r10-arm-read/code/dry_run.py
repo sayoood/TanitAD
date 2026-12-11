@@ -70,6 +70,26 @@ def main(argv=None):
         rep["scenarios"][name] = {"expected": want, "got": v["outcome"], "ok": good, "lever_pass": v["lever_pass"]["pass"], "metric_guard_holds": v["metric_guard"]["holds"],
                                   "cap_guard_holds": v["cap_guard"]["holds"], "dose_mean_share": v["dose"].get("mean_share"), "fail_build_reasons": v["fail_build"]["reasons"], "training_rows_reported_never_decides": v["run_record"]["training_rows_labelled_reported_never_decides"],
                                   "prediction_2": v["prediction_2_knockout"]["status"]}
+    # ---- S3 (R10S3-READKIT, opt-in): one GREEN case (arm read + H - F pairing of one stand-in training-seed pair) and one REFUSAL case (a run stopped at the S2 value) ------------------
+    import s3_standin as SS  # noqa: E402
+    root = os.path.join(a.scratch, "s3_pair")
+    p = SS.build_pair(root)
+    sel = S.make_selection(root)
+    S.make_f_inf(R, p["h_build"])
+    fi = p["h_build"]["f_inf"]
+    h_run, f_run = SS.make_s3_run(root, "h", 0), SS.make_s3_run(root, "f", 0)
+    o_arm, o_pair, o_bad = (os.path.join(a.out_dir, n) for n in ("s3_green_arm_read", "s3_green_pair_hf", "s3_refusal"))
+    rc_arm = R.main(SS.read_argv(p, p["h_build"], o_arm, h_run, sel, fi))
+    va = json.load(open(os.path.join(o_arm, "R10_R10S3H_S0_VERDICT.json"), encoding="utf-8"))
+    rc_pair = R.main(SS.pair_argv(p, o_pair, h_run, f_run, sel, h_commit=SS.COMMIT_H, f_commit=SS.COMMIT_H))
+    vp = json.load(open(os.path.join(o_pair, "R10S3_HF_PAIR_s0.json"), encoding="utf-8"))
+    bad_run = SS.make_s3_run(root, "h", 0, name="refusal_stopped_at_the_S2_value", summary_over={"final_step": 24956, "step": 24956})
+    rc_bad = R.main(SS.read_argv(p, p["h_build"], o_bad, bad_run, sel, fi))
+    s3_ok = bool(rc_arm == 0 and va["outcome"] == "BESIDE-ONLY" and va["presentable"] is False and "NOT A RESULT" in va["WARNING"] and rc_pair == 0 and vp["status"] == "OK"
+                 and vp["delta_HF"]["i0"]["separated_above_0_log_and_drive"] and "NOT A RESULT" in vp["WARNING"] and rc_bad == 2 and not os.path.exists(o_bad))
+    ok_all &= s3_ok
+    rep["s3"] = {"ok": s3_ok, "arm_read": {"rc": rc_arm, "outcome": va["outcome"], "run": va["run"]}, "pair_hf": {"rc": rc_pair, "status": vp["status"], "delta_HF_i0_x100": vp["delta_HF"]["i0"]["delta_x100"]},
+                 "refusal_run_stopped_at_the_S2_value": {"rc": rc_bad, "expected_rc": 2}}
     rep["ALL_OK"] = bool(ok_all)
     json.dump(rep, open(os.path.join(a.out_dir, "DRY_RUN_REPORT.json"), "w", encoding="utf-8"), indent=1)
     print(json.dumps({"ALL_OK": rep["ALL_OK"], "scenarios": {k: v["got"] for k, v in rep["scenarios"].items()}}))

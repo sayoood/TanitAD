@@ -475,3 +475,7 @@ The card stays a **DRAFT** until the open items of sec. 8 close; these decisions
 7. **New open items (owners):** R10S3-READKIT and R10S3-MECH -> WP11 (an S3 read kit: accept a `--stop-at-step` run's `final_step` = its stop step,
    an H-F pairing mode, an S3 reach check; X-TAC's O-TGP4 arm and the TGP feed in `FEED_NAMES`); R10S3-ZG-F -> WP10 (R10-F's post-run zerograd
    allow-list names its dead-by-design goal-path groups, and R10-H's must NOT).
+8. **C-EQHF and the run-finished record (MM, 2026-12-11, after WP11):** both arms of a training-seed pair launch from ONE commit where the chain
+   allows it; if their launch commits differ, the pod re-roll of R10-H's EMA-21,837 under R10-F's tree (open item `R10S3-EQHF`) runs before `pair_hf`.
+   The run-finished check (C-RUN) needs the supervisor to finish a `--stop-at-step` run and keep the trainer's `r10_stop` record: the tip's supervisor
+   does neither (`D-S3-SUP-1`, open item `R10S3-SUP`, WP12). The outcome logic (H1-H4, the guards, the outcome table) is open item `R10S3-OUTCOME`.

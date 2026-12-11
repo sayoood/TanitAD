@@ -13,7 +13,7 @@
 # Markers: ZZREFUSE_<why> | ZZROLLED_<tag>_<mode> | ZZSCORED_r8nt_<tag>_<arm> | ZZFAIL_<stage> | ZZR10NT_ALL_DONE_<ARM>
 set -u
 ARG_ARM=${1:-}; ARG_STEP=${2:-}
-case "$ARG_ARM" in r10bev|r10scr|r10wps) ;; *) echo "ZZREFUSE_bad_arm '$ARG_ARM' (usage: pod_r10_nt.sh <r10bev|r10scr|r10wps> <step> [--dry])"; exit 9;; esac
+case "$ARG_ARM" in r10bev|r10scr|r10wps|r10s3h|r10s3f) ;; *) echo "ZZREFUSE_bad_arm '$ARG_ARM' (usage: pod_r10_nt.sh <r10bev|r10scr|r10wps|r10s3h|r10s3f> <step> [--dry]; an S3 arm also needs R10_TSEED=<0|1> exported)"; exit 9;; esac
 export R10_ARM=$ARG_ARM
 RUNNER=pod_r10_nt_$ARG_ARM
 . /workspace/r8ns/x2x3kit/r10/pod_common_r10.sh
@@ -30,11 +30,22 @@ XCH=$(grep -oE 'chosen=[0-9]+' $A1XC_X4C/pod_a1xc_nt.out 2>/dev/null | head -1 |
 grep -q ZZK0POD_DONE $A1_X23/pod_k0.out 2>/dev/null || refuse ZZREFUSE_no_k0pod "$A1_X23/pod_k0.out has no ZZK0POD_DONE" 9
 # (3) the arm's run finished (summary done:true, final step 24956, zerograd gate record present): the read of an unfinished run is refused
 grep -qE '"done": *true' $R10RUN/summary.json 2>/dev/null || refuse ZZREFUSE_run_not_done "$R10RUN/summary.json" 10
+if [ -n "${R10_S3:-}" ]; then
+  # S3 (R10S3-READKIT, card sec. 6.3 C-RUN): the run was stopped by its OWN --stop-at-step K (read from its config.json argv, never typed here): summary final_step (or step) == K and K == the read step
+  S3STOP=$(python3 -c 'import json,sys
+a=json.load(open(sys.argv[1], encoding="utf-8")).get("argv") or []
+v=[str(a[i+1]) for i,t in enumerate(a) if str(t)=="--stop-at-step" and i+1<len(a)]+[str(t).split("=",1)[1] for t in a if str(t).startswith("--stop-at-step=")]
+print(v[0] if len(v)==1 else "")' "$R10RUN/config.json" 2>/dev/null)
+  case "$S3STOP" in ''|*[!0-9]*) refuse ZZREFUSE_run_no_stop_step "$R10RUN/config.json argv names --stop-at-step zero or several times" 10;; esac
+  grep -qE "\"(final_step|step)\": *$S3STOP([^0-9]|$)" $R10RUN/summary.json 2>/dev/null || refuse ZZREFUSE_run_not_final "$R10RUN/summary.json final_step != its --stop-at-step $S3STOP" 10
+  [ "$S3STOP" = "$CH" ] || refuse ZZREFUSE_stop_not_the_read_step "the run's own --stop-at-step $S3STOP != the read step $CH" 10
+else
 grep -qE '"final_step": *24956' $R10RUN/summary.json 2>/dev/null || refuse ZZREFUSE_run_not_final "$R10RUN/summary.json final_step != 24956" 10
+fi
 pc_need $R10RUN/zerograd_gate.json ZZREFUSE_missing_zerograd
 pc_need $R10RUN/metrics.jsonl ZZREFUSE_missing_metrics
 # (4) the go file and the md5-paired checkpoint
-CK=$R10RUN/ckpt_ema_$CH.pt; MD5L=$K/r10_md5_$R10_ARM.txt
+CK=$R10RUN/ckpt_ema_$CH.pt; MD5L=$K/$R10_MD5_FILE
 [ -s $R10ACK ] || refuse ZZREFUSE_no_go_ack "$R10ACK (the MM writes it with the PI's read go; never this script)" 10
 [ -s $MD5L ] || refuse ZZREFUSE_no_md5_list "$MD5L" 10
 MD5=""; [ -s $MD5L ] && MD5=$(grep "ckpt_ema_$CH.pt" $MD5L | cut -c1-32) || MD5=0000000000000000000000000000dry0
@@ -44,8 +55,8 @@ MD5=""; [ -s $MD5L ] && MD5=$(grep "ckpt_ema_$CH.pt" $MD5L | cut -c1-32) || MD5=
 TC=$(awk 'NR==1{print $1}' $R10TREE/TREE_COMMIT.txt 2>/dev/null)
 { [ -n "$TC" ] && [ "$TC" = "$R10_TREE_COMMIT" ]; } || refuse ZZREFUSE_arm_tree "$R10TREE/TREE_COMMIT.txt first field '$TC' != pinned $R10_TREE_COMMIT (install: pod/r10_tree_install.sh $R10_ARM <commit>)" 10
 [ -s "$CFG" ] || refuse ZZREFUSE_arm_config "$CFG (the arm's own run-dir config.json; never A1's bridge config)" 10
-CFGMD5=""; [ -s $MD5L ] && CFGMD5=$(grep "nt-$R10_ARM-s0/config.json" $MD5L | cut -c1-32)
-[ ${#CFGMD5} = 32 ] || refuse ZZREFUSE_arm_config "no md5 line for nt-$R10_ARM-s0/config.json in $MD5L (dev/mk_r10_md5.sh pairs it with Thor)" 10
+CFGMD5=""; [ -s $MD5L ] && CFGMD5=$(grep "$R10_RUNNAME/config.json" $MD5L | cut -c1-32)
+[ ${#CFGMD5} = 32 ] || refuse ZZREFUSE_arm_config "no md5 line for $R10_RUNNAME/config.json in $MD5L (dev/mk_r10_md5.sh pairs it with Thor)" 10
 if [ ${#CFGMD5} = 32 ] && [ -s "$CFG" ]; then [ "$(md5sum $CFG | cut -c1-32)" = "$CFGMD5" ] || refuse ZZREFUSE_arm_config "md5 of $CFG != Thor-paired $CFGMD5" 10; fi
 # (5b) MM RULING D8(e) (2026-12-10): the arm's eval-time path override (its launch gate's G-EVAL recorded it) reaches the build through a PER-ARM battery dir (pod/r10_batt_install.sh); every file it names is md5-paired with Thor.
 OVJ=$R10TREE/$R10_OVERRIDE_REL; BJ=$R10_BATT/refcv8_eval_remap_devbox.json
