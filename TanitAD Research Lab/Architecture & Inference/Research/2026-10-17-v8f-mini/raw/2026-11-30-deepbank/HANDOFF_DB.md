@@ -419,3 +419,39 @@
 * Detached redo `mm_bs/run_am1_redo.cmd` (rc mm_bs/am1_redo.rc): run_bs_records.cmd (G-EVAL/G-CKPT on b9ea2046) -> bs_suite run --only test_v8f_t2bank.py -> after_suite.py (compare, tree, test gate, asup probe, 101 mutants, dry mint, records gate).
 * Launch script relaunched with `mm_autolaunch_bs.py 1796931890` (ignores records older than 19:44:50Z): launches run_bs_chain.cmd when the fresh gsuite_bs.json reads pass and a newer TEST_BS_GATE_RESULT.txt is green.
 * Read agent told about AM1 (P0 checks both shas; manifest b9ea2046).
+
+## 2026-12-10T19:59:14Z MM: B-s chain LAUNCHED 19:58:54Z
+* AM1 landed 1365cd33 (ls-remote == local). Fresh G-SUITE (records/gsuite_bs.json): pass true, 0 regressions, tree b9ea2046, 11 of 11 new tests, regression arm red. TEST_BS_GATE_RESULT.txt: 45 passed. G-EVAL / G-CKPT re-run on b9ea2046 (eval PASS, ckptproc PASS; resume was still running at launch, assembled after it).
+* mm_autolaunch_bs.py launched run_bs_chain.cmd (pid 33848). Log C:/Users/Admin/deepbank/bs_chain.out, rc bs_chain.rc, markers done_bs/, arm markers runs/BS_sK/ARM_DONE. MM waiter (background) wakes on bs_chain.rc.
+* after_suite.py (redo) still runs its tail (asup probe, 101 mutants, dry mint, records gate) beside the chain; rc mm_bs/am1_redo.rc.
+* Not deleted (refused by the permission check): two idle stdin python processes of this session from 06:44Z (pids 42880 / 41572), no files or locks.
+* Next on bs_chain.rc RC 0: check C3 quickly (ARM_DONE, along_sup in train logs), launch the B-s read when the port agent hands back (next_recov/bsr/HANDOFF_READ_BS.md).
+
+## 2026-12-10T20:02:27Z MM: B-s read port verified and launched (waiting on the arms)
+* Read port (Sonnet agent, next_recov/bsr/, single copy, not yet landed): 62 tests pass; port check on BHD vs T9r reproduces RESULT_BHD D_HD +0.0146193, CI and per-seed exactly (PORT_CHECK_BHD.json, max abs diff 0.0); real C1 EQUAL + D_T9r diff 0.0 (C1_BS.json); 66 of 66 mutants RED; P0 checks PREREG_L2_BS and AM1. UNVERIFIED until the arms exist: the C2 / C3 along_sup rules on real BS records (built from kit12 source, synthetic tests; both fail on BHD's real folder as negative controls).
+* Launched run_bs_read.cmd at ~20:00Z (out bsr/run_bs_read.out, rc bsr/run_bs_read.rc); it waits for runs/BS_s{0,1}/ARM_DONE + ckpt and bs_chain.rc RC 0. MM waiters: bs_chain.rc and run_bs_read.rc.
+* Chain at 20:02Z: tree_identity, argv_render, argv_verify rc 0.
+* Land after the chain: kit12 (incl. AM1 edits, records), next_recov/bs/TREE_BS_DIFF update note, next_recov/bsr/, mm_bs/; skip kit12/tmp, bsr/tmp, bsr/out, bsr/replay.
+
+## 2026-12-10T20:07:59Z MM: chain attempt 1 stopped on a stale log; relaunched
+* Attempt 1 (19:58Z): test_bs_gate step's pytest rc 0 (45 passed in 22.21 s), but tail_green read the last 600 chars of the APPENDED log C:/Users/Admin/deepbank/bs_logs/test_bs_gate.log, which still held the accidental 19:05Z run's "2 failed, 43 passed" -> ZZ BS CHAIN FAIL ZZ, rc 1 at 20:03:23Z. No GPU step. The read driver then stopped by design (STOP_CHAIN_RC bad 'RC 1').
+* Renamed aside (not deleted): bs_logs/test_bs_gate.attempt1_upto_2003Z.log, bs_chain.attempt1_2003Z.rc, bsr/run_bs_read.attempt1_2003Z.rc. Relaunched run_bs_chain.cmd (20:05Z; skipped the 3 done steps; test_bs_gate rc 0 and green at 20:07:05Z) and run_bs_read.cmd (20:07Z, waiting).
+* Kit fragility noted, not changed: tail_green reads the whole appended log's tail, not this attempt's bytes (step() already records the start offset). Safe direction here (a false FAIL); fix it in the next kit port by checking only bytes after start.
+
+## 2026-12-10T20:34:27Z MM: chain attempt 2 stopped at bs_mutants (94 of 101); 7 test gaps closed; attempt 3 launched
+* Attempt 2 (20:05Z): every gate test step green, then bs_mutants 94 of 101 RED (20:28:39Z). after_suite's own mutant run read the SAME 7 survivors (deterministic gaps; the kit agent never finished a full 101 run): N10 lever windows value, N22 asup n_swapped > 0, N27 mint hands the read asup record to the pins check, A16 log without the term, R01 prereg, R02 go argv, R04 manifest prefix. R01/R02 were world-state tests (asserted refusal only while the prereg / go were absent) -- the same class as the bare-chain test.
+* Fix: 6 tests appended to kit12/test_bs_gate.py (backup bak_kit12/test_bs_gate.before_mutgap_fix.py; source C:/Users/Admin/deepbank/mm_am1_check/mutgap_tests.py), each asserting its check's specific message; N27 is a source pin of the mint call (behavioural proof would need a mint run; the dry mint step covers it behaviourally). Unmutated 51 passed; the 7 mutants alone 7 of 7 RED.
+* Renamed aside: bs_chain.attempt2_2028Z.rc, bs_logs/bs_mutants.attempt2_upto_2028Z.log, bsr/run_bs_read.attempt2_2028Z.rc, bak_kit12/MUTANTS_RESULT_BS.chain_attempt2_94of101.txt.
+* Attempt 3 launched 20:33:48Z: skipped test_bs_gate (done marker predates the new tests); the bs_mutants step's unmutated control runs the whole 51-test file, so the new tests run inside the chain. Read relaunched (waiting).
+
+## 2026-12-10T21:44:10Z MM: attempt 3 reached training; BS_s0 died on host memory; relaunch waits for room
+* Attempt 3 (20:33Z): bs_mutants 101 of 101 RED (20:48Z), records_gate rc 0, smoke_BS_s0 / _s1 rc 0, dry mints accepted, mint_BS_s0 / _s1 rc 0 (tokens minted by the checker), train_BS_s0 started 21:21Z and FAILED 21:40:48Z rc 1: numpy ArrayMemoryError (1.25 MiB) in v8f_mini_data.item during data loading, before the first log line, no checkpoint. Other sessions' jobs (TanitAstra experiments, EvalFlyWheel xtac smoke, wp1/wp7 pytest) held ~40 GB of the 52.9 GB commit limit. The chain's OOM retry did not fire: the MemoryError is in runs/BS_s0/train.log, the step's own log is train_chain.log.
+* Moved aside: runs/BS_s0/train -> runs/BS_s0/train_attempt1_oom_2140Z (argv, selfcheck, empty log). Read stopped again by design (STOP_CHAIN_RC, 21:41Z).
+* mm_bs/relaunch_when_mem.py 18 (background): waits for free commit >= 18 GB on two readings 300 s apart (cap 8 h), moves both rc files aside, relaunches the chain (all gates done -> train_BS_s0 fresh) and then the read.
+* Kit note for the next port: the train step's OOM retry should also read the trainer's own log.
+
+## 2026-12-11T05:44:34Z MM: 18 GB relaunch never fired (8 h cap); relaunched at 14 GB
+* relaunch_when_mem.py 18 polled 21:43Z-05:43Z: free commit never reached 18 GB (min 2.8, max 16.9). At 05:44Z no heavy job runs (largest process 1.1 GB; visible private total 30 GB across ordinary processes). B-hd trained cleanly with 19.1 GiB free at start (bhd_chain.out 07:45Z).
+* relaunch_when_mem.py 14 started 05:44Z (two readings 300 s apart). If BS_s0 dies on host memory again: move runs/BS_s0/train aside again and ask the PI to pause a heavy job, or to approve a pagefile increase (system setting: PI's call).
+
+## 2026-12-11T05:51:43Z MM: chain attempt 4 relaunched 05:49Z; train_BS_s0 started 05:50:32Z (15.5 GiB free); read relaunched 05:51Z; waiter on bs_chain.rc
