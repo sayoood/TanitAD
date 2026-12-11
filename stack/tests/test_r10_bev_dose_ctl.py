@@ -555,10 +555,10 @@ def test_H_OFF_nothing_is_built_no_key_no_row_and_the_map_controller_module_is_u
 
 def test_H_grad_share_reads_what_it_read_before_when_the_lever_is_off():
     """TERMS gained a LAST entry; with the weight absent / 0.0 it is not a term, so `term_tensors` and `weights_of` are the old ones."""
-    assert GS.TERMS[:6] == ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8") and GS.TERMS[6:] == ("r10_bev_sem", "r10_wps")
+    assert GS.TERMS[:6] == ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8") and GS.TERMS[6:] == ("r10_bev_sem", "r10_wps", "r10_tgp")
     m = types.SimpleNamespace(_w_map_hires=1.0)
     w = GS.weights_of(m, 10.0)
-    assert w["r10_bev_sem"] == 0.0 and w["r10_wps"] == 0.0 and {k: v for k, v in w.items() if k not in ("r10_bev_sem", "r10_wps")} == {"traj": 10.0, "agent": 0.0, "box3d": 0.0, "map_hires": 1.0,
+    assert w["r10_bev_sem"] == 0.0 and w["r10_wps"] == 0.0 and w["r10_tgp"] == 0.0 and {k: v for k, v in w.items() if k not in ("r10_bev_sem", "r10_wps", "r10_tgp")} == {"traj": 10.0, "agent": 0.0, "box3d": 0.0, "map_hires": 1.0,
                                                                                             "tac_v6": 0.0, "r8": 0.0}
     t = torch.ones(3, requires_grad=True)
     losses = {"map_hires": t.sum(), "r10_bev_sem": (2 * t).sum(), "loss": (3 * t).sum()}

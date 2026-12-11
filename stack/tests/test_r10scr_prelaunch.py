@@ -580,7 +580,12 @@ def test_the_trainer_warm_restart_line_and_head_count_are_what_the_runbook_quote
         assert key in scorer_src, key
     assert RUNBOOK.is_file()
     rb = RUNBOOK.read_text(encoding="utf-8")
-    assert "[r10] warm restart: 6 new `core.decoder.r10_scr.*` tensors admitted" in rb and f"refc_v3_train.py:{lineno}" in rb
+    # MM 4a3d05 2026-12-11 (refcv10 S3 WP8 moved the line, 11,495 -> 11,666): R10-SCR trained (registry sec. 23); the runbook is the RECORD of that
+    # launch and quotes its launch tree's line, which no later trainer edit may rewrite. So: the message must still exist in today's trainer (above),
+    # and the runbook must quote the launch tree's line literally.
+    R10SCR_LAUNCH_TREE_LINE = 11495
+    assert lineno >= R10SCR_LAUNCH_TREE_LINE, (lineno, "the message moved UP: re-read the runbook against its launch tree")
+    assert "[r10] warm restart: 6 new `core.decoder.r10_scr.*` tensors admitted" in rb and f"refc_v3_train.py:{R10SCR_LAUNCH_TREE_LINE}" in rb
     assert "launch_tree_r10scr_" in rb and "gpu_take" in rb and "R10-BEV" in rb and "r10scr_prelaunch.sh" in rb and "metric_cache.pkl" in rb
 
 

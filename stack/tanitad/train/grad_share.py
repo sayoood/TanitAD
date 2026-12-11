@@ -50,7 +50,8 @@ __all__ = ["TERMS", "GROUP_PREFIXES", "term_tensors", "param_groups", "measure",
 #: ``r10_bev_sem`` (refcv10 R10-BEV, appended LAST so every earlier term keeps its place): weight 0.0 while the lever is off = "not a term", so an OFF run reads
 #: exactly the rows it read before; ON, ``--grad-share-terms`` may name it and ``bev_dose_ctl`` separates it for its own reading.
 #: ``r10_wps`` (refcv10 P4 dose, appended after it): the R10-WPS waypoint-scene term -- weight 0.0 while the lever is off = "not a term", so an OFF run reads exactly the rows it read before.
-TERMS = ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8", "r10_bev_sem", "r10_wps")
+#: ``r10_tgp`` (refcv10 S3 L8-A, appended after it; SPEC_REFCV10_S3 sec. 1.2 names it in `--grad-share-terms`, MM Q-W8-1): the tactical-goal-point NLL -- weight 0.0 while the lever is off = "not a term". ``r10_str`` is NOT a term on purpose (its head reads detached features, so its trunk share is exactly 0; the gate records it as an exact-zero control).
+TERMS = ("traj", "agent", "box3d", "map_hires", "tac_v6", "r8", "r10_bev_sem", "r10_wps", "r10_tgp")
 #: parameter groups (name prefix on ``model.named_parameters()``); P-GRAD's ``trunk`` = the encoder stem..temporal fuse
 #:
 #: ``layer2`` (added 2026-11-03, hold r9_gs_layer2) is E0j's decision group, the quantity the refcv9 map-weight design number
@@ -253,7 +254,8 @@ def weights_of(model, traj_weight: float) -> dict:
             "tac_v6": float(getattr(model, "_w_tac_v6", 0.0) or 0.0),
             "r8": 1.0 if bool(getattr(model, "r8_enabled", False)) else 0.0,
             "r10_bev_sem": float(getattr(model, "_w_r10_bev_sem", 0.0) or 0.0),
-            "r10_wps": float(getattr(model, "_w_r10_wps", 0.0) or 0.0)}
+            "r10_wps": float(getattr(model, "_w_r10_wps", 0.0) or 0.0),
+            "r10_tgp": float(getattr(model, "_w_r10_tgp", 0.0) or 0.0)}
 
 
 # ---------------------------------------------------------------------------------------------------------------- #

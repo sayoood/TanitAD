@@ -539,7 +539,7 @@ def test_d_the_pinned_conditions_are_the_trainers_current_source():
     T = pytest.importorskip("refc_v3_train")
     assert tuple(T.MILESTONES) == LG.TRAINER_MILESTONES
     src = (ROOT / "scripts" / "refc_v3_train.py").read_text(encoding="utf-8")
-    for needle in ("if step % args.save_every == 0 or step == args.steps:",
+    for needle in ("if step % args.save_every == 0 or _stop.is_final(step):",      # refcv10 S3 WP8: `_stop.is_final(step)` == `step == args.steps` without --stop-at-step
                    "if eval_dl is not None and (step % args.eval_every == 0",
                    "if step in MILESTONES or step in _nt_snaps:",
                    'ap.add_argument("--save-every", type=int, default=500)',

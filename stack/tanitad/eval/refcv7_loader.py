@@ -132,6 +132,9 @@ PATH_REMAP_SPEC: dict[str, tuple[str, str]] = {
     # the file's bytes (a wrong file REFUSES to load). The default is the POSE-ONLY artifact (arm alpha-1 as launched);
     # the steer artifact (the optional arm alpha-1s) is the second known basename, `P10_ARTIFACTS`.
     "--p10-prior": ("p10_pose_prior.pt", str(STACK / "tanitad" / "configs" / "v8f_p10" / "p10_pose_prior.pt")),
+    # refcv10 S3 L8-D (R10-F): the sealed const table ships with the eval kit; its identity is `--r10-hier-const-md5`, which `refcv10_hier.load_table` checks against the file's bytes (a wrong file REFUSES).
+    # Only a `--r10-hier-feed const` argv names the flag, so every other arm's argv is untouched. UNVERIFIED basename: WP10 names the table the launch builds (MM question in test_r10_s3_wiring.py).
+    "--r10-hier-const": ("r10_hier_const.json", str(KIT / "data/r10/r10_hier_const.json")),
 }
 #: every P10 artifact the tree ships, by basename -- the argv's `--p10-prior` basename picks the file
 P10_ARTIFACTS: dict[str, str] = {
@@ -149,7 +152,7 @@ if REMAP_OVERRIDES_FILE:
     PATH_REMAP.update(OVERRIDDEN)
 #: flags whose TRAIN-side file is not in the kit and is not read by anything this module builds
 TRAIN_ONLY_PATHS = ("--v2-cache", "--v7-labels", "--speed-max-sidecar-v6", "--out",
-                    "--eval-window-dump")
+                    "--eval-window-dump", "--r10-str-labels")
 #: removed from argv, with the reason
 DROP_FLAGS = {"--trunk-compile": "no Triton on Windows; torch.compile wraps the backbone CALL "
                                  "only -- module tree and state_dict identical "
@@ -550,6 +553,14 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
         # it only in a training forward with a labeller (`compute_losses_v3`: `model.training and model._r10_labeller is not None`).
         model._w_r10 = float(_r10_cfg.w)
         rec["r10_scorer"] = _r10s.declared_stamp(model, args)
+    # ---- refcv10 S3 L8 (SPEC_REFCV10_S3 sec. 2.1-2.4): train() calls `model.r10_attach(args)` at THIS point (after the R10-SCR attach, before the optimiser): the TGP head + the per-layer
+    # goal modulation + the selection scalar (own forked RNG stream), the L8-B / L8-D attributes (the const table is read md5-bound from the argv's path, remapped to the kit), the L8-C edge
+    # (un-freezes the six strategic -> tactical modules). Without it the strict load below meets `r10_tgp.*` keys no module owns. The weights / schedules / drop attributes ride the attach, inert in
+    # eval (the teacher setter is refused there). OFF (every L8 flag absent): `{}`, nothing built, nothing touched ------------------------------------------------------------------------------- #
+    _r10l8_rec = model.r10_attach(args)
+    if _r10l8_rec:
+        tr._r10l8_check_slot(model)
+        rec["r10_l8"] = {"tgp": tr._r10tgp.stamp(model, args), "hier": tr._r10hier.stamp(model, args), "str": tr._r10str.stamp(model, args)}
     # ---- the STRICT load (train():8979-8982 loads a checkpoint the same way -- strict, and
     # BEFORE its G-DVB check at 8995) -------------------------------------------------------- #
     anc_before = {k: v.detach().clone() for k, v in model.state_dict().items()

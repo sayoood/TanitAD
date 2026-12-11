@@ -597,6 +597,13 @@ def test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE(tmp_path):
         # metric cache; the synthetic backend (the control) needs none.
         "w_r10_scorer": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--v2-cache", "c.json", "--nt-token-table", "t.json", "--online-pdm-scorer",
                                             "--r10-label-backend", "synthetic"],
+        # refcv10 S3 WP8 (MM 2026-12-11), the same shape again: `--w-r10-tgp` REFUSES without `--r10-tgp` (`refcv10_tgp.pin_args`), which needs
+        # `--refcv8`, a tactical-band t_g and named tf / drop; `--w-r10-str` REFUSES without `--r10-strategic-tac` (`refcv10_str.pin_args`), which
+        # needs the labels + md5, `--no-strategic` and `--v2-cache`. Each refusal is correct; the rows satisfy them (paths not read at the pin).
+        "w_r10_tgp": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--r10-tgp", "--r10-tgp-t", "4.0", "--r10-tgp-tf", "1.0,0.5",
+                                         "--r10-tgp-drop", "0.1"],
+        "w_r10_str": ["--v2-cache", "c.json", "--no-strategic", "--r10-strategic-tac", "--r10-str-labels", "s.jsonl.gz",
+                      "--r10-str-labels-md5", "0" * 32],
     }
     # Candidates, tried in order: a knob with a DOMAIN (a mount height must be
     # a plausible height) takes the first admissible one. A per-knob table of

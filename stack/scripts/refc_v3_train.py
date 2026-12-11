@@ -125,6 +125,11 @@ from tanitad.refs import refcv10_bev_resume as _r10bres  # noqa: E402  refcv10 R
 from tanitad.refs import refcv10_wps as _r10w  # noqa: E402  refcv10 P1 R10-WPS (waypoint scene supervision on the `bev_wp` samples, NAVSIM labels): --r10-wps / --w-r10-wps / --r10-wps-labels(-md5) (OFF: nothing)
 from tanitad.refs import refcv10_wps_resume as _r10wres  # noqa: E402  refcv10 P1 R10-WPS (the warm restart admitting the new heads)
 from tanitad.refs import refcv10_wpi_resume as _wpires  # noqa: E402  refcv10 P3 `--wp-index on` (the warm restart admitting the four `wp_index` bias heads; OFF: nothing)
+from tanitad.refs import refcv10_tgp as _r10tgp  # noqa: E402  refcv10 S3 L8-A (the tactical goal point at 4 s -> generation FiLM + selection term): --r10-tgp / --w-r10-tgp / --r10-tgp-t / -tf / -drop (OFF: nothing)
+from tanitad.refs import refcv10_hier as _r10hier  # noqa: E402  refcv10 S3 L8-B + L8-D (maneuver-posterior teacher forcing, the R10-F feed switch): --r10-man-tf / --r10-hier-feed / --r10-hier-const(-md5) (OFF: nothing)
+from tanitad.refs import refcv10_str as _r10str  # noqa: E402  refcv10 S3 L8-C (the strategic layer re-enabled into the tactical layer only): --r10-strategic-tac / --w-r10-str / --r10-str-labels(-md5) (OFF: nothing)
+from tanitad.refs import refcv10_s3_resume as _r10s3res  # noqa: E402  refcv10 S3 (the UNION warm restart: one exemption for several admitted levers; replaces the one-head-set refusals when --r10-tgp is on)
+from tanitad.train import r10_s3_run as _r10run  # noqa: E402  refcv10 S3 run mechanics: --r10-reseed N / --stop-at-step K (OFF: today's loop, key for key)
 from tanitad.train import bev_dose_ctl as _bdc  # noqa: E402  refcv10 R10-BEV dose: the K2DC share controller attached to the r10_bev_sem term (--r10-bev-share-*; OFF = target None: nothing built)
 from tanitad.train import r10_dose_wire as _r10d  # noqa: E402  refcv10 P4 dose: the GENERAL share-dose controller over N named loss terms (--r10-dose-*; OFF = terms None: nothing built)
 from tanitad.train import persp3d_aux_flag as _p3f  # noqa: E402  refcv9 C4: --r9-box-persp-aux / --w-box-persp (B2) and --r9-box-bev2-aux / --w-box-bev2 (B2c) (OFF: nothing)
@@ -221,6 +226,17 @@ _r10w.register_dvb_levers(_dvb.register)
 _r10l.register_dvb_levers(_dvb.register)
 # refcv10 P7(b)+(c) R10-REDHOLD: --r10-redhold-labels is a `built` lever (model._r10_redhold), --r10-redhold-oversample a `built` lever (its K), the md5 `elsewhere`
 _r10rh.register_dvb_levers(_dvb.register)
+# refcv10 S3 L8-A: --r10-tgp / --r10-tgp-t / -tf / -drop are `built` levers (the head, the per-layer modulation + the selection scalar, the horizon / schedule / drop attributes), --w-r10-tgp a `loss` lever
+_r10tgp.register_dvb_levers(_dvb.register)
+# refcv10 S3 L8-B + L8-D: --r10-hier-feed and --r10-man-tf are `built` levers (model._r10_hier_feed / model._r10_man_tf), the const table path / md5 `elsewhere`
+_r10hier.register_dvb_levers(_dvb.register)
+# refcv10 S3 L8-C: --r10-strategic-tac is a `built` lever (the bypass split), --w-r10-str a `loss` lever, the label store path / md5 `elsewhere`
+_r10str.register_dvb_levers(_dvb.register)
+# refcv10 S3 (MM Q10, SPEC_REFCV10_S3 sec. 8.1): `uplink_grad` is an EXPLICIT trainer value, named in both S3 arms' argv and held against the BUILT config here
+_dvb.register("uplink_grad", "built", lambda model, args: _uplink_dvb_check(model, args))
+# refcv10 S3 run mechanics (WP5): --r10-reseed / --stop-at-step change the data order / the loop bound, never a model attribute: `elsewhere`, each with the place a reader can verify it
+_dvb.register("r10_reseed", "elsewhere", reason="r10_s3_run.check_context refuses it off a warm restart; train() reseeds the sampler (reseed_data_position) and the RNG streams (reseed_rng_state) and stamps config.json data_order.r10_reseed")
+_dvb.register("stop_at_step", "elsewhere", reason="r10_s3_run.StopPlan: the loop leaves after the step-K checkpoint / EMA / eval (the LR schedule still reads --steps); summary.json carries r10_stop")
 # refcv10 R10-BEV dose: --r10-bev-share-target / -every / -group / --r10-bev-w-bounds are `built` levers (the controller object model._r10_bev_dose_ctl)
 _bdc.register_dvb_levers(_dvb.register)
 # refcv10 P4 dose: --r10-dose-terms / -band / -every / -w-hi / -damping are `built` levers (the controller object model._r10_dose_ctl)
@@ -455,6 +471,38 @@ def trunk_equalize_rows_as_trained(config: dict) -> tuple[int, str]:
                "pre-fix record without --image-hw: the attribute reached the trunk")
 
 
+UPLINK_DEFAULT = True      # `RefCV3Config.uplink_grad`'s own default = A1's trained regime (refc_v3.py:464)
+
+
+def _uplink_dvb_check(model, args) -> list:
+    """G-DVB `built` check of `--uplink-grad` (refcv10 S3, MM Q10): argv -> `model.cfg.uplink_grad`. Unnamed means the config default (True): a build that
+    changed it without the flag is a mismatch too."""
+    from tanitad.train.declared_vs_built import Mismatch
+    declared = getattr(args, "uplink_grad", None)
+    want = UPLINK_DEFAULT if declared is None else (str(declared) == "on")
+    built = bool(getattr(getattr(model, "cfg", None), "uplink_grad", UPLINK_DEFAULT))
+    if want != built:
+        return [Mismatch("uplink_grad", declared, built, "model.cfg.uplink_grad", "argv and the built config disagree: the planner-to-tactical uplink is a hierarchy lever")]
+    return []
+
+
+def _pin_r10_s3(args) -> None:
+    """refcv10 S3: the L8 levers' own refusals (WP2-WP5 modules, both directions) + the S3-level ones. ALL DEFAULTS: a no-op."""
+    _r10tgp.pin_args(args)       # --r10-tgp: weight > 0, t_g a plan knot in the tactical band, tf / drop named, needs --refcv8; orphan flags refused
+    _r10hier.pin_args(args)      # --r10-hier-feed / --r10-hier-const(-md5) / --r10-man-tf (const needs the table + md5; man-TF needs --refcv8)
+    _r10str.pin_args(args)       # --r10-strategic-tac: weight > 0, labels + md5, --no-strategic, --v2-cache
+    _r10run.check_args(args)     # --r10-reseed >= 0; --stop-at-step in (0, --steps]
+    _up = getattr(args, "uplink_grad", None)
+    if _up is not None and str(_up) not in ("on", "off"):
+        raise SystemExit(f"[r10-s3] --uplink-grad {_up!r}: on | off")
+    if getattr(args, "r10_hier_feed", None) is not None and _up is None:
+        raise SystemExit("[r10-s3] --r10-hier-feed is named without --uplink-grad: the S3 arms name the uplink explicitly (MM Q10): in R10-H the planner loss reaches phi_tac through the live feeds, "
+                         "in R10-F (const) it structurally cannot. Name `--uplink-grad on` in both arms")
+    _on_l8 = (_r10tgp.is_on(args) or _r10str.is_on(args) or getattr(args, "r10_hier_feed", None) is not None or getattr(args, "r10_man_tf", None) is not None)
+    if _on_l8 and str(getattr(args, "arm", "hier")) != "hier":
+        raise SystemExit("[r10-s3] the L8 levers wire the tactical layer into the plan: they need --arm hier")
+
+
 def _pin_trainer_cfg(cfg: v3.RefCV3Config, args) -> v3.RefCV3Config:
     """The trainer's OWN pins on a freshly built config (both arms, all paths).
 
@@ -662,6 +710,9 @@ def _pin_trainer_cfg(cfg: v3.RefCV3Config, args) -> v3.RefCV3Config:
     # `config_delta` (hier vs flat) stays the derived instrument it is -- the
     # flag is equal on both sides and therefore never enters the delta.
     cfg.core.no_strategic = bool(getattr(args, "no_strategic", False))
+    # refcv10 S3 (MM Q10): `uplink_grad` was a config default with NO trainer flag; the S3 arms name it. None (unnamed) leaves the config's own default (True, A1's regime).
+    if getattr(args, "uplink_grad", None) is not None:
+        cfg.uplink_grad = (str(args.uplink_grad) == "on")
     if getattr(args, "ego_state_inject", False):
         cfg.ego_state_inject = True
         cfg.core.ego_valid_channel = True     # precondition, not an option
@@ -956,6 +1007,7 @@ def _pin_refcv8(cfg, args) -> None:
     _r10l.pin_args(args)         # refcv10 P7(d) R10-LIGHT: --r10-light-labels / -md5 refusals (mutually required; needs --tac-decoder-v6, --w-tac-v6 > 0, the v9 release; a no-op when both are unset)
     _r10b.pin_args(args)         # refcv10 R10-BEV: --r10-bev-sem's refusals, BOTH directions (switch <-> weight <-> labels <-> md5 <-> map-hires-pool; a no-op when all four are off)
     _r10w.pin_args(args)         # refcv10 P1 R10-WPS: --r10-wps's refusals, BOTH directions (switch <-> weight <-> labels <-> md5 <-> --bev-coupling; a separate arm from R10-BEV / R10-SCR; a no-op when all four are off)
+    _pin_r10_s3(args)            # refcv10 S3: L8-A / L8-B / L8-C / L8-D + --uplink-grad + --r10-reseed / --stop-at-step refusals (a no-op when every flag is off)
     _p3f.pin_args(args)          # refcv9 C4: --r9-box-persp-aux / --r9-box-bev2-aux refusals (mutually exclusive; need the rig, --w-box3d > 0, the join3d cuboids; a no-op when off)
     _bc5.pin_args(args)          # refcv9 C5-REST: --r9-box-layers's refusals (needs --w-box3d > 0, no freeze; a no-op when unnamed)
     _bw.pin_args(args)           # refcv9 T1: --r9-bev-warp's refusals (--map-hires on, the timm shared trunk, no freeze / --ablate-frames; dead lags / shuffle refused; the rig OR the full model; a no-op when off)
@@ -3221,6 +3273,25 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
         "already": "refcv10_wps.pin_args (both directions: the switch with weight 0, or the weight / labels / md5 without the switch) + G-DVB "
                    "`w_r10_wps` (model._w_r10_wps is the declared weight)",
     },
+    "w_r10_tgp": {
+        "flag": "--w-r10-tgp",
+        "term": "refcv10 S3 L8-A: the tactical goal point's Laplace NLL on (x, y) at t_g (4.0 s), masked by slot_valid, training-only",
+        # the head exists iff --r10-tgp (which needs --refcv8 and the hier + refcv6 scene hook); the loss is called by `compute_losses_v3` (the full model) only
+        "gate": lambda a: (bool(getattr(a, "r10_tgp", False)) and bool(getattr(a, "refcv8", False)),
+                           "--w-r10-tgp needs --r10-tgp and --refcv8 (the head, and the r8 planner feed it rides)"),
+        "mask": None,
+        "already": "refcv10_tgp.pin_args (both directions: the switch with weight 0, or the weight / horizon / schedule / drop without the switch) + G-DVB "
+                   "`w_r10_tgp` (model._w_r10_tgp is the declared weight)",
+    },
+    "w_r10_str": {
+        "flag": "--w-r10-str",
+        "term": "refcv10 S3 L8-C: the strategic goal loss (cosine bearing + L1 tanh distance) on g_str against the 10 s log position, training-only (the strategic layer feeds the tactical layer only)",
+        # the edge exists iff --r10-strategic-tac (needs --no-strategic); the loss reads the batch's four r10_str_* keys (--r10-str-labels)
+        "gate": lambda a: (bool(getattr(a, "r10_strategic_tac", False)) and bool(getattr(a, "no_strategic", False)) and bool(getattr(a, "r10_str_labels", None)),
+                           "--w-r10-str needs --r10-strategic-tac, --no-strategic and --r10-str-labels (the re-opened edge, the bypassed layer it re-opens, and the labels it trains on)"),
+        "mask": None,
+        "already": "refcv10_str.pin_args (both directions) + G-DVB `w_r10_str` (model._w_r10_str is the declared weight)",
+    },
     "w_map_pv_aux": {
         "flag": "--w-map-pv-aux",
         "term": "refcv9 F1: the image-plane class CE on the FPN-fused map, target = the GT 10 cm raster re-projected through the lift's own ground-plane geometry",
@@ -5096,6 +5167,9 @@ class V3Dataset(RouteV21Dataset):
         # ---- refcv10 P1 R10-WPS (--r10-wps): the NAVSIM scene of the window's t0 frame (drivable mask + the future agent boxes at the labelled slots' frames), joined on clip; ALWAYS all four keys when on; OFF: ds._r10_wps is unset ---- #
         if getattr(self, "_r10_wps", None) is not None:
             item.update(_r10w.item_fields(self._r10_wps, int(ep.episode_id), int(t) + int(w) - 1 + self._raw_offset(ep)))
+        # ---- refcv10 S3 L8-C (--r10-strategic-tac): the strategic label (the ego's position 10 s ahead + two masks) of the window's t0 frame, joined on clip; ALWAYS all four keys when on; OFF: ds._r10_str is unset ---- #
+        if getattr(self, "_r10_str", None) is not None:
+            item.update(_r10str.item_fields(self._r10_str, int(ep.episode_id), int(t) + int(w) - 1 + self._raw_offset(ep)))
         return item
 
 
@@ -5869,7 +5943,7 @@ def _ckpt_payload(model, opt, step, dpos, n_windows, args, ema, b1) -> dict:
                          "epoch": int(dpos["epoch"]),
                          "batch": int(dpos["batch"]),
                          "n": n_windows, "seed": int(args.seed),
-                         "batch_size": int(args.batch)},
+                         "batch_size": int(args.batch), **dpos.get("_r10_extra", {})},
             "param_names": _opt_param_names(model, opt),
             **_bdc.ckpt_extra(model), **_r10d.ckpt_extra(model), **_ema_ckpt_extra(ema, b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}
 
@@ -5908,6 +5982,74 @@ def _train_row_scalars(losses: dict, model) -> dict:
     if getattr(model, "_map_hires", None) is not None:
         row.update(_mhr.derived_per_class(row, band_keys=_mhr.band_keys_of(model)))
     return row
+
+
+def _r10_s3_admitted(args, r10_cfg) -> list:
+    """The levers whose NEW keys A1's ckpt.pt lacks and this launch declares (the union warm restart's admitted set, `refcv10_s3_resume.LEVERS`). Only consulted when --r10-tgp is on."""
+    names = []
+    if r10_cfg.enabled:
+        names.append("r10_scr")
+    if _r10b.is_on(args):
+        names.append("r10_bev")
+    if _r10w.is_on(args):
+        names.append("r10_wps")
+    if str(getattr(args, "wp_index", "off")) != "off":
+        names.append("p3_wpi")
+    if _r10tgp.is_on(args):
+        names.append("r10_tgp")
+    return names
+
+
+def _r10l8_check_slot(model) -> None:
+    """The TGP's slot is its horizon's index in V3_HORIZONS; the label is `traj_tgt[:, slot]`, indexed by `core.trajectory.horizons`. The two tables must agree (refuse, never assume)."""
+    head = getattr(model, _r10tgp.HEAD_ATTR, None)
+    if head is None:
+        return
+    hz = [int(h) for h in model.cfg.core.trajectory.horizons]
+    if hz[head.slot] != int(round(float(head.t_g) * 10.0)):
+        raise SystemExit(f"[r10-tgp] ⛔ the label table core.trajectory.horizons {hz} has {hz[head.slot]} ticks at slot {head.slot}, not t_g {head.t_g} s: the NLL would supervise another horizon")
+
+
+def _r10_l8_before_forward(model, traj_tgt, slot_valid) -> None:
+    """refcv10 S3 (L8-A / L8-B), TRAINING only, BEFORE the forward: the per-window decisions the planner feeds are built from. ONE random stream (the decoder's dedicated `r8_gen`, never the global
+    RNG) in a FIXED order: the TGP coins (two draws per call, always), then the man-TF coin (one draw per call, always) -- drawn in BOTH feed modes and at every ratio, so R10-H and R10-F consume
+    identical streams (D-4, common random numbers). Both are ONE-SHOT: the forward consumes them. OFF (neither lever built): nothing is drawn, nothing is set."""
+    head = getattr(model, _r10tgp.HEAD_ATTR, None)
+    man = getattr(model, _r10hier.TF_ATTR, None)
+    if not model.training or (head is None and man is None):
+        return
+    step, steps = int(getattr(model, "_r10_step", 0)), int(getattr(model, "_r10_steps", 1))
+    gen = model.core.decoder.r8_gen
+    dev = traj_tgt.device
+    if head is not None:
+        a, z = getattr(model, _r10tgp.SCHED_ATTR)
+        model.set_r10_tgp_teacher(_r10tgp.before_forward(gen.get(dev), traj_tgt, slot_valid, step, steps, a, z, float(getattr(model, _r10tgp.DROP_ATTR)), head.slot))
+    if man is not None:
+        model.set_r10_man_tf_coin(_r10hier.draw_man_tf_coin(gen.rand, int(traj_tgt.shape[0]), dev, _r10hier.man_tf_ratio(man, step, steps)))
+
+
+def _r10_l8_loss_terms(model, out, batch, device, traj_tgt, slot_valid, extra):
+    """The weighted L8 loss terms (TGP NLL + strategic goal loss), summed; None when neither is built or the forward is an eval. `extra["r10_tgp"]` is the UNWEIGHTED attached NLL
+    (the grad-share instrument reads a term as weight x extra[name]); the telemetry the G-LIVE table reads (`*_frac`) is logged on every training row."""
+    if not model.training:
+        return None
+    total = None
+    if getattr(model, _r10tgp.HEAD_ATTR, None) is not None:
+        if "r10_tgp_mu" not in out or "r10_tgp_b" not in out:
+            raise SystemExit("[r10-tgp] ⛔ the head is built but the forward returned no `r10_tgp_mu` / `r10_tgp_b`: the scene hook did not call it (nothing to supervise)")
+        t = _r10tgp.loss_term(model, out["r10_tgp_mu"], out["r10_tgp_b"], traj_tgt, slot_valid, extra)
+        w = float(getattr(model, _r10tgp.WEIGHT_ATTR))
+        extra["r10_tgp"] = t / w if w > 0.0 else t
+        total = t
+        for k in ("r10_tgp_tf_frac", "r10_tgp_valid_frac"):
+            if k in out:
+                extra[k] = out[k].detach()
+    if getattr(model, _r10hier.TF_ATTR, None) is not None and "r10_man_tf_frac" in out:
+        extra["r10_man_tf_frac"] = out["r10_man_tf_frac"].detach()
+    s = _r10str.loss_term(model, out, batch, device, extra)
+    if s is not None:
+        total = s if total is None else total + s
+    return total
 
 
 def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
@@ -6119,6 +6261,7 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
         _svv = torch.stack([fut_valid[:, h - 1] for h in core.trajectory.horizons], dim=1)
         _r8_prep = r8train.r8_before_forward(model, batch, device, _tt, _svv, pose_last, fut_ext,
                                              fut_valid, v0)
+        _r10_l8_before_forward(model, _tt, _svv)          # refcv10 S3 L8-A / L8-B: the TGP teacher + the man-TF coin, drawn from r8_gen in BOTH feed modes (OFF: nothing drawn)
     if ablate_frames:
         _bw.refuse_ablate(model)                  # refcv9 T1: the information-free control cannot run with a history built (OFF: nothing)
     _bw.stage(model, batch, device)               # refcv9 T1 (FULL model): the past frames s8 maps + the PAST-pose transforms, staged for the lift hook BEFORE the forward (OFF: nothing)
@@ -7199,6 +7342,10 @@ def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,
     _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
     if _r10w_term is not None:
         loss = loss + _r10w_term
+    # ---- refcv10 S3 L8-A / L8-C: the tactical goal point's Laplace NLL and the strategic goal loss (TRAINING forward only; OFF / eval mode: None, nothing is added). REFUSES rather than skips. ---- #
+    _r10l8_term = _r10_l8_loss_terms(model, out, batch, device, traj_tgt, slot_valid, extra)
+    if _r10l8_term is not None:
+        loss = loss + _r10l8_term
 
     # ---- refcv7 (PI 2026-09-19): WTA proposals + the disentangled scorer ----
     # ⛔ Both terms are ABSENT from the graph at weight 0 (not multiplied by 0),
@@ -10634,6 +10781,12 @@ def train(args) -> dict:
     _pin_r10(args)                                       # switch <-> weight <-> refcv8 <-> label inputs (both directions)
     _r10_cfg = _r10s.attach(model, args)                 # OFF: nothing built, nothing touched
     _r10_setup(model, args, _r10_cfg)                    # the labeller object + the weight (no file read; OFF: nothing)
+    # refcv10 S3 L8 (SPEC_REFCV10_S3 sec. 2.1-2.4): the TGP head + the per-layer goal modulation + the selection scalar (own forked RNG stream), the L8-B / L8-D attributes, the L8-C edge
+    # (`r10_open_strategic_tac`). BEFORE the optimiser and any resume (their parameters must be in it); the eval loader replays this call at the same point. ALL OFF: `{}`, nothing touched.
+    _r10l8_rec = model.r10_attach(args)
+    if _r10l8_rec:
+        _r10l8_check_slot(model)
+        model._r10_step, model._r10_steps = 0, int(args.steps)     # the loop sets the step; a pre-loop training-mode call (smoke, probes) is step 0
     # data — raw epcache, v2 compressed cache, or CI-synthetic; exactly one
     n_src = sum(1 for s in (args.data_root, args.v2_cache,
                             args.synth_episodes) if s)
@@ -11420,6 +11573,7 @@ def train(args) -> dict:
     _p3f.attach_dataset(ds, model, args)    # refcv9 C4: B2's / B2c's targets are built in the DataLoader workers (ds._r9_p3; OFF: nothing)
     _bw.attach_dataset(ds, model, args)     # refcv9 T1: the history (past frames + past poses) is read in the DataLoader workers (ds._r9_bw; OFF: nothing)
     _r10b_stats = _r10b.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10b.is_on(args) else {})    # refcv10 R10-BEV: the NAVSIM BEV-semantic labels, joined on (clip, raw row) for EVERY window at launch (ds._r10_bev; OFF: nothing, no manifest read)
+    _r10str_stats = _r10str.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10str.is_on(args) else {})    # refcv10 S3 L8-C: the strategic labels (10 s log position), joined on clip for EVERY window at launch (ds._r10_str; OFF: nothing, no store read)
     _r10w_stats = _r10w.attach_dataset(ds, args, _clip_table_for_caches(args.v2_cache)[0] if _r10w.is_on(args) else {})    # refcv10 P1 R10-WPS: the NAVSIM scene labels, joined on clip for EVERY window at launch (ds._r10_wps; OFF: nothing, no store read)
     _train_sampler = ResumableEpochSampler(len(ds), int(args.seed), int(args.batch))
     dl = torch.utils.data.DataLoader(
@@ -11473,6 +11627,10 @@ def train(args) -> dict:
     _r10b_warm = None                     # refcv10 R10-BEV: the exempt warm-restart record (None: strict resume, or a fresh start)
     _r10w_warm = None                     # refcv10 P1 R10-WPS: the exempt warm-restart record (None: strict resume, or a fresh start)
     _wpi_warm = None                      # refcv10 P3 --wp-index: the exempt warm-restart record (None: strict resume, or a fresh start)
+    _r10s3_warm = None                    # refcv10 S3: the UNION warm-restart record (None: strict resume, a fresh start, or --r10-tgp off)
+    _r10s3_adm = _r10_s3_admitted(args, _r10_cfg) if _r10tgp.is_on(args) else None     # refcv10 S3: the admitted set; None = the one-head-set rules below, unchanged
+    _r10s3_union_warm = False
+    _r10_dp_extra = {}                    # refcv10 S3 --r10-reseed: merged into every data_pos the run writes ({} = today's keys)
     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
     if ck.exists():
         state = torch.load(ck, map_location=device, weights_only=False)
@@ -11480,57 +11638,87 @@ def train(args) -> dict:
         _resume_p10_guard(state, model)                              # v8F alpha-1: the same P10, or REFUSE
         _fam1.drop_dose_state(state, args)                           # FAM-1 FL1: its controller-ON source ckpt carries a controller state this launch deliberately drops (detach + no controller only; else nothing)
         _mdc.resume_guard(state, _dose)                                # K2DC: controller ON needs the checkpoint's state (restores w_eff), OFF refuses one; BEFORE any state is loaded
-        if _r10_cfg.enabled and _r10b.is_on(args):               # R10 stack merge: ONE warm-restart branch per launch; the two levers are separate arms
+        if _r10s3_adm is not None:                                # refcv10 S3: --r10-tgp admits SEVERAL head sets in ONE exemption (refcv10_s3_resume); a half-warm checkpoint refuses there
+            _r10s3_union_warm = bool(_r10s3res.needs_warm_restart(state, _r10s3_adm))
+        if _r10s3_adm is None and _r10_cfg.enabled and _r10b.is_on(args):               # R10 stack merge: ONE warm-restart branch per launch; the two levers are separate arms
             raise SystemExit("[r10] --online-pdm-scorer (R10-SCR) and --r10-bev-sem (R10-BEV) are separate arms: launch ONE (the warm restart admits one head set)")
-        if str(getattr(args, "wp_index", "off")) != "off" and (_r10_cfg.enabled or _r10b.is_on(args) or _r10w.is_on(args)):               # refcv10 P3: the same rule -- `--wp-index on` is its own arm (the warm restart admits ONE head set)
+        if _r10s3_adm is None and str(getattr(args, "wp_index", "off")) != "off" and (_r10_cfg.enabled or _r10b.is_on(args) or _r10w.is_on(args)):               # refcv10 P3: the same rule -- `--wp-index on` is its own arm (the warm restart admits ONE head set)
             raise SystemExit("[p3-wpi] --wp-index on is a separate arm from R10-SCR / R10-BEV / R10-WPS: launch ONE (the warm restart admits one head set)")
-        if _r10w.is_on(args) and (_r10_cfg.enabled or _r10b.is_on(args)):               # refcv10 P1: the same rule, for the third head set
+        if _r10s3_adm is None and _r10w.is_on(args) and (_r10_cfg.enabled or _r10b.is_on(args)):               # refcv10 P1: the same rule, for the third head set
             raise SystemExit("[r10] --r10-wps is a separate arm from R10-SCR / R10-BEV: launch ONE (the warm restart admits one head set)")
         _bdc.resume_guard(state, _bdose, warm_restart=bool(_r10b.is_on(args) and not _r10bres.state_has_new_keys(state)))     # R10-BEV dose: the same, with the ONE exemption of the head's own warm restart (A1's ckpt predates the controller)
         _r10d.resume_guard(state, _rdose, warm_restart=bool((_r10_cfg.enabled and not _r10res.state_has_new_keys(state)) or (_r10b.is_on(args) and not _r10bres.state_has_new_keys(state))
                                                               or (_r10w.is_on(args) and not _r10wres.state_has_new_keys(state))))     # refcv10 P4 dose: the same, with the ONE exemption of a head set's own warm restart (its ckpt predates the controller)
-        if _r10_cfg.enabled and not _r10res.state_has_new_keys(state):
-            # refcv10 R10-SCR: A1's ckpt.pt has no scorer heads -- the ONE declared exemption (refcv10_resume), nothing else relaxes
-            _r10_warm = _r10res.warm_resume(model, opt, state)
-            print("[r10] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
-                _r10_warm["n_new_keys"], _r10res.NEW_PREFIX), flush=True)
-        elif _r10b.is_on(args) and not _r10bres.state_has_new_keys(state):
-            # refcv10 R10-BEV: A1's ckpt.pt has no BEV semantic head -- the ONE declared exemption (refcv10_bev_resume), nothing else relaxes
-            _r10b_warm = _r10bres.warm_resume(model, opt, state)
-            print("[r10-bev] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
-                _r10b_warm["n_new_keys"], _r10bres.NEW_PREFIX), flush=True)
-        elif _r10w.is_on(args) and not _r10wres.state_has_new_keys(state):
-            # refcv10 P1 R10-WPS: A1's ckpt.pt has no waypoint scene heads -- the ONE declared exemption (refcv10_wps_resume), nothing else relaxes
-            _r10w_warm = _r10wres.warm_resume(model, opt, state)
-            print("[r10-wps] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
-                _r10w_warm["n_new_keys"], _r10wres.NEW_PREFIX), flush=True)
-        elif str(getattr(args, "wp_index", "off")) != "off" and not _wpires.state_has_new_keys(state):
-            # refcv10 P3: A1's ckpt.pt has no `wp_index` bias heads -- the ONE declared exemption (refcv10_wpi_resume), nothing else relaxes
-            _wpi_warm = _wpires.warm_resume(model, opt, state)
-            print("[p3-wpi] warm restart: %d new `*%s*` tensors admitted, optimiser re-keyed by position" % (
-                _wpi_warm["n_new_keys"], _wpires.MARK), flush=True)
-        elif _r9p.joint_on(args) and not _r9pres.state_has_new_keys(state):
-            # refcv9 PR: the WSD branch source's ckpt.pt has no `r9_prog.*` head -- the ONE declared exemption (refcv9_prog_resume), nothing else relaxes
-            _r9pj_warm = _r9pres.warm_resume(model, opt, state)
-            print("[r9-prog] warm restart: %d new `r9_prog.*` tensors admitted, source optimiser groups loaded, head group fresh" % (
-                _r9pj_warm["n_new_keys"],), flush=True)
+        if _r10s3_adm is not None:
+            if _r10s3_union_warm:
+                # refcv10 S3: A1's ckpt.pt carries NONE of the declared groups -- the UNION exemption (refcv10_s3_resume): the missing keys must equal the admitted levers' declared prefixes, nothing else relaxes
+                _r10s3_warm = _r10s3res.warm_resume(model, opt, state, _r10s3_adm)
+                print("[r10-s3] union warm restart: admitted %s, %d new tensors %s, optimiser re-keyed by position" % (
+                    _r10s3_warm["admitted"], _r10s3_warm["n_new_keys"], _r10s3_warm["n_new_keys_by_lever"]), flush=True)
+            else:
+                # refcv10 S3: the checkpoint carries EVERY declared group (this arm's own later resume): the strict path
+                model.load_state_dict(state["model"])          # strict -- resume exact
+                opt.load_state_dict(state["opt"])
         else:
-            model.load_state_dict(state["model"])          # strict — resume exact
-            opt.load_state_dict(state["opt"])
+            if _r10_cfg.enabled and not _r10res.state_has_new_keys(state):
+                # refcv10 R10-SCR: A1's ckpt.pt has no scorer heads -- the ONE declared exemption (refcv10_resume), nothing else relaxes
+                _r10_warm = _r10res.warm_resume(model, opt, state)
+                print("[r10] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
+                    _r10_warm["n_new_keys"], _r10res.NEW_PREFIX), flush=True)
+            elif _r10b.is_on(args) and not _r10bres.state_has_new_keys(state):
+                # refcv10 R10-BEV: A1's ckpt.pt has no BEV semantic head -- the ONE declared exemption (refcv10_bev_resume), nothing else relaxes
+                _r10b_warm = _r10bres.warm_resume(model, opt, state)
+                print("[r10-bev] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
+                    _r10b_warm["n_new_keys"], _r10bres.NEW_PREFIX), flush=True)
+            elif _r10w.is_on(args) and not _r10wres.state_has_new_keys(state):
+                # refcv10 P1 R10-WPS: A1's ckpt.pt has no waypoint scene heads -- the ONE declared exemption (refcv10_wps_resume), nothing else relaxes
+                _r10w_warm = _r10wres.warm_resume(model, opt, state)
+                print("[r10-wps] warm restart: %d new `%s*` tensors admitted, optimiser re-keyed by position" % (
+                    _r10w_warm["n_new_keys"], _r10wres.NEW_PREFIX), flush=True)
+            elif str(getattr(args, "wp_index", "off")) != "off" and not _wpires.state_has_new_keys(state):
+                # refcv10 P3: A1's ckpt.pt has no `wp_index` bias heads -- the ONE declared exemption (refcv10_wpi_resume), nothing else relaxes
+                _wpi_warm = _wpires.warm_resume(model, opt, state)
+                print("[p3-wpi] warm restart: %d new `*%s*` tensors admitted, optimiser re-keyed by position" % (
+                    _wpi_warm["n_new_keys"], _wpires.MARK), flush=True)
+            elif _r9p.joint_on(args) and not _r9pres.state_has_new_keys(state):
+                # refcv9 PR: the WSD branch source's ckpt.pt has no `r9_prog.*` head -- the ONE declared exemption (refcv9_prog_resume), nothing else relaxes
+                _r9pj_warm = _r9pres.warm_resume(model, opt, state)
+                print("[r9-prog] warm restart: %d new `r9_prog.*` tensors admitted, source optimiser groups loaded, head group fresh" % (
+                    _r9pj_warm["n_new_keys"],), flush=True)
+            else:
+                model.load_state_dict(state["model"])          # strict — resume exact
+                opt.load_state_dict(state["opt"])
         step = int(state["step"])
         print(f"[v3] resumed {args.arm} at step {step}")
-        _data_order.update(resume_data_position(state, _train_sampler, len(ds),
-                                                args.batch))
+        # refcv10 S3 --r10-reseed N (MM Q2): on a WARM restart only, the sampler permutation and every RNG stream come from N (r10_s3_run); an ordinary resume of a reseeded run rebuilds
+        # the sampler from the recorded N. OFF: `resume_data_position` exactly as before (the sampler seed is --seed).
+        _r10_reseed = _r10run.reseed_of(args)
+        _r10run.check_context(args, warm_restart=_r10s3_warm is not None, state=state)
+        if _r10_reseed is not None:
+            _data_order.update({"r10_reseed": _r10run.reseed_data_position(state, _train_sampler, len(ds), args.batch, _r10_reseed)})
+        else:
+            _train_sampler.seed = _r10run.resume_sampler_seed(state, args.seed)
+            _data_order.update(resume_data_position(state, _train_sampler, len(ds),
+                                                    args.batch))
+        _r10_dp_extra = _r10run.data_pos_extra(_train_sampler, _r10_reseed if _r10_reseed is not None else (state.get("data_pos") or {}).get("r10_reseed"))
         _data_order["resumed_at_step"] = step
         # ⭐ RNG-RESUME: the streams are restored LATER (just before the first step, see `rng_state_restore`'s call), because
         # `iter(dl)` and every other launch-time call still consumes the freshly seeded stream. An OLD checkpoint is named.
         _rng_resume = state.get(RNG_CKPT_KEY)
+        if _r10_reseed is not None:                 # refcv10 S3: every stream of the checkpoint replaced by one derived from N (same schema: rng_state_restore consumes it unchanged)
+            if _rng_resume is None:
+                _r10run.seed_global_streams(_r10_reseed)
+            else:
+                _rng_resume = _r10run.reseed_rng_state(_rng_resume, _r10_reseed)
+                _data_order["r10_reseed_rng_digest"] = _r10run.rng_digest(_rng_resume)
         _data_order["rng"] = {"schema": RNG_SCHEMA, "in_ckpt": _rng_resume is not None}
         if _rng_resume is None:
             print(f"[v3] ⚠️ RESUMED FROM A ckpt.pt WITHOUT RNG STATE (missing key: {RNG_CKPT_KEY!r}; ckpt keys "
                   f"{sorted(state)}): the random streams restart from --seed {int(args.seed)}, so this relaunch is NOT "
                   f"bit-equal to the uninterrupted run (dropout / diffusion noise / sampler draws differ from step "
                   f"{step} on).", flush=True)
+    if not ck.exists():
+        _r10run.check_context(args, warm_restart=False, state=None)     # refcv10 S3: --r10-reseed on a fresh start REFUSES (OFF: returns at once)
     # refcv8 WP-B: --init-from (the warm start). A run that RESUMES its own ckpt.pt ignores it (resume wins).
     _init_stamp = None
     if getattr(args, "init_from", None):
@@ -11887,6 +12075,14 @@ def train(args) -> dict:
         "r10_wps": (_r10w.stamp(model, args) if _r10w.is_on(args) else None),
         "r10_wps_labels": (_r10w_stats or None),
         "r10_wps_warm_restart": _r10w_warm,
+        # refcv10 S3 (each block ABSENT when its lever is off, so an existing argv's config.json is unchanged): what the launch declares AND what was built (L8-A / L8-B + L8-D / L8-C), the union warm-restart record,
+        # the strategic label census, the explicit uplink value (MM Q10) and the run mechanics (reseed / stop)
+        **({} if not _r10l8_rec else {"r10_l8": {"tgp": _r10tgp.stamp(model, args), "hier": _r10hier.stamp(model, args), "str": _r10str.stamp(model, args),
+                                                 "attach": {k: (v if isinstance(v, (dict, list, str, int, float, bool, type(None))) else str(v)) for k, v in _r10l8_rec.items()}}}),
+        **({} if _r10s3_warm is None else {"r10_s3_warm_restart": _r10s3_warm}),
+        **({} if not _r10str_stats else {"r10_str_labels": _r10str_stats}),
+        **({} if getattr(args, "uplink_grad", None) is None else {"uplink_grad": {"declared": str(args.uplink_grad), "built": bool(cfg.uplink_grad)}}),
+        **({} if (_r10run.reseed_of(args) is None and _r10run.stop_of(args) is None) else {"r10_s3_run": {"reseed": _r10run.reseed_of(args), "stop_at_step": _r10run.stop_of(args), "steps": int(args.steps)}}),
         **_r10d.config_stamp(k2dc=_dose, r10_bev=_bdose, r10=_rdose),   # MM 2026-12-10: the BUILT dose controllers (K2DC, R10-BEV, generic R10); OFF: no key
         **({} if not _r9p.joint_on(args) else {"r9_prog_joint": dict(_r9p.joint_stamp(model, args), warm_restart=_r9pj_warm)}),   # refcv9 PR (B2c); OFF: no key
         "p3_wp_index_warm_restart": _wpi_warm,        # refcv10 P3: None unless the resume admitted the wp_index heads
@@ -12053,6 +12249,8 @@ def train(args) -> dict:
                     _ema_resume = _r10wres.extend_ema_state(_ema_resume, _ema, model)
                 if _wpi_warm is not None:                  # refcv10 P3 --wp-index: the shadow gains the four bias heads (live init); everything else is the checkpoint's
                     _ema_resume = _wpires.extend_ema_state(_ema_resume, _ema, model)
+                if _r10s3_warm is not None:                # refcv10 S3: the shadow gains the UNION's new tensors (live init); everything else is the checkpoint's
+                    _ema_resume = _r10s3res.extend_ema_state(_ema_resume, _ema, model, _r10s3_adm)
                 _ema.load_state_dict(_ema_resume, model)
             except _wema.EMAStateError as e:
                 raise SystemExit(f"[v3] ⛔ resume REFUSED: the checkpoint's EMA does not fit this run: {e}")
@@ -12093,6 +12291,9 @@ def train(args) -> dict:
     t0, model = time.time(), model.train()
     # the data POSITION, saved in ckpt.pt -- a resumed run continues the same permutation
     _dpos = {"epoch": _train_sampler.epoch, "batch": _train_sampler.skip_batches}
+    if _r10_dp_extra:                 # refcv10 S3: a reseeded run's data_pos carries its seed N + r10_reseed in EVERY write (an ordinary resume then passes resume_data_position)
+        _dpos["_r10_extra"] = dict(_r10_dp_extra)
+    _stop = _r10run.StopPlan(args.steps, _r10run.stop_of(args), start_step=step)      # refcv10 S3 --stop-at-step K (OFF: stop_step == args.steps, every test below is today's)
     it = iter(dl)
     _bev_parity_checked = False        # WP-D: the E-DEC-18b gate fires once
     _d3_checked = False                # D3: declared-vs-LOGGED, held at the first log row
@@ -12136,7 +12337,7 @@ def train(args) -> dict:
     # ⭐ H-NT-DECIDE-1 (`--snapshot-steps`): the held-out selection reads' snapshots (EMA + RAW, model-only, the
     # milestone layout). Step 0 is written HERE, before the first update, and only on a FRESH start: it is the
     # warm-start identity control K0's input (the --init-from weights exactly as this trainer loaded them).
-    _nt_snaps = parse_snapshot_steps(getattr(args, "snapshot_steps", None), int(args.steps))
+    _nt_snaps = _stop.snapshot_steps(parse_snapshot_steps(getattr(args, "snapshot_steps", None), int(args.steps)))     # + K under --stop-at-step: ckpt_<K>.pt / ckpt_ema_<K>.pt
     _save_at = _lrs.parse_save_at(getattr(args, "save_at", None), int(args.steps))      # refcv9 C6: --save-at (default: none)
     if 0 in _nt_snaps and step == 0:
         _atomic_save({"model": model.state_dict(), "step": 0}, out_dir / "ckpt_0.pt")
@@ -12172,6 +12373,8 @@ def train(args) -> dict:
                 args.withheld_bank if _wb_active else "fixed")
         # ⭐ step-cost lever 2: `_logged_after` is the SAME test the log block below uses (the
         # post-increment step), so every row that is written still carries every key.
+        if getattr(model, "_r10_steps", None) is not None:     # refcv10 S3 L8: the schedules (TGP teacher ratio, man-TF ratio) read the step the forward is about to run
+            model._r10_step = int(step)
         if bool(getattr(model, "r8_enabled", False)):
             _r8c = model.cfg.refcv8
             model._r8_tf_ratio = r8train.tf_ratio(step, args.steps, _r8c.tf_start, _r8c.tf_end)
@@ -12217,7 +12420,7 @@ def train(args) -> dict:
                                       ablate_frames=args.ablate_frames, log_metrics=False), TRAJ_WEIGHT)
         losses = compute_losses_v3(model, batch, device, mode=args.mode,
                                    ablate_frames=args.ablate_frames,
-                                   log_metrics=_logged_after(step, args.log_every, args.steps))
+                                   log_metrics=_logged_after(step, args.log_every, _stop.stop_step))
         losses["withheld_bank_active"] = float(_wb_active)
         losses.update(_r9ph.metrics(model))                 # refcv9 C10: `aug/photometric_frac` (the fraction of this batch's samples jittered); {} when OFF
         # ⛔⛔ WP-D: THE LOSS-SCALE PARITY GATE, AT THE FIRST SUPERVISED STEP.
@@ -12333,7 +12536,7 @@ def train(args) -> dict:
         _gp_row = _grad_probe_row(
             model, _gp_names,
             log_every_hit=bool(_gp_names) and _logged_after(
-                step, args.log_every, args.steps))
+                step, args.log_every, _stop.stop_step))
         # ⛔⛔ refcv6 §2/§6 — PER-HEAD GRADIENT REACH, READ, NEVER ASSUMED.
         # HERE for the same reason `_grad_probe_row` is: after `backward`,
         # before the global clip rescales it, before the next `zero_grad`
@@ -12354,7 +12557,7 @@ def train(args) -> dict:
         # ⛔⛔ D3 (2026-09-26): `_logged_after` tests the POST-increment step -- the one the log
         # below writes. The old `step % log_every == 0` filled pre-steps 0, 50, 100 ... that are
         # written as steps 1, 51, 101 ... -- never a log step: 0 `ga_*` keys in refcv6's 4,621 rows.
-        if _ga_on and _logged_after(step, args.log_every, args.steps):
+        if _ga_on and _logged_after(step, args.log_every, _stop.stop_step):
             for _pk, _pv in _perc.grad_reach_report(model).items():
                 _pr_row[f"ga_{_pk}"] = _pv["grad_abs_sum"]
                 _pr_row[f"ga_{_pk}_n"] = _pv["n_params_with_grad"]
@@ -12371,10 +12574,10 @@ def train(args) -> dict:
         if _ema is not None:                 # refcv8 R8-WARMUP: after EVERY optimiser step (off: not executed)
             _ema.update(model)
         step += 1
-        if _mof_guard is not None and (step % args.log_every == 0 or step == args.steps
+        if _mof_guard is not None and (step % args.log_every == 0 or _stop.is_final(step)
                                        or step % args.save_every == 0):
             _mof_guard.assert_ok(model, "step %d" % step)     # BEFORE any row or checkpoint of this step is written
-        if step % args.log_every == 0 or step == args.steps:
+        if step % args.log_every == 0 or _stop.is_final(step):
             # ⚠️ The tensor filter silently DROPPED every plain-float
             # diagnostic — `tac_label_v7`, `tac_label_rows`, `nav_injected`
             # were emitted by the loss and never reached the log, so "did the
@@ -12478,14 +12681,14 @@ def train(args) -> dict:
         # order is unchanged (the save writes no row) and nothing consumes
         # the cross-file order. The memory fix itself (uint8 in-flight
         # batches) is a separate change.
-        if step % args.save_every == 0 or step == args.steps:
+        if step % args.save_every == 0 or _stop.is_final(step):
             _atomic_save({"model": model.state_dict(),
                         "opt": opt.state_dict(), "step": step,
                         "data_pos": {"scheme": ResumableEpochSampler.SCHEME,
                                      "epoch": int(_dpos["epoch"]),
                                      "batch": int(_dpos["batch"]),
                                      "n": len(ds), "seed": int(args.seed),
-                                     "batch_size": int(args.batch)},
+                                     "batch_size": int(args.batch), **_dpos.get("_r10_extra", {})},
                         # optimizer-id-ordered names: stack/scripts/zerograd_gate.py (post-training gate)
                         "param_names": _opt_param_names(model, opt),
                         **_bdc.ckpt_extra(model), **_r10d.ckpt_extra(model), **_ema_ckpt_extra(_ema, _b1), **_mdc.ckpt_extra(model), **_p10_ckpt_extra(model), **_rng_ckpt_extra(model)}, ck)
@@ -12501,7 +12704,7 @@ def train(args) -> dict:
         if _ema is not None:                 # refcv8 R8-WARMUP: the EMA weights, model-only, beside the live ones
             if step in MILESTONES or step in _nt_snaps:
                 _save_ema_model(_ema, model, step, out_dir / f"ckpt_ema_{step}.pt")
-            if step == args.steps:
+            if _stop.is_final(step):
                 _save_ema_model(_ema, model, step, out_dir / "model_ema.pt")
                 print(f"[v3:{args.arm}] EMA model-only -> model_ema.pt", flush=True)
         # ---- held-out eval (PI 2026-09-02) --------------------------------
@@ -12513,7 +12716,7 @@ def train(args) -> dict:
         # the ability to see generalisation move DURING a 25 h run instead of
         # after it, and to catch train-only improvement early.
         if eval_dl is not None and (step % args.eval_every == 0
-                                    or step == args.steps):
+                                    or _stop.is_final(step)):
             # ⭐ RNG-RESUME: the eval draws from the global stream (sampler noise, the eval iterator's base seed), and
             # the checkpoint above was written BEFORE it. Without this a resume from this step's checkpoint starts on a
             # stream the uninterrupted run had already moved past. Restored at the end of the block.
@@ -12641,7 +12844,7 @@ def train(args) -> dict:
                         # ⛔ The checkpoint of THIS step was written BEFORE the eval (the order above is load-bearing)
                         # and so carries the guard as still PENDING. Re-write it with the decision, or a continuation of
                         # a finished run (or a resume after a crash right here) would decide a second time.
-                        if step % args.save_every == 0 or step == args.steps:
+                        if step % args.save_every == 0 or _stop.is_final(step):
                             _atomic_save(_ckpt_payload(model, opt, step, _dpos, len(ds), args, _ema, _b1), ck)
                             print(f"[v3:{args.arm}] ckpt step {step} re-saved with the B1 guard decision", flush=True)
                         print("[v3:eval] B1 GUARD at step %d: EMA box3d AP@2 m %.5f vs refcv7-50,400 %.5f -> %s%s" % (
@@ -12704,6 +12907,9 @@ def train(args) -> dict:
             if _eval_stream is not None:         # RNG-RESUME: the training stream goes on exactly as it would without the eval
                 rng_state_restore(_eval_stream, model)
                 _eval_stream = None
+        if _stop.should_stop(step):          # refcv10 S3 --stop-at-step K: leave after the step-K checkpoint / EMA / eval (the LR schedule still read --steps)
+            print(f"[v3:{args.arm}] --stop-at-step {_stop.stop_at}: stopped after the step-{step} checkpoint / EMA / eval (--steps {args.steps})", flush=True)
+            break
     # ---- A7: did the freeze hold, and how stale did it get? -------------- #
     if _bnr_loader is not None:
         _bn_recalib_finish(model, _bnr_loader, args, device, out_dir,
@@ -12713,7 +12919,8 @@ def train(args) -> dict:
         json.dumps({"done": True, "step": step, "arm": args.arm,
                     "seed": args.seed,
                     "wallclock_s": round(time.time() - t0, 1),
-                    **_ema_summary_extra(_ema, _b1)}),
+                    **_ema_summary_extra(_ema, _b1),
+                    **({"r10_stop": _stop.stopped_marker(step)} if _stop.active else {})}),
         encoding="utf-8")
     log.close()
     print(f"[v3:{args.arm}] DONE at {step} — summary.json written")
@@ -13998,6 +14205,16 @@ def build_parser() -> argparse.ArgumentParser:
     _r10l.add_arguments(g8)
     # ---- refcv10 P7(b)+(c) R10-REDHOLD (PI 2026-12-06 D2/D3/D5): the censored HOLD at a red standstill (PhysicalAI line). ALL DEFAULTS DISABLE IT ---- #
     _r10rh.add_arguments(g8)
+    # ---- refcv10 S3 (PI 2026-12-10, SPEC_REFCV10_S3): the L8 hierarchy levers + the S3 run mechanics. ALL DEFAULTS DISABLE THEM (the zero-default invariant); the S3 profiles
+    # `r10s3-h` / `r10s3-f` (WP9) REQUIRE every one of the L8 flags to be NAMED, and `--uplink-grad on` in both arms (MM Q10). ---- #
+    _r10tgp.add_arguments(g8)    # L8-A: --r10-tgp / --w-r10-tgp / --r10-tgp-t / --r10-tgp-tf / --r10-tgp-drop
+    _r10hier.add_arguments(g8)   # L8-B + L8-D: --r10-hier-feed {live,const} / --r10-hier-const / --r10-hier-const-md5 / --r10-man-tf
+    _r10str.add_arguments(g8)    # L8-C: --r10-strategic-tac / --w-r10-str / --r10-str-labels / --r10-str-labels-md5
+    _r10run.add_arguments(g8)    # WP5: --r10-reseed N / --stop-at-step K
+    g8.add_argument("--uplink-grad", choices=("on", "off"), default=None,
+                    help="refcv10 S3 (MM Q10): RefCV3Config.uplink_grad, an explicit trainer value (it had no flag). on = the planner loss reaches the tactical latent / phi_tac "
+                         "(A1's trained regime; structurally inert in R10-F, whose feeds are constants); off = the E4 / E7 uplink is detached. Default None = the config default (on); "
+                         "the S3 arms name it. Held against the BUILT config by G-DVB.")
     g8.add_argument("--r8-critic-drivable", action="store_true",
                     help="MM 2026-10-04 (D6 P1'): a per-candidate DRIVABLE-AREA critic -- its feature read DETACHED "
                          "from the model's own 10 cm map head (vision only), trained by BCE on the SAM3 label of the "

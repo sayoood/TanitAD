@@ -1432,6 +1432,453 @@ PROFILES["p3wpi"] = _p3wpi_profile()
 
 
 # --------------------------------------------------------------------------------------------- #
+# r10s3-h / r10s3-f: refcv10 S3 = A1X-C's argv + the ADMITTED S2 levers + the L8 hierarchy build  #
+# --------------------------------------------------------------------------------------------- #
+#: WP9 (SPEC_REFCV10_S3.md sec. 1.2-1.4, 2.6, 8, 8.1 Q10 / Q11, MM 4a3d05, 2026-12-11). Both arms are `refcv8-nt-x4c` (same required literals, suites and warm-restart resume of A1's
+#: ckpt.pt) + the admitted S2 lever blocks (`R10S3_ADMITTED_S2`, ONE named validated input) + the L8 flag block with its REQUIRED VALUES (CLAUDE.md: "check the DEFAULT": every L8 flag is NAMED,
+#: a flag whose default disables it is required in the argv). They differ in ONE value, `--r10-hier-feed live` (r10s3-h) vs `const` (r10s3-f; which also names the sealed const table + md5).
+#: What the profiles add that the generic gate does not read:
+#:   * argv      `r10s3_argv_reasons` (reseed form, md5 forms, the `--out` run-directory name carries its arm) and `r10s3_pair_reasons` (R10-F's argv is R10-H's up to the four named flags);
+#:   * G-DVB     `r10s3_build_reasons`: the BUILT hier feed is the arm's, `uplink_grad` is True (Q10, named in both argvs), and the H == F PARAMETER-COUNT check -- the counterpart arm is built
+#:               from this argv with the one flag flipped and `param_breakdown_v3` + the state_dict key / shape set must be EQUAL (SPEC sec. 1.4 (1));
+#:   * G-LIVE    `r10s3_live_reasons` + the per-step planner-to-phi_tac probe (`losses_wrap`): R10-H's live groups (the TGP head, `r10_goal_mod`, `r10_goal_sel`, the six re-opened strategic
+#:               modules) take a gradient, R10-F's `r10_goal_mod` / `r10_goal_sel` parameters read EXACTLY 0.0 (the no-goal row has all-zero features), and (Q10, SPEC sec. 8.1) the PLANNER
+#:               loss (`traj` + `cls`) reaches `phi_tac` in R10-H (live feeds, `uplink_grad` True) and reads EXACTLY 0.0 in R10-F (constant feeds have no path), each with a control that the probe reads
+#:               a live parameter set (`core.decoder.*`) in both arms;
+#:   * the six strategic modules `--no-strategic` admits dead under A1X-C (`core.strategic.gru` ... `gstr_film`) are NO LONGER admitted: L8-C re-opens them (Q11), so a dead one FAILS G-LIVE.
+#: Open items keep every token from being PASS until CLOSED (no token is ever minted here): R10S3-ADMITTED (the S2 lever list waits on the R10-WPS read and the R10-BEV relaunch), R10S3-PREREG (the
+#: card seal), R10S3-COSTCAP (the PI's s/step stop line, asked at the R10-H s0 gate with the measured G-LIVE pace), R10S3-STR-LABELS and (F) R10S3-HIER-CONST (the md5 of the stores WP10 builds on Thor),
+#: plus each admitted S2 lever's own open items (R10W-CALIBRATION ...), inherited from its profile.
+R10S3_ARMS = {"h": "live", "f": "const"}
+R10S3_S2_LEVERS = ("r10scr", "r10bev", "r10wps", "p3wpi")                    # the canonical composition order
+#: lever -> the argv flags that SWITCH it on (a lever that is not admitted has these forbidden)
+_R10S3_S2_SWITCH = {"r10scr": ("--online-pdm-scorer",), "r10bev": ("--r10-bev-sem",), "r10wps": ("--r10-wps", "--r10-dose-terms"), "p3wpi": ("--wp-index",)}
+#: lever -> its `--grad-share-terms` term (SPEC sec. 1.2 (2)); None = the lever has no separated term
+_R10S3_S2_GS_TERM = {"r10scr": None, "r10bev": "r10_bev_sem", "r10wps": "r10_wps", "p3wpi": None}
+#: the levers that run a dose controller: two of them do NOT compose by default (SPEC sec. 1.2 (4) / Q6: a joint short calibration, never two alone-calibrated doses stacked)
+_R10S3_S2_DOSED = ("r10bev", "r10wps")
+#: A1X-C's own instrument values (asserted equal to `nt-a1x-cont-s0.argv.json` by tests/test_r10_s3_gate.py)
+R10S3_GS_BASE_TERMS = ("tac_v6", "map_hires")
+R10S3_GS_BASE_AT = (18700, 24950)
+R10S3_GS_TGP_TERM = "r10_tgp"                                                 # `r10_str` is omitted on purpose: its head reads detached features, trunk share exactly 0 (SPEC sec. 1.2 (2))
+#: the L8 block's REQUIRED VALUES (SPEC sec. 1.3; every one a proposal the MM sealed: Q3 stop at 21,837, Q7 t_g 4.0 / T_s 10, Q10 uplink named)
+R10S3_L8_VALUES = {"--w-r10-tgp": "0.5", "--r10-tgp-t": "4.0", "--r10-tgp-tf": "1.0,0.5", "--r10-tgp-drop": "0.1", "--r10-man-tf": "0.5,0.25",
+                   "--w-r10-str": "0.1", "--uplink-grad": "on", "--stop-at-step": "21837"}
+R10S3_L8_FLAGS = ("--r10-tgp", "--r10-strategic-tac", "--r10-str-labels", "--r10-str-labels-md5", "--r10-hier-feed")
+R10S3_CONST_FLAGS = ("--r10-hier-const", "--r10-hier-const-md5")
+#: the flags on which an R10-F argv may differ from its R10-H partner (SPEC sec. 1.4: "exactly these changes")
+R10S3_PAIR_FLAGS = ("--out", "--r10-hier-feed") + R10S3_CONST_FLAGS
+#: the live / exact-zero parameter sets (names as `named_parameters()` gives them; MEASURED on the tiny build)
+R10S3_GOAL_PREFIXES = ("core.decoder.r10_goal_mod.", "core.decoder.r10_goal_sel.")
+R10S3_REOPENED_TOKENS = ("core.strategic", "nav_to_str", "str_goal_head", "gstr_embed", "gstr_film")      # Q11: the six modules L8-C re-opens
+R10S3_TGP_TOKEN = "r10_tgp"
+#: the six `--no-strategic` rows of `live_dead_admitted` that S3 REMOVES (they are live under `--r10-strategic-tac`)
+_R10S3_REOPENED_ROWS = ("core.strategic.gru", "core.strategic.proj", "nav_to_str", "str_goal_head", "gstr_embed", "gstr_film")
+#: a profile's goal-path groups R10-F admits dead (prefix rows, expanded against the smoke's real group names at the G-LIVE site)
+_R10S3_F_DEAD_ROWS = (
+    ("core.decoder.r10_goal_mod.*", "--r10-hier-feed", "R10-F: the TGP feed is the no-goal row (valid 0, features all 0) on every row, so the per-candidate modulation receives EXACTLY 0.0 (SPEC sec. 2.1 A-2 control)"),
+    ("core.decoder.r10_goal_sel*", "--r10-hier-feed", "R10-F: the goal selection term's gamma_goal reads the no-goal row (valid 0): its gradient is EXACTLY 0.0 (SPEC sec. 2.1 A-2 control)"))
+_R10S3_OUT_RE = {"h": r"nt-r10s3h-s\d+$", "f": r"nt-r10s3f-s\d+$"}
+#: the L8 phi_tac / planner probe's parameter prefix (named in G-LIVE's evidence)
+R10S3_UPLINK_MODULE = "phi_tac"
+
+# ⛔ the NAMED, VALIDATED inputs. None = UNDECIDED (an open item keeps every token from PASS); a decided value is written by a reviewed code change (re-run tests/test_r10_s3_gate*.py and every launch-gate test:
+# a pin edit moves profile fingerprints).
+#: the admitted S2 lever list: a tuple of names out of `R10S3_S2_LEVERS` (() = decided: none admitted). It waits on the R10-WPS read and the R10-BEV relaunch (SPEC sec. 1.1); NEVER a guess.
+R10S3_ADMITTED_S2: tuple | None = None
+_R10S3_PREREG_BLOB: str | None = None          # the S3 card seal (the MM seals it by sha256 before either arm produces data): git blob of the sealed card
+_R10S3_COST_CAP: str | None = None             # the PI's s/step stop line for the S3 arms (asked at the R10-H s0 gate with the measured G-LIVE pace)
+_R10S3_STR_LABELS_MD5: str | None = None       # md5 of the strategic label store `r10_str` zip WP10 builds on Thor (build_r10_str_labels.py)
+_R10S3_HIER_CONST_MD5: str | None = None       # md5 of `r10_hier_const.json` WP10 builds on Thor (build_r10_hier_const.py); R10-F only
+
+
+def r10s3_validate_admitted(adm) -> tuple[str, ...]:
+    """The admitted S2 lever list -> the canonical tuple (None = undecided -> ()). Refuses an unknown or repeated lever name, a non-sequence, and TWO dosed levers (Q6: no joint dose exists)."""
+    if adm is None:
+        return ()
+    if isinstance(adm, (str, bytes)) or not isinstance(adm, (tuple, list)):
+        raise ValueError(f"R10S3 admitted S2 levers: a tuple of names out of {R10S3_S2_LEVERS}, got {adm!r}")
+    names = [str(x) for x in adm]
+    bad = [x for x in names if x not in R10S3_S2_LEVERS]
+    if bad:
+        raise ValueError(f"R10S3 admitted S2 levers: unknown {bad} (known: {R10S3_S2_LEVERS})")
+    if len(set(names)) != len(names):
+        raise ValueError(f"R10S3 admitted S2 levers: a lever is named twice in {names}")
+    dosed = [x for x in names if x in _R10S3_S2_DOSED]
+    if len(dosed) > 1:
+        raise ValueError(f"R10S3 admitted S2 levers: {dosed} both run a dose controller; SPEC sec. 1.2 (4) / Q6: two alone-calibrated doses do not compose -- a joint short calibration on A1's "
+                         f"checkpoint must exist first, and no profile can name it yet")
+    return tuple(x for x in R10S3_S2_LEVERS if x in names)
+
+
+def _r10s3_s2_delta(name: str) -> dict:
+    """What the S2 profile `name` adds to `refcv8-nt-x4c`, read off the two profile dicts (so a change to the S2 profile moves S3 with it): required flags / values / positive / forbidden values / open items,
+    and the lever's own grad-share schedule (its values are UNIONED, never copied)."""
+    b, p = PROFILES["refcv8-nt-x4c"], PROFILES[name]
+    vals = {k: v for k, v in p["required_values"].items() if b["required_values"].get(k) != v and k not in ("--grad-share-terms", "--grad-share-at")}
+    at = p["required_values"].get("--grad-share-at")
+    return {"flags": tuple(f for f in p["required_flags"] if f not in b["required_flags"]),
+            "flags_why": {k: v for k, v in (p.get("required_flags_why") or {}).items() if k not in (b.get("required_flags_why") or {})},
+            "values": vals, "values_why": {k: p["required_values_why"][k] for k in vals if k in (p.get("required_values_why") or {})},
+            "positive": tuple(f for f in p["required_positive"] if f not in b["required_positive"]),
+            "forbidden_values": {k: v for k, v in (p.get("forbidden_values") or {}).items() if k not in (b.get("forbidden_values") or {})},
+            "forbidden_values_why": {k: v for k, v in (p.get("forbidden_values_why") or {}).items() if k not in (b.get("forbidden_values_why") or {})},
+            "open_items": tuple(i for i in p["open_items"] if i not in b["open_items"]),
+            "gs_at": tuple(int(x) for x in str(at).split(",")) if at else ()}
+
+
+def r10s3_instrument(adm: tuple[str, ...]) -> tuple[str, str]:
+    """The S3 `--grad-share-terms` / `--grad-share-at` for an admitted set: `tac_v6,map_hires` + each admitted lever's term + `r10_tgp`; the rows are the UNION of A1X-C's and each lever's schedule."""
+    terms = list(R10S3_GS_BASE_TERMS) + [t for t in (_R10S3_S2_GS_TERM[x] for x in adm) if t] + [R10S3_GS_TGP_TERM]
+    at = sorted(set(R10S3_GS_BASE_AT).union(*[set(_r10s3_s2_delta(x)["gs_at"]) for x in adm]))
+    return ",".join(terms), ",".join(str(x) for x in at)
+
+
+def _r10s3_profile(arm: str, admitted=None, base: dict | None = None, *, hier_const_md5: str | None = None, str_labels_md5: str | None = None,
+                   prereg_blob: str | None = None, cost_cap: str | None = None, decided: bool = True, out_re: bool = True, name: str | None = None) -> dict:
+    """The profile of S3 arm `arm` ('h' = hierarchy live, 'f' = const). `base` defaults to `refcv8-nt-x4c` (tests pass a tiny stand-in with the same keys); `admitted` is validated by
+    `r10s3_validate_admitted`; the pins default to None = open. `decided=False` adds the R10S3-ADMITTED open item (the list is not decided yet)."""
+    if arm not in R10S3_ARMS:
+        raise ValueError(f"R10S3 arm {arm!r}: one of {tuple(R10S3_ARMS)}")
+    adm = r10s3_validate_admitted(admitted)
+    base = base if base is not None else PROFILES["refcv8-nt-x4c"]
+    feed = R10S3_ARMS[arm]
+    gs_terms, gs_at = r10s3_instrument(adm)
+    vals = dict(base["required_values"], **R10S3_L8_VALUES, **{"--r10-hier-feed": feed, "--grad-share-terms": gs_terms, "--grad-share-at": gs_at})
+    why = dict(base.get("required_values_why") or {}, **{
+        "--w-r10-tgp": "S3 L8-A (SPEC sec. 1.3): the TGP NLL weight, following GOAL_TAC_WEIGHT = 0.5; the flag defaults to 0.0 = off, so it is named",
+        "--r10-tgp-t": "S3 L8-A: t_g = 4.0 s, a V3_HORIZONS knot inside the PI tactical band (2, 6] s (MM Q7 confirmed)",
+        "--r10-tgp-tf": "S3 L8-A: the GT-goal teacher-forcing schedule START,END (SPEC sec. 1.3)",
+        "--r10-tgp-drop": "S3 L8-A: the no-goal-row probability (the row R10-F feeds on every row)",
+        "--r10-man-tf": "S3 L8-B: maneuver-posterior teacher forcing START,END (SPEC sec. 1.3); the flag defaults to off, so it is named",
+        "--w-r10-str": "S3 L8-C: the strategic goal loss weight, following GOAL_STR_WEIGHT = ROUTE_WEIGHT = 0.1; the flag defaults to 0.0",
+        "--uplink-grad": "S3 MM Q10 (SPEC sec. 8.1): `uplink_grad` is an explicit trainer value named in BOTH arms (True; structurally inert in R10-F) and G-DVB-checked; the config default would hide it",
+        "--stop-at-step": "S3 MM Q3: stop at the read step 21,837 (the LR schedule still reads --steps 24956)",
+        "--r10-hier-feed": f"S3 L8-D: THE arm flag -- {feed!r} for r10s3-{arm}; the only value that differs between R10-H and R10-F",
+        "--grad-share-terms": "S3 SPEC sec. 1.2 (2): tac_v6,map_hires + each admitted lever's term + r10_tgp (r10_str omitted: detached features, trunk share exactly 0)",
+        "--grad-share-at": "S3 SPEC sec. 1.2 (2): the union of A1X-C's rows and each admitted lever's schedule"})
+    flags = tuple(base["required_flags"]) + R10S3_L8_FLAGS + tuple(R10S3_L8_VALUES) + (R10S3_CONST_FLAGS if arm == "f" else ())
+    fwhy = dict(base.get("required_flags_why") or {}, **{f: f"S3 L8 (SPEC sec. 1.3): {f} is NAMED in both arms" for f in R10S3_L8_FLAGS + tuple(R10S3_L8_VALUES)},
+                **({f: "S3 R10-F (SPEC sec. 1.4): the sealed const table and its md5" for f in R10S3_CONST_FLAGS} if arm == "f" else {}))
+    positive = tuple(base["required_positive"]) + ("--w-r10-tgp", "--w-r10-str")
+    fvals, fvwhy = dict(base.get("forbidden_values") or {}), dict(base.get("forbidden_values_why") or {})
+    opens = list(base.get("open_items") or ())
+    if str_labels_md5 is not None:
+        vals["--r10-str-labels-md5"] = str_labels_md5
+        why["--r10-str-labels-md5"] = f"S3 L8-C: binds the exact strategic label store (md5 {str_labels_md5})"
+    if arm == "f" and hier_const_md5 is not None:
+        vals["--r10-hier-const-md5"] = hier_const_md5
+        why["--r10-hier-const-md5"] = f"S3 R10-F: binds the exact const table (md5 {hier_const_md5})"
+    for x in adm:                                                              # each admitted lever's block, VERBATIM from its S2 profile (SPEC sec. 1.2 (1))
+        d = _r10s3_s2_delta(x)
+        flags += tuple(f for f in d["flags"] if f not in flags)
+        fwhy.update(d["flags_why"])
+        vals.update(d["values"])
+        why.update(d["values_why"])
+        positive += tuple(f for f in d["positive"] if f not in positive)
+        fvals.update(d["forbidden_values"])
+        fvwhy.update(d["forbidden_values_why"])
+        opens += [i for i in d["open_items"] if i not in opens]
+    item = lambda i, w, o: {"id": i, "what": w, "owner": o}                     # noqa: E731
+    if not decided:
+        opens.append(item("R10S3-ADMITTED", "the admitted S2 lever list (`R10S3_ADMITTED_S2`) is not decided: it waits on the R10-WPS read and the R10-BEV relaunch (SPEC sec. 1.1); closing it = writing the tuple "
+                                            "(() = none admitted) by a reviewed code change", "the Master Mind"))
+    if prereg_blob is None:
+        opens.append(item("R10S3-PREREG", "the MM seals the S3 card (sha256) before either arm produces data (SPEC sec. 0 / sec. 3.5); closing it = writing that file's git blob into `_R10S3_PREREG_BLOB`", "the Master Mind"))
+    if cost_cap is None:
+        opens.append(item("R10S3-COSTCAP", "the PI's s/step stop line for the S3 arms: asked at the R10-H s0 gate with the measured G-LIVE pace (R10-WPS's 10.5 is the precedent); closing it = writing it into "
+                                           "`_R10S3_COST_CAP`", "the PI"))
+    if str_labels_md5 is None:
+        opens.append(item("R10S3-STR-LABELS", "the strategic label store (WP4 `build_r10_str_labels.py`, T_s = 10 s) is built on Thor and its md5 is written into `_R10S3_STR_LABELS_MD5` (a required VALUE of "
+                                              "`--r10-str-labels-md5`); the path stays free", "the Master Mind (WP10)"))
+    if arm == "f" and hier_const_md5 is None:
+        opens.append(item("R10S3-HIER-CONST", "the const table (WP3 `build_r10_hier_const.py`, written as `r10_hier_const.json`, MM Q-W8-2) is built on Thor and its md5 is written into `_R10S3_HIER_CONST_MD5` "
+                                              "(a required VALUE of `--r10-hier-const-md5`)", "the Master Mind (WP10)"))
+    # forbidden levers: every S2 lever NOT admitted stays off; the const table flags are not R10-H's; --r9-plan-box-tokens is refused beside --wp-index (plan_wires_flag.py)
+    forb = tuple(base.get("forbidden_levers") or ())
+    off = tuple(f for x in R10S3_S2_LEVERS if x not in adm for f in _R10S3_S2_SWITCH[x])
+    if off:
+        forb += ((off, "S3 admits only the S2 levers named in `R10S3_ADMITTED_S2` (" + (", ".join(adm) or "none") + "); every other S2 lever stays OFF (SPEC sec. 1.2)"),)
+    if "p3wpi" in adm:
+        forb += ((("--r9-plan-box-tokens",), "the W-BOX box-token mix is refused with --wp-index on (plan_wires_flag.py)"),)
+    if arm == "h":
+        forb += ((R10S3_CONST_FLAGS, "R10-H runs the LIVE hierarchy: the const table belongs to R10-F only (refcv10_hier.pin_args refuses a table with `live`)"),)
+    # G-LIVE: the six modules `--no-strategic` admitted dead are re-opened by L8-C (Q11) -> live; R10-F's goal-path parameters are dead BY CONSTRUCTION (checked as exact zero by r10s3_live_reasons)
+    dead = tuple(r for r in (base.get("live_dead_admitted") or ()) if r[0] not in _R10S3_REOPENED_ROWS) + (_R10S3_F_DEAD_ROWS if arm == "f" else ())
+    tokens = tuple(base.get("live_required_group_tokens") or ()) + (R10S3_TGP_TOKEN,) + R10S3_REOPENED_TOKENS + (("r10_goal_mod", "r10_goal_sel") if arm == "h" else ())
+    model_in = tuple(base.get("model_input_flags") or ()) + (("--r10-hier-const",) if arm == "f" else ())
+    return dict(base, name=name or f"r10s3-{arm}", open_items=tuple(opens), required_flags=flags, required_flags_why=fwhy, required_values=vals, required_values_why=why,
+                required_positive=positive, forbidden_values=fvals, forbidden_values_why=fvwhy, forbidden_levers=forb, live_dead_admitted=dead, live_required_group_tokens=tokens,
+                model_input_flags=model_in,
+                r10s3={"arm": arm, "feed": feed, "admitted": adm, "out_re": (_R10S3_OUT_RE[arm] if out_re else None), "gs_terms": gs_terms, "gs_at": gs_at,
+                       "uplink_probe": True})
+
+
+def _r10s3_register() -> None:
+    adm = r10s3_validate_admitted(R10S3_ADMITTED_S2)
+    for arm in R10S3_ARMS:
+        PROFILES[f"r10s3-{arm}"] = _r10s3_profile(arm, adm, hier_const_md5=_R10S3_HIER_CONST_MD5, str_labels_md5=_R10S3_STR_LABELS_MD5, prereg_blob=_R10S3_PREREG_BLOB,
+                                                  cost_cap=_R10S3_COST_CAP, decided=R10S3_ADMITTED_S2 is not None)
+
+
+_r10s3_register()
+
+
+_MD5_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def r10s3_argv_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
+    """The argv-only rules of the S3 profiles (inert without `prof["r10s3"]`): the `--out` run directory carries its arm (an R10-H argv aimed at R10-F's directory would swap the two reads), `--r10-reseed`
+    is ONE positive integer (the seed-1 pair; absent = the seed-0 pair), and the two md5 flags are 32 hex digits. The L8 values themselves are `required_values` (named, exact)."""
+    s3 = prof.get("r10s3")
+    if not s3:
+        return [], {"on": False}
+    out: list[str] = []
+    det: dict[str, Any] = {"on": True, "arm": s3["arm"]}
+    if s3.get("out_re"):
+        v = flag_values(argv, "--out")
+        leaf = re.split(r"[\\/]", str(v[0]).rstrip("/\\"))[-1] if v else ""
+        det["out_leaf"] = leaf
+        if not re.search(s3["out_re"], leaf):
+            out.append(f"profile {prof['name']}: --out {v} must name an S3 run directory of this arm (`{s3['out_re']}`, SPEC sec. 1.3 / 1.4): the arm's own directory keeps the H and F reads apart")
+    rs = flag_values(argv, "--r10-reseed")
+    if rs is not None:
+        try:
+            ok = len(rs) == 1 and int(rs[0]) >= 1 and str(int(rs[0])) == rs[0]
+        except ValueError:
+            ok = False
+        if not ok:
+            out.append(f"profile {prof['name']}: --r10-reseed {rs} must be ONE positive integer N (the seed-1 pair, MM Q2 (a)); the seed-0 pair names no --r10-reseed")
+    for f in ("--r10-str-labels-md5", "--r10-hier-const-md5"):
+        v = flag_values(argv, f)
+        if v is not None and not (len(v) == 1 and _MD5_RE.match(v[0])):
+            out.append(f"profile {prof['name']}: {f} {v} is not a 32-digit lower-case md5")
+    return out, det
+
+
+def r10s3_pair_reasons(argv_h: list[str], argv_f: list[str]) -> list[str]:
+    """SPEC sec. 1.4: R10-F's argv is R10-H's with EXACTLY `--out`, `--r10-hier-feed` and the two const-table flags changed. Compares flag by flag (order-insensitive) and names every other difference; also
+    that H carries `live` and no table, F carries `const` + table + md5, and the two `--out` directories name the same seed (`nt-r10s3h-sN` / `nt-r10s3f-sN`)."""
+    out: list[str] = []
+    ph, pf = flag_pairs(argv_h), flag_pairs(argv_f)
+
+    def view(pairs):
+        d: dict[str, list] = {}
+        for f, v in pairs:
+            if f not in R10S3_PAIR_FLAGS:
+                d.setdefault(f, []).append(tuple(v))
+        return {k: sorted(v) for k, v in d.items()}
+    vh, vf = view(ph), view(pf)
+    for f in sorted(set(vh) | set(vf)):
+        if vh.get(f) != vf.get(f):
+            out.append(f"R10-H vs R10-F: {f} differs (H {vh.get(f)} / F {vf.get(f)}) -- the arms differ in --r10-hier-feed ONLY (SPEC sec. 1.4)")
+    if flag_values(argv_h, "--r10-hier-feed") != ["live"] or flag_values(argv_f, "--r10-hier-feed") != ["const"]:
+        out.append(f"R10-H vs R10-F: --r10-hier-feed must be `live` in H and `const` in F (H {flag_values(argv_h, '--r10-hier-feed')}, F {flag_values(argv_f, '--r10-hier-feed')})")
+    if any(has_flag(argv_h, f) for f in R10S3_CONST_FLAGS):
+        out.append("R10-H names the const table flags (the table belongs to R10-F only)")
+    for f in R10S3_CONST_FLAGS:
+        if not has_flag(argv_f, f):
+            out.append(f"R10-F lacks {f}")
+    oh, of = flag_values(argv_h, "--out"), flag_values(argv_f, "--out")
+    mh = re.search(r"nt-r10s3h-s(\d+)$", re.split(r"[\\/]", str((oh or [""])[0]).rstrip("/\\"))[-1])
+    mf = re.search(r"nt-r10s3f-s(\d+)$", re.split(r"[\\/]", str((of or [""])[0]).rstrip("/\\"))[-1])
+    if not (mh and mf and mh.group(1) == mf.group(1)):
+        out.append(f"R10-H vs R10-F: --out must be nt-r10s3h-s<N> / nt-r10s3f-s<N> with the same seed N (H {oh}, F {of})")
+    return out
+
+
+def r10s3_shape_table(path: Path) -> tuple[str, str]:
+    """A SHAPE-ONLY const table in `tanitad.r10_hier_const/1` (uniform marginals): the H == F parameter-count check builds the const counterpart of an R10-H argv from it. Parameter shapes do not depend on
+    the table's VALUES; the file is a scratch artifact of the gate and is never the sealed table of a launch."""
+    import numpy as np
+    from tanitad.refs import refcv10_hier as _H
+    arr = {}
+    for k, shp in _H.TABLE_SHAPES.items():
+        if k in ("tac8_lat_logp", "tac8_lon_logp", "logp_lat3", "logp_lon6"):
+            arr[k] = np.full(shp, -math.log(shp[-1]))
+        elif k == "behaviour_valid":
+            arr[k] = np.full(shp, 0.5)
+        else:
+            arr[k] = np.zeros(shp)
+    data = _H.table_bytes(arr, {"schema": _H.SCHEMA, "source": "launch_gate r10s3_shape_table (shape only; never a launch table)"})
+    path.write_bytes(data)
+    return str(path), hashlib.md5(data).hexdigest()
+
+
+def r10s3_counterpart_argv(argv: list[str], arm: str, table: tuple[str, str] | None = None) -> list[str]:
+    """The OTHER arm's argv from this one: only `--r10-hier-feed` (and, for const, the table flags) change; `--out` is left alone (the capture builds, never writes)."""
+    if arm == "h":
+        if table is None:
+            raise GateError("r10s3_counterpart_argv: building R10-F's counterpart of an R10-H argv needs a table")
+        a = set_flag(argv, "--r10-hier-feed", ["const"])
+        a = set_flag(a, "--r10-hier-const", [table[0]])
+        return set_flag(a, "--r10-hier-const-md5", [table[1]])
+    a = set_flag(argv, "--r10-hier-feed", ["live"])
+    a = set_flag(a, "--r10-hier-const", None)
+    return set_flag(a, "--r10-hier-const-md5", None)
+
+
+def r10s3_hf_compare(model_a, model_b, breakdown: Callable[[Any], dict] | None = None) -> tuple[list[str], dict]:
+    """SPEC sec. 1.4 (1) / WP9: the R10-H and R10-F builds hold the SAME parameter set -- `param_breakdown_v3`, the parameter / buffer name-and-shape sets and the total count, all EQUAL."""
+    out: list[str] = []
+    det: dict[str, Any] = {}
+    sa = {k: tuple(v.shape) for k, v in model_a.state_dict().items()}
+    sb = {k: tuple(v.shape) for k, v in model_b.state_dict().items()}
+    pa, pb = sum(p.numel() for p in model_a.parameters()), sum(p.numel() for p in model_b.parameters())
+    det.update({"n_params_this": int(pa), "n_params_counterpart": int(pb), "n_state_keys_this": len(sa), "n_state_keys_counterpart": len(sb)})
+    if pa != pb:
+        out.append(f"R10S3 H==F: the parameter COUNT differs between the two arms' builds ({pa} vs {pb}): the arms must hold the same parameter set (SPEC sec. 1.4 (1))")
+    only_a, only_b = sorted(set(sa) - set(sb)), sorted(set(sb) - set(sa))
+    shape = sorted(k for k in set(sa) & set(sb) if sa[k] != sb[k])
+    if only_a or only_b or shape:
+        det["only_this"], det["only_counterpart"], det["shape_differs"] = only_a[:12], only_b[:12], shape[:12]
+        out.append(f"R10S3 H==F: the state_dict differs between the arms (only this arm: {only_a[:4]}, only the other: {only_b[:4]}, shape: {shape[:4]})")
+    if breakdown is not None:
+        ba, bb = {k: int(v) for k, v in breakdown(model_a).items()}, {k: int(v) for k, v in breakdown(model_b).items()}
+        det["param_breakdown"] = {"this": ba, "counterpart": bb}
+        if ba != bb:
+            out.append(f"R10S3 H==F: param_breakdown_v3 differs between the arms: {ba} vs {bb}")
+    return out, det
+
+
+def r10s3_build_reasons(ctx: "Ctx", T, argv: list[str], model, args, scratch: Path) -> tuple[list[str], dict]:
+    """G-DVB, the S3 profiles' own build checks (inert without `prof["r10s3"]`): (1) the BUILT hier feed is this arm's and `uplink_grad` is True (Q10: named in the argv, checked here BESIDE the
+    trainer's G-DVB entry); (2) the H == F parameter-count check: the COUNTERPART arm is built from this argv with the one flag flipped (R10-F's from a shape-only table), the same capture the model
+    job used, and the two parameter sets must be equal. Arm `r10s3_hf_skew` (a regression): the counterpart loses one module before the comparison."""
+    s3 = ctx.prof.get("r10s3")
+    if not s3:
+        return [], {"on": False}
+    out: list[str] = []
+    det: dict[str, Any] = {"on": True, "arm": s3["arm"]}
+    from tanitad.refs import refcv10_hier as _H
+    feed = getattr(model, _H.FEED_ATTR, None)
+    det["built_feed"] = feed
+    if feed != s3["feed"]:
+        out.append(f"R10S3: the BUILT model's hier feed is {feed!r} but profile {ctx.prof['name']} is the {s3['feed']!r} arm")
+    cfg = getattr(model, "cfg", None)
+    det["uplink_grad_built"] = getattr(cfg, "uplink_grad", None)
+    if getattr(cfg, "uplink_grad", None) is not True:
+        out.append(f"R10S3 (MM Q10): the BUILT `cfg.uplink_grad` is {getattr(cfg, 'uplink_grad', None)!r}, not True: the uplink is ON in both arms (structurally inert in R10-F)")
+    if model is None:
+        return out + ["R10S3: no built model to compare against the counterpart arm"], det
+    try:
+        tab = r10s3_shape_table(scratch / "r10s3_shape_table.json") if s3["arm"] == "h" else None
+        cp_argv = r10s3_counterpart_argv(argv, s3["arm"], tab)
+        det["counterpart_argv_flipped"] = {"--r10-hier-feed": flag_values(cp_argv, "--r10-hier-feed")}
+        cap = run_trainer_until(T, cp_argv, "model")
+        other = cap["model"]
+        if arm_is(ctx, "r10s3_hf_skew"):                  # the regression: one module exists in only one arm
+            victim = next((n for n, _ in other.named_children() if n == "r10_tgp"), None) or next(n for n, _ in other.named_children())
+            delattr(other, victim)
+            det["arm_skew_removed"] = victim
+        bd = (lambda m: T.v3.param_breakdown_v3(m)) if hasattr(getattr(T, "v3", None), "param_breakdown_v3") else None
+        r, d = r10s3_hf_compare(model, other, bd)
+        det["h_eq_f"] = d
+        out += r
+        del other, cap
+    except Exception as e:                                # noqa: BLE001 -- a crash is not a pass
+        out.append(f"R10S3 H==F: the counterpart arm could not be built: {type(e).__name__}: {str(e)[:300]}")
+    return out, det
+
+
+_R10S3_TELEMETRY = ("r10_tgp", "r10_tgp_nll", "r10_tgp_n_valid", "r10_tgp_tf_frac", "r10_tgp_valid_frac", "r10_man_tf_frac",
+                    "r10_str", "r10_str_n_windows", "r10_str_n_labelled", "r10_str_n_bvalid", "r10_str_n_dvalid")
+
+
+def r10s3_live_reasons(prof: dict, rows: list[dict], records: dict | None, probe: dict | None) -> tuple[list[str], dict]:
+    """G-LIVE of the S3 profiles (inert without `prof["r10s3"]`), on the smoke's rows, its per-parameter gradient records (`{name: {numel, steps, nz_steps, ...}}`) and the planner-to-phi_tac probe:
+      * every logged row carries the L8 telemetry as finite numbers; the strategic label join reached the whole batch; the TGP had valid goals and the strategic loss saw valid bearing AND distance labels;
+      * R10-H: every parameter of `core.decoder.r10_goal_mod.*` / `r10_goal_sel.*` took a non-zero gradient; R10-F: EVERY one of them read EXACTLY 0.0 (nz_steps == 0) -- the no-goal row;
+      * MM Q10 (SPEC sec. 8.1): the PLANNER loss reaches `phi_tac` in R10-H (> 0) and reads EXACTLY 0.0 in R10-F, each with a control that the same probe reads `core.decoder.*` as live."""
+    s3 = prof.get("r10s3")
+    if not s3:
+        return [], {"on": False}
+    arm = s3["arm"]
+    out: list[str] = []
+    det: dict[str, Any] = {"on": True, "arm": arm, "n_rows": len(rows)}
+    if not rows:
+        return ["R10S3: the smoke has no logged row: the L8 telemetry cannot be read (declared and untested is a FAIL)"], det
+    for k in _R10S3_TELEMETRY:
+        bad = [r.get("step") for r in rows if not (isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and math.isfinite(r.get(k)))]
+        if bad:
+            out.append(f"R10S3: `{k}` is missing or non-finite on {len(bad)} of {len(rows)} smoke row(s) (steps {bad[:5]}): the L8 term is not wired into the loss telemetry")
+    if not out:
+        short = [r.get("step") for r in rows if float(r["r10_str_n_labelled"]) != float(r["r10_str_n_windows"])]
+        if short:
+            out.append(f"R10S3: `r10_str_n_labelled` != `r10_str_n_windows` on {len(short)} row(s) (steps {short[:5]}): the strategic label join did not reach the whole batch")
+        tot = {k: sum(float(r[k]) for r in rows) for k in ("r10_tgp_n_valid", "r10_str_n_bvalid", "r10_str_n_dvalid")}
+        det["totals"] = tot
+        for k, w in (("r10_tgp_n_valid", "no TGP window had a valid 4 s goal"), ("r10_str_n_bvalid", "no window had a valid strategic bearing label"), ("r10_str_n_dvalid", "no window had a valid strategic distance label")):
+            if not tot[k] > 0:
+                out.append(f"R10S3: `{k}` totals 0 over the smoke: {w} (the head reads nothing)")
+    recs = records or {}
+    names = sorted(n for n in recs if n.startswith(R10S3_GOAL_PREFIXES))
+    det["goal_params"] = {n: int(recs[n]["nz_steps"]) for n in names}
+    if not names:
+        out.append(f"R10S3: no trainable parameter under {R10S3_GOAL_PREFIXES} was recorded: the goal modulation / selection modules are not in the optimiser")
+    elif arm == "h":
+        dead = [n for n in names if not int(recs[n]["nz_steps"])]
+        if dead:
+            out.append(f"R10S3 (R10-H): {len(dead)} goal-path parameter(s) received ZERO gradient over the smoke: {dead[:4]} -- the TGP feed does not reach the planner (declared-but-unreachable)")
+    else:
+        live = [n for n in names if int(recs[n]["nz_steps"])]
+        if live:
+            out.append(f"R10S3 (R10-F): {len(live)} goal-path parameter(s) received a NON-ZERO gradient: {live[:4]} -- the const arm must read EXACTLY 0.0 there (the no-goal row): a live path leaks the hierarchy into R10-F")
+    if not probe:
+        out.append("R10S3 (MM Q10): the planner-to-phi_tac probe never ran (no training step reached `phi_tac`) -- the uplink asymmetry is unmeasured")
+    elif probe.get("error"):
+        out.append(f"R10S3 (MM Q10): the planner-to-phi_tac probe failed: {str(probe['error'])[:300]}")
+    else:
+        det["uplink_probe"] = dict(probe)
+        if not float(probe.get("control_abs", 0.0)) > 0.0:
+            out.append("R10S3 (MM Q10): the probe's control read 0 -- the planner loss reached NO `core.decoder.*` parameter, so a zero at `phi_tac` would say nothing (a broken probe)")
+        up = float(probe.get("planner_abs", 0.0))
+        if arm == "h" and not up > 0.0:
+            out.append("R10S3 (MM Q10, R10-H): the PLANNER loss reaches `phi_tac` with exactly 0.0 -- the uplink is dead in R10-H (uplink_grad / the live feeds are cut): H and F would not differ in the tactical layer's training signal")
+        if arm == "f" and up != 0.0:
+            out.append(f"R10S3 (MM Q10, R10-F): the PLANNER loss reaches `phi_tac` with {up!r}, not exactly 0.0 -- a live feed survives in R10-F")
+    return out, det
+
+
+def expand_admitted_dead(prof: dict, argv: list[str], groups: list[dict]) -> dict[str, str]:
+    """The profile's `live_dead_admitted` rows whose FLAG is in the launch argv -> {leaf group: reason}. A row whose group ends in `*` is a PREFIX row: it admits every group of the smoke whose name starts with the
+    prefix (R10-F's `core.decoder.r10_goal_mod.*`, one group per decoder layer, whose count the profile cannot know). An exact row admits that group only."""
+    out: dict[str, str] = {}
+    for g, flag, why in prof.get("live_dead_admitted", ()):
+        if not has_flag(argv, flag):
+            continue
+        text = f"{why} [admitted while {flag} is in the argv]"
+        if g.endswith("*"):
+            out.update({e["group"]: text for e in groups if e["group"].startswith(g[:-1])})
+        else:
+            out[g] = text
+    return out
+
+
+def r10s3_uplink_probe(model, out: dict, holder: list, arm_name: str | None = None) -> dict:
+    """The planner-to-phi_tac measurement on ONE training step's loss dict: the absolute gradient sum of the planner objective (`traj` + `cls`, attached) w.r.t. `phi_tac`'s output(s) (held by a forward
+    hook), and the control: the same objective w.r.t. the `core.decoder.*` parameters. `autograd.grad(..., retain_graph=True, allow_unused=True)` leaves the trainer's own backward untouched; an unused
+    input (R10-F: no path) is exactly 0.0."""
+    import torch
+    rec: dict[str, Any] = {"n_phi_outputs": len(holder)}
+    try:
+        planner = out["traj"] + out["cls"]
+        rec["planner_requires_grad"] = bool(planner.requires_grad)
+        zs = [z for z in holder if torch.is_tensor(z) and z.requires_grad]
+        gz = torch.autograd.grad(planner, zs, retain_graph=True, allow_unused=True) if zs and planner.requires_grad else []
+        rec["planner_abs"] = float(sum(float(g.abs().sum()) for g in gz if g is not None))
+        ctl = [p for n, p in model.named_parameters() if n.startswith("core.decoder.") and "r10_" not in n and p.requires_grad]
+        if arm_name == "r10s3_probe_blind":
+            ctl = [torch.nn.Parameter(torch.zeros(1))]                    # the regression: a probe that reads an unused tensor
+        gc = torch.autograd.grad(planner, ctl, retain_graph=True, allow_unused=True) if ctl and planner.requires_grad else []
+        rec["control_abs"] = float(sum(float(g.abs().sum()) for g in gc if g is not None))
+        rec["n_control_params"] = len(ctl)
+    except Exception as e:                                # noqa: BLE001 -- recorded, never a pass
+        rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+    return rec
+
+
+# --------------------------------------------------------------------------------------------- #
 # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
 # --------------------------------------------------------------------------------------------- #
 #: The PI, 2026-10-26 (option (a), cap 6 Thor-hours): "fine-tune ONLY the map-only modules (refine + near +
@@ -3769,6 +4216,7 @@ def profile_argv_rules(prof: dict, argv: list[str], options: dict | None = None,
     refusals += dose_controller_static_reasons(argv)[0]            # K2DC: --map-hires-share-* declared without a target / incoherent (inert without any of the four flags)
     refusals += r10bev_dose_static_reasons(argv)[0]                # R10-BEV dose: --r10-bev-share-* declared without a target / incoherent (inert without any of the four flags)
     refusals += r10dose_static_reasons(argv)[0]                    # refcv10 P4 dose: --r10-dose-* declared without terms / incoherent (inert without any of the five flags)
+    refusals += r10s3_argv_reasons(prof, argv)[0]                  # refcv10 S3 (r10s3-h / r10s3-f): the run directory carries its arm, the reseed / md5 forms (inert without `prof["r10s3"]`)
     return refusals, pi_pending_reasons(prof, argv)
 
 
@@ -5743,6 +6191,14 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
     # refcv10 P1 R10-WPS: `r10_wps` is written by `refcv10_wps.loss_term` (the UNWEIGHTED loss, attached) on EVERY training step once the heads are built; the labelled-window / valid-waypoint counts ride beside it.
     "w_r10_wps": (lambda a: bool(getattr(a, "r10_wps", False)) and _w(a, "w_r10_wps") > 0,
                   ("r10_wps", "r10_wps_drv", "r10_wps_occ", "r10_wps_dist", "r10_wps_n_labelled", "r10_wps_n_wp"), 1.0, "refcv10 P1 R10-WPS: waypoint scene supervision on the bev_wp samples"),
+    # refcv10 S3 L8-A: `r10_tgp` is the UNWEIGHTED attached Laplace NLL written by `compute_losses_v3` (`_r10_l8_loss_terms`) on EVERY training step once the head is built; the teacher / valid fractions and the
+    # NLL / valid-count ride beside it. The head's parameters and `r10_goal_mod` / `r10_goal_sel` need a gradient through the leaf check of `judge_live` (R10-F's goal path is admitted dead by name and read as EXACT 0.0).
+    "w_r10_tgp": (lambda a: bool(getattr(a, "r10_tgp", False)) and bool(getattr(a, "refcv8", False)) and _w(a, "w_r10_tgp") > 0,
+                  ("r10_tgp", "r10_tgp_nll", "r10_tgp_n_valid", "r10_tgp_tf_frac", "r10_tgp_valid_frac"), 1.0, "refcv10 S3 L8-A: the tactical goal point's Laplace NLL at t_g (4.0 s) on the scene hook's detached agent / BEV tokens"),
+    # refcv10 S3 L8-C: `r10_str` is the strategic goal loss (`refcv10_str.loss_term`), written on EVERY training step; its label counts ride beside it (the join must reach the whole batch: r10s3_live_reasons).
+    "w_r10_str": (lambda a: bool(getattr(a, "r10_strategic_tac", False)) and bool(getattr(a, "no_strategic", False)) and bool(getattr(a, "r10_str_labels", None)) and _w(a, "w_r10_str") > 0,
+                  ("r10_str", "r10_str_bearing", "r10_str_dist", "r10_str_n_windows", "r10_str_n_labelled", "r10_str_n_bvalid", "r10_str_n_dvalid"), 1.0,
+                  "refcv10 S3 L8-C: the strategic goal loss (cosine bearing + L1 tanh distance) against the 10 s log position, on the re-opened strategic -> tactical edge"),
     "w_r8_drivable": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_drivable") > 0
                       and bool(getattr(a, "r8_critic_drivable", False))
                       and str(getattr(a, "map_hires", "off")) == "on", ("r8_drv",), 1.0,
@@ -6554,7 +7010,24 @@ def run_smoke(ctx: Ctx, T, argv: list[str], *, snapshot: str) -> dict:
             pl = batch.get("pose_last") if isinstance(batch, dict) else None
             cur_v0["v0"] = pl[:, 3] if pl is not None else None
             bev_warp_observe(rec, batch)                     # E1-REC4 (T1): which windows carry history; a batch without `bw_has` is ignored
-        out = _orig(model, batch, device, *a, **k)
+        # refcv10 S3 (profiles r10s3-h / r10s3-f; MM Q10): ONE planner-to-phi_tac measurement on the FIRST training step (hooks only: the trainer's own forward / backward are untouched)
+        _s3 = ctx.prof.get("r10s3")
+        _s3_hold, _s3_hook = None, None
+        if _s3 and _s3.get("uplink_probe") and model.training and "r10s3_uplink" not in rec and getattr(model, "phi_tac", None) is not None:
+            if arm_is(ctx, "r10s3_h_uplink_cut"):           # regression arm: R10-H's uplink is cut (uplink_grad False after the build)
+                object.__setattr__(model.cfg, "uplink_grad", False)
+            if arm_is(ctx, "r10s3_f_leak"):                 # regression arm: R10-F's feeds are live again after the build
+                from tanitad.refs import refcv10_hier as _s3h
+                setattr(model, _s3h.FEED_ATTR, _s3h.LIVE)
+            _s3_hold = []
+            _s3_hook = model.phi_tac.register_forward_hook(lambda m_, i_, o_: _s3_hold.append(o_))
+        try:
+            out = _orig(model, batch, device, *a, **k)
+            if _s3_hold is not None and isinstance(out, dict):
+                rec["r10s3_uplink"] = r10s3_uplink_probe(model, out, _s3_hold, ctx.arm)
+        finally:
+            if _s3_hook is not None:
+                _s3_hook.remove()
         h = ctx.prof.get("map_hires") or {}
         if arm_is(ctx, "map_drivable_only_logging") and isinstance(out, dict):
             # G-MAP's arm RL1: every per-class 10 cm key is logged for DRIVABLE only, in train
@@ -6831,6 +7304,11 @@ def nontrain_rows(argv: list[str], steps: int | None = None) -> list[int]:
         n = int(steps if steps is not None else ((flag_values(argv, "--steps") or ["0"])[0]))
     except ValueError:
         return []
+    if steps is None and flag_values(argv, "--stop-at-step"):
+        try:                          # refcv10 S3 (WP8 StopPlan): the loop's final step is --stop-at-step K, not --steps (the trainer refuses K > --steps)
+            n = min(n, int(flag_values(argv, "--stop-at-step")[0]))
+        except ValueError:
+            pass                      # malformed: the trainer's own refusal names it
     if n <= 1:
         return []
     rows: set[int] = set(m for m in TRAINER_MILESTONES if m < n)
@@ -7588,6 +8066,15 @@ def smoke_argv(base: list[str], steps: int, log_every: int, alarm_flag: str | No
         out = set_flag(out, "--map-hires-share-every", [str(every_dc)])
         dep["--map-hires-share-every"] = (f"{(dce or ['250'])[0]} -> {every_dc} (the largest multiple of --log-every {L} inside the {steps}-step smoke: "
                                           f"EXACTLY ONE controller firing, on the last logged row; its cost is excluded from s/step)")
+    sa = flag_values(base, "--stop-at-step")
+    if sa:
+        # refcv10 S3 (MM 4a3d05 2026-12-11, at the WP9 review): `--stop-at-step 21837` is a STEP of the launch, and the smoke's `--steps 100` makes
+        # the trainer refuse it ('must lie in (0, --steps]') before step 1. DROPPED, not rewritten: a stop equal to --steps is the inactive plan
+        # (`StopPlan.active` False, `is_final(steps)` True) -- exactly what a stop AT the smoke's last step would be -- and a rewrite to the smoke
+        # length would make G-CKPT's resume leg (--steps smoke + extra, resuming AT that step) refuse 'nothing to do'. The ACTIVE stop is pinned
+        # by WP5's unit tests (tests/test_r10_s3_resume.py) and by the fire kit, not by G-LIVE.
+        out = set_flag(out, "--stop-at-step", None)
+        dep["--stop-at-step"] = f"{sa[0]} -> dropped (inside the {steps}-step smoke the stop equals --steps: the inactive plan)"
     gs = flag_values(base, "--b1-guard-step")
     try:
         late = bool(gs) and int(gs[0]) > steps
@@ -10237,6 +10724,10 @@ def job_model(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
         mor_, mod_ = map_only_built_reasons(ctx.prof, ctx.argv, model)     # refcv8-mapft only (inert otherwise)
         det["map_only"] = mod_
         reasons += mor_
+        s3b_, s3bd_ = r10s3_build_reasons(ctx, T, argv, model, args, scratch)   # refcv10 S3 (r10s3-h / r10s3-f): the built feed, uplink_grad, the H == F parameter-count check (inert otherwise)
+        if s3bd_.get("on"):
+            det["r10s3"] = s3bd_
+        reasons += s3b_
         try:                                              # refcv9-full family: the declared levers' attach hops still exist in the trainer
             _tsrc = (Path(ctx.tree) / ctx.prof["trainer"]).read_bytes().decode("utf-8", "replace")
         except OSError:
@@ -10758,9 +11249,7 @@ def job_smoke(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
         import torch
         ev = evs["G-LIVE"]
         ev["inputs_read"] = all_inputs
-        admitted = {g: f"{why} [admitted while {flag} is in the argv]"
-                    for g, flag, why in ctx.prof.get("live_dead_admitted", ())
-                    if has_flag(ctx.argv, flag)}
+        admitted = expand_admitted_dead(ctx.prof, ctx.argv, gt["groups"])      # a row whose group ends in `*` admits every smoke group under that prefix (R10-F's r10_goal_mod.<layer> rows)
         reasons, det = judge_live(terms, problems, run1["steps"], expect_steps=steps,
                                   summary=summ1, train_rows=train_rows(rows1), grads=gt,
                                   prior=run1["prior"], exit_msg=run1.get("exit"),
@@ -10785,6 +11274,10 @@ def job_smoke(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
         fpr_, fpd_ = full_profile_live_reasons(ctx.prof, ctx.argv, argv1, train_rows(rows1), cfg1, run_dir)   # refcv9-full family
         det["full_profile"] = fpd_
         reasons += fpr_
+        s3r_, s3d_ = r10s3_live_reasons(ctx.prof, train_rows(rows1), run1["grads"], run1.get("r10s3_uplink"))      # refcv10 S3: L8 telemetry, R10-H live / R10-F exact-zero goal path, the planner-to-phi_tac probe (inert otherwise)
+        if s3d_.get("on"):
+            det["r10s3"] = s3d_
+        reasons += s3r_
         wcr_, wcd_ = wcost_reasons(ctx.prof, ctx.argv, run1.get("wcost_lines"))      # refcv9 W-COST (K2-WCOST): --w-r8-drivable == 0.1 / R of THIS smoke; {} when not entered
         if wcd_:
             det["wcost"] = wcd_

@@ -1464,11 +1464,18 @@ def expected_grad_unreachable(args) -> dict[str, str]:
     return out
 
 
+#: refcv10 S3 (MM Q11, SPEC_REFCV10_S3 sec. 8.1): `--r10-strategic-tac` RE-OPENS these six of the `--no-strategic` rows (the strategic -> tactical edge, trained by the strategic goal loss), so
+#: with the flag in argv they are NOT expected grad-unreachable. ``core.decoder.ctx_to_cond`` and ``core.route_head`` stay bypassed. Written independently of the model-side list
+#: (`refc_v3.RefCV3Model.R10_STR_TAC_MODULES`); tests/test_r10_s3_wiring.py holds the two equal.
+R10_STR_TAC_REOPENED: tuple[str, ...] = ("core.strategic.gru", "core.strategic.proj", "nav_to_str", "str_goal_head", "gstr_embed", "gstr_film")
+
+
 def expected_bypass_unreachable(args) -> dict[str, str]:
     """``{module path: why}`` -- GRAD_UNREACHABLE_BYPASS_RULES evaluated on argv (the refcv7
-    restart freeze): a row is ON when its flag is in argv."""
+    restart freeze): a row is ON when its flag is in argv, EXCEPT the six rows `--r10-strategic-tac` re-opens (Q11)."""
+    reopened = set(R10_STR_TAC_REOPENED) if bool(_a(args, "r10_strategic_tac", False)) else set()
     return {p: why for p, flag, why in GRAD_UNREACHABLE_BYPASS_RULES
-            if bool(_a(args, _BYPASS_ARGV[flag], False))}
+            if bool(_a(args, _BYPASS_ARGV[flag], False)) and p not in reopened}
 
 
 def _built_module(model, path: str) -> bool:
