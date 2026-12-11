@@ -455,3 +455,16 @@
 * relaunch_when_mem.py 14 started 05:44Z (two readings 300 s apart). If BS_s0 dies on host memory again: move runs/BS_s0/train aside again and ask the PI to pause a heavy job, or to approve a pagefile increase (system setting: PI's call).
 
 ## 2026-12-11T05:51:43Z MM: chain attempt 4 relaunched 05:49Z; train_BS_s0 started 05:50:32Z (15.5 GiB free); read relaunched 05:51Z; waiter on bs_chain.rc
+
+## 2026-12-11T07:06:38Z MM: B-s arms TRAINED (chain RC 0, 07:02Z); kit landed 85d96bfd; read running
+* train_BS_s0 05:50-06:24Z rc 0, train_BS_s1 06:25-07:02Z rc 0; both ARM_DONE (run-record check incl. along_sup). along_sup on all 60 log lines: s0 1.905 -> 0.639 (min 0.259), s1 0.842 -> 0.801 (min 0.309); along_sup_n ~1,240-1,360 per interval; levers.along_sup {1.0, swap} both. ckpt sha256 s0 f69f784e..., s1 16cf3766... (run_logs/bs_train/CKPT_SHA256.txt; checkpoints stay on C: as T6/T9/BHD).
+* Smoke probe on the real bank (asup_bs.json): n_swapped 45/64 and 52/64; term at init 8.91 / 15.85 (heavy tail: median abs(dv_tgt) 0.56 / 1.22 m/s, mean dv_tgt +1.02 / +1.65); head gradient from the term alone > 0; prior and head_o.2 controls exactly 0.0; zero mask exactly 0.0. The SCOUT estimate (~1.45 at dv_hat 0) came from eval-time gaps, not the training swap: the training swap carries larger gaps.
+* Landed 85d96bfd: kit12 (71 files incl. AM1 edits, mutant-gap tests, records, status note in KIT12_LAUNCH.md), mm_bs, register H-ST-BS-1 ARMS TRAINED. run_logs/bs_train/ (31 records + CKPT_SHA256) prepared, lands with the read.
+* Read relaunched 07:03:38Z (bs_roll --diff, then 4 BS rollouts + 2 replays + 2 dv_hat replays + the read; ~3-4 h CPU). Waiter on bsr/run_bs_read.rc.
+
+## 2026-12-11T12:34:18Z MM: B-s READ done (12:29:45Z, READS_DONE): S-NO-EFFECT + HEAD-PARTIAL; PI card written
+* RESULT_BS.json (next_recov/bsr): controls P0, C1-C5 PASS. D_S = BS - T9r -0.363 m [-0.521, -0.194] (s0 -0.467, s1 -0.260) => whole CI inside +/-1.0 m => S-NO-EFFECT (lowering beyond F 0.248 m, both seeds < 0, a third of the bar). r 0.143 / 0.036 => HEAD-PARTIAL. Stated guess matched both names.
+* Beside: BS - BHD -0.378 m; BS - T6 -0.905 m [-1.216, -0.619]; beta 0.894 (T9r 0.931); aged LONGITUDINAL speed MAE -0.097 m/s and along MAE -0.315 m BETTER beyond floor; other families NOT-SEPARATED (aged STRATEGIC NOT-SEPARATED; fresh arcs 30/50/80 NOT-SEPARATED); fresh guard none worse; trunk cost ade +0.145 / +0.093 vs BHD.
+* Read wall: rollouts 07:04-07:29Z, then BS_s1 fresh waited 4.4 h on the memory gate (other sessions), done 12:29:45Z.
+* Committed meaning: next B-s at a larger W or on all windows (PI card next_recov/PI_CARD_BS_AFTER.md; MM recommends W 4.0, swap windows). Needs the PI go.
+* Landing (hold bi): next_recov/bsr (no tmp/out/replay; out/t1 116 MB + replay 6.1 MB stay on F:, re-creatable from the C: checkpoints), run_logs/bs_train, mm_bs, card, register READ.
