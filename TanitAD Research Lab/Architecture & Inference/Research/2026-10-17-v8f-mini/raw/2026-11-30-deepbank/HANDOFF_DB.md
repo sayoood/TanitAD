@@ -468,3 +468,12 @@
 * Read wall: rollouts 07:04-07:29Z, then BS_s1 fresh waited 4.4 h on the memory gate (other sessions), done 12:29:45Z.
 * Committed meaning: next B-s at a larger W or on all windows (PI card next_recov/PI_CARD_BS_AFTER.md; MM recommends W 4.0, swap windows). Needs the PI go.
 * Landing (hold bi): next_recov/bsr (no tmp/out/replay; out/t1 116 MB + replay 6.1 MB stay on F:, re-creatable from the C: checkpoints), run_logs/bs_train, mm_bs, card, register READ.
+
+## 2026-12-11T12:38:36Z MM: read landed 2afbd0c1; backups banked 2c6c44b7 and deleted; oracle-ceiling agent started
+* Landed 2afbd0c1 (read port, RESULT_BS, run records + CKPT_SHA256, card, register READ) and 2c6c44b7 (kit12/history_am1, mm_bs/am1_check); ls-remote == local both times.
+* Deleted (DELETIONS.log): C:/Users/Admin/deepbank/bak_kit12 (250,744 B), mm_am1_check (5,198 B), bs_suite_tmp (5,930 B). C: 4.8 GB free (others' load; own temp now negligible).
+* 0-GPU item while the PI card waits: a Sonnet agent builds a PRE-REGISTERED post-hoc oracle ceiling in next_recov/ceil/ (PREREG_CEIL_BS.md frozen before data; T9r plans + g * dv_tgt * t_k, g 0.25/0.5/1.0; names CEIL-CLEARS / CEIL-SHORT / CEIL-STRADDLES; controls C0-C3). If it reads CEIL-SHORT, PI_CARD_BS_AFTER's W 4.0 recommendation must change before any go is acted on.
+
+## 2026-12-11T12:43:00Z MM: oracle ceiling CEIL-CLEARS (verified); card + register updated
+* next_recov/ceil (Sonnet agent; MM checked the prereg sha 6af6a370 and that it was frozen at 12:41:01Z before RESULT at 12:41:50Z): D_ceil -4.356 m [-5.253, -3.468]; g 0.25 -1.506, g 0.5 -2.794; controls P0, C0-C3 pass; 8 tests pass. Post-hoc, pre-roll fixed, NOT a rollout.
+* Meaning for the card: the lever has headroom; B-s falls short on the head saying the gap. Recommendation stays W 4.0. Waiting on the PI's choice (PI_CARD_BS_AFTER.md).

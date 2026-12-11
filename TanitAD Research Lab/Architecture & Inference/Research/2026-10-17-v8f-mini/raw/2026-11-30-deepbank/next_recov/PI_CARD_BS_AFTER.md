@@ -47,3 +47,22 @@ four families read that.
 Next steps on a go: freeze PREREG_L2_BS4 (primary D_S4 = BS4 - T9r, the same names, bar 1.0 m and F 0.248 m; secondary r with
 the same bars; beside BS4 - BS), build kit13 from kit12 (one changed argv value, G-DVB entry for its value), launch gate, train,
 read. Not covered by this card: a third seed, the head-only (`h.detach`) arm, a per-knot head.
+
+## Ceiling check (MEASURED 2026-12-11, `next_recov/ceil/RESULT_CEIL_BS.json`, PREREG_CEIL_BS sha 6af6a370, frozen 12:41:01Z before data)
+Tier: T1-kin aged P30 dumps, post-hoc per-window plan edit, pre-roll held fixed. NOT a rollout: an upper bound for a head that is
+right at each window. Same estimator as the read (paired episode-cluster bootstrap, 141 episodes, B 2000, rng 0, seeds pooled).
+T9r's plans get the perfect speed shift, scaled by g: a'_k = a_k + g * dv_tgt * t_k (the form BS's own head uses, `v8f_mini.py:988-993`).
+
+| g | D vs T9r (m) | 95 % CI |
+|---|---|---|
+| 0.25 | -1.506 | [-1.727, -1.295] |
+| 0.5 | -2.794 | [-3.244, -2.366] |
+| 1.0 | **-4.356** | [-5.253, -3.468] => **CEIL-CLEARS** |
+
+* Controls pass: g 0 reproduces the read exactly (5.4774 / 5.2405 m); g -1 raises the excess (+6.995 m); dropping t_k moves D by
+  2.85 m; the window set equals the read's.
+* A perfect head removes 81 % of T9r's excess (5.359 -> 1.003 m). Even a quarter of the gap, said with the right sign at each window,
+  clears the bar in this bound. So the lever has the headroom; what B-s lacks is a head that says the gap (r 0.143 / 0.036).
+* Limits: the pre-roll is held fixed, so the real arm can do better or worse; the edit is along the reference tangent while BS shifts
+  along the ego x axis (UNVERIFIED how much that differs); it does not say whether W 4.0 raises the head's output.
+* Recommendation unchanged: option 1, B-s at W 4.0.
