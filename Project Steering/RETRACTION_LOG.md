@@ -19281,3 +19281,20 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 
 **Class / rule: C5 (a scalar off a noisy curve at one point), and A PROBE'S INTERNAL VALUE IS NOT A MEASUREMENT OF THE DATA.** Before quoting a number from a smoke record, read how the probe made it; never describe a training curve by
 its two end lines.
+
+## RETR-2026-12-12-REFITLOSS: "the scorer line is exhausted / more data is a weak bet" (REFe MM)
+
+**What was said.**
+- `GOALS_AND_CLAIMS.md`, H-REFE-LEVEL3-1 READ (2026-12-10): "the scorer line on this pool is exhausted with the trunk adapted too". Level 2's read says the same of the frozen-trunk line.
+- To the PI on 2026-12-11: the F-RJ5 download "looks like a weak bet: three different data pools all failed the same way, and more data made it worse".
+
+**What is true (MEASURED, D-REFE-REFITLOSS-1).** Every one of those refits also changed the training loss, from C1's BCE to a focal loss with gamma 2. On the linear read-out that change alone costs 1.55 PDMS [1.30, 1.80] out of fold. The NULL-CV reads stand for their recipes. They do not show that data, capacity or trunk adaptation cannot help.
+
+**How it was found.** The stored out-of-fold logits showed the refitted heads beating C1 on the focal loss and losing on log-loss and ranking. C1's calibration slope of 1.00 pointed to a different training loss, and the trainer's source confirmed it.
+
+**Impact.** Six cards (SAFE-HEAD, EP-HEAD, DATA-SCALE, Level 2, Level 3, SSPOOL) and their GPU time, including about 69 GPU-h (ESTIMATED) of Level 3 training, could not separate their lever from the loss. No download was decided on the wrong reading.
+
+**Class / rule: A LEVER SHARED BY EVERY ARM IS INVISIBLE TO EVERY ARM.**
+- The trained arms agreed with each other because they shared the defect. Agreement between arms is not evidence about a setting they have in common.
+- A fine-tune card must diff its recipe against the recipe that made its starting checkpoint, loss included, and either keep each difference or give it an arm of its own.
+- A refit that keeps the original loss must hold the original's level. If it cannot, fix that before reading any lever on top.
