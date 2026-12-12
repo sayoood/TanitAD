@@ -32,7 +32,7 @@ for name, need, argv in STEPS:
             rc = subprocess.run([PY] + argv, env=env, stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=B).returncode
         t = open(log, encoding="utf-8", errors="replace").read()
         if rc == 0: break
-        if "MemoryError" in t or "Unable to allocate" in t or "DefaultCPUAllocator" in t or "1455" in t:
+        if "MemoryError" in t or "Unable to allocate" in t or "DefaultCPUAllocator" in t or "WinError 1455" in t:
             say(f"{name}: rc {rc}, memory; pause 600 s"); time.sleep(600); continue
         break
     if rc != 0:

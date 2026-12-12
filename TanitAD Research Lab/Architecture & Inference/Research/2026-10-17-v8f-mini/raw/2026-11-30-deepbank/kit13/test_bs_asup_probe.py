@@ -37,11 +37,11 @@ def ck():
     return m
 
 
-def record(probe, lc, w=1.0, windows="swap"):
+def record(probe, lc, w=4.0, windows="swap"):
     return {"schema": "bs-asup-v1", "arm": "BS4_s0", "mode": "real", "selfcheck_sha256": SHA, "w": w, "windows": windows, "probe": probe, "label_check": lc}
 
 
-def run(pack_, w=1.0, windows="swap", steps=6):
+def run(pack_, w=4.0, windows="swap", steps=6):
     model, _ = AS._model_with_head(pack_)
     _, b, _, dag = DT.probe_parts(pack_, p=1.0, n=24)
     return bs_asup.along_sup_probe(TR, torch, model, b, dag, w, windows, steps=steps)
@@ -55,7 +55,7 @@ def test_green_swap_windows_judged_by_the_checkers_own_rule(pack, ck):
     assert probe["control_prior_grad"] == 0.0 and probe["control_head_o2_grad"] == 0.0 and probe["zero_mask_term"] == 0.0 and probe["zero_mask_head_grad"] == 0.0
     assert probe["n_control_params"]["prior"] > 0 and probe["n_control_params"]["head_o.2"] == 2 and probe["n_control_params"]["along_head"] == 4, "the controls must name parameters that exist"
     assert lc["n"] > 0 and lc["max_abs_diff"] <= 1e-5 and lc["median_abs_dv_tgt"] > 0.0 and np.isfinite(lc["mean_dv_tgt"])
-    assert abs(probe["total_minus_total_without"] - 1.0 * probe["term"]) <= 1e-4 * (1 + probe["term"])
+    assert abs(probe["total_minus_total_without"] - 4.0 * probe["term"]) <= 1e-4 * (1 + probe["term"])
 
 
 def test_green_all_windows_and_another_weight(pack, ck):

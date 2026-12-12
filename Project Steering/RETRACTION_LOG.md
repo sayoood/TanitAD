@@ -19298,3 +19298,16 @@ its two end lines.
 - The trained arms agreed with each other because they shared the defect. Agreement between arms is not evidence about a setting they have in common.
 - A fine-tune card must diff its recipe against the recipe that made its starting checkpoint, loss included, and either keep each difference or give it an arm of its own.
 - A refit that keeps the original loss must hold the original's level. If it cannot, fix that before reading any lever on top.
+
+### RETR-2026-12-13-BSFIT: "the B-s head hardly fitted its target even in training" (follows RETR-2026-12-12-BSLOSS)
+
+**Claim (MM, 2026-12-12; PREREG_L2_BS4 "Why", the entry above, and a report to the PI).** The head barely learned its target even on training rows, inferred from a flat `along_sup` curve (15-line means 1.067 -> 0.899 and 0.951 -> 0.959).
+
+**Measured.** On training rows with every row swapped (`next_recov/bs4r/HEADFIT_BS_s0|s1.json`, n 1,035 / 1,040 from 45 / 52 base windows, eval mode, controls exact) the head reads slope 0.657 / 0.641, Pearson 0.734 / 0.802 and skill 0.488 / 0.549
+against saying nothing. A loss that is flat after the first log line is also what a head gives that learned its share early. The second claim tied to it, "the head says 14 % / 4 % of the gap" (r 0.143 / 0.036), reads r as a share; r pools six model calls per window, three of
+them in the pre-roll, where the gap starts at exactly 0.
+
+**Impact.** No GPU-hour was decided on it: the W 4.0 arms were approved before it was written, and their arms, bars and names do not depend on it. It would have sent the next lever to "a new input" when the open question is whether the fit carries over to evaluation windows.
+
+**Class / rule: C3 (mechanism instead of measurement): A LOSS CURVE WITHOUT ITS BASELINE SAYS NOTHING ABOUT FIT.** Before writing "did not learn" or "learned", compute the skill against the constant prediction on the same rows. And before reading a ratio of medians
+as a share, check which calls each median pools.

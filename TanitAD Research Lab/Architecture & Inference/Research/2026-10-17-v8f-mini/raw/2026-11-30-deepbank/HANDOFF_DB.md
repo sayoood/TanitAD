@@ -485,3 +485,9 @@
 * Running detached: mm_bs/run_prelaunch_bs4.cmd (G-EVAL, G-CKPT, probe tests, dry mints, records gate -> waits for mm_bs/BS4_PREREG_LANDED.txt -> launches run_bs_chain.cmd). Out C:/Users/Admin/deepbank/bs4_prelaunch.out, rc bs4_prelaunch.rc; chain bs4_chain.out / .rc.
 * Read port + head-fit script: a Sonnet agent in next_recov/bs4r (HANDOFF_READ_BS4.md); launch run_bs4_read.cmd once it reports.
 * Disk: E: 0 B, F: 1.8 GB, C: 12 GB free. Free commit 2-9 GB (other sessions and desktop apps).
+
+## 2026-12-12T23:48:35Z MM: read port for W 4.0 built; head-fit and keyed head check; pre-launch driver fixed
+* next_recov/bs4r (Sonnet agent): 80 tests pass, port check on the B-s files exact (D_S -0.363429476373526), mutants M01-M59 RED; the full 92-mutant pass runs detached (mutants_run.out / .rc, UNVERIFIED until it ends 92 of 92). Launch line in HANDOFF_READ_BS4.md; NOT launched yet.
+* HEADFIT on training rows: BS_s0 g 0.657, Pearson 0.734, skill 0.488; BS_s1 0.641 / 0.802 / 0.549. So the earlier entry's "hardly fitted in training" is not right (RETR-2026-12-13-BSFIT).
+* r (0.143 / 0.036) pools six model calls per window, three in the pre-roll (gap 0 at the first). next_recov/dvkey: PREREG_DVKEY sha ad3dfb65 (frozen 23:46:02Z, before any keyed number), dvkey.py, dvkey_read.py, detached run_dvkey.cmd: smoke first, the six replays after run_bs4_read.rc exists.
+* prelaunch_bs4.py matched "1455" inside an ordinary number and retried a real test failure as a memory one (23:12-23:43Z). Fixed (WinError 1455), and kit13/test_bs_asup_probe.py's W fixture set to 4.0; relaunched 23:44Z, asup_probe_tests ok 23:46Z.
