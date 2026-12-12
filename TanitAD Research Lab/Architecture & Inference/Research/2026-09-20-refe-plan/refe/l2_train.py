@@ -37,7 +37,7 @@ LOSS_NAME = "qfocal"
 OPT = {"name": "AdamW", "betas": (0.9, 0.999), "eps": 1e-8}            # registered (PREREG 3); only lr / weight decay / warmup are flags
 TERMS = ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc")      # one term per output row of C1's score_head, in row order; equal weights, loss = their mean
 # the gate's deliberate-regression arms (each must make the gate / the test FAIL); honoured only in gate mode
-REGRESSION_ARMS = ("l2_fold_leak", "l2_trunk_leak", "l2_row_dropped", "l2_lr_drift", "l2_warmup_off", "l2_red_identity", "l2_wd_off", "l2_gamma_off", "l2_ep_hard", "l2_ckpt_nondet", "l2_eval_loads_c1", "l2_tf32_flipped", "l2_tf32_late")
+REGRESSION_ARMS = ("l2_fold_leak", "l2_trunk_leak", "l2_row_dropped", "l2_lr_drift", "l2_warmup_off", "l2_red_identity", "l2_wd_off", "l2_gamma_off", "l2_gamma_on", "l2_ep_hard", "l2_ckpt_nondet", "l2_eval_loads_c1", "l2_tf32_flipped", "l2_tf32_late")
 
 
 @dataclasses.dataclass(slots=True)
@@ -176,7 +176,7 @@ class L2Trainer:
         import torch
         self.torch, self.arms, self.n_folds, self.regress = torch, tuple(arms), int(n_folds), regress
         self.device = torch.device(device)
-        self.gamma = float(gamma) * (0.0 if regress == "l2_gamma_off" else 1.0)
+        self.gamma = 2.0 if regress == "l2_gamma_on" else float(gamma) * (0.0 if regress == "l2_gamma_off" else 1.0)      # l2_gamma_on (REFe-BCE): the focal exponent is BUILT at 2.0 whatever --gamma says (the mirror of l2_gamma_off, which is a no-op at gamma 0)
         self.base_lr = float(lr) * (2.0 if regress == "l2_lr_drift" else 1.0)
         self.warmup = 1 if regress == "l2_warmup_off" else int(warmup)
         self.wd = 0.0 if regress == "l2_wd_off" else float(weight_decay)

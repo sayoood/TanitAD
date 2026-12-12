@@ -223,13 +223,13 @@ def bash():
 
 
 def with_flock_shim(env, tmp_path):
-    """git-bash has no flock(1): a shim that always succeeds lets the chain's non-DRY stages (which only test markers / refusals here) run on the dev box.  Nothing in these tests reaches a GPU stage."""
-    if shutil.which("flock"):
-        return env
+    """No chain test may reach a GPU, on the dev box OR on the pod: a `flock` shim that always succeeds WITHOUT running the command (so a gpu_run is a no-op that "succeeds"), a lock and a PRIORITY file inside tmp_path.
+    A chain with a guard removed (a mutation) then cannot touch /workspace/locks/gpu.lock, nvidia-smi or the real PRIORITY file, and cannot wait on them: the test sees its markers instead."""
     d = tmp_path / "shimbin"
     d.mkdir(exist_ok=True)
     (d / "flock").write_bytes(b"#!/bin/bash\nexit 0\n")
-    return dict(env, PATH=str(d) + os.pathsep + env.get("PATH", ""))
+    (d / "flock").chmod(0o755)
+    return dict(env, PATH=str(d) + os.pathsep + env.get("PATH", ""), LOCK=str(tmp_path / "gpu.lock"), PRIO=str(tmp_path / "no_such_priority_file"))
 
 
 @pytest.mark.skipif(bash() is None, reason="no bash on this box")
@@ -279,6 +279,189 @@ def test_chain_refuses_train_without_gate_ok_and_never_writes_a_token(tmp_path):
     assert p.returncode != 0 and (tmp_path / "run" / "markers" / "CHAIN.FAILED").is_file()
     assert "TRAIN needs GATE.OK" in (tmp_path / "run" / "markers" / "CHAIN.FAILED").read_text()
     assert not list((tmp_path / "run").glob("LAUNCH_TOKEN*"))                                  # this script never writes a token
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------------- REFe-BCE: the chain's FAMILY / GAMMA / OOF_ONEPASS and the mint script (PREREG_REFE_BCE section 2, 3)
+# sha256 of the chain's DRY output (timestamps stripped) under R=/x/R RUN=/x/run PKG=/x/pkg LOGS=/x/logs, MEASURED on the SSPOOL chain at 1d16b68b BEFORE the REFe-BCE change: defaults reproduce it byte for byte
+SSPOOL_DRY_SHA256 = "4484defa6bb9317838e2d942b48f538c173f1604fe8c726f1675431eab25b6e5"
+
+
+def dry(env_over, tmp_path, script="ssp_chain.sh", base=None):
+    env = dict(os.environ, DRY="1", R="/x/R", RUN="/x/run", PKG="/x/pkg", LOGS="/x/logs")
+    for k in ("FAMILY", "GAMMA", "OOF_ONEPASS", "OOF_STEPS", "ORDER"):
+        env.pop(k, None)
+    env.update(env_over)
+    env = {k: v for k, v in env.items() if v is not None}
+    p = subprocess.run([bash(), str(HERE / script)], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    import re
+    return p, [re.sub(r"^[0-9T:-]*Z ", "", ln) for ln in p.stdout.splitlines()]
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_chain_defaults_reproduce_the_sspool_chain_byte_for_byte(tmp_path):
+    import hashlib
+    p, lines = dry({}, tmp_path)
+    assert p.returncode == 0, p.stderr[-300:]
+    assert hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest() == SSPOOL_DRY_SHA256          # every argv, path, marker and stage line of the gamma-2 chain
+    assert sum("--gamma 2.0" in ln for ln in lines) == 6 and not any("run_bce" in ln or "BCE" in ln for ln in lines)
+    p2, lines2 = dry({"RUN": None}, tmp_path)                                                           # no RUN in the env: the family default IS run_ssp
+    assert p2.returncode == 0 and [ln.replace("/x/run/", "/x/R/run_ssp/") for ln in lines] == lines2
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_bce_family_dry_prints_two_arms_l2p_first_gamma_zero_in_its_own_folders_and_the_real_gate_accepts_them(tmp_path):
+    import gate_token as GT
+    import importlib
+    LG = importlib.import_module("launch_gate")
+    p, lines = dry({"FAMILY": "bce", "RUN": None, "R": "/workspace/refe", "PKG": "/workspace/refe/ssp/pkg_bce", "LOGS": None}, tmp_path)
+    assert p.returncode == 0, p.stderr[-300:]
+    out = "\n".join(lines)
+    train = [ln for ln in lines if "ssp_train.py" in ln and "TANITAD_SS_GATE_TOKEN" in ln]
+    assert len(train) == 2 and "LAUNCH_TOKEN_L2PBCE_S0RED" in train[0] and "LAUNCH_TOKEN_SSBCE_S0RED" in train[1]            # l2p first, then ss; no s1 arms
+    names = []
+    for ln in train:
+        argv = GT.argv_from_string(ln.split("ssp_train.py ", 1)[1])
+        assert argv[argv.index("--gamma") + 1] == "0.0" and "2.0" not in argv[argv.index("--gamma") + 1]
+        name = G.profile_name_for_argv(argv)
+        names.append(name)
+        assert LG.profile_refusals(LG.PROFILES[name], argv) == [], (name, LG.profile_refusals(LG.PROFILES[name], argv))
+        assert argv[argv.index("--out") + 1].startswith("/workspace/refe/run_bce/run_")
+        assert "--smoke-steps" not in argv and "--smoke-unit" not in argv and "--build-only" not in argv
+    assert names == ["refe_l2pbce_s0red", "refe_ssbce_s0red"]
+    assert "--gamma 2.0" not in out and "SS_S1" not in out and "L2P_S1" not in out
+    # never run_ssp: every path the chain names is under run_bce / logs_bce / the shared READ-ONLY inputs ($R/ssp/index_*, $R/ckpt, $R/smoke) -- and the ss-only index is written under run_bce
+    assert "run_ssp" not in out and "/workspace/refe/logs/" not in out and "/workspace/refe/ssp/index_ss_only_pod.csv" not in out
+    assert "--out /workspace/refe/run_bce/index_ss_only_pod.csv" in out and "/workspace/refe/run_bce/markers/DONE_S0" in out
+    pace = [ln for ln in lines if "--smoke-steps 20" in ln]
+    assert len(pace) == 2 and all("--gamma 0.0" in ln for ln in pace)                                  # PACE runs the arm's own gamma
+    oof = [ln for ln in lines if "ssp_train.py oof" in ln]
+    assert len(oof) == 10 and all("index_judge_pod.csv" in ln and "/workspace/refe/run_bce/run_" in ln for ln in oof)            # 5 saved steps x 2 arms, per step (OOF_ONEPASS defaults to 0)
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_chain_package_default_follows_the_family(tmp_path):
+    """The BCE chain must run the BCE package (the gamma-2 package has no BCE profile) and the SSPOOL chain keeps its own."""
+    p, lines = dry({"FAMILY": "bce", "R": "/workspace/refe", "RUN": None, "PKG": None, "LOGS": None}, tmp_path)
+    tr = [ln for ln in lines if "ssp_train.py" in ln]
+    assert p.returncode == 0 and tr and all("/workspace/refe/ssp/pkg_bce/refe/ssp_train.py" in ln and "pkg_ssp" not in ln for ln in tr)
+    p, lines = dry({"R": "/workspace/refe", "RUN": None, "PKG": None, "LOGS": None}, tmp_path)
+    tr = [ln for ln in lines if "ssp_train.py" in ln]
+    assert p.returncode == 0 and tr and all("/workspace/refe/ssp/pkg_ssp/refe/ssp_train.py" in ln and "pkg_bce" not in ln for ln in tr)
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_chain_refuses_bce_on_the_sspool_run_folder_and_an_unknown_family(tmp_path):
+    for run in ("/workspace/refe/run_ssp", "/workspace/refe/run_ssp/"):
+        p, lines = dry({"FAMILY": "bce", "RUN": run}, tmp_path)
+        assert p.returncode == 2 and "REFUSED" in p.stdout and "run_ssp" in p.stdout and not any("ssp_train.py" in ln for ln in lines), (run, p.stdout[:300])
+    p, lines = dry({"FAMILY": "bce", "RUN": "/workspace/refe/run_bce"}, tmp_path)
+    assert p.returncode == 0 and any("run_bce" in ln for ln in lines)                                    # control: the same call with the BCE folder is accepted
+    p, _ = dry({"FAMILY": "other"}, tmp_path)
+    assert p.returncode == 2 and "FAMILY must be ssp or bce" in p.stdout
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_chain_gamma_is_a_parameter_of_the_argv_only(tmp_path):
+    p, lines = dry({"GAMMA": "0.0"}, tmp_path)
+    assert p.returncode == 0 and sum("--gamma 0.0" in ln for ln in lines) == 6 and not any("--gamma 2.0" in ln for ln in lines)       # the ssp family with GAMMA 0.0: the argv carries it (the SSPOOL profiles then REFUSE it at the mint)
+    import gate_token as GT
+    train = [ln for ln in lines if "ssp_train.py" in ln and "TANITAD_SS_GATE_TOKEN" in ln]
+    for ln in train:
+        argv = GT.argv_from_string(ln.split("ssp_train.py ", 1)[1])
+        assert any("PINS --gamma 2.0" in x for x in G.refusals(G.profiles()[G.profile_name_for_argv(argv[:argv.index("--gamma") + 1] + ["2.0"] + argv[argv.index("--gamma") + 2:])], argv))
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_oof_onepass_dry_and_its_marker_guard(tmp_path):
+    p, lines = dry({"FAMILY": "bce", "OOF_ONEPASS": "1"}, tmp_path)
+    oof = [ln for ln in lines if "ssp_train.py oof" in ln]
+    assert p.returncode == 0 and len(oof) == 2 and all("--oof-steps 0,250,500,1000,2000 " in ln for ln in oof)           # ONE call per arm, every step
+    # real run (DRY=0): refused without $M/OOF_ONEPASS.OK, however far the arms are
+    run = tmp_path / "run"
+    (run / "markers").mkdir(parents=True)
+    (tmp_path / "logs").mkdir()
+    env = with_flock_shim(dict(os.environ, R=str(tmp_path / "R"), RUN=str(run), PKG=str(tmp_path / "pkg"), LOGS=str(tmp_path / "logs"), STAGES="OOF", FAMILY="bce", OOF_ONEPASS="1"), tmp_path)
+    env.pop("DRY", None)
+    p = subprocess.run([bash(), str(HERE / "ssp_chain.sh")], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 1 and "OOF_ONEPASS.OK" in (run / "markers" / "CHAIN.FAILED").read_text()
+    (run / "markers" / "CHAIN.FAILED").unlink()
+    # with the marker but no finished training nothing runs (no GPU stage is reached)
+    (run / "markers" / "OOF_ONEPASS.OK").write_text("check passed\n")
+    p = subprocess.run([bash(), str(HERE / "ssp_chain.sh")], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 0 and not (run / "markers" / "CHAIN.FAILED").exists()
+    # one-pass over an arm that already has SOME per-step markers is refused (never mix the two forms in one OOF dir)
+    (run / "markers" / "TRAIN_L2PBCE_S0RED.DONE").write_text("x\n")
+    (run / "markers" / "OOF_L2PBCE_S0RED_STEP0.DONE").write_text("x\n")
+    p = subprocess.run([bash(), str(HERE / "ssp_chain.sh")], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 1 and "per-step OOF markers" in (run / "markers" / "CHAIN.FAILED").read_text()
+    # the per-step form (the default) is not subject to the marker
+    (run / "markers" / "CHAIN.FAILED").unlink()
+    (run / "markers" / "OOF_ONEPASS.OK").unlink()
+    p, lines = dry({"FAMILY": "bce"}, tmp_path)
+    assert len([ln for ln in lines if "ssp_train.py oof" in ln]) == 10
+
+
+def mint_tree(tmp_path, family="bce"):
+    """A sandbox R for ssp_pod_mint.sh: a fake venv python that records its argv (it stands for launch_gate.py), the chain copied to RUN, a SHIP_MANIFEST in PKG whose refe/ssp_chain.sh equals the chain."""
+    R = tmp_path / "R"
+    fam = family
+    (R / "venv" / "bin").mkdir(parents=True)
+    py = R / "venv" / "bin" / "python"
+    py.write_text('#!/bin/bash\necho "FAKEPY $*"\n')
+    py.chmod(0o755)
+    run, pkg = R / f"run_{fam}", R / "ssp" / f"pkg_{fam}"
+    (pkg / "refe").mkdir(parents=True)
+    run.mkdir(parents=True)
+    shutil.copy(HERE / "ssp_chain.sh", pkg / "refe" / "ssp_chain.sh")
+    shutil.copy(HERE / "ssp_chain.sh", run / "ssp_chain.sh")
+    (pkg / "SHIP_MANIFEST.json").write_text("{}")
+    return R, run, pkg
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+@pytest.mark.parametrize("arm,prof,fam", [("L2PBCE_S0RED", "refe_l2pbce_s0red", "bce"), ("SSBCE_S0RED", "refe_ssbce_s0red", "bce"), ("SS_S0RED", "refe_ss_s0red", "ssp"), ("L2P_S0RED", "refe_l2p_s0red", "ssp")])
+def test_mint_script_resolves_family_profile_and_the_chains_own_argv(tmp_path, arm, prof, fam):
+    import gate_token as GT
+    import importlib
+    LG = importlib.import_module("launch_gate")
+    R, run, pkg = mint_tree(tmp_path, fam)
+    env = dict(os.environ, R=str(R), CONFIRM_MINT="yes", REPO_URL="https://example.invalid/none")
+    for k in ("FAMILY", "RUN", "G", "PKG", "CHAIN", "CLONE"):
+        env.pop(k, None)
+    p = subprocess.run([bash(), str(HERE / "ssp_pod_mint.sh"), "mint", arm], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    gate_dir = R / f"gate_{fam}"
+    log = (gate_dir / f"{prof}.log")
+    assert log.is_file(), (p.stdout[-400:], p.stderr[-400:])
+    line = [ln for ln in log.read_text().splitlines() if ln.startswith("FAKEPY launch_gate.py run")][0]
+    assert f"--profile {prof} " in line and f"--out-dir {gate_dir}/{prof}" in line and f"--pkg {pkg}" in line                  # the family's profile, gate folder and package
+    args = line.split(" --args ", 1)[1].split(" --out-dir ", 1)[0]
+    argv = GT.argv_from_string(args)
+    assert G.profile_name_for_argv(argv) == prof and LG.profile_refusals(LG.PROFILES[prof], argv) == []
+    assert argv[argv.index("--out") + 1] == f"{run}/run_{arm.lower()}" and argv[argv.index("--gamma") + 1] == ("0.0" if fam == "bce" else "2.0")
+    assert not (R / "run_ssp").exists() and not (R / "gate_ssp").exists() or fam == "ssp"                                      # the BCE mint creates nothing under the SSPOOL folders
+
+
+@pytest.mark.skipif(bash() is None, reason="no bash on this box")
+def test_mint_script_refuses_the_wrong_family_for_an_arm_and_bce_on_sspool_folders(tmp_path):
+    R, run, pkg = mint_tree(tmp_path, "bce")
+    base = dict(os.environ, R=str(R), CONFIRM_MINT="yes", REPO_URL="https://example.invalid/none")
+    for k in ("FAMILY", "RUN", "G", "PKG", "CHAIN", "CLONE"):
+        base.pop(k, None)
+
+    def mint(arm, **over):
+        e = dict(base, **over)
+        return subprocess.run([bash(), str(HERE / "ssp_pod_mint.sh"), "mint", arm], env=e, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    for over in ({"RUN": str(R / "run_ssp")}, {"G": str(R / "gate_ssp")}, {"PKG": str(R / "ssp" / "pkg_ssp")}):
+        p = mint("L2PBCE_S0RED", **over)
+        assert p.returncode == 2 and "must never use run_ssp" in p.stderr, (over, p.stderr)
+        assert not (R / "gate_ssp").exists() and not (R / "run_ssp").exists()
+    assert not (R / "gate_bce").exists()                                                                   # nothing was minted (or even created) by any refusal above
+    p = mint("L2PBCE_S0RED", FAMILY="ssp")
+    assert p.returncode != 0 and "does not belong to FAMILY=ssp" in p.stderr
+    p = mint("SS_S0RED", FAMILY="bce")
+    assert p.returncode != 0 and "does not belong to FAMILY=bce" in p.stderr
+    p = mint("NOPE_S0RED")
+    assert p.returncode != 0 and "ARM must be" in p.stderr
 
 
 if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (ssp_gate.SUITE) and needs rc 0 + the token on stdout

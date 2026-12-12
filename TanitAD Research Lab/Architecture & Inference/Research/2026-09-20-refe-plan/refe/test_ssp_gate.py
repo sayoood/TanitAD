@@ -84,7 +84,7 @@ def argv_for(env, name, out, index=None, **over):
 # ----------------------------------------------------------------------------------------------------------------------------------------------- profiles, flags, refusals
 def test_profiles_and_parser_coverage():
     P = G.profiles()
-    assert set(P) == {"refe_ss_s0red", "refe_ss_s1", "refe_l2p_s0red", "refe_l2p_s1"}
+    assert set(P) == {"refe_ss_s0red", "refe_ss_s1", "refe_l2p_s0red", "refe_l2p_s1", "refe_l2pbce_s0red", "refe_ssbce_s0red"}
     dests = {x.dest for x in T.build_train_parser()._actions if x.dest != "help"}
     assert dests == set(G.DVB)                                                   # every parser dest has a G-DVB entry and every entry names a real flag
     assert {f.name for f in dataclasses.fields(T.SSConfig)} == dests
@@ -93,6 +93,7 @@ def test_profiles_and_parser_coverage():
     for n, p in P.items():
         rf = p["required_flags"]
         assert rf["--ckpt-sha256"] == G.C1_SHA256 and rf["--device"] == "cuda" and rf["--pool"] == G.ARM_ARGV[n]["--pool"]
+        assert rf["--gamma"] == ("0.0" if "bce" in n else "2.0") and p["registered"]["--gamma"] == rf["--gamma"]           # REFe-BCE: gamma 0.0 is registered ONLY by the two BCE profiles
         assert (rf["--trunk-precision"], rf["--scorer-precision"], rf["--tf32"], rf["--calib"]) == ("fp32", "fp32", "on", "table")        # setting (b), pinned (card section 3)
         assert p["runner"] == "ssp" and p["ssp_rules"] and p["checks"] == G.CHECKS and "G-RESUME" in p["checks"] and "G-PODIDX" in p["checks"]
         assert rf["--state-every"] is None and rf["--unit-steps"] is None        # free but REQUIRED (and bound by the token)
@@ -149,6 +150,69 @@ def test_the_real_launch_gate_accepts_the_profiles_after_the_hook(env):
         assert any("FORBIDS" in x for x in LG.profile_refusals(LG.PROFILES[name], argv + ["--smoke-unit", "1"]))
 
 
+# ----------------------------------------------------------------------------------------------------------------------------------------------- REFe-BCE profiles (PREREG_REFE_BCE section 3)
+BCE_TWIN = {"refe_l2pbce_s0red": "refe_l2p_s0red", "refe_ssbce_s0red": "refe_ss_s0red"}
+# MEASURED at 1d16b68b (the SSPOOL landing + the REFe-BCE card), repr(sorted(profile.items())) sha256[:16]: the four SSPOOL profiles must not move (their tokens bind them)
+SSPOOL_FP = {"refe_l2p_s0red": "347159858746f0ee", "refe_l2p_s1": "279eae2e3c1aa43d", "refe_ss_s0red": "286f6027f37db86b", "refe_ss_s1": "0c83f258e4eb1466"}
+
+
+def fp(prof):
+    import hashlib
+    return hashlib.sha256(repr(sorted(prof.items())).encode()).hexdigest()
+
+
+def test_bce_profiles_differ_from_their_twins_in_gamma_only_and_the_sspool_profiles_do_not_move():
+    P = G.profiles()
+    for name, twin in BCE_TWIN.items():
+        a, b = P[name], P[twin]
+        assert a["required_flags"]["--gamma"] == "0.0" and b["required_flags"]["--gamma"] == "2.0"
+        assert {**a["required_flags"], "--gamma": "2.0"} == b["required_flags"]                                  # ONE changed registered value, and it is the only one
+        diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+        assert diff == {"name", "required_flags", "registered", "gamma_regression_arm", "card"}, diff
+        assert {**a["registered"], "--gamma": "2.0"} == b["registered"] and a["gamma_regression_arm"] == "l2_gamma_on" and "gamma_regression_arm" not in b
+        assert (a["ssp_arms"], a["ssp_pool"]) == (b["ssp_arms"], b["ssp_pool"]) and a["live_terms"] == b["live_terms"] and a["checks"] == b["checks"]
+    for name, want in SSPOOL_FP.items():
+        assert fp(P[name]).startswith(want), f"{name}: the SSPOOL profile moved (its minted tokens bind it)"
+        assert G.gamma_regression_arm(P[name]) == "l2_gamma_off"
+    assert {n: G.gamma_regression_arm(P[n]) for n in BCE_TWIN} == {"refe_l2pbce_s0red": "l2_gamma_on", "refe_ssbce_s0red": "l2_gamma_on"}
+
+
+def test_each_profile_refuses_the_others_gamma_and_the_argv_picks_its_profile(env):
+    for name, twin in BCE_TWIN.items():
+        bce, old = G.profiles()[name], G.profiles()[twin]
+        a_bce = argv_for(env, name, env["tmp"] / f"g0_{name}")
+        a_old = argv_for(env, twin, env["tmp"] / f"g2_{name}")
+        assert a_bce[a_bce.index("--gamma") + 1] == "0.0" and a_old[a_old.index("--gamma") + 1] == "2.0"
+        assert G.refusals(bce, a_bce) == [] and G.refusals(old, a_old) == []
+        assert any("PINS --gamma 0.0" in x and "--gamma 2.0" in x for x in G.refusals(bce, a_old)), G.refusals(bce, a_old)           # the BCE profile refuses gamma 2.0 ...
+        assert any("PINS --gamma 2.0" in x and "--gamma 0.0" in x for x in G.refusals(old, a_bce)), G.refusals(old, a_bce)           # ... the SSPOOL profile refuses gamma 0.0
+        for bad in ("1.0", "0.5", "2.5", "nan", "x"):
+            assert any("PINS --gamma" in x for x in G.refusals(bce, argv_for(env, name, env["tmp"] / "gb", **{"--gamma": bad}))), bad
+            assert any("PINS --gamma" in x for x in G.refusals(old, argv_for(env, twin, env["tmp"] / "gb2", **{"--gamma": bad}))), bad
+        assert G.profile_name_for_argv(a_bce) == name and G.profile_name_for_argv(a_old) == twin              # gamma tells the arms apart, in both directions
+        assert G.profile_name_for_argv(argv_for(env, name, "o", **{"--gamma": "0"})) == name                  # numerically, as launch_gate's required_flags are
+        for bad in ("1.0", "0.5", "x"):
+            with pytest.raises(SystemExit, match="no registered SSPOOL"):
+                G.profile_name_for_argv(argv_for(env, name, "o", **{"--gamma": bad}))
+        nog = [x for i, x in enumerate(a_bce) if x != "--gamma" and (i == 0 or a_bce[i - 1] != "--gamma")]
+        with pytest.raises(SystemExit, match="no registered SSPOOL"):
+            G.profile_name_for_argv(nog)                                                                          # no --gamma: no arm
+
+
+def test_the_real_launch_gate_refuses_the_others_gamma(env):
+    import importlib
+    LG = importlib.import_module("launch_gate")
+    if "refe_l2pbce_s0red" not in LG.PROFILES:
+        pytest.skip("launch_gate.py does not load ssp_gate's BCE profiles in this tree (ZZTEST_SKIP)")
+    for name, twin in BCE_TWIN.items():
+        a_bce = argv_for(env, name, env["tmp"] / f"lgb_{name}")
+        a_old = argv_for(env, twin, env["tmp"] / f"lgo_{name}")
+        assert LG.profile_refusals(LG.PROFILES[name], a_bce) == [] and LG.profile_refusals(LG.PROFILES[twin], a_old) == []
+        assert any("requires --gamma 0.0" in x for x in LG.profile_refusals(LG.PROFILES[name], a_old))
+        assert any("requires --gamma 2.0" in x for x in LG.profile_refusals(LG.PROFILES[twin], a_bce))
+        assert any("FORBIDS" in x for x in LG.profile_refusals(LG.PROFILES[name], a_bce + ["--smoke-unit", "1"]))
+
+
 # ----------------------------------------------------------------------------------------------------------------------------------------------- the checks on the unmodified trainer
 def build(env, name, tag, arm=None, index=None, **over):
     out = env["tmp"] / f"b_{tag}"
@@ -164,7 +228,7 @@ def dvb(prof, argv, b, rows=None):
     return G.dvb_reasons(prof, ns, b, rows if rows is not None else S.read_index(ns.index), T)
 
 
-@pytest.mark.parametrize("name", ["refe_ss_s0red", "refe_l2p_s0red"])
+@pytest.mark.parametrize("name", ["refe_ss_s0red", "refe_l2p_s0red", "refe_ssbce_s0red", "refe_l2pbce_s0red"])
 def test_unmodified_trainer_passes_every_check(env, name, tmp_path):
     prof = G.profiles()[name]
     argv = argv_for(env, name, env["tmp"] / f"full_{name}")
@@ -173,7 +237,7 @@ def test_unmodified_trainer_passes_every_check(env, name, tmp_path):
                  suite=lambda: GC.evidence("G-SUITE", "PASS", [], {}))
     bad = {k: v["reasons"] for k, v in got.items() if v["status"] not in ("PASS", "NA")}
     assert set(got) == set(prof["checks"]) | {"G-CLOCK"} and not bad, bad
-    assert got["G-LIVE"]["details"]["simscale_rows_in_smoke_batches"] == (G.n_simscale_in_smoke(S.read_index(env["union"]), T.build_train_parser().parse_args(argv)) if name == "refe_ss_s0red" else 0)
+    assert got["G-LIVE"]["details"]["simscale_rows_in_smoke_batches"] == (G.n_simscale_in_smoke(S.read_index(env["union"]), T.build_train_parser().parse_args(argv)) if G.profiles()[name]["ssp_pool"] == "union" else 0)
     assert got["G-RESUME"]["details"]["rc_unit2"] == 0 and got["G-PODIDX"]["details"]["n_frames_missing"] == 0
 
 
@@ -215,6 +279,29 @@ def test_dvb_regression_arms_turn_it_red_on_the_union(env, arm):
         assert any("pool_kind" in x for x in dvb(prof, argv, b_bad))
         return
     assert dvb(prof, argv, b), f"{arm}: G-DVB stayed GREEN"
+
+
+@pytest.mark.parametrize("name", ["refe_l2pbce_s0red", "refe_ssbce_s0red"])
+def test_gamma_on_arm_turns_the_bce_profiles_red_and_l2_gamma_off_cannot(env, name):
+    """PREREG_REFE_BCE section 3: l2_gamma_off builds gamma 0 -- the REGISTERED value of a BCE profile, so it changes nothing there.  Its mirror l2_gamma_on builds 2.0 under an argv that says 0.0."""
+    prof = G.profiles()[name]
+    twin = G.profiles()[BCE_TWIN[name]]
+    assert G.gamma_regression_arm(prof) == "l2_gamma_on" and G.gamma_regression_arm(twin) == "l2_gamma_off"
+    p0, a0, b0 = build(env, name, "g_clean")
+    assert dvb(p0, a0, b0) == [] and b0["gamma"] == 0.0                                                           # the unmodified trainer builds BCE
+    p1, a1, b1 = build(env, name, "g_on", arm="l2_gamma_on")
+    assert b1["gamma"] == 2.0 and b1["arm"] == "l2_gamma_on"
+    r = dvb(p1, a1, b1)
+    assert r and any("G-DVB gamma" in x and "0.0" in x and "2.0" in x for x in r), r                              # G-DVB FAILS: argv 0.0 != built 2.0
+    p2, a2, b2 = build(env, name, "g_off", arm="l2_gamma_off")
+    assert b2["gamma"] == 0.0 and dvb(p2, a2, b2) == []                                                           # the old arm is a NO-OP at gamma 0: it cannot make the gate red (why the new arm exists)
+    ev = G.check_dvb(prof, a1, env["tmp"] / "gvb_on", {}, arm="l2_gamma_on", rehearsal=False)                       # the whole check, through the trainer's build run
+    assert ev["status"] == "FAIL" and any("G-DVB gamma" in x for x in ev["reasons"])
+    # the twin keeps l2_gamma_off, and l2_gamma_on is a no-op there (2.0 is built under 2.0)
+    t0, ta, tb = build(env, BCE_TWIN[name], "t_on", arm="l2_gamma_on")
+    assert tb["gamma"] == 2.0 and dvb(t0, ta, tb) == []
+    t1, tc, td = build(env, BCE_TWIN[name], "t_off", arm="l2_gamma_off")
+    assert td["gamma"] == 0.0 and dvb(t1, tc, td)
 
 
 def test_dvb_catches_a_wrong_argv_value_and_a_wrong_pin(env):

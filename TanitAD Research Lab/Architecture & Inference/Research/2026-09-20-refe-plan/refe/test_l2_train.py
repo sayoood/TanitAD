@@ -79,6 +79,17 @@ def test_ctrl_pass_regression_lr_drift_and_warmup(model):
     assert not K.ctrl_pass(model, regress="l2_ep_hard")["pass"]
 
 
+def test_ctrl_pass_at_gamma_zero_and_the_gamma_on_mirror_arm(model):
+    """REFe-BCE (PREREG_REFE_BCE section 3): at gamma 0.0 the shared pass still equals the independent single runs (plain BCE); l2_gamma_off is a no-op there (it builds the registered 0); its mirror l2_gamma_on builds 2.0
+    under gamma 0.0 and turns CTRL-PASS RED; at gamma 2.0 l2_gamma_on builds what was asked and stays green."""
+    assert K.ctrl_pass(model, gamma=0.0)["pass"]
+    assert K.ctrl_pass(model, regress="l2_gamma_off", gamma=0.0)["pass"]
+    bad = K.ctrl_pass(model, regress="l2_gamma_on", gamma=0.0)
+    assert not bad["pass"] and bad["n_bit_identical"] == 0, bad
+    assert K.ctrl_pass(model, regress="l2_gamma_on", gamma=2.0)["pass"]
+    assert "l2_gamma_on" in T.REGRESSION_ARMS and "l2_gamma_off" in T.REGRESSION_ARMS
+
+
 def test_held_out_fold_never_updates_its_model(model):
     """Perturb the labels of fold-2 tokens only: the fold-2 model must be bit-identical, every other model must move."""
     fx = K.make_fixture(model)

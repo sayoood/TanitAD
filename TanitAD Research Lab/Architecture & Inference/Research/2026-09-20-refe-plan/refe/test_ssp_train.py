@@ -364,6 +364,123 @@ def test_simscale_labels_reach_the_loss_nonzero_effect_and_exact_zero_control(en
     assert "s0/full" not in same and "s0/f0" not in same                                                # while the models that DO see fold 2 moved
 
 
+# ----------------------------------------------------------------------------------------------------------------------------------------------- REFe-BCE (PREREG_REFE_BCE): gamma 0.0 is plain BCE; l2_gamma_on swaps the lever back
+def test_gamma_zero_is_plain_bce_and_the_flag_reaches_the_loss(env, monkeypatch):
+    import torch.nn.functional as F
+    g = torch.Generator().manual_seed(7)
+    z, y = torch.randn(5, 64, 6, generator=g), torch.rand(5, 64, 6, generator=g)
+    got = L2.qfocal_terms(z, y, 0.0)
+    want = F.binary_cross_entropy_with_logits(z, y, reduction="none").mean(dim=(0, 1))
+    assert torch.equal(got, want)                                                                      # gamma 0: |y - p|^0 = 1, the loss is the mean BCE per row, bit for bit
+    assert not torch.equal(L2.qfocal_terms(z, y, 2.0), want)                                           # control: gamma 2 is NOT the BCE
+    a = ss_run(env, "g2", monkeypatch, n=4)
+    b = ss_run(env, "g0", monkeypatch, n=4, **{"--gamma": "0.0"})
+    ba, bb = json.load(open(a / "built.json")), json.load(open(b / "built.json"))
+    assert ba["gamma"] == 2.0 and bb["gamma"] == 0.0
+    assert TK.diff_ckpt(a, b, (4,)) != []                                                               # the non-zero effect: the lever moves the trained models
+    la, lb = TK.metrics_lines(a), TK.metrics_lines(b)
+    assert la != lb and all(np.isfinite(v) for ln in lb for v in json.loads(ln).values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+
+
+def test_l2_gamma_on_under_gamma_zero_reproduces_the_gamma_two_run_exactly(env, monkeypatch):
+    """The analytic identity of the BCE regression arm: --gamma 0.0 with l2_gamma_on builds 2.0, so it is bit-identical to the --gamma 2.0 run (every tensor of every model), while --gamma 0.0 alone is not."""
+    a = ss_run(env, "id_g2", monkeypatch, n=4)
+    b = ss_run(env, "id_g0_on", monkeypatch, n=4, arm="l2_gamma_on", **{"--gamma": "0.0"})
+    c = ss_run(env, "id_g0", monkeypatch, n=4, **{"--gamma": "0.0"})
+    assert TK.diff_ckpt(a, b, (0, 2, 4)) == [] and TK.metrics_lines(a) == TK.metrics_lines(b)
+    assert json.load(open(b / "built.json"))["gamma"] == 2.0 and json.load(open(b / "built.json"))["arm"] == "l2_gamma_on"
+    assert TK.diff_ckpt(a, c, (4,)) != []
+    monkeypatch.setenv(T.ARM_ENV, "l2_gamma_on")
+    with pytest.raises(SystemExit, match="regression arm"):                                              # a launch never runs under it
+        T.main(TK.ss_argv(env["real"], env["tmp"] / "no_launch", pool="real", **{"--gamma": "0.0"}))
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------------- one-pass OOF (PREREG_REFE_BCE section 2)
+def _oof_fixture(env, monkeypatch, tag):
+    out = ss_run(env, "src_" + tag, monkeypatch, index=env["union"], pool="union", n=2, **{"--save-steps": "0,2"})
+    base = ["--runs", str(out), "--ckpt", "dummy.pt", "--ckpt-sha256", TK.SHA, "--calib-table", "dummy.json", "--calib", "baked", "--trunk-precision", "fp32", "--scorer-precision", "fp32",
+            "--tf32", "off", "--oof-batch", "4", "--io-threads", "1", "--device", "cpu"]
+    return out, base
+
+
+def test_one_pass_oof_equals_one_call_per_step_bit_for_bit(env, monkeypatch):
+    """`--oof-steps 0,2` in ONE call (one trunk pass) writes the same logits, byte for byte, as the chain's one call per step."""
+    import ssp_oof_onepass_check as OC
+    out, base = _oof_fixture(env, monkeypatch, "eq")
+    for s_ in (0, 2):
+        assert T.main(["oof", "--index", str(env["real"]), "--out", str(env["tmp"] / "ps"), *base, "--oof-steps", str(s_)]) == 0
+    assert T.main(["oof", "--index", str(env["real"]), "--out", str(env["tmp"] / "op"), *base, "--oof-steps", "0,2"]) == 0
+    r = OC.compare_dirs(env["tmp"] / "ps", env["tmp"] / "op", [0, 2])
+    assert r["pass"], r["reasons"]
+    assert r["n_files"] == 4 and all(f["bit_equal"] and f["n_nonzero"] > 0 for f in r["files"].values())     # s0 and red x steps 0, 2
+    assert OC.compare_dirs(env["tmp"] / "op", env["tmp"] / "op", [0, 2])["pass"]                          # control: a dir against itself
+
+
+def test_one_pass_check_goes_red_on_one_flipped_ulp_a_missing_step_and_a_vacuous_comparison(env, monkeypatch):
+    import shutil
+    import ssp_oof_onepass_check as OC
+    out, base = _oof_fixture(env, monkeypatch, "mut")
+    for s_ in (0, 2):
+        assert T.main(["oof", "--index", str(env["real"]), "--out", str(env["tmp"] / "ps"), *base, "--oof-steps", str(s_)]) == 0
+    assert T.main(["oof", "--index", str(env["real"]), "--out", str(env["tmp"] / "op"), *base, "--oof-steps", "0,2"]) == 0
+    assert OC.compare_dirs(env["tmp"] / "ps", env["tmp"] / "op", [0, 2])["pass"]
+    mut = env["tmp"] / "op_mut"
+    shutil.copytree(env["tmp"] / "op", mut)
+    f = sorted(mut.glob("oof_s0_step00002.npy"))[0]
+    z = np.load(f)
+    flat = z.reshape(-1)
+    i = int(np.flatnonzero(flat)[0])
+    flat[i] = np.nextafter(flat[i], np.float32(np.inf))                                                  # ONE ulp in ONE logit
+    np.save(f, z)
+    r = OC.compare_dirs(env["tmp"] / "ps", mut, [0, 2])
+    assert not r["pass"] and any("NOT bit-equal" in x for x in r["reasons"]) and r["files"][f.name]["max_abs_diff"] > 0
+    miss = env["tmp"] / "op_miss"
+    shutil.copytree(env["tmp"] / "op", miss)
+    for g_ in miss.glob("oof_*_step00002.npy"):
+        g_.unlink()
+    assert not OC.compare_dirs(env["tmp"] / "ps", miss, [0, 2])["pass"]                                    # a step the one-pass did not score
+    zero = env["tmp"] / "op_zero"
+    shutil.copytree(env["tmp"] / "op", zero)
+    for g_ in zero.glob("oof_*.npy"):
+        np.save(g_, np.zeros_like(np.load(g_)))
+    zps = env["tmp"] / "ps_zero"
+    shutil.copytree(env["tmp"] / "ps", zps)
+    for g_ in zps.glob("oof_*.npy"):
+        np.save(g_, np.zeros_like(np.load(g_)))
+    rz = OC.compare_dirs(zps, zero, [0, 2])
+    assert not rz["pass"] and any("vacuous" in x for x in rz["reasons"])                                    # equal zeros prove nothing
+
+
+def test_one_pass_check_cli_end_to_end_marker_only_on_pass(env, monkeypatch):
+    import ssp_oof_onepass_check as OC
+    out, base = _oof_fixture(env, monkeypatch, "cli")
+    args = [x for kv in zip(base[::2], base[1::2]) for x in kv]
+    argv = [*args, "--index", str(env["real"]), "--steps", "0,2", "--n-tokens", "16", "--out", str(env["tmp"] / "chk"), "--marker", str(env["tmp"] / "OK1")]
+    assert OC.main(argv) == 0 and (env["tmp"] / "OK1").is_file()
+    rep = json.load(open(env["tmp"] / "chk" / "onepass_check.json"))
+    assert rep["pass"] and rep["n_tokens"] == 16 and rep["n_files"] == 4
+    # RED arm: the one-pass call is made to disagree by one ulp (a stand-in for a trunk pass that differs): rc 3, NO marker
+    real_oof = L2.oof_arrays
+
+    def drifting(model, pool, runs, get_inputs, *, steps_wanted, **kw):
+        meta = real_oof(model, pool, runs, get_inputs, steps_wanted=steps_wanted, **kw)
+        if len(steps_wanted) > 1:
+            f = sorted(Path(kw["out"]).glob("oof_s0_step00002.npy"))[0]
+            z = np.load(f)
+            flat = z.reshape(-1)
+            i = int(np.flatnonzero(flat)[0])
+            flat[i] = np.nextafter(flat[i], np.float32(np.inf))
+            np.save(f, z)
+        return meta
+    monkeypatch.setattr(L2, "oof_arrays", drifting)
+    argv2 = [*args, "--index", str(env["real"]), "--steps", "0,2", "--n-tokens", "16", "--out", str(env["tmp"] / "chk2"), "--marker", str(env["tmp"] / "OK2")]
+    assert OC.main(argv2) == 3 and not (env["tmp"] / "OK2").exists()
+    with pytest.raises(SystemExit, match="SimScale"):
+        OC.main([*args, "--index", str(env["union"]), "--steps", "0,2", "--n-tokens", "16", "--out", str(env["tmp"] / "chk3")])
+    with pytest.raises(SystemExit, match="not empty"):
+        OC.main(argv)
+
+
 if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (ssp_gate.SUITE) and needs rc 0 + the token on stdout
     _rc = pytest.main(["-q", "-p", "no:cacheprovider", __file__])
     if _rc == 0:

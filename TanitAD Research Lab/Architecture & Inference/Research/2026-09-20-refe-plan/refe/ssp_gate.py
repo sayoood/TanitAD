@@ -8,6 +8,10 @@ Profiles (NEW dicts), routed by `runner == "ssp"`; the profile is named by (--ar
   refe_ss_s1      `--seed 1 --arms s1 --pool union`        SS_s1            (built, trained only if SS_s0 is CV-eligible: R7)
   refe_l2p_s0red  `--seed 0 --arms s0,red --pool real`     L2p_s0 + L2p_red (Level 2's recipe on the real pool alone, on the pod: R5, Q2)
   refe_l2p_s1     `--seed 1 --arms s1 --pool real`         L2p_s1           (built, trained only if SS_s0 is CV-eligible and comp is L2p: Q3)
+REFe-BCE (PREREG_REFE_BCE.md, 2026-12-12): the same two s0,red arms with ONE changed registered value, `--gamma 0.0` (plain BCE) in place of 2.0.  The profile is named by (--arms, --seed, --pool, --gamma):
+  refe_l2pbce_s0red  `--seed 0 --arms s0,red --pool real  --gamma 0.0`    refe_ssbce_s0red  `--seed 0 --arms s0,red --pool union --gamma 0.0`
+  Each profile refuses the other's gamma (the argv's --gamma is compared numerically with the profile's own).  Their G-DVB gamma regression arm is l2_gamma_on (built 2.0 under an argv that says 0.0); the
+  old arm l2_gamma_off does nothing at gamma 0.  The four SSPOOL profiles keep l2_gamma_off and their dicts are byte-identical to the SSPOOL landing (see gamma_regression_arm).
 Pinned (not free): setting (b) --trunk-precision fp32 --scorer-precision fp32 --tf32 on --calib table, --device cuda, and every REGISTERED value of Level 2.  Free but required and BOUND by the token: --state-every, --unit-steps.
 
 Checks: G-HYG, G-DVB, G-LIVE, G-EVAL, G-CKPT, G-RESUME (Q1), G-PODIDX (Q7), G-SUITE (G-CLOCK NA: the label cache is fixed and sealed).  Each has a deliberate-regression arm (TANITAD_GATE_ARM) that must make it FAIL:
@@ -52,6 +56,10 @@ REGISTERED = {**L2G.REGISTERED, **SETTING_B, "--device": "cuda"}
 FREE_BUT_REQUIRED = ("--io-threads", "--state-every", "--unit-steps")
 ARM_ARGV = {"refe_ss_s0red": {"--seed": "0", "--arms": "s0,red", "--pool": "union"}, "refe_ss_s1": {"--seed": "1", "--arms": "s1", "--pool": "union"},
             "refe_l2p_s0red": {"--seed": "0", "--arms": "s0,red", "--pool": "real"}, "refe_l2p_s1": {"--seed": "1", "--arms": "s1", "--pool": "real"}}
+BCE_GAMMA = "0.0"                      # PREREG_REFE_BCE section 2: the ONE changed flag
+BCE_ARM_ARGV = {"refe_l2pbce_s0red": {"--seed": "0", "--arms": "s0,red", "--pool": "real", "--gamma": BCE_GAMMA},
+                "refe_ssbce_s0red": {"--seed": "0", "--arms": "s0,red", "--pool": "union", "--gamma": BCE_GAMMA}}
+ARM_ARGV.update(BCE_ARM_ARGV)
 CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT", "G-RESUME", "G-PODIDX", "G-SUITE")
 SMOKE_STEPS = L2G.SMOKE_STEPS
 RESUME_STEPS = 2                       # G-RESUME: N = 2 steps straight vs 1 + exit + resume + 1 (the second Adam step reads the restored moments and the schedule step)
@@ -71,22 +79,39 @@ def profiles() -> dict:
     out = {}
     for name, extra in ARM_ARGV.items():
         req = {**{f: None for f in DATA_FLAGS + OUTPUT_FLAGS + FREE_BUT_REQUIRED}, **REGISTERED, **extra}
+        reg = {**REGISTERED, **{k: v for k, v in extra.items() if k == "--gamma"}}             # a BCE profile registers its own gamma; the four SSPOOL profiles register Level 2's, as landed
         out[name] = {"name": name, "runner": "ssp", "ssp_rules": True, "ssp_arms": extra["--arms"], "ssp_pool": extra["--pool"], "trainer": "refe/ssp_train.py", "parser_module": "ssp_train",
                      "trainer_src": "ssp_train.py", "namespace_funcs": ("build_config",), "live_terms": ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc"), "data_flags": DATA_FLAGS,
-                     "output_flags": OUTPUT_FLAGS, "forbidden_flags": CONTROL_FLAGS, "required_flags": req, "registered": dict(REGISTERED), "suite": [dict(e) for e in SUITE], "checks": CHECKS,
+                     "output_flags": OUTPUT_FLAGS, "forbidden_flags": CONTROL_FLAGS, "required_flags": req, "registered": reg, "suite": [dict(e) for e in SUITE], "checks": CHECKS,
                      "na_ok": ("G-CLOCK",), "clock_na": "the label cache is fixed and sealed by sha256 (--index): there is no label clock", "mintable": True, "require_commit": True, "rehearsal": False,
                      "init_from_sha256": C1_SHA256, "smoke_steps": SMOKE_STEPS, "device_substr": S.POD_DEVICE_SUBSTR, "check_frames": True,
                      "card": "simscale/card/PREREG_SSPOOL.md (sha256 67f8a7d7...)"}
+        if name in BCE_ARM_ARGV:
+            out[name]["gamma_regression_arm"] = "l2_gamma_on"
+            out[name]["card"] = "raw/2026-12-12-refe-bce/PREREG_REFE_BCE.md (parents: PREREG_SSPOOL.md + AMENDMENT_1, PREREG_LEVEL2.md)"
     return out
+
+
+def gamma_regression_arm(prof: dict) -> str:
+    """The G-DVB regression arm that turns the gamma check RED for this profile: l2_gamma_off (built 0 under an argv that says 2.0) is a no-op at gamma 0, so the BCE profiles use its mirror."""
+    return prof.get("gamma_regression_arm", "l2_gamma_off")
+
+
+def _same_gamma(a, b) -> bool:
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
 
 
 def profile_name_for_argv(argv: list) -> str:
     import gate_token as GT
-    arms, seed, pool = GT.flag_values(argv, "--arms"), GT.flag_values(argv, "--seed"), GT.flag_values(argv, "--pool")
+    arms, seed, pool, gamma = GT.flag_values(argv, "--arms"), GT.flag_values(argv, "--seed"), GT.flag_values(argv, "--pool"), GT.flag_values(argv, "--gamma")
     for name, spec in ARM_ARGV.items():
-        if arms and arms[0] == spec["--arms"] and seed and int(seed[0]) == int(spec["--seed"]) and pool and pool[0] == spec["--pool"]:
+        if (arms and arms[0] == spec["--arms"] and seed and int(seed[0]) == int(spec["--seed"]) and pool and pool[0] == spec["--pool"]
+                and gamma and _same_gamma(gamma[0], spec.get("--gamma", REGISTERED["--gamma"]))):          # REFe-BCE: gamma tells the BCE arms from the SSPOOL arms
             return name
-    raise SystemExit(f"REFUSED: the argv is no registered SSPOOL arm (--arms {arms}, --seed {seed}, --pool {pool})")
+    raise SystemExit(f"REFUSED: the argv is no registered SSPOOL / REFe-BCE arm (--arms {arms}, --seed {seed}, --pool {pool}, --gamma {gamma})")
 
 
 def refusals(prof: dict, argv: list) -> list:
@@ -114,6 +139,9 @@ def refusals(prof: dict, argv: list) -> list:
         reg = prof["required_flags"].get(f)
         if reg is not None and got and got[0] != reg:
             out.append(f"{name} PINS {f} {reg}; the argv has {f} {got[0]}")
+    got = GT.flag_values(argv, "--gamma")                                                        # REFe-BCE: the other profile's gamma is refused here, numerically as launch_gate's required_flags are
+    if got and not _same_gamma(got[0], prof["required_flags"]["--gamma"]):
+        out.append(f"{name} PINS --gamma {prof['required_flags']['--gamma']}; the argv has --gamma {got[0]}")
     for f, reg in SETTING_B.items():
         got = GT.flag_values(argv, f)
         if got and got[0] != reg:

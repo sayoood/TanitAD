@@ -14,17 +14,29 @@
 #   CV_<ARM>.DONE                l2_cv.py on the JUDGE index; CTRL-OOFREAL: the SS OOF tokens_sha256 == the L2p OOF tokens_sha256
 # GPU protocol (card section 8, /workspace/SHARING.md): every GPU process runs under `flock /workspace/locks/gpu.lock`, only while /workspace/locks/PRIORITY_refcv9 does not exist and nvidia-smi shows no compute app
 # (both re-checked INSIDE the lock).  A refused unit waits and retries; a unit that returned rc != 0 STOPS the chain (marker CHAIN.FAILED).  Never run two copies: $RUN/chain.lock.
+# FAMILY (default ssp): ssp = the SSPOOL arms exactly as before (RUN $R/run_ssp, gamma 2.0, order "ss l2p"); bce = REFe-BCE (PREREG_REFE_BCE, 2026-12-12): arms L2PBCE_S0RED then SSBCE_S0RED (profiles refe_l2pbce_s0red / refe_ssbce_s0red),
+#            gamma 0.0, RUN $R/run_bce, LOGS $R/logs_bce, the ss-only index under $RUN (nothing under run_ssp, logs or $R/ssp is written), no S1 arms (seed 1 is a later card step).  GAMMA is the --gamma of every TRAIN/PACE argv (default 2.0 / 0.0 by family);
+#            the profile's pin refuses any other value at the mint.  PKG defaults to $R/ssp/pkg_ssp (ssp) / $R/ssp/pkg_bce (bce).  RUN may be set, but FAMILY=bce REFUSES a RUN named run_ssp (it holds the only copy of the gamma-2 OOF arrays).
+# OOF_ONEPASS (default 0): 1 = ONE ssp_train.py oof call per arm scoring every step in OOF_STEPS (one frozen-trunk pass instead of one per step); refused unless $M/OOF_ONEPASS.OK exists (written by ssp_oof_onepass_check.py after the
+#            64-token bit-equal check passes on the GPU) and unless no per-step OOF marker of the arm exists.  OOF_STEPS (default "0 250 500 1000 2000").
 # Env knobs: STAGES (default all), ORDER ("ss l2p"), UNIT_STEPS (default 40, state saved every STATE_EVERY=20 and at the unit end; the argv carries both, ONE token covers every unit: never change them after the mint),
 #            MAX_UNITS.  The unit length is a pace choice: aim for <= ~1 h per unit from PACE's measured s/step (units x steps x s/step, 12 models share one trunk pass).
-R=${R:-/workspace/refe}; RUN=${RUN:-$R/run_ssp}; M=$RUN/markers; LOGS=${LOGS:-$R/logs}
+R=${R:-/workspace/refe}; FAMILY=${FAMILY:-ssp}
+case $FAMILY in
+  ssp) F_RUN=$R/run_ssp; F_GAMMA=2.0; F_ORDER="ss l2p"; F_SFX=""; F_LOGS=$R/logs; F_PKG=$R/ssp/pkg_ssp;;
+  bce) F_RUN=$R/run_bce; F_GAMMA=0.0; F_ORDER="l2p ss"; F_SFX="BCE"; F_LOGS=$R/logs_bce; F_PKG=$R/ssp/pkg_bce;;
+  *) echo "REFUSED: FAMILY must be ssp or bce, not '$FAMILY'"; exit 2;;
+esac
+RUN=${RUN:-$F_RUN}; M=$RUN/markers; LOGS=${LOGS:-$F_LOGS}; GAMMA=${GAMMA:-$F_GAMMA}
+if [ "$FAMILY" != ssp ]; then case "${RUN%/}" in */run_ssp) echo "REFUSED: FAMILY=$FAMILY must never use $RUN (it holds the gamma-2 SSPOOL run, the only copy of its OOF arrays)"; exit 2;; esac; fi
 # the trainer MUST run from <PKG>/refe so that its token check (HERE.parent = PKG) measures the tree the gate minted over (refe/ code/ splits/); PKG = the landed commit cut by the pod mint script
-PKG=${PKG:-$R/ssp/pkg_ssp}; CODE=${CODE:-$PKG/refe}
+PKG=${PKG:-$F_PKG}; CODE=${CODE:-$PKG/refe}
 PY=${PY:-$R/venv/bin/python}; LOCK=${LOCK:-/workspace/locks/gpu.lock}; PRIO=${PRIO:-/workspace/locks/PRIORITY_refcv9}
-DRY=${DRY:-0}; STAGES=${STAGES:-"PRE REPRO PACE GATE TRAIN OOF CV DONE"}; ORDER=${ORDER:-"ss l2p"}
+DRY=${DRY:-0}; STAGES=${STAGES:-"PRE REPRO PACE GATE TRAIN OOF CV DONE"}; ORDER=${ORDER:-"$F_ORDER"}; OOF_ONEPASS=${OOF_ONEPASS:-0}; OOF_STEPS=${OOF_STEPS:-"0 250 500 1000 2000"}
 UNIT_STEPS=${UNIT_STEPS:-40}; STATE_EVERY=${STATE_EVERY:-20}; MAX_UNITS=${MAX_UNITS:-400}
 C1=${C1:-$R/ckpt/p5c/c1/model_final.pt}; C1_SHA=f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4
 CALIB=${CALIB:-$R/smoke/calib_table_564.json}
-IDX_SS=${IDX_SS:-$R/ssp/index_ss_pod.csv}; IDX_L2P=${IDX_L2P:-$R/ssp/index_l2p_pod.csv}; IDX_SSONLY=${IDX_SSONLY:-$R/ssp/index_ss_only_pod.csv}
+IDX_SS=${IDX_SS:-$R/ssp/index_ss_pod.csv}; IDX_L2P=${IDX_L2P:-$R/ssp/index_l2p_pod.csv}; if [ "$FAMILY" = ssp ]; then IDX_SSONLY=${IDX_SSONLY:-$R/ssp/index_ss_only_pod.csv}; else IDX_SSONLY=${IDX_SSONLY:-$RUN/index_ss_only_pod.csv}; fi
 DEV_SS=${DEV_SS:-$R/ssp/dev/index_ss.csv}; DEV_L2=${DEV_L2:-$R/ssp/dev/index_l2md.csv}
 IDX_JUDGE=${IDX_JUDGE:-$R/ssp/index_judge_pod.csv}; DEV_JUDGE=${DEV_JUDGE:-$R/ssp/dev/index_l2.csv}   # AMENDMENT_1: the judge reads DB-route labels only
 TRUNK_P=fp32; SCORER_P=fp32; TF32=on; CALIBM=table                    # setting (b): pinned by the profiles (card section 3), no sweep
@@ -52,24 +64,26 @@ gpu_retry() {      # gpu_run until it is not a protocol refusal; waits (poll 60 
   done
 }
 
-# arm table: name -> profile, pool, seed, arms, token file, index.  (ARM = SS_S0RED | L2P_S0RED | SS_S1 | L2P_S1)
-pool_of() { case $1 in SS_*) echo union;; L2P_*) echo real;; esac; }
+# arm table: name -> profile, pool, seed, arms, token file, index.  (ARM = SS_S0RED | L2P_S0RED | SS_S1 | L2P_S1; FAMILY=bce: SSBCE_S0RED | L2PBCE_S0RED)
+pool_of() { case $1 in SS_*|SSBCE_*) echo union;; L2P_*|L2PBCE_*) echo real;; esac; }
 seed_of() { case $1 in *_S1) echo 1;; *) echo 0;; esac; }
 arms_of() { case $1 in *_S1) echo s1;; *) echo s0,red;; esac; }
-idx_of()  { case $1 in SS_*) echo $IDX_SS;; L2P_*) echo $IDX_L2P;; esac; }
+idx_of()  { case $1 in SS_*|SSBCE_*) echo $IDX_SS;; L2P_*|L2PBCE_*) echo $IDX_L2P;; esac; }
+arm_name() { echo $(echo $1 | tr 'a-z' 'A-Z')${F_SFX}_S0RED; }   # arm_name ss | l2p  ->  SS_S0RED | L2P_S0RED  (bce: SSBCE_S0RED | L2PBCE_S0RED)
 tok_of()  { echo $RUN/LAUNCH_TOKEN_$1.json; }
 out_of()  { echo $RUN/run_$(echo $1 | tr 'A-Z' 'a-z'); }
 oof_of()  { echo $RUN/oof_$(echo $1 | tr 'A-Z' 'a-z'); }
 targv() {   # ARM out  (the SAME argv in every unit: the token binds it; --unit-steps is the only lever a unit length may change, and it is IN the argv)
   echo --index $(idx_of $1) --pool $(pool_of $1) --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib $CALIBM --out $2 --seed $(seed_of $1) --arms $(arms_of $1) --steps 2000 --lr 5e-05 --warmup 50 \
-       --weight-decay 0.01 --batch 8 --gamma 2.0 --save-steps 0,250,500,1000,2000 --red-seed 20261127 --trunk-precision $TRUNK_P --scorer-precision $SCORER_P --tf32 $TF32 --io-threads 6 --device cuda \
+       --weight-decay 0.01 --batch 8 --gamma $GAMMA --save-steps 0,250,500,1000,2000 --red-seed 20261127 --trunk-precision $TRUNK_P --scorer-precision $SCORER_P --tf32 $TF32 --io-threads 6 --device cuda \
        --state-every $STATE_EVERY --unit-steps $UNIT_STEPS
 }
 arm_list() {  # the arms this chain runs now, in ORDER; the s1 arms only after the MM's go (R7 / Q3)
   local o a
   for o in $ORDER; do
-    a=$(echo $o | tr 'a-z' 'A-Z'); echo ${a}_S0RED
+    arm_name $o
   done
+  [ -z "$F_SFX" ] || return 0                                                    # REFe-BCE has no s1 arms (seed 1 is trained only after the card's outcome, with its own profile and go)
   for o in $ORDER; do
     a=$(echo $o | tr 'a-z' 'A-Z')
     if [ "$DRY" = 1 ] || { [ -f $M/S1_GO ] && { [ "$a" = SS ] || [ -f $M/COMP_IS_L2P ]; }; }; then echo ${a}_S1; fi
@@ -118,7 +132,7 @@ fi
 # ------------------------------------------------------------------ PACE (20 gate-mode GPU steps per pool kind: the measured s/step; no token, no checkpoint kept)
 if want PACE && [ ! -f $M/PACE.DONE ]; then
   [ "$DRY" = 1 ] || [ -f $M/REPRO.DONE ] || fail "PACE needs REPRO.DONE"
-  for A in SS_S0RED L2P_S0RED; do
+  for A in $(arm_name ss) $(arm_name l2p); do
     O=$RUN/pace_$(echo $A | tr 'A-Z' 'a-z')
     [ "$DRY" = 1 ] || rm -rf "${O:?}"
     log "PACE $A"
@@ -132,7 +146,7 @@ fi
 if want GATE && [ ! -f $M/GATE.OK ]; then
   for A in $(arm_list); do
     if [ "$DRY" = 1 ]; then echo "DRY> refuse unless $(tok_of $A) exists ($( [ -f $(tok_of $A) ] && echo PRESENT || echo absent)); never written by this script"
-    else [ -f $(tok_of $A) ] || { log "GATE: no $(tok_of $A): the MM mints it with launch_gate.py run --profile <refe_ss_s0red|refe_l2p_s0red|refe_ss_s1|refe_l2p_s1>.  TRAIN does not start."; exit 4; }; fi
+    else [ -f $(tok_of $A) ] || { log "GATE: no $(tok_of $A): the MM mints it with launch_gate.py run --profile <refe_ss_s0red|refe_l2p_s0red|refe_ss_s1|refe_l2p_s1|refe_l2pbce_s0red|refe_ssbce_s0red> (ssp_pod_mint.sh).  TRAIN does not start."; exit 4; }; fi
   done
   [ "$DRY" = 1 ] || date -u +%FT%TZ > $M/GATE.OK
 fi
@@ -160,9 +174,21 @@ fi
 
 # ------------------------------------------------------------------ OOF (JUDGE pod index only, AMENDMENT_1; one invocation per saved step) + CV (CPU) + CTRL-OOFREAL
 if want OOF; then
+  [ "$OOF_ONEPASS" != 1 ] || [ "$DRY" = 1 ] || [ -f $M/OOF_ONEPASS.OK ] || fail "OOF_ONEPASS=1 needs $M/OOF_ONEPASS.OK (ssp_oof_onepass_check.py --marker, after its 64-token bit-equal check passed on the GPU)"
   for A in $(arm_list); do
     [ "$DRY" = 1 ] || [ -f $M/TRAIN_$A.DONE ] || continue
-    for S in 0 250 500 1000 2000; do
+    if [ "$OOF_ONEPASS" = 1 ]; then      # ONE call, one frozen-trunk pass, every step of OOF_STEPS (the logits equal one call per step: ssp_oof_onepass_check.py)
+      n_done=0; for S in $OOF_STEPS; do [ -f $M/OOF_${A}_STEP$S.DONE ] && n_done=$((n_done+1)); done
+      n_all=$(echo $OOF_STEPS | wc -w)
+      [ $n_done -eq $n_all ] && continue
+      [ $n_done -eq 0 ] || fail "OOF_ONEPASS=1 but $n_done of $n_all per-step OOF markers of $A exist: finish this arm with OOF_ONEPASS=0"
+      log "OOF $A steps $OOF_STEPS (one pass)"
+      gpu_retry $LOGS/oof_$A.log $PY $CODE/ssp_train.py oof --runs $(out_of $A) --index $IDX_JUDGE --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib $CALIBM --oof-batch 4 --oof-steps $(echo $OOF_STEPS | tr ' ' ',') \
+          --trunk-precision $TRUNK_P --scorer-precision $SCORER_P --tf32 $TF32 --io-threads 6 --device cuda --out $(oof_of $A); rc=$?
+      [ "$DRY" = 1 ] || { [ $rc -eq 0 ] || fail "OOF $A (one pass) rc $rc"; for S in $OOF_STEPS; do date -u +%FT%TZ > $M/OOF_${A}_STEP$S.DONE; done; }
+      continue
+    fi
+    for S in $OOF_STEPS; do
       [ -f $M/OOF_${A}_STEP$S.DONE ] && continue
       log "OOF $A step $S"
       gpu_retry $LOGS/oof_$A.log $PY $CODE/ssp_train.py oof --runs $(out_of $A) --index $IDX_JUDGE --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib $CALIBM --oof-batch 4 --oof-steps $S \
@@ -179,11 +205,11 @@ if want CV; then
     [ "$DRY" = 1 ] || date -u +%FT%TZ > $M/CV_$A.DONE
   done
   # CTRL-OOFREAL: the two OOFs score the SAME real tokens in the same order (the SS OOF must not carry a SimScale row); S1 arms are read against the s0 OOF of their own pool
-  run $PY $CODE/ssp_controls.py oofreal --meta $(oof_of SS_S0RED)/oof_meta.json --l2-meta $(oof_of L2P_S0RED)/oof_meta.json
+  run $PY $CODE/ssp_controls.py oofreal --meta $(oof_of $(arm_name ss))/oof_meta.json --l2-meta $(oof_of $(arm_name l2p))/oof_meta.json
 fi
 if want DONE; then
-  if [ "$DRY" = 1 ]; then echo "DRY> write $M/DONE_S0 once CV_SS_S0RED and CV_L2P_S0RED exist (the MM then decides S1_GO / the navtest seam); $M/DONE after the s1 arms"
-  elif [ -f $M/CV_SS_S0RED.DONE ] && [ -f $M/CV_L2P_S0RED.DONE ]; then
+  if [ "$DRY" = 1 ]; then echo "DRY> write $M/DONE_S0 once CV_$(arm_name ss) and CV_$(arm_name l2p) exist (the MM then decides S1_GO / the navtest seam); $M/DONE after the s1 arms"
+  elif [ -f $M/CV_$(arm_name ss).DONE ] && [ -f $M/CV_$(arm_name l2p).DONE ]; then
     if [ -f $M/CV_SS_S1.DONE ] && { [ -f $M/CV_L2P_S1.DONE ] || [ ! -f $M/COMP_IS_L2P ]; }; then date -u +%FT%TZ > $M/DONE; log "DONE"
     else date -u +%FT%TZ > $M/DONE_S0; log "DONE_S0: SS_s0/SS_red and L2p_s0/L2p_red trained, OOF + CV read; the MM decides S1_GO (R7) and the navtest seam"; fi
   fi
