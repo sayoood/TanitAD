@@ -632,6 +632,7 @@ ENTRY_POINTS = {
     "stack/scripts/r9_e1_dump.py": "loss",
     "stack/scripts/launch_gate.py": "loss",
     "stack/scripts/ddv2_rl_refcv7.py": "stage+loss",
+    "stack/scripts/measure_r10_e5.py": "loss",                # E-5: compute_losses_v3 stopped by a hook on the loader-built eval dataset (make_forward)
     "taniteval/tools/render_refcv7_replay.py": "loss",
     "taniteval/tools/render_refcv7_video.py": "loss",
     "taniteval/tools/render_refcv6_map_video.py": "refcv6",

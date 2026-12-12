@@ -56,3 +56,5 @@ Pod: `/workspace/r8ns/nt/r10read/<arm>/navtest/<tag>/bridge_navtest/rows_*.jsonl
 
 ## Tests and dry run (this build, dev box CPU)
 `R10_EXPORT=<export of the tip> CUDA_VISIBLE_DEVICES=-1 python -m pytest tests --basetemp=<dir on C:>` (needs A1's pinned `x2_read.py` / `nt_decide_rules.py`, `navsim_bars8.py`, `navsim_ci.py`; outside the repo layout set `R10_EXPORT`). Dry run: `python code/dry_run.py --scratch <fresh dir> --out-dir results/dry_run` -> `results/dry_run/DRY_RUN_REPORT.json`, six stand-in scenarios, marked "stand-in, not a result".
+
+**D10 (stopped run, DIAGNOSTIC only; opt-in `R10_ADMIT_STOPPED=1`).** For a PI-stopped R10-WPS: append `thor/r10wps_items_stopped.tsv` instead of `thor/r10wps_items.tsv` (STOPPED.json + zerograd_gate_stopped.json in place of summary.json + zerograd_gate.json), export `R10_ADMIT_STOPPED=1` for `pod/pod_r10_nt.sh r10wps 21837` and for `dev/r10_pull_read.sh r10wps pull` / `read` (the pull also brings the pod md5 list; the read passes `--admit-stopped --md5-list`). The verdict carries `run_state: STOPPED_BY_PI`, `diagnostic_only: true` and is never presentable (MM_RULINGS_R10READ.md D10).

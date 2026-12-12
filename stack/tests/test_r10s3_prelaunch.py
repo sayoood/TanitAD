@@ -51,6 +51,7 @@ def _git_bash() -> str | None:
 
 BASH = _git_bash()
 needs_bash = pytest.mark.skipif(BASH is None, reason="no Git-bash (the Windows `bash` on PATH may be WSL: never used)")
+needs_gen = pytest.mark.skipif(not (REPO / "FlyWheels").is_dir(), reason="stack-only tree (the Thor launch tree ships no FlyWheels/): the kit generator is not in it")
 
 
 def _fwd(p) -> str:
@@ -145,11 +146,13 @@ def gen(*extra, env=None, out=None):
 
 
 # ------------------------------------------------------------------------------------------------------------ the generator
+@needs_gen
 def test_generator_check_is_silent_and_exits_zero():
     r = gen("--check")
     assert r.returncode == 0 and r.stdout == "" and r.stderr == "", (r.stdout, r.stderr)
 
 
+@needs_gen
 def test_every_named_edit_is_applied_exactly_once_and_nothing_else(tmp_path):
     r = gen(out=tmp_path / "k.sh")
     assert r.returncode == 0, r.stderr
@@ -159,6 +162,7 @@ def test_every_named_edit_is_applied_exactly_once_and_nothing_else(tmp_path):
     assert b"\r" not in KIT.read_bytes()                                  # LF
 
 
+@needs_gen                                                               # without the generator file every case exits non-zero: the RED would pass for the wrong reason
 @pytest.mark.parametrize("name", EDIT_NAMES)
 def test_RED_a_generator_that_lost_one_edit_fails_check(name):
     r = gen("--check", env={"REMOVE": name})

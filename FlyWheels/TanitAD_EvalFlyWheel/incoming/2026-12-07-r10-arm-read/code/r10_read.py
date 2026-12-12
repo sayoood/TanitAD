@@ -41,6 +41,9 @@ ESTIMATOR = ("paired log-cluster bootstrap, single-stage token mean, B 2000, see
 KNOWN_TOL = 5e-4
 FINAL_STEP = 24956
 START_STEP = 12478
+# MM ruling D10 (MM_RULINGS_R10READ.md): OPT-IN admission of a PI-STOPPED S2 run for a DIAGNOSTIC read. Off unless this env var is "1" (or --admit-stopped is given).
+ADMIT_ENV = "R10_ADMIT_STOPPED"
+STOPPED_FILE, STOPPED_ZG_FILE = "STOPPED.json", "zerograd_gate_stopped.json"
 SITS = ("a_steady", "b_braking", "c_stopped_queue", "d_cut_in", "e_leaving")
 
 # ---- per-arm encoding of the SEALED arm-specific text. Add an entry only from the arm's sealed card. ---------------------------------------
@@ -322,15 +325,87 @@ def training_reported(train: list, cfg_arm: dict) -> dict:
             "note": "reported beside, never decides (MM ruling D6); the training-time protection is the labeller failure guard (card clause 3), which stops the run"}
 
 
-def run_record(run_dir: str, cfg_arm: dict, glive: dict) -> dict:
+def admit_stopped_requested(spec: dict) -> bool:
+    """D10: the ONE opt-in. ``--admit-stopped`` (spec key ``admit_stopped``) or the env var ``R10_ADMIT_STOPPED=1``. Anything else = today's behaviour."""
+    return bool(spec.get("admit_stopped")) or os.environ.get(ADMIT_ENV) == "1"
+
+
+def _ema_pin(md5_list: str, step: int) -> tuple:
+    """The md5 the kit pins for ``ckpt_ema_<step>.pt``: the line of the kit's own md5 list (``r10_md5_<arm>.txt``, written by dev/mk_r10_md5.sh from the md5-paired
+    Thor/pod transfer, the same list pod/pod_r10_nt.sh checks the checkpoint against). Never a constant typed here."""
+    if not md5_list or not os.path.isfile(md5_list):
+        raise R10Refusal(f"{ADMIT_ENV}: no md5 list ({md5_list!r}): the EMA md5 pin is read from the kit's r10_md5_<arm>.txt (--md5-list); refused")
+    want = f"ckpt_ema_{step}.pt"
+    hits = []
+    for ln in open(md5_list, encoding="utf-8").read().splitlines():
+        parts = ln.split()
+        if len(parts) >= 2 and parts[-1].replace("\\", "/").rsplit("/", 1)[-1] == want:
+            hits.append(parts[0].lower())
+    if len(hits) != 1 or not re.fullmatch(r"[0-9a-f]{32}", hits[0]):
+        raise R10Refusal(f"{ADMIT_ENV}: {md5_list} carries {len(hits)} line(s) for {want} (need exactly one 32-hex md5); refused")
+    return hits[0], _sha256(md5_list)
+
+
+def stopped_admission(run_dir: str, cfg_arm: dict, adm: dict):
+    """MM ruling D10. Returns None when the run is NOT a stopped-run case (the normal path then applies unchanged), the admission record when EVERY condition holds,
+    and raises a named R10Refusal otherwise. Called only under the opt-in."""
+    sp, st, zsp = (os.path.join(run_dir, n) for n in ("summary.json", STOPPED_FILE, STOPPED_ZG_FILE))
+    done = False
+    if os.path.exists(sp):
+        try:
+            done = bool(json.load(open(sp, encoding="utf-8")).get("done"))
+        except ValueError as e:
+            raise R10Refusal(f"{ADMIT_ENV}: {sp} is not valid JSON ({e}); refused")
+    has_stop = os.path.exists(st)
+    if done and has_stop:
+        raise R10Refusal(f"{ADMIT_ENV}: AMBIGUOUS run: {sp} says done AND {st} exists; a run is finished or stopped, not both; refused")
+    if done:
+        return None
+    if not has_stop:
+        raise R10Refusal(f"{ADMIT_ENV}: summary.json is absent or not done and there is no {STOPPED_FILE} in {run_dir}: nothing to admit; refused")
+    try:
+        stp = json.load(open(st, encoding="utf-8"))
+    except ValueError as e:
+        raise R10Refusal(f"{ADMIT_ENV}: {st} is not valid JSON ({e}); refused")
+    step = int(adm["read_step"])
+    if int(adm["selection_step"]) != step:
+        raise R10Refusal(f"{ADMIT_ENV}: read step {step} != the A1X-C selection's chosen_step {adm['selection_step']}: a stopped run is read at the A1X-C read step only; refused")
+    if not isinstance(stp, dict) or stp.get("stopped") is not True:
+        raise R10Refusal(f"{ADMIT_ENV}: {st} does not say stopped: true; refused")
+    if stp.get("arm") not in (cfg_arm["run"], adm["arm"]):
+        raise R10Refusal(f"{ADMIT_ENV}: {st} arm {stp.get('arm')!r} is not the arm read ({cfg_arm['run']!r}); refused")
+    lls = stp.get("last_logged_step")
+    if isinstance(lls, bool) or not isinstance(lls, int) or lls < step:
+        raise R10Refusal(f"{ADMIT_ENV}: {st} last_logged_step {lls!r} < the read step {step}: the run never reached the step to read; refused")
+    reason = stp.get("reason")
+    if not isinstance(reason, str) or not reason.startswith("PI ruling"):
+        raise R10Refusal(f"{ADMIT_ENV}: {st} reason does not start 'PI ruling' ({str(reason)[:60]!r}): only a PI-stopped run is admitted; refused")
+    pin, pin_sha = _ema_pin(adm.get("md5_list", ""), step)
+    got_md5 = str((stp.get("md5") or {}).get(f"ckpt_ema_{step}.pt", "")).lower()
+    if got_md5 != pin: raise R10Refusal(f"{ADMIT_ENV}: {st} md5 of ckpt_ema_{step}.pt {got_md5!r} != the kit's pinned {pin}; refused")  # noqa: E701
+    if not os.path.exists(zsp):
+        raise R10Refusal(f"{ADMIT_ENV}: {zsp} missing: the stopped run's zero-grad record; refused")
+    zg = json.load(open(zsp, encoding="utf-8"))
+    if zg.get("verdict") != "PASS": raise R10Refusal(f"{ADMIT_ENV}: {zsp} verdict {zg.get('verdict')!r} != 'PASS'; refused")  # noqa: E701
+    return {"reason": reason, "stopped_utc": stp.get("stopped_utc"), "last_logged_step": lls, "ema_file": f"ckpt_ema_{step}.pt", "ema_md5": got_md5,
+            "md5_pin_source": {"file": adm["md5_list"], "sha256": pin_sha}, "stopped_json": st, "zerograd_json": zsp, "zg": zg}
+
+
+def run_record(run_dir: str, cfg_arm: dict, glive: dict, admit: dict = None) -> dict:
     mp, sp, zp = (os.path.join(run_dir, n) for n in ("metrics.jsonl", "summary.json", "zerograd_gate.json"))
-    for p in (mp, sp, zp):
-        if not os.path.exists(p):
-            raise R10Refusal(f"run record missing: {p}")
-    summ = json.load(open(sp, encoding="utf-8"))
-    if not summ.get("done") or int(summ.get("final_step", -1)) != FINAL_STEP:
-        raise R10Refusal(f"{sp}: done={summ.get('done')} final_step={summ.get('final_step')}: the run is not finished at {FINAL_STEP}; no read verdict")
-    zg = json.load(open(zp, encoding="utf-8"))
+    adm = stopped_admission(run_dir, cfg_arm, admit) if admit else None      # D10: only under the opt-in; None = the normal (finished-run) path
+    if adm is None:
+        for p in (mp, sp, zp):
+            if not os.path.exists(p):
+                raise R10Refusal(f"run record missing: {p}")
+        summ = json.load(open(sp, encoding="utf-8"))
+        if not summ.get("done") or int(summ.get("final_step", -1)) != FINAL_STEP:
+            raise R10Refusal(f"{sp}: done={summ.get('done')} final_step={summ.get('final_step')}: the run is not finished at {FINAL_STEP}; no read verdict")
+        zg = json.load(open(zp, encoding="utf-8"))
+    else:      # a PI-stopped run: STOPPED.json + zerograd_gate_stopped.json stand in for the done summary and the supervisor's zerograd_gate.json; nothing else is bypassed
+        if not os.path.exists(mp):
+            raise R10Refusal(f"run record missing: {mp}")
+        summ, zg, sp, zp = {}, adm["zg"], adm["stopped_json"], adm["zerograd_json"]
     names = []
     for o in zg.get("offenders", []) or []:
         names += [str(n) for n in (o.get("names") or [])] if isinstance(o, dict) else [str(o)]
@@ -358,10 +433,25 @@ def run_record(run_dir: str, cfg_arm: dict, glive: dict) -> dict:
     for k in cfg_arm["telemetry"]:
         v = [r.get(k) for r in train if RR.finite(r.get(k))]
         tele[f"{k}_last"], tele[f"{k}_n"] = (v[-1] if v else None), len(v)
-    return {"summary_done": True, "final_step": summ["final_step"], "zerograd_status": zs.get("status", zg.get("verdict")), "zerograd_n_untrained": zs.get("n_untrained"),
-            "zerograd_names_checked": len(names), "fail_build": fb, "dose": dose, "metrics_rows": len(rows), "training_rows_after_resume": len(train),
-            "telemetry_beside_never_a_bar": tele, "training_rows_labelled_reported_never_decides": training_reported(train, cfg_arm), "glive_files_sha256": glive["record"],
-            "files": {os.path.basename(p): _sha256(p) for p in (mp, sp, zp)}}
+    rec = {"summary_done": adm is None, "final_step": summ["final_step"] if adm is None else None, "zerograd_status": zs.get("status", zg.get("verdict")), "zerograd_n_untrained": zs.get("n_untrained"),
+           "zerograd_names_checked": len(names), "fail_build": fb, "dose": dose, "metrics_rows": len(rows), "training_rows_after_resume": len(train),
+           "telemetry_beside_never_a_bar": tele, "training_rows_labelled_reported_never_decides": training_reported(train, cfg_arm), "glive_files_sha256": glive["record"],
+           "files": {os.path.basename(p): _sha256(p) for p in (mp, sp, zp)}}
+    if adm is not None:
+        rec["run_state"] = "STOPPED_BY_PI"
+        rec["stopped"] = {k: v for k, v in adm.items() if k not in ("zg", "stopped_json", "zerograd_json")}
+        rec["stopped"]["last_metrics_step"] = max([r["step"] for r in rows if isinstance(r.get("step"), (int, float))] or [None])
+    return rec
+
+
+def stamp_stopped(res: dict, run: dict) -> None:
+    """MM ruling D10: a PI-stopped run's read is a DIAGNOSTIC, never a lever verdict (no-op for a finished run: its verdict bytes are unchanged)."""
+    if run.get("run_state") != "STOPPED_BY_PI":
+        return
+    res["run_state"], res["diagnostic_only"], res["stopped_reason"] = "STOPPED_BY_PI", True, run["stopped"]["reason"]
+    res["presentable"] = False
+    res["diagnostic_note"] = ("MM ruling D10: the run was stopped by the PI at logged step " + str(run["stopped"]["last_logged_step"]) + "; the outcome above is a DIAGNOSTIC read of the EMA at the read step "
+                              "(is a fixed-dose rerun worth a Thor slot?). It is NOT a lever verdict and is not presentable as one.")
 
 
 # ---------------------------------------------------------------------------------------------------------------- families
@@ -427,6 +517,9 @@ def read(spec: dict) -> dict:
     carm = ARMS.get(arm_name) or S3.ARMS.get(arm_name)
     if carm is None:
         raise R10Refusal(f"arm {arm_name!r}: its sealed fail-build / dose rules are not encoded in r10_read.ARMS (R10-BEV, R10-SCR and R10-WPS only); add them from the arm's sealed card first")
+    admit = admit_stopped_requested(spec)
+    if admit and carm.get("s3"):
+        raise R10Refusal(f"{ADMIT_ENV} / --admit-stopped is an S2-arm option (MM ruling D10); arm {arm_name!r} is an S3 arm: refused")
     if carm.get("s3"):      # S3 arms only: the run name carries the training seed (r10_s3.resolve_arm); S2 arms never take one
         carm = S3.resolve_arm(carm, spec.get("train_seed"))
     elif spec.get("train_seed") is not None:
@@ -509,7 +602,7 @@ def read(spec: dict) -> dict:
         return S3.finish_read(spec, carm, sel, {"controls": controls, "by_metric": by_metric, "capr": capr, "mg": mg, "cg": cg, "pairs": pairs, "P_arm": P_arm,
                                                 "P_ctrl": P_ctrl, "deltas": deltas, "fi": fi})
     glive = load_glive(spec.get("glive_json", ""), spec.get("glive_metrics", ""), carm)
-    run = run_record(spec["run_dir"], carm, glive)
+    run = run_record(spec["run_dir"], carm, glive, {"arm": arm_name, "read_step": int(spec["arm_step"]), "selection_step": sel["chosen_step"], "md5_list": spec.get("md5_list", "")} if admit else None)
     fbd, dose = run["fail_build"], run["dose"]
     if carm["dose"] is not None and dose["status"] != "OK":
         raise R10Refusal(f"dose check undecidable: {dose.get('reason')} (the arm's logged firing rows are missing or too few)")
@@ -580,6 +673,7 @@ def read(spec: dict) -> dict:
     failed = [k for k, c in controls.items() if c.get("pass") is False]
     res["failed_controls"] = failed
     res["presentable"] = bool(not failed and fam["complete"] and not spec.get("dry_standin"))
+    stamp_stopped(res, run)
     res["status"] = "OK" if not failed else "STOPPED_CONTROL_FAILED"
     if failed:
         res["verdict_withheld_reason"] = "a control did not read its known value: no verdict may be quoted (each control must pass)"
@@ -627,6 +721,8 @@ def main(argv=None) -> int:
     for k in ("families-dir", "k0pod-json", "ko-go-file", "ko-result"):
         r.add_argument(f"--{k}", default="")
     r.add_argument("--dry-standin", action="store_true")
+    r.add_argument("--admit-stopped", action="store_true", help=f"MM ruling D10 opt-in (same as env {ADMIT_ENV}=1): admit a PI-STOPPED S2 run (STOPPED.json + zerograd_gate_stopped.json) for a DIAGNOSTIC read")
+    r.add_argument("--md5-list", default="", help="D10: the kit's r10_md5_<arm>.txt (dev/mk_r10_md5.sh); the EMA md5 pin STOPPED.json is checked against")
     r.add_argument("--no-sub-scores", action="store_true")
     r.add_argument("--train-seed", type=int, default=None, help="S3 arms only (r10s3h / r10s3f): the training seed N of the run dir nt-r10s3<h|f>-s<N>")
     r.add_argument("--expect-n", type=int, default=12146, help="registered navtest size; other values only for stand-in dry runs")
@@ -646,7 +742,7 @@ def main(argv=None) -> int:
                 "ctrl_step": a.ctrl_step, "f_inf_file": a.f_inf_file, "a1xc_selection": a.a1xc_selection, "run_dir": a.run_dir, "glive_json": a.glive_json, "glive_metrics": a.glive_metrics, "cap_labels_dir": a.cap_labels_dir, "families_dir": a.families_dir,
                 "k0pod_json": a.k0pod_json, "ko_go_file": a.ko_go_file, "ko_result": a.ko_result, "dry_standin": a.dry_standin, "sub_scores": not a.no_sub_scores,
                 "require_counts": not a.no_require_counts, "expect_n": a.expect_n, "a1read_code": a.a1read_code, "bars8_path": a.bars8_path, "ci_path": a.ci_path,
-                "train_seed": a.train_seed}
+                "train_seed": a.train_seed, "admit_stopped": a.admit_stopped, "md5_list": a.md5_list}
         res = read(spec)
     except (R10Refusal, ValueError) as e:
         print(f"[r10_read] REFUSED: {e}", file=sys.stderr)

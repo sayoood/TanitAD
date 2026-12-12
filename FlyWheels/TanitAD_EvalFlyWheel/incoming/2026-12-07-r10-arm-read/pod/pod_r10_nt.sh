@@ -29,6 +29,15 @@ XCH=$(grep -oE 'chosen=[0-9]+' $A1XC_X4C/pod_a1xc_nt.out 2>/dev/null | head -1 |
 # (2) the backend identity record (K0-POD) is banked
 grep -q ZZK0POD_DONE $A1_X23/pod_k0.out 2>/dev/null || refuse ZZREFUSE_no_k0pod "$A1_X23/pod_k0.out has no ZZK0POD_DONE" 9
 # (3) the arm's run finished (summary done:true, final step 24956, zerograd gate record present): the read of an unfinished run is refused
+# MM ruling D10 (opt-in R10_ADMIT_STOPPED=1; S2 arms only): a PI-STOPPED run (STOPPED.json + zerograd_gate_stopped.json, no done summary) is read for a DIAGNOSTIC. Pod side checks ONLY the shape;
+# the dev-box reader (code/r10_read.py, same opt-in) checks the STOPPED.json md5 against this arm's pinned list, the PI-ruling reason, the step and the zero-grad verdict, and stamps the verdict diagnostic_only.
+R10STOPPED=0
+if [ "${R10_ADMIT_STOPPED:-}" = 1 ] && [ -z "${R10_S3:-}" ] && [ -s $R10RUN/STOPPED.json ]; then R10STOPPED=1; fi
+if [ $R10STOPPED = 1 ]; then
+  grep -qE '"done": *true' $R10RUN/summary.json 2>/dev/null && refuse ZZREFUSE_stopped_and_done "$R10RUN has STOPPED.json AND a done summary.json (ambiguous; D10)" 10
+  grep -qE '"stopped": *true' $R10RUN/STOPPED.json 2>/dev/null || refuse ZZREFUSE_stopped_not_stopped "$R10RUN/STOPPED.json does not say stopped: true" 10
+  pc_need $R10RUN/zerograd_gate_stopped.json ZZREFUSE_missing_zerograd
+else
 grep -qE '"done": *true' $R10RUN/summary.json 2>/dev/null || refuse ZZREFUSE_run_not_done "$R10RUN/summary.json" 10
 if [ -n "${R10_S3:-}" ]; then
   # S3 (R10S3-READKIT, card sec. 6.3 C-RUN): the run was stopped by its OWN --stop-at-step K (read from its config.json argv, never typed here): summary final_step (or step) == K and K == the read step
@@ -43,6 +52,7 @@ else
 grep -qE '"final_step": *24956' $R10RUN/summary.json 2>/dev/null || refuse ZZREFUSE_run_not_final "$R10RUN/summary.json final_step != 24956" 10
 fi
 pc_need $R10RUN/zerograd_gate.json ZZREFUSE_missing_zerograd
+fi
 pc_need $R10RUN/metrics.jsonl ZZREFUSE_missing_metrics
 # (4) the go file and the md5-paired checkpoint
 CK=$R10RUN/ckpt_ema_$CH.pt; MD5L=$K/$R10_MD5_FILE
