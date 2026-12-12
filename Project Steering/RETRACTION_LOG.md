@@ -19264,3 +19264,20 @@ for the mechanism's NAME and its instrument (here `trk`, "tracked", "V0T"), not 
 - Same family as "a zero is a claim about the probe" and "absence found at one location is not absence".
 - Before reading 'no offender' as 'trained', name the population the probe enumerates (here: optimiser params) and check the object is IN it.
 - An 'unused allow pattern' warning means the pattern matched nothing in that population -- which is also what a frozen or unbuilt module gives.
+
+### RETR-2026-12-12-BSLOSS: two statements about the B-s training loss (H-ST-BS-1)
+
+**Claims (MM, 2026-12-11; deepbank handoff and a report to the PI).**
+1. "The speed gaps the head trains on are larger than at evaluation time: the starting loss was 8.9 and 15.9 on the smoke batches, against about 1.45 estimated."
+2. "In BS_s0 the head's loss fell from 1.91 to 0.64."
+
+**Measured.**
+1. The 8.91 / 15.85 are `probe.term` of `kit12/bs_asup.py`, which first fills a COPY of the head with random weights (`randn * 0.3`) so that every layer gets a gradient. They measure that random head, not the gaps. The first logged
+   training values are 1.91 / 0.84, the size the estimate gave.
+2. Single log lines run from 0.26 to 2.50. The mean of the first 15 against the last 15 lines is 1.067 -> 0.899 (s0) and 0.951 -> 0.959 (s1): hardly any fall on s0, none on s1.
+
+**Impact.** No GPU-hour was decided on them. The second one hid a fact that matters for the next arm: the head hardly fitted its target even on training rows. PREREG_L2_BS4 states it and adds a training-fit read. The read's numbers
+(D_S, r, the four families) do not use either value.
+
+**Class / rule: C5 (a scalar off a noisy curve at one point), and A PROBE'S INTERNAL VALUE IS NOT A MEASUREMENT OF THE DATA.** Before quoting a number from a smoke record, read how the probe made it; never describe a training curve by
+its two end lines.

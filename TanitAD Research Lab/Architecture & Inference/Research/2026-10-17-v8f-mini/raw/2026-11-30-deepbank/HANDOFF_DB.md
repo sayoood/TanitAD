@@ -477,3 +477,11 @@
 ## 2026-12-11T12:43:00Z MM: oracle ceiling CEIL-CLEARS (verified); card + register updated
 * next_recov/ceil (Sonnet agent; MM checked the prereg sha 6af6a370 and that it was frozen at 12:41:01Z before RESULT at 12:41:50Z): D_ceil -4.356 m [-5.253, -3.468]; g 0.25 -1.506, g 0.5 -2.794; controls P0, C0-C3 pass; 8 tests pass. Post-hoc, pre-roll fixed, NOT a rollout.
 * Meaning for the card: the lever has headroom; B-s falls short on the head saying the gap. Recommendation stays W 4.0. Waiting on the PI's choice (PI_CARD_BS_AFTER.md).
+
+## 2026-12-12T22:41:48Z MM: PI go "B-s at W 4.0" (2026-12-12); prereg frozen, kit13 built, pre-launch checks running
+* PREREG_L2_BS4 sha 56b77cac (frozen 22:22:03Z), go record kit13/records/PI_GO_BS4.json. Arms BS4_s0, BS4_s1 = BS_sK argv, only --out and --w-along-sup 4.0 differ (token diff checked). Same tree b9ea2046, control T9r (manifest EQUAL after the 02:30 restart); B-s files frozen in next_recov/l2/BS_BLOCK_MANIFEST.json (614 files, 20a79f63...).
+* Two B-s statements of mine are fixed in RETRACTION_LOG (RETR-2026-12-12-BSLOSS): the 8.91 / 15.85 smoke values came from a randomised copy of the head, not from the gaps (the 2026-12-11 entry above says otherwise: read this one); along_sup by 15-line means is 1.067 -> 0.899 (s0), 0.951 -> 0.959 (s1), so the head hardly fitted in training.
+* kit13 = kit12 via mm_bs/mk_kit13.py + edit_kit13*.py (KIT13.md). Gate tests 54 (51 + 3 chain fixes), mutants 105 (101 + 4), argv selftest 110, dry chain + its mutants green.
+* Running detached: mm_bs/run_prelaunch_bs4.cmd (G-EVAL, G-CKPT, probe tests, dry mints, records gate -> waits for mm_bs/BS4_PREREG_LANDED.txt -> launches run_bs_chain.cmd). Out C:/Users/Admin/deepbank/bs4_prelaunch.out, rc bs4_prelaunch.rc; chain bs4_chain.out / .rc.
+* Read port + head-fit script: a Sonnet agent in next_recov/bs4r (HANDOFF_READ_BS4.md); launch run_bs4_read.cmd once it reports.
+* Disk: E: 0 B, F: 1.8 GB, C: 12 GB free. Free commit 2-9 GB (other sessions and desktop apps).
