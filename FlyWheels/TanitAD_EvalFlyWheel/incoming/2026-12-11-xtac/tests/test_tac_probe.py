@@ -253,3 +253,27 @@ def test_d1_prefixes_equal_wp7s_real_model_list():
     tree = ast.parse(open(src, encoding="utf-8").read())
     val = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(getattr(x, "id", "") == "TAC_PREFIXES" for x in n.targets)]
     assert len(val) == 1 and tuple(val[0]) == tuple(TP.D1_PREFIXES), (val, TP.D1_PREFIXES)
+
+
+@pytest.mark.parametrize("arm", ["SELF", "O-ALL"])
+def test_the_forced_constraint_is_built_on_the_models_device(arm):
+    """MM 2026-12-12: the 2026-12-11 pod smoke died with 'cuda:0 and cpu'; every CPU test was blind to it. A model whose parameters sit on the ``meta`` device makes the mismatch visible without a GPU."""
+    import types
+
+    class M(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = torch.nn.Parameter(torch.zeros(1, device="meta"))
+            self.cfg = types.SimpleNamespace(refcv8=types.SimpleNamespace(alloc_min_each=2))
+            self.got = None
+
+        def set_r8_force(self, **kw):
+            self.got = kw
+
+    pr = object.__new__(TP.Probe)
+    pr.torch, pr.arm, pr.cur = torch, arm, {}
+    pr.fires, pr.counts = {"force": 0}, {k: 0 for k in ("self_forces", "untagged_lat3", "untagged_lon6", "forced_lat3", "forced_lon6")}
+    pr.gt = types.SimpleNamespace(row=lambda t: 0, lat3=np.array([1]), lon6=np.array([2]), six_s=True, cons4=np.array([[0.1, np.nan, 0.2, 0.3]]))
+    m = M()
+    pr._arm_force("tok", 0, m)
+    assert m.got["cons"].device.type == "meta" and tuple(m.got["cons"].shape) == (1, 4) and m.got["min_alloc"] == 2

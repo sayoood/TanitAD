@@ -1,0 +1,54 @@
+"""ev_driver.py -- render both evidence reels: 6 clips each (3 at a time), concat with chapters, a 1280x720 phone copy, manifest (MM 4a3d05 2026-12-12)."""
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import nv_render as N  # noqa: E402
+
+ROOT = HERE.parent / "out"
+FF = N.ffmpeg_exe()
+FP = str(Path(FF).with_name("ffprobe.exe"))
+NAMES = {"PROGRESS": "TanitAD_navtest_planner_progress", "BEVPATH": "TanitAD_navtest_bev_path_test"}
+
+
+def probe(p):
+    r = subprocess.run([FP, "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=codec_name,width,height,nb_read_packets:format=duration", "-of", "json", str(p)],
+                       capture_output=True, text=True, encoding="utf-8", check=True)
+    j = json.loads(r.stdout)
+    s = j["streams"][0]
+    return {"w": s["width"], "h": s["height"], "packets": int(s["nb_read_packets"]), "s": round(float(j["format"]["duration"]), 2)}
+
+
+man = {}
+for st, nm in NAMES.items():
+    d = ROOT / st
+    clips = [d / f"clip{i}.mp4" for i in range(6)]
+    todo = [i for i in range(6) if not (clips[i].exists() and "CLIP-OK" in (d / f"clip{i}.log").read_text())] if d.exists() else list(range(6))
+    for g in (todo[:3], todo[3:]):
+        ps = [subprocess.Popen([sys.executable, "-I", str(HERE / "ev_render.py"), st, "clip", "--clip", str(i), "--out", str(clips[i])], stdout=open(d / f"clip{i}.log", "w"), stderr=subprocess.STDOUT) for i in g]
+        rcs = [p.wait() for p in ps]
+        assert all(r == 0 for r in rcs), (st, list(g), rcs)
+    subprocess.run([sys.executable, "-I", str(HERE / "ev_render.py"), st, "cards", "--out", str(d / "cards")], check=True, stdout=subprocess.DEVNULL)
+    parts = [d / "cards/title.mp4"] + clips + [d / "cards/closing.mp4"]
+    (d / "concat.txt").write_text("".join(f"file '{str(p).replace(chr(92), '/')}'\n" for p in parts), encoding="utf-8")
+    t, meta = 0.0, [";FFMETADATA1"]
+    for p, lab in zip(parts, ["Title"] + [f"Clip {i + 1}" for i in range(6)] + ["Result"]):
+        s = probe(p)["s"]
+        meta += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(t * 1000)}", f"END={int((t + s) * 1000)}", f"title={lab}"]
+        t += s
+    (d / "chapters.txt").write_text("\n".join(meta) + "\n", encoding="utf-8")
+    full, phone = ROOT / f"{nm}_1080p.mp4", ROOT / f"{nm}_720p.mp4"
+    subprocess.run([FF, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(d / "concat.txt"), "-i", str(d / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", "-movflags", "+faststart", str(full)], check=True)
+    subprocess.run([FF, "-y", "-loglevel", "error", "-i", str(full), "-vf", "scale=1280:720:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-threads", "4", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(phone)], check=True)
+    want = sum(probe(p)["packets"] for p in parts)
+    for f in (full, phone):
+        pr = probe(f)
+        assert pr["packets"] == want, (f.name, pr, want)
+        man[f.name] = {**pr, "MB": round(f.stat().st_size / 1e6, 1), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+        print(f.name, man[f.name], flush=True)
+(ROOT / "MANIFEST.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
+print("ZZEVID-DONE")

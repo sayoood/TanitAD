@@ -452,8 +452,9 @@ class Probe:
         torch = self.torch
         arm = self.arm
         self.cur["want"] = {}
+        dev = next(model.parameters()).device                       # ``_r8_apply_force`` casts the dtype, never the device (MM 2026-12-12: the 12-11 smoke died here on CUDA)
         if arm == "SELF":
-            model.set_r8_force(cons=torch.full((1, 4), float("nan")), min_alloc=int(model.cfg.refcv8.alloc_min_each))
+            model.set_r8_force(cons=torch.full((1, 4), float("nan"), device=dev), min_alloc=int(model.cfg.refcv8.alloc_min_each))
             self.fires["force"] += 1
             self.counts["self_forces"] += 1
             return
@@ -480,7 +481,7 @@ class Probe:
         if arm == "O-ALL" and self.gt.six_s:
             c = self.gt.cons4[self.gt.row(tok)]
             if np.isfinite(c).any():
-                kw["cons"] = torch.as_tensor(c, dtype=torch.float32).reshape(1, 4)
+                kw["cons"] = torch.as_tensor(c, dtype=torch.float32, device=dev).reshape(1, 4)
                 kw["min_alloc"] = int(model.cfg.refcv8.alloc_min_each)
         self.cur["want"] = {"lat3": lat, "lon6": lon}
         if kw:
