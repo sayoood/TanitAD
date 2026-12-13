@@ -7,9 +7,9 @@
 #        (3) assemble_a183.py   : names INTW-HELPS / INTW-NO-COST / INTW-COSTS -> $RD/RESULT/{RESULT_A183.json,VERDICT_A183.md}
 # Markers on stdout: ZZA183READS-STOP <why> | ZZA183READS-DONE. Never touches the pod, box 2 or the GPU.
 set -u
-V=/f/TanitAD-scratch/v8proof; RH10=$V/rhacc10k; B=$V/a183eads; HK=$V/rulefc/hk
+V=/f/TanitAD-scratch/v8proof; RH10=$V/rhacc10k; B=$V/a183/reads; HK=$V/rulefc/hk
 PY=/c/Users/Admin/venvs/tanitad/Scripts/python.exe
-RD=/c/Users/Admin/v8proof_reads_a183; FAM=$RD/fam; PULL=$FAM/pull; OLD=/c/Users/Admin/v8proof_reads_a183/fam/pull
+RD=/c/Users/Admin/v8proof_reads_a183; FAM=$RD/fam; PULL=$FAM/pull; OLD=/c/Users/Admin/v8proof_reads_a176/fam/pull
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 stop() { echo "ZZA183READS-STOP $1 $(ts)"; exit 2; }
 export HEADWAY_Q3DIR=$V/spatial/q3 HIERREP_STAGEB=$V/pod/stageB TANITEVAL_ROOT=$RH10/tree/taniteval HEADWAY_JOIN=$RH10/pins/join_eval141.npz HEADWAY_BANK=$V/res/cache/frames.npz CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=2 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1

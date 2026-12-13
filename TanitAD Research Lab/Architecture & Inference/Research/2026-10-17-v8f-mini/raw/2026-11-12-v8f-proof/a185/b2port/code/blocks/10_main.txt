@@ -1,0 +1,112 @@
+def pid_alive(pid):
+    try:
+        o = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FI", "IMAGENAME eq python.exe", "/NH"], capture_output=True, text=True, timeout=30).stdout
+        return str(pid) in o
+    except Exception:
+        return True                                   # unknown: assume alive, never take a lock over
+
+
+def busy_body():
+    return f"{OWNER} chain pid {os.getpid()} started {time.strftime('%FT%TZ', time.gmtime())}. Do NOT launch box 2 jobs while this file exists.\n"
+
+
+def lock_release():
+    try:
+        if open(BUSY).read().startswith(f"{OWNER} chain pid {os.getpid()} "):
+            os.remove(BUSY)
+    except OSError:
+        pass
+
+
+def lock_take():
+    """The box-2 busy file (what the queue's P['busy'] is): O_EXCL create. Held by another owner -> exit 4 (nothing is written, no STOP.txt: not a failure). Held by a dead A185B2 chain (a reboot or
+    a kill) -> taken over, logged: the runs resume from ckpt_last.pt."""
+    os.makedirs(os.path.dirname(BUSY), exist_ok=True)
+    try:
+        fd = os.open(BUSY, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, busy_body().encode())
+        os.close(fd)
+    except FileExistsError:
+        cur = open(BUSY).read()
+        pid = cur.split()[3] if cur.startswith(f"{OWNER} chain pid ") and len(cur.split()) > 3 else None
+        if pid and pid.isdigit() and not pid_alive(int(pid)):
+            open(BUSY, "w").write(busy_body())
+            say(f"took over the busy file of a dead {OWNER} chain (pid {pid}): restart after a reboot / kill")
+        else:
+            print("busy-held:", cur[:200])
+            sys.exit(4)
+    atexit.register(lock_release)
+
+
+def main():
+    for d in (RUN, RUN + "/done", RUN + "/logs", RUN + "/argv", RUN + "/selfcheck", RUN + "/runs", B2 + "/tmp"):
+        os.makedirs(d, exist_ok=True)
+    if os.path.exists(RUN + "/STOP.txt"):
+        print("STOP.txt present; remove it (and fix the cause) before a relaunch")
+        sys.exit(1)
+    lock_take()
+    prev = RUN + "/chain.pid"
+    if os.path.isfile(prev):
+        say(f"previous chain pid {open(prev).read().strip()} is gone: resuming (done-files, ckpt_last.pt)")
+    open(prev, "w").write(str(os.getpid()))
+    say(f"A185B2 chain start pid {os.getpid()}")
+    step("render", render)
+    step("cache_check", cache_check)
+    selfcheck_all()
+    w_equal_check()
+    step("smoke", smoke)
+    for r in NAMES:
+        step(f"run_{r}", lambda r=r: one_run(r))
+    open(RUN + "/A185B2_CHAIN.DONE", "w").write(time.strftime("%FT%TZ", time.gmtime()) + "\n")
+    say("ZZ A185B2 CHAIN DONE ZZ")
+
+
+def _src_dir():
+    return SRC_ARGV if os.path.isdir(SRC_ARGV) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "src_argv")
+
+
+def dry_render(dest):
+    """--dry: render the five box-2 argv to DEST from the pod source argv (pure text). Refuses a wrong W, a source with a wrong sha, a non-path difference, a failed card control."""
+    wb = w_problems_now()
+    if wb:
+        print("REFUSED: W:", wb)
+        return 1
+    sd, av, rec = _src_dir(), {}, {}
+    os.makedirs(dest, exist_ok=True)
+    for r in NAMES:
+        key = SPEC[r]["src"]
+        pod = json.load(open(f"{sd}/{key}.argv.json"))["argv"]
+        if argv_sha(pod) != SRC_ARGV_SHA.get(key):
+            print("REFUSED: source argv", key, "sha differs from its pin")
+            return 1
+        n = render_arm(r, pod)
+        pb = argv_problems(r, pod, n)
+        if pb:
+            print("REFUSED:", r, pb)
+            return 1
+        av[r] = n
+        json.dump({"run": r, "arm": SPEC[r]["arm"], "base": "RH_s0", "source": key, "argv": n}, open(os.path.join(dest, f"{r}.argv.json"), "w"), indent=1)
+        rec[r] = {"tokens": len(n), "argv_sha256": argv_sha(n), "pod_source": key, "pod_argv_sha256": argv_sha(pod), "path_tokens_changed": len(token_diff(pod, n))}
+    cd = card_diff_problems(av)
+    if cd:
+        print("REFUSED: card argv-diff controls:", cd)
+        return 1
+    json.dump(rec, open(os.path.join(dest, "RENDER_B2PORT.json"), "w"), indent=1)
+    print(json.dumps({r: v["argv_sha256"][:12] for r, v in rec.items()}))
+    return 0
+
+
+def preflight():
+    """--preflight (read-only, box 2): inputs and their shas, tree, cache sizes, free space, GPU memory, busy file. Prints one JSON line; exit 0 only if everything the chain needs is present."""
+    import shutil
+    out = {"inputs_problems": inputs_problems(), "w_problems": w_problems_now()}
+    bad, man, _ = tree_state() if os.path.isfile(EXPECTED_TREE) and os.path.isdir(TREE) else (["no tree"], None, None)
+    out["tree_bad"] = bad[:5]
+    out["free_gib_D"] = round(shutil.disk_usage(B2)[2] / 2**30, 2)
+    out["gpu_mem_used_mib"] = gpu_mem_used_mib()
+    out["busy_file"] = open(BUSY).read()[:120] if os.path.isfile(BUSY) else None
+    out["python"] = sys.version.split()[0]
+    print(json.dumps(out))
+    return 0 if not (out["inputs_problems"] or out["w_problems"] or out["tree_bad"]) else 3
+
+

@@ -4,7 +4,7 @@
 # (3) take it with noclobber, ship ckpts + queue + job file, verify sha256 on box 2 AND the content of what arrived (job file fetched back and re-checked, queue --dry run on box 2 must list 4 runs with 0 checkpoints missing), release it; (4) chain_rhacc.sh a183_q (takes the lock itself, telemetry + temperature guard);
 # Markers on stdout: ZZA183-STOP <why> | ZZA183-DONE. Never touches the lock while another card holds it.
 set -u
-V=/f/TanitAD-scratch/v8proof; B=$V/a183eads; CH=$V/rhacc10k/chain; HK=$V/rulefc/hk
+V=/f/TanitAD-scratch/v8proof; B=$V/a183/reads; CH=$V/rhacc10k/chain; HK=$V/rulefc/hk
 PY=/c/Users/Admin/venvs/tanitad/Scripts/python.exe
 B2H=$(awk '/^Host / && /box2/ {print $2; exit}' ~/.ssh/config)   # the ssh alias of the second computer is read from the local ssh config at run time, never written into a file
 [ -n "$B2H" ] || { echo "ZZA183-STOP no-box2-alias-in-ssh-config"; exit 2; }

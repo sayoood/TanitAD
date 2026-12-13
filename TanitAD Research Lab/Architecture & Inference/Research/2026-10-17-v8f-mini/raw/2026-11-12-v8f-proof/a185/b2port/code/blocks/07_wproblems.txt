@@ -1,0 +1,100 @@
+def w_problems(w, rule, parent, factor):
+    """The W of the cards: V2DB_s0 and V2DBb_s0 EXACTLY factor x parent rounded to 6 significant figures (3 x 4.8329e-06 = 1.44987e-05, ONE string), V2TB_s0 EXACTLY ADD184's 4.8329e-06; the card's own
+    constants and the rule name x3_of_add184. A placeholder, a missing / unequal W, a W that is not the card's, a parent / factor recorded differently from the constants all refuse."""
+    bad = []
+    act = [r for r in NAMES if SPEC[r]["c1"]]
+    if set(w) != set(act):
+        return [f"W entries {sorted(w)} != act-cons arms {act}"]
+    for r, v in w.items():
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            bad.append(f"W of {r} is not a number (placeholder?): {v!r}")
+            continue
+        if not (math.isfinite(x) and x > 0) or "@@" in str(v):
+            bad.append(f"W of {r} is not a finite positive number: {v!r}")
+    if bad:
+        return bad
+    if str(w["V2DB_s0"]) != str(w["V2DBb_s0"]):
+        return [f"V2DB_s0 and V2DBb_s0 must carry ONE W string: {w}"]
+    if rule != "x3_of_add184":
+        bad.append(f"w_rule {rule!r} must be 'x3_of_add184'")
+    if parent != PARENT_W:
+        bad.append(f"w_parent_add184 {parent!r} != the ADD184 W {PARENT_W}")
+    if isinstance(factor, bool) or factor != FACTOR:
+        bad.append(f"w_factor {factor!r} != {FACTOR}")
+    v = str(w["V2DB_s0"])
+    if v == PARENT_W:
+        bad.append(f"W {v} is ADD184's own W: no step taken")
+    if v != W_V3 or v != f"{FACTOR * float(PARENT_W):.6g}":
+        bad.append(f"W {v} != {FACTOR} x {PARENT_W} rounded = {FACTOR * float(PARENT_W):.6g} (ADD185's {W_V3})")
+    if str(w["V2TB_s0"]) != PARENT_W:
+        bad.append(f"V2TB_s0 W {w['V2TB_s0']!r} != ADD184's {PARENT_W}")
+    return bad
+
+
+def w_problems_now():
+    return w_problems(WSTR, W_RULE, W_PARENT, W_FACTOR)
+
+
+def _strip(a, flags):
+    out, i = [], 0
+    while i < len(a):
+        if a[i] in flags:
+            i += 2
+            continue
+        out.append(a[i])
+        i += 1
+    return out
+
+
+def card_diff_problems(av):
+    """The card controls on the five box-2 argv: V2DBb = V2DB and C0R0Bb = C0R0B with --seed (0 -> 100) and the run dir only; V2DB = V2TB with --w-act-cons (4.8329e-06 -> 1.44987e-05) and the run dir only;
+    each act-cons arm = its C0 arm plus exactly the five act-cons flag pairs (run dir and seed masked). Anything swapped, extra or missing refuses."""
+    bad = []
+
+    def only(x, y, flags, what):
+        if len(av[x]) != len(av[y]):
+            bad.append(f"{what}: {x} has {len(av[x])} tokens, {y} {len(av[y])}")
+            return
+        d = [i for i in range(len(av[x])) if av[x][i] != av[y][i]]
+        want = sorted(av[y].index(f) + 1 for f in flags)
+        if d != want:
+            bad.append(f"{what}: {x} differs from {y} at token indices {d}, expected exactly {flags} {want}")
+    try:
+        only("V2DBb_s0", "V2DB_s0", ["--seed", "--out"], "seed replicate")
+        only("C0R0Bb_s0", "C0R0B_s0", ["--seed", "--out"], "control seed replicate")
+        only("V2DB_s0", "V2TB_s0", ["--w-act-cons", "--out"], "dose step")
+        if av["V2DB_s0"][av["V2DB_s0"].index("--w-act-cons") + 1] != W_V3 or av["V2TB_s0"][av["V2TB_s0"].index("--w-act-cons") + 1] != PARENT_W:
+            bad.append("W tokens are not 1.44987e-05 / 4.8329e-06")
+        if av["V2DB_s0"][av["V2DB_s0"].index("--seed") + 1] != "0" or av["V2DBb_s0"][av["V2DBb_s0"].index("--seed") + 1] != "100" or av["C0R0Bb_s0"][av["C0R0Bb_s0"].index("--seed") + 1] != "100":
+            bad.append("seeds are not 0 / 100")
+        for t_, c_ in (("V2DB_s0", "C0R0B_s0"), ("V2DBb_s0", "C0R0Bb_s0"), ("V2TB_s0", "C0R0B_s0")):
+            a, c = _strip(av[t_], set(ACFLAGS)), list(av[c_])
+            for z in (a, c):
+                z[z.index("--out") + 1] = "OUT"
+            if t_ == "V2TB_s0":
+                pass
+            elif a[a.index("--seed") + 1] != c[c.index("--seed") + 1]:
+                bad.append(f"{t_} and {c_} carry different seeds")
+            if a != c:
+                bad.append(f"{t_} is not {c_} + the five act-cons flag pairs")
+    except (ValueError, KeyError) as e:
+        bad.append(f"argv lacks a flag or a run: {e}")
+    return bad
+
+
+def w_equal_check():
+    w = {}
+    for r in NAMES:
+        if SPEC[r]["c1"]:
+            sc = json.load(open(f"{RUN}/selfcheck/{r}/selfcheck.json"))
+            w[r] = (sc.get("levers") or {}).get("w_act_cons")
+    why = w_equal_bad(w["V2DB_s0"], w["V2DBb_s0"])
+    if why:
+        stop("card control W equality: " + why)
+    if not (finite(w["V2TB_s0"]) and abs(w["V2TB_s0"] / float(PARENT_W) - 1.0) < 1e-9 and abs(w["V2DB_s0"] / w["V2TB_s0"] / FACTOR - 1.0) < 1e-4):
+        stop(f"card control W: built V2TB {w['V2TB_s0']} vs V2DB {w['V2DB_s0']} (ratio must be 3 to 1e-4)")
+    say(f"card control W ok: V2DB/V2DBb {w['V2DB_s0']}, V2TB {w['V2TB_s0']}")
+
+

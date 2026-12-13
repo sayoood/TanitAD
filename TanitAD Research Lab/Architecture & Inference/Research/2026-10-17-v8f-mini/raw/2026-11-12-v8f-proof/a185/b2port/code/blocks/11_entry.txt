@@ -1,0 +1,19 @@
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--dry", metavar="DEST")
+    ap.add_argument("--preflight", action="store_true")
+    A = ap.parse_args()
+    if A.dry:
+        sys.exit(dry_render(A.dry))
+    if A.preflight:
+        sys.exit(preflight())
+    if A.selftest:
+        print("import ok")
+        sys.exit(0)
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception:
+        stop("EXCEPTION " + traceback.format_exc()[-600:])

@@ -1,0 +1,20 @@
+import atexit, threading
+
+B2 = "D:/tanitad"
+ROOT = B2 + "/a185b2"
+CODE = ROOT + "/code"
+TREE = ROOT + "/tree_a184"                    # b2port/tree_a184 (873 files = expected_tree.json), shipped read-only
+RUN = ROOT + "/run_a185b2"
+SRC_ARGV = CODE + "/src_argv"                 # the five POD argv (sha pinned in SRC_ARGV_SHA.json)
+CACHE_DIR = B2 + "/cache_union"               # <CACHE_DIR>/train/{manifest.jsonl, clips/}: 10,000 copied clips + 4,512 hardlinks of cache_full's corpus clips
+CACHE_MANIFEST = CACHE_DIR + "/train/manifest.jsonl"
+CACHE_MANIFEST_SHA = "86024091430ba6fa17308177501853c8b7aee614ee0a5fd15f3e211580f5d473"      # the pod's cache_union manifest (push_state/A_meta.done): byte-identical
+EXPECTED_TREE = CODE + "/expected_tree.json"
+PY = B2 + "/venv/Scripts/python.exe"
+BUSY = B2 + "/rhacc10k/BOX2_BUSY.txt"         # the box-2 busy file of the queue (box2_*_queue.py writes P['busy'] = <root>/BOX2_BUSY.txt)
+BUDGET_S = 36000.0                            # the brief's 10 GPU-h stop line
+BUDGET_H = BUDGET_S / 3600.0
+GPU_IDLE_MIB = int(os.environ.get("B2_GPU_IDLE_MIB", "3000"))      # the PI's desktop holds ~1.4-1.9 GB; a trainer starts only below this
+GPU_NAME = "RTX 4060 8 GB"
+PEAK = {"mib": None, "base": 0, "n": 0}
+OWNER = "A185B2"
