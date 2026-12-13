@@ -24,3 +24,30 @@ It would have stayed up to 10 minutes after the run ended. It is replaced by `sc
 **Not covered.** NavSim scoring of the navtest reads and of X-TAC, X-TAC's final reader on real score files, Thor's GPU, and the CUDA form of the controls (they run at the start of each read).
 
 **Note on K-SHUF.** Its donor clip must be inside the rolled set. With ground truth from the full 2,089-clip sample and only 4 clips rolled it refuses, as it should. On Thor the whole sample is rolled.
+
+## Addendum, 2026-12-13 23:20 local: the steps the first trial left out
+
+Four more faults, all in steps that had passed their tests and dry runs. Each is fixed on Thor.
+
+| # | Step | Fault | Effect if it had run | Fix |
+|---|---|---|---|---|
+| 1 | X-TAC, last step (`xtac_read.py read`) | it loads `../../2026-12-02-nt-a1-navtest-read/code/x2_read.py` (which imports `nt_decide_rules.py`); neither file was shipped with the kit | crash after all GPU rolls and scoring | both files added to `nt/thor_kit2/` at that path (sha256 `34d00a94...`, `f5ec0b7f...` = the repo blobs); no existing kit file changed |
+| 2 | WP10 strategic labels | the interpreter (`tanitad-train`) has no `navsim` package | 0 rows built, the chain refuses | `thor/navpy39.sh` + `thor/shim39/` (runs the `navsim-cpu` venv; the shim drops the dataclass keyword `slots`, unknown to Python 3.9) |
+| 3 | WP10 strategic labels | `LOGS_DIR` pointed one level too high (the logs are in `navsim_logs/trainval`) | "token not in the log" for every row | `thor/wp10_env_fix.sh` |
+| 4 | WP10 strategic labels | NAVSIM builds a map object for every scene and needs `NUPLAN_MAPS_ROOT`, although the builder's header says no map is needed | TypeError for every row | set in `thor/navpy39.sh` |
+
+Faults 2 to 4 would also have held up every read: the hier-aux chain waits for `ZZWP10-DONE` for up to 4 days, E-5 waits for hier-aux, and the read queue waits for all three.
+
+| Check after the fixes (4 to 2,089 real items, CPU, never a reading) | Result |
+|---|---|
+| X-TAC families, 6 arms x 2 seeds | 12 of 12 files |
+| X-TAC final read on the trial rolls (n = 4, shifted copies of unrelated scores, the 8-log floor lowered in a throwaway copy) | status OK, every control passes; the shipped copy refuses below 8 logs, as it should |
+| WP10 builder on the 2,089 sample clips (30 logs) | 0 failed, 2,015 valid, 74 masked, 11 s |
+| WP10 wrapper on Thor | import probe OK; DRY clean; chain restarted 2026-12-13T22:11:38Z (pid 3356116), waits for the trainer |
+| All 1,154 logs named by the token table exist under `trainval` on Thor | yes |
+| Hier-aux and hier-const builders on 200 real episodes and the real v9 release | rc 0 |
+| E-5: both models load with the run configs the chain uses | yes (its dataset build and GPU part were not run) |
+| Every path in the 105 planned commands of both read queues | exists, or is made by an earlier step |
+
+**Still not covered:** PDMS scoring of the new rolls, the GPU, WP10 on all 99,400 rows, E-5's dataset build.
+`scripts/watch_chains.sh` wakes the MM if a chain refuses or dies.

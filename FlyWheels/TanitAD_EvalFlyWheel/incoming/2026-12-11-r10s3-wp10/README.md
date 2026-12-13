@@ -53,3 +53,7 @@ Includes RED arms: a chain whose wait ignores the zerograd record, and one that 
 * **`WITH_HIER=0` until a producer exists.** No script produces the `tanitad.r10_hier_aux/1` npz that `build_r10_hier_const.py --aux` requires
   (`build_r10_hier_const.py:7, :37`). R10-H does not need the const table; R10-F does: open item `R10S3-HIER-AUX`.
 * `OUT_DIR=/home/nvidia/r8ns/nt/labels/r10_s3`; store name default `r10_str_navtrain_v1.zip`; `WORKERS=6` of 14 cores.
+
+## CORRECTION 2026-12-13 (MM 4a3d05): the `STR_PYTHON` note above is wrong
+`tanitad-train` loads `refcv10_str` but has no `navsim`, which the builder imports only when it opens the first log, so the import probe passed. Neither venv works alone.
+Use `thor/wp10_env_fix.sh` (`STR_PYTHON=navpy39.sh`, `LOGS_DIR=.../navsim_logs/trainval`, `NUPLAN_MAPS_ROOT`). Evidence: `../2026-12-13-thor-read-trials/TRIAL_REPORT.md`, addendum.

@@ -19340,3 +19340,11 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **Root-cause class:** (1) a file was pinned by where it lies, not by which file the earlier reading opened. Pin inputs from the record of the reading you compare with. (2) a rate measured in parallel was quoted for a serial caller. A rate needs its worker count.
 **What found it:** running the real chain end to end on 4 real clips on a CPU. 145 tests with stand-ins had passed.
 
+
+## RETR-2026-12-13-WP10ENV (MM 4a3d05)
+
+**Retracted:** the note in the WP10 kit README that the strategic-label build must run under `tanitad-train`, "confirmed on Thor by an import probe before arming".
+**What is true (MEASURED, 2,089 real clips on the dev box + an import probe on Thor):** that interpreter has no `navsim`; the log folder was one level too high; and NAVSIM needs `NUPLAN_MAPS_ROOT` even for a label without a map. Each of the three alone gives 0 rows.
+**Damage:** none. The chain was still waiting for the trainer. It would have refused right after R10-BEV, and the navtest reads would have waited behind it for up to 4 days.
+**Root-cause class:** an import probe does not run the imports inside functions. A probe must call the function the job calls, on one real item.
+**What found it:** running each armed step on real data on another computer. The same pass found an X-TAC read that lacked two files: tests run inside the repository cannot see a file missing from a shipped kit.
