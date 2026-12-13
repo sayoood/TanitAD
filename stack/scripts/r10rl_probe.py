@@ -181,7 +181,14 @@ class BridgeSource:
         self.spec = B.ARMS8[a.arm]
         keep = set(json.load(open(a.tokens_file, encoding="utf-8"))["tokens"]) if a.tokens_file else set(self.doc)
         self.tokens = ask_tokens(self.doc, keep, a.limit)
-        self.bank1 = (B.BankNavtest416(a.bank1) if a.bank1_kind == "navtest" else B.Bank416(a.bank1)) if a.bank1 else None
+        if a.bank1 and a.bank1_kind == "v2ep":                  # A1's own v2ep t0 PNGs read in place (r10rl_inputs.V2epBank); exact for ST arms only
+            if self.spec["frames"] != "ST":
+                raise SystemExit(f"[r10rl] --bank1-kind v2ep holds the t0 stitch only: arm {a.arm} needs frames={self.spec['frames']!r}, not ST")
+            import r10rl_inputs as RI
+            self.bank1 = RI.V2epBank(a.bank1, a.v2ep_manifest, a.v2ep_rigs, tokens=self.tokens)
+            self.bank1.set_order(self.tokens)
+        else:
+            self.bank1 = (B.BankNavtest416(a.bank1) if a.bank1_kind == "navtest" else B.Bank416(a.bank1)) if a.bank1 else None
         if a.device.startswith("cuda") and not self._lock_ok():
             raise SystemExit("[r10rl] --device cuda without holding the GPU lock (gpu_lock.held_by)")
         self.model, self.cfg, self.targs, self.rec, self.meta = B.load_refcv8(a.ckpt, a.config, a.device, a.precision)   # refcv8_bridge.py:245
@@ -343,7 +350,9 @@ def parse(argv):
     ap.add_argument("--config", default="")
     ap.add_argument("--inputs", default="")
     ap.add_argument("--bank1", default="")
-    ap.add_argument("--bank1-kind", choices=("v2", "navtest"), default="navtest")
+    ap.add_argument("--bank1-kind", choices=("v2", "navtest", "v2ep"), default="navtest", help="v2ep: --bank1 is the dir of navtrain-<token>.v2ep.pt (needs --v2ep-manifest)")
+    ap.add_argument("--v2ep-manifest", default="", help="MANIFEST_A1.jsonl (token, log_name, rig_key, mean_px, t0_frame_sha16)")
+    ap.add_argument("--v2ep-rigs", default="", help="RIGS_A1.json {rig_key: rig record}; without it the rigs are rebuilt from the log pickles (--logs-root)")
     ap.add_argument("--logs-root", default="")
     ap.add_argument("--road-plane", default="")
     ap.add_argument("--tokens-file", default="")
@@ -395,6 +404,9 @@ def main(argv=None) -> int:
     if a.mode == "pool" and not hold:
         print("ZZREFUSE_no_hold: pool mode needs --hold-file (the sealed RL-HOLD list); without it the held-out logs would be dumped for the fit")
         return 12
+    if a.bank1_kind == "v2ep" and not a.v2ep_manifest and not a.source_factory:
+        print("ZZREFUSE_v2ep_manifest: --bank1-kind v2ep needs --v2ep-manifest")
+        return 14
     source = load_source(a)
     toks = list(source.tokens)
     idx = index_metric_cache(a.metric_cache, set(toks)) if a.metric_cache else {}
@@ -406,6 +418,8 @@ def main(argv=None) -> int:
     if a.mode == "pool" and hold:
         toks = [t for t in toks if idx.get(t, ("", ""))[0] not in hold]
     store = PartStore(a.out, a.arm, a.part_every)
+    if hasattr(getattr(source, "bank1", None), "set_order"):          # decode ahead only what is still to do: 5k -> 10k -> 20k resumes in one folder
+        source.bank1.set_order([t for t in toks if t not in store.done])
     labeller = make_labeller(a)
     seed_arm = tok_hash(a.arm)
     meta_rec = {"schema": SCHEMA, "arm": a.arm, "mode": a.mode, "chains": chains, "doses": [d.__dict__ for d in doses], "ckpt": a.ckpt,
