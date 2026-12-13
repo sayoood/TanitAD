@@ -1,0 +1,522 @@
+[
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 30,
+  "k": 0,
+  "site": "exit 12",
+  "expect": "ZZREFUSE_ckpt_md5",
+  "text": "[ \"$MD5\" = 0dcb5056cde01233cb43185d52cb0118 ] || { echo \"ZZREFUSE_ckpt_md5_$TAG\"; exit 12; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 35,
+  "k": 0,
+  "site": "exit 13",
+  "expect": "ZZREFUSE_K0",
+  "text": "[ \"$($PY -c \"import json;print(json.load(open('$CC')).get('K0_pass'))\")\" = True ] || { echo \"ZZREFUSE_K0_$TAG\"",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 38,
+  "k": 0,
+  "site": "exit 14",
+  "expect": "ZZREFUSE_token",
+  "text": "[ \"$TOK\" != NONE ] || { echo \"ZZREFUSE_token_$TAG\"; exit 14; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 53,
+  "k": 0,
+  "site": "exit 17",
+  "expect": "ZZREFUSE_post_gate",
+  "text": "\" $D/bridge $A $EXP $ARM || { echo \"ZZREFUSE_post_gate_${TAG}_$A\"; exit 17; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 72,
+  "k": 0,
+  "site": "tq_trainer_check",
+  "expect": "trainer_running",
+  "text": "tq_trainer_check",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 73,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_no_go_ack",
+  "text": "[ -s $THOR_ACK ] || refuse ZZREFUSE_no_go_ack \"$THOR_ACK (the MM writes it with the PI's acceptance of the bac",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 75,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_prereg_not_sealed",
+  "text": "[ -s \"$PREREG_SHA\" ] && [ \"$(sha256sum \"$PREREG\" 2>/dev/null | cut -c1-16)\" = \"$(cut -c1-16 \"$PREREG_SHA\" 2>/d",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 77,
+  "k": 0,
+  "site": "pc_need",
+  "expect": "missing_input",
+  "text": "for f in $CK $XK/code/tac_probe.py $XK/code/build_xtac_gt.py $XK/code/xtac_read.py $XK/navsim_bars8.py $FAM $K",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 78,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_ckpt_md5",
+  "text": "if [ -s \"$CK\" ] && [ $DRY = 0 ]; then [ \"$(md5sum $CK | cut -c1-32)\" = $A1_MD5 ] || refuse ZZREFUSE_ckpt_md5 \"",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 79,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_disk_lt15G",
+  "text": "[ \"$(df -BG --output=avail / | tail -1 | tr -dc 0-9)\" -ge 15 ] || refuse ZZREFUSE_disk_lt15G \"\" 12",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_xtac.sh",
+  "src": "thor/thor_xtac.sh",
+  "line": 80,
+  "k": 0,
+  "site": "tq_trainer_check",
+  "expect": "trainer_running",
+  "text": "tq_queue_chains; [ $DRY = 1 ] || tq_trainer_check",
+  "result": "GREEN (NOT pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 35,
+  "k": 0,
+  "site": "tq_trainer_check",
+  "expect": "trainer_running",
+  "text": "tq_trainer_check",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 36,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_no_go",
+  "text": "[ -s $SCR_GO ] || refuse ZZREFUSE_no_go \"$SCR_GO (the MM writes it with the PI's answer to the stage-A questio",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 38,
+  "k": 0,
+  "site": "tp_pin",
+  "expect": "arm_tree_pin",
+  "text": "tp_pin; tp_tree; tp_batt; ts_tree_sha256   # THOR: the attribution tree is rebuilt from the kit tarball (git b",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 38,
+  "k": 1,
+  "site": "tp_tree",
+  "expect": "no_tree_tar",
+  "text": "tp_pin; tp_tree; tp_batt; ts_tree_sha256   # THOR: the attribution tree is rebuilt from the kit tarball (git b",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 38,
+  "k": 2,
+  "site": "tp_batt",
+  "expect": "arm_batt",
+  "text": "tp_pin; tp_tree; tp_batt; ts_tree_sha256   # THOR: the attribution tree is rebuilt from the kit tarball (git b",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 38,
+  "k": 3,
+  "site": "ts_tree_sha256",
+  "expect": "attr_tree_sha256",
+  "text": "tp_pin; tp_tree; tp_batt; ts_tree_sha256   # THOR: the attribution tree is rebuilt from the kit tarball (git b",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 39,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_card_not_sealed",
+  "text": "[ -s \"$CARDSHA\" ] && [ \"$(sha256sum \"$CARD\" 2>/dev/null | cut -c1-8)\" = \"$(cut -c1-8 \"$CARDSHA\" 2>/dev/null)\" ",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 41,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_eval_rank_not_blended",
+  "text": "[ \"${TANITAD_R10_EVAL_RANK:-}\" = blended ] || refuse ZZREFUSE_eval_rank_not_blended \"TANITAD_R10_EVAL_RANK='${",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 43,
+  "k": 0,
+  "site": "pc_need",
+  "expect": "missing_input",
+  "text": "pc_need \"$f\" ZZREFUSE_missing_input",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 45,
+  "k": 0,
+  "site": "pc_need",
+  "expect": "missing_input",
+  "text": "[ \"${TP_PLANNED:-0}\" = 1 ] || pc_need $R10TREE/TREE_COMMIT.txt ZZREFUSE_missing_input",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 46,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_missing_refe_dir",
+  "text": "[ -d \"$REFE_SRC\" ] || refuse ZZREFUSE_missing_refe_dir \"$REFE_SRC\" 11",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 47,
+  "k": 0,
+  "site": "ts_refe_check",
+  "expect": "refe_blob_changed",
+  "text": "ts_refe_check",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 48,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_scoring_path_changed",
+  "text": "{ [ -s \"$FHK/fan_headroom.py\" ] && [ \"$(sha256sum \"$FHK/fan_headroom.py\" | cut -c1-20)\" = \"$FH_SHA_PIN\" ]; } |",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 50,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_ckpt_md5",
+  "text": "[ \"$(md5sum $CK | cut -c1-32)\" = \"$R10_MD5_PIN\" ] || refuse ZZREFUSE_ckpt_md5 \"$CK != $R10_MD5_PIN\" 12",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 52,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_md5_not_in_list",
+  "text": "grep -q \"^$R10_MD5_PIN .*ckpt_ema_$CH.pt\" $MD5L 2>/dev/null || refuse ZZREFUSE_md5_not_in_list \"ckpt_ema_$CH.p",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 56,
+  "k": 0,
+  "site": "ts_reach_attr",
+  "expect": "lever_unreachable",
+  "text": "ts_reach_attr",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 57,
+  "k": 0,
+  "site": "ts_attr_assert",
+  "expect": "attr_records_not_pass",
+  "text": "ts_attr_assert",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 58,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_disk_lt15G",
+  "text": "[ \"$(df -BG --output=avail / | tail -1 | tr -dc 0-9)\" -ge 15 ] || refuse ZZREFUSE_disk_lt15G \"\" 12",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 60,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_navsim_v11_not_importable",
+  "text": "|| refuse ZZREFUSE_navsim_v11_not_importable \"$NV_PY\" 11",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 61,
+  "k": 0,
+  "site": "tq_trainer_check",
+  "expect": "trainer_running",
+  "text": "tq_queue_chains; [ $DRY = 1 ] || tq_trainer_check",
+  "result": "GREEN (NOT pinned)"
+ },
+ {
+  "file": "thor_scrrw_dump.sh",
+  "src": "thor/thor_scrrw_dump.sh",
+  "line": 64,
+  "k": 0,
+  "site": "exit 11",
+  "expect": "ZZREFUSE_refe_link_broken",
+  "text": "if [ $DRY = 0 ]; then ls $REFE/navsim_pdm_targets.py >/dev/null 2>&1 || { echo ZZREFUSE_refe_link_broken; exit",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 16,
+  "k": 0,
+  "site": "exit 9",
+  "expect": "ZZREFUSE_eval_rank_not_blended",
+  "text": "[ \"${TANITAD_R10_EVAL_RANK:-}\" = blended ] || { echo ZZREFUSE_eval_rank_not_blended; exit 9; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 18,
+  "k": 0,
+  "site": "exit 9",
+  "expect": "ZZREFUSE_dump_flag",
+  "text": "case \"$DUMP\" in on|off) ;; *) echo \"ZZREFUSE_dump_flag '$DUMP'\"; exit 9;; esac",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 19,
+  "k": 0,
+  "site": "exit 13",
+  "expect": "ZZREFUSE_no_ckpt",
+  "text": "[ -s \"$CK\" ] || { echo ZZREFUSE_no_ckpt; exit 13; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 20,
+  "k": 0,
+  "site": "exit 13",
+  "expect": "ZZREFUSE_no_fan_dump_scr_py",
+  "text": "[ -s \"$FHK/fan_dump_scr.py\" ] && [ -s \"$FHK/scr_core.py\" ] || { echo ZZREFUSE_no_fan_dump_scr_py; exit 13; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 30,
+  "k": 0,
+  "site": "exit 13",
+  "expect": "ZZREFUSE_K0",
+  "text": "[ \"$($PY -c \"import json;print(json.load(open('$CC')).get('K0_pass'))\")\" = True ] || { echo \"ZZREFUSE_K0_$TAG\"",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 33,
+  "k": 0,
+  "site": "exit 14",
+  "expect": "ZZREFUSE_token",
+  "text": "[ \"$TOK\" != NONE ] || { echo \"ZZREFUSE_token_$TAG\"; exit 14; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "scrrw/roll_scr.sh",
+  "src": "thor/roll_scr.sh",
+  "line": 49,
+  "k": 0,
+  "site": "exit 17",
+  "expect": "ZZREFUSE_post_gate",
+  "text": "\" $D/bridge $A $EXP $DUMP || { echo \"ZZREFUSE_post_gate_${TAG}_$A\"; exit 17; }",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 18,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_attr_tree_sha256",
+  "text": "[ -s \"$list\" ] || { refuse ZZREFUSE_attr_tree_sha256 \"$list (the landed sha256 list of the attribution tree) i",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 22,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_attr_tree_sha256",
+  "text": "refuse ZZREFUSE_attr_tree_sha256 \"$THOR_TREE/TREE_COMMIT.txt missing (tp_tree did not install it)\" 10; return ",
+  "result": "GREEN (NOT pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 31,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_attr_tree_sha256",
+  "text": "if [ $bad != 0 ] || [ $n != \"$N\" ]; then refuse ZZREFUSE_attr_tree_sha256 \"$THOR_TREE: verified $n/$N, bad=$ba",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 33,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_attr_tree_extra_files",
+  "text": "[ \"$cnt\" = \"$N\" ] || { refuse ZZREFUSE_attr_tree_extra_files \"$THOR_TREE holds $cnt files, the list has $N\" 11",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 39,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_refe_blob_changed",
+  "text": "[ \"$b\" = \"$REFE_BLOB_PDM_TARGETS\" ] || refuse ZZREFUSE_refe_blob_changed \"$d/navsim_pdm_targets.py blob '$b' !",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 41,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_refe_blob_changed",
+  "text": "[ \"$b\" = \"${REFE_BLOB_DAC:-1884fee71508e8828d4642e81c665c9bb2a8c846}\" ] || refuse ZZREFUSE_refe_blob_changed \"",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 50,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_lever_unreachable",
+  "text": "grep -qE '\"verdict\": *\"PASS\"' $THOR_ATTR_REC/r10_reach.json 2>/dev/null || refuse ZZREFUSE_lever_unreachable \"",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_prep2.sh",
+  "src": "thor/thor_prep2.sh",
+  "line": 51,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_attr_records_not_pass",
+  "text": "grep -qE '\"verdict\": *\"PASS\"' $THOR_ATTR_REC/r10_reach_attr.json 2>/dev/null || refuse ZZREFUSE_attr_records_n",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_run_queue2.sh",
+  "src": "thor/thor_run_queue2.sh",
+  "line": 23,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_queue2_running",
+  "text": "[ -z \"$q2_dup\" ] || refuse ZZREFUSE_queue2_running \"pid $q2_dup (another instance of this queue is alive)\" 14",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_run_queue2.sh",
+  "src": "thor/thor_run_queue2.sh",
+  "line": 30,
+  "k": 0,
+  "site": "exit 12",
+  "expect": "ZZREFUSE_queue_timeout",
+  "text": "[ $t -lt \"$THOR_QUEUE_MAX_S\" ] || { echo \"ZZREFUSE_queue_timeout the first queue is still alive after ${THOR_Q",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_run_queue2.sh",
+  "src": "thor/thor_run_queue2.sh",
+  "line": 35,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_queue1_running",
+  "text": "else refuse ZZREFUSE_queue1_running \"$q1 (the first Thor queue, or one of its steps, is alive; start this queu",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_run_queue2.sh",
+  "src": "thor/thor_run_queue2.sh",
+  "line": 38,
+  "k": 0,
+  "site": "tq_trainer_check",
+  "expect": "trainer_running",
+  "text": "tq_trainer_check",
+  "result": "RED (pinned)"
+ },
+ {
+  "file": "thor_run_queue2.sh",
+  "src": "thor/thor_run_queue2.sh",
+  "line": 40,
+  "k": 0,
+  "site": "refuse",
+  "expect": "ZZREFUSE_chain_running",
+  "text": "[ -z \"$ch\" ] || refuse ZZREFUSE_chain_running \"$ch (an r10s3 chain is alive; this queue never races it: start ",
+  "result": "RED (pinned)"
+ }
+]
