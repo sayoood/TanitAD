@@ -1,0 +1,8 @@
+set -u
+DRY=${DRY:-0}
+refuse() { if [ $DRY = 1 ]; then echo "DRY_WOULD_REFUSE $1 $2"; return 0; fi; echo "$1 $2"; exit "${3:-9}"; }
+THOR_JOB=${THOR_JOB:-r10bev}; THOR_TREE_COMMIT=$COMMIT; THOR_KIT=$KITD; THOR_TREE=$SB/tree_r10_${THOR_JOB}_${COMMIT:0:12}; THOR_BATT=$SB/batt_r10; THOR_BATT_BASE=$SB/batt
+THOR_OVERRIDE_REL=stack/ops/ov.json; THOR_RUNENV=$SB/run.env; THOR_X=$SB/x; THOR_RUN=$SB/run; THOR_STEP=21837; THOR_MD5L=$SB/x/md5.txt; THOR_CFG=$SB/run/config.json; A1XC_CKPT_MD5=${A1XC_CKPT_MD5:-0}
+. "$PREP"
+eval "$FUNCS"
+echo "END rc=$?"
