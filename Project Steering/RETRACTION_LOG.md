@@ -19311,3 +19311,16 @@ them in the pre-roll, where the gap starts at exactly 0.
 
 **Class / rule: C3 (mechanism instead of measurement): A LOSS CURVE WITHOUT ITS BASELINE SAYS NOTHING ABOUT FIT.** Before writing "did not learn" or "learned", compute the skill against the constant prediction on the same rows. And before reading a ratio of medians
 as a share, check which calls each median pools.
+
+### RETR-2026-12-13-L6FACTS: "RL's +2.1 is mostly EP and DAC" and "the rollout and the reward loss are not built"
+
+**Claim (REFCV10_PLAN.md L6, 2026-12-04; repeated by the MM in SELECTION_LEVER_LEDGER.md sec. 4, 2026-12-13).** DiffusionDriveV2's reinforcement step gains +2.1 PDMS, "almost all EP (+5.3) and DAC (+1.7)". The ledger added that the rollout and the reward loss do not exist.
+
+**Measured.** 2512.07745 Tab. 9 (p. 13, read on the banked PDF) has three rows: DiffusionDrive 88.1, DiffusionDrive with V2's selector 89.1, DiffusionDriveV2 91.2. +2.1 is row 3 minus row 2, but the sub-score split was taken from row 3 minus row 1. With the same selector on both sides the split is TTC +2.6, NC +1.1, DAC +0.9, EP +0.7.
+The rollout, the log-probability and the truncated loss exist for refcv7 (`stack/tanitad/rl/ddv2_rl.py`, `ddv2_refcv7.py`, `stack/scripts/ddv2_rl_refcv7.py`, landed October 2026, with tests).
+
+**How found.** The L6 design agent was told to check every number it leaned on against the PDF, and to search the registers for earlier RL work.
+
+**Impact.** None on a decision: no run and no GPU-hour followed from it. It named the wrong expected signature (progress instead of safety), which would have made the pilot's read look at the wrong rows, and it would have paid for code we own.
+
+**Class / rule: A DIFFERENCE AND ITS SPLIT MUST COME FROM THE SAME TWO ROWS.** When a total is quoted with its parts, recompute both from one pair of rows; here the parts (+5.3, +1.7) do not belong to the total (+2.1). And "not built" is an absence claim: search the code tree (`git ls-tree -r | grep`) before writing it, as rule 2 of the operating standard already demands.

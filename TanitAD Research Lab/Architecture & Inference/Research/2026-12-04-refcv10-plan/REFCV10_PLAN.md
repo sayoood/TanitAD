@@ -350,7 +350,7 @@ The source is `GAP_ANALYSIS.md` (12-02). Each load-bearing number was re-read at
 * refc's decoder is DD v1's mechanism (R8-DD-CONFORM-1).
 * DDv2's head-only intra-anchor GRPO (G = 4, truncated advantage, multiplicative noise, PDM reward) ports directly.
 
-**Expected effect:** +2.1 PDMS on DD (PUBLISHED, derived from DD2 Tab. 9), almost all EP (+5.3) and DAC (+1.7).
+**Expected effect:** +2.1 PDMS on DD (PUBLISHED, derived from DD2 Tab. 9). **Corrected 2026-12-13 (RETR-2026-12-13-L6FACTS):** with the same selector on both sides the split is TTC +2.6, NC +1.1, DAC +0.9, EP +0.7. The first text said "almost all EP (+5.3) and DAC (+1.7)", which is DiffusionDrive against the full V2, selector included.
 
 **Cost:** 10 epochs head-only, plus about 80 PDM-scored chains per scene, which is CPU-heavy (ESTIMATED large; to be costed when L2 lands).
 

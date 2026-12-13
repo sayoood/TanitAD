@@ -63,12 +63,15 @@ def _flag(argv, f):
 
 
 def gate_text(skip: str | None = None) -> str:
+    """The real gate text with the five values set to THIS FILE'S stand-ins (`skip` -> None = open), whatever state the tree is in (all open at the tip before S3 closes, filled after
+    close_s3_pins.py): the pin's line is matched exactly once and its value replaced -- never a text compare against the open form."""
     t = (SCRIPTS / "launch_gate.py").read_text(encoding="utf-8")
     for k, (old, new) in PINS.items():
-        if k == skip:
-            continue
-        assert t.count(old) == 1, (k, t.count(old))
-        t = t.replace(old, new)
+        want = old if skip in (k, "*") else new
+        pat = re.compile(r"^" + re.escape(k) + r": (?:tuple|str) \| None = (None|\(\)|\([^)\n]*\)|\"[^\"\n]*\")", re.M)
+        ms = list(pat.finditer(t))
+        assert len(ms) == 1, (k, len(ms))
+        t = t[:ms[0].start()] + want + t[ms[0].end():]
     return t
 
 
@@ -263,7 +266,7 @@ def test_RED_an_open_launch_gate_value_refuses_gate_and_fire_and_bind_may_run(mo
 
 @needs_bash
 def test_the_real_tip_launch_gate_has_all_five_values_open_and_the_kit_refuses_it_in_gate():
-    code, out = mutated("realtip", gate=(SCRIPTS / "launch_gate.py").read_text(encoding="utf-8"))
+    code, out = mutated("realtip", gate=gate_text(skip="*"))        # the tip text with all five values reset to None (the OPEN state), whatever state the tree is in
     o = run_kit(code, out, "gate", arm=F)
     assert "REFUSED" in o and all(n in o for n in PINS), o
     o = run_kit(code, out, "gate", arm=H)                                  # R10-H does not name the const table's md5

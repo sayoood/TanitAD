@@ -32,6 +32,15 @@ SETS = [((), {}), (("r10wps",), {"r10wps": "88.5"}), (("r10scr",), {}), (("r10wp
 IDS = ["none", "wps", "scr", "wps+scr", "p3wpi", "bev+scr"]
 
 
+@pytest.fixture(autouse=True)
+def _fixed_dose_pins_unwritten(request, monkeypatch):
+    """close_s3_pins.py writes `_R10S3_FIXED_DOSE['r10bev']` (once R10-BEV is admitted); these tests are about the builder against UNWRITTEN pins (they pass their own stand-in doses, and the
+    builder refuses a dose that differs from a written pin). The written-pin state is the last test of this file, which reads the REAL registered state."""
+    if request.node.originalname == "test_the_committed_manifests_pass_the_REGISTERED_profile_once_the_pins_are_closed":
+        return
+    monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", {"r10wps": None, "r10bev": None})
+
+
 def fill(argv):
     return [STANDINS.get(t, t) for t in argv]
 
@@ -65,6 +74,7 @@ def test_the_real_gate_accepts_a_fixed_dose_argv_once_the_pin_is_written_and_nam
     """WP18 Q1 resolved (WP19): with the pin unwritten the profile carries the open item and requires no weight value; with the pin written the REAL gate accepts the builder's argv (controller flags absent)."""
     for lever, dose in (("r10wps", "88.5"), ("r10bev", "17.2")):
         adm, doses = (lever,), {lever: dose}
+        monkeypatch.setattr(LG, "_R10S3_FIXED_DOSE", {"r10wps": None, "r10bev": None})   # this test calls monkeypatch.undo() per lever, which also undoes the autouse fixture: re-state the unwritten pin
         docs = B.build(adm, doses)
         assert LG._R10S3_FIXED_DOSE[lever] is None
         assert f"R10S3-FIXDOSE-{lever}" in {i["id"] for i in prof("h", adm)["open_items"]}
@@ -206,3 +216,21 @@ def test_RED_the_builder_refuses_a_dose_that_differs_from_a_written_pin_and_acce
 
 
 DOSE_FLAG = {"r10wps": "--w-r10-wps", "r10bev": "--w-r10-bev-sem"}
+
+
+def test_the_committed_manifests_pass_the_REGISTERED_profile_once_the_pins_are_closed():
+    """The REAL registered state, the one `close_s3_pins.py` writes: once `R10S3_ADMITTED_S2` is decided, the two manifests committed in ops/runs.d are the builder's bytes for exactly that admitted
+    set and fixed dose, and the REGISTERED profiles (not a stand-in copy) accept them with the real md5 pins -- the only reason left may be the PI's open cost cap. Pins open -> skipped."""
+    adm = LG.R10S3_ADMITTED_S2
+    if adm is None:
+        pytest.skip("the S3 pins are still open (close_s3_pins.py has not run)")
+    assert LG._R10S3_STR_LABELS_MD5 and LG._R10S3_HIER_CONST_MD5 and LG._R10S3_PREREG_BLOB, "R10S3_ADMITTED_S2 is decided but another pin is still open"
+    doses = {k: v for k, v in LG._R10S3_FIXED_DOSE.items() if k in adm and v is not None}
+    docs = B.build(adm, doses)
+    real = dict(STANDINS, **{"@@FILL:r10_str_labels_md5@@": LG._R10S3_STR_LABELS_MD5, "@@FILL:r10_hier_const_md5@@": LG._R10S3_HIER_CONST_MD5})
+    for arm in "hf":
+        p = B.RUNS_D / f"nt-r10s3{arm}-s0.argv.json"
+        assert p.read_bytes() == B.render(docs[arm]), f"{p.name} is not the builder's output for admitted={adm} doses={doses}"
+        argv = [real.get(t, t) for t in docs[arm]["argv"]]
+        reasons = LG.profile_argv_rules(LG.PROFILES[f"r10s3-{arm}"], argv, {"nav_tau_record": str(TAU_RECORD)}, ACK_PMAP)[0]
+        assert [x for x in reasons if "OPEN ITEM R10S3-COSTCAP" not in x] == [], reasons

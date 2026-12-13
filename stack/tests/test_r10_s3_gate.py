@@ -58,6 +58,23 @@ for _p in (str(STACK), str(STACK / "scripts")):
 
 import launch_gate as LG  # noqa: E402
 
+#: the two tests that read the REGISTERED state of the five pins (state-aware: open before close_s3_pins.py, filled after); every other test below states its premise about the OPEN S3 profile
+_REGISTERED_STATE_TESTS = {"test_the_registered_profiles_follow_the_named_input_and_an_undecided_list_is_an_open_item",
+                           "test_an_unmeasured_fixed_dose_is_an_open_item_owned_by_the_MM_and_the_pin_is_the_default"}
+
+
+@pytest.fixture(autouse=True)
+def _registered_s3_profiles_in_the_open_state(request, monkeypatch):
+    """close_s3_pins.py fills the five pins, which changes what `LG.PROFILES['r10s3-*']` is (admitted lever blocks, written md5 / dose values, no open items). The tests below were written
+    about the profile BEFORE that (admitted undecided, no S2 lever, every pin open): they get exactly that profile, rebuilt with the same builder `_r10s3_profile(arm, None, decided=False)`
+    and every pin None. The filled state is covered by the state-aware tests (the two named above), by `closed()` / `_pins()` profile copies, by test_build_r10s3_argv.py (the committed
+    manifests pass the REGISTERED profile) and by close_s3_pins.py's own tests."""
+    if request.node.originalname in _REGISTERED_STATE_TESTS:
+        return
+    for arm in "hf":
+        monkeypatch.setitem(LG.PROFILES, f"r10s3-{arm}", LG._r10s3_profile(arm, None, decided=False))
+
+
 X4C_ARGV = STACK / "ops/runs.d/nt-a1x-cont-s0.argv.json"
 WPS_ARGV = STACK / "ops/runs.d/nt-r10wps-s0.argv.json"
 TAU_RECORD = STACK / "tanitad/configs/refcv8_nav_compliance_tau_train4572.json"
@@ -236,12 +253,14 @@ def test_the_admitted_list_is_a_validated_input():
 
 
 def test_the_registered_profiles_follow_the_named_input_and_an_undecided_list_is_an_open_item():
-    assert LG.R10S3_ADMITTED_S2 is None
+    # STATE-AWARE (close_s3_pins.py): the registered profile's open items follow the five pins in whatever state the tree is (all open at the tip before S3 closes; filled after)
+    pin = {"R10S3-ADMITTED": LG.R10S3_ADMITTED_S2, "R10S3-PREREG": LG._R10S3_PREREG_BLOB, "R10S3-COSTCAP": LG._R10S3_COST_CAP, "R10S3-STR-LABELS": LG._R10S3_STR_LABELS_MD5}
     for arm in "hf":
         ids = {i["id"] for i in LG.PROFILES[f"r10s3-{arm}"]["open_items"]}
-        assert {"R10S3-ADMITTED", "R10S3-PREREG", "R10S3-COSTCAP", "R10S3-STR-LABELS"} <= ids
-        assert ("R10S3-HIER-CONST" in ids) == (arm == "f")
-        assert LG.PROFILES[f"r10s3-{arm}"]["r10s3"]["admitted"] == ()
+        for item_id, v in pin.items():
+            assert (item_id in ids) == (v is None), (arm, item_id, v)
+        assert ("R10S3-HIER-CONST" in ids) == (arm == "f" and LG._R10S3_HIER_CONST_MD5 is None)
+        assert LG.PROFILES[f"r10s3-{arm}"]["r10s3"]["admitted"] == LG.r10s3_validate_admitted(LG.R10S3_ADMITTED_S2)
     ids = {i["id"] for i in LG._r10s3_profile("h", (), decided=True)["open_items"]}
     assert "R10S3-ADMITTED" not in ids                                                      # () is a DECISION (none admitted)
 
@@ -303,9 +322,10 @@ def test_a_dosed_lever_is_required_at_the_pinned_FIXED_weight_with_its_controlle
 
 @pytest.mark.parametrize("lever", ["r10wps", "r10bev"])
 def test_an_unmeasured_fixed_dose_is_an_open_item_owned_by_the_MM_and_the_pin_is_the_default(lever):
-    assert LG._R10S3_FIXED_DOSE == {"r10wps": None, "r10bev": None}
+    assert set(LG._R10S3_FIXED_DOSE) == {"r10wps", "r10bev"}                                   # state-aware: each pin is None (open) or a decimal string (close_s3_pins.py)
+    assert all(v is None or re.fullmatch(r"[0-9]+(\.[0-9]+)?", v) for v in LG._R10S3_FIXED_DOSE.values())
     for arm in "hf":
-        p = LG._r10s3_profile(arm, (lever,), **_pins())                                        # no fixed_dose given = every pin None
+        p = LG._r10s3_profile(arm, (lever,), **_pins())                                      # no fixed_dose given = every pin None
         it = [i for i in p["open_items"] if i["id"] == f"R10S3-FIXDOSE-{lever}"]
         assert len(it) == 1 and it[0]["owner"] == "the Master Mind" and "21,837" in it[0]["what"] and "metrics.jsonl" in it[0]["what"]
         assert FIXED[lever][0] not in p["required_values"]                                     # no value is required until the pin is written

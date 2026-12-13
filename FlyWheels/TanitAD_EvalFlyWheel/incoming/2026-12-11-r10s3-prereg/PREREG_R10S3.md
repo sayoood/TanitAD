@@ -34,7 +34,7 @@
   | FROM SOURCE | a code fact at bc588869 (a fact about code, not a measurement of a model) |
 
   Every interval names its estimator (sec. 5).
-* **Tier.** Every PDMS is NAVSIM v1.1 PDMS ×100: navtest (12,146 tokens per inference seed, 136 logs; MEASURED re-read, `A1XC_VERDICT.json` `n_logs` 136), non-reactive open loop, backend B_POD = **T1-family**. The X-TAC oracle arms (O-*) inject ground truth: **T0 diagnostics, never driving performance**.
+* **Tier.** Every PDMS is NAVSIM v1.1 PDMS ×100: navtest (12,146 tokens per inference seed, 136 logs; MEASURED re-read, `A1XC_VERDICT.json` `n_logs` 136), non-reactive open loop, backend **THOR** = **T1-family** (every delta pairs a Thor read with a Thor read, `AMENDMENT_B_THOR.md`). The X-TAC oracle arms (O-*) inject ground truth: **T0 diagnostics, never driving performance**.
 * **Precedence.** An MM decision already taken (sec. 2.5) outranks this draft wherever they differ. A disagreement is this draft's error.
 
 ---
@@ -88,7 +88,7 @@
 | **R10-F s0** | `nt-r10s3f-s0` | `--r10-hier-feed const --r10-hier-const <r10_hier_const.json> --r10-hier-const-md5 <md5>` | the OFF twin |
 | **R10-H s1** | `nt-r10s3h-s1` | `--r10-reseed 1` | training seed 1 |
 | **R10-F s1** | `nt-r10s3f-s1` | both of the above | training seed 1 |
-| **control A1X-C** | `nt-a1x-cont-s0` (exists) | its banked read at EMA 21,837 | R10-DD's control (one training seed) |
+| **control A1X-C** | `nt-a1x-cont-s0` (exists) | its **Thor** read at EMA 21,837 (queued; its pod read is context only, sec. 9 item 9) | R10-DD's control (one training seed) |
 
 **How the seeds work:**
 * **`--seed 0` stays in all four argvs.** A changed `--seed` refuses at resume (`refc_v3_train.py:9464-9468` at 5e83fc5c; the MM spot-checked it, SPEC sec. 8).
@@ -113,15 +113,15 @@
 
 **Order: R10-H s0 → R10-F s0 → R10-H s1 → R10-F s1.** One run at a time, on Thor only (PI 2026-12-10: "To the moment I dont have additional GPU").
 1. **R10-H s0 first.** It carries every new mechanism. The "built, tested, unreachable" class has surfaced five times, every time AFTER an arm was trained (CLAUDE.md:714). R10-H s0's post-run zerograd gate and its mechanism check are the cheapest place for a dead wire to show.
-2. **R10-F s0 starts on Thor as soon as R10-H s0 ends**, so Thor does not idle. R10-H s0's mechanism check runs on the pod while R10-F s0 trains.
-3. **The pre-committed STOP RULE**, applied at the R10-H s0 mechanism check (SPEC sec. 3.8, which sec. 1.6 cites as "§3.9"; zero training, pod).
+2. **R10-H s0's mechanism check runs on Thor between R10-H s0's end and R10-F s0's start** (one machine: the total time is the same in either order, and only this one keeps the stop rule's full saving). R10-F s0 starts when the check's reading exists.
+3. **The pre-committed STOP RULE**, applied at the R10-H s0 mechanism check (SPEC sec. 3.8, which sec. 1.6 cites as "§3.9"; zero training, Thor).
    * **The rule:** if **K-SHUF on R10-H s0 reads DECORATIVE AND O-TGP4 on R10-H s0 reads < 1.0 PDMS headroom**, then:
      * HIER-1 cannot pass by construction;
-     * **R10-F s0 is stopped and the seed-1 pair is not launched**;
+     * **R10-F s0 is not launched, and neither is the seed-1 pair**;
      * L8 is redesigned (named next arm, sec. 6.1 STOPPED-BY-RULE).
    * Otherwise the chain runs to the seed-1 pair.
    * **The mechanism check's setting** (SPEC sec. 3.8 + `PREREG_XTAC.md` sec. 2-7, re-pointed):
-     * R10-H s0 EMA-21,837 on the 2,089-token held-out navtrain selection sample (30 logs), both inference seeds, B_POD;
+     * R10-H s0 EMA-21,837 on the 2,089-token held-out navtrain selection sample (30 logs), both inference seeds, THOR;
      * three arms: OWN, K-SHUF, **O-TGP4** (the GT 4 s pose written into R10-H's TGP feed, valid 1);
      * estimator: paired log-cluster bootstrap, B 2000, every arm paired to OWN at the same inference seed;
      * the X-TAC controls C1-C7 apply.
@@ -129,7 +129,7 @@
      * **DECORATIVE**: exactly `PREREG_XTAC.md` sec. 7. The cost OWN − K-SHUF has a CI that includes 0 at EITHER inference seed. K-SHUF on R10-H replaces every dumped tactical feed, **including the TGP feed (F6)**, by its donor token's.
      * **"O-TGP4 reads < 1.0 PDMS headroom"**: the paired mean O-TGP4 − OWN is < 1.0 at BOTH inference seeds. This is conservative toward continuing: the stop forfeits the thesis test, so it needs no-headroom at both seeds.
    * ⚠ The X-TAC kit has **no O-TGP4 arm and no TGP feed** in `FEED_NAMES` today (FROM SOURCE: `tac_probe.py:46`, `:51`). The check needs that extension, its pre-data amendment, and a PI read go (open item **R10S3-MECH**, sec. 8).
-   * **PROPOSED:** the seed-1 pair is not launched before the mechanism check has produced its reading. The check costs ~52 GPU-min + 3.8 CPU-h (ESTIMATED, SPEC sec. 3.8), well inside R10-F s0's ~26 h, so this costs Thor no idle time unless the go is missing. A missing go is then a named blocker.
+   * **PROPOSED:** the seed-1 pair is not launched before the mechanism check has produced its reading. The check costs ~2.1 to 2.4 h of Thor (ESTIMATED, `PREREG_XTAC_AMENDMENT4.md` A4.9), once, before R10-F s0. A missing go is then a named blocker.
 4. **Seed 1 = `--r10-reseed 1`** (MM Q2 (a); sec. 2.2).
 
 **The control and the read rules:**
@@ -165,8 +165,8 @@
 | one run, 9,359 steps at 9.1-9.74 s/step, + ~2 h bind, gate and stage | **25.7-27.3 Thor-h** |
 | four runs, serial | **103-109 Thor-h ≈ 4.3-4.6 days** |
 | if an online-label lever is admitted (11.018 s/step) | 30.6 h per run, 123 h for four |
-| mechanism check on R10-H s0 (3 arms) | ~52 A5000 GPU-min + ~3.8 CPU-h (SPEC sec. 3.8) |
-| convergence-guard sample reads, if needed (sec. 3.2): 2 snapshots × 4 runs × 2 seeds × 2,089 tokens | ≈ 2.3 A5000 GPU-h + ≈ 10.0 CPU-h. Derived here from SPEC sec. 3.7's INHERITED 0.249 s/forward and 1.08 cpu-s/plan |
+| mechanism check on R10-H s0 (OWN, its replicate, K-SHUF, O-TGP4, SELF) | ~2.1 to 2.4 Thor-h (ESTIMATED, `PREREG_XTAC_AMENDMENT4.md` A4.9) |
+| convergence-guard sample reads, if needed (sec. 3.2): 2 snapshots × 4 runs × 2 seeds × 2,089 tokens | ≈ 2.6 Thor-h (ESTIMATED: 396 s per roll of 2,089 tokens, `AMENDMENT_XTAC_THOR.md` sec. 3, + scoring) |
 | navtest reads (4) | per the R10 read kit; not priced here |
 
 * **The L8 pace overhead is NOT MEASURED** (< 3 % ESTIMATED, SPEC sec. 1.5). The G-LIVE smoke measures it, and the PI's cost cap is asked from that pace (open item **R10S3-COSTCAP**).
@@ -180,7 +180,7 @@
 | **Q2** | Seed 1 by a **reseeded warm restart** (`--r10-reseed 1`). F_train then covers data order + noise, not init (disclosed). A reseeded A1X-C is NOT queued |
 | **Q3** | **Stop at the read step 21,837** (`--stop-at-step 21837`) |
 | **Q4** | X-TACK / X-TACO on **A1 EMA-12,478** (sealed `PREREG_XTAC.md`) |
-| **Q5** | The X-TAC pod read asks the PI for a go. The S3 cost cap is asked at the R10-H s0 gate with the measured G-LIVE pace (R10-WPS's 10.5 s/step is the precedent). Banked-only Thor sweep between runs |
+| **Q5** | The X-TAC read (on Thor) asks the PI for a go. The S3 cost cap is asked at the R10-H s0 gate with the measured G-LIVE pace (R10-WPS's 10.5 s/step is the precedent). Banked-only Thor sweep between runs |
 | **Q6** | Deferred to the S2 reads. Two dosed levers ⇒ a joint short calibration on A1's checkpoint, never two alone-calibrated doses stacked (the gate refuses the stack: `launch_gate.py:1507-1509`) |
 | **Q7** | t_g = **4.0 s** (tactical band, ≤ 6 s); T_s = **10 s** (strategic band, 6-30 s) |
 | **Q8** | ESCALATED TO THE PI, open. This card is written for the **UNMASKED** R10-H (sec. 7, sec. 8) |
@@ -351,12 +351,12 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 | **C-LEAK** | SPEC sec. 2.5 leak tests at each launch commit (G-SUITE), each with its RED arm | **E-1** goal point and situation nodes information-disjoint, with a powered control; **E-2** the eval forward bit-identical under replaced future poses and every label key; **E-3** teacher/coin refused in eval, and a training forward without them raises | `stack/tests/test_r10_leaks.py` (FROM SOURCE header) |
 | **C-ECHO** | E-4, reported, not gated | the TGP beats the constant-velocity baseline (`beats_constant_velocity`), else the "goal" is an ego echo | s3fam `tgp_cell` |
 | **C-D1** (PROPOSED, read-time) | D-1 on the TRAINED R10-F s0 EMA-21,837, SMOKE20 tokens, both seeds: every tactical-head parameter ×2 (X-TAC's `D1_PREFIXES` = WP7's list) | plan **bit-identical** (tol 0, or 1e-4 m only under `PREREG_XTAC.md` answer 7's fallback). Positive control: the same intervention on R10-H s0 moves the plan on ≥ 1 token | X-TAC `K-CUT_D1` pattern |
-| **C-EQ** | **EQ-A1XC** (ruling D8 (d)) under each S3 arm's launch tree | A1X-C's `ckpt_ema_21837.pt` re-rolled on SMOKE20 reproduces its banked rows, every token, both seeds, ≤ 1e-4 m max abs. PASS ⇒ paired against the banked read. FAIL ⇒ A1X-C re-read on that tree first (new PI go) | read kit `code/eq_a1xc.py` |
+| **C-EQ** | **EQ-A1XC** (ruling D8 (d)) under each S3 arm's launch tree | A1X-C's `ckpt_ema_21837.pt` re-rolled on SMOKE20 reproduces its **Thor** read's SMOKE20 rows, every token, both seeds, ≤ 1e-4 m max abs. PASS ⇒ paired against that Thor read. FAIL ⇒ A1X-C re-read on that tree first (new PI go) | read kit `code/eq_a1xc.py` |
 | **C-EQHF** (PROPOSED) | H and F of a training-seed pair are paired under ONE eval tree | if their launch commits differ: R10-H's EMA-21,837 re-rolled under R10-F's tree on SMOKE20 reproduces R10-H's own rows ≤ 1e-4 m at both seeds, before any H − F pairing | read-kit extension |
 | **C-PREM** | `s3_premises` | bridge files byte-equal to `BRIDGE_PINS`; the run record carries `L8_ARGV` with the arm's feed; the seam carries `tgp_xy`; the const-table md5 (F) equals the sealed one | `2026-12-11-s3fam/code/s3_premises.py` |
 | **C-REACH** | D8 (c) reach check for S3 | the loaded model carries `r10_tgp`, `r10_goal_mod`, `r10_goal_sel` and `_r10_hier_feed` == the arm's; refuse otherwise | `r10_reach.CHECKS`: **no S3 entry yet** (R10S3-READKIT) |
 | **C-RUN** | the run finished as registered | `summary.json` `done` true with `r10_stop.stopped_at_step` 21,837 and `steps` 24,956; F-3 (LR and EMA of a stopped run = a full run's for k ≤ K) green at the launch commit | replaces D1's `final_step` check for S3 (R10S3-READKIT) |
-| **C-COUNT** | scorer count guards, K0-POD identity, families P1-P3, s3fam P1-P4 | PASS / exact (P1 self-pair 0 with [0, 0]; P4 a mutated pairing reads non-zero) | read kit; s3fam |
+| **C-COUNT** | scorer count guards, the launcher's per-roll K0 and KD identity on Thor (`cuda_controls.json`), families P1-P3, s3fam P1-P4 | PASS / exact (P1 self-pair 0 with [0, 0]; P4 a mutated pairing reads non-zero) | read kit; s3fam |
 | **C-XTAC** | the mechanism check's C1-C7 | as sealed in `PREREG_XTAC.md` sec. 5 | X-TAC kit |
 
 ### 6.4 What NOT to conclude
@@ -453,8 +453,8 @@ The card stays a **DRAFT** until the open items of sec. 8 close; these decisions
 1. **The PROPOSED operational readings are ACCEPTED, with one change to the stop rule.** The stop rule fires only if K-SHUF on R10-H s0 reads
    DECORATIVE at **BOTH** inference seeds AND O-TGP4 reads < 1.0 PDMS headroom at both seeds. Stopping kills the programme's main experiment, so it
    needs the stronger reading; a split across inference seeds is reported to the PI and the chain continues.
-2. **Yes: the seed-1 pair waits for the mechanism check.** In the SPEC order this costs nothing: R10-F s0 trains on Thor (~25 h) while R10-H s0's
-   read and mechanism check run on the pod.
+2. **Yes: the seed-1 pair waits for the mechanism check**, and since 2026-12-13 so does R10-F s0 (sec. 2.3 item 2): the pod is gone and Thor does one
+   thing at a time. Cost ~2.1 to 2.4 h, once.
 3. **A dosed admitted lever gets a FIXED dose in S3, identical in H and F.** Its controller is OFF in both arms; the weight is its S2 arm's controlled
    weight at the read step 21,837 (MEASURED from that arm's `metrics.jsonl`, stamped in the card before the fire). H and F then differ in the L8
    switch only. Each arm's dose share is reported beside, never a bar; a share outside the lever's band in BOTH arms is reported to the PI.
@@ -476,6 +476,16 @@ The card stays a **DRAFT** until the open items of sec. 8 close; these decisions
    an H-F pairing mode, an S3 reach check; X-TAC's O-TGP4 arm and the TGP feed in `FEED_NAMES`); R10S3-ZG-F -> WP10 (R10-F's post-run zerograd
    allow-list names its dead-by-design goal-path groups, and R10-H's must NOT).
 8. **C-EQHF and the run-finished record (MM, 2026-12-11, after WP11):** both arms of a training-seed pair launch from ONE commit where the chain
-   allows it; if their launch commits differ, the pod re-roll of R10-H's EMA-21,837 under R10-F's tree (open item `R10S3-EQHF`) runs before `pair_hf`.
+   allows it; if their launch commits differ, the Thor re-roll of R10-H's EMA-21,837 under R10-F's tree (open item `R10S3-EQHF`) runs before `pair_hf`.
    The run-finished check (C-RUN) needs the supervisor to finish a `--stop-at-step` run and keep the trainer's `r10_stop` record: the tip's supervisor
    does neither (`D-S3-SUP-1`, open item `R10S3-SUP`, WP12). The outcome logic (H1-H4, the guards, the outcome table) is open item `R10S3-OUTCOME`.
+9. **The reads move to Thor (MM, 2026-12-13, pre-data; the A5000 pod ended).** Edited in this draft: the backend, the order in sec. 2.3, the costs in
+   sec. 2.4, and the controls whose reference rows were the pod's (C-EQ, C-COUNT; X-TAC C1 -> C1-THOR in `PREREG_XTAC_AMENDMENT4.md`, sealed
+   2026-12-13). **No bar, estimator, outcome row, arm, token set or seed changes.**
+   * Every A1X-C number printed in this card (84.0609, 84.0963, 84.0254, F_inf 0.0709; sample F_inf 0.18363) is a POD number: context only. The Thor read
+     of A1X-C replaces the navtest ones in R10-DD's D-b, the CAP GUARD and the beside rows. The sample F_inf stays "beside" and decides nothing, so it is not re-read.
+   * C-D1 runs on the first 20 tokens of the navtrain sample with `--d1-scale 2.0`, not on SMOKE20.
+   * Serial schedule (ESTIMATED): 103-109 h of training + ~12-13 h of reads and checks = **~115-122 Thor-h, about 5 days**.
+   * Kit: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-thor-read/`. Go files: one per navtest read, one for the sample reads and C-D1, one for the mechanism check.
+10. **The seal (MM, 2026-12-13):** the sealed card's FIRST LINE says SEALED with the date (no DRAFT, no NOT SEALED) and `PREREG_R10S3.sha256` beside it
+   carries the sha256 of its bytes. `close_s3_pins.py` (`FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-close-pins/`) refuses anything else.

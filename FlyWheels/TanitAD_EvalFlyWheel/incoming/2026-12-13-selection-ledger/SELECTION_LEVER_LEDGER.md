@@ -41,11 +41,11 @@ From the trainer log (`R10SCR_INRUN_PICK.json`, 251 logged rows of 16 training c
 | NULL_NO_HEADROOM | unchanged: the limit is the fan, which also points to L6 |
 
 **L6: reinforcement fine-tuning of the plan generator** (`REFCV10_PLAN.md` L6; DiffusionDriveV2 stage I), as a 1-epoch pilot with the safety guard. It changes the plans themselves, not the choice among them, so it does not sit on the trade of sec. 2.
-* For: +2.1 PDMS on DiffusionDrive (PUBLISHED, derived from 2512.07745 Tab. 9, via the plan), mostly EP and DAC. refc's decoder uses DiffusionDrive's mechanism (`R8-DD-CONFORM-1`).
+* For: +2.1 PDMS on DiffusionDrive (PUBLISHED, derived from 2512.07745 Tab. 9, with the same selector on both sides: TTC +2.6, NC +1.1, DAC +0.9, EP +0.7). *Corrected 2026-12-13, RETR-2026-12-13-L6FACTS: this line first said "mostly EP and DAC".* refc's decoder uses DiffusionDrive's mechanism (`R8-DD-CONFORM-1`).
 * Against: REFe's RL on its *scorer* gained +1.16 PDMS but was stopped by its safety guard, TTC -1.00 (`D-REFE-RLS1-R0`). The guard travels with the pilot.
 * Scoring cost, ESTIMATED: Thor labels 149 plans in 1.50 CPU-s per clip (MEASURED, `PREREG_R10SCR.md` S2). 80 plans per clip over 99,400 clips cost at most that, so **at most 41 CPU-h**, about 4 h on 10 workers. The plan called this "large"; it is not.
-* Not known: the GPU cost per step (no smoke run exists). Not built: the rollout, the reward loss and the gate profile.
-* **Blocked on:** a design card, the build, and the PI's go for the training run. The design and build need no GPU.
+* Not known: the GPU cost per step (no smoke run exists). The rollout and the truncated loss exist for refcv7 (`stack/tanitad/rl/ddv2_rl.py`, `ddv2_refcv7.py`); not built are the refcv8+ binding, the NAVSIM reward hook and the gate profile. *Corrected 2026-12-13, same entry.*
+* **Design: done** (`../2026-12-13-r10rl-design/`): a training-free probe first, the pilot only if the probe passes. The probe is built, not run; next are its missing inputs and the PI's go.
 
 ## 5. What this note does not say
 * It is not evidence that a ranking loss fails on refc; it is a prior, from another model, against spending about 38 Thor-h (12,478 steps at R10-SCR's MEASURED 11.0 s/step) on it.

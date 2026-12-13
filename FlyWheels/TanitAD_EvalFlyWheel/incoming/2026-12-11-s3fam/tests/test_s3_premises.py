@@ -24,6 +24,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -109,7 +110,7 @@ def test_the_real_bridge_is_the_pinned_one():
 def test_the_run_record_of_each_arm_meets_the_premises(arm):
     r, rec = P.check_run_record(config(arm), arm, const_md5=TABLE_MD5 if arm == "f" else None, read_step=21837)
     assert r == [] and rec["feed"] == ("live" if arm == "h" else "const") and rec["bridge_premises_kept"] == {"strategic_off": True, "r8_enabled": True}
-    assert P.check_run_record(config(arm), None)[0] == []                         # an unnamed arm: either is accepted
+    assert P.check_run_record(config(arm), None, const_md5=None)[0] == []                       # an unnamed arm: either is accepted
 
 
 @pytest.mark.parametrize("arm", ["h", "f"])
@@ -180,7 +181,8 @@ def test_the_literals_equal_the_launch_gates_and_the_trainers():
     assert P.L8_ARGV["--r10-tgp-t"] == LG.R10S3_L8_VALUES["--r10-tgp-t"] and P.L8_ARGV["--uplink-grad"] == LG.R10S3_L8_VALUES["--uplink-grad"]
     assert set(P.L8_ARGV["--r10-hier-feed"]) == set(LG.R10S3_ARMS.values())
     assert set(P.L8_ARGV) - {"--refcv8", "--no-strategic"} <= set(LG.R10S3_L8_FLAGS) | set(LG.R10S3_L8_VALUES)
-    assert P.CONST_TABLE_MD5 is None and LG._R10S3_HIER_CONST_MD5 is None             # both open together (R10S3-HIER-CONST)
+    assert P.CONST_TABLE_MD5 == LG._R10S3_HIER_CONST_MD5                              # both open together (None) or both the SAME md5 (R10S3-HIER-CONST, written in one land by close_s3_pins.py)
+    assert P.CONST_TABLE_MD5 is None or re.fullmatch(r"[0-9a-f]{32}", P.CONST_TABLE_MD5)
     from tanitad.refs import refcv10_hier as H, refcv10_tgp as G
     assert P.CONST_TABLE["schema"] == H.SCHEMA
     assert abs(P.TGP_SEAM["t_g_s"] - 4.0) < 1e-12 and P.TGP_SEAM["plan_slot"] == G.slot_for(4.0)
@@ -244,7 +246,7 @@ def test_cli_exit_codes(tmp_path):
 
 def test_the_record_document_names_the_open_item_and_the_pins():
     d = P.premises_record()
-    assert d["const_table"]["open_item"] == "R10S3-HIER-CONST" and d["read_step"] == 21837 and set(d["bridge_pins"]) == {"refcv8_bridge.py", "run_bridge8.py", "boot8.py"}
+    assert d["const_table"]["open_item"] == ("R10S3-HIER-CONST" if P.CONST_TABLE_MD5 is None else None) and d["read_step"] == 21837 and set(d["bridge_pins"]) == {"refcv8_bridge.py", "run_bridge8.py", "boot8.py"}
     json.dumps(d)
 
 
