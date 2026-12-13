@@ -19324,3 +19324,10 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **Impact.** None on a decision: no run and no GPU-hour followed from it. It named the wrong expected signature (progress instead of safety), which would have made the pilot's read look at the wrong rows, and it would have paid for code we own.
 
 **Class / rule: A DIFFERENCE AND ITS SPLIT MUST COME FROM THE SAME TWO ROWS.** When a total is quoted with its parts, recompute both from one pair of rows; here the parts (+5.3, +1.7) do not belong to the total (+2.1). And "not built" is an absence claim: search the code tree (`git ls-tree -r | grep`) before writing it, as rule 2 of the operating standard already demands.
+
+## RETR-2026-12-13-RLHOLD (MM 4a3d05)
+
+**Retracted:** my ruling of 2026-12-13 that RL-HOLD is 100 single logs. It is landed in `D-R10RL-PROBE-1` and in the draft card.
+**What is true (MEASURED on the real pool list, before any run):** those 100 logs come from 61 drives, and all 61 also have logs in the fitting pool. A held-out log would have been a few minutes away from a training log of the same drive. RL-HOLD is now 15 whole drives (108 logs), with 0 drives shared.
+**Damage:** none. No run and no reading used the old list.
+**Root-cause class:** the held-out unit was finer than the unit that repeats. I checked that no log was shared, which was true, and never asked what a log is part of. Before a split is sealed, count the shared units at the next coarser level (clip, log, drive, city).

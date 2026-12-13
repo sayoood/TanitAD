@@ -172,7 +172,7 @@ Full bars are in `PREREG_R10RL_DRAFT.md`. In short:
 2. **Stage 1, the pilot**, with stops inside the run every fifth of the epoch.
 3. **Stage 2, the offline read**, on two held-out sets:
    * the 2,089-token selection sample (30 logs, Las Vegas only);
-   * **RL-HOLD**, new: 100 training logs that the RL epoch never sees, 5,000 tokens.
+   * **RL-HOLD**, new: training logs that the RL epoch never sees, 5,000 tokens. *(Drawn 2026-12-13 by whole drive: 108 logs, 15 drives. Single logs would have shared every drive with the training pool.)*
    * Why RL-HOLD: on the sample alone, the probe's interval was about +-1.0, so a true gain of +1.0 would often not separate. A1X-C did train on RL-HOLD by imitation. Both arms share that, so the paired difference is fair; the absolute level is not.
 4. **Stage 3, navtest**, only if stage 2 passes. LEVER-PASS unchanged: mean gain at least 1.0, separated at log and drive level at both inference seeds, no separated-worse NC, DAC, TTC or EP.
 5. **RL-s1 and SHUF** before anyone says "RL is a lever".

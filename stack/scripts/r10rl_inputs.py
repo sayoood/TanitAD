@@ -5,6 +5,7 @@
     pool          the pool token list (nested prefixes 5,000 / 10,000 / 20,000) and the pool's log-name list for r10rl_hold.py
     subset-inputs a small copy of the pool inputs file holding only the asked tokens (probe RAM)
     bank-check    read-only check of the frame source (v2ep files) the probe reads with --bank1-kind v2ep
+    check-pick    known-value control: the probe's own score of the deployed pick against the banked NAVSIM v1.1 score of the same checkpoint and seed
     check-human   card control 10 on a finished sample dump: the human plan's NC = 1 and DAC = 1 on at least 95 % of clips
 
 SOURCES (file:line in INPUTS_REPORT.md).  Human plan: the OpenScene LOG pickle, frames at 2 Hz, SE(2) relative to the token's frame; a knot at 0.5 k s is
@@ -294,6 +295,42 @@ class V2epBank:
 
 
 # ------------------------------------------------------------------------------------------------ control 10
+PICK_MEAN_BAR = 0.446                                    # points: the R10 / S3 Thor read kits' bar for A1X-C, Thor against pod
+
+
+def read_scores(path: str) -> dict:
+    """NAVSIM v1.1 per-token csv -> {token: PDMS in points}; the `average` row and invalid rows are left out."""
+    import csv
+    with open(path, encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["token"] != "average"]
+    out = {r["token"]: 100.0 * float(r["score"]) for r in rows if r["valid"] == "True"}
+    if len(out) != len(rows):
+        refuse("banked_invalid", f"{len(rows) - len(out)} banked rows are invalid or repeated in {path}")
+    return out
+
+
+def pick_control(rows: dict, banked: dict, banked_other_seed: dict, mean_bar: float = PICK_MEAN_BAR) -> dict:
+    """The probe's bridge + sampler + labeller against numbers we already hold.  PASS needs the same tokens, |difference of the means| <= `mean_bar`
+    points, and a mean absolute per-token difference no larger than the one between the two banked inference seeds (another GPU is at most another noise draw).
+    The second bar is what a swapped token, a wrong seed or a wrong pick index cannot meet."""
+    from tanitad.rl import ddv2_refcv10 as V
+    if rows is None:
+        return {"verdict": "NO VERDICT", "why": "no dump"}
+    tok = [str(t) for t in rows["token"]]
+    if set(tok) != set(banked) or set(tok) != set(banked_other_seed) or len(tok) != len(banked):
+        return {"verdict": "NO VERDICT", "why": f"tokens differ: dump {len(tok)}, banked {len(banked)} and {len(banked_other_seed)}"}
+    at = np.asarray(rows["cand_idx"]) == np.asarray(rows["pick"])[:, None]
+    if not (at.sum(1) == 1).all():
+        return {"verdict": "NO VERDICT", "why": "a pick is not exactly once among its candidates"}
+    got = 100.0 * V.pdms_from_terms(np.asarray(rows["lab_cand"], np.float64)[at])
+    two = float(np.abs(got - 100.0 * V.pdms_from_terms(np.asarray(rows["lab_moves"], np.float64)[:, 0])).max())      # move 0 = stay = the pick again
+    b, o = np.array([banked[t] for t in tok]), np.array([banked_other_seed[t] for t in tok])
+    d_mean, d_abs, floor = float(got.mean() - b.mean()), float(np.abs(got - b).mean()), float(np.abs(o - b).mean())
+    return {"verdict": "PASS" if abs(d_mean) <= mean_bar and d_abs <= floor and two <= 1e-3 else "FAIL", "n": len(tok), "pick_scored_twice_max_diff": two, "mean_probe": float(got.mean()), "mean_banked": float(b.mean()),
+            "diff_of_means": d_mean, "bar_mean": mean_bar, "mean_abs_per_token": d_abs, "bar_mean_abs_is_seed_floor": floor,
+            "share_within_0.05": float((np.abs(got - b) <= 0.05).mean())}
+
+
 def human_control(rows: dict, min_share: float = 0.95) -> dict:
     """Card control 10 on a probe dump with the human plan: NC = 1 and DAC = 1 on at least 95 % of clips (distinct tokens, rows with the plan present)."""
     if rows is None:
@@ -401,6 +438,14 @@ def cmd_bank_check(a) -> int:
     return 0
 
 
+def cmd_check_pick(a) -> int:
+    sys.path[:0] = [HERE, os.path.dirname(HERE)]
+    import r10rl_probe_read as R
+    rep = pick_control(R.load_dir(a.dump), read_scores(a.banked), read_scores(a.banked_other_seed))
+    print("ZZR10RL_PICK_CONTROL " + json.dumps(rep))
+    return 0 if rep["verdict"] == "PASS" else 1
+
+
 def cmd_check_human(a) -> int:
     sys.path.insert(0, HERE)
     import r10rl_probe_read as R
@@ -438,6 +483,10 @@ def parse(argv):
     b.add_argument("--rigs", default="")
     b.add_argument("--tokens-file", required=True)
     b.add_argument("--n", type=int, default=200)
+    k = sp.add_parser("check-pick")
+    k.add_argument("--dump", required=True, help="a sample dump dir (part_*.npz)")
+    k.add_argument("--banked", required=True, help="banked per-token csv of the SAME checkpoint, arm and inference seed")
+    k.add_argument("--banked-other-seed", required=True, help="the same at the other inference seed: gives the per-token noise floor")
     c = sp.add_parser("check-human")
     c.add_argument("--dump", required=True, help="a sample dump dir (part_*.npz)")
     return ap.parse_args(argv)
@@ -447,7 +496,7 @@ def main(argv=None) -> int:
     a = parse(sys.argv[1:] if argv is None else argv)
     if a.cmd == "pool" and not a.cache_index and not a.metric_cache:
         refuse("need_cache", "pool needs --metric-cache (or a --cache-index from an earlier run)")
-    return {"human": cmd_human, "pool": cmd_pool, "subset-inputs": cmd_subset, "bank-check": cmd_bank_check, "check-human": cmd_check_human}[a.cmd](a)
+    return {"human": cmd_human, "pool": cmd_pool, "subset-inputs": cmd_subset, "bank-check": cmd_bank_check, "check-human": cmd_check_human, "check-pick": cmd_check_pick}[a.cmd](a)
 
 
 if __name__ == "__main__":

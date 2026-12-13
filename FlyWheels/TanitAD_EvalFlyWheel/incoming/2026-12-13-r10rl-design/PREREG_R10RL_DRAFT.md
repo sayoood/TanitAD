@@ -13,7 +13,7 @@ Does one epoch of policy-gradient training of **only the last decoder layer** of
 ## 2. Fixed settings
 | item | value |
 |---|---|
-| data | 99,400 navtrain pool clips minus **RL-HOLD**: 100 logs, drawn by sorted sha256 of the log name, before any run. One pass |
+| data | 99,400 navtrain pool clips minus **RL-HOLD**: 108 logs = 15 whole drives, drawn before any run (`PREREG_R10RL_STAGE0.md` sec. 3). One pass |
 | candidates | top 16 by A1X-C's rank key + 4 random of the rest; G = 4; 80 chains per clip |
 | chain | the deployed 2-label ladder; gamma 0.8 |
 | exploration | additive, 2 scalars per sample and step; the dose chosen by stage 0 |
@@ -25,6 +25,8 @@ Does one epoch of policy-gradient training of **only the last decoder layer** of
 | seeds | training seed 0; inference seeds 0 and 1 |
 
 ## 3. Stage 0: the probe. No training
+**Sealed separately on 2026-12-13 as `PREREG_R10RL_STAGE0.md`. That file is binding; this section is kept as the draft it came from.**
+
 Population: the 2,089-token selection sample, plus 20,000 pool tokens outside RL-HOLD for the fit in L1.
 
 | id | measurement | pass |
@@ -61,7 +63,7 @@ A stopped run writes a latch file and cannot be resumed. It is reported as HALTE
 **Dose check:** training reward on the sampled chains must rise by at least +1.0 point between the first and last tenth. If not, the run is UNDERDOSED, not a null.
 
 ## 5. Stage 2: the offline read
-Two sets, read separately, never pooled: the **2,089-token sample** (30 logs) and **RL-HOLD** (5,000 tokens, at most 50 per log, 100 logs). Each at both inference seeds, against A1X-C on the same backend.
+Two sets, read separately, never pooled: the **2,089-token sample** (30 logs) and **RL-HOLD** (5,000 tokens, at most 50 per log, 108 logs in 15 drives). Each at both inference seeds, against A1X-C on the same backend.
 
 Reported for each: the pick, fan mean, 10th best, best of fan, every sub-score of each; the generator term G and the switch term S; all four metric families (strategic and distance keeping: UNAVAILABLE on the NAVSIM bridge, with the reason); every separated-worse row goes to the PI.
 
@@ -122,7 +124,7 @@ Stage 0 at most 3 Thor GPU-h. Pilot about 9.5 h (8 to 13). Offline read 1 to 2 h
 
 ## 12. Open before sealing
 1. **[PI]** frozen ranking copy; departures from DDv2; stage 0 and pilot go.
-2. **[MM]** RL-HOLD list (names, sha256); K1 to K3 literals; base checkpoint.
-3. Metric cache for the pool and the sample present on Thor: rows equal tokens, 0 missing. Not checked.
-4. The human plan's 4 s path for each pool token: source and sha256.
+2. **[MM]** K1 to K3 literals. (RL-HOLD and the base checkpoint: fixed in `PREREG_R10RL_STAGE0.md`.)
+3. Metric cache for the pool: done, 99,400 of 99,400 clips (2026-12-13).
+4. The human plan for each **pool** token: the tool exists (`r10rl_inputs.py human`) and the sample's file is built; the pool's is not.
 5. Gate profile `r10rl` with this file's blob.

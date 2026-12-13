@@ -352,13 +352,49 @@ def test_hold_draw_is_the_first_100_by_sha256_of_the_name_and_order_free():
 def test_hold_cli_writes_names_and_their_sha256_and_never_overwrites(tmp_path):
     pl = tmp_path / "pool_logs.txt"
     pl.write_text("\n".join(f"log{i:04d}" for i in range(400)) + "\n")
-    assert HD.main(["--pool-logs", str(pl), "--out-dir", str(tmp_path / "h")]) == 0
+    assert HD.main(["--pool-logs", str(pl), "--out-dir", str(tmp_path / "h"), "--unit", "log"]) == 0
     names = (tmp_path / "h" / HD.NAMES).read_bytes()
     line = (tmp_path / "h" / HD.SHA).read_text().strip()
     assert line == f"{hashlib.sha256(names).hexdigest()}  {HD.NAMES}" and names.count(b"\n") == 100
-    assert HD.main(["--pool-logs", str(pl), "--out-dir", str(tmp_path / "h")]) == 12
+    assert HD.main(["--pool-logs", str(pl), "--out-dir", str(tmp_path / "h"), "--unit", "log"]) == 12
     assert (tmp_path / "h" / HD.NAMES).read_bytes() == names
     pl2 = tmp_path / "pool.json"
     pl2.write_text(json.dumps([f"log{i:04d}" for i in range(400)]))
-    assert HD.main(["--pool-logs", str(pl2), "--out-dir", str(tmp_path / "h2")]) == 0
+    assert HD.main(["--pool-logs", str(pl2), "--out-dir", str(tmp_path / "h2"), "--unit", "log"]) == 0
     assert (tmp_path / "h2" / HD.NAMES).read_bytes() == names
+
+
+def _drive_logs(n_drives, per):
+    return [f"2021.05.{d // 24 + 1:02d}.{d % 24:02d}.00.00_veh-{d % 7}_{i:05d}_{i + 1:05d}" for d in range(n_drives) for i in range(per(d))]
+
+
+def test_hold_takes_whole_drives_and_shares_none_with_the_rest():
+    """MM 2026-12-13: 100 single logs shared every one of their drives with the pool."""
+    logs = _drive_logs(60, lambda d: 5 + d % 9)
+    got = HD.draw_hold_drives(logs, 100)
+    rest = set(logs) - set(got)
+    held = {HD.drive_of(x) for x in got}
+    assert len(got) >= 100 and not held & {HD.drive_of(x) for x in rest} and rest
+    last = HD.drive_of(got[-1])
+    assert sum(HD.drive_of(x) != last for x in got) < 100                             # it stops at the first drive that reaches n
+    order = sorted({HD.drive_of(x) for x in logs}, key=lambda s: hashlib.sha256(s.encode()).hexdigest())
+    assert held == set(order[:len(held)])                                             # the sha256 order of the drive names, nothing else
+    assert got == HD.draw_hold_drives(list(reversed(logs)) + logs[:9], 100)
+    single = HD.draw_hold(logs, 100)                                                  # control: the first rule does share drives
+    assert {HD.drive_of(x) for x in single} & {HD.drive_of(x) for x in set(logs) - set(single)}
+
+
+def test_hold_by_drive_refuses_odd_names_and_a_pool_it_would_empty():
+    with pytest.raises(ValueError, match="not a log name"):
+        HD.draw_hold_drives(["log0001"], 1)
+    with pytest.raises(ValueError, match="no drive for the fit"):
+        HD.draw_hold_drives(_drive_logs(3, lambda d: 5), 15)
+
+
+def test_hold_cli_draws_by_drive_by_default(tmp_path, capsys):
+    pl = tmp_path / "pool_logs.txt"
+    pl.write_text("\n".join(_drive_logs(60, lambda d: 5 + d % 9)) + "\n")
+    assert HD.main(["--pool-logs", str(pl), "--out-dir", str(tmp_path / "h")]) == 0
+    names = (tmp_path / "h" / HD.NAMES).read_text().split()
+    assert names == HD.draw_hold_drives(pl.read_text().split(), 100) and f"--expect-hold {len(names)}" in capsys.readouterr().out
+    assert RD.read_hold(str(tmp_path / "h" / HD.NAMES), len(names)) == set(names)     # the reader takes exactly this file

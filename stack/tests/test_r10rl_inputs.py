@@ -36,6 +36,7 @@ RI = _load("r10rl_inputs")
 RD = _load("r10rl_probe_read")
 HD = _load("r10rl_hold")
 RB = _load("refb_labels")
+from tanitad.rl import ddv2_refcv10 as VT  # noqa: E402
 H, W = 416, 1024
 REAL = Path("C:/Users/Admin/l7ns2_work")
 LOGS = REAL / "openscene" / "navsim_logs" / "trainval"
@@ -371,6 +372,8 @@ def test_real_manifest_gives_nested_20000_in_the_readers_order():
 # ------------------------------------------------------------------------------------------------ the CLI and the probe's / reader's own loaders
 def test_cli_pool_two_steps_then_the_probe_and_reader_loaders(tmp_path):
     man = fake_manifest(12, 20)
+    name = {f"log{i:03d}": f"2021.05.12.0{i // 2}.00.00_veh-3_{i:05d}_{i + 1:05d}" for i in range(12)}      # real form: 6 drives of 2 logs
+    man = {t: {**v, "log_name": name[v["log_name"]]} for t, v in man.items()}
     mpath = tmp_path / "MANIFEST.jsonl"
     mpath.write_text("\n".join(json.dumps(r) for r in man.values()) + "\n", encoding="utf-8")
     root = tmp_path / "cache"
@@ -379,29 +382,33 @@ def test_cli_pool_two_steps_then_the_probe_and_reader_loaders(tmp_path):
         d = root / man[t]["log_name"] / "scen" / t
         d.mkdir(parents=True)
         (d / "metric_cache.pkl").write_bytes(b"x")
-    sample = {"tokens": ["s1"], "token_log": {"s1": "log000"}}
+    sample = {"tokens": ["s1"], "token_log": {"s1": name["log000"]}}
     spath = tmp_path / "SAMPLE.json"
     spath.write_text(json.dumps(sample), encoding="utf-8")
     out = tmp_path / "pool"
     base = ["pool", "--manifest", str(mpath), "--metric-cache", str(root), "--cache-index", str(tmp_path / "ci.json"), "--sample-tokens", str(spath), "--out-dir", str(out)]
     assert RI.main(base) == 0
     logs = (out / "POOL_LOGS.txt").read_text(encoding="utf-8").split()
-    assert "log000" not in logs and len(logs) == 11
+    assert name["log000"] not in logs and len(logs) == 11
     with pytest.raises(SystemExit):
         RI.main(base)                                      # never overwrites
     assert HD.main(["--pool-logs", str(out / "POOL_LOGS.txt"), "--out-dir", str(tmp_path / "hold"), "--n", "3"]) == 0
     hold_path = tmp_path / "hold" / "RL_HOLD_LOGS.txt"
-    assert RI.main(base + ["--hold-file", str(hold_path), "--expect-hold", "3", "--sizes", "20,60,120"]) == 0
+    held = hold_path.read_text(encoding="utf-8").split()
+    n_hold = len(held)
+    assert n_hold in (3, 4)                                # whole drives: 2 + 2, or 2 + the one whose other log is the sample
+    assert RI.main(base + ["--hold-file", str(hold_path), "--expect-hold", str(n_hold), "--sizes", "20,60,120"]) == 0
     rep = json.loads((out / "POOL_REPORT.json").read_text(encoding="utf-8"))
     assert rep["n_no_metric_cache"] == 7 and rep["n_in_sample_logs"] == 20 and rep["sizes"] == {"20": 20, "60": 60, "120": 120}
     # reader's own hold loader (count + sha sidecar), the probe's own cache index and ask_tokens
-    hold = RD.read_hold(str(hold_path), 3)
+    hold = RD.read_hold(str(hold_path), n_hold)
     probe = _load_probe()
     t120 = json.loads((out / "POOL_TOKENS_120.json").read_text(encoding="utf-8"))
     t20 = json.loads((out / "POOL_TOKENS_20.json").read_text(encoding="utf-8"))
     assert t120["tokens"][:20] == t20["tokens"] and t120["count"] == 120
     idx = probe.index_metric_cache(str(root), set(t120["tokens"]))
-    assert set(idx) == set(t120["tokens"]) and not ({lg for lg, _ in idx.values()} & (hold | {"log000"}))
+    assert set(idx) == set(t120["tokens"]) and not ({lg for lg, _ in idx.values()} & (hold | {name["log000"]}))
+    assert not {HD.drive_of(lg) for lg, _ in idx.values()} & {HD.drive_of(x) for x in hold}      # no drive on both sides
     assert probe.ask_tokens({t: 1 for t in man}, set(t120["tokens"])) == sorted(t120["tokens"])
     ci = json.loads((tmp_path / "ci.json").read_text(encoding="utf-8"))
     assert len(ci) == len(cached)
@@ -717,3 +724,76 @@ def test_the_probe_narrows_the_order_to_the_open_tokens(tmp_path, monkeypatch):
     mod = TP._load_probe()
     assert mod.main(TP._argv(tmp_path / "o", limit=2)) == 0 and mod.main(TP._argv(tmp_path / "o", limit=4)) == 0
     assert seen == [["tok000", "tok001"], ["tok002", "tok003"]]
+
+
+# --------------------------------------------------------------------------- #
+# MM 2026-12-13: the known-value control on the deployed pick
+# --------------------------------------------------------------------------- #
+def _pick_world(tmp_path, n=400, flip=12):
+    """Banked csvs at two seeds (they differ on `flip` tokens) and a dump that reproduces seed 0 except for small noise."""
+    rng = np.random.default_rng(3)
+    toks = [f"t{i:05d}" for i in rng.permutation(n)]
+    ep = np.round(rng.uniform(0.2, 1.0, n), 6)
+    terms = np.stack([np.ones(n), np.ones(n), ep, np.ones(n), np.ones(n)], 1)                  # NC, DAC, EP, TTC, comfort
+    terms[:40, 1] = 0.0
+    score = VT.pdms_from_terms(terms)
+
+    def write(name, sc):
+        q = tmp_path / name
+        with open(q, "w", encoding="utf-8", newline="") as fh:
+            fh.write(",token,valid,score\n" + "".join(f"{i},{t},True,{float(v)!r}\n" for i, (t, v) in enumerate(zip(toks, sc))) + f"{n},average,True,{float(sc.mean())!r}\n")
+        return str(q)
+    s1 = score.copy()
+    s1[-flip:] = 0.0
+    cand = np.stack([rng.permutation(149)[:20] for _ in range(n)])
+    where = rng.integers(0, 20, n)
+    lab = rng.uniform(0, 1, (n, 20, 5))
+    lab[np.arange(n), where] = terms
+    rows = {"token": np.array(toks), "cand_idx": cand, "pick": cand[np.arange(n), where], "lab_cand": lab.astype(np.float32), "lab_moves": np.repeat(terms[:, None], 9, 1).astype(np.float32)}
+    return rows, write("s0.csv", score), write("s1.csv", s1), score
+
+
+def test_pick_control_passes_on_known_values_and_literals(tmp_path):
+    rows, f0, f1, score = _pick_world(tmp_path)
+    b0, b1 = RI.read_scores(f0), RI.read_scores(f1)
+    assert len(b0) == 400 and "average" not in b0
+    r = RI.pick_control(rows, b0, b1)
+    assert r["verdict"] == "PASS" and r["n"] == 400 and abs(r["diff_of_means"]) < 1e-4 and r["share_within_0.05"] == 1.0
+    assert r["mean_banked"] == pytest.approx(100 * score.mean()) and r["bar_mean_abs_is_seed_floor"] == pytest.approx(100 * score[-12:].sum() / 400)
+
+
+def test_pick_control_fails_on_swapped_tokens_a_wrong_pick_and_a_shifted_mean(tmp_path):
+    rows, f0, f1, _ = _pick_world(tmp_path)
+    b0, b1 = RI.read_scores(f0), RI.read_scores(f1)
+    swapped = dict(rows, token=np.roll(rows["token"], 1))                                       # same multiset of scores: the mean cannot see it
+    r = RI.pick_control(swapped, b0, b1)
+    assert abs(r["diff_of_means"]) < 1e-3 and r["verdict"] == "FAIL"
+    wrong = dict(rows, pick=np.where(rows["pick"] == rows["cand_idx"][:, 0], rows["cand_idx"][:, 1], rows["cand_idx"][:, 0]))
+    assert RI.pick_control(wrong, b0, b1)["verdict"] == "FAIL"
+    two = dict(rows, lab_moves=np.roll(rows["lab_moves"], 1, axis=0))                            # the same pick scored twice must give one number
+    assert RI.pick_control(two, b0, b1)["verdict"] == "FAIL"
+    off = {t: v + 0.5 for t, v in b0.items()}                                                   # half a point on every token, below the per-token floor
+    r = RI.pick_control(rows, off, b1)
+    assert r["mean_abs_per_token"] < r["bar_mean_abs_is_seed_floor"] and r["verdict"] == "FAIL"
+
+
+def test_pick_control_gives_no_verdict_on_missing_tokens_or_a_pick_outside_its_candidates(tmp_path):
+    rows, f0, f1, _ = _pick_world(tmp_path)
+    b0, b1 = RI.read_scores(f0), RI.read_scores(f1)
+    assert RI.pick_control(None, b0, b1)["verdict"] == "NO VERDICT"
+    assert RI.pick_control({k: v[:-1] for k, v in rows.items()}, b0, b1)["verdict"] == "NO VERDICT"
+    assert RI.pick_control(dict(rows, pick=np.full(400, 999)), b0, b1)["verdict"] == "NO VERDICT"
+    bad = tmp_path / "bad.csv"
+    bad.write_text(open(f0, encoding="utf-8").read().replace(",True,", ",False,", 1), encoding="utf-8")
+    with pytest.raises(SystemExit, match="banked_invalid"):
+        RI.read_scores(str(bad))
+
+
+def test_check_pick_cli_reads_the_dump_and_exits_by_verdict(tmp_path, capsys):
+    rows, f0, f1, _ = _pick_world(tmp_path)
+    d = tmp_path / "dump"
+    d.mkdir()
+    np.savez(d / "part_R8_LEGAL_0000.npz", **{k: v[:150] for k, v in rows.items()})
+    np.savez(d / "part_R8_LEGAL_0001.npz", **{k: v[150:] for k, v in rows.items()})
+    assert RI.main(["check-pick", "--dump", str(d), "--banked", f0, "--banked-other-seed", f1]) == 0 and "ZZR10RL_PICK_CONTROL" in capsys.readouterr().out
+    assert RI.main(["check-pick", "--dump", str(tmp_path / "none"), "--banked", f0, "--banked-other-seed", f1]) == 1

@@ -49,3 +49,10 @@ Human plan: no rotation; y sign; quaternion order; textbook yaw form; 0.5 s shif
 * **One defect fixed: memory on resume.** The runbook grows the pool run 5,000 -> 10,000 -> 20,000 in one folder. The decode-ahead also decoded tokens that were already done, and nobody ever took them out: 1.28 MB each, up to about 13 GB (ESTIMATED: 10,000 x 1,277,952 B) on a machine that also trains. Now the probe gives the frame source only the open tokens, and the source frees what was skipped. Three tests; both halves break RED.
 * **Counts after the fix:** 138 tests passed, 0 skipped (the four probe files plus the two repo-wide checks). Nine further breaks, all RED.
 * **The sample has 30 logs from 7 drives.** Its file names 38 logs because 8 were read and gave no usable clip. The log-cluster interval is therefore an interval over few drives; it is reported, with this note.
+
+## The real inputs, built on the dev box (2026-12-13, MM; MEASURED)
+* **Pool:** 99,400 clips, 1,154 logs, 153 drives. Every clip has a metric cache. No sample log and no sample drive is in it.
+* **A defect in the hold-out rule, found by this build.** 100 single logs came from 61 drives, and all 61 drives also had logs in the pool. "Held out" would have meant "another few minutes of the same drive". `r10rl_hold.py` now takes whole drives: 108 logs, 15 drives, 0 shared. Three tests; four breaks, all RED.
+* **Known-value control added:** `r10rl_inputs.py check-pick` compares the probe's own score of A1X-C's pick with the banked NAVSIM score, clip by clip. Noise between the two banked seeds on this sample: 2.47 points per clip, against 14.48 for shuffled clips. Four tests; seven breaks, all RED.
+* **Tests:** 145 passed, 0 skipped.
+* **Still only Thor can show:** decode rate, the rig table check, the real labeller, any timing.
