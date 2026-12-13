@@ -24,6 +24,7 @@ SCRATCH = Path(os.environ.get("R10RLQ_MUT_SCRATCH", "C:/Users/Admin/l6queue/mut"
 
 # (name, file, old, new, count, tests -k expression)
 M = [
+    ("scan_finds_itself", "s", ' [ "$pid" = "$BASHPID" ] && continue;', "", 2, "test_the_scan_does_not_find_itself"),
     ("hold_ignored", "s", "|| refuse hold", "|| echo hold", 1, "test_refuse_when_the_hold_file_exists or test_a_hold_file_written"),
     ("tree_sha_not_enforced", "s", "|| refuse tree_sha", "|| echo tree_sha", 1, "test_refuse_changed_or_unlisted_tree"),
     ("tree_sums_missing_ignored", "s", 'else refuse tree_sha "$TREE/TREE_SHA256SUMS missing" 11; fi', "else echo x; fi", 1, "test_refuse_tree_without_sums"),

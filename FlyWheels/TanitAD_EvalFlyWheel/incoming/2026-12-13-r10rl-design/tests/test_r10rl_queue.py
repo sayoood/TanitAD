@@ -581,6 +581,25 @@ def test_label_wrapper_gives_the_workers_their_own_path_and_passes_the_arguments
     assert subprocess.run([BASH, wrap, "-u"], env=e, capture_output=True, stdin=subprocess.DEVNULL).returncode != 0
 
 
+def test_the_scan_does_not_find_itself_in_a_real_process_list(tmp_path):
+    """First launch on Thor, 2026-12-13: `dup=$(scan_all ...)` runs in a subshell with the script's own argv, so the script refused itself.
+    The fake /proc of the other tests has no such entry; here the real one is scanned, under a name no other test uses."""
+    txt = SCRIPT.read_text(encoding="utf-8")
+    body = txt[txt.index("scan_all() {"):txt.index("s3_state() {")]
+    name = f"scanself_{os.getpid()}_{time.time_ns()}.sh"
+    h = wr(tmp_path / name, "#!/bin/bash\nPROC_ROOT=/proc\n" + body + f'if [ "${{1:-}}" = hold ]; then read -r _; exit 0; fi\nx=$(scan_all "{name}"); echo "found=[$x]"\n')
+    alone = subprocess.run([BASH, msys(h)], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    assert alone.stdout.strip() == "found=[]", alone.stdout + alone.stderr
+    other = subprocess.Popen([BASH, msys(h), "hold"], stdin=subprocess.PIPE)          # the control: a real second copy IS found
+    try:
+        time.sleep(1.5)
+        two = subprocess.run([BASH, msys(h)], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert f":{name}]" in two.stdout, two.stdout + two.stderr
+    finally:
+        other.stdin.close()
+        other.wait(timeout=20)
+
+
 def test_refuse_second_instance(w):
     w.add_proc(9003, "bash", "/x/thor_r10rl_stage0.sh")
     r = run_queue(w)

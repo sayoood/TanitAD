@@ -4,7 +4,7 @@
 
 **Order.** Refuse (go file, `SHA256SUMS`, commit, checkpoint and config sha256, 5 GB) -> wait for BEV training, the three chains, queue 1, queue 2 (S3 running or armed: marker and exit 0) -> GPU flock + token -> bank-check (0.5 s) -> A seed 0 (pace 1.5), C1 (stop unless PASS), C3 (not PASS: goes on, final row says R1 has no verdict) -> A seed 1, C1 swapped -> B 5k/10k/20k (pace 0.4) -> reader (`--expect-hold 108`), sha256 of all outputs, `ZZR10RLQ_DONE` with the reader's row. 3 h GPU cap over all attempts. Every step has a `.done` file written only after its marker or artifact was checked.
 
-**Tests.** `tests/test_r10rl_queue.py`, run against a fake Thor root with stub python, flock, nvidia-smi and df. Probe, inputs and reader argv are parsed with the real argparse. 100 tests; 63 breaks of the script (each guard broken once), all caught; list in `tests/MUTATION_RESULTS.json`.
+**Tests.** `tests/test_r10rl_queue.py`, run against a fake Thor root with stub python, flock, nvidia-smi and df. Probe, inputs and reader argv are parsed with the real argparse. 101 tests; 64 breaks of the script (each guard broken once), all caught; list in `tests/MUTATION_RESULTS.json`.
 
 **Changed by the MM after a trial on real clips (dev box, CPU, 2026-12-13).** The first version was green on all its tests and could not have run on Thor:
 1. The bridge needs `TANITAD_REPO`, `R8_LAUNCH_TREE`, `R8_EVAL_KIT`, `R8_BATTERY_CODE`. They were not set.
@@ -13,7 +13,9 @@
 4. The label workers shared the probe's `PYTHONPATH`. They now have their own (`thor/thor_label_py.sh`).
 5. One failed GPU query ended the whole wait. It is now asked up to 10 times, 30 s apart.
 6. New: a hold file stops the queue, also after a wait, if the base checkpoint changes.
-Dry run on Thor, 2026-12-13: `would_refuse=0`.
+7. The first real launch on Thor refused itself: the scan for a second copy found its own `$( )` subshell, which carries the same command line. The fake process list of the tests had no such entry. Fixed; the new test scans the real process list.
+
+Dry run on Thor, 2026-12-13: `would_refuse=0`. **Launched 2026-12-13T19:05:48Z (pid 3263048); it waits behind the armed queue.** Script sha256 `c7cda71c...`.
 
 **What only Thor can show.**
 1. The label workers: `--label-python` is the navsim-cpu py3.9 interpreter and the script exports `PYTHONPATH` with the NAVSIM v1.1 tree first. Since 2026-12-13 through `thor_label_py.sh`, with its own path. The same workers ran on the dev box's NAVSIM python, not yet on Thor's.

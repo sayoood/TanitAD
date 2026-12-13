@@ -46,10 +46,10 @@ need() {   # need <path> [dir]: a non-empty file, or a directory
   if [ "${2:-f}" = d ]; then [ -d "$1" ] || refuse missing_input "dir $1" 10; else [ -s "$1" ] || refuse missing_input "$1" 10; fi
 }
 free_gb() { local kb; kb=$("$DF" -Pk "$1" 2>/dev/null | awk 'NR==2{print $4}'); case "$kb" in ''|*[!0-9]*) echo 0;; *) echo $((kb / 1048576));; esac; }
-scan_all() {   # scan_all "<patterns>" -> "pid:pattern ..." ; matches the BASENAME of an argv token, never a substring, never this script or its parents
+scan_all() {   # scan_all "<patterns>" -> "pid:pattern ..." ; matches the BASENAME of an argv token, never a substring, never this script, its parents, or the $( ) subshell that runs this scan (BASHPID: it has the script's own argv)
   local pats=$1 d pid tok p out=""
   for d in "$PROC_ROOT"/[0-9]*; do
-    pid=${d##*/}; [ "$pid" = "$$" ] && continue; [ "$pid" = "$PPID" ] && continue; [ "$pid" = "${R10RLQ_OUTER_PID:-0}" ] && continue
+    pid=${d##*/}; [ "$pid" = "$$" ] && continue; [ "$pid" = "$BASHPID" ] && continue; [ "$pid" = "$PPID" ] && continue; [ "$pid" = "${R10RLQ_OUTER_PID:-0}" ] && continue
     [ -r "$d/cmdline" ] || continue
     while IFS= read -r -d '' tok; do tok=${tok##*/}; for p in $pats; do [ "$tok" = "$p" ] && { out="$out $pid:$p"; break 2; }; done; done < "$d/cmdline"
   done
@@ -58,7 +58,7 @@ scan_all() {   # scan_all "<patterns>" -> "pid:pattern ..." ; matches the BASENA
 s3_state() {   # prints what says S3 training is running or armed (empty = none)
   local d pid tok b p hit="" hasT hasS f n
   for d in "$PROC_ROOT"/[0-9]*; do
-    pid=${d##*/}; [ "$pid" = "$$" ] && continue; [ "$pid" = "$PPID" ] && continue; [ "$pid" = "${R10RLQ_OUTER_PID:-0}" ] && continue
+    pid=${d##*/}; [ "$pid" = "$$" ] && continue; [ "$pid" = "$BASHPID" ] && continue; [ "$pid" = "$PPID" ] && continue; [ "$pid" = "${R10RLQ_OUTER_PID:-0}" ] && continue
     [ -r "$d/cmdline" ] || continue
     hasT=0; hasS=0
     while IFS= read -r -d '' tok; do
