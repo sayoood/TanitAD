@@ -54,6 +54,9 @@ REGISTERED = {"--steps": "2000", "--lr": "5e-05", "--warmup": "50", "--weight-de
 FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--tf32", "--io-threads", "--device")
 ARM_ARGV = {"refe_l2_s0": {"--seed": "0", "--arms": "s0"}, "refe_l2_s1": {"--seed": "1", "--arms": "s1"}, "refe_l2_red": {"--seed": "0", "--arms": "red"},
             "refe_l2_s0red": {"--seed": "0", "--arms": "s0,red"}}
+# REFe-BCE (PREREG_REFE_BCE + AMENDMENT_1): refe_l2_s0red with the ONE changed flag, C1's own loss (gamma 0 = plain BCE)
+BCE_ARM_ARGV = {"refe_l2bce_s0red": {"--seed": "0", "--arms": "s0,red", "--gamma": "0.0"}}
+ARM_ARGV.update(BCE_ARM_ARGV)
 CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT", "G-SUITE")
 SMOKE_STEPS = 2
 EVAL_EXACT = 0.0
@@ -73,21 +76,33 @@ def profiles() -> dict:
     out = {}
     for name, extra in ARM_ARGV.items():
         req = {**{f: None for f in DATA_FLAGS + OUTPUT_FLAGS + FREE_BUT_REQUIRED}, **REGISTERED, **extra}
+        reg = {**REGISTERED, **{k: v for k, v in extra.items() if k == "--gamma"}}             # the BCE profile registers its own gamma; the four Level 2 profiles register 2.0, as landed
         out[name] = {"name": name, "runner": "l2", "l2_rules": True, "l2_arms": extra["--arms"], "trainer": "refe/l2_train.py", "parser_module": "l2_train", "trainer_src": "l2_train.py",
                      "namespace_funcs": ("build_config",), "live_terms": ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc"), "data_flags": DATA_FLAGS, "output_flags": OUTPUT_FLAGS,
-                     "forbidden_flags": CONTROL_FLAGS, "required_flags": req, "registered": dict(REGISTERED), "suite": [dict(e) for e in SUITE], "checks": CHECKS, "na_ok": ("G-CLOCK",),
+                     "forbidden_flags": CONTROL_FLAGS, "required_flags": req, "registered": reg, "suite": [dict(e) for e in SUITE], "checks": CHECKS, "na_ok": ("G-CLOCK",),
                      "clock_na": "the label cache is fixed and sealed by sha256 (--index): there is no label clock", "mintable": True, "require_commit": True, "rehearsal": False,
                      "init_from_sha256": C1_SHA256, "smoke_steps": SMOKE_STEPS, "card": "PK/raw/2026-12-02-level2/PREREG_LEVEL2.md"}
+        if name in BCE_ARM_ARGV:
+            out[name]["gamma_regression_arm"] = "l2_gamma_on"
+            out[name]["card"] = "PK/raw/2026-12-12-refe-bce/PREREG_REFE_BCE.md + AMENDMENT_1_REFE_BCE.md (parent: PREREG_LEVEL2.md)"
     return out
+
+
+def _same_gamma(a, b) -> bool:
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
 
 
 def profile_name_for_argv(argv: list) -> str:
     import gate_token as GT
-    arms, seed = GT.flag_values(argv, "--arms"), GT.flag_values(argv, "--seed")
+    arms, seed, gamma = GT.flag_values(argv, "--arms"), GT.flag_values(argv, "--seed"), GT.flag_values(argv, "--gamma")
     for name, spec in ARM_ARGV.items():
-        if arms and arms[0] == spec["--arms"] and seed and int(seed[0]) == int(spec["--seed"]):
+        if (arms and arms[0] == spec["--arms"] and seed and int(seed[0]) == int(spec["--seed"])
+                and gamma and _same_gamma(gamma[0], spec.get("--gamma", REGISTERED["--gamma"]))):          # gamma tells the BCE arm from Level 2's
             return name
-    raise SystemExit(f"REFUSED: the argv is no registered Level 2 arm (--arms {arms}, --seed {seed})")
+    raise SystemExit(f"REFUSED: the argv is no registered Level 2 arm (--arms {arms}, --seed {seed}, --gamma {gamma})")
 
 
 def refusals(prof: dict, argv: list) -> list:

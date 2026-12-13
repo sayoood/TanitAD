@@ -81,7 +81,7 @@ def live(env, out, argv):
 
 def test_profiles_and_parser_coverage():
     P = G.profiles()
-    assert set(P) == {"refe_l2_s0", "refe_l2_s1", "refe_l2_red", "refe_l2_s0red"}
+    assert set(P) == {"refe_l2_s0", "refe_l2_s1", "refe_l2_red", "refe_l2_s0red", "refe_l2bce_s0red"}
     dests = {x.dest for x in T.build_train_parser()._actions if x.dest != "help"}
     assert dests == set(G.DVB)                                         # every parser dest has a G-DVB entry and every entry names a real flag
     assert {f.name for f in __import__("dataclasses").fields(T.L2Config)} == dests
@@ -189,6 +189,33 @@ def test_profile_name_for_argv(env):
     assert G.profile_name_for_argv(argv_for(env, "o", arms="s0,red", seed=0)) == "refe_l2_s0red"
     with pytest.raises(SystemExit):
         G.profile_name_for_argv(argv_for(env, "o", arms="s0", seed=1))
+
+
+def test_bce_profile_is_s0red_with_one_changed_flag(env):
+    P = G.profiles()
+    a, b = P["refe_l2_s0red"], P["refe_l2bce_s0red"]
+    assert {k for k in a["required_flags"] if a["required_flags"][k] != b["required_flags"].get(k)} == {"--gamma"} and set(a["required_flags"]) == set(b["required_flags"])
+    assert (a["required_flags"]["--gamma"], b["required_flags"]["--gamma"], b["registered"]["--gamma"]) == ("2.0", "0.0", "0.0")
+    assert all(P[n]["registered"]["--gamma"] == "2.0" and "gamma_regression_arm" not in P[n] for n in P if n != "refe_l2bce_s0red")
+    assert {k for k in a if a[k] != b.get(k)} | (set(b) - set(a)) == {"name", "required_flags", "registered", "card", "gamma_regression_arm"}
+    bce = argv_for(env, env["tmp"] / "fresh_bce", **{"--gamma": "0.0"})
+    assert G.profile_name_for_argv(bce) == "refe_l2bce_s0red" and G.refusals(b, bce) == []
+    for bad in ("1.0", "nan", "x"):
+        with pytest.raises(SystemExit):
+            G.profile_name_for_argv(argv_for(env, "o", **{"--gamma": bad}))
+    import launch_gate as L
+    assert any("--gamma" in x for x in L.profile_refusals(L.PROFILES["refe_l2bce_s0red"], argv_for(env, env["tmp"] / "f3")))            # each profile refuses the other's gamma
+    assert any("--gamma" in x for x in L.profile_refusals(L.PROFILES["refe_l2_s0red"], argv_for(env, env["tmp"] / "f4", **{"--gamma": "0.0"})))
+
+
+def test_bce_gamma_on_turns_dvb_red_and_gamma_off_is_a_no_op(env, monkeypatch):
+    def build(name, arm):
+        argv = argv_for(env, env["tmp"] / name, **{"--gamma": "0.0"}) + ["--build-only"]
+        monkeypatch.setenv(T.ARM_ENV, arm) if arm else monkeypatch.delenv(T.ARM_ENV, raising=False)
+        assert T.main(argv) == 0
+        return dvb(env, env["tmp"] / name, argv)
+    assert build("g_base", None) == [] and build("g_off", "l2_gamma_off") == []
+    assert any("G-DVB gamma" in x for x in build("g_on", G.profiles()["refe_l2bce_s0red"]["gamma_regression_arm"]))
 
 
 def test_check_eval_verdicts(env, monkeypatch):
