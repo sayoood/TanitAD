@@ -13,6 +13,9 @@ sys.path.insert(0, str(HERE))
 import numpy as np
 import pytest
 
+for _k in ("FAMILY", "GAMMA", "OOF_ONEPASS", "OOF_STEPS", "ORDER", "STAGES", "UNIT_STEPS"):
+    os.environ.pop(_k, None)                                  # a driver that exports the chain's own settings must not change what these tests run (2026-12-12: FAMILY=bce refused a clean gate)
+
 import ssp_common as S
 import ssp_gate as G
 import ssp_label_id as LI

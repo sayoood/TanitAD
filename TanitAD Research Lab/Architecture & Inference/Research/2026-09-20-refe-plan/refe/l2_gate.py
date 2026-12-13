@@ -55,7 +55,10 @@ FREE_BUT_REQUIRED = ("--calib", "--trunk-precision", "--scorer-precision", "--tf
 ARM_ARGV = {"refe_l2_s0": {"--seed": "0", "--arms": "s0"}, "refe_l2_s1": {"--seed": "1", "--arms": "s1"}, "refe_l2_red": {"--seed": "0", "--arms": "red"},
             "refe_l2_s0red": {"--seed": "0", "--arms": "s0,red"}}
 # REFe-BCE (PREREG_REFE_BCE + AMENDMENT_1): refe_l2_s0red with the ONE changed flag, C1's own loss (gamma 0 = plain BCE)
-BCE_ARM_ARGV = {"refe_l2bce_s0red": {"--seed": "0", "--arms": "s0,red", "--gamma": "0.0"}}
+BCE_LR = "5e-06"                                                        # AMENDMENT_2_REFE_BCE: the step-size arm, 1/10 of the registered 5e-05
+BCE_ARM_ARGV = {"refe_l2bce_s0red": {"--seed": "0", "--arms": "s0,red", "--gamma": "0.0"},
+                "refe_l2bce_s1": {"--seed": "1", "--arms": "s1", "--gamma": "0.0"},
+                "refe_l2bcelr_s0red": {"--seed": "0", "--arms": "s0,red", "--gamma": "0.0", "--lr": BCE_LR}}
 ARM_ARGV.update(BCE_ARM_ARGV)
 CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-EVAL", "G-CKPT", "G-SUITE")
 SMOKE_STEPS = 2
@@ -76,7 +79,7 @@ def profiles() -> dict:
     out = {}
     for name, extra in ARM_ARGV.items():
         req = {**{f: None for f in DATA_FLAGS + OUTPUT_FLAGS + FREE_BUT_REQUIRED}, **REGISTERED, **extra}
-        reg = {**REGISTERED, **{k: v for k, v in extra.items() if k == "--gamma"}}             # the BCE profile registers its own gamma; the four Level 2 profiles register 2.0, as landed
+        reg = {**REGISTERED, **{k: v for k, v in extra.items() if k in ("--gamma", "--lr")}}    # a BCE profile registers its own gamma (and lr); the four Level 2 profiles register 2.0 / 5e-05, as landed
         out[name] = {"name": name, "runner": "l2", "l2_rules": True, "l2_arms": extra["--arms"], "trainer": "refe/l2_train.py", "parser_module": "l2_train", "trainer_src": "l2_train.py",
                      "namespace_funcs": ("build_config",), "live_terms": ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc"), "data_flags": DATA_FLAGS, "output_flags": OUTPUT_FLAGS,
                      "forbidden_flags": CONTROL_FLAGS, "required_flags": req, "registered": reg, "suite": [dict(e) for e in SUITE], "checks": CHECKS, "na_ok": ("G-CLOCK",),
@@ -84,7 +87,7 @@ def profiles() -> dict:
                      "init_from_sha256": C1_SHA256, "smoke_steps": SMOKE_STEPS, "card": "PK/raw/2026-12-02-level2/PREREG_LEVEL2.md"}
         if name in BCE_ARM_ARGV:
             out[name]["gamma_regression_arm"] = "l2_gamma_on"
-            out[name]["card"] = "PK/raw/2026-12-12-refe-bce/PREREG_REFE_BCE.md + AMENDMENT_1_REFE_BCE.md (parent: PREREG_LEVEL2.md)"
+            out[name]["card"] = "PK/raw/2026-12-12-refe-bce/PREREG_REFE_BCE.md + AMENDMENT_1_REFE_BCE.md" + ("" if name == "refe_l2bce_s0red" else " + AMENDMENT_2_REFE_BCE.md") + " (parent: PREREG_LEVEL2.md)"
     return out
 
 
@@ -97,12 +100,13 @@ def _same_gamma(a, b) -> bool:
 
 def profile_name_for_argv(argv: list) -> str:
     import gate_token as GT
-    arms, seed, gamma = GT.flag_values(argv, "--arms"), GT.flag_values(argv, "--seed"), GT.flag_values(argv, "--gamma")
+    arms, seed, gamma, lr = (GT.flag_values(argv, f) for f in ("--arms", "--seed", "--gamma", "--lr"))
+    low_lr = bool(lr) and _same_gamma(lr[0], BCE_LR)
     for name, spec in ARM_ARGV.items():
         if (arms and arms[0] == spec["--arms"] and seed and int(seed[0]) == int(spec["--seed"])
-                and gamma and _same_gamma(gamma[0], spec.get("--gamma", REGISTERED["--gamma"]))):          # gamma tells the BCE arm from Level 2's
+                and gamma and _same_gamma(gamma[0], spec.get("--gamma", REGISTERED["--gamma"])) and low_lr == ("--lr" in spec)):          # gamma tells a BCE arm from Level 2's; the low lr tells the step-size arm from L2_BCE
             return name
-    raise SystemExit(f"REFUSED: the argv is no registered Level 2 arm (--arms {arms}, --seed {seed}, --gamma {gamma})")
+    raise SystemExit(f"REFUSED: the argv is no registered Level 2 arm (--arms {arms}, --seed {seed}, --gamma {gamma}, --lr {lr})")
 
 
 def refusals(prof: dict, argv: list) -> list:
