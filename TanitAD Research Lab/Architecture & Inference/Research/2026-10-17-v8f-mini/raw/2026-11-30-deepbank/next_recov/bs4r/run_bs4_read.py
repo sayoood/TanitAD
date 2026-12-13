@@ -9,6 +9,10 @@
 One heavy job at a time.  F: must have >= 2 GiB free before each rollout (else STOP_F_DISK_LOW, a named marker).  Records: BS4_SEQ.json (steps; a relaunch APPENDS and never overwrites the history), BS4.done (one line, also on failure; a relaunch
 moves a failed one aside to BS4.done.<utc>), run_bs4_read.rc (written by run_bs4_read.cmd).  A relaunch skips every step whose T1_DONE / record already exists.
 usage: python -I run_bs4_read.py [--start-gib 11.0] [--kill-gib 1.0] [--wait-arm-s 259200] [--wait-mem-s 172800] [--poll-s 60] [--runs DIR] [--rec-dir DIR] [--out-root DIR] [--chain-rc FILE]"""
+import os as _os
+_had = _os.environ.get("OPENBLAS_NUM_THREADS")
+_os.environ["OPENBLAS_NUM_THREADS"] = "1"          # this driver only (0.7 GB less commit memory); restored below, before any child environment is built
+import numpy  # noqa: E402,F401  (imported here, under the one-thread setting)
 import argparse
 import glob
 import hashlib
@@ -49,6 +53,13 @@ N_WIN_AGED = 1271
 N_EP = 141
 F_FLOOR_GIB = 2.0
 BLIND = [(kind, mode, k) for kind in ("BS4", "T9r") for mode in ("cam", "off") for k in (0, 1)]
+
+
+if _had is None:
+    del _os.environ["OPENBLAS_NUM_THREADS"]
+else:
+    _os.environ["OPENBLAS_NUM_THREADS"] = _had
+MEM_TRIES, MEM_COOL_S = 40, 120          # 2026-12-13: r7_gate's default of 6 tries, 600 s apart, ended the sequence while other sessions' jobs took 3 GB for seconds at a time
 
 
 def n_rec(path):
@@ -162,7 +173,7 @@ def main(argv=None):
 
     def run(step, cmd, lf, floor, guard=False, mem=False, env=None, cwd=HERE):
         if mem:
-            r, retries = G.run_mem(cmd, lf, cwd, floor, a.kill_gib, a.wait_mem_s, env=env, log=log, on_retry=lambda e: (rec["steps"].append({"step": step, "memory_retry": e}), dump()))
+            r, retries = G.run_mem(cmd, lf, cwd, floor, a.kill_gib, a.wait_mem_s, tries=MEM_TRIES, cool_s=MEM_COOL_S, env=env, log=log, on_retry=lambda e: (rec["steps"].append({"step": step, "memory_retry": e}), dump()))
             r["memory_retries"] = len(retries)
             return r
         return G.run_guarded(cmd, lf, cwd, floor, a.kill_gib, a.wait_mem_s, env=env, guard=guard, log=log)
@@ -297,12 +308,16 @@ def main(argv=None):
                 low = f_low()
                 if low:
                     return low
+                n0 = n_rec(recf)
                 try:
-                    r = run(f"replay_{arm}", [PY, "-I", NR + "/offset_replay.py", f"{a.out_root}/I10{kind}_{FORM['aged']}_s{k}/argv.txt", outd, recf], lf, a.start_gib, mem=True, env=env_rep, cwd=NR)
+                    r = run(f"replay_{arm}", [PY, "-I", NR + "/offset_replay_resume.py", f"{a.out_root}/I10{kind}_{FORM['aged']}_s{k}/argv.txt", outd, recf], lf, a.start_gib, mem=True, env=env_rep, cwd=NR)      # offset_replay.py that keeps the batches a stopped run finished (proof: build/resume_proof.py)
                 except RuntimeError as e:
                     return f"{e} replay_{arm}"
                 rec["steps"].append({"step": f"replay_{arm}", "rc": r["rc"], "wall_s": r["wall_s"], "n_windows": n_rec(recf), "pass": r["rc"] == 0 and n_rec(recf) == N_WIN_AGED})
                 dump()
+                if r["rc"] != 0 and n_rec(recf) > n0:                       # a broken log handle (rc 120, F: dropped out 2026-12-13 14:53Z) or the like: the finished batches are kept, so go on; a try that adds nothing stops the sequence
+                    log(f"replay_{arm}: rc {r['rc']} after {n_rec(recf)} windows ({n_rec(recf) - n0} new); going on")
+                    continue
                 if r["rc"] != 0 or n_rec(recf) != N_WIN_AGED:
                     return f"STOP_REPLAY {arm}"
             if os.path.isdir(outd):

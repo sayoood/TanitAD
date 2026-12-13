@@ -968,6 +968,9 @@ def _seq_args(tmp_path, runs, chain, extra=()):
 
 
 def test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain(tmp_path):
+    def real_rollouts():
+        return sorted((r, f, os.path.getmtime(os.path.join(r, f))) for r, _, fs in os.walk(RL.T1) for f in fs)
+    before = real_rollouts()
     runs, chain = tmp_path / "runs", tmp_path / "bs4_chain.rc"
     for a in ("BS4_s0", "BS4_s1"):
         (runs / a / "train").mkdir(parents=True)
@@ -982,7 +985,7 @@ def test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain(tmp_path)
     assert [s for s in seq["steps"] if s["step"] == "P0" and s["pass"]] and [s for s in seq["steps"] if s["step"] == "argv_diff_start" and s["pass"]]
     assert not [s for s in seq["steps"] if "T9r" in s["step"]]                                          # T9r is reused in place: the driver has no T9r rollout or replay step at all
     assert [s for s in seq["steps"] if s["step"] == "c1" and s.get("skipped")]                          # C1 (no BS4 data needed) ran before the wait
-    assert not os.path.exists(RL.T1 + "/I10BS4_RR50E1P30_s0")
+    assert real_rollouts() == before                                                                     # the driver touched no real rollout folder
     # both ARM_DONE and the checkpoints but the chain file is missing: still a wait; the chain reads RC 1: stop at once
     (runs / "BS4_s1" / "ARM_DONE").write_text("x")
     (runs / "BS4_s1" / "train" / "ckpt_last.pt").write_text("x")
@@ -993,7 +996,7 @@ def test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain(tmp_path)
     seq2 = json.loads((tmp_path / "BS4_SEQ.json").read_text())
     assert len(seq2["launches"]) == 3 and len(seq2["steps"]) > len(seq["steps"]) and seq2["steps"][:len(seq["steps"])] == seq["steps"]
     assert len([f for f in os.listdir(tmp_path) if f.startswith("BS4.done.")]) == 2
-    assert not os.path.exists(RL.T1 + "/I10BS4_RR50E1P30_s0")
+    assert real_rollouts() == before                                                                     # the driver touched no real rollout folder
 
 
 def test_driver_chain_state_and_awaited_paths():
@@ -1332,3 +1335,107 @@ def test_driver_pins_the_own_bytes_read_in_both_heavy_paths_and_the_new_steps():
     assert "never blocks" in src[src.index("headfit_{arm}"):src.index("headfit_{arm}") + 900]
     assert '[PY, "-I", HERE + "/headfit.py", arm]' in src and '[PY, "-I", HERE + "/bs4_read.py", "--bs-check-only"]' in src
     assert 't = log_since(HERE + f"/blind_{nm}_s{k}.log", off)' in src and "            t = log_since(lf, off)" in src
+
+
+# ------------------------------------------------------------------ 2026-12-13: the replay keeps the batches a stopped run finished (offset_replay_resume.py; the bitwise proof is build/resume_proof.py)
+def _resume_tool():
+    import importlib.util as iu
+    sp = iu.spec_from_file_location("offset_replay_resume", os.path.dirname(HERE) + "/offset_replay_resume.py")
+    m = iu.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+def _toy_record(tmp_path, n, ckpt="C:/x/ckpt.pt", keyed=None, bad=0):
+    av = str(tmp_path / "argv.txt")
+    open(av, "w").write("py\nbuild.py\nrun\n--ckpt\nC:/x/ckpt.pt\n")
+    rec = str(tmp_path / "REC.npz")
+    np.savez(rec, ci=np.arange(n) // 9, t0=np.arange(n) % 9, own=np.zeros((n, 31, 4)), logged=np.zeros((n, 31, 4)), gt=np.zeros((n, 30, 2)), dpos=np.arange(n) * 1.0, dpsi_deg=np.zeros(n), dv=np.zeros(n), argv_txt=av, ckpt=ckpt, build="b")
+    part = str(tmp_path / "REC_part_key.npz")
+    if keyed is not None:
+        np.savez(part, n_bad=bad, calls_after_batch=np.arange(keyed // 32) + 1, **{k: np.arange(keyed) * 1.0 for k in ("k_ci", "k_t0", "k_dv", "k_own_v", "k_dv_hat", "k_base_err", "k_base_err_next")})
+    return av, rec, part
+
+
+def test_mm13_resumed_replay_keeps_whole_batches_of_the_same_run_only(tmp_path):
+    T = _resume_tool()
+    av, rec, part = _toy_record(tmp_path, 100)
+    rows, kr, n = T.load_rows(rec, av)
+    assert n == 96 and kr is None and len(rows["dpos"]) == 96 and rows["dpos"][-1] == 95.0
+    assert T.load_rows(str(tmp_path / "none.npz"), av)[2] == 0
+    assert T.load_rows(rec, av, part)[2] == 0                                           # a record without its keyed rows starts over
+    av, rec, part = _toy_record(tmp_path, 100, keyed=64)
+    rows, kr, n = T.load_rows(rec, av, part)
+    assert n == 64 and len(kr["k_dv"]) == 64 and len(kr["calls_after_batch"]) == 2 and len(rows["own"]) == 64
+    av, rec, part = _toy_record(tmp_path, 100, keyed=64, bad=1)
+    with pytest.raises(SystemExit, match="REFUSED"):
+        T.load_rows(rec, av, part)
+    av, rec, _ = _toy_record(tmp_path, 100, ckpt="C:/other.pt")
+    with pytest.raises(SystemExit, match="REFUSED"):
+        T.load_rows(rec, av)
+
+
+def test_mm13_resumed_replay_drops_exactly_the_finished_windows():
+    T = _resume_tool()
+    wins = [(1, 5, 0, 0), (1, 9, 0, 0), (2, 5, 0, 0)]
+
+    def mod():
+        return type("D", (), {"eval_grid_windows": staticmethod(lambda g, J: list(wins))})
+    d = mod()
+    T.skip_windows(d, {"ci": [1, 1], "t0": [5, 9]}, 2, say=lambda *a, **k: None)
+    assert d.eval_grid_windows("g", {}) == wins[2:]
+    d = mod()
+    T.skip_windows(d, None, 0, say=lambda *a, **k: None)
+    assert d.eval_grid_windows("g", {}) == wins
+    for rows, n in (({"ci": [1, 1], "t0": [9, 5]}, 2), ({"ci": [1, 1, 2], "t0": [5, 9, 5]}, 3)):
+        d = mod()
+        T.skip_windows(d, rows, n, say=lambda *a, **k: None)
+        with pytest.raises(SystemExit, match="REFUSED"):
+            d.eval_grid_windows("g", {})
+
+
+def test_mm13_driver_replays_resume_and_memory_stops_do_not_end_the_sequence_after_six():
+    src = open(HERE + "/run_bs4_read.py", encoding="utf-8").read()
+    i = src.index("def replays(arms):")
+    body = src[i:src.index("# ---- 0. P0", i)]
+    assert body.count('[PY, "-I", NR + "/offset_replay_resume.py"') == 1 and '"/offset_replay.py"' not in body
+    assert "tries=MEM_TRIES, cool_s=MEM_COOL_S" in src and RUN.MEM_TRIES == 40 and RUN.MEM_COOL_S == 120
+    dv = open(os.path.dirname(HERE) + "/dvkey/run_dvkey.py", encoding="utf-8").read()
+    assert '[H + "/offset_replay_resume.py"]' in dv and '["--key"]' in dv
+
+
+@pytest.mark.parametrize("adds, calls_s0, status", [([320, 1271], 2, "STOP_REPLAY BS4_s1"), ([320, 320], 2, "STOP_REPLAY BS4_s0"), ([0], 1, "STOP_REPLAY BS4_s0")])
+def test_mm13_a_broken_replay_goes_on_only_while_it_adds_batches(tmp_path, monkeypatch, adds, calls_s0, status):
+    """rc 120 (the log handle broke when F: dropped out, 2026-12-13 14:53Z): the record grew -> another try; it did not -> STOP_REPLAY.  adds = the windows in s0's record after each try; s1 never adds any"""
+    runs, chain = tmp_path / "runs", tmp_path / "bs4_chain.rc"
+    for a in ("BS4_s0", "BS4_s1"):
+        (runs / a / "train").mkdir(parents=True)
+        (runs / a / "ARM_DONE").write_text("x")
+        (runs / a / "train" / "ckpt_last.pt").write_text("x")
+        for form in RUN.FORM.values():
+            d = tmp_path / "out" / f"I10{a.split('_s')[0]}_{form}_s{a[-1]}"
+            d.mkdir(parents=True)
+            (d / "T1_DONE").write_text("ok")
+    chain.write_text("RC 0\n")
+    args = _seq_args(tmp_path, runs, chain)
+    monkeypatch.setattr(RUN, "HERE", str(tmp_path))
+    (tmp_path / "ARGV_DIFF.json").write_text(json.dumps({"all_pass": True, "n_runs": 12}))
+    seen = {"s0": 0, "s1": 0}
+    res = {"killed": None, "wall_s": 0.1, "min_free_gib": 99.0, "start_free_gib": 99.0, "waited_s": 0}
+
+    def fake(cmd, logf, *a, **k):
+        if "offset_replay_resume.py" not in " ".join(cmd):
+            return dict(res, rc=0)
+        recf = cmd[-1]
+        k = "s0" if "BS4_s0" in recf else "s1"
+        n = adds[seen[k]] if k == "s0" else 0
+        seen[k] += 1
+        if n:
+            np.savez(recf, ci=np.zeros(n))
+        return dict(res, rc=0 if n == 1271 else 120)
+    monkeypatch.setattr(RUN.G, "run_guarded", fake)
+    monkeypatch.setattr(RUN.G, "run_mem", lambda cmd, lf, cwd, floor, kill, wait, **k: (fake(cmd, lf), []))
+    monkeypatch.setattr(RUN, "f_free_gib", lambda path=None: 50.0)
+    rc = RUN.main(args)
+    done = (tmp_path / "BS4.done").read_text()
+    assert rc == 1 and status in done and seen["s0"] == calls_s0 and seen["s1"] == (1 if status.endswith("s1") else 0), (done, seen)
