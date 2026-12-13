@@ -6255,7 +6255,7 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **STRATEGIC family (navtest, MEASURED 2026-12-11, T1-family)** | Measured after the read with the new refc-bridge instrument (GOALS `D-S3FAM-1`; `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-s3fam/results/a1xc/`), controls P1-P4 PASS: A1X-C minus A1 turn-command adherence S_DEC **-0.0076 (s0, separated worse) / -0.0037 (s1, not separated)**, A1X-C 0.894 / 0.896 vs A1 0.902 / 0.899 (human 0.881); 4 s endpoint error -0.050 / -0.044 m and heading error better, separated at both seeds. GOALS `D-A1XC-STRATEGIC-1`. |
 | **Not yet** | A training-seed replicate (the BAND rule's named item, ~32 Thor-h, needs a PI go). The RAW snapshots (step 7, reported beside, NEVER chosen; same navtrain sample, 2,089 tokens, mean of seeds 0/1): 15,598 89.679, 18,717 89.919, **21,837 90.404**, 24,956 90.160, against EMA 89.903 / 90.123 / 90.312 / 90.296: both peak at 21,837, RAW there +0.092 vs EMA, inside the sample F_inf 0.184 (no difference); `chosen_step` re-read unchanged 21,837, controls PASS (`FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-06-a1xc-read/results/read/SELECTION_A1XC_RAW.json`, all 16 sample score files under `selection_sample/`; MEASURED 2026-12-08 02:34Z). |
 
-## 22. nt-r10bev-s0 — R10-BEV, A1X-C's continuation plus a BEV semantic head (refcv10 S2) [NAVSIM navtrain · ONE SEED · STOPPED at 19,901, INVALID-DOSE projected]
+## 22. nt-r10bev-s0 — R10-BEV, A1X-C's continuation plus a BEV semantic head (refcv10 S2) [NAVSIM navtrain · ONE SEED · first run STOPPED at 19,901; ▶ RELAUNCHED 2026-12-13 at a fixed dose, TRAINING]
 
 ### nt-r10bev-s0 — ■ STOPPED 2026-12-07 21:28:53Z at step 19,901 by PI ruling (launched 01:46Z by the launch gate's PASS token; MM 4a3d05)
 
@@ -6272,6 +6272,18 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Disk** | Thor / at 21.2 GB free at the fire after a sweep of own dead gate scratch. A1X-C wrote snapshots at 15,598 / 18,717 / 21,837 / 24,956; this run's snapshots will need the same room. |
 | **Location** | **BANKED 2026-12-10 on HF `Sayood/tanitad-nt-thor-runs` (private), `runs_stopped/nt-r10bev-s0/`: all 16 files, each verified (LFS sha256 = Thor sha256; small files by git blob id); manifest `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-10-thor-run-banking/manifest_nt-r10bev-s0.tsv`.** Thor: the 7 `.pt` (ckpt + EMA at 15,000 / 15,598 / 18,717 and `ckpt.pt` at 19,901, 3.98 GB) DELETED 2026-12-10 after a per-file sha256 re-check (PI 12-07 "delete only banked runs"; `nt/DELETIONS_MM_2026-12-08.log`); the small files stay in Thor `/home/nvidia/r8ns/nt/runs_stopped/nt-r10bev-s0/` with `STOPPED.json`. Manifest renamed `/home/nvidia/r8ns/nt/runs.d/nt-r10bev-s0.env.stopped_20261207`; fire log `/home/nvidia/r8ns/nt/r10bev_fire.out`. |
 | **Not yet** | No result, and none will be read from this run: it stopped before its schedule ended. The dose is redesigned before any relaunch (GOALS `D-R10BEV-STOP-1`). The original plan: the read compares against A1X-C (§21) on the four metric families after training ends and the zero-gradient gate passes; one seed, so a separated CI answers another draw of EPISODES only (H-ESTIM-SEED-1). Thor is not shared while this runs. |
+
+### nt-r10bev-s0 (relaunch) — ▶ TRAINING since 2026-12-13T07:11Z on Thor, launched by the launch gate's PASS token (MM 4a3d05)
+
+| field | value |
+|---|---|
+| **Status** | ▶ TRAINING. Resumed A1's step-12,478 state (`resumed hier at step 12478`), 4 new `_perception.r10_bev_sem.*` tensors admitted, first logged row at step 12,500. No result exists. |
+| **What changed against the first run** | ONLY the dose: Amendment 2's fixed calibration `--w-r10-bev-sem 19.8`, clamp [16.5, 23.1] (the first run held 49.4 to 59.3 and read a share of 0.33 against the band [0.05, 0.15]). Schedule, data, labels and A1 init as in the first run (above). |
+| **Gate** | `nt/gate_3201be5ce256_nt-r10bev-s0/PASS_3201be5ce256.json`, sha256 `72b84b09dd7d12e5...`, created 2026-12-13T00:59:22Z, 10 of 10 checks PASS; commit `3201be5ce2566fd461209108a3fd2e31f9c90457`, argv sha256 `a2f632b95a23e6c2...`, tree sha256 `0a4f849542d583ef...`; exec check MATCH at 07:11:19Z, `data_differs` empty. Config md5 `f7cd9cb19904b4c9...`. |
+| **Held-out guard (train log)** | 99,400 training clips on 1,154 logs, 0 of the 174 held-out logs. |
+| **Cost cap** | 10.5 s/step (PI, `pi_cost_approval_nt-r10bev-s0_20261208.json`). ESTIMATED end about 35 h after the launch. |
+| **Delay** | The gate passed at 00:59Z. The launch step ran from the dev box, which restarted, so it was fired by hand at 07:11Z: Thor idled about 6 h. |
+| **Read** | Sealed for the RunPod A5000 (B_POD), which no longer exists. It moves to Thor with A1X-C re-rolled there as the same-backend comparator; the card needs a backend amendment BEFORE any R10-BEV navtest token is read. One training seed: H-ESTIM-SEED-1 applies. |
 
 ## 23. nt-r10scr-s0 — R10-SCR, A1X-C's continuation plus the joint online per-term PDM scorer (refcv10 L2b, S2) [NAVSIM navtrain · ONE SEED · TRAINED · READ: ADVERSE · ATTRIBUTION: SELECTOR]
 
