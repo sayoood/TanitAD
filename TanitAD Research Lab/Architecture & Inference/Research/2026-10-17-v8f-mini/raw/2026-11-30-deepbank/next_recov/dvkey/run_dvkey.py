@@ -12,7 +12,7 @@ def wait(need):
     while ok < 2:
         ok = ok + 1 if free() >= need else 0
         if ok < 2: time.sleep(45)
-env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
+env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1")                # no thread cap, as the replays that wrote REC_*.npz (K0 compares with them)
 ARGV = {"BS": H + "/bsr/out/t1/I10BS_RR50E1P30_s{k}/argv.txt", "BHD": H + "/bhd/out/t1/I10BHD_RR50E1P30_s{k}/argv.txt", "BS4": H + "/bs4r/out/t1/I10BS4_RR50E1P30_s{k}/argv.txt"}
 def replay(tag, kind, k, need, extra=()):
     rec = f"{D}/out/{tag}.npz"
@@ -31,10 +31,14 @@ def replay(tag, kind, k, need, extra=()):
     return False
 if not replay("SMOKE_BS_s0", "BS", 0, 7, ("--max-windows", "3")): say("ZZ DVKEY STOP smoke ZZ"); sys.exit(1)
 say("smoke ok; waiting for bs4r/run_bs4_read.rc")
-while not os.path.isfile(H + "/bs4r/run_bs4_read.rc"): time.sleep(120)
+def read_done():                                                                     # the read finished with a name (RC 0) or BLOCKED (RC 2); a driver STOP (RC 1) is not an end: the MM relaunches it
+    try: return open(H + "/bs4r/run_bs4_read.rc").read().split()[:2] in (["RC", "0"], ["RC", "2"])
+    except OSError: return False
+while not read_done(): time.sleep(120)
 bad = []
+# start gate 12 GiB of free commit (10 until 2026-12-13): the REFe training beside it holds 8-9.3 GB and cannot survive an out-of-memory error
 for kind in ("BS", "BHD", "BS4"):
-    if all([replay(f"{kind}_s{k}", kind, k, 10) for k in (0, 1)]):
+    if all([replay(f"{kind}_s{k}", kind, k, 12) for k in (0, 1)]):
         r = subprocess.run([PY, "-I", D + "/dvkey_read.py", kind, f"{kind}_s0", f"{kind}_s1"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
         say(f"read {kind} rc {r.returncode} {(r.stdout if r.returncode == 0 else r.stderr)[-300:]!r}"); bad += [kind] if r.returncode else []
     else: bad.append(kind)

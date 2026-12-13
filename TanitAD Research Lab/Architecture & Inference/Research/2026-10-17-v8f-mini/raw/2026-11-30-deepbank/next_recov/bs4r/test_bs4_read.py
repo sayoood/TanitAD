@@ -1137,6 +1137,16 @@ def test_bs_block_check_is_a_subprocess_and_only_equal_passes(tmp_path):
     assert R.bs_block_equal(str(tmp_path / "str.json")) is False
 
 
+def test_mm_every_read_of_the_bs_files_is_gated_by_the_block_check():                  # M72
+    src = [ln.strip() for ln in open(R.__file__, encoding="utf-8").read().splitlines()]
+    reads = [ln for ln in src if 'blk("BS", k)' in ln]
+    assert len(reads) >= 2, reads
+    for ln in reads:
+        assert "if bs_ok else no_bs" in ln, "a read of the B-s files runs without the block check: " + ln
+    i = src.index("bs_ok = bs_block_equal()")
+    assert all(src.index(ln) > i for ln in reads), "a read of the B-s files comes before the block check"
+
+
 def test_bs_block_manifest_real_check_prints_EQUAL():
     """the real B-s rollout files are the frozen ones (the beside gate of the BS4 - BS reads); a subprocess, as the driver runs it"""
     import subprocess

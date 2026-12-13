@@ -491,3 +491,26 @@
 * HEADFIT on training rows: BS_s0 g 0.657, Pearson 0.734, skill 0.488; BS_s1 0.641 / 0.802 / 0.549. So the earlier entry's "hardly fitted in training" is not right (RETR-2026-12-13-BSFIT).
 * r (0.143 / 0.036) pools six model calls per window, three in the pre-roll (gap 0 at the first). next_recov/dvkey: PREREG_DVKEY sha ad3dfb65 (frozen 23:46:02Z, before any keyed number), dvkey.py, dvkey_read.py, detached run_dvkey.cmd: smoke first, the six replays after run_bs4_read.rc exists.
 * prelaunch_bs4.py matched "1455" inside an ordinary number and retried a real test failure as a memory one (23:12-23:43Z). Fixed (WinError 1455), and kit13/test_bs_asup_probe.py's W fixture set to 4.0; relaunched 23:44Z, asup_probe_tests ok 23:46Z.
+* 2026-12-12T23:51:43Z MM: landed d9c29e7a (bs4r, dvkey, register, RETR-2026-12-13-BSFIT); read driver run_bs4_read.cmd launched detached, it waits for both ARM_DONE and bs4_chain.rc RC 0.
+* 2026-12-13T00:06:28Z MM: all pre-launch checks green, chain launched 00:03:19Z. dvkey smoke ok (6 calls per window; pairing error 0.0); its thread cap removed to match the replays K0 compares with, driver restarted, waits for run_bs4_read.rc.
+
+## 2026-12-13T07:11:29Z MM: PC restarted 00:29:44Z; W 4.0 chain relaunched 07:09Z
+* Chain attempt 1 stopped 00:28:06Z, before any training, at bs_mutants: 104 of 105 RED, N09 (the built weight compared with BS_W) survived. At W 1.0 only the value True (== 1.0) reached that check alone; at W 4.0 G-DVB refuses every wrong weight first. New test test_mm13_lever_w_value_is_its_own_check, shown RED on the N09 mutant and green on the real checker; gate file now 55 tests (55 passed 07:1xZ).
+* The restart killed the read driver, dvkey driver and the mutant pass. No file damage (159 text files checked), T9r / BHD / BS blocks EQUAL, both prereg shas right, records gate PASS. All relaunched 07:09-07:12Z; old rc files renamed *.attempt1_*.
+* bs4r mutants: 79 RED; M72 survived (nothing tested that the BS4 - BS reads are gated by the block check; the code is gated): test added (build/edit_mm1.py). M82-M85 were killed by the restart. M72 + M82-M92 run again: run_mutants_rest.cmd -> mutants_rest.out / .rc.
+* Also seen: E: 0 B free. Free commit 30 GB after the restart.
+
+## 2026-12-13T07:36:28Z MM: bs4r mutants complete; chain past its mutants; GPU handover agreed
+* bs4r read tool: M72 and M82-M92 RED (12 of 12, 07:2xZ, with the added gating test; 81 tests). With the 79 RED of the pass the restart cut (M01-M71, M73-M81 = 80 names; see mutants_M01_M82_reboot.out) every one of the 92 is RED at least once.
+* kit13 chain: bs_mutants passed, records_gate passed, smoke_BS4_s0 rc 0 (07:34:54Z), smoke_BS4_s1 running.
+* REFe session (refe-l2bce, ~11 h + up to 5.5 h GPU, not resumable) takes the dev-box GPU after the BS4 chain: asked to key on bs4_chain.rc RC 0 + both ARM_DONE and to hold 30 min on a failure. BS4's read and dvkey are CPU only.
+* 2026-12-13T07:43:52Z MM: the count above is 91 of 92, not 92: M63 runs last in the dict, the restart cut it and my re-run list (by number) missed it. It runs now: run_mutants_m63.cmd -> mutants_m63.out / .rc. No BS4 number is reported before it reads RED.
+* 2026-12-13T07:44:14Z MM: REFe agreed (starts on bs4_chain.rc RC 0 + both ARM_DONE; after a failure 30 min, or the file C:/Users/Admin/l2bce/inputs/HOLD_BS4 holds it longer). Its training holds 8-9.3 GB commit and cannot survive an OOM: my CPU jobs keep a gate of >= 11 GiB; dvkey's gate raised from 10 to 12 and its driver restarted.
+
+## 2026-12-13T09:57:33Z MM: BS4_s0 and BS4_s1 TRAINED (3,000 steps each); read running
+* Chain attempt 2: smokes, dry mints, mints, train BS4_s0 (08:13-09:10Z, 1,520 s of training) and BS4_s1 (09:11-09:52Z, 1,259 s) all rc 0. It then stopped in cleanup(): its literal-prefix guard still read "/bs_" while the kit's temp folders are named bs4_*. The dry-chain test replaces cleanup by a recorder, so no test saw it. Guard set to "/bs4_", new test test_mm13_cleanup_guard_accepts_every_own_temp_path_and_nothing_else (RED on the old guard). Attempt 3 skipped the 19 done steps, cleaned up and ended RC 0 at 09:55:55Z.
+* Arms: 60 / 60 log lines with a finite along_sup and along_sup_n > 0 in both; built levers.along_sup {4.0, swap}; checkpoints 89d6336e... (s0), 2e905263... (s1), 90,128,789 B each, on C: only (run_logs/bs4_train/CKPT_SHA256.txt).
+* The term's own loss (un-weighted), mean of the first 15 / last 15 lines: s0 0.922 / 0.762, s1 0.883 / 0.910. No statement about fit follows from it (RETR-2026-12-13-BSFIT); the head fit is read by headfit.py.
+* bs4r mutants: M63 RED (mutants_m63.out), so 92 of 92 are RED at least once. The set was run in four parts (first pass, pass cut by the restart, rest12, m63); M72 is RED only with the gating test added this morning.
+* dvkey had started on the read driver's STOP (rc 1). Its processes stopped by pid (all mine), the wait now needs RC 0 or RC 2; relaunched behind the read. The GPU was handed to the REFe session at 09:56Z.
+* 2026-12-13T09:58:31Z MM: deleted own finished test scratch (no links inside, no process using it): C:/Users/Admin/deepbank/bs4r_bt (18 MB), bs4_tmp_gate (5 MB), bs4_bt_asup (79 MB), bs4_bt_asup2 (79 MB), F:/TanitAD-scratch/rollhist/deepbank/kit13/tmp (172 MB, re-creatable by kit13/bs_records.py).

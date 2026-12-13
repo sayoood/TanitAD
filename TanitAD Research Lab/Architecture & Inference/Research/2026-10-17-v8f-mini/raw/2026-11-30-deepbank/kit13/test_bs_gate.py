@@ -813,6 +813,25 @@ def test_mm_lever_windows_value_is_its_own_check():                             
     assert ck.bs_along_sup_lever_problems({"levers": {"along_sup": {"w_along_sup": float(ck.BS_W), "along_sup_windows": ck.BS_K}}}) == []
 
 
+def test_mm13_cleanup_guard_accepts_every_own_temp_path_and_nothing_else():
+    import re
+    src = open(os.path.dirname(os.path.abspath(CHECKER_PATH)).replace("\\", "/") + "/run_bs_chain.py", encoding="utf-8").read() if os.path.isfile(os.path.dirname(os.path.abspath(CHECKER_PATH)) + "/run_bs_chain.py") \
+        else open("F:/TanitAD-scratch/rollhist/deepbank/kit13/run_bs_chain.py", encoding="utf-8").read()
+    pre = re.findall(r'assert p\.startswith\(R \+ "(/[a-z0-9_]+)"\), p', src)
+    own = re.findall(r'R \+ "(/[a-z0-9_]+)"', re.search(r"^OWN_TEMP = \((.*?)\)", src, re.M | re.S).group(1))
+    assert len(pre) == 1 and len(own) >= 7, (pre, own)
+    assert all(o.startswith(pre[0]) for o in own), "the cleanup guard refuses the chain's own temp folders: " + repr((pre, own))
+    assert not any(x.startswith(pre[0]) for x in ("/bs_test_bt", "/done_bs4", "/lever3")), pre
+
+
+def test_mm13_lever_w_value_is_its_own_check():                                       # N09
+    ck = _load("chk_mm13_n09", CHECKER_PATH)
+    for w in (0.0, 0.5, 1.0, float(ck.BS_W) + 1.0, float("nan"), True, None, str(ck.BS_W)):
+        bad = ck.bs_along_sup_lever_problems({"levers": {"along_sup": {"w_along_sup": w, "along_sup_windows": ck.BS_K}}})
+        assert any("levers.along_sup.w_along_sup reads" in x for x in bad), (w, bad)
+    assert ck.bs_along_sup_lever_problems({"levers": {"along_sup": {"w_along_sup": float(ck.BS_W), "along_sup_windows": ck.BS_K}}}) == []
+
+
 def test_mm_asup_zero_swapped_rows_is_its_own_check():                                # N22
     ck = _load("chk_mm_n22", CHECKER_PATH)
     rec = {"schema": ck.BS_ASUP_SCHEMA, "arm": "BS4_s0", "selfcheck_sha256": "a" * 64, "mode": "real", "w": float(ck.BS_W), "windows": ck.BS_K,

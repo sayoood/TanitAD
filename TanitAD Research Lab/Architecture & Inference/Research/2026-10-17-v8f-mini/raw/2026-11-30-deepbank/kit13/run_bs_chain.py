@@ -277,7 +277,7 @@ def dry_ok(gd, arm, t0=None):
 def cleanup():
     """delete this chain's own scratch by LITERAL path (OWN_TEMP), log each (path, size)"""
     for p in OWN_TEMP:
-        assert p.startswith(R + "/bs_"), p
+        assert p.startswith(R + "/bs4_"), p
         if os.path.isdir(p):
             sz = sum(os.path.getsize(os.path.join(dp, f)) for dp, dn, fn in os.walk(p) for f in fn)
             shutil.rmtree(p, ignore_errors=True)
