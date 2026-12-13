@@ -208,6 +208,68 @@ def test_bce_profile_is_s0red_with_one_changed_flag(env):
     assert any("--gamma" in x for x in L.profile_refusals(L.PROFILES["refe_l2_s0red"], argv_for(env, env["tmp"] / "f4", **{"--gamma": "0.0"})))
 
 
+def test_a_launch_resumes_after_a_crash_bit_for_bit(env, monkeypatch):
+    """A launch killed between two states, then started again with the SAME argv in a process whose RNGs stand elsewhere, must end with the weights, the metrics and the counters of a straight run.
+    The mutation (the optimiser state is not restored) must NOT.  Another argv, a changed build and a folder without a complete state are refused."""
+    import json, random, shutil
+    import ssp_train as SST
+    monkeypatch.delenv(T.ARM_ENV, raising=False)
+    monkeypatch.setattr(T, "require_token", lambda argv: {"token": "test"})
+    monkeypatch.setattr(T, "STATE_EVERY", 2)
+    real = T.shared_step
+    over = {"--steps": "7", "--save-steps": "0,3,7", "--gamma": "0.0"}
+
+    def launch(name, crash_at=None, **more):
+        n = {"u": 0}
+
+        def step(*a, **k):
+            if crash_at is not None and a[2] == crash_at:
+                raise KeyboardInterrupt("simulated restart")
+            n["u"] += 1
+            return real(*a, **k)
+        monkeypatch.setattr(T, "shared_step", step)
+        torch.manual_seed(991), np.random.seed(992), random.seed(993)
+        out = env["tmp"] / name
+        try:
+            assert T.main(argv_for(env, out, **{**over, **more})) == 0
+        except KeyboardInterrupt:
+            pass
+        return out, n["u"]
+
+    def facts(out):
+        return ({s: torch.load(out / "ckpt" / f"step{s:05d}.pt", weights_only=False)["models"] for s in (0, 3, 7)}, (out / "metrics.jsonl").read_text(), json.loads((out / "run.json").read_text()))
+
+    def same(a, b):
+        return all(torch.equal(a[s][k][n], b[s][k][n]) for s in a for k in a[s] for n in a[s][k])
+
+    straight, n0 = launch("res_straight")
+    w0, m0, r0 = facts(straight)
+    assert n0 == 7 and r0["resumed_from"] == 0 and not list((straight / "state").glob("*")) and not same({3: w0[3]}, {3: w0[7]})
+    crashed, n1 = launch("res_crash", crash_at=5)                                              # states at 2 and 4; killed inside step 6
+    assert n1 == 5 and not (crashed / "run.json").exists() and [p.name for p in sorted((crashed / "state").glob("*.json"))] == ["state_00004.json"]
+    for nm in ("res_mut", "res_bad"):
+        shutil.copytree(crashed, env["tmp"] / nm)
+    resumed, n2 = launch("res_crash")
+    w1, m1, r1 = facts(resumed)
+    assert n2 == 3 and r1["resumed_from"] == 4 and m1 == m0 and r1["n_updates"] == r0["n_updates"] and same(w0, w1)
+    man = env["tmp"] / "res_mut" / "state" / "state_00004.json"
+    man.write_text(json.dumps({**json.loads(man.read_text()), "argv_identity": "same"}))
+    keep = SST.restore_full_state
+    with monkeypatch.context() as mp:                                                          # MUTATION: the optimiser state is lost (the copy sits in another --out, so the argv check is taken out here only)
+        mp.setattr(SST, "argv_identity", lambda argv: "same")
+        mp.setattr(SST, "restore_full_state", lambda tr, blob: keep(tr, blob, "ssp_resume_opt_lost"))
+        mut, _ = launch("res_mut")
+    assert not same(w0, facts(mut)[0])
+    with pytest.raises(SystemExit, match="different argv"):
+        T.main(argv_for(env, env["tmp"] / "res_bad", **over))                                  # another --out: another argv identity
+    for p in (env["tmp"] / "res_bad" / "state").glob("*.json"):
+        p.unlink()
+    with pytest.raises(SystemExit, match="no complete state"):
+        T.main(argv_for(env, env["tmp"] / "res_bad", **over))
+    with pytest.raises(SystemExit, match="is not empty"):
+        T.main(argv_for(env, straight.parent, **over))
+
+
 def test_bce_followup_profiles_change_only_their_named_flags(env, monkeypatch):
     """AMENDMENT_2_REFE_BCE: the seed-1 arm and the step-size arm, each against L2_BCE; each profile refuses the others' argv, and G-DVB sees a doubled lr under the low-lr argv."""
     import launch_gate as L

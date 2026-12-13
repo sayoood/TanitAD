@@ -1,5 +1,6 @@
 #!/bin/bash
 # The AMENDMENT_2_REFE_BCE arms on the dev box: l2fu_chain.sh lr|s1.  Same stages as l2bce_chain.sh (markers, relaunch skips finished stages, CHAIN.FAILED stops it).
+# After a crash or a PC restart: remove chain.running and this chain's own stale GPU lock, then relaunch; training continues from <out>/state (l2_train.STATE_EVERY).
 # 1 EXPORT + SHIP  2 MINT (CPU, before the trigger is known)  3 wait for L2_BCE's read; train only if l2fu_trigger.py says GO (else markers/NOT_TRIGGERED)  4 TRAIN  5 OOF (both under the GPU lock)  6 CV  7 READ
 ARM=$1; BCE=C:/Users/Admin/l2bce
 case "$ARM" in lr) P=refe_l2bcelr_s0red; SD=l2bcelr_seed0; AA=s0,red; CVS="s0 red"; CMP=$BCE;; s1) P=refe_l2bce_s1; SD=l2bce_seed1; AA=s1; CVS=s1; CMP=F:/l2_run;; *) echo "usage: l2fu_chain.sh lr|s1"; exit 2;; esac
@@ -38,7 +39,8 @@ if [ ! -f $M/TRAIN.DONE ]; then
     case "$V" in GO) [ -f $BCE/markers/CHAIN.DONE ] && break;; NO*) echo "$V" > $M/NOT_TRIGGERED; say "not triggered: $V"; exit 0;; WAIT) ;; *) die "trigger said: $V";; esac
     [ $((n % 60)) -eq 0 ] && say "waiting for L2_BCE's read"; n=$((n+1)); sleep 60; done
   say "trigger: $V"
-  OD=$RUN/runs/$SD; [ -e $OD ] && [ -n "$(ls -A $OD)" ] && die "$OD is not empty (no resume exists: move it aside)"
+  OD=$RUN/runs/$SD; ls $OD/state/state_*.json > /dev/null 2>&1 && say "resuming $SD from $(ls $OD/state/state_*.json | tail -1 | grep -oE '[0-9]{5}')"
+  [ -e $OD ] && [ -n "$(ls -A $OD)" ] && ! ls $OD/state/state_*.json > /dev/null 2>&1 && die "$OD is not empty and holds no state to resume from: move it aside"
   memgate train_x; take_lock train; memgate train_x; say "TRAIN start: $ARGS"
   (cd "$R" && TANITAD_L2_GATE_TOKEN="$TOK" $PYD l2_train.py $ARGS > $RUN/logs/train.log 2>&1); rc=$?; release_lock
   [ $rc -eq 0 ] || die "TRAIN rc $rc: $(tail -2 $RUN/logs/train.log | tr '\n' ' ' | cut -c1-300)"

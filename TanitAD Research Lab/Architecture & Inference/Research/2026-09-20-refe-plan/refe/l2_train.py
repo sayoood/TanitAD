@@ -34,6 +34,9 @@ D = C.D
 ARM_ENV = "TANITAD_GATE_ARM"
 TOKEN_ENV = "TANITAD_L2_GATE_TOKEN"
 LOSS_NAME = "qfocal"
+# A LAUNCH is resumable after a crash or a PC restart (2026-12-13: a restart killed L2_BCE at step 809 of 2,000): every STATE_EVERY steps the full state (scorers, optimisers, counters, RNGs; ssp_train.save_state,
+# atomic) goes to <out>/state, and the SAME argv on the same C1 and GPU model continues from it.  Not a lever: a resumed run equals a straight one bit for bit (test_l2_gate.py).  Smoke and build runs write no state.
+STATE_EVERY = 50
 OPT = {"name": "AdamW", "betas": (0.9, 0.999), "eps": 1e-8}            # registered (PREREG 3); only lr / weight decay / warmup are flags
 TERMS = ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc")      # one term per output row of C1's score_head, in row order; equal weights, loss = their mean
 # the gate's deliberate-regression arms (each must make the gate / the test FAIL); honoured only in gate mode
@@ -374,7 +377,8 @@ def run_train(argv: list) -> int:
         tok = None
     out = Path(cfg.out)
     out.mkdir(parents=True, exist_ok=True)
-    if any(out.iterdir()):
+    resumable = not gate_mode and (out / "state").is_dir()
+    if any(out.iterdir()) and not resumable:
         raise SystemExit(f"REFUSED: --out {out} is not empty (a run never writes over another)")
     t0 = time.time()
     torch.set_num_threads(max(1, int(cfg.io_threads)))
@@ -399,7 +403,21 @@ def run_train(argv: list) -> int:
             Yarm[arm] = Y
     tr = L2Trainer(model, cfg.arms, lr=cfg.lr, warmup=cfg.warmup, weight_decay=cfg.weight_decay, gamma=cfg.gamma, regress=regress, scorer_precision=cfg.scorer_precision, device=cfg.device)
     built = built_record(cfg, tr, pool, red_info, trunk_sha, regress)
-    (out / "built.json").write_text(json.dumps(built, indent=1), encoding="utf-8")
+    start = 0
+    if not gate_mode:
+        import ssp_train as SST                                                                       # lazy: ssp_train imports this module
+        ident, dev_model = SST.argv_identity(list(argv)), SST.device_model(dev)
+    if resumable:
+        st = SST.latest_complete_state(out, ident, trunk_sha, dev_model)
+        if st is None:
+            raise SystemExit(f"REFUSED: --out {out} holds no complete state to resume from: move it aside")
+        if json.loads((out / "built.json").read_text(encoding="utf-8")) != json.loads(json.dumps(built)):
+            raise SystemExit("REFUSED: this process built something else than the run it would resume (built.json differs)")
+        start = SST.restore_full_state(tr, st[1])
+        del st
+        print(f"RESUME from step {start}", flush=True)
+    else:
+        (out / "built.json").write_text(json.dumps(built, indent=1), encoding="utf-8")
     if cfg.build_only:
         print("ZZL2_BUILD_OK", flush=True)
         return 0
@@ -407,7 +425,7 @@ def run_train(argv: list) -> int:
     save = sorted({s for s in cfg.save_steps if s <= n_steps} | ({n_steps} if cfg.smoke_steps else set()))
     plan = batch_plan(pool.n, cfg.batch, n_steps, cfg.seed)
     get_inputs = make_get_inputs(pool, (model.cfg.img_h, model.cfg.img_w), (C.CalibTable(cfg.calib_table) if cfg.calib == "table" else None), cfg.calib, cfg.io_threads)
-    (out / "ckpt").mkdir()
+    (out / "ckpt").mkdir(exist_ok=resumable)
     props_t, Y_t = torch.from_numpy(pool.props), {k: torch.from_numpy(v) for k, v in Yarm.items()}
     fold_t = torch.from_numpy(pool.fold)
     amp_t = (lambda: torch.autocast("cuda", dtype=torch.bfloat16)) if (cfg.trunk_precision == "bf16" and dev.type == "cuda") else None
@@ -420,13 +438,19 @@ def run_train(argv: list) -> int:
             snap[k0][n0] = snap[k0][n0] + float((time.time_ns() // 1000) % 997 + 1) * 1e-6
         torch.save({"step": step, "models": snap, "argv": list(argv), "ckpt_sha256": cfg.ckpt_sha256}, out / "ckpt" / f"step{step:05d}.pt")
 
-    if 0 in save:
+    if 0 in save and start == 0:
         save_step(0)
-    mf = open(out / "metrics.jsonl", "w", encoding="utf-8")
+    mpath, kept = out / "metrics.jsonl", []
+    if start:                                                                                        # the crash may have left lines past the state (the last one perhaps cut): keep steps 1..start
+        kept = mpath.read_text(encoding="utf-8").splitlines()[:start]
+        if [json.loads(x)["step"] for x in kept] != list(range(1, start + 1)):
+            raise SystemExit(f"REFUSED: metrics.jsonl does not hold steps 1..{start}")
+    mf = open(mpath, "w", encoding="utf-8")
+    mf.writelines(x + "\n" for x in kept)
     from concurrent.futures import ThreadPoolExecutor
     pre = ThreadPoolExecutor(max_workers=1)
-    nxt = pre.submit(get_inputs, plan[0])
-    for u in range(n_steps):
+    nxt = pre.submit(get_inputs, plan[start]) if start < n_steps else None
+    for u in range(start, n_steps):
         img, cal = nxt.result()
         if u + 1 < n_steps:
             nxt = pre.submit(get_inputs, plan[u + 1])
@@ -438,6 +462,9 @@ def run_train(argv: list) -> int:
             raise SystemExit(f"FAILED: non-finite loss or gradient at step {u + 1}")
         if (u + 1) in save:
             save_step(u + 1)
+        if not gate_mode and (u + 1) % STATE_EVERY == 0:
+            mf.flush()
+            SST.save_state(out, u + 1, tr, ident, trunk_sha, dev_model, keep=1)
         if (u + 1) % 50 == 0:
             mf.flush()
             print(f"step {u + 1}/{n_steps} {time.time() - t0:.0f}s", flush=True)
@@ -449,8 +476,11 @@ def run_train(argv: list) -> int:
     frozen = {"trunk_state_sha256_before": trunk_sha, "trunk_state_sha256_after": trunk_after, "unchanged": trunk_sha == trunk_after,
               "trunk_params_requiring_grad": int(sum(p.requires_grad for p in model.parameters())), "optimizer_param_ids_in_trunk": _opt_ids_in(tr, model)}
     (out / "ctrl_frozen.json").write_text(json.dumps({"frozen": frozen, "zg": zg}, indent=1), encoding="utf-8")
-    (out / "run.json").write_text(json.dumps({"argv": list(argv), "built": built, "seconds": round(time.time() - t0, 1), "token": tok, "n_updates": tr.n_updates, "red": red_info,
+    (out / "run.json").write_text(json.dumps({"argv": list(argv), "built": built, "seconds": round(time.time() - t0, 1), "token": tok, "n_updates": tr.n_updates, "red": red_info, "resumed_from": start,
                                               "evidence": "MEASURED (this run)"}, indent=1, default=str), encoding="utf-8")
+    if not gate_mode:
+        for p in (out / "state").glob("state_*"):                                                    # this run's own crash state (about 0.6 GB), useless once run.json exists
+            p.unlink()
     print(f"ZZL2_TRAIN_DONE steps {n_steps} unchanged={frozen['unchanged']} zg_all_nonzero={zg['all_nonzero']} ({time.time() - t0:.1f} s)", flush=True)
     return 0
 
