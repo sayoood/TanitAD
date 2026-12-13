@@ -28,6 +28,7 @@ THE GO FILE: a live run refuses (exit 10) unless `--go-file` exists and is non-e
 from __future__ import annotations
 
 import argparse
+import concurrent.futures as cf
 import glob
 import hashlib
 import importlib
@@ -270,8 +271,9 @@ def out_row(out: dict) -> dict:
     return row
 
 
-def probe_token(tok, seed, source, labeller, meta, lay, doses, chains, human, parity) -> dict:
-    """The raw material of one (token, inference seed).  Calls the binding: capture happened in `source.forward`; the chains here."""
+def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity) -> tuple:
+    """The model half of one (token, inference seed): (row without labels, the plans to score [N, 8, 2]).  Calls the binding: capture happened in
+    `source.forward`; the chains here.  Everything the row keeps is copied to numpy, so the next forward cannot change it."""
     dec = source.decoder
     out, rec, res = source.forward(tok)
     row_o = out_row(out)
@@ -314,26 +316,73 @@ def probe_token(tok, seed, source, labeller, meta, lay, doses, chains, human, pa
             plans += [f[i].astype(np.float64) for i in range(N_PER_DOSE)]
             shift.append(float(np.abs(f[:, -1] - fan0[chain_cols(cand, pick)][:, -1]).mean()))
         n_extra["chain_end_shift_m"] = np.asarray(shift, np.float32)
-    knots = np.stack(plans)[None]
-    if knots.shape[1] != lay["n"]:
-        raise SystemExit(f"[r10rl] {tok}: {knots.shape[1]} plans, layout says {lay['n']}")
-    labels, mask, _info = labeller.label([meta], knots)
-    if mask[0] != 1.0:
-        raise SystemExit(f"[r10rl] {tok}: the labeller returned no labels (missing metric cache / worker error): refused, not skipped")
-    lab = labels[0]
+    knots = np.stack(plans)
+    if knots.shape[0] != lay["n"]:
+        raise SystemExit(f"[r10rl] {tok}: {knots.shape[0]} plans, layout says {lay['n']}")
     q = rec.last_q[0, pick].float().cpu().numpy() if rec.last_q is not None else np.zeros(1, np.float32)
     row = {"token": tok, "seed": np.int64(seed), "pick": np.int64(pick), "pick_matches_masked_argmax": np.bool_(pick_ok),
            "feat_q": q.astype(np.float32), "feat_plan": fan0[pick].reshape(-1).astype(np.float32),
            "feat_gaps": V.rank_key_gaps(masked, pick).astype(np.float32), "log_name": meta["log_name"],
-           "lab_moves": lab[slice(*lay["moves"])].astype(np.float32), "cand_idx": cand.astype(np.int64),
+           "lab_moves": None, "cand_idx": cand.astype(np.int64),                                       # filled by `label_row`
            "parity_ok": np.bool_(True if pr is None else pr["ok"]), "parity_checked": np.bool_(pr is not None)}
+    if chains:
+        row["human_present"] = np.bool_(human is not None and tok in human)
+        row.update({k: np.asarray(v) for k, v in n_extra.items()})
+    return row, knots
+
+
+def label_row(row: dict, lab: np.ndarray, ok: float, lay: dict, chains: bool, n_doses: int) -> dict:
+    """The label half: cuts the scores [N, 5] of this token's plans into the row."""
+    if ok != 1.0:
+        raise SystemExit(f"[r10rl] {row['token']}: the labeller returned no labels (missing metric cache / worker error): refused, not skipped")
+    row["lab_moves"] = lab[slice(*lay["moves"])].astype(np.float32)
     if chains:
         row["lab_cand"] = lab[slice(*lay["cand"])].astype(np.float32)
         row["lab_human"] = lab[slice(*lay["human"])][0].astype(np.float32)
-        row["human_present"] = np.bool_(human is not None and tok in human)
-        row["lab_chain"] = np.stack([lab[slice(*lay[f"dose{d}"])] for d in range(len(doses))]).astype(np.float32)   # [doses, 96, 5]
-        row.update({k: np.asarray(v) for k, v in n_extra.items()})
+        row["lab_chain"] = np.stack([lab[slice(*lay[f"dose{d}"])] for d in range(n_doses)]).astype(np.float32)   # [doses, 96, 5]
     return row
+
+
+class LabelPipe:
+    """Scores `batch` tokens at a time, in ONE background thread, while the main thread proposes the next ones.  The labeller gives one token to one
+    worker, so token by token only one of the workers is ever busy (measured 2026-12-13: 3 to 5 s per token of 318 plans).  Rows come back in the
+    order they went in; at most one batch is in flight; a label error is raised in the main thread at the next `put` or `drain`."""
+
+    def __init__(self, labeller, batch: int):
+        self.labeller, self.batch = labeller, max(int(batch), 1)
+        self.open, self.flight = [], None                    # [(row, knots, meta)], (rows, future)
+        self.ex = cf.ThreadPoolExecutor(1)
+
+    def _collect(self) -> list:
+        if self.flight is None:
+            return []
+        rows, fut = self.flight
+        self.flight = None
+        labels, mask, _info = fut.result()
+        return list(zip(rows, labels, mask))
+
+    def _send(self) -> None:
+        rows, knots, metas = zip(*self.open)
+        self.open = []
+        self.flight = (rows, self.ex.submit(self.labeller.label, list(metas), np.stack(knots)))
+
+    def put(self, row, knots, meta) -> list:
+        self.open.append((row, knots, meta))
+        if len(self.open) < self.batch:
+            return []
+        done = self._collect()
+        self._send()
+        return done
+
+    def drain(self) -> list:
+        done = self._collect()
+        if self.open:
+            self._send()
+            done += self._collect()
+        return done
+
+    def close(self) -> None:
+        self.ex.shutdown(wait=False, cancel_futures=True)
 
 
 # ------------------------------------------------------------------------------------------------ driver
@@ -372,6 +421,7 @@ def parse(argv):
     ap.add_argument("--gpu-lock-token", default="")
     ap.add_argument("--label-backend", choices=("pdm", "synthetic"), default="pdm")
     ap.add_argument("--label-workers", type=int, default=10)
+    ap.add_argument("--label-batch", type=int, default=0, help="tokens scored at the same time; 0 = --label-workers. Changes the speed, never a number")
     ap.add_argument("--label-timeout", type=float, default=900.0)
     ap.add_argument("--label-python", default="")
     ap.add_argument("--pdm-code-dir", default="")
@@ -434,22 +484,30 @@ def main(argv=None) -> int:
         return 13
     os.makedirs(a.out, exist_ok=True)
     json.dump(meta_rec, open(os.path.join(a.out, f"meta_{a.arm}.json"), "w", encoding="utf-8"), indent=1)
-    t0, n_new = time.time(), 0
-    with open(os.path.join(a.out, f"parity_{a.arm}.jsonl"), "a", encoding="utf-8") as pf:
-        for i, tok in enumerate(toks):
-            if tok in store.done:
-                continue
-            log, path = idx.get(tok, ("synthetic", None))
-            seed = seed_arm
-            row = probe_token(tok, seed, source, labeller, {"log_name": log, "token": tok, "path": path}, lay, doses, chains, human,
-                              parity=(len(store.done) < a.parity_n))
-            store.add(row)
-            if bool(row["parity_checked"]):
-                pf.write(json.dumps({"token": tok, "ok": bool(row["parity_ok"])}) + "\n")
-                pf.flush()
-            n_new += 1
-            if n_new % 25 == 0:
-                print(f"ZZR10RL_PROGRESS {len(store.done)}/{len(toks)} {(time.time() - t0) / n_new:.2f} s/token", flush=True)
+    t0, n_new, n_prop = time.time(), 0, len(store.done)
+    pipe = LabelPipe(labeller, a.label_batch or a.label_workers)
+    try:
+        with open(os.path.join(a.out, f"parity_{a.arm}.jsonl"), "a", encoding="utf-8") as pf:
+            def keep(scored):
+                nonlocal n_new
+                for row, lab, ok in scored:
+                    store.add(label_row(row, lab, ok, lay, chains, len(doses)))
+                    if bool(row["parity_checked"]):
+                        pf.write(json.dumps({"token": row["token"], "ok": bool(row["parity_ok"])}) + "\n")
+                        pf.flush()
+                    n_new += 1
+                    if n_new % 25 == 0:
+                        print(f"ZZR10RL_PROGRESS {len(store.done)}/{len(toks)} {(time.time() - t0) / n_new:.2f} s/token", flush=True)
+
+            for tok in [t for t in toks if t not in store.done]:
+                log, path = idx.get(tok, ("synthetic", None))
+                meta = {"log_name": log, "token": tok, "path": path}
+                row, knots = propose_token(tok, seed_arm, source, meta, lay, doses, chains, human, parity=(n_prop < a.parity_n))
+                n_prop += 1
+                keep(pipe.put(row, knots, meta))
+            keep(pipe.drain())
+    finally:
+        pipe.close()
     store.flush()
     labeller.close()
     print(f"ZZR10RL_DONE arm={a.arm} mode={a.mode} n={len(store.done)} wall_s={time.time() - t0:.0f}", flush=True)

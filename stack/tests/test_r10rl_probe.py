@@ -252,7 +252,74 @@ def test_a_stale_label_is_refused(tmp_path, monkeypatch):
     mod = _load_probe()
     monkeypatch.setenv("REFCV10_LAB_MUTATE", "stale")
     with pytest.raises(RuntimeError, match="IDENTITY"):
-        mod.main(_argv(tmp_path / "o"))
+        mod.main(_argv(tmp_path / "o", limit=4))                              # two full batches of 2: the stale fan has the same shape
+
+
+# ---- tokens are scored in batches, in the background (2026-12-13: one token at a time kept 9 of 10 workers idle)
+def _spy_labeller(mod, monkeypatch, fail_on_call=None):
+    calls, make = [], mod.make_labeller
+
+    def made(a):
+        lab = make(a)
+        real = lab.label
+
+        def label(metas, knots):
+            calls.append([m["token"] for m in metas])
+            if fail_on_call is not None and len(calls) == fail_on_call:
+                raise RuntimeError("worker died")
+            return real(metas, knots)
+        lab.label = label
+        return lab
+    monkeypatch.setattr(mod, "make_labeller", made)
+    return calls
+
+
+def _assert_batching_changes_no_number(mod, tmp):
+    rows = {}
+    for b in (1, 2, 3, 10):
+        assert mod.main(_argv(tmp / f"b{b}", "--label-batch", str(b), limit=5)) == 0
+        rows[b] = _rows(tmp / f"b{b}")
+        assert rows[b]["token"].tolist() == [f"tok{i:03d}" for i in range(5)]
+    for b in (2, 3, 10):
+        assert set(rows[b]) == set(rows[1])
+        for k in rows[1]:
+            assert np.array_equal(rows[b][k], rows[1][k]), (b, k)
+
+
+def test_batching_changes_no_number(tmp_path):
+    _assert_batching_changes_no_number(_load_probe(), tmp_path)
+
+
+def test_tokens_are_scored_label_workers_at_a_time(tmp_path, monkeypatch):
+    mod = _load_probe()
+    calls = _spy_labeller(mod, monkeypatch)
+    assert mod.main(_argv(tmp_path / "o", limit=5)) == 0                      # default batch = --label-workers (2)
+    assert calls == [["tok000", "tok001"], ["tok002", "tok003"], ["tok004"]]
+
+
+def test_a_label_error_stops_the_run_and_a_rerun_completes_it(tmp_path, monkeypatch):
+    mod = _load_probe()
+    with monkeypatch.context() as m:
+        _spy_labeller(mod, m, fail_on_call=2)
+        with pytest.raises(RuntimeError, match="worker died"):
+            mod.main(_argv(tmp_path / "o", limit=5))
+    assert _rows(tmp_path / "o")["token"].tolist() == ["tok000", "tok001"]
+    assert mod.main(_argv(tmp_path / "o", limit=5)) == 0
+    rows = _rows(tmp_path / "o")
+    assert rows["token"].tolist() == [f"tok{i:03d}" for i in range(5)]
+    mod.main(_argv(tmp_path / "ref", limit=5))
+    assert np.array_equal(rows["lab_chain"], _rows(tmp_path / "ref")["lab_chain"])
+
+
+@pytest.mark.parametrize("old,new", [
+    ("return list(zip(rows, labels, mask))", "return list(zip(rows, labels[::-1], mask))"),                          # a score lands on another token
+    ("        if self.open:\n            self._send()\n            done += self._collect()\n", ""),                    # the last batch is lost
+])
+def test_breaking_the_label_pipe_turns_the_batch_test_red(tmp_path, old, new):
+    txt = SCRIPT.read_text(encoding="utf-8")
+    assert txt.count(old) == 1, old
+    with pytest.raises((AssertionError, ValueError, KeyError)):
+        _assert_batching_changes_no_number(_load_probe(txt.replace(old, new)), tmp_path)
 
 
 def test_missing_labels_are_refused_not_skipped(tmp_path, monkeypatch):

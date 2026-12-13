@@ -19331,3 +19331,12 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **What is true (MEASURED on the real pool list, before any run):** those 100 logs come from 61 drives, and all 61 also have logs in the fitting pool. A held-out log would have been a few minutes away from a training log of the same drive. RL-HOLD is now 15 whole drives (108 logs), with 0 drives shared.
 **Damage:** none. No run and no reading used the old list.
 **Root-cause class:** the held-out unit was finer than the unit that repeats. I checked that no log was shared, which was true, and never asked what a log is part of. Before a split is sealed, count the shared units at the next coarser level (clip, log, drive, city).
+
+## RETR-2026-12-13-RLSTAGE0CFG (MM 4a3d05)
+
+**Retracted:** two statements in the sealed card `PREREG_R10RL_STAGE0.md` and its runbook. (1) The configuration is the run's own `config.json` (`37681efd...`). (2) 318 plans cost 0.27 s per clip.
+**What is true (MEASURED on the dev box, before any run):** (1) the bridge refuses that file; the banked A1X-C scores were made with the bridge configuration `796fc415...`. (2) 0.27 s is the rate of ten workers together; the probe kept one busy, so a clip took 3.2 to 4.9 s.
+**Damage:** none. No run had started. On Thor the probe would have stopped at once (1) or at its own pace limit (2), after waiting about a day for the GPU.
+**Root-cause class:** (1) a file was pinned by where it lies, not by which file the earlier reading opened. Pin inputs from the record of the reading you compare with. (2) a rate measured in parallel was quoted for a serial caller. A rate needs its worker count.
+**What found it:** running the real chain end to end on 4 real clips on a CPU. 145 tests with stand-ins had passed.
+
