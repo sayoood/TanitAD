@@ -29,3 +29,10 @@ All other 138 files: identical result to the tip in both filled states (full tab
 * r10bev: bind REFUSES until the env carries `R10S3_FILL_R10_BEV_LABELS` + `_MD5` (= `launch_gate.R10B_LABELS_MD5` 25dad256...). Added to the runbook.
 * With a rehearsal cost cap 10.5: bind and gate print ZZNTBIND-DRYOKZZ / ZZNTGATE-DRYOKZZ for both arms, both states (STILL-OPEN profile items: none).
 * Not exercised by a dry run (Thor only, the kit prints "skipping Thor-only preflights"): the real stores' md5 vs the pins (`PF-SKIP`), A1 ckpt, held-out sha, DONE markers, G-SUITE / pinned evidence, `--pi-cost-approval`, tokens. Closers: MM (WP10 stores, suite), PI (cost cap + approval file).
+
+## Addendum 2026-12-14 (MM 4a3d05): the filled state at R10-BEV's real weight
+
+Scratch copy of tip ba672be5's parent tree with the pins closed at `r10bev` / dose 19 (the MEASURED time mean); card seal, the two store md5s and the cost cap are STAND-INS. `CHECK silent`, nothing left open in `r10s3-h` / `r10s3-f`.
+Tests in that state, one file per process: `test_r10s3_prelaunch.py` 96, `test_build_r10s3_argv.py` 33, `test_r10_s3_gate.py` 98 + 1 skipped, `test_zerograd_allow_from_gate.py` 8, `test_s3_premises.py` 34 + 1 skipped, all pass.
+The two skips need an outside reference and were answered by hand: the repo's bridge files equal the pinned ones (1 pass), and the closed pins change 2 of the 24 gate profiles, `r10s3-h` and `r10s3-f`, no other.
+`19` and `19.0` are both accepted; use 19.0. Not covered: the real stores, the real gate and fire on Thor.

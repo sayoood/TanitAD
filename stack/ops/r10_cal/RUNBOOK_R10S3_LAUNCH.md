@@ -19,7 +19,7 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 |---|---|---|
 | P1 | `R10S3_ADMITTED_S2` written (a tuple; `()` = none) | MM, after the R10-WPS read and the R10-BEV relaunch |
 | P2 | `_R10S3_PREREG_BLOB` = git blob of the sealed `PREREG_R10S3.md` | MM |
-| P3 | `_R10S3_COST_CAP` (s/step stop line) | the PI, asked at the R10-H s0 gate with the measured G-LIVE pace |
+| P3 | `_R10S3_COST_CAP` (s/step stop line) | the PI, asked BEFORE the pins commit from the estimated pace: the kit refuses `gate` while this pin is open, so no measured pace can exist first (`D-S3-COSTCAP-ORDER-1`). The gate then holds the measured pace to the approval file |
 | P4 | `_R10S3_STR_LABELS_MD5`, `_R10S3_HIER_CONST_MD5` = md5 of the stores WP10 built on Thor | MM (WP10) |
 | P5 | the stores exist: `grep -l DONE /home/nvidia/r8ns/nt/labels/r10_s3/*.status` shows `ZZWP10-DONE` and `ZZHIERAUX-DONE`; `md5sum` them against P4 | MM |
 | P6 | R10-WPS finished (`runs/nt-r10wps-s0/summary.json` `"done": true`, no `sup_refcv[7].sh` process, `nvidia-smi --query-compute-apps` empty) | -- |
@@ -78,8 +78,10 @@ Binding records bind the argv sha, so R10-H and R10-F each need their own bind (
 
 ```bash
 nohup $K gate --arm $ARM --code $CODE --commit $COMMIT --out-root $OUT_ROOT --devbox-evidence <dir of C> --suite-verdict <suite_bound.json> \
-   --pi-cost-approval <file the profile accepts; UNVERIFIED which> > $OUT_ROOT/r10s3_gate_$ARM.out 2>&1 &
+   --pi-cost-approval $OUT_ROOT/pi_cost_approval_${ARM}_<YYYYMMDD>.json > $OUT_ROOT/r10s3_gate_$ARM.out 2>&1 &
 ```
+The approval file is JSON `{"max_s_per_step": <number>, "pi_verbatim": "<the PI's words>", "date": "YYYY-MM-DD", "arm": "<arm>"}` (FROM SOURCE `launch_gate.judge_new2_live`; the same form as R10-BEV's), one per arm, written only from the PI's words. A measured pace above `max_s_per_step` reads PI-DECISION, not PASS.
+
 PASS = `ZZNTGATE-PASSZZ` + `PASS_<c12>.json`. Read the S3 G-LIVE rows (`det["r10s3"]`): R10-H goal-path groups live, R10-F's exactly 0.0, planner-to-`phi_tac` probe, H == F parameter count.
 
 ## 8. Fire (the MM's step): R10-H, then R10-F

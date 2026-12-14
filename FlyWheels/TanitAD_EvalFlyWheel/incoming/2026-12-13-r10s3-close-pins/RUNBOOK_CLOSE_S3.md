@@ -10,7 +10,7 @@ Tool: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-close-pins/close
 | dose (only if `r10bev`) | R10-BEV's TIME-MEAN weight in effect from 12,478 to 21,837 (`2026-12-05-r10bev-build/dose-noise/mean_dose.py`, 3 significant digits; the S3 card's rule since 2026-12-14, not the weight at 21,837; the comments in `launch_gate.py` / `build_r10s3_argv.py` that still say "at step 21,837" are text only and are corrected in the pins commit), must lie in the sealed clamp [16.5, 23.1] (`_R10B_DOSE_CAL["bounds"]`) | DOSE-MISSING / DOSE-SUPERFLUOUS / DOSE-BOUNDS |
 | the SEALED card | `PREREG_R10S3.md` with its first line saying SEALED (not DRAFT / NOT SEALED) and `PREREG_R10S3.sha256` beside it (`<sha256>  PREREG_R10S3.md`) | UNSEALED (also if the card was edited after the sha256 was written) |
 | `--str-labels-md5`, `--hier-const-md5` | `md5sum` of the two WP10 stores on Thor (`r10_str` zip, `r10_hier_const.json`) | BAD-MD5 (32 lowercase hex) |
-| `--cost-cap` | the PI, at the R10-H s0 gate. OPTIONAL: omit it and the pin stays open (`R10S3-COSTCAP`); re-run later with the same other args to add it (idempotent) | BAD-COST-CAP |
+| `--cost-cap` | the PI, BEFORE this commit (`D-S3-COSTCAP-ORDER-1`). The tool accepts a run without it (the pin stays open), but then the kit refuses `gate`, and adding it later is a new commit that needs the suite again | BAD-COST-CAP |
 
 ## 0a. Seal the card first (one command; the card is seal-ready since 2026-12-14, `D-S3-CARD-READY-1`)
 

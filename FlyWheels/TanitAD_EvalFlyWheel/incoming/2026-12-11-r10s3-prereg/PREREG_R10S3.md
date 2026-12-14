@@ -169,7 +169,7 @@
 | convergence-guard sample reads, if needed (sec. 3.2): 2 snapshots × 4 runs × 2 seeds × 2,089 tokens | ≈ 2.6 Thor-h (ESTIMATED: 396 s per roll of 2,089 tokens, `AMENDMENT_XTAC_THOR.md` sec. 3, + scoring) |
 | navtest reads (4) | per the R10 read kit; not priced here |
 
-* **The L8 pace overhead is NOT MEASURED** (< 3 % ESTIMATED, SPEC sec. 1.5). The G-LIVE smoke measures it, and the PI's cost cap is asked from that pace (open item **R10S3-COSTCAP**).
+* **The L8 pace overhead is NOT MEASURED** (< 3 % ESTIMATED, SPEC sec. 1.5). The PI's cost cap is asked before the gate from this estimate (open item **R10S3-COSTCAP**), and the G-LIVE smoke holds the measured pace to it.
 * **Thor disk:** one run dir is ~7.6 GB (INHERITED, registry §21). A banked-only sweep runs between runs (MM Q5; PI 12-07). The EMA snapshots at 18,717 and 21,837 of every run are kept until the HIER-1 verdict is written: the convergence guard reads them.
 
 ### 2.5 MM decisions this card is written under (SPEC sec. 8, 8.1; pre-data)
@@ -180,7 +180,7 @@
 | **Q2** | Seed 1 by a **reseeded warm restart** (`--r10-reseed 1`). F_train then covers data order + noise, not init (disclosed). A reseeded A1X-C is NOT queued |
 | **Q3** | **Stop at the read step 21,837** (`--stop-at-step 21837`) |
 | **Q4** | X-TACK / X-TACO on **A1 EMA-12,478** (sealed `PREREG_XTAC.md`) |
-| **Q5** | The X-TAC read (on Thor) asks the PI for a go. The S3 cost cap is asked at the R10-H s0 gate with the measured G-LIVE pace (R10-WPS's 10.5 s/step is the precedent). Banked-only Thor sweep between runs |
+| **Q5** | The X-TAC read (on Thor) asks the PI for a go. The S3 cost cap is asked before the R10-H s0 gate (changed 2026-12-14: the gate cannot run while it is open; R10-WPS's 10.5 s/step is the precedent); the gate holds the measured pace to it. Banked-only Thor sweep between runs |
 | **Q6** | Deferred to the S2 reads. Two dosed levers ⇒ a joint short calibration on A1's checkpoint, never two alone-calibrated doses stacked (the gate refuses the stack: `launch_gate.py:1507-1509`) |
 | **Q7** | t_g = **4.0 s** (tactical band, ≤ 6 s); T_s = **10 s** (strategic band, 6-30 s) |
 | **Q8** | ESCALATED TO THE PI, open. This card is written for the **UNMASKED** R10-H (sec. 7, sec. 8) |
@@ -412,7 +412,7 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 |---|---|---|---|
 | **R10S3-PREREG** | seal this card: sha256 + git blob into `_R10S3_PREREG_BLOB` | MM | every S3 token |
 | **R10S3-ADMITTED** | the S2 levers admitted after the R10-WPS read and the R10-BEV relaunch. R10-SCR read ADVERSE (INHERITED, `D-R10SCR-READ-1`); its selector fix is pending. **The bars do not depend on the set:** H and F carry the same set (pair rule), so it cancels in H − F; R10-DD claims the composed arm and attributes nothing among levers. `()` (none) is a valid decision. **Admission rule (MM, written 2026-12-14 before the R10-BEV and R10-WPS navtest reads): a lever is admitted only if its own sealed card reads PASS. NULL, ADVERSE, FAIL-BUILD and INVALID-DOSE are not admitted; S3 does not wait for a relaunch unless the PI orders it.** Two dosed levers need Q6's joint calibration first | MM (reviewed code change to `R10S3_ADMITTED_S2`) | every S3 token |
-| **R10S3-COSTCAP** | the s/step stop line, from the MEASURED G-LIVE pace. Precedents (INHERITED): A1X-C 9.8, R10-WPS 10.5, R10-SCR 13.0 | **PI** | R10-H s0 fire (and each arm: one arm's approval does not extend to another) |
+| **R10S3-COSTCAP** | the s/step stop line, asked before the pins commit from the estimated pace; the gate refuses a MEASURED G-LIVE pace above it. Precedents (INHERITED): A1X-C 9.8, R10-WPS 10.5, R10-SCR 13.0 | **PI** | R10-H s0 fire (and each arm: one arm's approval does not extend to another) |
 | **R10S3-STR-LABELS** | build the T_s = 10 s strategic label store on Thor (WP4 tool); its md5 into `_R10S3_STR_LABELS_MD5` | MM (WP10) | every S3 token |
 | **R10S3-HIER-CONST** | build `r10_hier_const.json` on Thor (WP3 tool, train-set marginals); its md5 into `_R10S3_HIER_CONST_MD5` AND `s3_premises.CONST_TABLE_MD5` | MM (WP10) | R10-F tokens, R10-F reads |
 | **Q8** | is the tactical decoder's self-attention masked between the situation and action queries? | **PI (pending)** | see the note after this table |
