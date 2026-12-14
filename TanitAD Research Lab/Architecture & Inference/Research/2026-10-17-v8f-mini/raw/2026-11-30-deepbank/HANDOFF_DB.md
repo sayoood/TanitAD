@@ -582,3 +582,10 @@
 - Own replay peak: 4.1 GiB (MEASURED; the 2.9 given earlier was a reading early in a run). REFe told.
 - Head fit BS4_s1 and the driver's repeat still wait for 14.5 GiB.
 - Next: on codecarry.rc check C0 to C3 and the names, register H-ST-CODE-1, PI card by the committed meaning. CODE-NOT: the aged replay on 141 training clips.
+
+## 2026-12-14T05:58Z probe of O's read registered; everything waits for memory
+
+- Landed 67726fa6 (dvkey result, PREREG_CODECARRY). codecarry.py now also records O's read h and the codes per window (out/<arm>_h.npz); the registered conditions are unchanged.
+- PREREG_HPROBE.md (sha 5bd77dc5, 05:44Z, before any recorded h) and hprobe.py: self-test PASS (both synthetic cases named right, one-pass solve equals single fits to 1.3e-15). It is not in the driver: run it by hand after codecarry.rc, at 6 GiB free or more: hprobe.py BS4 BS4_s0 BS4_s1, then BS.
+- Free commit 2.7 to 4.0 GiB at 05:55Z; my self-test (05:47Z to 05:55Z) ran below the agreed 6 GiB floor, REFe told. Nothing of mine starts below the floor, small jobs included.
+- PI asked: restart Antigravity (15.3 GB)? Open: upload of the 40 models.

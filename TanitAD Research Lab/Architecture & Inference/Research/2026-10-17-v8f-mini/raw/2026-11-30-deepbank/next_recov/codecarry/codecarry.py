@@ -10,7 +10,8 @@ TAIL = "M.PrerollRun.rebase = rebase\n"
 assert src.count(TAIL) == 1 and src.count("    save()\n    print(f\"OFFSET-REPLAY recorded") == 1
 CONDS = ("OWN", "OWN2", "GTALL", "GTSPEED", "GTVA", "GTREST", "SHUF", "LABELS")
 ROWS = {k: [] for k in ("ci", "t0", "dv", "logged_v", "own_v", "has", "v_a", "donor_ci", *CONDS)}
-ST = {"pending": None, "full": None, "cap": [], "keyed": 0, "bad": []}
+ST = {"pending": None, "full": None, "cap": [], "keyed": 0, "bad": [], "h": None}
+HREC = {k: [] for k in ("h_own", "h_gt", "code_own", "code_gt")}       # PREREG_HPROBE: O's read h under its own and under the true code (recorded only, changes nothing)
 
 
 def after_rebase(states, t_news, dvs):
@@ -29,7 +30,7 @@ def patch_model(mod):
 
     def shift(self, h):
         if ST["cap"] is not None:
-            ST["cap"].append(self.along_head(h.float()).detach().reshape(-1).cpu().numpy().astype(np.float64))
+            ST["h"] = h.detach().float().cpu().numpy(); ST["cap"].append(self.along_head(h.float()).detach().reshape(-1).cpu().numpy().astype(np.float64))
         return o_shift(self, h)
 
     def infer(self, batch):
@@ -39,7 +40,7 @@ def patch_model(mod):
             return out
         p, ST["pending"] = ST["pending"], None
         full, n = ST["full"], len(p)
-        dv = {"OWN": ST["cap"][0]} if len(ST["cap"]) == 1 else {}
+        dv = {"OWN": ST["cap"][0]} if len(ST["cap"]) == 1 else {}; hk = {"h_own": ST["h"]}
         if not dv or dv["OWN"].size != n or full is None or int(full["t"].shape[0]) != n or not torch.equal(full["p10f"], batch["p10f"].cpu()):
             ST["bad"].append((len(ST["cap"]), n)); return out
         with torch.no_grad():
@@ -51,6 +52,7 @@ def patch_model(mod):
             gs[:, SPEED], gv[:, VA], gr[:, SPEED] = gt[:, SPEED], gt[:, VA], own[:, SPEED]
             for nm, code in (("OWN2", own), ("GTALL", gt), ("GTSPEED", gs), ("GTVA", gv), ("GTREST", gr), ("SHUF", gt[torch.as_tensor(don)])):
                 ST["cap"] = []; self._forward(batch, 0.0, False, code_override=code); dv[nm] = ST["cap"][0]
+                if nm == "GTALL": hk["h_gt"] = ST["h"]
             ST["cap"] = []; b2 = dict(batch); b2["lab_t"], b2["lab_s"] = full["lab_t"], full["lab_s"]
             self._forward(b2, 1.0, True, gen=torch.Generator().manual_seed(7)); dv["LABELS"] = ST["cap"][0]
         dv["SHUF"] = np.where(don >= 0, dv["SHUF"], np.nan)
@@ -59,6 +61,8 @@ def patch_model(mod):
                 ROWS[k].append(float(x))
             for k in CONDS:
                 ROWS[k].append(float(dv[k][i]))
+        hk["code_own"], hk["code_gt"] = own.float().cpu().numpy(), gt.float().cpu().numpy()
+        for k in HREC: HREC[k].append(hk[k])
         ST["keyed"] += 1
         return out
     cls.forward_infer, cls._along_shift, cls._codecarry = infer, shift, True
@@ -110,5 +114,6 @@ try:
 except SystemExit as e:
     rc = int(e.code or 0)
 np.savez(RECORD.replace(".npz", "_code.npz"), keyed=ST["keyed"], n_bad=len(ST["bad"]), **{k: np.asarray(v, np.float64) for k, v in ROWS.items()})
+np.savez(RECORD.replace(".npz", "_h.npz"), **{k: np.concatenate(v) if v else np.zeros((0, 1), np.float32) for k, v in HREC.items()}, ci=np.asarray(ROWS["ci"]), t0=np.asarray(ROWS["t0"]), dv=np.asarray(ROWS["dv"]), own_v=np.asarray(ROWS["own_v"]), has=np.asarray(ROWS["has"]))
 print("CODECARRY rc", rc, "keyed", ST["keyed"], "windows", len(ROWS["ci"]), "bad", ST["bad"][:3], flush=True)
 sys.exit(rc or (1 if ST["bad"] or not ROWS["ci"] else 0))
