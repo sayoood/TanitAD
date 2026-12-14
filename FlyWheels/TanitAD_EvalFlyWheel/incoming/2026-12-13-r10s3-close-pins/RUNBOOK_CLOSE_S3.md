@@ -12,6 +12,14 @@ Tool: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-close-pins/close
 | `--str-labels-md5`, `--hier-const-md5` | `md5sum` of the two WP10 stores on Thor (`r10_str` zip, `r10_hier_const.json`) | BAD-MD5 (32 lowercase hex) |
 | `--cost-cap` | the PI, at the R10-H s0 gate. OPTIONAL: omit it and the pin stays open (`R10S3-COSTCAP`); re-run later with the same other args to add it (idempotent) | BAD-COST-CAP |
 
+## 0a. Seal the card first (one command; the card is seal-ready since 2026-12-14, `D-S3-CARD-READY-1`)
+
+```bash
+$PY $TOOL/seal_s3_card.py --draft $T/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-r10s3-prereg/PREREG_R10S3.md --out-dir <dir> --date <YYYY-MM-DD> --admitted none|r10bev [--dose r10bev=19.0] \
+    --read-outcome r10bev=<outcome> --read-outcome r10wps=<outcome> --str-labels-md5 <md5> --hier-const-md5 <md5> --xtac-a1 <X-TACK outcome>
+```
+It writes the sealed card + `.sha256`, fills only the rows the draft names as open, and refuses a lever whose own read is not PASS. R10-BEV's fixed weight, if admitted: **19.0** (`mean_dose.py`, 2026-12-14). Copy both files over the draft, then step 1.
+
 ## 1. Close (work in a clean checkout of the tip you will land on; `T` = its root)
 
 ```bash

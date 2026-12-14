@@ -1,12 +1,12 @@
 # PREREG R10-S3 — the refcv10 S3 pair on Thor: R10-H (the live hierarchy, incl. its uplink) vs its OFF twin R10-F, at two training seeds · **DRAFT for the MM to seal. NOT SEALED.**
 
 * **Drafted** 2026-12-11 by a documents-only agent for the Master Mind (MM 4a3d05; brief `C:/Users/Admin/s3prereg/BRIEF.md`). Nothing was built, run, trained, rolled, committed or pushed for this card.
-* **Pre-data.** No S3 arm has been bound, gated, trained, rolled or read. No X-TAC roll exists (GOALS `D-XTAC-PREREG-1`: "BUILT, SEALED, NOT RUN"). R10-WPS is training (registry §24). R10-BEV awaits its relaunch (`D-R10BEV-A2-PIN-1`).
+* **Pre-data.** No S3 arm has been bound, gated, trained, rolled or read. At the drafting (2026-12-11) no X-TAC roll existed (GOALS `D-XTAC-PREREG-1`: "BUILT, SEALED, NOT RUN"). R10-WPS was training (registry §24) and R10-BEV awaited its relaunch (`D-R10BEV-A2-PIN-1`).
 * **Seal (the MM's act, not this draft's).** The MM reviews the draft, then:
   * writes its sha256 beside it (`PREREG_R10S3.sha256`);
   * writes its git blob into `launch_gate._R10S3_PREREG_BLOB`, which closes the gate's open item `R10S3-PREREG` (`stack/scripts/launch_gate.py:1489`, `:1586-1587` at tip bc588869).
 
-  Until then every PROPOSED item below is a proposal.
+  The choices the draft proposed stand as sec. 9 rules them (marked ACCEPTED since 2026-12-14).
 * **Sources.** All from the export of tip `bc588869884bc411c30b54a6fd2cf714caee01d6` (`C:/Users/Admin/s3prereg/`):
   * the spec, `TanitAD Research Lab/Architecture & Inference/Research/2026-12-04-refcv10-plan/SPEC_REFCV10_S3.md` ("SPEC"): sec. 1-3, 1.5, 1.6, 2.5, 3.8, 8, 8.1;
   * the R10-WPS card `PREREG_R10WPS.md` + Amendments 1-2 (the form this card copies);
@@ -30,7 +30,7 @@
   | ESTIMATED | |
   | PUBLISHED | |
   | HYPOTHESIS | |
-  | PROPOSED | a choice this draft makes for the MM to seal or overrule |
+  | ACCEPTED | a choice the draft proposed and the MM accepted (sec. 9) |
   | FROM SOURCE | a code fact at bc588869 (a fact about code, not a measurement of a model) |
 
   Every interval names its estimator (sec. 5).
@@ -125,11 +125,11 @@
      * three arms: OWN, K-SHUF, **O-TGP4** (the GT 4 s pose written into R10-H's TGP feed, valid 1);
      * estimator: paired log-cluster bootstrap, B 2000, every arm paired to OWN at the same inference seed;
      * the X-TAC controls C1-C7 apply.
-   * **How the rule's two readings are made operational (PROPOSED, MM to seal):**
-     * **DECORATIVE**: exactly `PREREG_XTAC.md` sec. 7. The cost OWN − K-SHUF has a CI that includes 0 at EITHER inference seed. K-SHUF on R10-H replaces every dumped tactical feed, **including the TGP feed (F6)**, by its donor token's.
+   * **How the rule's two readings are made operational (ACCEPTED with one change, sec. 9 item 1):**
+     * **DECORATIVE**: exactly `PREREG_XTAC.md` sec. 7. The cost OWN − K-SHUF has a CI that includes 0; for THIS stop rule at BOTH inference seeds (sec. 9 item 1; X-TAC's own read of A1 keeps its sealed "either"). A split across the seeds is reported to the PI and the chain continues. K-SHUF on R10-H replaces every dumped tactical feed, **including the TGP feed (F6)**, by its donor token's.
      * **"O-TGP4 reads < 1.0 PDMS headroom"**: the paired mean O-TGP4 − OWN is < 1.0 at BOTH inference seeds. This is conservative toward continuing: the stop forfeits the thesis test, so it needs no-headroom at both seeds.
-   * ⚠ The X-TAC kit has **no O-TGP4 arm and no TGP feed** in `FEED_NAMES` today (FROM SOURCE: `tac_probe.py:46`, `:51`). The check needs that extension, its pre-data amendment, and a PI read go (open item **R10S3-MECH**, sec. 8).
-   * **PROPOSED:** the seed-1 pair is not launched before the mechanism check has produced its reading. The check costs ~2.1 to 2.4 h of Thor (ESTIMATED, `PREREG_XTAC_AMENDMENT4.md` A4.9), once, before R10-F s0. A missing go is then a named blocker.
+   * The X-TAC kit carries the O-TGP4 arm and the TGP feed since WP11 (`tac_probe.py --s3-tgp`, `D-S3-READKIT-1`; amendment sealed, `D-XTAC-A4-SEAL-1`). The check still needs a PI read go (**R10S3-MECH**, sec. 8).
+   * **ACCEPTED (sec. 9 item 2):** neither R10-F s0 nor the seed-1 pair is launched before the mechanism check has produced its reading. The check costs ~2.1 to 2.4 h of Thor (ESTIMATED, `PREREG_XTAC_AMENDMENT4.md` A4.9), once, before R10-F s0. A missing go is then a named blocker.
 4. **Seed 1 = `--r10-reseed 1`** (MM Q2 (a); sec. 2.2).
 
 **The control and the read rules:**
@@ -191,7 +191,7 @@
 
 ---
 
-## 3. Bars (SPEC sec. 1.6 / plan §4.1, as written; each definition the SPEC leaves implicit is marked PROPOSED)
+## 3. Bars (SPEC sec. 1.6 / plan §4.1, as written; each definition the SPEC leaves implicit is marked ACCEPTED, sec. 9 item 1)
 
 **Notation.**
 * t ∈ {s0, s1} is the training seed; i ∈ {0, 1} is the inference seed (arms `R8_LEGAL`, `R8_LEGAL_s1`).
@@ -205,14 +205,14 @@
 | clause | rule |
 |---|---|
 | **H1 separation** | Δ(t, i) CI-lo > 0 at log AND drive level, for **every** (t, i): both training seeds × both inference seeds (SPEC sec. 1.6) |
-| **H2 size** | **mean Δ ≥ 2 × max(F_train, F_inf)**. *Mean Δ* = the mean of the four Δ(t, i) (PROPOSED: the SPEC writes "mean") |
-| **H3 families** | **TACTICAL and STRATEGIC not separated worse.** No DECIDING cell of sec. 4 is separated on its WORSE side at both inference seeds of both training-seed pairs. PROPOSED: this mirrors H1's consistency requirement. The alternative is "at any (t, i)"; with ~6 deciding cells × 4 pairs, a single-pair trip would fire often from noise at the measured 9.5 % replicate false-separation rate (INHERITED). **Every separated-worse row at ANY (t, i) goes to the PI regardless** (standing rule; D3) |
+| **H2 size** | **mean Δ ≥ 2 × max(F_train, F_inf)**. *Mean Δ* = the mean of the four Δ(t, i) (ACCEPTED: the SPEC writes "mean") |
+| **H3 families** | **TACTICAL and STRATEGIC not separated worse.** No DECIDING cell of sec. 4 is separated on its WORSE side at both inference seeds of both training-seed pairs. ACCEPTED: this mirrors H1's consistency requirement. The alternative is "at any (t, i)"; with ~6 deciding cells × 4 pairs, a single-pair trip would fire often from noise at the measured 9.5 % replicate false-separation rate (INHERITED). **Every separated-worse row at ANY (t, i) goes to the PI regardless** (standing rule; D3) |
 | **H4 validity** | every control of sec. 6.3 reads its known value. A failed control means no HIER-1 verdict is drawn (FAIL-BUILD, or the control's own consequence) |
 
 **The two floors:**
 * **F_train** (SPEC sec. 1.6, as written) = max over a ∈ {R10-H, R10-F} of |PDMS_a(s1) − PDMS_a(s0)|.
   * ⚠ It comes from a reseeded warm restart, so it **under-states** the init-level floor (sec. 5).
-* **F_inf** (SPEC: "that read's inference-seed floor") = max over the four S3 reads of |PDMS_a(t, 0) − PDMS_a(t, 1)|. PROPOSED: each term is the `PREREG_R10SCR.md` §8 S1 form, and taking the max over the four reads is conservative.
+* **F_inf** (SPEC: "that read's inference-seed floor") = max over the four S3 reads of |PDMS_a(t, 0) − PDMS_a(t, 1)|. ACCEPTED: each term is the `PREREG_R10SCR.md` §8 S1 form, and taking the max over the four reads is conservative.
   * Beside: A1X-C's navtest F_inf **0.0709** (MEASURED re-read, sec. 2.3).
 
 ### 3.2 The CONVERGENCE GUARD (MM decision: **ADOPTED as written** in SPEC sec. 1.6)
@@ -223,7 +223,7 @@
 * The next arm is the same pair trained to 24,956 + 6,239.
 * *A1X-C's sample F_inf, MEASURED re-read:* 0.18363 (`SELECTION_A1XC.json` `F_inf`), defined there as "mean over the 4 new EMA snapshots of |s0 - s1|".
 
-**Operational reading.** PROPOSED: it changes no number or threshold, only fixes the units and scope the text leaves open. The MM confirms or replaces each point.
+**Operational reading.** ACCEPTED (sec. 9 item 1): it changes no number or threshold, only fixes the units and scope the text leaves open.
 1. **The sample read:**
    * A1's pinned navtrain-sample selection reader, as for A1X-C;
    * the 2,089-token sample, both inference seeds;
@@ -237,11 +237,11 @@
 
 **R10-DD**, both of:
 * (D-a) **mean of PDMS_H(s0) and PDMS_H(s1) ≥ 88.1**;
-* (D-b) **R10-H s0 − A1X-C separated above 0** (D3's form: CI-lo > 0 at log AND drive level) at both inference seeds. PROPOSED: the SPEC writes "CI-lo > 0".
+* (D-b) **R10-H s0 − A1X-C separated above 0** (D3's form: CI-lo > 0 at log AND drive level) at both inference seeds. ACCEPTED: the SPEC writes "CI-lo > 0".
   * ⚠ A1X-C has ONE training seed. So D-b is a matched comparison at s0 only. R10-H s1 − A1X-C is cross-seed and is reported beside, never deciding.
   * D-b needs EQ-A1XC PASS under R10-H s0's launch tree (sec. 6.3).
 
-**The CAP GUARD binds from S2** (`CAPABILITY_CRITERIA.md` §0.5). PROPOSED: it is applied to R10-H s0 vs A1X-C, and a trip makes R10-DD FAIL:
+**The CAP GUARD binds from S2** (`CAPABILITY_CRITERIA.md` §0.5). ACCEPTED: it is applied to R10-H s0 vs A1X-C, and a trip makes R10-DD FAIL:
 * "not separated worse on any slice with n ≥ 50", at both inference seeds (ruling D3), on slice PDMS (ruling D4);
 * slices with n < 50 are UNDERPOWERED and decide nothing.
 
@@ -281,7 +281,7 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 | **LATERAL** | `LAT_cross_mae_m`, `LAT_heading_mae_deg`, `LAT_yaw_rate_mae_masked_radps` (+ unmasked), `LAT_curvature_mae_1pm` | higher | same |
 | **TACTICAL** | **`TAC_traj_lat_correct`**, **`TAC_traj_lon_correct`** (trajectory-labelled lat / lon agreement) | lower | same |
 | | **tactical goal-setting: `tgp_err_m`** = TGP 4 s error vs the human pose 7. The constant-velocity baseline and `beats_constant_velocity` are its SPEC E-4 echo readout, reported, not gated | higher | `2026-12-11-s3fam/code/s3fam.py` `tgp_cell` (GOALS `D-S3FAM-1`; seam field `tgp_xy`, MM Q11). It needs `tgp_xy` in BOTH arms' seams: R10-F's TGP head is built and trained, and only its feed to the plan is constant. Absent ⇒ UNAVAILABLE with reason and n, and the verdict is INCOMPLETE until it is computed |
-| **STRATEGIC** (unpaused since 2026-11-16, CLAUDE.md:777) | **`s_dec_adherent`** (turn-active command adherence; at A1X-C: 4,076 windows / 113 logs, MEASURED re-read `s3fam/results/a1xc/s3fam_a1xc_minus_a1_R8_LEGAL.json`), **`s_goal_endpoint_error_m`**, **`s_goal_heading_err_rad`**. Reported only: `s_goal_route_progress_token_ratio` and `s_goal_lateral_offset_m`. PROPOSED: these are directionless (target 1 / side-signed), so a signed delta has no "worse" side | adherence: lower; errors: higher | `s3fam.py` (GOALS `D-S3FAM-1`; REFe S_DEC / S_GOAL imported unchanged; controls P1-P4). REFe's native B 10,000 block is beside |
+| **STRATEGIC** (unpaused since 2026-11-16, CLAUDE.md:777) | **`s_dec_adherent`** (turn-active command adherence; at A1X-C: 4,076 windows / 113 logs, MEASURED re-read `s3fam/results/a1xc/s3fam_a1xc_minus_a1_R8_LEGAL.json`), **`s_goal_endpoint_error_m`**, **`s_goal_heading_err_rad`**. Reported only: `s_goal_route_progress_token_ratio` and `s_goal_lateral_offset_m`. ACCEPTED: these are directionless (target 1 / side-signed), so a signed delta has no "worse" side | adherence: lower; errors: higher | `s3fam.py` (GOALS `D-S3FAM-1`; REFe S_DEC / S_GOAL imported unchanged; controls P1-P4). REFe's native B 10,000 block is beside |
 | | **`g_str` 10 s cell: UNAVAILABLE.** The navtest inputs carry 4 s of future (8 rows). A work item, not a pass (`D-S3FAM-1`) | — | — |
 
 **What STRATEGIC measures here.** On the refc bridge, S_DEC and S_GOAL score the **emitted plan** against the command and the logged route. They read no strategic-layer output. So H3's STRATEGIC clause tests whether the hierarchy degrades the plan's route-level behaviour; it does not test whether L8-C's `g_str` is right.
@@ -325,13 +325,13 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 |---|---|---|
 | **PASS** | H1-H4 hold and the convergence guard does not trip | **H-HIER-1 registered**: the first MEASURED hierarchy gain, a paper claim. Stated as "the live hierarchy incl. its uplink training vs no hierarchy", with disclosures 1-3. Named follow-up (Q10): **an uplink-OFF R10-H** (`--uplink-grad off`), to split the gain between the feeds and the uplink training |
 | **PASS-OFF-UNCONVERGED** | H1-H4 hold and the convergence guard trips (sec. 3.2) | not a thesis claim. **Next arm: the same pair trained to 24,956 + 6,239** (as written; new PI cost approval) |
-| **NULL** | the guard is not the issue, and H1 or H2 fails without the ADVERSE rule holding. This includes a seed split (one pair separated above, the other not, or below) | "the flat model matches": **reported to the PI as a thesis-level finding**. **Next arm (plan §4.1): strategic on navhard / EPDMS rule terms.** Rule Zero 4: the cheapest experiment, run in the same turn, is the zero-training per-path read on R10-H s1 (K-SHUF, O-TGP4, O-HYP; the mechanism-check kit) to localise which path carries nothing (PROPOSED) |
-| **NULL (FAMILY-GUARD)** | H1 and H2 hold, H3 trips | the hierarchy buys PDMS at a TACTICAL / STRATEGIC cost: every row to the PI. **Next arm (PROPOSED): the uplink-OFF R10-H**. The uplink is the one mechanism by which the planner loss reshapes the tactical representation (Q10), the obvious path for trading tactical correctness for PDMS |
-| **ADVERSE** | Δ(t, i) separated BELOW 0 (CI-hi < 0 at log AND drive) for every (t, i) (PROPOSED: the mirror of H1) | the hierarchy costs PDMS: every failing row to the PI. **Next arm (plan §4.1): tactical as a selection-only prior** |
+| **NULL** | the guard is not the issue, and H1 or H2 fails without the ADVERSE rule holding. This includes a seed split (one pair separated above, the other not, or below) | "the flat model matches": **reported to the PI as a thesis-level finding**. **Next arm (plan §4.1): strategic on navhard / EPDMS rule terms.** Rule Zero 4: the cheapest experiment, run in the same turn, is the zero-training per-path read on R10-H s1 (K-SHUF, O-TGP4, O-HYP; the mechanism-check kit) to localise which path carries nothing (ACCEPTED) |
+| **NULL (FAMILY-GUARD)** | H1 and H2 hold, H3 trips | the hierarchy buys PDMS at a TACTICAL / STRATEGIC cost: every row to the PI. **Next arm (ACCEPTED, sec. 9 item 4): the uplink-OFF R10-H**. The uplink is the one mechanism by which the planner loss reshapes the tactical representation (Q10), the obvious path for trading tactical correctness for PDMS |
+| **ADVERSE** | Δ(t, i) separated BELOW 0 (CI-hi < 0 at log AND drive) for every (t, i) (ACCEPTED: the mirror of H1) | the hierarchy costs PDMS: every failing row to the PI. **Next arm (plan §4.1): tactical as a selection-only prior** |
 | **FAIL-BUILD** | any arm fails a build or validity control of sec. 6.3: a zerograd FAIL; an L8 group with no gradient in H; R10-F's exact-0.0 groups not exactly 0.0; a premise or reach refusal; D-1 on F not bit-identical; a non-finite declared term | the arm did not test the hierarchy: a launch/ops failure, never a refutation. **Next arm: fix and relaunch that arm** under a new gate token. A FAIL-BUILD of one arm does not void the other's run |
 | **STOPPED-BY-RULE** | the stop rule of sec. 2.3 fires at R10-H s0's mechanism check | R10-F s0 is stopped; the seed-1 pair is not launched; HIER-1 is not decidable. **Next arm: the L8 redesign.** Two candidates: the **goal-allocated candidate group** (GoalFlow's goal-near anchor subset, SPEC sec. 2.1 "not in v1") if R10-H s0's fan lacks goal-consistent candidates, else **attached hierarchy features**. The measure that chooses between them is open item **R10S3-STOP-NEXT**, fixed before the check runs |
 
-**Admitted levers inside the outcomes.** An admitted S2 lever's own validity clause is reported per arm, beside, for example R10-WPS's DOSE-MEAN band. It decides neither HIER-1 (both arms carry the lever) nor R10-DD. ⚠ An admitted dosed lever runs its controller per arm, so H and F may end with different dose trajectories. That is a second difference between the twins. It is reported (the per-arm weight and share rows, the H − F mean weight) and is MM question 3 (sec. 8). Under `--stop-at-step`, grad-share rows scheduled after 21,837 never fire.
+**Admitted levers inside the outcomes.** An admitted S2 lever's own validity clause is reported per arm, beside, for example R10-WPS's DOSE-MEAN band. It decides neither HIER-1 (both arms carry the lever) nor R10-DD. An admitted dosed lever runs at ONE FIXED weight, identical in H and F, its controller OFF (sec. 9 item 3), so the twins differ in the L8 switch only. Each arm's dose share is reported beside. Under `--stop-at-step`, grad-share rows scheduled after 21,837 never fire.
 
 ### 6.2 R10-DD: outcome table
 
@@ -350,9 +350,9 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 | **C-DVB** | H == F build | parameter count and key/shape set equal; built hier feed = the arm's; `uplink_grad` True in both | G-DVB evidence |
 | **C-LEAK** | SPEC sec. 2.5 leak tests at each launch commit (G-SUITE), each with its RED arm | **E-1** goal point and situation nodes information-disjoint, with a powered control; **E-2** the eval forward bit-identical under replaced future poses and every label key; **E-3** teacher/coin refused in eval, and a training forward without them raises | `stack/tests/test_r10_leaks.py` (FROM SOURCE header) |
 | **C-ECHO** | E-4, reported, not gated | the TGP beats the constant-velocity baseline (`beats_constant_velocity`), else the "goal" is an ego echo | s3fam `tgp_cell` |
-| **C-D1** (PROPOSED, read-time) | D-1 on the TRAINED R10-F s0 EMA-21,837, SMOKE20 tokens, both seeds: every tactical-head parameter ×2 (X-TAC's `D1_PREFIXES` = WP7's list) | plan **bit-identical** (tol 0, or 1e-4 m only under `PREREG_XTAC.md` answer 7's fallback). Positive control: the same intervention on R10-H s0 moves the plan on ≥ 1 token | X-TAC `K-CUT_D1` pattern |
+| **C-D1** (ACCEPTED, read-time) | D-1 on the TRAINED R10-F s0 EMA-21,837, the first 20 tokens of the navtrain sample (`--d1-scale 2.0`; sec. 9 item 9), both seeds: every tactical-head parameter ×2 (X-TAC's `D1_PREFIXES` = WP7's list) | plan **bit-identical** (tol 0, or 1e-4 m only under `PREREG_XTAC.md` answer 7's fallback). Positive control: the same intervention on R10-H s0 moves the plan on ≥ 1 token | X-TAC `K-CUT_D1` pattern |
 | **C-EQ** | **EQ-A1XC** (ruling D8 (d)) under each S3 arm's launch tree | A1X-C's `ckpt_ema_21837.pt` re-rolled on SMOKE20 reproduces its **Thor** read's SMOKE20 rows, every token, both seeds, ≤ 1e-4 m max abs. PASS ⇒ paired against that Thor read. FAIL ⇒ A1X-C re-read on that tree first (new PI go) | read kit `code/eq_a1xc.py` |
-| **C-EQHF** (PROPOSED) | H and F of a training-seed pair are paired under ONE eval tree | if their launch commits differ: R10-H's EMA-21,837 re-rolled under R10-F's tree on SMOKE20 reproduces R10-H's own rows ≤ 1e-4 m at both seeds, before any H − F pairing | read-kit extension |
+| **C-EQHF** (ACCEPTED, sec. 9 item 8) | H and F of a training-seed pair are paired under ONE eval tree | if their launch commits differ: R10-H's EMA-21,837 re-rolled under R10-F's tree on SMOKE20 reproduces R10-H's own rows ≤ 1e-4 m at both seeds, before any H − F pairing | read-kit extension |
 | **C-PREM** | `s3_premises` | bridge files byte-equal to `BRIDGE_PINS`; the run record carries `L8_ARGV` with the arm's feed; the seam carries `tgp_xy`; the const-table md5 (F) equals the sealed one | `2026-12-11-s3fam/code/s3_premises.py` |
 | **C-REACH** | D8 (c) reach check for S3 | the loaded model carries `r10_tgp`, `r10_goal_mod`, `r10_goal_sel` and `_r10_hier_feed` == the arm's; refuse otherwise | `r10_reach.CHECKS`: **no S3 entry yet** (R10S3-READKIT) |
 | **C-RUN** | the run finished as registered | `summary.json` `done` true with `r10_stop.stopped_at_step` 21,837 and `steps` 24,956; F-3 (LR and EMA of a stopped run = a full run's for k ≤ K) green at the launch commit | replaces D1's `final_step` check for S3 (R10S3-READKIT) |
@@ -392,7 +392,7 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
      * The only guard checks hypothesis NAMES (`refcv8_conditioning.py:852-858`).
      * Measured on the tiny build only (INHERITED, SPEC sec. 8.1): attention mass on the situation queries ≈ uniform (0.131 vs 5/38); a swap moves the lateral logits by up to 0.085 and flipped the selected candidate in 1 of 4 rows.
      * L8-B (maneuver teacher forcing) trains selection to trust this posterior MORE.
-     * **This card is written for the UNMASKED R10-H.** On the trained R10-H s0, E-5 (`measure_tac_situation_mixing`) is reported to the PI, beside and never a bar (PROPOSED).
+     * **This card is written for the UNMASKED R10-H.** On the trained R10-H s0, E-5 (`measure_tac_situation_mixing`) is reported to the PI, beside and never a bar (ACCEPTED).
 3. **Inference inputs: vision + nav + measured past ego motion.** No privileged channel.
    * **Vision:** the camera frames.
    * **Nav:** the nav command. "Nav is an INPUT at training AND inference" (CLAUDE.md:775).
@@ -417,7 +417,7 @@ Every comparison runs on both inference seeds with the **paired episode-cluster 
 | **R10S3-HIER-CONST** | build `r10_hier_const.json` on Thor (WP3 tool, train-set marginals); its md5 into `_R10S3_HIER_CONST_MD5` AND `s3_premises.CONST_TABLE_MD5` | MM (WP10) | R10-F tokens, R10-F reads |
 | **Q8** | is the tactical decoder's self-attention masked between the situation and action queries? | **PI (pending)** | see the note after this table |
 | **R10S3-XTAC-A1** | the sealed X-TAC read on A1 EMA-12,478. Its X-TACK outcome decides Q9: if ADVERSE, R10-H is respecified with F1-F5 at `const` by a pre-fire amendment. It also sizes R10-F's step-0 handicap (K-CUT) | PI read go, then MM | the R10-H s0 fire, if Q9's branch is to be honoured |
-| **R10S3-MECH** | **CLOSED 2026-12-14.** The kit and its amendment are built (`D-XTAC-A4-SEAL-1`, `D-R10S3-THORKIT-1`); the PI's read go is STILL OPEN. Was: extend the X-TAC kit for R10-H s0: an **O-TGP4** arm; the TGP feed (F6) in `FEED_NAMES` for K-SHUF; `tgp_xy` dumped. Plus its pre-data amendment fixing sec. 2.3's operational stop rule. Plus a PI read go | MM (build agent), PI (go) | the stop rule; hence the seed-1 launch (sec. 2.3, PROPOSED) |
+| **R10S3-MECH** | **CLOSED 2026-12-14.** The kit and its amendment are built (`D-XTAC-A4-SEAL-1`, `D-R10S3-THORKIT-1`); the PI's read go is STILL OPEN. Was: extend the X-TAC kit for R10-H s0: an **O-TGP4** arm; the TGP feed (F6) in `FEED_NAMES` for K-SHUF; `tgp_xy` dumped. Plus its pre-data amendment fixing sec. 2.3's operational stop rule. Plus a PI read go | MM (build agent), PI (go) | the stop rule; hence R10-F s0 and the seed-1 launch (sec. 2.3) |
 | **R10S3-STOP-NEXT** | **CLOSED 2026-12-14.** Fixed pre-data: the goal-nearest allowed candidate beats the own pick by >= 1.0 true PDMS at both inference seeds -> attached hierarchy features, else the goal-allocated group (`stop-next/GOAL_NEAREST.md`, `D-S3-STOP-NEXT-1`). Was: the measure that chooses between the two STOPPED-BY-RULE redesigns, e.g. a fan read of goal-consistent candidates near the GT 4 s pose | MM, before the mechanism check runs | STOPPED-BY-RULE's next arm |
 | **R10S3-READKIT** | **CLOSED 2026-12-14.** Built (`D-S3-READKIT-1`, `D-S3-OUTCOME-1`, `D-S3-FAMINPUT-1`, `D-S3-TGPSEAM-1`). Was: the S3 read kit: `r10_read.ARMS` + `r10_reach.CHECKS` entries for `r10s3h` / `r10s3f`; an **H − F pairing mode** (today the kit pairs arm vs A1X-C); F_train / F_inf / H1-H4 / the guard; the sample reads at 18,717 / 21,837; **the run-finished check rewritten for `--stop-at-step` (C-RUN)** by a pre-data ruling; the `s3_premises` call; `tgp_xy` in both arms' seams; C-D1 and C-EQHF | MM (build agent) | every S3 read |
 | **R10S3-ZG-F** | **CLOSED 2026-12-14.** The kit copied A1's list, which was wrong for BOTH arms; it now derives the list per arm (`D-R10S3-ZG-ALLOW-1`). Was: confirm the post-run zerograd allow-list of an `r10s3-f` run includes `_R10S3_F_DEAD_ROWS`; otherwise R10-F FAILs its gate by design | MM | R10-F done-marker |
@@ -436,9 +436,9 @@ If the ruling arrives after an S3 arm has trained, nothing trained is re-labelle
 * "what does not move" stated explicitly;
 * never a bar moved after data (Rule Zero, CLAUDE.md:60).
 
-**MM questions:**
-1. Do the PROPOSED operational readings stand?
-   * sec. 2.3: DECORATIVE at either seed AND O-TGP4 < 1.0 at both seeds;
+**MM questions of the draft (answered in sec. 9):**
+1. Do the proposed operational readings stand?
+   * sec. 2.3: DECORATIVE at either seed AND O-TGP4 < 1.0 at both seeds (answer: at BOTH seeds);
    * sec. 3.1: H2's mean over four cells, F_inf as the max over the four reads, H3 at both seeds of both pairs;
    * sec. 3.2: slope = the window rise, per pair, trip at either pair, threshold = the S3 sample F_inf;
    * sec. 3.3: D-b at log AND drive, the CAP GUARD gating R10-DD.
@@ -491,3 +491,7 @@ The card stays a **DRAFT** until the open items of sec. 8 close; these decisions
    * Kit: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-thor-read/`. Go files: one per navtest read, one for the sample reads and C-D1, one for the mechanism check.
 10. **The seal (MM, 2026-12-13):** the sealed card's FIRST LINE says SEALED with the date (no DRAFT, no NOT SEALED) and `PREREG_R10S3.sha256` beside it
    carries the sha256 of its bytes. `close_s3_pins.py` (`FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-close-pins/`) refuses anything else.
+11. **The text follows these decisions (MM, 2026-12-14, pre-data: before any S3 arm was bound and before the R10-BEV and R10-WPS reads).** PROPOSED is now ACCEPTED wherever items 1-9 accept it. Three body texts still said the
+   opposite of a decision and are corrected: sec. 2.3's stop rule ("EITHER" -> BOTH inference seeds, item 1; `r10_s3_outcome.py` always had BOTH), the note under the outcome table (per-arm dose controllers -> one fixed
+   weight, item 3; the gate profile already forbids the controllers), and C-D1's tokens (SMOKE20 -> the first 20 sample tokens, item 9). No bar, estimator, arm or outcome row moves. `seal_s3_card.py` (close-pins kit) fills
+   the remaining facts at the seal and refuses any text before this section that still says PROPOSED or DRAFT.
