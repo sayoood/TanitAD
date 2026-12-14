@@ -542,3 +542,33 @@
 * C:/Users/Admin/deepbank/sup/sup.py (copy: next_recov/bs4r/sup/) starts run_bs4_read.py and then dvkey/run_dvkey.py with their logs on C:, waits for a missing drive, relaunches a driver that died or stopped at a replay, and ends after three launches in a row without progress. 4 tests pass. Launched 15:45:57Z. State: sup.log, read.out, dvkey.out, read.state, sup.rc in that folder.
 * F: health (MEASURED, System log): id 153 (I/O retried) 102 times since 2026-11-29, all on disk 1; id 7 (bad block) 15 times on Harddisk1 on 12-07, 12-08 and 12-11. Disk 1 is F: today; disk numbers can change between starts, so the older entries are very likely F:, not proven. SMART counters need admin rights. F: needs a backup of what exists only there; the PI was told.
 * Copy of next_recov/{bs4r,bsr,bhd,dvkey,l2}, kit13, mm_bs and the handoff on C:/Users/Admin/deepbank/f_copy_20261213 (0.47 GB, no copy errors).
+* 2026-12-13T15:49:37Z MM: landed 24aedd21 (resumable replay, driver edits, supervisor, proof, handoff); ls-remote verified. BS4_SEQ.json was left out (a live file). The seed-0 replay goes on from window 640 since 15:49Z.
+
+## 2026-12-13 18:55Z drive inventory (PI: "Yes, both drives")
+* Read-only listing of E: and F: (names, sizes, dates), matched by size + name with C:, Google Drive, box 2, Thor, HF and git. Kit, listings and result: C:/Users/Admin/deepbank/drive_inventory (only_on_E_and_F.html, only_on_E_or_F_by_folder.csv, trained_models_only_here.csv).
+* MEASURED: own files 867 GB (423 GB each file once), Audi recordings 1,603 GB, TanitAD work 467 GB, other projects 307 GB have no copy elsewhere; public data 797 GB. Contents were not compared.
+* Deleted own temp: drive_inventory/{Fpart,F1,F2,F3}.tsv.gz, selftest.* and folder t (partial listings, about 45 MB, all kept in F.tsv.gz).
+* W 4.0 read: BS4_s0 replay done, BS4_s1 at 800 of 1,271 windows; three memory stops since 15:46Z; supervisor still running. No W 4.0 result.
+
+## 2026-12-14T03:18Z memory gates raised at the request of the REFe session
+
+- L2_BCE (REFe) stopped at 03:09Z, step 1,837 of 2,000, out of commit memory; it restarts from step 0. GPU on the dev box: hold until REFe says it is free.
+- My heavy jobs were idle 21:16Z to 03:10:57Z (read.out: waited 21302 s). measure_r10_e5.py (pid 10200, started 03:07:58Z, peak 9.05 GB, not mine) started just before the stop; timing only, not a proof.
+- Measured: headfit peak 8.38 GB of private commit. Replay peak below 6 GB (bound, not measured). Engine and read step: peak not measured.
+- New gates: read driver start 14.5 GiB, stop below 6.0 (were 8.5 and 3.5); per-window replays start 12.0, stop below 6.0. Files: C:/Users/Admin/deepbank/sup/sup.py, next_recov/dvkey/run_dvkey.py; earlier versions in C:/Users/Admin/deepbank/sup/old_gates.
+- sup/swap_gates.py waits for HEADFIT_BS4_s0.json, stops my supervisor and driver (PIDs 42884, 43532, 43612, 35476) and starts the supervisor again. Finished steps are skipped.
+- Next: headfit BS4_s1, BS block check, engine, RESULT_BS4.json, then the dvkey replays. No result is read yet.
+
+## 2026-12-14T03:28Z gates swapped; early read started
+
+- 03:24Z: headfit BS4_s0 done (HEADFIT_BS4_s0.json); supervisor and driver running again with 14.5 / 6.0.
+- headfit BS4_s1 waits for 14.5 GiB free. It is a beside read and never blocks the name, so C:/Users/Admin/deepbank/sup/early_read.py runs the block check, the engine and bs4_read.py first (same scripts, same environment; own cap + 6 GiB free). Output also copied to sup/early/. The driver repeats the three steps after the head fit; compare the two RESULT_BS4.json then.
+
+## 2026-12-14T04:16Z W 4.0 read: S-NO-EFFECT, HEAD-PARTIAL (MEASURED, next_recov/bs4r/early/RESULT_BS4.json)
+
+- D_S4 -0.413 m [-0.664, -0.134], seeds -0.406 / -0.421; r 0.214 / 0.061; controls P0, C1 to C5 pass. BS4 - BS -0.050 m [-0.184, +0.095].
+- Fresh guard: along MAE worse against T9r (+0.090 m) and against BS (+0.071 m), speed MAE worse against BS (+0.025 m/s). BS4 is not a candidate; W 1.0 stays the best B-s.
+- Own peaks (MEASURED): block check 0.77, engine 2.63, read 2.57 GiB.
+- HEADFIT_BS4_s1 is open (needs 14.5 GiB free; beside only). The driver then repeats engine and read; compare with early/.
+- run_dvkey.py --early runs since 04:13:55Z (log C:/Users/Admin/deepbank/sup/early_dvkey.out, rc early_dvkey.rc): replays BS, BHD, BS4, then the names. One copy at a time (dvkey.lock); start with own cap + 6 GiB free.
+- Next: the dvkey names, then the PI card (no larger W; input with a held-out probe first, or generalisation if HEAD-LOST).

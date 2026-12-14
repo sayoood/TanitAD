@@ -74,7 +74,8 @@ def head_ended(rc, t0):
 
 def main():
     b = H + "/bs4r"
-    st = supervise("read", [PY, "-I", "-u", b + "/run_bs4_read.py", "--start-gib", "8.5", "--kill-gib", "3.5"], E_IN + [b + "/run_bs4_read.py"],
+    # memory gates 14.5 / 6.0 GiB since 2026-12-14 (8.5 / 3.5 before): own peak 8.4 + 6 free, agreed with the REFe session
+    st = supervise("read", [PY, "-I", "-u", b + "/run_bs4_read.py", "--start-gib", "14.5", "--kill-gib", "6.0"], E_IN + [b + "/run_bs4_read.py"],
                    [b + "/replay/REC_*.npz", b + "/diag/DVHAT_*.json", b + "/HEADFIT_BS4_*.json", b + "/BS_BLOCK_CHECK.json", b + "/BESIDE_FAMILIES.json", b + "/RESULT_BS4.json", b + "/out/t1/*/T1_DONE"], read_ended)
     ok = st == "READS_DONE" or st.startswith("STOP_READ rc 2")
     open(b + "/run_bs4_read.rc", "w").write("RC 0\n" if st == "READS_DONE" else "RC 2\n" if ok else "RC 1\n")
