@@ -10,6 +10,7 @@ set -u; M=$RUN/markers; HERE=$RUN/kit; R=$PKG/refe
 ME="{\"job\": \"$L2_JOB\", \"pid\": $$, \"host\": \"$(hostname)\"}"
 export PYTORCH_NO_CUDA_MEMORY_CACHING=1                # Level 2's setting on this GPU (no WDDM spill)
 die() { echo "$1 $(date -u +%FT%TZ)" > $M/CHAIN.FAILED; say "CHAIN FAILED: $1"; exit 1; }
+source $HERE/l2bce_retry.sh; mkdir -p $RUN/aside      # a memory failure resumes training from <out>/state
 done_() { date -u +%FT%TZ > $M/$1.DONE; say "$1 DONE"; }
 ( set -o noclobber; echo $$ > "$RUN/chain.running" ) 2> /dev/null || { echo "chain.running exists: $(cat $RUN/chain.running)"; exit 9; }
 trap 'release_lock; rm -f "$RUN/chain.running"' EXIT
@@ -41,15 +42,21 @@ if [ ! -f $M/TRAIN.DONE ]; then
   say "trigger: $V"
   OD=$RUN/runs/$SD; ls $OD/state/state_*.json > /dev/null 2>&1 && say "resuming $SD from $(ls $OD/state/state_*.json | tail -1 | grep -oE '[0-9]{5}')"
   [ -e $OD ] && [ -n "$(ls -A $OD)" ] && ! ls $OD/state/state_*.json > /dev/null 2>&1 && die "$OD is not empty and holds no state to resume from: move it aside"
-  memgate train_x; take_lock train; memgate train_x; say "TRAIN start: $ARGS"
-  (cd "$R" && TANITAD_L2_GATE_TOKEN="$TOK" $PYD l2_train.py $ARGS > $RUN/logs/train.log 2>&1); rc=$?; release_lock
+  train_once() {
+    memgate train_x; take_lock train; memgate train_x; say "TRAIN start: $ARGS"
+    (cd "$R" && TANITAD_L2_GATE_TOKEN="$TOK" $PYD l2_train.py $ARGS > $RUN/logs/train.log 2>&1); local r=$?; release_lock; return $r
+  }
+  train_retry $OD $RUN/logs/train.log train_once; rc=$?
   [ $rc -eq 0 ] || die "TRAIN rc $rc: $(tail -2 $RUN/logs/train.log | tr '\n' ' ' | cut -c1-300)"
   $PYD -I $CH/l2_argv_tool.py assert_train $OD $AA 2000 > $RUN/logs/assert_train.log 2>&1 || die "TRAIN assert"; done_ TRAIN
 fi
 if [ ! -f $M/OOF.DONE ]; then
   [ -e $RUN/oof ] && [ -n "$(ls -A $RUN/oof)" ] && die "$RUN/oof is not empty"
-  memgate oof; take_lock oof; memgate oof; say "OOF start: $OARGS"
-  (cd "$R" && $PYD l2_train.py $OARGS > $RUN/logs/oof.log 2>&1); rc=$?; release_lock
+  oof_once() {
+    memgate oof; take_lock oof; memgate oof; say "OOF start: $OARGS"
+    (cd "$R" && $PYD l2_train.py $OARGS > $RUN/logs/oof.log 2>&1); local r=$?; release_lock; return $r
+  }
+  oof_retry $RUN/oof $RUN/logs/oof.log $RUN/aside oof_once; rc=$?
   [ $rc -eq 0 ] || die "OOF rc $rc: $(tail -2 $RUN/logs/oof.log | tr '\n' ' ' | cut -c1-300)"
   $PYD -I $CH/l2_argv_tool.py assert_oof $RUN/oof $AA 0,250,500,1000,2000 > $RUN/logs/assert_oof.log 2>&1 || die "OOF assert"; done_ OOF
 fi
