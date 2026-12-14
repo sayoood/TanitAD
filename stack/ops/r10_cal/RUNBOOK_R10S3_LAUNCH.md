@@ -13,6 +13,15 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 5. In gate / fire the filled md5s must EQUAL `launch_gate._R10S3_STR_LABELS_MD5` / `_R10S3_HIER_CONST_MD5`, and the store files' md5 must equal them (preflight `md5--r10-str-labels`, `md5--r10-hier-const`; a dry run off Thor prints `PF-SKIP`).
 6. A dosed admitted lever (R10-WPS / R10-BEV) runs a FIXED dose with its controller OFF (`build_r10s3_argv.py --dose <lever>=<w>`). Resolved since WP19 (`launch_gate._R10S3_FIXED_DOSE`: the S3 profile requires the fixed weight and forbids the controller flags); rehearsed 2026-12-14 at `r10bev` 19 (REPORT_REHEARSAL.md, addendum). If R10-BEV is admitted its weight is 19.0.
 
+## 0b. The driver (2026-12-14): sections 2 to 9 in one resumable command
+
+```bash
+bash FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-14-r10s3-gate-suites/r10s3_launch_driver.sh <C 40-hex> nt-r10s3h-s0 [first step] [last step]      # run detached on the dev box; state in C:/Users/Admin/r10s3_gate/<c12>_<arm>.driver.log, end in .done
+```
+Steps: 1 ship, 2 dry bind + pull the filled argv, 3 Thor suite, 4 bind, 5 dev-box half, 6 wait, 7 gate, 8 fire, 9 first checks. It stops at the first refusal; resume with that step's number. R10-F: start at step 2 (tree and suite exist).
+Gate and fire REFUSE without exactly one `pi_cost_approval_<arm>_*.json` for that arm at the pinned cap; R10-F's fire also needs `nt/R10S3F_RELEASED_<c12>.txt` (written by the MM after R10-H's mechanism read).
+Tested: 16 unit tests, step 5 and the stop path of step 6 for real. NOT yet run: steps 1 to 4 and 7 to 9 on Thor. The sections below stay the reference for each step.
+
 ## 1. Preconditions (check, do not assume)
 
 | # | what | closed by |
@@ -24,7 +33,7 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 | P5 | the stores exist: `grep -l DONE /home/nvidia/r8ns/nt/labels/r10_s3/*.status` shows `ZZWP10-DONE` and `ZZHIERAUX-DONE`; `md5sum` them against P4 | MM |
 | P6 | nothing trains or reads on Thor: no `sup_refcv[7].sh` process, `nvidia-smi --query-compute-apps` empty, and the read queues ahead of S3 are done or waiting on the GPU lock | -- |
 | P7 | A1's source on Thor: `nt/runs/nt-a1-s0/{ckpt.pt,model_ema.pt}` (step 12,478) | `ls -l` |
-| P8 | a1x tools: `/home/nvidia/r8ns/nt/a1x_tools/{a1x_stage.sh,a1x_r2_check.py}` | `ls` |
+| P8 | a1x tools: `/home/nvidia/r8ns/nt/a1x_tools_bde8fb192c0c/{a1x_stage.sh,a1x_r2_check.py}` (the plain `a1x_tools` does NOT exist on Thor, MEASURED 2026-12-14) | `ls` |
 | P9 | disk `df -BG /home/nvidia/r8ns/nt` >= 20 GB; sweep your own scratch first | `df` |
 | P10 | argv manifests generated at the admitted set and committed: `python stack/scripts/build_r10s3_argv.py --admitted <set> [--dose l=w] --out-dir stack/ops/runs.d`, then `... --check` silent | MM |
 
@@ -55,7 +64,7 @@ Run the Thor-bound suite for `C` (`suite_bound.json`, as for R10-BEV / R10-WPS).
 
 ```bash
 export C=<40-hex> C12=${C:0:12} CODE=/home/nvidia/r8ns/nt/launch_tree_r10s3_$C12 COMMIT=$C OUT_ROOT=/home/nvidia/r8ns/nt
-export A1X_TOOLS=/home/nvidia/r8ns/nt/a1x_tools MIN_FREE_G=20 PYTHON=/home/nvidia/venvs/tanitad-train/bin/python
+export A1X_TOOLS=/home/nvidia/r8ns/nt/a1x_tools_bde8fb192c0c MIN_FREE_G=20 PYTHON=/home/nvidia/venvs/tanitad-train/bin/python
 export R10S3_STR_LABELS=<store path> R10S3_STR_LABELS_MD5=<md5 = P4>
 export R10S3_HIER_CONST=<r10_hier_const.json path> R10S3_HIER_CONST_MD5=<md5 = P4>     # R10-F needs these; R10-H does not read them
 K="bash $CODE/stack/scripts/r10s3_prelaunch.sh"; ARM=nt-r10s3h-s0                       # then nt-r10s3f-s0
