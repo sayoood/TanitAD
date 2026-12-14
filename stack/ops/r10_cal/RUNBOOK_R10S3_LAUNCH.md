@@ -33,7 +33,8 @@ Closing P1-P4 is a reviewed code change to `launch_gate.py`; re-run `tests/test_
 ## 2. Dev box: pinned half, export, ship
 
 F: needs >= 22 GB free first (the run extracts the full commit, ~14.5 GB, under `--suite-work`; sweep dead tars; `--suite-work` may name another NTFS drive with that room, never exFAT E:). Other sessions' trainings on the
-dev box come first: agree the time with them (memory, and one pinned test uses the GPU). Run G-SUITE-PINNED for commit `C` on the clean tree (`launch_gate.py check ... --profile r10s3-h --checks G-SUITE-PINNED`; repeat for `r10s3-f`), keep the evidence dirs.
+dev box come first: agree the time with them. The limit is MEMORY (~5.5 GB commit), not the GPU: the run is `--cpu-only` and its one CUDA test is a registered skip (corrected 2026-12-14; the last 12 passes ran so).
+Script: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-14-r10s3-gate-suites/r10s3_devbox_pinned.sh <C> <arm> <Thor-filled argv>`, one run per arm (evidence is bound to the argv sha256), ~55 min; it waits for 12 GB free commit, ships the evidence on PASS. The filled argv exists after the dry bind (sec. 5), so run sec. 3 to 5 first. Run G-SUITE-PINNED for commit `C` on the clean tree (`launch_gate.py check ... --profile r10s3-h --checks G-SUITE-PINNED`; repeat for `r10s3-f`), keep the evidence dirs.
 ```bash
 C=<40-hex>; C12=${C:0:12}
 git -C C:/Users/Admin/tanitad-push ls-remote origin agent/arch-inf-20260803        # must print $C or a descendant
