@@ -1,0 +1,5 @@
+#!/bin/bash
+# run_strat.sh <name-a> <dir-a> <seed-a> <name-b> <dir-b> <seed-b> <out tag> -- MM 4a3d05, 2026-12-14: STRATEGIC family of one Thor navtest pair, B minus A (CPU, dev box; run through mrun.sh 1.1).  Same program and estimator as the A1 / A1X-C / R10-SCR reads.
+set -u; R=C:/Users/Admin/r10s3_gate/strat; I=$R/FlyWheels/TanitAD_EvalFlyWheel/incoming; export CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TANITAD_REPO=$R REFE_EVAL_DIR="$R/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval"
+C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I $I/2026-12-11-s3fam/code/s3fam.py --inputs E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz \
+  --seam-a "$2/seam_$3.npz" --seam-b "$5/seam_$6.npz" --name-a "$1" --name-b "$4" --label "$4 $6 minus $1 $3, navtest, EMA 21,837, both rolled on Thor" --out "$R/out/s3fam_$7.json" > "$R/out/s3fam_$7.log" 2>&1; echo "rc=$?"; tail -n 1 "$R/out/s3fam_$7.log" | cut -c1-300
