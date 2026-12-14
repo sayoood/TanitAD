@@ -80,3 +80,19 @@ Stand-in inputs of the real size and format (2,089 sample clips at two seeds, 22
 | Can the real pool fall short? | No: exactly 20,000 clips, none in a held-out log (0 of 108), and the probe stops instead of skipping a clip |
 
 The SCR-REWEIGHT fit at full size is still running; its result goes into the loop state.
+
+## Addendum 4, 2026-12-14 05:00 local: SCR-REWEIGHT's fit at full size, and E-5 on real clips
+
+**SCR-REWEIGHT `fit-eval`, stand-in inputs at the real size (2,089 clips x 2 seeds), never a reading:** rc 0, all 13 controls pass (pick identity 2,089 / 2,089; the leak arm recovers 0.976; the shuffled labels gain nothing), verdict and both pick seams written. Cost 63 min on the busy dev box, 0.65 GB (the card estimated 32 min).
+
+**E-5 (`measure_r10_e5.py`, tools tree 413d09f7 = the shipped one), dev-box CPU, 5 of the 139 eval clips, the real label files:**
+
+| Step | Result |
+|---|---|
+| Model build, A1X-C and A1, with the run configs | OK |
+| Eval dataset: clip cache, v8 labels, clip clock, v9 eval release, speed sidecar | OK, 855 of 855 windows fed |
+| Measurement, 4 windows, batch 2 | OK for both models; 5 situation and 16 action queries, 2 layers, no output missing; the JSON carries the schema tag the chain checks |
+
+The trial turned the trunk's bf16 autocast off (`scripts/e5_cpu_trial.py`): this CPU only emulates bf16 and one forward took more than 5 min. Thor runs bf16 on the GPU as usual. The runner needs three side files next to their data files (`v9_labels_eval139.manifest.json`, `refcv6_speed_max_v8_eval.jsonl.meta.json`, `clip_clock_nt.jsonl.meta.json`); all three exist on Thor. No fault found. 4 windows are a function check, not a measurement.
+
+**Still not covered by any trial:** the full WP10 build (99,400 rows), PDMS scoring of new rolls, the GPU path on Thor.
