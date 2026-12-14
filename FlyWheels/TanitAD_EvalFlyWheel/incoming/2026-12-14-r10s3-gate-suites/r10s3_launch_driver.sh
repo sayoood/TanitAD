@@ -2,6 +2,7 @@
 # r10s3_launch_driver.sh -- one S3 arm from "commit C is on GitHub" to "training runs". MM 4a3d05, 2026-12-14, after R10-BEV's rl2_driver.sh (fired 2026-12-13).
 # usage: bash r10s3_launch_driver.sh <C 40-hex> <nt-r10s3h-s0 | nt-r10s3f-s0> [first step, default 1] [last step, default 9]
 #  1 ship the tree   2 dry bind (fills the argv) + pull it   3 Thor suite (one per commit)   4 bind (GPU, ~2 h)   5 dev-box half (~55 min)
+#    step 3 first waits until Thor's read / label / probe queues are gone (the suite's tests start files named like the trainer; a queue that sees one skips its step)
 #  6 wait for 3 + 4 + 5   7 dry gate, gate (PI approval file needed)   8 dry fire, fire (needs the gate's PASS token)   9 first-minutes checks
 # Grep-only polls; stops at the FIRST refusal (ZZR10S3-STOP in the .done file). Resume = the same command with the step that stopped. R10-F: start at 2 (tree and suite exist).
 set -u
@@ -20,7 +21,9 @@ say "ZZR10S3-START C=$C arm=$ARM steps $FROM..$TO"
 if on 1; then bash "$KIT/r10s3_ship_tree.sh" "$C" > "$T.ship.log" 2>&1; grep -q '^ZZR10S3SHIP-OK' "$T.ship.log" || die "ship: $(tail -n 1 "$T.ship.log")"; say "1 tree shipped"; fi
 if on 2; then scp -q -o BatchMode=yes "$KIT/r10s3_thor_modes.sh" "$H:$MODES" || die "scp modes"; dry drybind ZZNTBIND-DRYOKZZ
   F="$NT/r10s3_filled/$C12/$ARM.argv.json"; scp -q -o BatchMode=yes "$H:$F" "$FILLED" || die "pull the filled argv"; [ "$(sha256sum < "$FILLED" | cut -c1-64)" = "$(rsh "sha256sum < $F" | cut -c1-64)" ] || die "filled argv differs after the pull"; say "2 filled argv sha256 $(sha256sum < "$FILLED" | cut -c1-16)"; fi
-if on 3; then A1XS_COMMIT="$C" bash "$KIT/r10s3_thor_suite.sh" > "$T.suite.log" 2>&1; grep -q ZZA1XSUITE-STARTED-OKZZ "$T.suite.log" || die "suite launch: $(grep REFUSED "$T.suite.log" | head -n 1)"; say "3 Thor suite started"; fi
+if on 3; then for i in $(seq 1 200); do q="$(rsh "bash $MODES $C $ARM queues" | tail -n 1)"; [ "$q" = ZZR10S3QUEUES-NONE ] && break; [ $((i % 6)) = 1 ] && say "3 waiting for Thor's queues: ${q:-no answer}"; sleep 240; done
+  [ "$q" = ZZR10S3QUEUES-NONE ] || die "Thor's queues still alive after 13 h: ${q:-no answer} (the suite beside them can make them skip a read)"
+  A1XS_COMMIT="$C" bash "$KIT/r10s3_thor_suite.sh" > "$T.suite.log" 2>&1; grep -q ZZA1XSUITE-STARTED-OKZZ "$T.suite.log" || die "suite launch: $(grep REFUSED "$T.suite.log" | head -n 1)"; say "3 Thor suite started"; fi
 if on 4; then r="$(bg bind)"; case "$r" in pid*) say "4 bind started $r";; *) die "bind: an earlier output file exists: read it, then resume at 5 (it passed) or use a new commit";; esac; fi
 if on 5; then L="$T.devbox.log"; rm -f "$L.end"; [ -s "$FILLED" ] || die "no $FILLED (run step 2)"
   cat > "$T.devbox.cmd" <<CMD

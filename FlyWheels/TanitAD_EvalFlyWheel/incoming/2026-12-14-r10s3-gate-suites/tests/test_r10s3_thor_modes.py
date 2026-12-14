@@ -59,3 +59,21 @@ def test_R10F_fires_only_after_its_release(tmp_path):
 def test_other_arms_modes_and_a_missing_tools_folder_refuse(tmp_path):
     tree(tmp_path); assert run(tmp_path, "nt-r10bev-s0", "bind")[0] == 10 and run(tmp_path, H, "nope")[0] == 10
     shutil.rmtree(tmp_path / "a1x_tools_bde8fb192c0c"); rc, o = run(tmp_path, H, "bind"); assert rc == 10 and "missing" in o
+
+
+def _proc(root, **procs):
+    for pid, argv in procs.items(): d = root / pid.strip("p"); d.mkdir(parents=True); (d / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in argv))
+
+
+def _queues(tmp_path):
+    e = dict(os.environ, R10S3_NT=px(tmp_path), R10S3_PROC=px(tmp_path / "proc")); r = subprocess.run([BASH, px(SH), C, H, "queues"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=e, timeout=60); return r.returncode, r.stdout.strip()
+
+
+def test_queues_sees_each_armed_queue_by_its_file_name_and_nothing_else(tmp_path):
+    _proc(tmp_path / "proc", p1=("bash", "/nt/kit/other.sh"), p2=("bash", "-c", "ps | grep thor_run_queue.sh; echo"), p3=("python", "refc_v3_train.py")); assert _queues(tmp_path) == (0, "ZZR10S3QUEUES-NONE")
+    _proc(tmp_path / "proc", p4=("bash", "/nt/thor_kit2/thor_run_queue2.sh"), p5=("bash", "/nt/r10rl_kit/thor_r10rl_stage0.sh"), p6=("bash", "/nt/thor_kit2/thor_run_queue2.sh"))
+    assert _queues(tmp_path) == (0, "ZZR10S3QUEUES-ALIVE thor_r10rl_stage0.sh thor_run_queue2.sh")
+
+
+def test_the_driver_asks_for_the_queues_before_it_starts_the_suite():
+    s = (SH.parent / "r10s3_launch_driver.sh").read_text(encoding="utf-8"); a, b, c = s.index("$ARM queues"), s.index("ZZR10S3QUEUES-NONE ] || die"), s.index('bash "$KIT/r10s3_thor_suite.sh"'); assert a < b < c

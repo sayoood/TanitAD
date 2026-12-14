@@ -20,7 +20,8 @@ bash FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-14-r10s3-gate-suites/r10s3_
 ```
 Steps: 1 ship, 2 dry bind + pull the filled argv, 3 Thor suite, 4 bind, 5 dev-box half, 6 wait, 7 gate, 8 fire, 9 first checks. It stops at the first refusal; resume with that step's number. R10-F: start at step 2 (tree and suite exist).
 Gate and fire REFUSE without exactly one `pi_cost_approval_<arm>_*.json` for that arm at the pinned cap; R10-F's fire also needs `nt/R10S3F_RELEASED_<c12>.txt` (written by the MM after R10-H's mechanism read).
-Tested: 16 unit tests, step 5 and the stop path of step 6 for real. NOT yet run: steps 1 to 4 and 7 to 9 on Thor. The sections below stay the reference for each step.
+**Step 3 waits until Thor's read / label / probe queues are gone** (up to 13 h): the suite's tests really start files named like the trainer and its supervisor, and a queue that sees one refuses its next step, i.e. skips a read. To put S3 first, stop the waiting queue (never a running read) and relaunch it after S3.
+Tested: 18 unit tests; steps 1 and 2 for both arms on Thor with a never-pushed trial commit (real label md5s, `r10bev` admitted, no cost cap: gate and fire REFUSED as they must); step 5 and the stop path of step 6 on the dev box. NOT yet run: steps 3, 4 and 7 to 9 on Thor. The sections below stay the reference for each step.
 
 ## 1. Preconditions (check, do not assume)
 
