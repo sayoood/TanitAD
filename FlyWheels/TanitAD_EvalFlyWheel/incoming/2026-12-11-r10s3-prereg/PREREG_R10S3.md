@@ -455,9 +455,11 @@ The card stays a **DRAFT** until the open items of sec. 8 close; these decisions
    needs the stronger reading; a split across inference seeds is reported to the PI and the chain continues.
 2. **Yes: the seed-1 pair waits for the mechanism check**, and since 2026-12-13 so does R10-F s0 (sec. 2.3 item 2): the pod is gone and Thor does one
    thing at a time. Cost ~2.1 to 2.4 h, once.
-3. **A dosed admitted lever gets a FIXED dose in S3, identical in H and F.** Its controller is OFF in both arms; the weight is its S2 arm's controlled
-   weight at the read step 21,837 (MEASURED from that arm's `metrics.jsonl`, stamped in the card before the fire). H and F then differ in the L8
-   switch only. Each arm's dose share is reported beside, never a bar; a share outside the lever's band in BOTH arms is reported to the PI.
+3. **A dosed admitted lever gets a FIXED dose in S3, identical in H and F.** Its controller is OFF in both arms; the weight is the **time mean of its S2
+   arm's weight in effect from its first step to the read step 21,837** (the step-weighted mean of `dcb_w_eff`, 3 significant digits, MEASURED from
+   that arm's `metrics.jsonl`, stamped in the card before the fire). CHANGED 2026-12-14, pre-data and before any R10-BEV result: the earlier draft took
+   the weight AT 21,837. One dose reading mostly measures its batch, so that value is whichever clamp edge the last batch pushed it to, not the dose the
+   arm was trained and read at (`2026-12-05-r10bev-build/dose-noise/DOSE_NOISE.md`). H and F then differ in the L8 switch only. Each arm's dose share is reported beside, never a bar; a share outside the lever's band in BOTH arms is reported to the PI.
 4. **Yes: NULL (FAMILY-GUARD) names the uplink-OFF R10-H as its next arm** (the planner gradient into `phi_tac` is the first suspect when PDMS rises
    while a TACTICAL / STRATEGIC cell falls).
 5. **Admissibility wording (sec. 7):** "inference reads vision + nav (an input, PI) + MEASURED past ego motion incl. yaw rate (PI ruling 2026-10-17,

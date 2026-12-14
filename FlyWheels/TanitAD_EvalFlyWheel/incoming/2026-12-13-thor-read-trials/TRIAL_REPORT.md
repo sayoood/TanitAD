@@ -67,3 +67,16 @@ Rehearsed end to end (`scripts/rehearse_reads.sh` with `fakessh.sh`): the real s
 **A noise floor for the slice rows (MEASURED, T1-family, pod backend, one checkpoint):** A1X-C read against itself at the other inference seed gives **8 "separated worse" slice rows** (cap1 PDMS / DAC / EP, cap2 TTC x 2, cap2-right PDMS, cap3-right TTC, cap6-red TTC), up to 2.5 points on small slices: 4 rows in each direction. So a slice row separated at one seed only is not evidence about a lever. This does not measure how often a row separates at both seeds by chance: in a swap the two deltas are mirror images, so that cannot happen by construction.
 
 **Tomorrow:** `scripts/read_after_thor.sh a1xc`, then `r10bev`, then `r10wps`.
+
+## Addendum 3, 2026-12-14 03:05 local: the last step of the R10-RL stage 0, at full size
+
+Stand-in inputs of the real size and format (2,089 sample clips at two seeds, 22,500 pool clips, 108 held-out logs), tiled with noise from 40 + 4 clips of my own CPU trial. **Not a reading of any model.** The reader file is byte-identical to the one shipped to Thor.
+
+| Check | Result |
+|---|---|
+| `r10rl_probe_read.py`, the runbook's command | rc 0; P0, R1, R2, L1, the curve at 5,000 / 10,000 / 20,000 and the shuffled control are all filled; an outcome row is reached |
+| Cost on the dev box, 3 threads | 12 min, 1.9 GB |
+| First try with 18,408 pool clips after the hold | NO_VERDICT: the curve needs the 20,000 fit |
+| Can the real pool fall short? | No: exactly 20,000 clips, none in a held-out log (0 of 108), and the probe stops instead of skipping a clip |
+
+The SCR-REWEIGHT fit at full size is still running; its result goes into the loop state.
