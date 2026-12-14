@@ -16,9 +16,11 @@ Tool: `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-13-r10s3-close-pins/close
 
 ```bash
 $PY $TOOL/seal_s3_card.py --draft $T/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-r10s3-prereg/PREREG_R10S3.md --out-dir <dir> --date <YYYY-MM-DD> --admitted none|r10bev [--dose r10bev=19.0] \
-    --read-outcome r10bev=<outcome> --read-outcome r10wps=<outcome> --str-labels-md5 <md5> --hier-const-md5 <md5> --xtac-a1 <X-TACK outcome>
+    --read-outcome r10bev=<outcome> --read-outcome r10wps=<outcome> --str-labels-md5 <md5> --hier-const-md5 <md5> --xtac-a1 <X-TACK outcome> \
+    --read-kit $T/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-07-r10-arm-read/code/r10_s3.py
 ```
-It writes the sealed card + `.sha256`, fills only the rows the draft names as open, and refuses a lever whose own read is not PASS. R10-BEV's fixed weight, if admitted: **19.0** (`mean_dose.py`, 2026-12-14). Copy both files over the draft, then step 1.
+It writes the sealed card + `.sha256`, fills only the rows the draft names as open, and refuses a lever whose own read is not PASS. R10-BEV's fixed weight, if admitted: **19.0** (`mean_dose.py`, 2026-12-14). Copy both files over the draft, then step 1. `--read-kit` writes the card's sha256 into `r10_s3.CARD_SEALED_SHA256` (without it no S3 number is presentable): land that file with the card. The Thor S3 read kit
+needs the same two files as `s3/PREREG_R10S3.md` and `s3/PREREG_R10S3.sha256.txt`.
 
 ## 1. Close (work in a clean checkout of the tip you will land on; `T` = its root)
 

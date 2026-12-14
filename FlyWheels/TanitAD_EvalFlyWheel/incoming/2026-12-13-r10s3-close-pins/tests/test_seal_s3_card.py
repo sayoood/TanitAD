@@ -43,6 +43,17 @@ def test_RED_every_refusal_fires(kw, msg):
     with pytest.raises(S.Refused, match=msg): S.seal(TXT, **{**BASE, **kw})
 
 
+def test_the_read_kit_gets_the_cards_sha_once(tmp_path):
+    src = (KIT.parent / "2026-12-07-r10-arm-read" / "code" / "r10_s3.py").read_bytes(); k = tmp_path / "r10_s3.py"; k.write_bytes(src)
+    a = ["--draft", str(CARD), "--date", "2026-12-15", "--admitted", "none", "--read-outcome", "r10bev=NULL", "--read-outcome", "r10wps=NULL", "--str-labels-md5", "1" * 32, "--hier-const-md5", "2" * 32, "--read-kit", str(k)]
+    assert S.main(a + ["--out-dir", str(tmp_path / "o"), "--xtac-a1", "WEAK"]) == 0
+    sha = hashlib.sha256((tmp_path / "o" / "PREREG_R10S3.md").read_bytes()).hexdigest(); out = k.read_bytes()
+    assert f'CARD_SEALED_SHA256 = "{sha}"\n'.encode() in out and b"SEALED 2026-12-15" in out and out.count(b"\n") == src.count(b"\n"); compile(out, "r10_s3.py", "exec")
+    assert len([1 for x, y in zip(src.split(b"\n"), out.split(b"\n")) if x != y]) == 2
+    assert S.main(a + ["--out-dir", str(tmp_path / "o"), "--xtac-a1", "WEAK"]) == 0 and k.read_bytes() == out                  # same card: no-op
+    assert S.main(a + ["--out-dir", str(tmp_path / "p"), "--xtac-a1", "OTHER"]) == 2 and not (tmp_path / "p").exists() and k.read_bytes() == out   # another card: refused, nothing written
+
+
 def test_RED_a_leftover_proposal_refuses():
     with pytest.raises(S.Refused, match="PROPOSED"): S.seal(TXT.replace("**Operational reading.**", "**Operational reading.** PROPOSED:"), **BASE)
 

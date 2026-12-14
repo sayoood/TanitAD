@@ -548,7 +548,7 @@ def test_OFF_nothing_existing_imports_the_outcome_module_and_the_S3_surface_is_u
     for fn in ("r10_s3.py", "r10_read.py", "dry_run.py", "r10_reach.py", "r10_rules.py", "eq_a1xc.py", "build_r10_scripts.py"):
         src = open(os.path.join(KIT_CODE, fn), encoding="utf-8").read()
         assert "r10_s3_outcome" not in src, fn
-    assert set(S3.ARMS) == {"r10s3h", "r10s3f"} and S3.CARD_SEALED_SHA256 is None and S3.SCHEMA == "r10_s3-1" and S3.EQHF_TOL_M == 1e-4
+    assert set(S3.ARMS) == {"r10s3h", "r10s3f"} and (S3.CARD_SEALED_SHA256 is None or len(S3.CARD_SEALED_SHA256) == 64) and S3.SCHEMA == "r10_s3-1" and S3.EQHF_TOL_M == 1e-4
     assert RR.MIN_N_SLICE == 50 and RR.GUARD_METRICS == ("NC", "DAC", "TTC", "EP") and RR.SEEDS == ("s0", "s1")
     try:
         import r10_read as R
