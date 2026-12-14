@@ -49,11 +49,11 @@ SITS = ("a_steady", "b_braking", "c_stopped_queue", "d_cut_in", "e_leaving")
 # ---- per-arm encoding of the SEALED arm-specific text. Add an entry only from the arm's sealed card. ---------------------------------------
 ARMS = {
     "r10bev": {
-        "run": "nt-r10bev-s0", "tag": "rb", "sealed": "PREREG_R10BEV.md (blob f40878bd) + AMENDMENT1 + CLARIFICATION_1; sec. 8 S1-S5 override sec. 1-7",
+        "run": "nt-r10bev-s0", "tag": "rb", "sealed": "PREREG_R10BEV.md (blob f40878bd) + AMENDMENT1 + CLARIFICATION_1 + AMENDMENT2 (sha256 ead37051: w_cal 19.8, clamp 16.5-23.1); sec. 8 S1-S5 override sec. 1-7",
         "expected_moves": ["CAP-4 (DAC up; prediction 1)", "CAP-9 (free space; n 91 in CAP-0, decides nothing below its power)"],
         "claim": "H-R10-BEV-1", "named_next": None, "head_re": None, "batch_parts": None, "telemetry": ["r10_bev_sem_miou"],
         "term_key": "r10_bev_sem", "labelled_key": "r10_bev_n_labelled", "batch_key": "r10_bev_n_windows",
-        "dose": {"target": 0.10, "band": [0.05, 0.15], "bounds": [49.4, 69.2], "every": 500, "row_key": "dcb_share_read", "w_key": "dcb_w_eff"},
+        "dose": {"target": 0.10, "band": [0.05, 0.15], "bounds": [16.5, 23.1], "every": 500, "row_key": "dcb_share_read", "w_key": "dcb_w_eff"},
         "prediction_1": "DAC rises: R10-BEV DAC minus A1X-C DAC has paired CI-lo > 0 at both inference seeds (sec. 2, HYPOTHESIS)",
         "prediction_2": "the bev_wp knockout cost rises (X3 instrument); needs its own PI go (S4); NOT TESTED without it",
     },

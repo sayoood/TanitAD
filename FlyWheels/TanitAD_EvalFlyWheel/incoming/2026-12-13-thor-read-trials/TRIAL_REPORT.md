@@ -51,3 +51,19 @@ Faults 2 to 4 would also have held up every read: the hier-aux chain waits for `
 
 **Still not covered:** PDMS scoring of the new rolls, the GPU, WP10 on all 99,400 rows, E-5's dataset build.
 `scripts/watch_chains.sh` wakes the MM if a chain refuses or dies.
+
+## Addendum 2, 2026-12-14 01:00 local: the evaluation on the dev box
+
+Rehearsed end to end (`scripts/rehearse_reads.sh` with `fakessh.sh`): the real scripts, the real training log and launch-gate files of both runs, and A1X-C's banked navtest files standing in for the new scores (its two inference seeds swapped). **No number here is a reading of R10-BEV or R10-WPS.**
+
+| Step | Result |
+|---|---|
+| A1X-C: pull, backend check | work; a copy of itself reads 0.0 difference |
+| R10-BEV: F_inf, pull, families, verdict | work, about 2 minutes; every control passes |
+| R10-WPS (stopped run): pull, families, verdict | work; outcome INVALID-DOSE, not presentable, as expected for this run |
+
+**Fault 5, fixed:** `r10_read.py` held Amendment 1's clamp for R10-BEV, [49.4, 69.2]. The run was launched under the sealed Amendment 2, [16.5, 23.1]. The outcome rule (mean share in [0.05, 0.15]) does not use the clamp, but the card (sec. 8 S2.4) also orders a finding: "the clamp, not the controller, set the dose" when more than half the firings sit at one edge. The old values reported all 13 firings as outside the clamp and that finding as false; the right ones give 7 at the lower edge, 5 at the upper, finding true. Two new tests; one compares the reader with `launch_gate._R10B_DOSE_CAL` and the launched argv.
+
+**A noise floor for the slice rows (MEASURED, T1-family, pod backend, one checkpoint):** A1X-C read against itself at the other inference seed gives **8 "separated worse" slice rows** (cap1 PDMS / DAC / EP, cap2 TTC x 2, cap2-right PDMS, cap3-right TTC, cap6-red TTC), up to 2.5 points on small slices: 4 rows in each direction. So a slice row separated at one seed only is not evidence about a lever. This does not measure how often a row separates at both seeds by chance: in a swap the two deltas are mirror images, so that cannot happen by construction.
+
+**Tomorrow:** `scripts/read_after_thor.sh a1xc`, then `r10bev`, then `r10wps`.

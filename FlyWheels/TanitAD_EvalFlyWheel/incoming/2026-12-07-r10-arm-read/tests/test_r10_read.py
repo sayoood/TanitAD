@@ -596,8 +596,32 @@ def test_wps_encoded_fields_are_the_cards_and_r10bev_is_unchanged():
     assert (d["row_key"], d["w_key"], d["clamp_key"]) == ("dose_r10_wps_share", "dose_r10_wps_w", "dose_r10_wps_clamped") and RR.DOSE_SKIP_FIRINGS == 2
     assert (a["labelled_key"], a["batch_key"], a["nonzero_key"], a["term_key"], a["labelled_ne"]) == ("r10_wps_n_labelled", "r10_wps_n_windows", "r10_wps_n_wp", "r10_wps", True)
     assert a["claim"] == "H-R10-WPS-1" and a["named_next"] == "R10WPS" and a["prediction_2"] is None and a["run"] == "nt-r10wps-s0"
-    assert bev["dose"] == {"target": 0.10, "band": [0.05, 0.15], "bounds": [49.4, 69.2], "every": 500, "row_key": "dcb_share_read", "w_key": "dcb_w_eff"}   # no clamp_key: the old default
+    assert bev["dose"] == {"target": 0.10, "band": [0.05, 0.15], "bounds": [16.5, 23.1], "every": 500, "row_key": "dcb_share_read", "w_key": "dcb_w_eff"}   # Amendment 2; no clamp_key: the old default
     assert "labelled_ne" not in bev and "nonzero_key" not in bev and "term_on_glive" not in bev
+
+
+def test_r10bev_clamp_is_the_launched_one():
+    """The reader's clamp must equal the launch gate's pin AND the launched argv. Until 2026-12-14 it held Amendment 1's [49.4, 69.2], so every firing of the Amendment 2 run read as outside the clamp."""
+    root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 5))
+    lg, av = os.path.join(root, "stack", "scripts", "launch_gate.py"), os.path.join(root, "stack", "ops", "runs.d", "nt-r10bev-s0.argv.json")
+    if not (os.path.isfile(lg) and os.path.isfile(av)):
+        pytest.skip("needs the repo tree (stack/scripts/launch_gate.py, stack/ops/runs.d)")
+    import re
+    pin = re.findall(r'^_R10B_DOSE_CAL(?:: [^=\n]+)? = \{[^}\n]*"bounds": "([0-9.]+),([0-9.]+)"', open(lg, encoding="utf-8").read(), re.M)
+    a = json.load(open(av, encoding="utf-8"))
+    a = a["argv"] if isinstance(a, dict) else a
+    want = [float(x) for x in a[a.index("--r10-bev-w-bounds") + 1].split(",")]
+    assert len(pin) == 1 and [float(x) for x in pin[0]] == want == R.ARMS["r10bev"]["dose"]["bounds"]
+
+
+def test_the_real_amendment2_firings_are_inside_the_clamp_and_the_clamp_set_the_dose():
+    """The running R10-BEV's first 13 firings (MEASURED 2026-12-14, Thor metrics.jsonl, steps 12,500-18,500; PARTIAL, no outcome is read here)."""
+    w = [16.5, 16.653961684771247, 16.5, 16.5, 16.5, 23.1, 23.1, 23.1, 23.1, 16.5, 16.5, 23.1, 16.5]
+    rows = [{"step": 12500 + 500 * i, "dcb_share_read": 0.1, "dcb_w_eff": x} for i, x in enumerate(w)]
+    e = RR.dose_check(rows, bounds=tuple(R.ARMS["r10bev"]["dose"]["bounds"]))["clamp_edges"]
+    assert e["outside_bounds"] == [] and (e["n_at_lo"], e["n_at_hi"]) == (7, 5) and e["clamp_not_controller_set_the_dose"] is True
+    old = RR.dose_check(rows, bounds=(49.4, 69.2))["clamp_edges"]                       # RED: the stale clamp
+    assert len(old["outside_bounds"]) == 13 and old["clamp_not_controller_set_the_dose"] is False
 
 
 @pytest.mark.parametrize("sh", [0.03, 0.17])

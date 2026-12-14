@@ -119,7 +119,7 @@ def build(root, *, shift=(0.04, 0.04), dac_drop=(0.0, 0.0), slice_hurt=None, hur
     os.makedirs(rd, exist_ok=True)
     rows = [{"step": 12478, "conflict_controls": {"ok": True}}]
     sh = list(shares) if shares is not None else [0.10] * 25
-    w = [59.3, 69.2, 49.4] + [59.3] * 22
+    w = [19.8, 23.1, 16.5] + [19.8] * 22      # Amendment 2 (w_cal 19.8, clamp [16.5, 23.1])
     scr = arm_id == "r10scr"
     wps = arm_id == "r10wps"
     if wps:                  # R10-WPS: P4 controller weights around w_cal 93.4, bounds [0.01, 109.0] (Amendment 2)

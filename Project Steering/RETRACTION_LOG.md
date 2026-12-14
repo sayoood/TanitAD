@@ -19348,3 +19348,11 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **Damage:** none. The chain was still waiting for the trainer. It would have refused right after R10-BEV, and the navtest reads would have waited behind it for up to 4 days.
 **Root-cause class:** an import probe does not run the imports inside functions. A probe must call the function the job calls, on one real item.
 **What found it:** running each armed step on real data on another computer. The same pass found an X-TAC read that lacked two files: tests run inside the repository cannot see a file missing from a shipped kit.
+
+## RETR-2026-12-14-BEVCLAMP (MM 4a3d05)
+
+**Retracted:** the R10-BEV entry of the arm reader (`r10_read.py`), "bounds [49.4, 69.2]", for the run launched on 2026-12-13.
+**What is true:** that run uses the sealed Amendment 2, clamp [16.5, 23.1]. The launch gate and the argv were changed when it was sealed; the reader was not.
+**Damage:** none. No verdict had been written. The outcome rule does not use the clamp; the ordered side finding would have been false instead of true.
+**Root-cause class:** one sealed value lives in three places and the amendment changed two. A value that a reader judges by needs a test against the launched argv.
+**What found it:** running the reader on the real training log before the result existed.
