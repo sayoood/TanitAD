@@ -33,7 +33,7 @@ NT = "/home/nvidia/r8ns/nt"
 STR_MD5, CONST_MD5 = "1" * 32, "2" * 32
 EDIT_NAMES = ["S0-header", "S1-arm-default", "S2-arm-case", "S3a-profile", "S3b-profile", "S3c-profile-noi", "S3d-profile-inputs", "S3d-profile-inputs-args", "S3e-profile-gate", "S4-filled-dir",
               "S5-stage-record", "S6-say-tag", "S6-manifest-comment", "S7-usage-1", "S7-usage-2", "S8-code-not-another-arms-tree", "S9-open-values-and-fill", "S10-comment", "S11-store-md5-lines",
-              "S12-helper-functions", "S13-md5-note", "S14-dry-note", "S15-H-before-F"]
+              "S12-helper-functions", "S13-md5-note", "S14-dry-note", "S15-H-before-F", "S16a-zerograd-derive", "S16b-zerograd-dry-note", "S16c-zerograd-manifest"]
 #: the five open values and their stand-ins (old text -> new text), exactly as written in launch_gate.py
 PINS = {"R10S3_ADMITTED_S2": ("R10S3_ADMITTED_S2: tuple | None = None", "R10S3_ADMITTED_S2: tuple | None = ()"),
         "_R10S3_PREREG_BLOB": ("_R10S3_PREREG_BLOB: str | None = None", '_R10S3_PREREG_BLOB: str | None = "' + "3" * 40 + '"'),
@@ -78,7 +78,7 @@ def gate_text(skip: str | None = None) -> str:
 def _write_tree(code: Path, gate: str, argv_edit=None, pair_seed: int = 0):
     (code / "stack" / "scripts").mkdir(parents=True)
     (code / "stack" / "ops" / "runs.d").mkdir(parents=True)
-    for n in ("r10s3_prelaunch.sh", "refcv8_assemble_argv.py", "refcv8_bind_map.args.tpl", "refcv8nt_bind_box.args.tpl"):
+    for n in ("r10s3_prelaunch.sh", "zerograd_allow_from_gate.py", "zerograd_gate.py", "refcv8_assemble_argv.py", "refcv8_bind_map.args.tpl", "refcv8nt_bind_box.args.tpl"):
         shutil.copyfile(SCRIPTS / n, code / "stack" / "scripts" / n)
     (code / "stack" / "scripts" / "launch_gate.py").write_text(gate, encoding="utf-8", newline="")
     shutil.copyfile(STACK / "ops" / "refcv8nt_eval_remap_thor.json", code / "stack" / "ops" / "refcv8nt_eval_remap_thor.json")
@@ -228,6 +228,45 @@ def test_dry_run_fire_prints_stage_manifest_lock_and_supervisor_and_f_needs_h(tr
     put_token(out, F)
     o = run_kit(code, out, "fire", arm=F)                                 # CONTROL: with H's token present F's dry fire passes
     assert "ZZNTFIRE-DRYOKZZ" in o and f"sup_refcv7.sh {F}" in o, o
+
+
+def _zg_allow(o: str) -> list[str]:
+    m = re.findall(r"DRY: ZEROGRAD_ALLOW=\((.*)\)\s*$", o, re.M)
+    assert len(m) == 1, o
+    import shlex
+    return shlex.split(m[0])
+
+
+#: parameters of the six strategic groups R10-H re-opens, and of R10-F's two dead-by-design groups (LITERALS)
+STRATEGIC = ["core.strategic.gru.weight_ih_l0", "core.strategic.proj.weight", "nav_to_str.weight", "str_goal_head.weight", "gstr_embed.weight", "gstr_film.weight"]
+GOAL_PATH = ["core.decoder.r10_goal_mod.0.weight", "core.decoder.r10_goal_mod.2.bias", "core.decoder.r10_goal_sel.weight"]
+
+
+@needs_bash
+@pytest.mark.parametrize("arm", [H, F])
+def test_fire_derives_the_zerograd_allow_list_for_its_own_arm(tree, arm):
+    """The manifest's list was A1's until 2026-12-14: an untrained strategic layer would have passed the post-run gate of R10-H, and R10-F would have failed on its dead-by-design goal path."""
+    from zerograd_gate import _allowed_by
+    code, out = tree
+    out = out.parent / f"out_zg_{arm[7]}"
+    put_token(out, H), put_token(out, arm)
+    pats = _zg_allow(run_kit(code, out, "fire", arm=arm))
+    ex = lambda n: _allowed_by(pats, [n]) is not None
+    assert not [n for n in STRATEGIC if ex(n)]                            # the hierarchy must train in BOTH arms
+    assert [ex(n) for n in GOAL_PATH] == [arm == F] * 3                   # dead by design in R10-F only
+    assert not ex("core.decoder.r10_goal_other.weight") and not ex("core.encoder.backbone.conv1.weight") and not ex("r10_tgp.head.weight")
+    assert ex("core.decoder.r8_rc_gate") and ex("core.decoder.r8_rc_to_cond.weight")                       # CONTROL: A1's own dead groups stay exempt
+    k = KIT.read_text(encoding="utf-8")
+    assert "nt-a1-s0.env" not in k and k.count('"$ZGL" >> "$ENVF"') == 1                                   # what the dry run prints is what the manifest gets
+
+
+@needs_bash
+def test_RED_fire_refuses_when_the_allow_list_cannot_be_derived():
+    code, out = mutated("zg_missing")
+    (code / "stack" / "scripts" / "zerograd_allow_from_gate.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+    put_token(out, H)
+    o = run_kit(code, out, "fire")
+    assert "ZZNTFIRE-DRYOKZZ" not in o and "zerograd_allow_from_gate.py failed" in o, o
 
 
 # ------------------------------------------------------------------------------------------------------------ the refusals (each with its control)

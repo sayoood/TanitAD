@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DERIVED from stack/scripts/r10wps_prelaunch.sh (sha256 5a0a4d92e3315e97) by FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-r10s3-launch-kit/gen/mk_r10s3_prelaunch.py -- edits: S0-header, S1-arm-default,
 #   S2-arm-case (arm -> profile + feed), S3a-e-profile, S4-filled-dir, S5-stage-record, S6-say-tag/manifest, S7-usage, S8-code-not-another-arms-tree, S9-open-values-and-fill (replaces the WPS dose step),
-#   S11-store-md5-lines, S12-helper-functions, S13-S14-dry-notes, S15-H-before-F (+ store md5 recheck at fire). Re-run with --check: the committed file is the generator's output byte for byte.
+#   S11-store-md5-lines, S12-helper-functions, S13-S14-dry-notes, S15-H-before-F (+ store md5 recheck at fire), S16a-c-zerograd-allow (derived per arm, never A1's). Re-run with --check: the committed file is the generator's output byte for byte.
 # refcv10 S3 pre-launch kit: arms nt-r10s3h-s<N> (profile r10s3-h, --r10-hier-feed live) and nt-r10s3f-s<N> (profile r10s3-f, const), N any non-negative integer, each a WARM RESTART from A1's step-12,478 ckpt.pt staged into --out (R1/R2, kept).
 # Modes: bind | gate | fire (+ --dry-run). Env for the argv's @@FILL markers: R10S3_STR_LABELS, R10S3_STR_LABELS_MD5 (both arms), R10S3_HIER_CONST, R10S3_HIER_CONST_MD5 (R10-F), R10S3_FILL_<NAME> for any other marker.
 #   REFUSES (gate and fire; bind may run): any of the open launch_gate values (R10S3_ADMITTED_S2, _R10S3_PREREG_BLOB, _R10S3_COST_CAP, _R10S3_STR_LABELS_MD5, and for R10-F only _R10S3_HIER_CONST_MD5) still None in --code; a filled argv that
@@ -282,7 +282,9 @@ fire)
     [ -s "$HTOK" ] || die "R10-F before R10-H: no R10-H PASS token at $HTOK (SPEC order: R10-H first, same commit)"
     if [ "$DRY" != 1 ]; then [ "$(pyval 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","NONE"))' "$HTOK")" = PASS ] || die "the R10-H token $HTOK does not read PASS"; fi; fi
   S3_BAD="$(s3_store_lines | grep '^PF-FAIL' | head -3 | tr '\n' ' ')"; [ -z "$S3_BAD" ] || die "a store's md5 differs from the pinned one: $S3_BAD"
-  if [ "$DRY" = 1 ]; then say "DRY: verify $TOK; stage R1 + R2; manifest $ENVF + A1 ZEROGRAD_ALLOW; lock+empty-GPU; nohup bash $CODE/stack/ops/sup_refcv7.sh $ARM $OUTROOT/runs.d"; echo "ZZNTFIRE-DRYOKZZ"; exit 0; fi
+  ZGL="$(cd "$CODE" && PYTHONPATH="$CODE/stack" "$PY" "$CODE/stack/scripts/zerograd_allow_from_gate.py" --profile "$PROF" --argv "$ARGV" --extra 'core\.decoder\.r8_rc_gate::rc-is-None guard, as in A1 (MM 2026-10-26)' --emit bash 2>"$WORK/zg_allow.err" 9>&- 200>&-)" || die "zerograd_allow_from_gate.py failed for $PROF ($WORK/zg_allow.err)"
+  case "$ZGL" in *$'\n'*) die "the derived ZEROGRAD_ALLOW is more than one line";; ZEROGRAD_ALLOW=\(*\)) ;; *) die "the derived ZEROGRAD_ALLOW is not one ZEROGRAD_ALLOW=(...) line";; esac
+  if [ "$DRY" = 1 ]; then say "DRY: $ZGL"; say "DRY: verify $TOK; stage R1 + R2; manifest $ENVF + the derived ZEROGRAD_ALLOW above; lock+empty-GPU; nohup bash $CODE/stack/ops/sup_refcv7.sh $ARM $OUTROOT/runs.d"; echo "ZZNTFIRE-DRYOKZZ"; exit 0; fi
   rm -f "$VJ"; "$PY" "$CODE/stack/scripts/launch_gate.py" verify --token "$TOK" --argv-file "$ARGV" --tree "$CODE" --commit "$COMMIT" --json "$VJ" > "$WORK/verify.log" 2>&1 9>&- 200>&-
   [ "$(pyval 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","NONE"))' "$VJ")" = MATCH ] || die "verify did not MATCH ($VJ)"
   # A1X-C: R1 (stage A1's ckpt.pt into the NEW --out, md5-verified, A1 untouched) then R2 (staged EMA == A1's model_ema.pt, bit-exact).
@@ -309,8 +311,8 @@ unset HF_TOKEN HUGGING_FACE_HUB_TOKEN HUGGINGFACE_HUB_TOKEN
 MAX_RELAUNCH=4
 POLL_S=300
 EOF
-  # R4: the post-run zero-grad gate's allow list = A1's own (same profile groups; zg_allow_nt.json derivation, MM 2026-10-26)
-  grep -E '^ZEROGRAD_ALLOW=' "$OUTROOT/runs.d/nt-a1-s0.env" >> "$ENVF" || die "no ZEROGRAD_ALLOW line in $OUTROOT/runs.d/nt-a1-s0.env to inherit (R4)"
+  # R4 (S16): the post-run zero-gradient gate's allow list is the one derived above for THIS arm, never A1's
+  printf '%s\n' "$ZGL" >> "$ENVF"
   gpu_take
   # ⛔ the RUN takes the GPU lock too (MM protocol: "the run itself"). The supervisor INHERITS fd 9 on purpose: the lock
   # is released only when the LAST process of the run (supervisor, trainer, workers) has exited -- the fd-inheritance

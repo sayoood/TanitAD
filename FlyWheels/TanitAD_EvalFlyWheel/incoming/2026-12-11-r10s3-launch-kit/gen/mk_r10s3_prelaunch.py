@@ -50,7 +50,7 @@ assert lines[0].startswith("#!/usr/bin/env bash") and lines[1].startswith("# DER
 if "S0-header" != SKIP:
     new_head = (f"# DERIVED from stack/scripts/r10wps_prelaunch.sh (sha256 {sha[:16]}) by FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-11-r10s3-launch-kit/gen/mk_r10s3_prelaunch.py -- edits: S0-header, S1-arm-default,\n"
                 "#   S2-arm-case (arm -> profile + feed), S3a-e-profile, S4-filled-dir, S5-stage-record, S6-say-tag/manifest, S7-usage, S8-code-not-another-arms-tree, S9-open-values-and-fill (replaces the WPS dose step),\n"
-                "#   S11-store-md5-lines, S12-helper-functions, S13-S14-dry-notes, S15-H-before-F (+ store md5 recheck at fire). Re-run with --check: the committed file is the generator's output byte for byte.\n"
+                "#   S11-store-md5-lines, S12-helper-functions, S13-S14-dry-notes, S15-H-before-F (+ store md5 recheck at fire), S16a-c-zerograd-allow (derived per arm, never A1's). Re-run with --check: the committed file is the generator's output byte for byte.\n"
                 "# refcv10 S3 pre-launch kit: arms nt-r10s3h-s<N> (profile r10s3-h, --r10-hier-feed live) and nt-r10s3f-s<N> (profile r10s3-f, const), N any non-negative integer, each a WARM RESTART from A1's step-12,478 ckpt.pt staged into --out (R1/R2, kept).\n"
                 "# Modes: bind | gate | fire (+ --dry-run). Env for the argv's @@FILL markers: R10S3_STR_LABELS, R10S3_STR_LABELS_MD5 (both arms), R10S3_HIER_CONST, R10S3_HIER_CONST_MD5 (R10-F), R10S3_FILL_<NAME> for any other marker.\n"
                 "#   REFUSES (gate and fire; bind may run): any of the open launch_gate values (R10S3_ADMITTED_S2, _R10S3_PREREG_BLOB, _R10S3_COST_CAP, _R10S3_STR_LABELS_MD5, and for R10-F only _R10S3_HIER_CONST_MD5) still None in --code; a filled argv that\n"
@@ -172,6 +172,16 @@ sub("S15-H-before-F", '  [ -s "$TOK" ] || die "no PASS token at $TOK"\n', r'''  
     [ -s "$HTOK" ] || die "R10-F before R10-H: no R10-H PASS token at $HTOK (SPEC order: R10-H first, same commit)"
     if [ "$DRY" != 1 ]; then [ "$(pyval 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","NONE"))' "$HTOK")" = PASS ] || die "the R10-H token $HTOK does not read PASS"; fi; fi
   S3_BAD="$(s3_store_lines | grep '^PF-FAIL' | head -3 | tr '\n' ' ')"; [ -z "$S3_BAD" ] || die "a store's md5 differs from the pinned one: $S3_BAD"
+''')
+
+# S16 (MM 2026-12-14): the post-run zero-gradient gate's allow list is DERIVED for the arm by zerograd_allow_from_gate.py (its own profile + its own filled argv). Inheriting A1's (R4) was wrong twice: it exempts the six
+# strategic groups R10-H re-opens, so an untrained strategic layer would pass silently; and it lacks R10-F's two dead-by-design groups, so R10-F would end with ZEROGRAD_FAIL. Derived before the dry exit: a dry fire runs it.
+sub("S16a-zerograd-derive", '  if [ "$DRY" = 1 ]; then say "DRY: verify $TOK; stage R1 + R2;', r'''  ZGL="$(cd "$CODE" && PYTHONPATH="$CODE/stack" "$PY" "$CODE/stack/scripts/zerograd_allow_from_gate.py" --profile "$PROF" --argv "$ARGV" --extra 'core\.decoder\.r8_rc_gate::rc-is-None guard, as in A1 (MM 2026-10-26)' --emit bash 2>"$WORK/zg_allow.err" 9>&- 200>&-)" || die "zerograd_allow_from_gate.py failed for $PROF ($WORK/zg_allow.err)"
+  case "$ZGL" in *$'\n'*) die "the derived ZEROGRAD_ALLOW is more than one line";; ZEROGRAD_ALLOW=\(*\)) ;; *) die "the derived ZEROGRAD_ALLOW is not one ZEROGRAD_ALLOW=(...) line";; esac
+  if [ "$DRY" = 1 ]; then say "DRY: $ZGL"; say "DRY: verify $TOK; stage R1 + R2;''')
+sub("S16b-zerograd-dry-note", "manifest $ENVF + A1 ZEROGRAD_ALLOW;", "manifest $ENVF + the derived ZEROGRAD_ALLOW above;")
+sub_block("S16c-zerograd-manifest", "  # R4: the post-run zero-grad gate's allow list = A1's own", 'to inherit (R4)"\n', '''  # R4 (S16): the post-run zero-gradient gate's allow list is the one derived above for THIS arm, never A1's
+  printf '%s\\n' "$ZGL" >> "$ENVF"
 ''')
 
 # no executable r10wps / WPS leftover may survive outside comments

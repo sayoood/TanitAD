@@ -74,6 +74,17 @@ def test_a_prefix_sibling_is_never_exempt():
     assert Z.check(rows, g)["n_exempted"] == 0
 
 
+def test_a_prefix_row_exempts_its_prefix_and_a_bare_star_refuses():
+    """R10-F's rows end in `*` (one group per decoder layer). RED on the old pattern, which escaped the `*`."""
+    p = Z.group_pattern("core.decoder.r10_goal_mod.*")
+    hit = lambda n: Z._allowed_by([p], [n]) is not None
+    assert hit("core.decoder.r10_goal_mod.0.weight") and hit("core.decoder.r10_goal_mod.2.bias")
+    assert not hit("core.decoder.r10_goal_mod2.0.weight") and not hit("core.decoder.r10_goal_sel.weight") and not hit("x.core.decoder.r10_goal_mod.0.weight")
+    assert Z._allowed_by([Z.re.escape("core.decoder.r10_goal_mod.*") + r"(\..+)?"], ["core.decoder.r10_goal_mod.0.weight"]) is None        # the old pattern
+    with pytest.raises(SystemExit):
+        Z.group_pattern("*")
+
+
 def test_bash_emit_and_config_json_argv(tmp_path, capsys):
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps({"argv": ARGV}), encoding="utf-8")

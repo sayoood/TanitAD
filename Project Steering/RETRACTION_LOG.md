@@ -19364,3 +19364,15 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **Damage:** eight cards of training (ADD157, ADD179 to ADD182, ADD184 to ADD186) chased the read. The rollout reach R1, which improved the speed imagination on four of four pairs, was set aside because it failed the same bar.
 **Root-cause class:** a reader was calibrated on the quantity it is named after and not on the direction it is used to score. Row 260 regressed the reader on the gap alone and found a small positive slope. The offset test moves gap and speed together, in opposite signs, so the speed coefficient decides. Before a probe scores a counterfactual, push a KNOWN-RIGHT counterfactual (from real data) through the same reader and require the pass reading.
 **What found it:** fitting the next target jointly on gap and speed. The warning sign was in the files for a week: the speed response of every act-cons arm fell towards zero and no bar read it.
+
+## RETR-2026-12-14-ZGALLOW (MM 4a3d05)
+
+**Retracted:** the note in `r10s3_prelaunch.sh` (WP18, reviewed and landed by me) that the post-run zero-gradient gate's exception list is "A1's own (same profile groups)". The groups are NOT the same for the S3 arms: R10-H
+re-opens six strategic groups that A1's list exempts, and R10-F has two dead-by-design groups that it lacks.
+
+**Root-cause class:** built, tested, and not called by its caller. `zerograd_allow_from_gate.py` derives exactly this list; the kit was derived from the R10-WPS kit, where copying A1's line was correct, and the copied comment
+carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty list on 2026-11-10 for the same reason. A second defect sat behind it: the tool escaped the `*` of prefix rows, unseen because nothing called it with one.
+
+**Cost:** none in GPU time (no S3 arm has started). It would have hidden an untrained hierarchy layer in R10-H, and failed R10-F after a day of training.
+
+**What changes:** a kit derived from another arm's kit re-derives every arm-specific list. The S3 card already listed the question as open item R10S3-ZG-F; it was worth answering before the launch, not at it.

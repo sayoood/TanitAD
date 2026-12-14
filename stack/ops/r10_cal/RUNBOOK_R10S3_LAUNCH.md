@@ -23,7 +23,7 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 | P4 | `_R10S3_STR_LABELS_MD5`, `_R10S3_HIER_CONST_MD5` = md5 of the stores WP10 built on Thor | MM (WP10) |
 | P5 | the stores exist: `grep -l DONE /home/nvidia/r8ns/nt/labels/r10_s3/*.status` shows `ZZWP10-DONE` and `ZZHIERAUX-DONE`; `md5sum` them against P4 | MM |
 | P6 | R10-WPS finished (`runs/nt-r10wps-s0/summary.json` `"done": true`, no `sup_refcv[7].sh` process, `nvidia-smi --query-compute-apps` empty) | -- |
-| P7 | A1's source on Thor: `nt/runs/nt-a1-s0/{ckpt.pt,model_ema.pt}` (step 12,478) and `nt/runs.d/nt-a1-s0.env` with a `ZEROGRAD_ALLOW=` line | `ls -l`, `grep -c` |
+| P7 | A1's source on Thor: `nt/runs/nt-a1-s0/{ckpt.pt,model_ema.pt}` (step 12,478) | `ls -l` |
 | P8 | a1x tools: `/home/nvidia/r8ns/nt/a1x_tools/{a1x_stage.sh,a1x_r2_check.py}` | `ls` |
 | P9 | disk `df -BG /home/nvidia/r8ns/nt` >= 20 GB; sweep your own scratch first | `df` |
 | P10 | argv manifests generated at the admitted set and committed: `python stack/scripts/build_r10s3_argv.py --admitted <set> [--dose l=w] --out-dir stack/ops/runs.d`, then `... --check` silent | MM |
@@ -89,7 +89,7 @@ nohup $K fire --arm nt-r10s3h-s0 --code $CODE --commit $COMMIT --out-root $OUT_R
 # only once R10-H's PASS token exists for $C (the kit checks), and after the first run has ended or the GPU is free:
 nohup $K fire --arm nt-r10s3f-s0 --code $CODE --commit $COMMIT --out-root $OUT_ROOT > $OUT_ROOT/r10s3_fire_f.out 2>&1 &
 ```
-Order inside fire: `verify` = MATCH, store md5 recheck, R1 `a1x_stage.sh` (A1's `ckpt.pt` into the arm's `--out`; record `$OUT_ROOT/r10s3_stage_record_<arm>.json` = `R1_PASS`), R2 (`R2_PASS`), manifest `$OUT_ROOT/runs.d/<arm>.env` (A1's `ZEROGRAD_ALLOW` appended), `gpu_take`, `sup_refcv7.sh`.
+Order inside fire: `verify` = MATCH, store md5 recheck, R1 `a1x_stage.sh` (A1's `ckpt.pt` into the arm's `--out`; record `$OUT_ROOT/r10s3_stage_record_<arm>.json` = `R1_PASS`), R2 (`R2_PASS`), manifest `$OUT_ROOT/runs.d/<arm>.env` (its `ZEROGRAD_ALLOW` is DERIVED for the arm by `zerograd_allow_from_gate.py`, never A1's; the dry fire prints it), `gpu_take`, `sup_refcv7.sh`.
 
 ## 9. After start
 

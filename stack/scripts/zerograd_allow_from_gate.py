@@ -44,6 +44,12 @@ def read_argv(path: str) -> List[str]:
 
 
 def group_pattern(group: str) -> str:
+    """A row whose group ends in `*` is a PREFIX row, as in `launch_gate.expand_admitted_dead` (R10-F's `core.decoder.r10_goal_mod.*`): every
+    parameter whose name starts with the prefix. Until 2026-12-14 the `*` was escaped, so such a row exempted nothing."""
+    if group.endswith("*"):
+        if len(group) < 2:
+            raise SystemExit("REFUSED: a bare `*` row would exempt every parameter")
+        return re.escape(group[:-1]) + r".*"
     return re.escape(group) + r"(\..+)?"
 
 
