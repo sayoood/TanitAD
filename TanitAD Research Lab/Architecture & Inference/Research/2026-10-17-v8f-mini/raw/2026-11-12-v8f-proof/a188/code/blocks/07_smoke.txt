@@ -1,0 +1,5 @@
+    tot = [x.get("total") for x in rows]
+    if not tot or not all(finite(v) for v in tot) or not all(finite(x.get("wm")) for x in rows):
+        stop(f"smoke: total / wm not logged finite on every row: {tot[:6]}")
+    if any(str(k).startswith("act_cons") for x in rows for k in x):
+        stop("smoke: an act_cons key is logged (this card has none)")

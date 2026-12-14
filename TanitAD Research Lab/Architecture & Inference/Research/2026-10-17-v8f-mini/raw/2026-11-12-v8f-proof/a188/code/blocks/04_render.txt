@@ -1,0 +1,81 @@
+ACFLAGS = ["--w-act-cons", "--act-cons-probe", "--act-cons-probe-sha256", "--act-cons-level", "--act-cons-target"]
+ROUTE_FLAGS = ["--out"]
+
+
+def act_cons_keys(o):
+    """Every key anywhere in a nested dict / list that belongs to the act-cons term (this card has none)."""
+    out = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if str(k).startswith(("act_cons", "w_act_cons", "probe_base")):
+                out.append(k)
+            out += act_cons_keys(v)
+    elif isinstance(o, list):
+        for v in o:
+            out += act_cons_keys(v)
+    return out
+
+
+def render_arm(r, src):
+    """The box-2 argv of run r = the parent's box-2 argv with the value after --out = the a188 run dir, and the four tokens `--wm-rollout-k 10 7 3` appended at the end (where ADD157's C0R1_s0 argv has them). Nothing else changes."""
+    n = list(src)
+    n[n.index("--out") + 1] = f"{RUN}/runs/{r}/train"
+    return n + list(R1_TAIL)
+
+
+def only_diff_problems(a, b, flags, what="argv"):
+    """a and b have the same length and differ EXACTLY at the value after each of `flags` (a flag whose value is equal in both is also a refusal: the difference the card names must exist)."""
+    if len(a) != len(b):
+        return [f"{what}: length {len(a)} vs {len(b)}"]
+    try:
+        want = sorted(a.index(f) + 1 for f in flags)
+    except ValueError as e:
+        return [f"{what}: lacks a flag: {e}"]
+    d = [i for i in range(len(a)) if a[i] != b[i]]
+    return [] if d == want else [f"{what}: token indices that differ {d}, expected exactly {flags} at {want}"]
+
+
+def r1_diff_problems(src, box, what="argv"):
+    """box = src with the value after --out changed and the R1 tail appended at the end, and nothing else: the source has no rollout flag, the box argv has it exactly once, as the last four tokens (flag, 10, 7, 3)."""
+    bad = []
+    if ROLLOUT_FLAG in src:
+        bad.append(f"{what}: the source argv already carries {ROLLOUT_FLAG}")
+    if box.count(ROLLOUT_FLAG) != 1:
+        bad.append(f"{what}: {ROLLOUT_FLAG} occurs {box.count(ROLLOUT_FLAG)} times, not once")
+    if len(box) != len(src) + len(R1_TAIL):
+        return bad + [f"{what}: length {len(box)} vs source {len(src)} + {len(R1_TAIL)}"]
+    if box[len(src):] != R1_TAIL:
+        bad.append(f"{what}: the rollout tail is {box[len(src):]}, not {R1_TAIL}")
+    return bad + only_diff_problems(src, box[:len(src)], ROUTE_FLAGS, what)
+
+
+def argv_problems(r, src, box):
+    """Per run: the diff to the source (a parent's box-2 argv) is exactly the value after --out and the R1 tail; the card's seed and run dir; the RH_s0 recipe (init ckpt, dagger-p 0); no act-cons flag."""
+    s = SPEC[r]
+    bad = r1_diff_problems(src, box, f"{r} vs its source argv")
+    try:
+        if box[box.index("--seed") + 1] != str(s["seed"]):
+            bad.append(f"seed {box[box.index('--seed') + 1]} != {s['seed']}")
+        if box[box.index("--out") + 1] != f"{RUN}/runs/{r}/train":
+            bad.append(f"run dir {box[box.index('--out') + 1]}")
+        if box[box.index("--init-ckpt") + 1] != f"{P185}/rh/RH_s0/ckpt_last.pt" or box[box.index("--dagger-p") + 1] != "0":
+            bad.append("init ckpt / dagger-p differs from the RH_s0 recipe")
+        if box[box.index("--cache-dir") + 1] != CACHE_DIR:
+            bad.append("cache dir differs")
+        if box[box.index("--steps") + 1] != str(STEPS):
+            bad.append("steps differ")
+        has = [f for f in ACFLAGS if f in box]
+        if has:
+            bad.append(f"act-cons flags {has}")
+    except ValueError as e:
+        bad.append(f"argv lacks a flag: {e}")
+    return bad
+
+
+def parent_diff_problems(r, box, parent):
+    """The argv the parent wrote on box 2 (ADD185's C0R0Bb_s0, ADD187's C0R0Bc_s0): the diff is EXACTLY the value after --out and the R1 tail."""
+    if parent is None:
+        return [f"no box-2 argv of {PARENT_OF[r][0]} {PARENT_OF[r][1]} to compare with"]
+    return r1_diff_problems(parent, box, f"{r} vs {PARENT_OF[r][0]} {PARENT_OF[r][1]}")
+
+

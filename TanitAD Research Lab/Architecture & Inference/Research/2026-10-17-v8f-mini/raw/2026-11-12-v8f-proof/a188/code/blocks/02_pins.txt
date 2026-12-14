@@ -1,0 +1,13 @@
+# PINS_A188.json: {"torch_parents": "<version>", "rollout_k": [10, 7, 3]}; there is no W, no probe and no act-cons entry in this card. pin_problems() REFUSES a missing / different torch pin or rollout pin.
+_PJP = CODE + "/PINS_A188.json"
+if not os.path.isfile(_PJP):
+    _PJP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PINS_A188.json")      # dev box: next to this file
+_PJ = json.load(open(_PJP)) if os.path.isfile(_PJP) else {}
+TORCH_PIN, PIN_K = _PJ.get("torch_parents"), _PJ.get("rollout_k")
+ROLLOUT_FLAG = "--wm-rollout-k"
+ROLLOUT_K = [10, 7, 3]                        # the card's lengths; the built ones are read back from the selfcheck
+R1_TAIL = [ROLLOUT_FLAG] + [str(k) for k in ROLLOUT_K]       # appended at the END of the control's argv, where ADD157's C0R1_s0 argv has it
+_SRC_SHA_P = SRC_ARGV + "/SRC_ARGV_SHA.json"
+if not os.path.isfile(_SRC_SHA_P):
+    _SRC_SHA_P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src_argv", "SRC_ARGV_SHA.json")
+SRC_ARGV_SHA = json.load(open(_SRC_SHA_P)) if os.path.isfile(_SRC_SHA_P) else {}

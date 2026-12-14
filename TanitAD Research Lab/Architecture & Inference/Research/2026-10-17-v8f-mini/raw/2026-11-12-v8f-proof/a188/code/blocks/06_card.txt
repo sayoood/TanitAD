@@ -1,0 +1,48 @@
+def pin_problems(torch_pin=None, k=None):
+    """PINS_A188.json must hold a torch pin and the card's rollout lengths (10, 7, 3)."""
+    torch_pin = TORCH_PIN if torch_pin is None else torch_pin
+    k = PIN_K if k is None else k
+    bad = []
+    if not isinstance(torch_pin, str) or not torch_pin:
+        bad.append(f"torch pin {torch_pin!r}")
+    if k != ROLLOUT_K:
+        bad.append(f"rollout_k {k!r} != {ROLLOUT_K}")
+    return bad
+
+
+def card_diff_problems(av):
+    """The card controls on the two box-2 argv: each carries the rollout flag once, at the end, with (10, 7, 3), and no act-cons flag; seeds are 100 / 200; each --out is its own run dir; the two differ in --seed and --out only. Anything swapped, extra or missing refuses."""
+    bad = []
+    try:
+        b, c = av["C0R1Bb_s0"], av["C0R1Bc_s0"]
+        tok = lambda a, f: a[a.index(f) + 1]
+        if [tok(b, "--seed"), tok(c, "--seed")] != ["100", "200"]:
+            bad.append(f"seeds are {[tok(b, '--seed'), tok(c, '--seed')]}, not 100 / 200")
+        for r in NAMES:
+            a = av[r]
+            if tok(a, "--out") != f"{RUN}/runs/{r}/train":
+                bad.append(f"{r}: run dir {tok(a, '--out')}")
+            if any(f in a for f in ACFLAGS):
+                bad.append(f"{r} carries an act-cons flag")
+            if a.count(ROLLOUT_FLAG) != 1 or a[-len(R1_TAIL):] != R1_TAIL:
+                bad.append(f"{r}: the rollout flag is not exactly once at the end with {ROLLOUT_K}")
+        bad += only_diff_problems(b, c, ["--seed", "--out"], "C0R1Bb_s0 vs C0R1Bc_s0")
+    except (ValueError, KeyError, IndexError) as e:
+        bad.append(f"argv lacks a flag or a run: {e}")
+    return bad
+
+
+def no_act_cons_check():
+    """Card section 7, read back from the BUILT selfcheck of each run: the built rollout lengths equal (10, 7, 3) (and the declared ones), and no act-cons key exists anywhere in it."""
+    for r in NAMES:
+        sc = json.load(open(f"{RUN}/selfcheck/{r}/selfcheck.json"))
+        wl = (sc.get("levers") or {}).get("wm_ladder_readback") or {}
+        k = (wl.get("built") or {}).get("k")
+        if k != ROLLOUT_K or (wl.get("declared") or {}).get("wm_rollout_k") != ROLLOUT_K:
+            stop(f"card control: {r} built rollout lengths {k}, declared {(wl.get('declared') or {}).get('wm_rollout_k')}, not {ROLLOUT_K}")
+        ak = act_cons_keys(sc)
+        if ak:
+            stop(f"card control: {r} selfcheck holds act-cons keys {ak[:6]}")
+    say(f"card control ok: built rollout lengths {ROLLOUT_K} in both selfchecks, no act-cons key")
+
+

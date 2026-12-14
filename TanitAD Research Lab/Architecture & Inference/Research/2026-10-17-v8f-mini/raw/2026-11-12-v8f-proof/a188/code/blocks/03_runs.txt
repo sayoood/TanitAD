@@ -1,0 +1,6 @@
+# (name, arm, base, seed, c1, r1, level, source argv key)  -- the run order of the card; the source is the parents' box-2 argv this run must reproduce with --out changed and the R1 tail appended only
+RUNS = [("C0R1Bb_s0", "C0R1Bb", 0, 100, 0, 1, 2, "C0R0Bb_s0"), ("C0R1Bc_s0", "C0R1Bc", 0, 200, 0, 1, 2, "C0R0Bc_s0")]
+NAMES = [r[0] for r in RUNS]
+SPEC = {r[0]: dict(arm=r[1], base=r[2], seed=r[3], c1=bool(r[4]), r1=bool(r[5]), level=r[6], src=r[7]) for r in RUNS}
+# the parent run each arm differs from: (label, run name in the parent's folder, argv dir of the parent on box 2, pulled-copy folder name on the dev box)
+PARENT_OF = {"C0R1Bb_s0": ("ADD185", "C0R0Bb_s0", A185_ARGV_DIR, "A185B2_C0R0Bb_s0"), "C0R1Bc_s0": ("ADD187", "C0R0Bc_s0", A187_ARGV_DIR, "A187_C0R0Bc_s0")}

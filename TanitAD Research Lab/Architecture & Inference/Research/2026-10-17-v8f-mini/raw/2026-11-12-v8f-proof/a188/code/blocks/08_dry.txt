@@ -1,0 +1,49 @@
+def _src_dir():
+    return SRC_ARGV if os.path.isdir(SRC_ARGV) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "src_argv")
+
+
+def dry_render(dest, parent_pulled=None):
+    """--dry: render the two box-2 argv to DEST from the source argv (pure text). Refuses a wrong pin, a source with a wrong sha, a failed card control, a difference to the parents' box-2 argv other than --out and the R1 tail.
+    The parents' box-2 argv are read from their run folders on box 2, or (dev box) from the pulled copies <parent_pulled>/<A185B2_C0R0Bb_s0 | A187_C0R0Bc_s0>/argv.json; with neither present the parent comparison is SKIPPED and says so."""
+    pn = pin_problems()
+    if pn:
+        print("REFUSED: pins:", pn)
+        return 1
+    sd, av, rec = _src_dir(), {}, {}
+    os.makedirs(dest, exist_ok=True)
+
+    def parent(r):
+        if parent_pulled:
+            p = f"{parent_pulled}/{PARENT_OF[r][3]}/argv.json"
+            return json.load(open(p))["argv"] if os.path.isfile(p) else None
+        return load_parent_argv(r)
+    for r in NAMES:
+        key = SPEC[r]["src"]
+        src = json.load(open(f"{sd}/{key}.argv.json"))["argv"]
+        if argv_sha(src) != SRC_ARGV_SHA.get(key):
+            print("REFUSED: source argv", key, "sha differs from its pin")
+            return 1
+        n = render_arm(r, src)
+        pb = argv_problems(r, src, n)
+        if pb:
+            print("REFUSED:", r, pb)
+            return 1
+        par = parent(r)
+        pc = "skipped (no parent argv here)" if par is None else "equal except --out and the rollout tail"
+        if par is not None:
+            pb = parent_diff_problems(r, n, par)
+            if pb:
+                print("REFUSED:", r, pb)
+                return 1
+        av[r] = n
+        json.dump({"run": r, "arm": SPEC[r]["arm"], "base": "RH_s0", "source": key, "argv": n}, open(os.path.join(dest, f"{r}.argv.json"), "w"), indent=1)
+        rec[r] = {"tokens": len(n), "argv_sha256": argv_sha(n), "source": key, "source_argv_sha256": argv_sha(src), "changed_tokens_vs_source": [x[0] for x in token_diff(src, n)], "parent": PARENT_OF[r][0] + " " + PARENT_OF[r][1], "parent_check": pc}
+    cd = card_diff_problems(av)
+    if cd:
+        print("REFUSED: card argv-diff controls:", cd)
+        return 1
+    json.dump(rec, open(os.path.join(dest, "RENDER_A188.json"), "w"), indent=1)
+    print(json.dumps({r: v["argv_sha256"][:12] for r, v in rec.items()}))
+    return 0
+
+
