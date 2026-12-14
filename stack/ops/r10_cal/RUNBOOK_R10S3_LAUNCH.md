@@ -11,7 +11,7 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 3. **Open values refuse `gate` and `fire`** (bind may run): the kit reads `launch_gate.py` of `--code` and names every one still `None`. It never guesses one.
 4. **Fills come from the environment** (the committed argv keeps `@@FILL:<name>@@`): `R10S3_STR_LABELS`, `R10S3_STR_LABELS_MD5` (both arms); `R10S3_HIER_CONST`, `R10S3_HIER_CONST_MD5` (R10-F only); any other lever's marker via `R10S3_FILL_<NAME>`. A missing / non-md5 value, or any `@@FILL` / `PENDING` left, REFUSES in every mode. The filled copy is `$OUT_ROOT/r10s3_filled/<c12>/<arm>.argv.json`; a different fill for the same commit is refused ("never rewritten").
 5. In gate / fire the filled md5s must EQUAL `launch_gate._R10S3_STR_LABELS_MD5` / `_R10S3_HIER_CONST_MD5`, and the store files' md5 must equal them (preflight `md5--r10-str-labels`, `md5--r10-hier-const`; a dry run off Thor prints `PF-SKIP`).
-6. A dosed admitted lever (R10-WPS / R10-BEV) runs a FIXED dose with its controller OFF (`build_r10s3_argv.py --dose <lever>=<w>`). **UNRESOLVED (HANDOFF_WP18 Q1): the gate currently requires the controller flags, so it refuses that argv until the MM changes `_r10s3_s2_delta`.**
+6. A dosed admitted lever (R10-WPS / R10-BEV) runs a FIXED dose with its controller OFF (`build_r10s3_argv.py --dose <lever>=<w>`). Resolved since WP19 (`launch_gate._R10S3_FIXED_DOSE`: the S3 profile requires the fixed weight and forbids the controller flags); rehearsed 2026-12-14 at `r10bev` 19 (REPORT_REHEARSAL.md, addendum). If R10-BEV is admitted its weight is 19.0.
 
 ## 1. Preconditions (check, do not assume)
 
@@ -22,7 +22,7 @@ Argv: `stack/scripts/build_r10s3_argv.py` writes both manifests (`nt-r10s3h-s0.a
 | P3 | `_R10S3_COST_CAP` (s/step stop line) | the PI, asked BEFORE the pins commit from the estimated pace: the kit refuses `gate` while this pin is open, so no measured pace can exist first (`D-S3-COSTCAP-ORDER-1`). The gate then holds the measured pace to the approval file |
 | P4 | `_R10S3_STR_LABELS_MD5`, `_R10S3_HIER_CONST_MD5` = md5 of the stores WP10 built on Thor | MM (WP10) |
 | P5 | the stores exist: `grep -l DONE /home/nvidia/r8ns/nt/labels/r10_s3/*.status` shows `ZZWP10-DONE` and `ZZHIERAUX-DONE`; `md5sum` them against P4 | MM |
-| P6 | R10-WPS finished (`runs/nt-r10wps-s0/summary.json` `"done": true`, no `sup_refcv[7].sh` process, `nvidia-smi --query-compute-apps` empty) | -- |
+| P6 | nothing trains or reads on Thor: no `sup_refcv[7].sh` process, `nvidia-smi --query-compute-apps` empty, and the read queues ahead of S3 are done or waiting on the GPU lock | -- |
 | P7 | A1's source on Thor: `nt/runs/nt-a1-s0/{ckpt.pt,model_ema.pt}` (step 12,478) | `ls -l` |
 | P8 | a1x tools: `/home/nvidia/r8ns/nt/a1x_tools/{a1x_stage.sh,a1x_r2_check.py}` | `ls` |
 | P9 | disk `df -BG /home/nvidia/r8ns/nt` >= 20 GB; sweep your own scratch first | `df` |
@@ -32,7 +32,8 @@ Closing P1-P4 is a reviewed code change to `launch_gate.py`; re-run `tests/test_
 
 ## 2. Dev box: pinned half, export, ship
 
-F: needs >= 22 GB free first (pinned run; sweep dead tars). Run G-SUITE-PINNED for commit `C` on the clean tree (`launch_gate.py check ... --profile r10s3-h --checks G-SUITE-PINNED`; repeat for `r10s3-f`), keep the evidence dirs.
+F: needs >= 22 GB free first (the run extracts the full commit, ~14.5 GB, under `--suite-work`; sweep dead tars; `--suite-work` may name another NTFS drive with that room, never exFAT E:). Other sessions' trainings on the
+dev box come first: agree the time with them (memory, and one pinned test uses the GPU). Run G-SUITE-PINNED for commit `C` on the clean tree (`launch_gate.py check ... --profile r10s3-h --checks G-SUITE-PINNED`; repeat for `r10s3-f`), keep the evidence dirs.
 ```bash
 C=<40-hex>; C12=${C:0:12}
 git -C C:/Users/Admin/tanitad-push ls-remote origin agent/arch-inf-20260803        # must print $C or a descendant
@@ -84,11 +85,14 @@ The approval file is JSON `{"max_s_per_step": <number>, "pi_verbatim": "<the PI'
 
 PASS = `ZZNTGATE-PASSZZ` + `PASS_<c12>.json`. Read the S3 G-LIVE rows (`det["r10s3"]`): R10-H goal-path groups live, R10-F's exactly 0.0, planner-to-`phi_tac` probe, H == F parameter count.
 
-## 8. Fire (the MM's step): R10-H, then R10-F
+## 8. Fire (the MM's step): R10-H, then the mechanism check, then R10-F
+
+⛔ Between the two fires (S3 card sec. 2.3): bank R10-H s0, read its mechanism check (PI read go), apply the stop rule. If it fires, R10-F is NOT launched. R10-F launches from the SAME commit as R10-H, with its own bind, gate,
+PI cost approval and >= 20 GB free on Thor.
 
 ```bash
 nohup $K fire --arm nt-r10s3h-s0 --code $CODE --commit $COMMIT --out-root $OUT_ROOT > $OUT_ROOT/r10s3_fire_h.out 2>&1 &
-# only once R10-H's PASS token exists for $C (the kit checks), and after the first run has ended or the GPU is free:
+# only after R10-H s0 has ended, its mechanism check is read and the stop rule did not fire (the kit itself checks only R10-H's PASS token for $C):
 nohup $K fire --arm nt-r10s3f-s0 --code $CODE --commit $COMMIT --out-root $OUT_ROOT > $OUT_ROOT/r10s3_fire_f.out 2>&1 &
 ```
 Order inside fire: `verify` = MATCH, store md5 recheck, R1 `a1x_stage.sh` (A1's `ckpt.pt` into the arm's `--out`; record `$OUT_ROOT/r10s3_stage_record_<arm>.json` = `R1_PASS`), R2 (`R2_PASS`), manifest `$OUT_ROOT/runs.d/<arm>.env` (its `ZEROGRAD_ALLOW` is DERIVED for the arm by `zerograd_allow_from_gate.py`, never A1's; the dry fire prints it), `gpu_take`, `sup_refcv7.sh`.
