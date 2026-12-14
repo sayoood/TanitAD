@@ -19376,3 +19376,10 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Cost:** none in GPU time (no S3 arm has started). It would have hidden an untrained hierarchy layer in R10-H, and failed R10-F after a day of training.
 
 **What changes:** a kit derived from another arm's kit re-derives every arm-specific list. The S3 card already listed the question as open item R10S3-ZG-F; it was worth answering before the launch, not at it.
+## RETR-2026-12-14-CLIPDRAW (v8proof coordinator)
+
+**Retracted:** the interval and the all-window ADE6 verdict of row PROOF-40 (`HIER-DOMINATES`, -0.0923 m [-0.1678, -0.0246]), and the sentence built on it, "the hierarchy beats the flat arm overall on six of six seeds with an interval below 0". Also the sentence to the PI of the same day that the ADD191 check finds information worth 5 % of the errors; on speed the limit is about 10 %.
+**What is true (MEASURED, T1-kin):** -0.092 m [-0.199, +0.016] on all windows. The gain holds on the critical windows (-0.195 [-0.340, -0.046]), on LATERAL and on TACTICAL. No LONGITUDINAL difference is shown.
+**Damage:** the hierarchy was called proven on overall distance error for a month. Other rows that pool seeds this way are under audit (`a192/AUDIT_TWOLEVEL.md` when landed); until then their pooled intervals are to be read as too narrow.
+**Root-cause class:** a bootstrap that resamples a factor shared by all replicates as if each replicate had its own copy. Seeds scored on the same clips share every clip's effect. Draw the clips once per bootstrap replicate and use that draw for every seed.
+**What found it:** a label-exchange control inside a new card. The original card had an exchange control, but it exchanged the ARM labels, which removes the shared clip effect with it and passes 20 of 20.
