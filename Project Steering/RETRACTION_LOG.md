@@ -19356,3 +19356,11 @@ The rollout, the log-probability and the truncated loss exist for refcv7 (`stack
 **Damage:** none. No verdict had been written. The outcome rule does not use the clamp; the ordered side finding would have been false instead of true.
 **Root-cause class:** one sealed value lives in three places and the amendment changed two. A value that a reader judges by needs a test against the launched argv.
 **What found it:** running the reader on the real training log before the result existed.
+
+## RETR-2026-12-14-A4GAP (v8proof coordinator)
+
+**Retracted:** (1) "The world model imagines the lead gap with the wrong sign when the ego accelerates" (ADD155 A4, row 222) and every bar 1 / bar 4 name built on that read, ADD156 to ADD186. (2) "The response is reached on all four arms" (row 278, ADD186, said to the PI the same day). (3) The 6 s cell L2 k15 was written as 3 s in row 278 and in the report to the PI.
+**What is true (MEASURED, T0):** the gap reader mostly reads ego speed (1.41 m per m/s, 0.066 m per metre of gap). A correct response reads about -1.3 on it, and the untouched controls read -0.98 and -1.24. The act-cons term moved the read by erasing the speed response (0.39 / 0.42 to 0.01 to 0.04) and the 6 s speed skill with it. The imagined gap itself is neither shown right nor wrong.
+**Damage:** eight cards of training (ADD157, ADD179 to ADD182, ADD184 to ADD186) chased the read. The rollout reach R1, which improved the speed imagination on four of four pairs, was set aside because it failed the same bar.
+**Root-cause class:** a reader was calibrated on the quantity it is named after and not on the direction it is used to score. Row 260 regressed the reader on the gap alone and found a small positive slope. The offset test moves gap and speed together, in opposite signs, so the speed coefficient decides. Before a probe scores a counterfactual, push a KNOWN-RIGHT counterfactual (from real data) through the same reader and require the pass reading.
+**What found it:** fitting the next target jointly on gap and speed. The warning sign was in the files for a week: the speed response of every act-cons arm fell towards zero and no bar read it.
