@@ -19383,3 +19383,9 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Damage:** the hierarchy was called proven on overall distance error for a month. Other rows that pool seeds this way are under audit (`a192/AUDIT_TWOLEVEL.md` when landed); until then their pooled intervals are to be read as too narrow.
 **Root-cause class:** a bootstrap that resamples a factor shared by all replicates as if each replicate had its own copy. Seeds scored on the same clips share every clip's effect. Draw the clips once per bootstrap replicate and use that draw for every seed.
 **What found it:** a label-exchange control inside a new card. The original card had an exchange control, but it exchanged the ARM labels, which removes the shared clip effect with it and passes 20 of 20.
+## RETR-2026-12-14-CLIPDRAW-2 (v8proof coordinator)
+
+**Retracted:** the verdict `INT-COSTS` of row PROOF-256 ("the distance encoder costs yaw rate") and the choice of LATERAL as the paying family for ADD183.
+**What is true (MEASURED, T1-kin):** yaw rate +0.217 deg/s [-0.029, +0.485] with one clip draw for both bases; no family row separated either way.
+**Damage:** card ADD183 was built to repay a cost that was not shown; it never ran.
+**Root-cause class:** same as RETR-2026-12-14-CLIPDRAW. The row itself had warned that one separated cell in 16 is near the rig's false-positive rate.
