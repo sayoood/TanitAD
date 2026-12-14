@@ -572,3 +572,13 @@
 - HEADFIT_BS4_s1 is open (needs 14.5 GiB free; beside only). The driver then repeats engine and read; compare with early/.
 - run_dvkey.py --early runs since 04:13:55Z (log C:/Users/Admin/deepbank/sup/early_dvkey.out, rc early_dvkey.rc): replays BS, BHD, BS4, then the names. One copy at a time (dvkey.lock); start with own cap + 6 GiB free.
 - Next: the dvkey names, then the PI card (no larger W; input with a held-out probe first, or generalisation if HEAD-LOST).
+
+## 2026-12-14T05:50Z per-window check read (BLOCKED by K2); code test registered and waiting for memory
+
+- dvkey ended 05:30:52Z, all six replays, 1,271 windows each. Names BLOCKED on BS, BHD, BS4: K2 (one shuffle) misses 0.10 on seed 0 in each. K0, K1, K3 pass. k2_null.py and k2_influence.py: the shuffles centre on 0, 4 to 8 % of single shuffles miss the bar, one shared draw, two or three episodes carry it. The name stays BLOCKED.
+- Numbers: g_eval BS4 0.055 / 0.041, BS 0.036 / 0.033, BHD 0.005 / 0.004, against g_fit 0.724 / 0.657 / 0.641 on training rows (read at p_gt 0.5).
+- Source read: model.loss hands O the true tactical code on a share p_gt of the rows; its speed cells hold the logged speed and the swap does not rebuild them. Test: next_recov/codecarry/PREREG_CODECARRY.md (sha 77794e05, 05:40Z, before any number).
+- Driver run_codecarry.py launched 05:42Z (log C:/Users/Admin/deepbank/sup/codecarry.out, rc codecarry.rc): smoke on 3 clips with an exact check against the dvkey rows, then BS4_s0, BS4_s1, BS_s0, BS_s1, reads. Starts at 11 GiB free, stops itself below 6. Free commit was 4.1 to 4.8 GiB (REFe l2_train since 05:31Z holds 8.7 GB, one Antigravity window 15.1 GB), so it waits.
+- Own replay peak: 4.1 GiB (MEASURED; the 2.9 given earlier was a reading early in a run). REFe told.
+- Head fit BS4_s1 and the driver's repeat still wait for 14.5 GiB.
+- Next: on codecarry.rc check C0 to C3 and the names, register H-ST-CODE-1, PI card by the committed meaning. CODE-NOT: the aged replay on 141 training clips.
