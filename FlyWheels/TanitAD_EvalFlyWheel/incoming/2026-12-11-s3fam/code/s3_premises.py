@@ -53,7 +53,7 @@ TGP_SEAM = {"field": "tgp_xy", "valid_field": "tgp_valid", "alias": "r10_tgp_mu"
             "human_reference": "human_future_poses[7, :2] (0.5 s spacing: pose 7 = 4.0 s)"}
 READ_STEP = 21837
 CONST_TABLE = {"schema": "tanitad.r10_hier_const/1", "kit_name": "r10_hier_const.json", "stamp_path": ("r10_l8", "hier", "table_md5")}
-CONST_TABLE_MD5: str | None = None          # OPEN ITEM R10S3-HIER-CONST: WP10 builds the table on Thor; the MM writes its md5 here and into launch_gate._R10S3_HIER_CONST_MD5
+CONST_TABLE_MD5: str | None = "a48c80105681d64c57d3a75f5f327b8f"          # OPEN ITEM R10S3-HIER-CONST: WP10 builds the table on Thor; the MM writes its md5 here and into launch_gate._R10S3_HIER_CONST_MD5
 _MD5 = re.compile(r"^[0-9a-f]{32}$")
 
 

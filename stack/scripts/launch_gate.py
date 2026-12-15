@@ -1489,12 +1489,12 @@ R10S3_UPLINK_MODULE = "phi_tac"
 # ⛔ the NAMED, VALIDATED inputs. None = UNDECIDED (an open item keeps every token from PASS); a decided value is written by a reviewed code change (re-run tests/test_r10_s3_gate*.py and every launch-gate test:
 # a pin edit moves profile fingerprints).
 #: the admitted S2 lever list: a tuple of names out of `R10S3_S2_LEVERS` (() = decided: none admitted). It waits on the R10-WPS read and the R10-BEV relaunch (SPEC sec. 1.1); NEVER a guess.
-R10S3_ADMITTED_S2: tuple | None = None
-_R10S3_PREREG_BLOB: str | None = None          # the S3 card seal (the MM seals it by sha256 before either arm produces data): git blob of the sealed card
-_R10S3_COST_CAP: str | None = None             # the PI's s/step stop line for the S3 arms (asked at the R10-H s0 gate with the measured G-LIVE pace)
-_R10S3_STR_LABELS_MD5: str | None = None       # md5 of the strategic label store `r10_str` zip WP10 builds on Thor (build_r10_str_labels.py)
-_R10S3_HIER_CONST_MD5: str | None = None       # md5 of `r10_hier_const.json` WP10 builds on Thor (build_r10_hier_const.py); R10-F only
-#: the FIXED weight of an admitted dosed lever = that S2 arm's controlled weight at step 21,837, MEASURED from its `metrics.jsonl` and stamped before the fire (S3 card sec. 9 item 3); a decimal string.
+R10S3_ADMITTED_S2: tuple | None = ()
+_R10S3_PREREG_BLOB: str | None = "5168ea219faa33d5ceb50002c5ec2ac0dfdd3905"          # the S3 card seal (the MM seals it by sha256 before either arm produces data): git blob of the sealed card
+_R10S3_COST_CAP: str | None = "10.5"             # the PI's s/step stop line for the S3 arms (asked at the R10-H s0 gate with the measured G-LIVE pace)
+_R10S3_STR_LABELS_MD5: str | None = "18b3d237d90b68857bfe70682c237357"       # md5 of the strategic label store `r10_str` zip WP10 builds on Thor (build_r10_str_labels.py)
+_R10S3_HIER_CONST_MD5: str | None = "a48c80105681d64c57d3a75f5f327b8f"       # md5 of `r10_hier_const.json` WP10 builds on Thor (build_r10_hier_const.py); R10-F only
+#: the FIXED weight of an admitted dosed lever = that S2 arm's time-mean weight in effect from step 12,478 to 21,837 (mean_dose.py), MEASURED from its `metrics.jsonl` and stamped before the fire (S3 card sec. 9 item 3); a decimal string.
 #: None = not measured yet = an open item `R10S3-FIXDOSE-<lever>` while that lever is admitted.
 _R10S3_FIXED_DOSE: dict[str, str | None] = {"r10wps": None, "r10bev": None}
 
@@ -1602,11 +1602,11 @@ def _r10s3_profile(arm: str, admitted=None, base: dict | None = None, *, hier_co
         for dct in (fvals, fvwhy, vals):
             dct.pop(wflag, None)
         if pin is None:
-            opens.append(item(f"R10S3-FIXDOSE-{x}", f"the FIXED dose of {x} (`{wflag}`): the S2 arm's controlled weight at step 21,837, MEASURED from its metrics.jsonl and stamped before the fire; "
+            opens.append(item(f"R10S3-FIXDOSE-{x}", f"the FIXED dose of {x} (`{wflag}`): the S2 arm's time-mean weight in effect from step 12,478 to 21,837 (mean_dose.py), MEASURED from its metrics.jsonl and stamped before the fire; "
                                                     f"closing it = writing it into `_R10S3_FIXED_DOSE[{x!r}]`", "the Master Mind"))
         else:
             vals[wflag] = str(pin)
-            why[wflag] = f"S3 FIXED DOSE ({x}): the S2 arm's controlled weight at step 21,837 (MEASURED), identical in R10-H and R10-F, controller OFF (S3 card sec. 9 item 3)"
+            why[wflag] = f"S3 FIXED DOSE ({x}): the S2 arm's time-mean weight in effect from step 12,478 to 21,837 (mean_dose.py), MEASURED, identical in R10-H and R10-F, controller OFF (S3 card sec. 9 item 3)"
             fvals[wflag] = (R10W_PENDING_CAL,) if x == "r10wps" else (R10B_PENDING_CAL,)
             fvwhy[wflag] = f"S3 FIXED DOSE ({x}): the fixed weight is measured, never the S2 placeholder"
         fd_forb += ((ctl, f"S3 FIXED DOSE ({x}): the dose controller is OFF in S3 (identical fixed weight in R10-H and R10-F; S3 card sec. 9 item 3)"),)

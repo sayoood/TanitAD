@@ -7,8 +7,8 @@ The GATE is the spec: every constant (the L8 values / flags, the const-table fla
 then each admitted S2 lever's block VERBATIM (the S2 argv's pairs that A1X-C's argv does not have), then the L8 block, `--r10-hier-feed live`. R10-F = R10-H with exactly `R10S3_PAIR_FLAGS`
 changed. Label paths and md5s stay `@@FILL:<name>@@` in the written JSON (filled at launch, as R10-BEV's argv).
 
-A DOSED admitted lever (r10wps, r10bev) needs `--dose <lever>=<w>`: PREREG_R10S3 sec. 9 item 3 = a FIXED dose, identical in H and F, controller OFF, w = that S2 arm's controlled weight at step
-21,837 (read from its metrics.jsonl by the MM; never a default here). The controller flags are DROPPED; the gate (WP19: `_r10s3_profile` forbids them and requires `--w-r10-*` == `_R10S3_FIXED_DOSE[lever]`)
+A DOSED admitted lever (r10wps, r10bev) needs `--dose <lever>=<w>`: PREREG_R10S3 sec. 9 item 3 = a FIXED dose, identical in H and F, controller OFF, w = that S2 arm's time-mean weight in effect from
+step 12,478 to 21,837 (mean_dose.py; read from its metrics.jsonl by the MM; never a default here). The controller flags are DROPPED; the gate (WP19: `_r10s3_profile` forbids them and requires `--w-r10-*` == `_R10S3_FIXED_DOSE[lever]`)
 accepts exactly this shape. REFUSES (exit 3, `REFUSED: ...`): an unknown / repeated / two-dosed admitted set; a dosed lever without `--dose` (or a `--dose` for a lever that is not an admitted dosed lever);
 a bad dose; a `--dose` that differs from the gate's pin `_R10S3_FIXED_DOSE[lever]` once that pin is written; an S2 argv that is not A1X-C's + its block. `--check` regenerates into a temp dir and compares the bytes
 with the files in --out-dir (silent on a match, exit 1 on a difference).
@@ -98,11 +98,11 @@ def build(admitted, doses: dict[str, str] | None = None, pair_seed: int = 0, run
     dosed = [x for x in adm if x in LG._R10S3_S2_DOSED]
     for x in dosed:
         if x not in doses:
-            raise Refused(f"admitted dosed lever {x}: --dose {x}=<w> is required (PREREG_R10S3 sec. 9 item 3: the fixed dose is its S2 arm's controlled weight at step 21,837, read from metrics.jsonl)")
+            raise Refused(f"admitted dosed lever {x}: --dose {x}=<w> is required (PREREG_R10S3 sec. 9 item 3: the fixed dose is its S2 arm's time-mean weight in effect from step 12,478 to 21,837 (mean_dose.py), read from metrics.jsonl)")
     for x in dosed:                                                            # the gate's pin, once written, is THE dose: an argv with another weight is one the gate refuses
         pin = LG._R10S3_FIXED_DOSE.get(x)
         if pin is not None and float(pin) != float(doses[x]):
-            raise Refused(f"--dose {x}={doses[x]} differs from the gate's pin launch_gate._R10S3_FIXED_DOSE[{x!r}] = {pin} (the S2 arm's controlled weight at step 21,837); the gate would refuse this argv")
+            raise Refused(f"--dose {x}={doses[x]} differs from the gate's pin launch_gate._R10S3_FIXED_DOSE[{x!r}] = {pin} (the S2 arm's time-mean weight in effect from step 12,478 to 21,837 (mean_dose.py)); the gate would refuse this argv")
     stray = [x for x in doses if x not in dosed]
     if stray:
         raise Refused(f"--dose for {stray}: not an admitted dosed lever (admitted: {list(adm) or 'none'})")

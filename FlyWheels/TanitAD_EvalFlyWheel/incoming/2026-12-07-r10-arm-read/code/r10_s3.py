@@ -32,8 +32,8 @@ if HERE not in sys.path:
 
 SCHEMA = "r10_s3-1"
 #: the MM sets this to the sealed card's sha256 when it seals PREREG_R10S3.md (sec. "Seal"); until then no S3 verdict is presentable.
-CARD_SEALED_SHA256 = None
-CARD = "PREREG_R10S3.md (DRAFT, NOT SEALED at kit build; 2026-12-11-r10s3-prereg)"
+CARD_SEALED_SHA256 = "5a0afb9c97ae1341f9a4e3c4e8ee34b3f3a5e28870e17420bfd773b7faf9d0d2"
+CARD = "PREREG_R10S3.md (SEALED 2026-12-15; 2026-12-11-r10s3-prereg)"
 EQHF_TOL_M = 1e-4          # card sec. 6.3 C-EQHF: <= 1e-4 m, both inference seeds (the K0 bit-identity rule allows 0; 1e-4 absorbs float formatting only)
 EQHF_N_TOKENS = 20         # SMOKE20, as eq_a1xc.N_EXPECTED
 S3_RUN_RE = re.compile(r"^nt-r10s3(?P<letter>[hf])-s(?P<seed>\d+)$")
