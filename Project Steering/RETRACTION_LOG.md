@@ -19389,3 +19389,11 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **What is true (MEASURED, T1-kin):** yaw rate +0.217 deg/s [-0.029, +0.485] with one clip draw for both bases; no family row separated either way.
 **Damage:** card ADD183 was built to repay a cost that was not shown; it never ran.
 **Root-cause class:** same as RETR-2026-12-14-CLIPDRAW. The row itself had warned that one separated cell in 16 is near the rig's false-positive rate.
+
+## RETR-2026-12-15-NINEREG (MM 4a3d05)
+
+**Retracted:** the sentence in GOALS row D-R10RL-INTEGRATE-2 that the 9 Thor-suite regressions at c261aa88 were "all in tests.test_launch_gate::test_supervisor_*", and the implied claim that the line-ending fix 579cd2ec resolves all nine.
+**What is true (MEASURED, `suite_c261aa8822a0/v/verdict.json`, banked locally):** 6 supervisor tests, 2 line-ending tests, and 1 lever-count pin (test_r9_e1_bx_arms, 392 vs 393). 579cd2ec fixed eight; the pin failed again in its suite and is fixed in D-R10RL-INTEGRATE-3.
+**Damage:** none run; the false sentence stood for about two hours, and the next suite was launched expecting a full pass.
+**Root-cause class:** a failure list read through a truncated print (the first 600 characters showed only supervisor entries) and generalised to the whole list. Read every entry of a failure list before describing it; count by kind.
+**What found it:** the G-SUITE precheck of the next suite, which checks every failure against the pinned environment list instead of against the parent commit.
