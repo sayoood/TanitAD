@@ -1149,6 +1149,10 @@ class TrainerAdapter:
                                             "n_joined": _c8.get("n_joined"), "n_clips": _c8.get("n_clips"),
                                             "targets": bool(e_ds.r8_v9_targets), "cons": bool(e_ds.r8_v9_cons),
                                             "nav_from_v9": bool(e_ds.r8_nav_from_v9)}
+        # ⭐ refcv10 S3 L8-C (MM 4a3d05, 2026-12-15): train() joins the strategic labels onto the dataset (refc_v3_train.py:11576, `_r10str.attach_dataset`); the strategic loss
+        # REFUSES a training batch without them (refcv10_str.loss_term), so the replay joins them the same way. OFF (no --r10-strategic-tac): nothing.
+        if tr._r10str.is_on(a):
+            self.dataset_record["r10_str"] = tr._r10str.attach_dataset(e_ds, a, tr._clip_table_for_caches(a.v2_cache)[0])
         sc = V.VIS1Sidecar(a.vis1_sidecar)
         self.sidecar_stamp = sc.stamp()
         self.vis1_stats = e_ds.enable_vis1(sc, split="train")
@@ -1335,6 +1339,16 @@ class TrainerAdapter:
         if _r10_cfg.enabled:
             m._r10_eval_build = True
             self.r10_scorer_stamp = dict(tr._r10s.declared_stamp(m, a), labeller_built=False, labeller_not_built_why=R10_SCR_WHY)
+        # ⭐ refcv10 S3 L8 (MM 4a3d05; MEASURED on Thor 2026-12-15 01:15Z, bind of nt-r10s3h-s0 at d766263e): train() calls `model.r10_attach(args)` right after the R10-SCR attach
+        # (refc_v3_train.py:10787) and the eval loader replays it (refcv7_loader.py:556); this replay never did, so G-DVB refused the S3 argv: `r10_tgp: declared True but BUILT False`,
+        # `r10_hier_feed: declared 'live' but BUILT None`, `r10_strategic_tac: declared True but BUILT False`, and the six re-opened strategic modules still declared grad-unreachable.
+        # The TGP head and the hierarchy feed are INFERENCE parts of the plan, so they are BUILT (never stripped); the strategic labels are joined in `_build_items`, as train() joins them.
+        # OFF (no L8 flag): `r10_attach` returns {} and touches nothing.
+        self.r10_l8_stamp = None
+        if m.r10_attach(a):
+            tr._r10l8_check_slot(m)
+            m._r10_step, m._r10_steps = 0, int(a.steps)       # as train(): a pre-loop training-mode call is step 0
+            self.r10_l8_stamp = {"tgp": tr._r10tgp.stamp(m, a), "hier": tr._r10hier.stamp(m, a), "str": tr._r10str.stamp(m, a)}
         # ⭐ the replay is CHECKED against the launch argv (the harness trains the declared model or refuses)
         from tanitad.train import declared_vs_built as dvb
         bad = list(dvb.check(m, a))
@@ -1556,6 +1570,8 @@ def main(argv=None) -> int:
             rec["rig"] = ad.rig_record
         if getattr(ad, "r10_scorer_stamp", None):
             rec["r10_scorer"] = ad.r10_scorer_stamp
+        if getattr(ad, "r10_l8_stamp", None):
+            rec["r10_l8"] = ad.r10_l8_stamp
         if getattr(ad, "b3_stamp", None) or getattr(ad, "c5_stamp", None):          # C5-S8: a layers-only argv has no B3 stamp
             rec.setdefault("b3", {}).update(b3_build_fields(ad.b3_stamp, getattr(ad, "c5_stamp", None)))
         rec["check_build"] = {"dvb_mismatches": ad.dvb_mismatches,
@@ -1610,6 +1626,8 @@ def main(argv=None) -> int:
             rec["rig"] = ad.rig_record
         if getattr(ad, "r10_scorer_stamp", None):
             rec["r10_scorer"] = ad.r10_scorer_stamp
+        if getattr(ad, "r10_l8_stamp", None):
+            rec["r10_l8"] = ad.r10_l8_stamp
         if getattr(ad, "b3_stamp", None) or getattr(ad, "c5_stamp", None):          # C5-S8: a layers-only argv has no B3 stamp
             rec.setdefault("b3", {}).update(b3_build_fields(ad.b3_stamp, getattr(ad, "c5_stamp", None)))
         Path(a.out).write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
