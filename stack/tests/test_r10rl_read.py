@@ -78,6 +78,19 @@ def make_set(n_logs, per_log, *, g=0.0, s=0.0, noise=0.0, floor=0.0, nc_rl_pick=
     return out
 
 
+def test_no_human_plan_anywhere_reads_the_families_unavailable_not_a_crash():
+    """MM 2026-12-15 (found by the full-fan agent): with plans present but human_present False on every token, `families` reshaped an empty
+    array and the whole read crashed.  It must instead mark LONGITUDINAL, LATERAL and TACTICAL UNAVAILABLE with a reason, and still read."""
+    sample, hold = good_pair(g=2.0, with_plans=True)
+    for sv in (sample, hold):
+        for rows in sv.values():
+            rows["human_present"] = np.zeros(len(rows["token"]), bool)
+    res = read(sample, hold)
+    blob = json.dumps(res, default=str)
+    assert blob.count("no token in this cell has a human plan") == 2 * 2 * 3     # 2 sets x 2 seeds x 3 families
+    assert res["outcome"]["row"] == "OFFLINE-PASS", res["outcome"]
+
+
 def dumps_of(sample, hold):
     d = {}
     for st, sv in (("sample", sample), ("hold", hold)):

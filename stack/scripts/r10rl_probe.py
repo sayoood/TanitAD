@@ -107,7 +107,7 @@ def resume_conflict(path: str, rec: dict) -> list:
     if not os.path.isfile(path):
         return []
     old = json.load(open(path, encoding="utf-8"))
-    return [k for k in ("schema", "arm", "mode", "chains", "doses", "ckpt", "ckpt_bytes", "config", "plans_per_token", "human_knots", "hold_sha256") if old.get(k) != rec.get(k)]
+    return [k for k in ("schema", "arm", "mode", "chains", "doses", "ckpt", "ckpt_bytes", "config", "plans_per_token", "human_knots", "hold_sha256", "full_fan") if old.get(k) != rec.get(k)]
 
 
 def index_metric_cache(root: str, want: set | None = None) -> dict:
@@ -271,7 +271,7 @@ def out_row(out: dict) -> dict:
     return row
 
 
-def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity) -> tuple:
+def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity, full_fan=False) -> tuple:
     """The model half of one (token, inference seed): (row without labels, the plans to score [N, 8, 2]).  Calls the binding: capture happened in
     `source.forward`; the chains here.  Everything the row keeps is copied to numpy, so the next forward cannot change it."""
     dec = source.decoder
@@ -316,9 +316,11 @@ def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity) ->
             plans += [f[i].astype(np.float64) for i in range(N_PER_DOSE)]
             shift.append(float(np.abs(f[:, -1] - fan0[chain_cols(cand, pick)][:, -1]).mean()))
         n_extra["chain_end_shift_m"] = np.asarray(shift, np.float32)
+    if len(plans) != lay["n"]:
+        raise SystemExit(f"[r10rl] {tok}: {len(plans)} plans, layout says {lay['n']}")
+    if full_fan:                                                              # --full-fan: EVERY plan of the arm's fan, appended AFTER the layout, in fan order
+        plans += [fan0[i].astype(np.float64) for i in range(fan0.shape[0])]
     knots = np.stack(plans)
-    if knots.shape[0] != lay["n"]:
-        raise SystemExit(f"[r10rl] {tok}: {knots.shape[0]} plans, layout says {lay['n']}")
     q = rec.last_q[0, pick].float().cpu().numpy() if rec.last_q is not None else np.zeros(1, np.float32)
     row = {"token": tok, "seed": np.int64(seed), "pick": np.int64(pick), "pick_matches_masked_argmax": np.bool_(pick_ok),
            "feat_q": q.astype(np.float32), "feat_plan": fan0[pick].reshape(-1).astype(np.float32),
@@ -328,13 +330,23 @@ def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity) ->
     if chains:
         row["human_present"] = np.bool_(human is not None and tok in human)
         row.update({k: np.asarray(v) for k, v in n_extra.items()})
+    if full_fan:                                                              # the stage-2 reader's columns (r10rl_read.py docstring); fan_terms is filled by `label_row`
+        row["fan_terms"] = np.zeros((fan0.shape[0], 5), np.float32)           # placeholder: its shape carries K so `label_row` can refuse a fan that lost a plan
+        hp = human.get(tok) if human else None
+        row["gt_plan"] = (np.asarray(hp, np.float32).reshape(-1) if hp is not None else np.zeros(2 * fan0.shape[1], np.float32))
+        row["human_present"] = np.bool_(hp is not None)
     return row, knots
 
 
-def label_row(row: dict, lab: np.ndarray, ok: float, lay: dict, chains: bool, n_doses: int) -> dict:
+def label_row(row: dict, lab: np.ndarray, ok: float, lay: dict, chains: bool, n_doses: int, full_fan: bool = False) -> dict:
     """The label half: cuts the scores [N, 5] of this token's plans into the row."""
     if ok != 1.0:
         raise SystemExit(f"[r10rl] {row['token']}: the labeller returned no labels (missing metric cache / worker error): refused, not skipped")
+    if full_fan:                                                             # the last K rows are the fan, in stage-0 plan order; a lost plan is a refusal
+        k = row["fan_terms"].shape[0]
+        if lab.shape[0] != lay["n"] + k or not np.isfinite(lab).all():
+            raise SystemExit(f"[r10rl] {row['token']}: the labeller returned {lab.shape[0]} score rows for {lay['n']} + {k} plans, or non-finite scores: refused, not skipped")
+        row["fan_terms"] = lab[lay["n"]:].astype(np.float32)
     row["lab_moves"] = lab[slice(*lay["moves"])].astype(np.float32)
     if chains:
         row["lab_cand"] = lab[slice(*lay["cand"])].astype(np.float32)
@@ -426,6 +438,7 @@ def parse(argv):
     ap.add_argument("--label-python", default="")
     ap.add_argument("--pdm-code-dir", default="")
     ap.add_argument("--go-file", default="")
+    ap.add_argument("--full-fan", action="store_true", help="also score EVERY plan of the arm's fan (stage 2 reader): writes fan_terms [K,5], gt_plan, human_present; default off = stage 0 rows unchanged")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--source-factory", default="", help="test seam 'module:function'; never used on Thor")
     ap.add_argument("--out", required=True)
@@ -477,6 +490,8 @@ def main(argv=None) -> int:
                 "layout": {k: v for k, v in lay.items()}, "human_knots": a.human_knots or None, "n_tokens": len(toks),
                 "hold_excluded": a.mode == "pool" and bool(hold), "ckpt_bytes": os.path.getsize(a.ckpt) if os.path.isfile(a.ckpt) else None,
                 "hold_sha256": hashlib.sha256(open(a.hold_file, "rb").read()).hexdigest() if a.hold_file else None}
+    if a.full_fan:
+        meta_rec["full_fan"] = True                                          # absent when off: a stage-0 meta file stays byte-identical
     bad = resume_conflict(os.path.join(a.out, f"meta_{a.arm}.json"), meta_rec)
     if bad:
         print(f"ZZREFUSE_resume_other_run: {a.out} holds parts of a run with other {bad}; use a new --out")
@@ -491,7 +506,7 @@ def main(argv=None) -> int:
             def keep(scored):
                 nonlocal n_new
                 for row, lab, ok in scored:
-                    store.add(label_row(row, lab, ok, lay, chains, len(doses)))
+                    store.add(label_row(row, lab, ok, lay, chains, len(doses), a.full_fan))
                     if bool(row["parity_checked"]):
                         pf.write(json.dumps({"token": row["token"], "ok": bool(row["parity_ok"])}) + "\n")
                         pf.flush()
@@ -502,7 +517,7 @@ def main(argv=None) -> int:
             for tok in [t for t in toks if t not in store.done]:
                 log, path = idx.get(tok, ("synthetic", None))
                 meta = {"log_name": log, "token": tok, "path": path}
-                row, knots = propose_token(tok, seed_arm, source, meta, lay, doses, chains, human, parity=(n_prop < a.parity_n))
+                row, knots = propose_token(tok, seed_arm, source, meta, lay, doses, chains, human, parity=(n_prop < a.parity_n), full_fan=a.full_fan)
                 n_prop += 1
                 keep(pipe.put(row, knots, meta))
             keep(pipe.drain())

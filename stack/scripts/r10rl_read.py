@@ -211,7 +211,13 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
     for src in (base, rl):
         if src.get("human_present") is not None:
             mask &= np.asarray(src["human_present"], bool)
-    pb, pr, pg = (_plan(x[mask] if x is not None else None, "p") for x in (base["feat_plan"], rl["feat_plan"], gt))
+    if not mask.any():                                            # MM 2026-12-15: no token has a human plan -> UNAVAILABLE, never a crash
+        for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
+            out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": "no token in this cell has a human plan (human_present is False on all), "
+                                                                     "so no accuracy against an executed plan can be computed"}
+        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge"}
+        return out
+    pb, pr, pg =(_plan(x[mask] if x is not None else None, "p") for x in (base["feat_plan"], rl["feat_plan"], gt))
     cl = np.asarray(clusters)[mask]
     nm = int(mask.sum())
     kb, kr, kg = _kin(pb), _kin(pr), _kin(pg)
