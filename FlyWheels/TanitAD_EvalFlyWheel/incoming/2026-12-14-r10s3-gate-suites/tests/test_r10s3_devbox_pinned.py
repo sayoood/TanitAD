@@ -11,7 +11,8 @@ if os.name == "nt" and "system32" in BASH.lower():
 GATE = '''import json, os, sys
 a = sys.argv; g = lambda k: a[a.index(k) + 1]
 sw = g("--suite-work"); c = g("--commit"); os.makedirs(sw + "/f" + c[:10] + "/x"); open(os.environ["TEMP"] + "/t", "w").write("t")
-assert os.environ["CUDA_VISIBLE_DEVICES"] == "-1" and "--cpu-only" in a
+assert os.environ["CUDA_VISIBLE_DEVICES"] == "-1" and os.environ["OPENBLAS_NUM_THREADS"] == "1" and "--cpu-only" in a
+import time; time.sleep(float(os.environ.get("STUB_SLEEP", "0")))
 o = g("--out-dir") + "/evidence"; os.makedirs(o); p = os.environ.get("STUB_PROFILE") or g("--profile")
 json.dump({"status": os.environ.get("STUB_STATUS", "PASS"), "reasons": [], "binding": {"profile": p, "commit": c}}, open(o + "/G-SUITE-PINNED.json", "w"))
 '''
@@ -68,8 +69,14 @@ def test_REFUSALS_come_before_any_work(rig):
 
 
 def test_LOW_MEMORY_waits_then_refuses(rig):
-    rc, out = run(rig, R10S3DEV_FAKE_COMMIT_GB="11"); assert rc == 4 and "WAIT-MEM" in out and "START" not in out
-    rc, out = run(rig, R10S3DEV_FAKE_COMMIT_GB="12"); assert rc == 0, out
+    rc, out = run(rig, R10S3DEV_FAKE_COMMIT_GB="7"); assert rc == 4 and "WAIT-MEM" in out and "START" not in out
+    rc, out = run(rig, R10S3DEV_FAKE_COMMIT_GB="8"); assert rc == 0, out
+
+
+def test_GUARD_kills_only_this_run_and_ships_nothing(rig):
+    t, c, _ = rig; rc, out = run(rig, R10S3DEV_GUARD_GB="9999", STUB_SLEEP="3")
+    assert rc == 9 and "ZZR10S3DEV-GUARD-KILLED" in out and "SHIP" not in out, out
+    assert not list((t / "thor").iterdir()) and not (t / "ntg/ntev" / f"devbox_evidence_{c[:12]}_nt-r10s3h-s0/evidence").exists()
 
 
 @pytest.mark.parametrize("env,want", [(dict(STUB_STATUS="FAIL"), "ZZR10S3DEV-FAIL FAIL"), (dict(STUB_PROFILE="r10bev"), "WRONG-BINDING")])
