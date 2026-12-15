@@ -1,0 +1,283 @@
+{
+ "schema": "tanitad.scr_reweight/1",
+ "prereg": "PREREG_SCR_REWEIGHT.md",
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, navtrain held-out sample (30 logs); NOT navtest",
+ "estimator": "paired navsim_log_cluster_bootstrap over the sample logs (B 2000, seed 0): answers 'another draw of LOGS', blind to training-seed and inference-seed variance",
+ "features": [
+  "blended",
+  "logit_nc",
+  "logit_dac",
+  "logit_ttc",
+  "logit_c",
+  "logit_ep",
+  "rel_len"
+ ],
+ "controls": {
+  "C1_identity_s0": {
+   "n": 2089,
+   "n_equal": 2089,
+   "pass": true
+  },
+  "C1_MUT_s0": {
+   "mutated_n_equal": 299,
+   "n": 2089,
+   "must_fail": true,
+   "pass": true
+  },
+  "C2_oracle_s0": {
+   "H": 9.361908990353019,
+   "blended_pick_inside_survivors": true,
+   "pass": true
+  },
+  "C6_counts_s0": {
+   "n_tokens": 2089,
+   "expected": 2089,
+   "token_set_equals_sample": true,
+   "pass": true
+  },
+  "C1_identity_s1": {
+   "n": 2089,
+   "n_equal": 2089,
+   "pass": true
+  },
+  "C1_MUT_s1": {
+   "mutated_n_equal": 278,
+   "n": 2089,
+   "must_fail": true,
+   "pass": true
+  },
+  "C2_oracle_s1": {
+   "H": 9.682006039021402,
+   "blended_pick_inside_survivors": true,
+   "pass": true
+  },
+  "C6_counts_s1": {
+   "n_tokens": 2089,
+   "expected": 2089,
+   "token_set_equals_sample": true,
+   "pass": true
+  },
+  "C3_folds_log": {
+   "n_folds": 30,
+   "every_token_once": true,
+   "fit_eval_log_overlap": 0,
+   "pass": true
+  },
+  "C3_folds_drive": {
+   "n_folds": 7,
+   "every_token_once": true,
+   "fit_eval_log_overlap": 0,
+   "pass": true
+  },
+  "C7_train_disjoint": {
+   "pass": true,
+   "n_sample_logs": 30,
+   "n_in_heldout": 30,
+   "sha256": "4b5b1aee2be780026c3df58ffc7924f8220459e4d9aa603ef801d76d8af95652"
+  },
+  "C4_shuffled_label": {
+   "n_shuffles": 10,
+   "mean_gain": -31.03306970798467,
+   "max_gain": -22.165112446346257,
+   "pass": true,
+   "per_shuffle": [
+    {
+     "s0": -35.212061133694,
+     "s1": -36.15386150581178
+    },
+    {
+     "s0": -50.860800120806566,
+     "s1": -50.80448890157497
+    },
+    {
+     "s0": -23.152937878114063,
+     "s1": -22.165112446346257
+    },
+    {
+     "s0": -31.21343865997772,
+     "s1": -30.960987834282157
+    },
+    {
+     "s0": -34.13625388495827,
+     "s1": -33.06530187465518
+    },
+    {
+     "s0": -25.27736267685719,
+     "s1": -25.021433437937695
+    },
+    {
+     "s0": -32.20311146266955,
+     "s1": -31.687821226008147
+    },
+    {
+     "s0": -23.77971958934319,
+     "s1": -23.277846100000517
+    },
+    {
+     "s0": -26.877643107340745,
+     "s1": -25.888950729010606
+    },
+    {
+     "s0": -29.81141824551665,
+     "s1": -29.110843344788165
+    }
+   ]
+  },
+  "C5_leak_arm": {
+   "whitelist_refuses_future_feature": true,
+   "leak_gain": {
+    "s0": 9.20302109421013,
+    "s1": 9.544380500648739
+   },
+   "recovery_of_H": 0.9844068451540655,
+   "pass": true
+  }
+ },
+ "seeds": {
+  "s0": {
+   "G_log_out": 0.6551926310921772,
+   "interval": {
+    "status": "OK",
+    "delta": 0.6552,
+    "lo": -0.1937,
+    "hi": 1.4923,
+    "separated": false,
+    "n_clusters": 30,
+    "sensitivity_drive": {
+     "status": "CANNOT-RULE",
+     "unit": "nuplan_drive",
+     "n": 7,
+     "reason": "7 drives < floor 8"
+    },
+    "estimator": "paired_navsim_log_cluster_bootstrap",
+    "n_boot": 2000,
+    "seed": 0
+   },
+   "G_drive_out_point": 0.8506637524907887,
+   "H_ceiling": 9.361908990353019,
+   "own_pdms_x100": 90.28127808970889,
+   "n_picks_changed": 1177,
+   "n_tokens": 2089,
+   "captured_share_of_H": 0.06998493915795599
+  },
+  "s1": {
+   "G_log_out": 1.3578188482113802,
+   "interval": {
+    "status": "OK",
+    "delta": 1.3578,
+    "lo": 0.5554,
+    "hi": 2.1183,
+    "separated": true,
+    "n_clusters": 30,
+    "sensitivity_drive": {
+     "status": "CANNOT-RULE",
+     "unit": "nuplan_drive",
+     "n": 7,
+     "reason": "7 drives < floor 8"
+    },
+    "estimator": "paired_navsim_log_cluster_bootstrap",
+    "n_boot": 2000,
+    "seed": 0
+   },
+   "G_drive_out_point": 1.4151947957126083,
+   "H_ceiling": 9.682006039021402,
+   "own_pdms_x100": 89.96760991699334,
+   "n_picks_changed": 1194,
+   "n_tokens": 2089,
+   "captured_share_of_H": 0.1402414791665034
+  }
+ },
+ "beside": {
+  "s0_sub_score_gain_x100": {
+   "nc": 1.1728099569171853,
+   "dac": 0.3829583532790809,
+   "ttc": 2.920057443752992,
+   "ep": -1.9612830397956047,
+   "c": 0.0
+  },
+  "s1_sub_score_gain_x100": {
+   "nc": 1.2446146481570128,
+   "dac": 0.7659167065581618,
+   "ttc": 3.3987553853518433,
+   "ep": -1.4037528567019693,
+   "c": 0.0
+  },
+  "C4b_slot_prior_gain_x100": {
+   "per_shuffle": [
+    {
+     "s0": 0.2884742808775676,
+     "s1": 1.1668637644565523
+    },
+    {
+     "s0": 0.2109678817913828,
+     "s1": 1.1115602952775459
+    },
+    {
+     "s0": 0.23320929364418516,
+     "s1": 1.2978340148240999
+    },
+    {
+     "s0": 0.2714710130880985,
+     "s1": 1.2987854721558727
+    },
+    {
+     "s0": 0.29338525849817587,
+     "s1": 1.1515470256412812
+    },
+    {
+     "s0": 0.38421833169922526,
+     "s1": 1.1860793874616427
+    },
+    {
+     "s0": 0.3611921072862204,
+     "s1": 1.054851276387205
+    },
+    {
+     "s0": 0.2390318742318836,
+     "s1": 1.2298374640536456
+    },
+    {
+     "s0": 0.3329385498198897,
+     "s1": 1.1413299164285837
+    },
+    {
+     "s0": 0.26131519194480163,
+     "s1": 0.9903864820018347
+    }
+   ],
+   "mean": 0.7252639440784847
+  },
+  "M2_mlp_gain_x100": {
+   "mlp_seed0": {
+    "s0": 1.0189561801929117,
+    "s1": 1.5425430438688579
+   },
+   "mlp_seed1": {
+    "s0": 0.9472394250636468,
+    "s1": 1.5811174951026519
+   },
+   "mlp_seed2": {
+    "s0": 0.9495574922125667,
+    "s1": 1.5216317043856835
+   }
+  },
+  "w_per_fold_median": [
+   4.766842197593585,
+   3.2169416698731848,
+   2.3907796815352627,
+   2.3245954120459382,
+   -2.4298414983502528,
+   1.8932650611602124,
+   -2.2457477284952456
+  ],
+  "fit_nit_max": 18
+ },
+ "controls_all_pass": true,
+ "H_two_seed_mean": 9.52195751468721,
+ "G_two_seed_mean": 1.0065057396517787,
+ "outcome": "NULL",
+ "outcome_if_controls_had_passed_UNADMISSIBLE": null,
+ "outcome_reasons": [
+  "failed: b_ci_lo>0_both_seeds"
+ ]
+}
