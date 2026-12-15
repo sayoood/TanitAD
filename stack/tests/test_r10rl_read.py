@@ -259,6 +259,17 @@ def test_row_underdosed():
     assert res["outcome"]["row"] == "UNDERDOSED"
 
 
+def test_a_fan_of_the_wrong_size_is_a_build_failure_and_the_cli_checks_149():
+    """MM 2026-12-15: the real read must refuse a fan that is not A1X-C's 149 plans (a probe run on the wrong model or layout);
+    library calls check only when asked, so the small synthetic fans stay readable."""
+    assert RM.EXPECT_K == 149
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, expect={"k": K})["outcome"]["row"] == "OFFLINE-PASS"
+    res = read(sample, hold, expect={"k": K + 1})
+    assert res["outcome"]["row"] == "FAIL-BUILD"
+    assert any(f"the fan has {K} plans, expected {K + 1}" in p for p in res["problems"]), res["problems"]
+
+
 def test_row_halted():
     sample, hold = good_pair(g=2.0)
     for rule in ("K1", "K2", "K3", "K5", "K6"):
@@ -413,7 +424,7 @@ def test_cli_roundtrip(tmp_path):
     (tmp_path / "halt.json").write_text(json.dumps(GOOD), encoding="utf-8")
     (tmp_path / "dose.json").write_text(json.dumps(DOSE_OK), encoding="utf-8")
     out = tmp_path / "o" / "read.json"
-    rc = RM.main(args + ["--halt", str(tmp_path / "halt.json"), "--dose", str(tmp_path / "dose.json"), "--expect-sample", "60", "--n-boot", str(NB),
+    rc = RM.main(args + ["--halt", str(tmp_path / "halt.json"), "--dose", str(tmp_path / "dose.json"), "--expect-sample", "60", "--expect-k", str(K), "--n-boot", str(NB),
                          "--taniteval-dir", TEV, "--out", str(out)])
     assert rc == 0
     j = json.loads(out.read_text(encoding="utf-8"))

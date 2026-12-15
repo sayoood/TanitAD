@@ -96,6 +96,7 @@ KM_G, KM_S = 1.0, -0.5          # KEY-MISMATCH
 IDENTITY_TOL = 1e-9
 DOSE_BAR = 1.0                  # points of training reward
 HOLD_CAP = 50
+EXPECT_K = 149                  # plans per fan on the real read (A1X-C's anchor count); the CLI checks it, library calls only when asked
 DT = 0.5                        # s between knots of a plan
 HALT_RULES = ("K1", "K2", "K3", "K3-UNARMED", "K5", "K6", "PACE")   # the known HALTED rules; any other non-K4 rule also reads HALTED
 ADVERSE_HALT_RULE = "K4"
@@ -383,6 +384,9 @@ def assemble(dumps: dict, expect: dict, hold_cap: int) -> dict:
                 if not np.isfinite(ft).all():
                     defects.append(f"{st}/{arm}/seed{seed}: non-finite fan_terms")
                     continue
+                if expect.get("k") and ft.shape[1] != expect["k"]:
+                    defects.append(f"{st}/{arm}/seed{seed}: the fan has {ft.shape[1]} plans, expected {expect['k']} (--expect-k)")
+                    continue
                 pk = np.asarray(al["pick"])
                 if pk.min() < 0 or pk.max() >= ft.shape[1]:
                     defects.append(f"{st}/{arm}/seed{seed}: pick outside the fan of {ft.shape[1]}")
@@ -660,6 +664,7 @@ def main(argv=None) -> int:
     ap.add_argument("--expect-sample", type=int, default=2089)
     ap.add_argument("--expect-hold", type=int, default=0, help="0 = not checked (the count is re-derived at seal, LITERALS row 3b)")
     ap.add_argument("--hold-cap", type=int, default=HOLD_CAP)
+    ap.add_argument("--expect-k", type=int, default=EXPECT_K, help="plans per fan; 0 = not checked (MM 2026-12-15)")
     ap.add_argument("--n-boot", type=int, default=N_BOOT)
     ap.add_argument("--taniteval-dir", default="")
     ap.add_argument("--out", required=True)
@@ -675,7 +680,7 @@ def main(argv=None) -> int:
                     print(f"[r10rl_read] {st}/{arm}/seed{s}: {e}", file=sys.stderr)
                     dumps[(st, arm, s)] = None
     jl = lambda p: json.load(open(p, encoding="utf-8")) if p and os.path.isfile(p) else None  # noqa: E731
-    res = read_all(dumps, jl(a.halt), jl(a.dose), expect={"sample": a.expect_sample, "hold": a.expect_hold}, hold_cap=a.hold_cap, n_boot=a.n_boot,
+    res = read_all(dumps, jl(a.halt), jl(a.dose), expect={"sample": a.expect_sample, "hold": a.expect_hold, "k": a.expect_k}, hold_cap=a.hold_cap, n_boot=a.n_boot,
                    taniteval_dir=a.taniteval_dir or None)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
