@@ -310,7 +310,7 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tan
 +    return out
 diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl_resume.py r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl_resume.py
 --- r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl_resume.py	1970-01-01 01:00:00.000000000 +0100
-+++ r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl_resume.py	2026-12-15 15:42:22.952590500 +0100
++++ r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl_resume.py	2026-12-15 17:15:52.259244200 +0100
 @@ -0,0 +1,66 @@
 +"""R10-RL WP-A1 -- the WARM START of the gen / rank split from an UNSPLIT checkpoint (A1X-C type).
 +
@@ -477,8 +477,8 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tes
      assert dvb.REGISTRY["w_map_pv_aux"].kind == "loss"
 diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tests/test_refcv10_rl_split.py r10rl_wpa/tree/stack/tests/test_refcv10_rl_split.py
 --- r10rl_wpa/orig_cmp/stack/tests/test_refcv10_rl_split.py	1970-01-01 01:00:00.000000000 +0100
-+++ r10rl_wpa/tree/stack/tests/test_refcv10_rl_split.py	2026-12-15 15:54:49.697364900 +0100
-@@ -0,0 +1,519 @@
++++ r10rl_wpa/tree/stack/tests/test_refcv10_rl_split.py	2026-12-15 17:13:15.797689900 +0100
+@@ -0,0 +1,531 @@
 +"""R10-RL WP-A1: the gen / rank split of the decoder's last layer (`--r10-rl-split`, `DecoderConfig.r10_rl_split`, default OFF), its warm start
 +(`refcv10_rl_resume`), its trainable list (`refcv10_rl`) and its replay by the eval loader.  CPU only, on a REAL `RefCV3Model` (the tiny refcv8 rig of
 +`test_ddv2_refcv10.py`; its decoder has 2 layers, so L = 1 here and 3 on A1X-C).  RUN AS A WHOLE FILE (module fixtures).
@@ -510,8 +510,13 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tes
 +    if _p not in sys.path:
 +        sys.path.insert(0, _p)
 +
-+#: sha256 of every output tensor of the rig's opened forward on the UNMODIFIED tree (git 9887c2a1), measured 2026-12-15 (golden.py); 408 state keys, 14,767,695 params
-+GOLDEN_DIGEST = "e18d0a67b8518cfcb1159c16b8670b4e7d3bd79c77a11bdab52ecda552739c60"
++#: sha256 of every output tensor of the rig's opened forward on the UNMODIFIED tree, per (machine, torch version): floating point is bit-identical on one
++#: machine and torch build but NOT across them (MM 2026-12-15: Thor's aarch64 / torch 2.13 differs from the dev box's x86 / torch 2.11). Each entry was
++#: measured twice on the unmodified tree (dev box: git 9887c2a1; Thor: git 4cb9ee52, same refc build); 408 state keys, 14,767,695 params on both.
++GOLDEN_DIGESTS = {
++    ("AMD64", "2.11.0+cu128"): "e18d0a67b8518cfcb1159c16b8670b4e7d3bd79c77a11bdab52ecda552739c60",
++    ("aarch64", "2.13.0+cu130"): "702915b0e9ff02d68579a59c85370b01fc1eef8f8a5c4bfda568a36a19a958d0",
++}
 +GOLDEN_NSTATE, GOLDEN_NPARAM = 408, 14767695
 +#: the gen list of the tiny rig (L = 1): 27 tensors -- layers.1 (21), adaln.1 (2), r8_mod.proj.1 (2), cascade.control_heads.1 (2)
 +LITERAL_GEN = (
@@ -558,8 +563,13 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tes
 +    from tanitad.refs import refc, refc_v3 as v3
 +    cfg, m, bt, out = D.rig_forward(R, T)
 +    f = []
-+    if D.digest(out) != GOLDEN_DIGEST:
-+        f.append("the OFF forward digest differs from the unmodified tree's")
++    import platform
++    key = (platform.machine(), torch.__version__)
++    golden = GOLDEN_DIGESTS.get(key)
++    if golden is None:
++        f.append(f"no golden digest for {key}: measure one on the UNMODIFIED tree on this machine and add it to GOLDEN_DIGESTS (never from a split tree)")
++    elif D.digest(out) != golden:
++        f.append(f"the OFF forward digest differs from the unmodified tree's on {key}")
 +    if len(m.state_dict()) != GOLDEN_NSTATE or sum(p.numel() for p in m.parameters()) != GOLDEN_NPARAM:
 +        f.append("the OFF state_dict / parameter count differs from the unmodified tree's")
 +    if any("rl_rank" in k for k in m.state_dict()) or m.core.decoder.rl_rank is not None or m.core.decoder.rl_split_stamp() is not None:
@@ -694,7 +704,9 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tes
 +
 +
 +def _run(check: str, mutations: list) -> list:
-+    env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", OPENBLAS_NUM_THREADS="1", PYTHONPATH=os.pathsep.join([str(STACK), str(STACK / "scripts"), str(STACK / "tests")]))
++    # the inherited PYTHONPATH stays AFTER ours (MM 2026-12-15: on Thor pytest lives only in a side folder on PYTHONPATH; replacing it broke the runner)
++    _pp = [str(STACK), str(STACK / "scripts"), str(STACK / "tests")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])
++    env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", OPENBLAS_NUM_THREADS="1", PYTHONPATH=os.pathsep.join(_pp))
 +    p = subprocess.run([sys.executable, str(Path(__file__).resolve()), json.dumps({"check": check, "mutations": mutations})],
 +                       capture_output=True, text=True, env=env, timeout=1500, encoding="utf-8", errors="replace")
 +    lines = [ln for ln in p.stdout.splitlines() if ln.startswith("RESULT:")]
@@ -991,7 +1003,7 @@ diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tes
 +
 +def test_MUTATION_the_flag_defaulting_to_on_turns_the_noop_check_RED_on_both_defaults():
 +    f = _run("noop", [MUT_DEFAULT_ARGV])
-+    assert "--r10-rl-split defaults to ON" in f and "the OFF forward digest differs from the unmodified tree's" in f
++    assert "--r10-rl-split defaults to ON" in f and any(x.startswith("the OFF forward digest differs from the unmodified tree's") for x in f)
 +    g = _run("noop", [MUT_DEFAULT_CFG])
 +    assert "DecoderConfig.r10_rl_split defaults to ON" in g
 +
