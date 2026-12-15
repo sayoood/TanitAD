@@ -59,13 +59,13 @@ def grid() -> torch.Tensor:
     return torch.cartesian_prod(torch.tensor(A_LON), torch.tensor(A_LAT))     # 20 anchors incl. (0, 0)
 
 
-def build(T, refcv8: bool, seed: int = 0, vmax: bool = False, **r8kw):
+def build(T, refcv8: bool, seed: int = 0, vmax: bool = False, extra_argv=(), **r8kw):
     """``vmax``: + the refcv6 4-way set-speed channel (`max_speed_onehot_v6`) and the inference-only ceiling filter
     (`speed_ceiling_filter`), as --max-speed-input-v6 --speed-ceiling-filter build them (X3)."""
     from tanitad.refs.refc_agents import AgentSeamConfig
     argv = ["--arm", "hier", "--sampler", "ddim", "--anchor-v0-conditioned", "--anchor-control-units", "alat",
             "--n-anchors", str(len(A_LON) * len(A_LAT)), "--ego-history", "--residual-prior", "ha0_ext_pose",
-            "--out", "_r8_rig_unused"] + F1_F6
+            "--out", "_r8_rig_unused"] + F1_F6 + list(extra_argv)   # extra_argv: R10-RL WP-A1 (--r10-rl-split); () = the original argv
     args = T.build_parser().parse_args(argv)
     cfg = T._pin_trainer_cfg(T.v3.refc_v3_smoke_config(True), args)
     cfg.tac_vocab_version = "v7.0"

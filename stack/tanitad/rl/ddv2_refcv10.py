@@ -581,3 +581,104 @@ def apply_move(plan: np.ndarray, move: tuple) -> np.ndarray:
     prof = amp * (np.asarray(KNOT_T, np.float64) / 4.0) ** 2
     p[:, 0 if axis == "lon" else 1] += prof
     return p
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# R10-RL WP-B: the K2 statistic and the pilot's kill-switch (LITERALS_DECIDED_MM.md rows 4, 5a-5d).  Nothing above uses it.
+# ---------------------------------------------------------------------------------------------------------------------
+#: The sampler's box: ``x0_hat`` is clamped to [-clip_sample_range, +clip_sample_range] = [-1, 1] in NORMALISED control units
+#: (``ddv2_rl.py:91-96`` declares ``clip_sample=True, clip_sample_range=1.0``; the clamp itself is ``ddv2_rl.py:196-198``).
+#: A final normalised ``a_lon`` outside it is a chain that left the box the sampler is built around.
+K2_BOX = D.DDV2.clip_sample_range
+#: Column of ``a_lon`` in the last axis of a normalised chain state ``[..., (a_lon, a_lat)]`` (``offsets_from_std`` /
+#: ``ChainRecord.offsets_n``: "one constant (a_lon, a_lat) offset").
+A_LON = 0
+
+
+def k2_out_of_box_share(u_final: Tensor, box: float | None = None) -> float:
+    """The K2 statistic: the share of chains whose FINAL normalised ``a_lon`` exceeds ``box`` (1.0, see :data:`K2_BOX`) in
+    magnitude.  ``u_final`` is ``ChainRecord.u_final`` ``[B, M, S, 2]`` (or any ``[..., S, 2]`` / ``[..., 2]``; leading dims are
+    chains).  A chain counts when ANY of its S slots has ``|a_lon| > box`` (strict: exactly 1.0 is inside).  Non-finite values
+    count as outside (a NaN chain must not read as healthy).  -> a float in [0, 1]; an empty input RAISES (no chains = no
+    statistic, never 0.0)."""
+    box = K2_BOX if box is None else float(box)
+    if not isinstance(u_final, Tensor) or u_final.shape[-1] != 2:
+        raise Ddv2V10Error("k2_out_of_box_share needs a tensor with a trailing (a_lon, a_lat) axis of size 2")
+    a = u_final.detach()[..., A_LON]
+    # [..., S, 2] (dim >= 3): the slot axis is reduced per chain; a bare [N, 2] is one chain per row
+    out = (~(a.abs() <= box)).any(dim=-1) if u_final.dim() >= 3 else ~(a.abs() <= box)
+    if out.numel() == 0:
+        raise Ddv2V10Error("k2_out_of_box_share: no chains")
+    return float(out.to(torch.float64).mean().item())
+
+
+#: Literals fixed by LITERALS_DECIDED_MM.md rows 4 and 5.
+K2_FLOOR = 0.02            # row 5b: max(k2, 0.02), so "3 x a zero smoke maximum" cannot switch K2 off
+K3_ARM_UPDATE = 40         # row 5c
+K3_FACTOR = 3.0            # row 5c
+PACE_CAP_S = 8.5           # row 4: seconds per 16-clip micro-step
+PACE_FIRST, PACE_LAST = 200, 1200      # row 4: micro-steps 200..1,200 (1-based, inclusive)
+HALT_WINDOW = 20           # rows 5a/5b: updates
+
+
+def _positive_literal(name: str, v) -> float:
+    if v is None or isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating)):
+        raise Ddv2V10Error(f"halt literal {name} is missing or not a number ({v!r}): a stop without its literal is OFF, refused")
+    v = float(v)
+    if not math.isfinite(v) or v <= 0.0:
+        raise Ddv2V10Error(f"halt literal {name}={v!r} must be > 0: a stop whose literal is 0 is switched off, refused")
+    return v
+
+
+def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None = None, micro_step_s=None,
+                   window: int = HALT_WINDOW) -> list | None:
+    """The R10-RL pilot kill-switch.  ``history`` = one dict per UPDATE, oldest first (update ``t`` is ``history[t-1]``), carrying
+    ``grad_norm`` (pre-clip), ``x0_out_of_box_frac_final_a_lon`` (the :func:`k2_out_of_box_share` of that update) and
+    ``param_delta_norm`` (L2 distance to the start checkpoint).  ``micro_step_s`` = seconds of each 16-clip micro-step so far.
+
+    * K1: median over the last ``window`` updates of ``grad_norm`` > ``k1``
+    * K2: median over the last ``window`` updates of the K2 statistic > ``max(k2, K2_FLOOR)``
+    * K3: armed at update 40 from the run's own distance: at update ``t >= 40`` halt if ``d(t) > 3 * d(40) * t / 40``
+    * PACE: median seconds per micro-step over micro-steps 200..1,200 > 8.5 (judged once micro-step 1,200 exists)
+
+    ``k1`` and ``k2`` are REQUIRED and must be > 0 (and finite): missing, 0, negative, NaN or non-numeric RAISES
+    :class:`Ddv2V10Error` -- the ``--halt-* default 0.0 = off`` defect of ``ddv2_rl_refcv7.py:1449-1452`` cannot arise here.
+    K1/K2 are silent until ``window`` updates exist.  -> ``None`` or a list of ``{"rule", "value", "threshold", "update",
+    "reason"}`` dicts, one per rule that fired."""
+    import statistics
+    k1 = _positive_literal("k1", k1)
+    k2 = _positive_literal("k2", k2)
+    if int(window) < 1:
+        raise Ddv2V10Error(f"halt window {window} < 1")
+    window = int(window)
+    fired = []
+    n = len(history)
+    k2_thr = max(k2, K2_FLOOR)
+    if n >= window:
+        tail = history[-window:]
+        m = statistics.median(float(h["grad_norm"]) for h in tail)
+        if m > k1:
+            fired.append({"rule": "K1", "value": m, "threshold": k1, "update": n,
+                          "reason": f"K1 median{window} grad_norm {m:.4f} > {k1:g}"})
+        m = statistics.median(float(h["x0_out_of_box_frac_final_a_lon"]) for h in tail)
+        if m > k2_thr:
+            fired.append({"rule": "K2", "value": m, "threshold": k2_thr, "update": n,
+                          "reason": f"K2 median{window} x0_out_of_box_frac_final_a_lon {m:.4f} > {k2_thr:g}"})
+    if n >= K3_ARM_UPDATE:
+        d40 = float(history[K3_ARM_UPDATE - 1]["param_delta_norm"])
+        dt = float(history[-1]["param_delta_norm"])
+        thr = K3_FACTOR * d40 * n / K3_ARM_UPDATE
+        if not (math.isfinite(d40) and d40 > 0.0):
+            # MM 2026-12-15: trained tensors that have not moved after 40 updates are the zero-gradient defect, not a healthy run; with
+            # d(40) = 0 the envelope is 0 and K3 would later fire on ANY movement under a misleading reason, so halt now and say why
+            fired.append({"rule": "K3-UNARMED", "value": d40, "threshold": 0.0, "update": n,
+                          "reason": f"K3 cannot arm: param_delta_norm at update {K3_ARM_UPDATE} is {d40!r} (the trained tensors did not move)"})
+        elif dt > thr:
+            fired.append({"rule": "K3", "value": dt, "threshold": thr, "update": n,
+                          "reason": f"K3 param_delta_norm {dt:.4f} > {thr:.4f} (3 x d(40)={d40:.4f} x {n}/40)"})
+    if micro_step_s is not None and len(micro_step_s) >= PACE_LAST:
+        m = statistics.median(float(s) for s in list(micro_step_s)[PACE_FIRST - 1:PACE_LAST])
+        if m > PACE_CAP_S:
+            fired.append({"rule": "PACE", "value": m, "threshold": PACE_CAP_S, "update": n,
+                          "reason": f"PACE median s/micro-step over {PACE_FIRST}..{PACE_LAST} {m:.3f} > {PACE_CAP_S:g}"})
+    return fired or None

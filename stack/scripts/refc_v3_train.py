@@ -640,6 +640,9 @@ def _pin_trainer_cfg(cfg: v3.RefCV3Config, args) -> v3.RefCV3Config:
     _rp_mode = str(getattr(args, "residual_prior", _kp.RESIDUAL_PRIOR_OFF)
                    or _kp.RESIDUAL_PRIOR_OFF)
     cfg.core.decoder.residual_prior = _kp.check_mode(_rp_mode)
+    # ---- R10-RL WP-A1: the gen / rank split of the last decoder layer, pinned onto the CONFIG (a declared DecoderConfig field) so the
+    # eval loader and the box harness replay it from argv through this very helper. OFF (flag absent): the field keeps its default False.
+    cfg.core.decoder.r10_rl_split = bool(getattr(args, "r10_rl_split", False))
     if _rp_mode != _kp.RESIDUAL_PRIOR_OFF and not bool(
             getattr(args, "ego_history", False)):
         raise SystemExit(
@@ -14188,6 +14191,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "survivors by the navsim_v1 aggregate. Needs --refcv8 and --w-r10-scorer > 0.")
     g8.add_argument("--w-r10-scorer", type=float, default=0.0, help="R10-SCR BCE weight; REQUIRED > 0 with --online-pdm-scorer. Default 0.0 = the zero-default invariant")
     g8.add_argument("--r10-scorer-hidden", type=int, default=256, help="R10-SCR head width (stamped, read back by G-DVB)")
+    g8.add_argument("--r10-rl-split", action="store_true",
+                    help="R10-RL WP-A1: split the decoder's LAST layer into a `gen` copy (the original names; emits the plan; the RL-trained part) and a FROZEN "
+                         "`rank` copy (`core.decoder.rl_rank.*`; emits the confidence and the query the ranking reads). Needs --f3-per-layer. Default OFF = "
+                         "the unsplit model, bit for bit. A checkpoint trained with it carries the `rl_rank.*` keys, so the loader must be given the flag.")
     g8.add_argument("--r10-label-backend", choices=("pdm", "synthetic"), default="pdm",
                     help="R10-SCR labeller: the real NAVSIM v1.1 PDM scorer, or a deterministic analytic CONTROL (tests / CPU smokes; the r10scr profile forbids it)")
     g8.add_argument("--r10-metric-cache", type=str, default=None,

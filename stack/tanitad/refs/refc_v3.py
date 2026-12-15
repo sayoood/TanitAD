@@ -1662,6 +1662,10 @@ class RefCV3Model(nn.Module):
         _r9 = getattr(cfg, "refcv9", None)
         if _r9 is not None and _r9.enable:
             self.enable_refcv9(_r9)
+        # R10-RL WP-A1: the gen / rank split of the decoder's last layer, driven by `cfg.core.decoder.r10_rl_split` alone (default False: nothing
+        # is built). AFTER refcv8 (its `r8_mod` slot is copied too) and consuming no RNG (a deep copy), so every other parameter's init is unchanged.
+        if bool(getattr(cfg.core.decoder, "r10_rl_split", False)):
+            self.core.decoder.build_rl_split()
         # ⛔⛔ refcv7 RESTART FREEZE: LAST, after every module exists (BYPASS_DECLARATIONS).
         # Consumes no RNG, so every parameter's init is exactly what it was before.
         self._bypass_declared = declare_bypassed_by_flag(self)

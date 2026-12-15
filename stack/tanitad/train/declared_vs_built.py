@@ -778,6 +778,18 @@ def _b(dest, fn):
     register(dest, "built", fn)
 
 
+def _c_r10_rl_split(m, a):
+    """R10-RL WP-A1: ``--r10-rl-split`` equals what the decoder BUILT -- the config field, the `rl_rank` module and its stamp."""
+    d = _dec(m)
+    want = bool(_a(a, "r10_rl_split", False))
+    out = _eq("r10_rl_split", want, bool(getattr(d.cfg, "r10_rl_split", False)), "core.decoder.cfg.r10_rl_split")
+    out += _eq("r10_rl_split", want, getattr(d, "rl_rank", None) is not None, "core.decoder.rl_rank is not None (the rank copy was built)")
+    return out
+
+
+register("r10_rl_split", "built", _c_r10_rl_split)
+
+
 # -- trunk --
 _b("trunk", _c_trunk)
 _b("trunk_name", _timm_cfg("trunk_name", "model_name", lambda a: str(_a(a, "trunk_name"))))

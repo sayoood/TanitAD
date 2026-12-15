@@ -138,6 +138,7 @@ feature (state_dict keys pinned by tests/test_refc.py).
 
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import dataclass, field
 
@@ -623,6 +624,14 @@ class DecoderConfig:
     # identity, stamped in config.json and re-checked at eval and at resume.
     p10_prior_path: str = ""
     p10_prior_sha256: str = ""
+    # ---- R10-RL WP-A1 (PI 2026-12-15 "Yes allow it"): THE GEN / RANK SPLIT OF THE LAST DECODER LAYER ---------
+    # OFF (the DEFAULT) builds nothing and runs no new branch: state_dict keys, shapes and every emitted tensor are
+    # bit-identical to the unsplit model. ON: the last layer (`layers.L`, `adaln.L`, the L-th `r8_mod` slot) exists twice. The
+    # ORIGINAL names are the `gen` copy (they emit the plan through `cascade.control_heads.L` and are what R10-RL trains);
+    # a deep copy under `rl_rank.*` is the `rank` copy (frozen at the warm start): it emits the confidence
+    # (`cascade.conf_heads.L`) and the per-candidate query `_r8_last_q` that the ranking / scorer heads read. Needs the F3
+    # cascade (`control_heads.L` is the plan head). Read the stamp back with `RefCDecoder.rl_split_stamp()`.
+    r10_rl_split: bool = False
 
 
 @strict_fields
@@ -2112,6 +2121,8 @@ class AnchoredDiffusionDecoder(nn.Module):
         self.r8_rc_to_cond: nn.Linear | None = None
         self.r8_rc_gate: nn.Parameter | None = None
         self.r8_gen = None
+        #: R10-RL WP-A1: the frozen `rank` copy of the last layer (`rl_rank.layer`, `.adaln`, `.r8_proj`); None = NOT split.
+        self.rl_rank: nn.ModuleDict | None = None
         self._r8_phi: Tensor | None = None
         self._r8_last_q: Tensor | None = None
         #: refcv8: the base-candidate count while an EXTENDED fan is decoded (None = not extended). The decoder then
@@ -2170,6 +2181,56 @@ class AnchoredDiffusionDecoder(nn.Module):
                     self.control_head,
                     "F3: `_decode_ctrl` emits the CASCADE's last stage (DD's per-layer heads); "
                     "control_head(q) runs only when self.cascade is None")
+
+    # ---- R10-RL WP-A1: the gen / rank split of the last decoder layer ---------------------------------------- #
+    def build_rl_split(self) -> int:
+        """Build (or complete) the `rank` copy of the last layer; returns the number of NEW parameters (0 if already built).
+
+        Called by ``RefCV3Model.__init__`` after every attach that owns a per-layer slot (`attach_refcv8` calls it again when
+        it creates ``r8_mod`` after the first build), so the build is driven by ``cfg.r10_rl_split`` alone -- the eval loader and the
+        box harness reach it through the same config pin, with no attach call of their own. A deep copy consumes no RNG.
+        The copy starts equal to the original; a checkpoint's own weights arrive by the strict load (or `refcv10_rl_resume`)."""
+        if not bool(getattr(self.cfg, "r10_rl_split", False)):
+            return 0
+        if self.cascade is None:
+            raise ValueError("[r10-rl] r10_rl_split needs the F3 cascade (--f3-per-layer): the plan is emitted by "
+                             "`cascade.control_heads[-1]`; without it there is no last-layer plan head to train")
+        last = len(self.layers) - 1
+        before = 0 if self.rl_rank is None else sum(p.numel() for p in self.rl_rank.parameters())
+        if self.rl_rank is None:
+            self.rl_rank = nn.ModuleDict()
+        if "layer" not in self.rl_rank:
+            self.rl_rank["layer"] = copy.deepcopy(self.layers[last])
+        if self.adaln is not None and "adaln" not in self.rl_rank:
+            self.rl_rank["adaln"] = copy.deepcopy(self.adaln[last])
+        if self.r8_mod is not None and "r8_proj" not in self.rl_rank:
+            self.rl_rank["r8_proj"] = copy.deepcopy(self.r8_mod.proj[last])
+        return sum(p.numel() for p in self.rl_rank.parameters()) - before
+
+    def rl_split_stamp(self) -> dict | None:
+        """What a checkpoint says about the split (None = unsplit). Exported in the sampler telemetry only when ON."""
+        if self.rl_rank is None:
+            return None
+        return {"r10_rl_split": True, "last_layer": len(self.layers) - 1, "rank_modules": sorted(self.rl_rank.keys()),
+                "rank_params": int(sum(p.numel() for p in self.rl_rank.parameters()))}
+
+    def _rl_rank_pass(self, q_in: Tensor, kv: Tensor, cond: Tensor, agents, agent_pad, index, bev, x: Tensor,
+                      te3: Tensor | None) -> Tensor:
+        """The `rank` copy of the last layer on the SAME input the `gen` copy read: layer -> r8 slot -> goal slot -> adaln."""
+        rr = self.rl_rank
+        q = rr["layer"](q_in, kv, cond, agents, agent_pad, index, bev, x)
+        if self._r8_phi is not None:
+            q = self._rl_rank_r8(q)
+        if getattr(self, "_r10_goal", None) is not None:
+            q = self._r10_goal_apply(len(self.layers) - 1, q, x)
+        if self.adaln is not None and te3 is not None:
+            q = rr["adaln"](q, te3)
+        return q
+
+    def _rl_rank_r8(self, q: Tensor) -> Tensor:
+        """`PerCandidateModulation.forward` for the rank copy's own slot (same arithmetic, same op order)."""
+        g, b = self.rl_rank["r8_proj"](self._r8_phi.to(q.dtype)).chunk(2, dim=-1)
+        return q * (1.0 + g) + b
 
     def anchor_control_seq(self, batch: int, dtype: torch.dtype) -> Tensor:
         """``[B, N, S, 2]`` — the anchor vocabulary as a per-slot control
@@ -2536,7 +2597,10 @@ class AnchoredDiffusionDecoder(nn.Module):
         #: EVERY step before the forward (`refc_v3_train.py:10572`), so training is unchanged.
         self.r8_emit_live = int(getattr(r8cfg, 'emit_start', 0) or 0) <= 0
         mods = [self.r8_mod, self.r8_sel, self.r8_rc_to_cond] + ([self.r8_sub] if self.r8_sub is not None else [])
-        return int(sum(p.numel() for m in mods for p in m.parameters())) + 1
+        _n_r8 = int(sum(p.numel() for m in mods for p in m.parameters())) + 1
+        if self.rl_rank is not None:          # R10-RL WP-A1: the rank copy of the last r8_mod slot (r8_mod did not exist at the first build)
+            self.build_rl_split()
+        return _n_r8
 
     def _r8_extend(self, bank: Tensor, v_ms: Tensor | None, r8: dict, prior, dtype) -> dict:
         """refcv8 WP-B: tag the base fan, append the ALLOCATED candidates (top-k hypotheses, proportional to p)
@@ -2845,9 +2909,15 @@ class AnchoredDiffusionDecoder(nn.Module):
             # address for BOTH couplings -- the agent slots (WP-B / coupling
             # (2), through `index`) and the BEV map (coupling (1), through
             # `waypoints`).
-            q = layer(q, kv, cond, agents, agent_pad, index, bev, x_est)
-            if self._r8_phi is not None:          # refcv8 WP-B: zero-init per-candidate modulation
-                q = self.r8_mod(_li, q, self._r8_phi)
+            if self.rl_rank is not None and _li == len(self.layers) - 1:
+                # R10-RL WP-A1: the classifier surface reads the FROZEN rank copy, so training the gen copy cannot move it
+                q = self.rl_rank["layer"](q, kv, cond, agents, agent_pad, index, bev, x_est)
+                if self._r8_phi is not None:
+                    q = self._rl_rank_r8(q)
+            else:
+                q = layer(q, kv, cond, agents, agent_pad, index, bev, x_est)
+                if self._r8_phi is not None:          # refcv8 WP-B: zero-init per-candidate modulation
+                    q = self.r8_mod(_li, q, self._r8_phi)
             if getattr(self, "_r10_goal", None) is not None:      # refcv10 L8-A: zero-init per-candidate goal modulation
                 q = self._r10_goal_apply(_li, q, x_est)
         conf = self.conf_head(q).squeeze(-1)                  # [B, N]
@@ -2905,6 +2975,7 @@ class AnchoredDiffusionDecoder(nn.Module):
         confs: list[Tensor] = []
         dus: list[Tensor] = []
         for i, layer in enumerate(self.layers):
+            _q_in = q                              # R10-RL WP-A1: the input both copies of the last layer read
             q = layer(q, kv, cond, agents, agent_pad, index, bev, x_path)
             if self._r8_phi is not None:          # refcv8 WP-B: before F4's time AdaLN (DESIGN sec. 3.1)
                 q = self.r8_mod(i, q, self._r8_phi)
@@ -2917,10 +2988,19 @@ class AnchoredDiffusionDecoder(nn.Module):
             # conditioning of the input.
             if self.adaln is not None:
                 q = self.adaln[i](q, te3)
+            _q_rank = q
+            if self.rl_rank is not None and i == len(self.layers) - 1:
+                # R10-RL WP-A1: `q` (the original names) is the GEN copy and emits the plan; the FROZEN rank copy runs the same
+                # input and emits the confidence and the query the ranking reads.
+                _q_rank = self._rl_rank_pass(_q_in, kv, cond, agents, agent_pad, index, bev, x_path, te3)
             if self.r8_cfg is not None and i == len(self.layers) - 1:
-                self._r8_last_q = q                # refcv8 X1h: the emitting pass's per-candidate query
+                self._r8_last_q = _q_rank          # refcv8 X1h: the emitting pass's per-candidate query (R10-RL: the rank copy's)
             if self.cascade is not None:
-                c_i, du_i = self.cascade.emit(i, q)
+                if _q_rank is q:
+                    c_i, du_i = self.cascade.emit(i, q)
+                else:
+                    c_i = self.cascade.conf_heads[i](_q_rank).squeeze(-1)                        # rank copy -> confidence
+                    du_i = self.cascade.control_heads[i](q).reshape(q.shape[0], q.shape[1], self.n_steps, 2)   # gen copy -> plan
                 confs.append(c_i)
                 dus.append(du_i)
                 # F3 — DD detaches the trajectory handed to the next stage
@@ -3223,6 +3303,8 @@ class AnchoredDiffusionDecoder(nn.Module):
         # and the `sel_tele` dump, and a key that appears on every run is a key
         # a reader stops reading. With all nine off the dict is the pre-refcv6
         # dict, key for key.
+        if self.rl_rank is not None:
+            tele["r10_rl_split"] = self.rl_split_stamp()
         if rv6.any_on:
             tele["refcv6"] = _rv6.flag_stamp(rv6)
             tele["refcv6_pairs"] = [[None if a is None else int(a),

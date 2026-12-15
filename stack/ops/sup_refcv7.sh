@@ -234,12 +234,59 @@ if [ -n "$PAUSE_AT" ]; then
   fi
 fi
 
+# ---- HALT latch (R10-RL WP-B): the trainer's kill-switch is FINAL, like G4 and G5 ------------------------------------- #
+# The refcv7 trainer latches a tripped kill-switch as ${OUT_DIR}/HALT.json (stack/scripts/ddv2_rl_refcv7.py:776-780, read
+# back at :638, where it also refuses a restart in that out-dir). The supervisor must not relaunch either: it writes
+# HALTED.json (the rule and its value, from the latch) and exits 8 (new; 4 exhausted, 5 refusal, 6 zerograd, 7 pause unchanged).
+HALT_LATCH="${OUT_DIR}/HALT.json"
+HALTED_MARKER="${OUT_DIR}/HALTED.json"
+write_halted_marker() {
+  "$PYTHON" - "$HALT_LATCH" "$HALTED_MARKER" "$ARM" "$OUT_DIR" <<'PYEOF' 200>&-
+import json, re, sys, time
+latch, path, arm, out_dir = sys.argv[1:5]
+try:
+    with open(latch, "r", encoding="utf-8") as fh:
+        h = json.load(fh)
+    if not isinstance(h, dict):
+        h = {"reason": str(h)}
+except Exception as e:
+    h = {"reason": "unreadable HALT.json: %s" % e}
+reason = str(h.get("reason", ""))
+rule = h.get("rule")
+if rule is None:
+    m = re.match(r"\s*(K\d|PACE)", reason)
+    rule = m.group(1) if m else "UNKNOWN"
+value = h.get("value")
+if value is None:
+    m = re.search(r"(-?\d+(?:\.\d+)?)\s*>", reason)
+    value = float(m.group(1)) if m else None
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump({"halted": True, "arm": arm, "rule": rule, "value": value, "reason": reason, "step": h.get("step"),
+               "halt_json": h, "out_dir": out_dir,
+               "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "note": ("Written by sup_refcv7.sh when the trainer left HALT.json. Every later supervisor start exits 8 "
+                        "without launching while HALT.json exists; delete it DELIBERATELY to resume.")}, fh, indent=2)
+PYEOF
+}
+
+halted_exit() {   # $1 = where it was seen
+  write_halted_marker
+  log "⛔ ${HALT_LATCH} present (${1}) -- the trainer's kill-switch tripped. NOT relaunching; wrote ${HALTED_MARKER}."
+  echo "ZZHALTED-${ARM}ZZ" | tee -a "$SUPLOG" > /dev/null 200>&-
+  exit 8
+}
+
 # ---- G5: a zero-gradient FAIL is final (like G4) -- never launch, never re-gate -------------- #
 if [ -f "$ZG_FAIL_MARKER" ]; then
   log "⛔ ${ZG_FAIL_MARKER} present -- this run FAILED the post-training zero-gradient gate. NOT launching."
   log "   Read the gate report in that file. To re-gate (e.g. after adding ZEROGRAD_ALLOW for a frozen-by-design"
   log "   parameter) delete the file DELIBERATELY and restart; it never clears itself."
   exit 6
+fi
+
+# ---- HALT latch at startup: a tripped kill-switch is final -- never launch -------------------- #
+if [ -f "$HALT_LATCH" ]; then
+  halted_exit "at startup"
 fi
 
 # ---- rule 2: never resurrect a finished run -------------------------------------------------- #
@@ -719,6 +766,11 @@ while [ "$launch" -lt "$MAX_RELAUNCH" ]; do
   wait "$TRAIN_PID"
   rc=$?
   log "trainer pid ${TRAIN_PID} exited rc=${rc} (⚠️ rc is NOT the verdict -- the artifact is)"
+
+  # HALT latch: the kill-switch tripped inside this launch -- final, before any completion check or relaunch
+  if [ -f "$HALT_LATCH" ]; then
+    halted_exit "after launch #${launch}"
+  fi
 
   # ⛔ G4: an exec that REFUSED (the token no longer matched between verify and exec) is final
   everdict="$(gate_verdict "$EJSON")"
