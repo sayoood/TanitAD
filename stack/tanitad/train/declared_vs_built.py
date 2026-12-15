@@ -790,6 +790,84 @@ def _c_r10_rl_split(m, a):
 register("r10_rl_split", "built", _c_r10_rl_split)
 
 
+# -- R10-RL WP-B2 part 1: the trainer-mode flags (WPB_TRAINER_PLAN sec. 3 row F / sec. 4). Built side = `model._r10rl_cfg` (the frozen RlTrainConfig `refcv10_rl_train.attach` builds
+# from the argv and the micro-step / loss read), the LEGAL stamp, and the requires_grad set. `model._r10rl_eval_build` (the eval loader builds the split model only) skips them. --
+def _rl_eval(m) -> bool:
+    return bool(getattr(m, "_r10rl_eval_build", False))
+
+
+def _c_r10_rl(m, a):
+    """``--r10-rl`` equals what was built: a config iff on; on: LEGAL row stamped, the trainable set == the literal gen list, the rank copy built, seed / batch carried."""
+    if _rl_eval(m):
+        return []
+    want = bool(_a(a, "r10_rl", False))
+    cfg = getattr(m, "_r10rl_cfg", None)
+    out = _eq("r10_rl", want, cfg is not None, "model._r10rl_cfg is not None")
+    if want and cfg is not None:
+        from tanitad.refs import refcv10_rl as RL
+        out += _eq("r10_rl", True, getattr(m, "_r8_legal_row", False) is True, "model._r8_legal_row is True (the deployed nav arguments, not the known v9 ones)")
+        out += _eq("r10_rl", True, RL.is_split(m), "core.decoder.rl_rank is not None")
+        try:
+            bad = RL.check_trainable(RL.trainable_names(m), m)
+        except Exception as e:                                              # noqa: BLE001 -- recorded, judged
+            bad = [repr(e)[:80]]
+        out += _eq("r10_rl", [], bad[:3], "requires_grad names vs the literal gen list (refcv10_rl.check_trainable)")
+        out += _eq("r10_rl", int(_a(a, "seed", 0)), int(cfg.seed), "model._r10rl_cfg.seed")
+        out += _eq("r10_rl", int(_a(a, "batch", 0)), int(cfg.batch), "model._r10rl_cfg.batch")
+    return out
+
+
+def _c_w_r10_rl(m, a):
+    if _rl_eval(m):
+        return []
+    cfg = getattr(m, "_r10rl_cfg", None)
+    w = float(_a(a, "w_r10_rl", 0.0) or 0.0)
+    if not bool(_a(a, "r10_rl", False)):
+        return _eq("w_r10_rl", 0.0, w, "the weight is 0.0 without --r10-rl")
+    return _near("w_r10_rl", w, float("nan") if cfg is None else cfg.w_rl, "model._r10rl_cfg.w_rl (the weight the micro-step multiplies)")
+
+
+def _rl_lit(dest, field, kind):
+    def chk(m, a):
+        if _rl_eval(m):
+            return []
+        cfg = getattr(m, "_r10rl_cfg", None)
+        v = _a(a, dest, None)
+        if not bool(_a(a, "r10_rl", False)):
+            return _eq(dest, None, v, "named without --r10-rl (a lever of a mode that is off)")
+        b = None if cfg is None else getattr(cfg, field)
+        if v is None or b is None:
+            return _eq(dest, v, b, "model._r10rl_cfg." + field)
+        return _eq(dest, kind(v), kind(b), "model._r10rl_cfg." + field)
+    return chk
+
+
+for _d, _f, _k in (("r10_rl_kl_beta", "kl_beta", float), ("r10_rl_gamma", "gamma", float), ("r10_rl_dose", "dose", str), ("r10_rl_groups", "groups", int),
+                   ("r10_rl_k_top", "k_top", int), ("r10_rl_k_rand", "k_rand", int), ("r10_rl_accum", "accum", int), ("r10_rl_grad_clip", "grad_clip", float),
+                   ("halt_k1", "halt_k1", float), ("halt_k2", "halt_k2", float)):
+    register(_d, "built", _rl_lit(_d, _f, _k))
+register("r10_rl", "built", _c_r10_rl)
+register("w_r10_rl", "loss", _c_w_r10_rl)
+for _d, _why in (("r10_rl_init", "the init checkpoint path; `refcv10_rl_train.check_flags` refuses it without --r10-rl-init-md5 (the md5 is checked against the file by the B3 init branch, WP-B2 part 2)"),
+                 ("r10_rl_init_md5", "md5 of the init checkpoint; pair-checked by `refcv10_rl_train.check_flags`, compared with the file by the B3 init branch (WP-B2 part 2)"),
+                 ("r10_rl_pool", "the pool token file; read by `refcv10_rl_train.read_pool`, which refuses a sha256 / count / sorted-token-sha256 that differs"),
+                 ("r10_rl_pool_sha256", "sha256 of the pool file, compared by `refcv10_rl_train.read_pool` (`_check_file_sha`)"),
+                 ("r10_rl_hold", "the RL-HOLD log list; read by `refcv10_rl_train.read_hold`, which refuses a sha256 / count that differs"),
+                 ("r10_rl_hold_sha256", "sha256 of the hold file, compared by `refcv10_rl_train.read_hold`"),
+                 ("r10_rl_human", "the pool human-plan file; read by `refcv10_rl_train.read_human`, which refuses a sha256 that differs or a token outside the pool"),
+                 ("r10_rl_human_sha256", "sha256 of the human file, compared by `refcv10_rl_train.read_human`"),
+                 ("r10_rl_row9", "the row-9 clip list; read by `refcv10_rl_train.read_row9`, which refuses the pinned list sha256 (ROW9_LIST_SHA256) / count that differs"),
+                 ("r10_rl_row9_sha256", "sha256 of the row-9 list, compared by `refcv10_rl_train.read_row9`"),
+                 ("r10_rl_row9_knots", "A1X-C's pick knots on the row-9 clips; read by `refcv10_rl_train.read_row9`, which refuses a sha256 that differs"),
+                 ("r10_rl_row9_knots_sha256", "sha256 of the row-9 knots file, compared by `refcv10_rl_train.read_row9`"),
+                 ("r10_rl_probe_tokens", "the in-run probe token list; read by the in-run probe (WP-B3), pair-checked here by `refcv10_rl_train.check_flags`"),
+                 ("r10_rl_probe_tokens_sha256", "sha256 of the probe token list; pair-checked by `check_flags`, compared by the in-run probe (WP-B3)"),
+                 ("r10_rl_probe_base", "the A1X-C base dump of the in-run probe; read by the in-run probe (WP-B3), pair-checked by `check_flags`"),
+                 ("r10_rl_probe_base_sha256", "sha256 of the base dump; pair-checked by `check_flags`, compared by the in-run probe (WP-B3)"),
+                 ("r10_rl_probe_code", "the probe code directory; imported by the in-run subprocess (WP-B3), which fails loudly on a missing module")):
+    register(_d, "elsewhere", reason=_why)
+
+
 # -- trunk --
 _b("trunk", _c_trunk)
 _b("trunk_name", _timm_cfg("trunk_name", "model_name", lambda a: str(_a(a, "trunk_name"))))

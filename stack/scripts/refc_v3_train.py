@@ -99,6 +99,7 @@ from tanitad.refs import refcv6_tactical as v6tac  # noqa: E402
 from tanitad.refs import refcv8_conditioning as r8c  # noqa: E402  refcv8 WP-B
 from tanitad.train import refcv8_train as r8train  # noqa: E402  refcv8 WP-B (trainer side)
 from tanitad.refs import refcv10_scorer as _r10s  # noqa: E402  refcv10 R10-SCR (the online per-term PDM scorer)
+from tanitad.refs import refcv10_rl_train as _rlt  # noqa: E402  refcv10 R10-RL trainer mode (WP-B1 micro-step; WP-B2 flags / build hook / optimiser)
 from tanitad.refs import refcv10_resume as _r10res  # noqa: E402  refcv10 R10-SCR (the warm restart admitting the new heads)
 from tanitad.train import grad_share as _gshare  # noqa: E402  refcv8 X4: the in-run P-GRAD statistic
 from tanitad.train import map_dose_ctl as _mdc  # noqa: E402  K2DC: the map-dose share controller (--map-hires-share-*; OFF = target None: nothing built)
@@ -9432,6 +9433,13 @@ def assert_optimizer_matches_recipe(opt, args, model=None) -> dict:
     ``--r8-train-only-map`` (PI D-R9-MAPHEAD-PRECISION): the recipe is ONE AdamW group `map_only`
     holding exactly the map-only parameters (`map_only_ft.optimizer_problems`); it needs ``model``.
     """
+    if _rlt.is_on(args):
+        _bad = _rlt.optimizer_problems(opt, model, args) if model is not None else ["the optimizer recipe check needs the model"]
+        if _bad:
+            raise SystemExit("[v3] ⛔ THE OPTIMIZER THAT WILL RUN IS NOT THE R10-RL RECIPE:\n  - " + "\n  - ".join(_bad))
+        return {"opt": "adamw", "type": type(opt).__name__, "r10_rl": True,
+                "groups": [{"name": g.get("name", "?"), "lr": float(g["lr"]), "weight_decay": float(g.get("weight_decay", 0.0)),
+                            "n_tensors": len(g["params"])} for g in opt.param_groups]}
     if _mof.is_on(args):
         if model is None:
             raise SystemExit("[v3] ⛔ %s: the optimizer recipe check needs the model"
@@ -9656,6 +9664,8 @@ def build_optimizer(model, args):
     survives the schedule instead of being overwritten by it — which is the
     silent way a paramwise config stops meaning anything.
     """
+    if _rlt.is_on(args):
+        return _rlt.build_optimizer(model, args)           # R10-RL: ONE AdamW group `gen`, weight decay 0.0; OFF: this line is not reached
     if _mof.is_on(args):
         # PI D-R9-MAPHEAD-PRECISION: ONE AdamW group `map_only` = exactly the parameters `apply_freeze` left trainable
         return _mof.build_optimizer(model, args)
@@ -10784,6 +10794,7 @@ def train(args) -> dict:
     _pin_r10(args)                                       # switch <-> weight <-> refcv8 <-> label inputs (both directions)
     _r10_cfg = _r10s.attach(model, args)                 # OFF: nothing built, nothing touched
     _r10_setup(model, args, _r10_cfg)                    # the labeller object + the weight (no file read; OFF: nothing)
+    _rlt.attach(model, args)                             # refcv10 R10-RL: OFF refuses a stray RL flag and touches nothing; ON freezes all but gen, stamps the LEGAL row, sets model._r10rl_cfg
     # refcv10 S3 L8 (SPEC_REFCV10_S3 sec. 2.1-2.4): the TGP head + the per-layer goal modulation + the selection scalar (own forked RNG stream), the L8-B / L8-D attributes, the L8-C edge
     # (`r10_open_strategic_tac`). BEFORE the optimiser and any resume (their parameters must be in it); the eval loader replays this call at the same point. ALL OFF: `{}`, nothing touched.
     _r10l8_rec = model.r10_attach(args)
@@ -14195,6 +14206,38 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R10-RL WP-A1: split the decoder's LAST layer into a `gen` copy (the original names; emits the plan; the RL-trained part) and a FROZEN "
                          "`rank` copy (`core.decoder.rl_rank.*`; emits the confidence and the query the ranking reads). Needs --f3-per-layer. Default OFF = "
                          "the unsplit model, bit for bit. A checkpoint trained with it carries the `rl_rank.*` keys, so the loader must be given the flag.")
+    # ---- refcv10 R10-RL WP-B2 (PI pilot, trainer mode `--r10-rl`; WPB_TRAINER_PLAN sec. 3 row F). ALL DEFAULTS DISABLE IT; every literal has NO default (None) and must be
+    # named in the argv of an RL arm; a file flag and its hash are given together. Any of these WITHOUT --r10-rl is refused (`refcv10_rl_train.check_flags`).
+    g8.add_argument("--r10-rl", action="store_true",
+                    help="R10-RL: the trainer's RL mode (a micro-step loop over pool clips, NAVSIM labels, the gen list only). Needs --r10-rl-split, --weight-decay 0 and every literal below.")
+    g8.add_argument("--w-r10-rl", type=float, default=0.0, help="R10-RL: weight of the policy-gradient term. 0.0 (default) = the control arm: gen gradient exactly 0.0 at the reference")
+    g8.add_argument("--r10-rl-kl-beta", type=float, default=None, help="R10-RL: KL-to-reference weight (no default)")
+    g8.add_argument("--r10-rl-gamma", type=float, default=None, help="R10-RL: reward discount over the chain steps, 0 < gamma <= 1 (no default)")
+    g8.add_argument("--r10-rl-dose", type=str, default=None, help="R10-RL: exploration dose name (D1 / D2 / D3; no default)")
+    g8.add_argument("--r10-rl-groups", type=int, default=None, help="R10-RL: exploration chains per candidate G (no default)")
+    g8.add_argument("--r10-rl-k-top", type=int, default=None, help="R10-RL: candidates taken from the top of the rank key (no default)")
+    g8.add_argument("--r10-rl-k-rand", type=int, default=None, help="R10-RL: candidates drawn at random (no default)")
+    g8.add_argument("--r10-rl-accum", type=int, default=None, help="R10-RL: micro-steps per optimiser update (no default)")
+    g8.add_argument("--r10-rl-grad-clip", type=float, default=None, help="R10-RL: gen gradient-norm clip (no default; the supervised loop's 10.0 is NOT inherited)")
+    g8.add_argument("--halt-k1", type=float, default=None, help="R10-RL: HALT literal K1 (> 0, no default)")
+    g8.add_argument("--halt-k2", type=float, default=None, help="R10-RL: HALT literal K2 (> 0, no default)")
+    g8.add_argument("--r10-rl-init", type=str, default=None, help="R10-RL: the init checkpoint (A1X-C EMA); needs --r10-rl-init-md5")
+    g8.add_argument("--r10-rl-init-md5", type=str, default=None, help="R10-RL: md5 of --r10-rl-init")
+    g8.add_argument("--r10-rl-pool", type=str, default=None, help="R10-RL: the pool token file; needs --r10-rl-pool-sha256")
+    g8.add_argument("--r10-rl-pool-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-pool")
+    g8.add_argument("--r10-rl-hold", type=str, default=None, help="R10-RL: the RL-HOLD log list; needs --r10-rl-hold-sha256")
+    g8.add_argument("--r10-rl-hold-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-hold")
+    g8.add_argument("--r10-rl-human", type=str, default=None, help="R10-RL: the pool human-plan file; needs --r10-rl-human-sha256")
+    g8.add_argument("--r10-rl-human-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-human")
+    g8.add_argument("--r10-rl-row9", type=str, default=None, help="R10-RL: the row-9 clip list; needs --r10-rl-row9-sha256")
+    g8.add_argument("--r10-rl-row9-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-row9")
+    g8.add_argument("--r10-rl-row9-knots", type=str, default=None, help="R10-RL: A1X-C's deployed pick knots on the row-9 clips; needs --r10-rl-row9-knots-sha256")
+    g8.add_argument("--r10-rl-row9-knots-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-row9-knots")
+    g8.add_argument("--r10-rl-probe-tokens", type=str, default=None, help="R10-RL: the in-run probe token list; needs --r10-rl-probe-tokens-sha256")
+    g8.add_argument("--r10-rl-probe-tokens-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-probe-tokens")
+    g8.add_argument("--r10-rl-probe-base", type=str, default=None, help="R10-RL: the A1X-C base dump the in-run probe pairs against; needs --r10-rl-probe-base-sha256")
+    g8.add_argument("--r10-rl-probe-base-sha256", type=str, default=None, help="R10-RL: sha256 of --r10-rl-probe-base")
+    g8.add_argument("--r10-rl-probe-code", type=str, default=None, help="R10-RL: the probe code directory (stage-0 bridge instrument)")
     g8.add_argument("--r10-label-backend", choices=("pdm", "synthetic"), default="pdm",
                     help="R10-SCR labeller: the real NAVSIM v1.1 PDM scorer, or a deterministic analytic CONTROL (tests / CPU smokes; the r10scr profile forbids it)")
     g8.add_argument("--r10-metric-cache", type=str, default=None,

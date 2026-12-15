@@ -50,7 +50,8 @@ from tanitad.rl import ddv2_refcv10 as V
 __all__ = ["POOL_N", "HOLD_N_LOGS", "ROW9_N", "ROW9_LIST_SHA256", "MIN_SETS_FOR_FAIL_CHECK", "MAX_MISSING_FRAC", "PLAN_NAMES", "RlInputError", "RlTrainError",
            "RlHalt", "RlTrainConfig", "PlanLayout", "plan_layout", "sha256_file", "sorted_tokens_sha256", "PoolSpec", "read_pool", "read_hold", "read_human",
            "Row9", "read_row9", "pool_dataset_indices", "check_batch_tokens", "RlLabelPipe", "make_labeller", "RlTrainState", "Proposal", "capture_forward",
-           "propose", "finish", "micro_step"]
+           "propose", "finish", "micro_step", "FLAG_DEFAULTS", "CFG_LITERAL_DESTS", "PINNED_FILES", "is_on", "flags_set", "check_flags", "attach",
+           "build_optimizer", "optimizer_problems"]
 
 # ----------------------------------------------------------------------------------------------------------------------------------------- #
 # literals (LITERALS_DECIDED_MM)                                                                                                             #
@@ -626,3 +627,111 @@ def micro_step(model, state: RlTrainState, out: dict, inputs: V.SamplerInputsV10
     state.pipe.submit(prop)
     labels, mask, info = state.pipe.collect()
     return finish(model, state, prop, labels, mask, info, backward=backward, loss_kw=loss_kw)
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# WP-B2 part 1: the flags, the build hook, the optimiser (WPB_TRAINER_PLAN sec. 3 rows F, B1, O).  Thin hooks: the trainer calls these only.     #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+#: every ``--r10-rl*`` argparse dest of the mode -> its argparse DEFAULT (the zero-default invariant: OFF leaves every existing arm byte-identical).  ``None`` = the literal
+#: has NO default: the argv must name it (``attach`` refuses an absent one); ``w_r10_rl`` 0.0 = off, named in the argv of every RL arm.
+FLAG_DEFAULTS = {
+    "w_r10_rl": 0.0, "r10_rl_kl_beta": None, "r10_rl_gamma": None, "r10_rl_dose": None, "r10_rl_groups": None, "r10_rl_k_top": None, "r10_rl_k_rand": None,
+    "r10_rl_accum": None, "r10_rl_grad_clip": None, "halt_k1": None, "halt_k2": None, "r10_rl_init": None, "r10_rl_init_md5": None, "r10_rl_pool": None,
+    "r10_rl_pool_sha256": None, "r10_rl_hold": None, "r10_rl_hold_sha256": None, "r10_rl_human": None, "r10_rl_human_sha256": None, "r10_rl_row9": None,
+    "r10_rl_row9_sha256": None, "r10_rl_row9_knots": None, "r10_rl_row9_knots_sha256": None, "r10_rl_probe_tokens": None, "r10_rl_probe_tokens_sha256": None,
+    "r10_rl_probe_base": None, "r10_rl_probe_base_sha256": None, "r10_rl_probe_code": None}
+#: the literals that feed ``RlTrainConfig`` (a ``None`` here is an argv that did not name the lever)
+CFG_LITERAL_DESTS = ("r10_rl_kl_beta", "r10_rl_gamma", "r10_rl_dose", "r10_rl_groups", "r10_rl_k_top", "r10_rl_k_rand", "r10_rl_accum", "r10_rl_grad_clip", "halt_k1", "halt_k2")
+#: file flag -> the flag that pins it (sha256, or md5 for the init checkpoint): a path without its hash (or the hash without the path) is refused
+PINNED_FILES = {"r10_rl_init": "r10_rl_init_md5", "r10_rl_pool": "r10_rl_pool_sha256", "r10_rl_hold": "r10_rl_hold_sha256", "r10_rl_human": "r10_rl_human_sha256",
+                "r10_rl_row9": "r10_rl_row9_sha256", "r10_rl_row9_knots": "r10_rl_row9_knots_sha256", "r10_rl_probe_tokens": "r10_rl_probe_tokens_sha256",
+                "r10_rl_probe_base": "r10_rl_probe_base_sha256"}
+LR_GROUP = "gen"
+
+
+def is_on(args) -> bool:
+    return bool(getattr(args, "r10_rl", False))
+
+
+def flags_set(args) -> list:
+    """The ``--r10-rl*`` / ``--w-r10-rl`` / ``--halt-k*`` dests whose value differs from the argparse default (what the argv named)."""
+    return sorted(d for d, dflt in FLAG_DEFAULTS.items() if getattr(args, d, dflt) != dflt)
+
+
+def check_flags(args) -> None:
+    """Both directions.  OFF: any RL flag set is refused (a lever of a mode that is off would be stamped and do nothing).  ON: ``--r10-rl-split``, every config literal named,
+    each file flag and its hash named together.  Raises :class:`RlInputError`."""
+    named = flags_set(args)
+    if not is_on(args):
+        if named:
+            raise RlInputError(f"[r10-rl-train] {named} are set without --r10-rl: a lever of a mode that is off is refused, never ignored")
+        return
+    if not bool(getattr(args, "r10_rl_split", False)):
+        raise RlInputError("[r10-rl-train] --r10-rl needs --r10-rl-split (the gen / rank split of the last decoder layer): without it there is no gen list to train")
+    miss = [d for d in CFG_LITERAL_DESTS if getattr(args, d, None) is None]
+    if miss:
+        raise RlInputError(f"[r10-rl-train] the argv does not name {miss}: a literal with no default must be in the argv, or the arm did not test it")
+    for f, h in PINNED_FILES.items():
+        if (getattr(args, f, None) is None) != (getattr(args, h, None) is None):
+            raise RlInputError(f"[r10-rl-train] --{f.replace('_', '-')} and --{h.replace('_', '-')} must be given together: a file is read by its hash or not at all")
+
+
+def _check_wd(args) -> None:
+    wd = getattr(args, "weight_decay", None)
+    if wd is None or isinstance(wd, bool) or float(wd) != 0.0:
+        raise RlInputError(f"[r10-rl-train] --weight-decay {wd!r}: the RL optimiser has weight decay 0.0 (decay would pull the policy toward zero, not toward the reference); "
+                           "the argv must name --weight-decay 0")
+
+
+def attach(model, args):
+    """The build hook (plan row B1).  OFF: refuses a stray RL flag, touches nothing, returns None.  ON: the checks above, ``--weight-decay 0``, the built model is split, the
+    config is built from the argv (``w_rl > 0`` is the pilot, ``w_rl == 0`` the control; both halt literals > 0 either way), ``freeze_all_but_gen`` once, the NavSim LEGAL row
+    stamped (``model._r8_legal_row = True``: eval forwards then read the deployed nav arguments), ``model._r10rl_cfg`` set.  Returns the config.  No file is read."""
+    check_flags(args)
+    if not is_on(args):
+        return None
+    _check_wd(args)
+    if not RL.is_split(model):
+        raise RlTrainError("[r10-rl-train] --r10-rl: the built model is not split (no rl_rank): the split flag did not reach the decoder")
+    cfg = RlTrainConfig.from_args(args)
+    cfg.validate_for_launch(pilot=cfg.w_rl > 0.0)
+    RL.freeze_all_but_gen(model)
+    model._r8_legal_row = True
+    model._r10rl_cfg = cfg
+    return cfg
+
+
+def build_optimizer(model, args) -> "torch.optim.Optimizer":
+    """Plan row O: ONE AdamW group ``gen`` = exactly the gen tensors, ``weight_decay=0.0``, ``lr=args.lr``.  Refuses unless the model was attached, the argv names weight decay 0
+    and the result passes :func:`optimizer_problems`."""
+    _check_wd(args)
+    if getattr(model, "_r10rl_cfg", None) is None:
+        raise RlTrainError("[r10-rl-train] build_optimizer before attach(): the model is not an RL build")
+    names = RL.trainable_names(model)
+    bad = RL.check_trainable(names, model)
+    if bad:
+        raise RlTrainError(f"[r10-rl-train] the trainable set is not the gen list ({len(bad)} differences, first: {bad[0]})")
+    params = dict(model.named_parameters())
+    opt = torch.optim.AdamW([{"params": [params[n] for n in names], "name": LR_GROUP, "lr": float(args.lr), "weight_decay": 0.0}], lr=float(args.lr), weight_decay=0.0)
+    probs = optimizer_problems(opt, model, args)
+    if probs:
+        raise RlTrainError("[r10-rl-train] " + "; ".join(probs))
+    return opt
+
+
+def optimizer_problems(opt, model, args) -> list:
+    """The optimiser that WILL RUN against the recipe: AdamW, one group named ``gen``, weight decay 0.0 on the group and the default, lr == ``--lr``, held names == the literal gen list."""
+    out = []
+    if type(opt).__name__ != "AdamW":
+        out.append(f"optimizer is {type(opt).__name__}, the RL recipe is AdamW")
+    if len(opt.param_groups) != 1 or opt.param_groups[0].get("name") != LR_GROUP:
+        out.append(f"param groups are {[g.get('name') for g in opt.param_groups]}, the recipe is exactly one group {LR_GROUP!r}")
+    for g in opt.param_groups:
+        if float(g.get("weight_decay", -1.0)) != 0.0:
+            out.append(f"group {g.get('name')!r} weight_decay {g.get('weight_decay')} != 0.0")
+        if abs(float(g["lr"]) - float(args.lr)) > 1e-12:
+            out.append(f"group {g.get('name')!r} lr {g['lr']} != --lr {args.lr}")
+    if float(opt.defaults.get("weight_decay", -1.0)) != 0.0:
+        out.append(f"optimizer default weight_decay {opt.defaults.get('weight_decay')} != 0.0")
+    out += RL.check_trainable(RL.optimizer_names(model, opt), model)
+    return out
