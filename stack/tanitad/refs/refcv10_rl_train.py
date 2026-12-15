@@ -1,0 +1,628 @@
+"""R10-RL WP-B1 -- the MICRO-STEP of the pilot's trainer mode and its data readers.  Nothing here trains anything by itself: the trainer (WP-B2) calls it.
+
+What one micro-step is (WPB_TRAINER_PLAN sec. 1-3; LITERALS_DECIDED_MM rows 1-16):
+
+    captured eval forward (B clips)  ->  :func:`propose`   pick 16 + 4 candidates per clip, roll the 20 x G=4 exploration chains (dose D1) and the
+                                                          reference chain over ALL candidates, lay out the 102 plans of each clip, ONE labeller call
+                                     ->  :class:`RlLabelPipe`  the labeller, asynchronous, at most ONE micro-step in flight
+                                     ->  :func:`finish`    mask the clips the labeller could not score, the bar, the LANDED loss (``refcv10_rl_loss.r10rl_loss``), backward / accum
+
+``micro_step`` composes the three synchronously (CPU tests, the zero-lr smoke).  The pipelined loop of B2 calls them in this order, so that the labels of micro-step k
+are computed while micro-step k+1 rolls out, and the 4th micro-step is drained before ``opt.step()``::
+
+    prop_k = propose(...)            # GPU
+    done = pipe.collect()            # labels of k-1 (None on the first)      <- the previous micro-step's labels
+    finish(prop_{k-1}, *done)        # loss + backward of k-1
+    pipe.submit(prop_k)              # at most one in flight (refused otherwise)
+
+THE 102 PLANS OF A CLIP (:func:`plan_layout`; ONE labeller call, so ``n_cand`` is a constant and pinned explicitly -- a wrong layout is loud at the first call):
+
+    [0, 80)    the 80 exploration chains, candidate-major (``refcv10_rl_loss.chain_cols``: chain ``k*G + j`` = sample j of candidate k)
+    [80, 100)  A1X-C's OWN plan of each of the 20 candidates (``ref_rec.fan[:, cand]``: the per-term rule's reference, free)
+    [100]      the HUMAN plan (pool human file)
+    [101]      the BAR plan: A1X-C's deployed PICK knots on the 410 row-9 clips (LITERALS row 9 / 15, scored in the SAME call), else the human plan a second time
+               (a free determinism control: the two scores must be equal)
+
+THE SILENT-DEFECT HOP THIS MODULE CLOSES (plan sec. 2.3 item 4): a clip the labeller could not score comes back as ZEROS with ``mask`` 0.  Zero terms mean NC = 0, the veto fires and every
+chain of that clip gets advantage -1: a missing label would silently become a push away from everything.  :func:`finish` therefore removes those clips from the loss BEFORE it is called.
+
+Evidence class: MEASURED by ``stack/tests/test_refcv10_rl_train.py`` on the tiny refcv8-type CPU rig with a synthetic labeller; NOT measured on the real A1X-C.  Tier: T0 machinery.
+"""
+from __future__ import annotations
+
+import concurrent.futures as cf
+import dataclasses
+import hashlib
+import json
+import math
+import os
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+import torch
+from torch import Tensor
+
+from tanitad.refs import refcv10_rl as RL
+from tanitad.refs import refcv10_rl_loss as LS
+from tanitad.rl import ddv2_refcv10 as V
+
+__all__ = ["POOL_N", "HOLD_N_LOGS", "ROW9_N", "ROW9_LIST_SHA256", "MIN_SETS_FOR_FAIL_CHECK", "MAX_MISSING_FRAC", "PLAN_NAMES", "RlInputError", "RlTrainError",
+           "RlHalt", "RlTrainConfig", "PlanLayout", "plan_layout", "sha256_file", "sorted_tokens_sha256", "PoolSpec", "read_pool", "read_hold", "read_human",
+           "Row9", "read_row9", "pool_dataset_indices", "check_batch_tokens", "RlLabelPipe", "make_labeller", "RlTrainState", "Proposal", "capture_forward",
+           "propose", "finish", "micro_step"]
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# literals (LITERALS_DECIDED_MM)                                                                                                             #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+POOL_N = 91_042                                   # row 2: pool clips (1,046 logs)
+HOLD_N_LOGS = 108                                 # row 2 / RL-HOLD: the hold is 108 logs
+ROW9_N = 410                                      # row 9: pool clips whose human plan fails NC or DAC
+ROW9_LIST_SHA256 = "750b01b42e7a339a22d24cf615539b00e0fffea1071880b2559fbd5598bbd0a8"      # row 9: the list, read by sha256, a mismatch is refused
+MIN_SETS_FOR_FAIL_CHECK = 200                     # plan sec. 2.3 item 5: the missing-label stop is judged after at least 200 sets
+MAX_MISSING_FRAC = 0.02                           # PREREG sec. 8 control 9: labels missing on more than 2 % of clips stop the run
+PLAN_NAMES = ("chains", "a1xc", "human", "bar")   # the ORDER of the plan blocks of one clip
+DET_TOL = 1e-6                                    # the two scores of a human plan scored twice must agree to this
+
+
+class RlInputError(ValueError):
+    """A data file that is not the pinned one, or not what the pilot reads: refused, never repaired."""
+
+
+class RlTrainError(RuntimeError):
+    """A micro-step precondition that does not hold (frozen set, LEGAL stamp, layout, labels): a build defect, not a reading."""
+
+
+class RlHalt(RuntimeError):
+    """A condition the trainer LATCHES (HALT.json) rather than crashes on (a crash would be relaunched by the supervisor and loop).  ``rule`` is the HALT rule name:
+    ``LABELS`` (labels missing on more than 2 % of sets, or the labeller unavailable) or ``FAIL-BUILD`` (a stale / misrouted label, a non-deterministic labeller)."""
+
+    def __init__(self, rule: str, reason: str):
+        super().__init__(f"[r10-rl-train] HALT {rule}: {reason}")
+        self.rule, self.reason = rule, reason
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# the config (a frozen dataclass: refuses undeclared attributes, for G-HYG)                                                                  #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+_ARGS = {                                         # config field -> argparse dest (WPB_TRAINER_PLAN sec. 3 row F)
+    "w_rl": "w_r10_rl", "kl_beta": "r10_rl_kl_beta", "gamma": "r10_rl_gamma", "dose": "r10_rl_dose", "groups": "r10_rl_groups", "k_top": "r10_rl_k_top",
+    "k_rand": "r10_rl_k_rand", "accum": "r10_rl_accum", "grad_clip": "r10_rl_grad_clip", "halt_k1": "halt_k1", "halt_k2": "halt_k2", "seed": "seed",
+    "batch": "batch"}
+
+
+@dataclass(frozen=True, slots=True)
+class RlTrainConfig:
+    """The pilot's micro-step literals.  No field has a default that switches anything off: the argv names every one (``from_args`` refuses an absent dest)."""
+    w_rl: float
+    kl_beta: float
+    gamma: float
+    dose: str
+    groups: int
+    k_top: int
+    k_rand: int
+    accum: int
+    grad_clip: float
+    seed: int
+    batch: int
+    halt_k1: float | None = None
+    halt_k2: float | None = None
+
+    def __post_init__(self):
+        for n in ("w_rl", "kl_beta", "gamma", "grad_clip"):
+            v = getattr(self, n)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+                raise RlInputError(f"[r10-rl-train] config {n}={v!r} is not a finite number")
+        if self.w_rl < 0.0 or self.kl_beta < 0.0 or not 0.0 < self.gamma <= 1.0:
+            raise RlInputError(f"[r10-rl-train] config w_rl={self.w_rl} kl_beta={self.kl_beta} gamma={self.gamma}: need w_rl, kl_beta >= 0 and 0 < gamma <= 1")
+        if self.groups < 2:
+            raise RlInputError(f"[r10-rl-train] groups={self.groups}: a group of one has no relative signal")
+        if self.k_top < 1 or self.k_rand < 0 or self.accum < 1 or self.batch < 1:
+            raise RlInputError("[r10-rl-train] k_top >= 1, k_rand >= 0, accum >= 1, batch >= 1 required")
+        if not self.grad_clip > 0.0:
+            raise RlInputError(f"[r10-rl-train] grad_clip={self.grad_clip}: a clip of 0 or less is no clip")
+        _dose(self.dose)                                                             # an unknown dose name is refused here
+
+    @property
+    def n_cand(self) -> int:
+        return int(self.k_top) + int(self.k_rand)
+
+    @property
+    def layout(self) -> "PlanLayout":
+        return plan_layout(self.n_cand, int(self.groups))
+
+    @property
+    def dose_obj(self) -> V.Dose:
+        return _dose(self.dose)
+
+    @classmethod
+    def from_args(cls, args) -> "RlTrainConfig":
+        """Every dest must be present on ``args`` (no ``getattr`` default: an argv that does not name a lever did not test it)."""
+        kw, miss = {}, []
+        for f, dest in _ARGS.items():
+            if not hasattr(args, dest):
+                miss.append(dest)
+                continue
+            kw[f] = getattr(args, dest)
+        if miss:
+            raise RlInputError(f"[r10-rl-train] the argv does not carry {miss}: a flag whose default disables it must be named")
+        return cls(**kw)
+
+    def validate_for_launch(self, *, pilot: bool = True) -> "RlTrainConfig":
+        """The pilot arm: ``w_rl > 0`` and BOTH halt literals > 0 (LITERALS row 5d).  ``pilot=False`` is the A1X-C control (``w_rl == 0``)."""
+        if pilot and not self.w_rl > 0.0:
+            raise RlInputError("[r10-rl-train] the pilot needs --w-r10-rl > 0")
+        if (not pilot) and self.w_rl != 0.0:
+            raise RlInputError("[r10-rl-train] the control arm needs --w-r10-rl == 0")
+        for n in ("halt_k1", "halt_k2"):
+            v = getattr(self, n)
+            if v is None or isinstance(v, bool) or not isinstance(v, (int, float)) or not (math.isfinite(float(v)) and float(v) > 0.0):
+                raise RlInputError(f"[r10-rl-train] {n}={v!r}: a halt whose literal is missing or 0 is OFF, refused")
+        return self
+
+
+def _dose(name: str) -> V.Dose:
+    for d in V.DOSES:
+        if d.name == name:
+            return d
+    raise RlInputError(f"[r10-rl-train] unknown dose {name!r} (known: {[d.name for d in V.DOSES]})")
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# the 102-plan layout                                                                                                                       #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class PlanLayout:
+    """Index map of the plans of ONE clip in the single labeller call.  ``blocks`` is ordered as :data:`PLAN_NAMES`."""
+    k: int
+    g: int
+    blocks: tuple
+
+    @property
+    def n(self) -> int:
+        return self.blocks[-1][1][1]
+
+    def sl(self, name: str) -> slice:
+        for nm, (a, b) in self.blocks:
+            if nm == name:
+                return slice(a, b)
+        raise KeyError(name)
+
+    def as_dict(self) -> dict:
+        d = {nm: (a, b) for nm, (a, b) in self.blocks}
+        d["n"] = self.n
+        return d
+
+
+def plan_layout(k: int, g: int) -> PlanLayout:
+    """``k`` candidates x ``g`` samples + ``k`` of A1X-C's own plans + 1 human + 1 bar: 102 at k = 20, g = 4."""
+    k, g = int(k), int(g)
+    a = 0
+    blocks = []
+    for nm, w in zip(PLAN_NAMES, (k * g, k, 1, 1)):
+        blocks.append((nm, (a, a + w)))
+        a += w
+    return PlanLayout(k=k, g=g, blocks=tuple(blocks))
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# readers (every one refuses a sha256 mismatch)                                                                                              #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+def sha256_file(path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sorted_tokens_sha256(tokens) -> str:
+    """sha256 of the SORTED token list joined by newlines (== ``r10rl_inputs.token_doc``'s ``sha256_sorted_tokens``): order-free identity."""
+    return hashlib.sha256("\n".join(sorted(str(t) for t in tokens)).encode()).hexdigest()
+
+
+def _check_file_sha(path, want: str, what: str) -> None:
+    if not want or not isinstance(want, str) or len(want) != 64:
+        raise RlInputError(f"[r10-rl-train] {what}: no pinned sha256 ({want!r}); a file is never read unpinned")
+    if not os.path.isfile(path):
+        raise RlInputError(f"[r10-rl-train] {what}: {path!r} is not a file")
+    got = sha256_file(path)
+    if got != want.lower():
+        raise RlInputError(f"[r10-rl-train] {what}: sha256 {got[:16]} != pinned {want[:16]}: refused")
+
+
+def _load_json(path):
+    with open(path, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@dataclass(frozen=True)
+class PoolSpec:
+    tokens: tuple                                  # in file order
+    sorted_sha256: str
+
+    def __post_init__(self):
+        object.__setattr__(self, "_set", frozenset(self.tokens))
+
+    def __contains__(self, tok) -> bool:
+        return tok in self._set                    # type: ignore[attr-defined]
+
+    def __len__(self) -> int:
+        return len(self.tokens)
+
+    @property
+    def token_set(self) -> frozenset:
+        return self._set                           # type: ignore[attr-defined]
+
+
+def read_pool(path, sha256: str, *, n_expected: int = POOL_N, sorted_sha256: str | None = None) -> PoolSpec:
+    """The pool token list ``{"tokens": [...]}`` (or a bare list).  Refuses: file sha256, a count other than ``n_expected`` (91,042), duplicates, a doc ``count`` or
+    ``sha256_sorted_tokens`` that disagrees with the tokens it carries, and a ``sorted_sha256`` pin (the identity of the token SET) that differs."""
+    _check_file_sha(path, sha256, "pool list")
+    doc = _load_json(path)
+    toks = doc["tokens"] if isinstance(doc, dict) else doc
+    if not isinstance(toks, list) or not all(isinstance(t, str) and t for t in toks):
+        raise RlInputError("[r10-rl-train] pool list: not a list of token strings")
+    if len(set(toks)) != len(toks):
+        raise RlInputError(f"[r10-rl-train] pool list: {len(toks) - len(set(toks))} duplicate tokens")
+    if len(toks) != int(n_expected):
+        raise RlInputError(f"[r10-rl-train] pool list holds {len(toks)} tokens, the pilot's pool is {n_expected}: refused")
+    got = sorted_tokens_sha256(toks)
+    if isinstance(doc, dict):
+        if "count" in doc and int(doc["count"]) != len(toks):
+            raise RlInputError(f"[r10-rl-train] pool list: its count {doc['count']} != {len(toks)} tokens")
+        if "sha256_sorted_tokens" in doc and doc["sha256_sorted_tokens"] != got:
+            raise RlInputError("[r10-rl-train] pool list: its sha256_sorted_tokens is not the sha256 of the tokens it carries")
+    if sorted_sha256 is not None and got != sorted_sha256.lower():
+        raise RlInputError(f"[r10-rl-train] pool list: sorted-token sha256 {got[:16]} != pinned {sorted_sha256[:16]}: refused")
+    return PoolSpec(tokens=tuple(toks), sorted_sha256=got)
+
+
+def read_hold(path, sha256: str, *, n_expected: int | None = HOLD_N_LOGS) -> frozenset:
+    """``RL_HOLD_LOGS.txt`` (one log name per line, or a JSON list) -> the set of held log names."""
+    _check_file_sha(path, sha256, "hold list")
+    txt = open(path, "rt", encoding="utf-8").read()
+    names = json.loads(txt) if txt.lstrip().startswith("[") else txt.splitlines()
+    names = [str(x).strip() for x in names if str(x).strip()]
+    if len(set(names)) != len(names):
+        raise RlInputError("[r10-rl-train] hold list: duplicate log names")
+    if n_expected is not None and len(names) != int(n_expected):
+        raise RlInputError(f"[r10-rl-train] hold list holds {len(names)} logs, the hold is {n_expected}: refused")
+    return frozenset(names)
+
+
+def _knots(tok: str, v, what: str) -> np.ndarray:
+    a = np.asarray(v, np.float64)
+    if a.shape != (8, 2) or not np.isfinite(a).all():
+        raise RlInputError(f"[r10-rl-train] {what}: the plan of one token is {a.shape} or non-finite (need finite [8, 2])")
+    return a
+
+
+def _read_plans(path, sha256: str, what: str) -> dict:
+    _check_file_sha(path, sha256, what)
+    doc = _load_json(path)
+    if not isinstance(doc, dict):
+        raise RlInputError(f"[r10-rl-train] {what}: not a {{token: [[x, y] x 8]}} mapping")
+    return {str(t): _knots(t, v, what) for t, v in doc.items()}
+
+
+def read_human(path, sha256: str, pool: PoolSpec) -> dict:
+    """The pool human plans ``{token: [8, 2]}``.  Must cover EVERY pool token (a clip without a bar plan could not be scored), refused otherwise."""
+    plans = _read_plans(path, sha256, "human plans")
+    miss = [t for t in pool.tokens if t not in plans]
+    if miss:
+        raise RlInputError(f"[r10-rl-train] human plans: {len(miss)} of {len(pool)} pool tokens have no human plan: refused")
+    return {t: plans[t] for t in pool.tokens}
+
+
+@dataclass(frozen=True)
+class Row9:
+    tokens: frozenset
+    knots: dict                                    # token -> A1X-C's deployed pick knots [8, 2]
+
+
+def read_row9(list_path, knots_path, knots_sha256: str, pool: PoolSpec, *, list_sha256: str = ROW9_LIST_SHA256, n_expected: int = ROW9_N) -> Row9:
+    """The 410 row-9 clips (list read by sha256, row 9) and A1X-C's pick knots for them (row 15).  Refuses a list that is not in the pool, a count other than
+    ``n_expected``, and a knots file whose keys are not exactly the list."""
+    _check_file_sha(list_path, list_sha256, "row-9 list")
+    doc = _load_json(list_path)
+    toks = doc["tokens"] if isinstance(doc, dict) else doc
+    if not isinstance(toks, list) or not all(isinstance(t, str) for t in toks) or len(set(toks)) != len(toks):
+        raise RlInputError("[r10-rl-train] row-9 list: not a list of distinct token strings")
+    if len(toks) != int(n_expected):
+        raise RlInputError(f"[r10-rl-train] row-9 list holds {len(toks)} tokens, row 9 names {n_expected}: refused")
+    out = [t for t in toks if t not in pool]
+    if out:
+        raise RlInputError(f"[r10-rl-train] row-9 list: {len(out)} tokens are not in the pool: refused")
+    knots = _read_plans(knots_path, knots_sha256, "row-9 pick knots")
+    if set(knots) != set(toks):
+        raise RlInputError(f"[r10-rl-train] row-9 pick knots: keys differ from the list ({len(set(knots) ^ set(toks))} tokens): refused")
+    return Row9(tokens=frozenset(toks), knots=knots)
+
+
+def pool_dataset_indices(ds_tokens, pool: PoolSpec) -> list:
+    """Indices of the dataset rows whose token is in the pool, in dataset order.  Refuses unless EXACTLY the pool is found (the trainer's set minus RL-HOLD IS the pool)."""
+    idx = [i for i, t in enumerate(ds_tokens) if t in pool]
+    found = {ds_tokens[i] for i in idx}
+    if len(idx) != len(pool) or len(found) != len(pool) or found != pool.token_set:
+        raise RlInputError(f"[r10-rl-train] the dataset holds {len(idx)} pool rows ({len(found)} distinct) for a pool of {len(pool)}: refused")
+    return idx
+
+
+def check_batch_tokens(tokens, pool: PoolSpec, token_to_log, hold_logs: frozenset) -> None:
+    """The second, independent RL-HOLD guard: every token of a micro-batch is in the pool, and none belongs to a hold log."""
+    for t in tokens:
+        if t not in pool:
+            raise RlTrainError(f"[r10-rl-train] a batch token is not in the pool: refused")
+        lg = token_to_log(t) if callable(token_to_log) else token_to_log[t]
+        if lg in hold_logs:
+            raise RlTrainError("[r10-rl-train] a batch token belongs to an RL-HOLD log: refused")
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# the labeller, asynchronous                                                                                                                #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+def make_labeller(cfg: RlTrainConfig, *, backend: str = "pdm", workers: int = 10, code_dir: str = "", timeout_s: float = 900.0, python: str | None = None):
+    """The ``OnlineLabeller`` for this run with ``n_cand`` pinned to the layout (102): never 0, so a wrong layout is loud at the first call."""
+    from tanitad.refs import refcv10_labeller as L
+    return L.OnlineLabeller(backend=backend, workers=workers, code_dir=code_dir, timeout_s=timeout_s, python=python, n_cand=cfg.layout.n)
+
+
+class RlLabelPipe:
+    """ONE background thread around ``labeller.label``: ``submit`` a micro-step's plans, ``collect`` its labels (in order).  At most one micro-step in flight
+    (a second ``submit`` is refused).  The missing-label stop (``n_no_parts + n_failed`` over sets, after >= 200 sets, > 2 %) is judged HERE, because the labeller's own
+    guard counts exceptions only (a missing parts file is not rate-guarded there).  Failures surface as :class:`RlHalt` so the trainer latches them."""
+
+    def __init__(self, labeller, layout: PlanLayout, *, min_sets: int = MIN_SETS_FOR_FAIL_CHECK, max_missing_frac: float = MAX_MISSING_FRAC):
+        n = int(getattr(labeller, "n_cand", 0))
+        if n != layout.n:
+            raise RlTrainError(f"[r10-rl-train] the labeller pins n_cand={n}, the layout has {layout.n} plans per clip (0 would pin on the first fan: refused)")
+        self.labeller, self.layout = labeller, layout
+        self.min_sets, self.max_frac = int(min_sets), float(max_missing_frac)
+        self.tot_sets = self.tot_missing = 0
+        self._ex = cf.ThreadPoolExecutor(1)
+        self._fut = None
+        self._sub_t = 0.0
+
+    @property
+    def in_flight(self) -> bool:
+        return self._fut is not None
+
+    def submit(self, prop: "Proposal") -> None:
+        if self._fut is not None:
+            raise RlTrainError("[r10-rl-train] a micro-step is already in flight (at most one): collect it first")
+        if prop.knots.shape[1] != self.layout.n:
+            raise RlTrainError(f"[r10-rl-train] {prop.knots.shape[1]} plans per clip, the layout says {self.layout.n}")
+        self._sub_t = time.perf_counter()
+        self._fut = self._ex.submit(self.labeller.label, list(prop.metas), prop.knots)
+
+    def collect(self):
+        """-> ``(labels [B, n, 5] f32, mask [B] f32, info)`` of the micro-step in flight, or ``None`` if none is."""
+        if self._fut is None:
+            return None
+        fut, self._fut = self._fut, None
+        t0 = time.perf_counter()
+        try:
+            labels, mask, info = fut.result()
+        except RuntimeError as e:
+            msg = str(e)
+            raise RlHalt("FAIL-BUILD" if "IDENTITY" in msg else "LABELS", msg[:300]) from e
+        info = dict(info)
+        info["collect_wait_s"] = time.perf_counter() - t0
+        info["label_total_s"] = time.perf_counter() - self._sub_t
+        self.tot_sets += int(mask.shape[0])
+        self.tot_missing += int((np.asarray(mask) < 0.5).sum())
+        if self.tot_sets >= self.min_sets and self.tot_missing / self.tot_sets > self.max_frac:
+            raise RlHalt("LABELS", f"labels missing on {self.tot_missing} of {self.tot_sets} sets (> {100 * self.max_frac:.1f} %)")
+        return labels, mask, info
+
+    def close(self) -> None:
+        self._ex.shutdown(wait=False, cancel_futures=True)
+        self._fut = None
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# state, proposal, finish                                                                                                                   #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+@dataclass
+class RlTrainState:
+    """Everything a micro-step needs besides the model and the batch.  ``reference`` is a :class:`GenReference` built from the INIT SOURCE's gen tensors (B4), never
+    from the live model after a resume."""
+    cfg: RlTrainConfig
+    reference: LS.GenReference
+    pipe: RlLabelPipe
+    human: dict
+    row9: Row9
+    pool: PoolSpec | None = None
+    hold_logs: frozenset = frozenset()
+    token_to_log: object = None
+    require_legal_row: bool = True
+    counters: dict = field(default_factory=lambda: {"n_clips": 0, "n_labelled": 0, "n_unlabelled": 0, "n_microsteps": 0})
+
+    def __post_init__(self):
+        if not isinstance(self.reference, LS.GenReference):
+            raise RlTrainError("[r10-rl-train] reference must be a GenReference (built from the init source's gen tensors)")
+        if self.pipe.layout != self.cfg.layout:
+            raise RlTrainError("[r10-rl-train] the label pipe's layout is not the config's")
+
+
+@dataclass
+class Proposal:
+    micro_idx: int
+    metas: list
+    tokens: list
+    inputs: V.SamplerInputsV10
+    layout: V.Layout
+    rec: V.ChainRecord
+    ref_rec: V.ChainRecord
+    cand: np.ndarray                              # [B, K] candidate indices
+    knots: np.ndarray                             # [B, n, 8, 2] float64: the plans the labeller scores
+    row9: np.ndarray                              # [B] bool
+    propose_s: float = 0.0
+
+
+def _tok_hash(*parts) -> int:
+    import r10rl_probe                           # stage 0's own helper (stack/scripts), so the candidate draw is the one stage 0 made
+    return r10rl_probe.tok_hash(*parts)
+
+
+def capture_forward(model, forward_call):
+    """Run ``forward_call()`` (the eval forward of one micro-batch) under ``capture_sampler_inputs`` and ``no_grad``.  -> ``(out, SamplerInputsV10)``.
+    Exactly one capture, in eval mode, or it raises (the binding is unreachable from this caller)."""
+    if model.training:
+        raise RlTrainError("[r10-rl-train] the model is in train mode: the LEGAL rows and the deployed ladder exist only in eval mode")
+    dec = model.core.decoder
+    with V.capture_sampler_inputs(dec) as recs, torch.no_grad():
+        out = forward_call()
+    if len(recs) != 1:
+        raise RlTrainError(f"[r10-rl-train] {len(recs)} sampler captures (must be exactly 1)")
+    return out, recs[0]
+
+
+def _rank_inputs(out: dict):
+    if out is None or out.get("sel_score_v3") is None:
+        raise RlTrainError("[r10-rl-train] the forward emitted no sel_score_v3 (the rank key); is the model the split A1X-C build?")
+    sc = out["sel_score_v3"].detach().float().cpu().numpy().astype(np.float64)
+    keeps = [None if out.get(k) is None else out[k].detach().cpu().numpy().astype(bool) for k in ("reach_keep", "ceil_keep", "r8_emit_keep")]
+    return sc, keeps
+
+
+def _precheck(model, state: RlTrainState) -> None:
+    if state.require_legal_row and getattr(model, "_r8_legal_row", False) is not True:
+        raise RlTrainError("[r10-rl-train] model._r8_legal_row is not True: the policy would train on nav arguments that never exist at deployment")
+    bad = RL.check_trainable(RL.trainable_names(model), model)
+    if bad:
+        raise RlTrainError(f"[r10-rl-train] the trainable set is not the gen list ({len(bad)} differences, first: {bad[0]})")
+
+
+def propose(model, state: RlTrainState, out: dict, inputs: V.SamplerInputsV10, metas: list, micro_idx: int) -> Proposal:
+    """The model half of a micro-step (no grad): candidates, exploration chains, reference chain, the 102 plans of every clip."""
+    t0 = time.perf_counter()
+    cfg, lay = state.cfg, state.cfg.layout
+    b = int(inputs.bank.shape[0])
+    if len(metas) != b:
+        raise RlTrainError(f"[r10-rl-train] {len(metas)} metas for a captured batch of {b}")
+    _precheck(model, state)
+    tokens = [str(m["token"]) for m in metas]
+    if state.pool is not None:
+        check_batch_tokens(tokens, state.pool, state.token_to_log if state.token_to_log is not None else (lambda t: ""), state.hold_logs)
+    missing = [t for t in tokens if t not in state.human]
+    if missing:
+        raise RlTrainError(f"[r10-rl-train] {len(missing)} batch tokens have no human plan")
+    dec = model.core.decoder
+    score, keeps = _rank_inputs(out)
+    n = int(inputs.bank.shape[1])
+    if score.shape != (b, n):
+        raise RlTrainError(f"[r10-rl-train] sel_score_v3 {score.shape} != [B={b}, N={n}]")
+    cand = np.zeros((b, cfg.n_cand), np.int64)
+    for i, tok in enumerate(tokens):
+        masked = V.rank_key_masked(score[i], [None if k is None else k[i] for k in keeps])
+        cand[i] = V.select_candidates(masked, np.random.default_rng(_tok_hash(tok, "r10rl-cand", cfg.seed)), cfg.k_top, cfg.k_rand)
+    dev = inputs.bank.device
+    cand_t = torch.as_tensor(cand, device=dev)
+    cols = LS.chain_cols(cand_t, cfg.groups)
+    layout = V.Layout.subset(cols)
+    gen = torch.Generator().manual_seed(_tok_hash("r10rl-explore", cfg.seed, int(micro_idx)))            # (seed, micro-step): a resume re-derives it, no state to save
+    z = V.draw_std_normals(b, cfg.n_cand * cfg.groups, len(V.dd_pairs(dec, inputs.steps)), gen).to(dev)
+    e = V.offsets_from_std(z, cfg.dose_obj, dec.cfg.control_norm)
+    rec = V.run_chain(dec, inputs, layout, e)
+    ref_rec = LS.reference_chain(dec, inputs, model, state.reference)
+    chains = rec.fan.float().cpu().numpy().astype(np.float64)                                              # [B, K*G, 8, 2]
+    fan_ref = ref_rec.fan.float().cpu().numpy().astype(np.float64)                                         # [B, N, 8, 2]
+    a1xc = np.stack([fan_ref[i, cand[i]] for i in range(b)])                                               # [B, K, 8, 2]
+    human = np.stack([state.human[t] for t in tokens])[:, None]                                            # [B, 1, 8, 2]
+    is9 = np.array([t in state.row9.tokens for t in tokens], bool)
+    bar = np.stack([state.row9.knots[t] if r else state.human[t] for t, r in zip(tokens, is9)])[:, None]   # [B, 1, 8, 2]
+    knots = np.concatenate([chains, a1xc, human, bar], axis=1)
+    if knots.shape[1] != lay.n:
+        raise RlTrainError(f"[r10-rl-train] {knots.shape[1]} plans per clip, the layout says {lay.n}")
+    return Proposal(micro_idx=int(micro_idx), metas=list(metas), tokens=tokens, inputs=inputs, layout=layout, rec=rec, ref_rec=ref_rec, cand=cand, knots=knots,
+                    row9=is9, propose_s=time.perf_counter() - t0)
+
+
+def _backward(total: Tensor, accum: int) -> None:
+    if total.requires_grad:
+        (total / float(accum)).backward()
+
+
+def finish(model, state: RlTrainState, prop: Proposal, labels, mask, info: dict | None = None, *, backward: bool = True, loss_kw: dict | None = None) -> dict:
+    """The loss half: mask the clips the labeller could not score, take the bar from the labelled slots, call the LANDED loss, backward ``total / accum``.
+
+    * A clip with ``mask == 0`` is removed from the loss: its terms become all-ones (equal rewards, nothing vetoed: advantage exactly 0, so it adds exactly 0 to the RL term and
+      its gradient), the RL mean is taken over the LABELLED clips (``B / n_labelled``) and its KL is left out.  No clip labelled -> no loss is built, ``out["live"]`` is False, the
+      gradient is untouched (exactly 0.0).
+    * ``loss_kw`` carries the ablation switches of the landed loss (``use_bar`` / ``use_terms`` / ``veto``): the controls of PREREG sec. 8 and nothing else; a launch never passes it."""
+    cfg, lay = state.cfg, state.cfg.layout
+    b = len(prop.tokens)
+    lab_np = np.asarray(labels, np.float32)
+    msk_np = np.asarray(mask, np.float32)
+    if lab_np.shape != (b, lay.n, 5) or msk_np.shape != (b,):
+        raise RlTrainError(f"[r10-rl-train] labels {lab_np.shape} / mask {msk_np.shape} for B={b}, layout {lay.n}")
+    lab_ok = msk_np > 0.5
+    if not np.isfinite(lab_np[lab_ok]).all():
+        raise RlTrainError("[r10-rl-train] non-finite labels on a labelled clip")
+    n_lab = int(lab_ok.sum())
+    st = state.counters
+    st["n_clips"] += b
+    st["n_labelled"] += n_lab
+    st["n_unlabelled"] += b - n_lab
+    st["n_microsteps"] += 1
+    dev = prop.inputs.bank.device
+    k, g = lay.k, lay.g
+    stats = {"n_clips": b, "n_labelled": n_lab, "n_unlabelled": b - n_lab, "n_row9": int(prop.row9.sum()), "propose_s": prop.propose_s, "w_rl": cfg.w_rl}
+    for kk in ("latency_s", "collect_wait_s", "label_total_s"):
+        if info and kk in info:
+            stats[kk] = float(info[kk])
+    if n_lab == 0:
+        z = torch.zeros((), device=dev)
+        return {"total": z, "rl": z, "kl": z, "live": False, "veto_only": False, **stats}
+    lab = torch.as_tensor(lab_np, device=dev)
+    ok = torch.as_tensor(lab_ok, device=dev)
+    terms = lab[:, lay.sl("chains")].reshape(b, k, g, 5).clone()
+    base = lab[:, lay.sl("a1xc")].clone()
+    pdms_h = V.pdms_from_terms(lab[:, lay.sl("human")][:, 0])                    # [B] human plan, slot 100
+    pdms_b = V.pdms_from_terms(lab[:, lay.sl("bar")][:, 0])                      # [B] the bar plan, slot 101 (the pick on row-9 clips, else the human plan again)
+    plain = torch.as_tensor(~prop.row9, device=dev) & ok
+    if bool(plain.any()):
+        dev_h = float((pdms_h[plain] - pdms_b[plain]).abs().max())              # a human plan scored twice must score twice the same
+        stats["bar_det_dev"] = dev_h
+        if dev_h > DET_TOL:
+            raise RlHalt("FAIL-BUILD", f"the human plan scored twice differs by {dev_h:.3g} (> {DET_TOL:g}): the labeller is not deterministic")
+    bar = pdms_b.clone()
+    nh = ok & (lab[:, lay.sl("human")][:, 0, 0] >= 1.0 - 1e-6) & (lab[:, lay.sl("human")][:, 0, 1] >= 1.0 - 1e-6)
+    stats["human_nc_dac_pass"] = float(nh[ok].float().mean())                      # PREREG sec. 8 control 10: >= 0.95 pooled
+    # the unlabelled clips leave the loss: neutral terms (all ones -> equal rewards, no veto -> advantage exactly 0)
+    neutral = ~ok
+    terms[neutral] = 1.0
+    base[neutral] = 1.0
+    bar[neutral] = -1.0
+    kw = dict(loss_kw or {})
+    o = LS.r10rl_loss(model.core.decoder, prop.inputs, prop.layout, prop.rec, cfg.dose_obj, terms=terms, terms_base=base, reward_bar=bar, ref_rec=prop.ref_rec,
+                      w_rl=cfg.w_rl, beta=cfg.kl_beta, gamma=cfg.gamma, **kw)
+    frac_keys = ("frac_admitted", "frac_admitted_bar", "frac_admitted_terms")
+    if n_lab == b:
+        total, rl, kl = o["total"], o["rl"], o["kl"]
+        fr = {kk: o[kk] for kk in frac_keys}
+    else:
+        scale = b / n_lab
+        rl = o["rl"] * scale                                                       # neutral clips contribute exactly 0: the mean over the labelled clips
+        kl = o["kl_b"][ok].mean()                                                  # their KL left out
+        total = cfg.w_rl * rl + cfg.kl_beta * kl
+        fr = {kk: (None if o[kk] is None else (o[kk] * b - (b - n_lab)) / n_lab) for kk in frac_keys}    # neutral rows were admitted by construction: take them out
+    res = {"total": total, "rl": rl, "kl": kl, "rl_term": cfg.w_rl * rl, "kl_term": cfg.kl_beta * kl, "live": True, "advantage": o["advantage"],
+           "reward": o["reward"], "reward_mean": o["reward_mean"], "reward_bar": bar.detach(), "veto_only": bool(o["veto_only"]),
+           "k2": float(V.k2_out_of_box_share(prop.rec.u_final[ok])), "n_cand": o["n_cand"], **stats, **fr}
+    for kk in ("frac_veto", "frac_nonzero", "frac_positive"):
+        res[kk] = o[kk] * b / n_lab                                                 # an indicator mean: neutral rows are 0
+    if backward:
+        _backward(total, cfg.accum)
+    return res
+
+
+def micro_step(model, state: RlTrainState, out: dict, inputs: V.SamplerInputsV10, metas: list, micro_idx: int, *, backward: bool = True,
+               loss_kw: dict | None = None) -> dict:
+    """propose -> label (one call, blocking) -> finish.  The pipelined loop of the trainer calls the three parts itself."""
+    prop = propose(model, state, out, inputs, metas, micro_idx)
+    state.pipe.submit(prop)
+    labels, mask, info = state.pipe.collect()
+    return finish(model, state, prop, labels, mask, info, backward=backward, loss_kw=loss_kw)
