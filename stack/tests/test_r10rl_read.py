@@ -1,0 +1,412 @@
+"""R10-RL stage-2 reader (`stack/scripts/r10rl_read.py`) on SYNTHETIC dumps with known answers.
+
+Controls of card sec. 8 item 12 (self-read = 0, shuffled pairing widens, G + S = total to 1e-9), every outcome row of sec. 7 reachable,
+a separated-worse row listed, and three known-value tests that were proven by MUTATION (a patched copy of the module must fail them):
+G read at k1 instead of k0, the two sets pooled, OFFLINE-PASS clause 4 skipped.  No real clip, log or token names anywhere.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+SCR = Path(__file__).resolve().parent.parent / "scripts"
+TEV = str(Path(__file__).resolve().parent.parent.parent / "taniteval")
+if str(SCR) not in sys.path:
+    sys.path.insert(0, str(SCR))
+
+
+def _load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[name] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+RM = _load(SCR / "r10rl_read.py", "r10rl_read_under_test")
+NB = 200                                   # bootstrap draws in the fast tests (the shipped constant is pinned separately)
+K = 12
+
+
+# ------------------------------------------------------------------------------------------------ synthetic dumps
+def terms_from_pdms(p, nc=None):
+    """NC = DAC = TTC = C = 1 and EP set so that PDMS = p: p = (7 + 5 ep) / 12.  p must be in [7/12, 1]."""
+    p = np.asarray(p, np.float64)
+    t = np.ones(p.shape + (5,), np.float64)
+    t[..., 4] = (12.0 * p - 7.0) / 5.0
+    if nc is not None:
+        t[..., 0] = nc
+    return t
+
+
+def make_set(n_logs, per_log, *, g=0.0, s=0.0, noise=0.0, floor=0.0, nc_rl_pick=None, seed=0, prefix="t", with_plans=False):
+    """-> {(arm, seed): rows} for ONE set.  The RL fan is the base fan shifted by g points at every plan (so G = g at k0); the RL pick is a plan
+    k1 != k0 set s points above the RL plan at k0 (so S = s), or k0 itself when s == 0.  The base at inference seed 1 is the seed-0 fan + `floor` points."""
+    rng = np.random.default_rng(seed)
+    n = n_logs * per_log
+    tok = np.array([f"{prefix}{i:05d}" for i in range(n)])
+    logs = np.array([f"{prefix}log{i % n_logs:02d}" for i in range(n)])
+    B = rng.uniform(0.62, 0.86, size=(n, K))
+    k0 = rng.integers(0, K, size=n)
+    out = {}
+    for sd in (0, 1):
+        Bs = B + sd * floor / 100.0
+        gi = g + noise * rng.normal(size=n)
+        R = Bs + gi[:, None] / 100.0
+        k1 = k0.copy()
+        if s != 0.0:
+            k1 = (k0 + 1 + rng.integers(0, K - 1, size=n)) % K
+            R[np.arange(n), k1] = R[np.arange(n), k0] + s / 100.0
+        tb, tr = terms_from_pdms(Bs), terms_from_pdms(R)
+        if nc_rl_pick is not None:
+            tr[np.arange(n), k1, 0] = nc_rl_pick
+        rows = {a: {"token": tok.copy(), "log_name": logs.copy()} for a in ("base", "rl")}
+        rows["base"].update(pick=k0.astype(np.int64), fan_terms=tb.astype(np.float32))
+        rows["rl"].update(pick=k1.astype(np.int64), fan_terms=tr.astype(np.float32))
+        if with_plans:
+            plan = np.cumsum(np.tile([[2.0, 0.0]], (8, 1)), 0)
+            for a in ("base", "rl"):
+                rows[a]["feat_plan"] = np.tile(plan.reshape(-1), (n, 1)).astype(np.float32)
+            rows["base"]["gt_plan"] = rows["rl"]["gt_plan"] = np.tile(plan.reshape(-1), (n, 1)).astype(np.float32)
+        out[("base", sd)], out[("rl", sd)] = rows["base"], rows["rl"]
+    return out
+
+
+def dumps_of(sample, hold):
+    d = {}
+    for st, sv in (("sample", sample), ("hold", hold)):
+        for (arm, sd), rows in sv.items():
+            d[(st, arm, sd)] = rows
+    return d
+
+
+GOOD = {"halted": False, "rule": None}
+DOSE_OK = {"reward_first_tenth": 0.70, "reward_last_tenth": 0.72}
+
+
+def read(sample, hold, halt=GOOD, dose=DOSE_OK, M=None, **kw):
+    M = M or RM
+    return M.read_all(dumps_of(sample, hold), halt, dose, n_boot=kw.pop("n_boot", NB), taniteval_dir=TEV, **kw)
+
+
+def good_pair(**kw):
+    a = dict(noise=0.3, floor=0.2)
+    a.update(kw)
+    return make_set(10, 6, seed=1, prefix="s", **a), make_set(20, 5, seed=2, prefix="h", **a)
+
+
+# ------------------------------------------------------------------------------------------------ pins
+def test_constants_and_formula_pins():
+    assert RM.N_BOOT == 2000 and RM.BOOT_SEED == 0 and RM.ALPHA == 0.05
+    assert RM.HOLD_CAP == 50
+    from tanitad.rl import ddv2_refcv10 as V
+    t = np.random.default_rng(0).uniform(0.0, 1.0, size=(50, 5))
+    assert np.allclose(RM.pdms_np(t), np.asarray(V.pdms_from_terms(t)))
+
+
+# ------------------------------------------------------------------------------------------------ controls (card sec. 8 item 12)
+def test_base_read_against_itself_is_exactly_zero():
+    sm = make_set(10, 6, seed=1, noise=0.5, floor=0.1)
+    same = {("rl", s): sm[("base", s)] for s in (0, 1)}
+    same.update({("base", s): sm[("base", s)] for s in (0, 1)})
+    cell = RM.read_cell(same[("base", 0)], same[("rl", 0)], NB, TEV)
+    for g in RM.AGGS:
+        for sc in RM.SCORES:
+            r = cell["paired"][g][sc]
+            assert (r["delta"], r["lo"], r["hi"]) == (0.0, 0.0, 0.0), (g, sc, r)
+    assert cell["GS"]["G_mean"] == 0.0 and cell["GS"]["S_mean"] == 0.0 and cell["GS"]["identity_residual"] == 0.0
+    c = RM.cell_controls(same[("base", 0)], same[("rl", 0)], NB, TEV)
+    assert c["self_read_zero"]["ok"]
+
+
+def test_shuffled_pairing_widens_the_interval():
+    sm = make_set(10, 6, seed=3, g=1.5, noise=0.4)
+    c = RM.cell_controls(sm[("base", 0)], sm[("rl", 0)], NB, TEV)["shuffled_pairing_widens"]
+    assert c["status"] == "OK" and c["shuffled_width"] > c["true_width"] and c["ok"]
+
+
+def test_g_plus_s_equals_total_to_1e9():
+    sm = make_set(10, 6, seed=4, g=1.2, s=-0.7, noise=0.6)
+    cell = RM.read_cell(sm[("base", 1)], sm[("rl", 1)], NB, TEV)
+    assert cell["GS"]["identity_residual"] < 1e-9 and cell["GS"]["identity_ok"]
+    assert cell["GS"]["G_mean"] + cell["GS"]["S_mean"] == pytest.approx(cell["GS"]["total_mean"], abs=1e-9)
+
+
+# ------------------------------------------------------------------------------------------------ known values (each also proven by mutation below)
+def check_g_uses_k0(M):
+    sm = make_set(10, 6, seed=5, g=2.0, s=-0.7, noise=0.0)
+    cell = M.read_cell(sm[("base", 0)], sm[("rl", 0)], NB, TEV)
+    gs = cell["GS"]
+    assert gs["G_mean"] == pytest.approx(2.0, abs=1e-4)
+    assert gs["S_mean"] == pytest.approx(-0.7, abs=1e-4)
+    assert gs["total_mean"] == pytest.approx(1.3, abs=1e-4)
+    assert gs["identity_residual"] < 1e-9
+
+
+def check_sets_not_pooled(M):
+    sample = make_set(10, 6, seed=6, g=3.0, noise=0.2, floor=0.2, prefix="s")
+    hold = make_set(20, 5, seed=7, g=0.4, noise=0.2, floor=0.2, prefix="h")
+    res = read(sample, hold, M=M)
+    c = res["offline_pass"]["clauses"]
+    assert c["1"]["pass"] is False and c["1"]["value"]["mean_gain"] == pytest.approx(0.4, abs=0.1)
+    assert c["2"]["pass"] is True and c["2"]["value"]["mean_gain"] == pytest.approx(3.0, abs=0.1)
+    assert res["outcome"]["row"] == "NULL"
+
+
+def check_clause4_decides(M):
+    sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
+    res = read(sample, hold, M=M)
+    c4 = res["offline_pass"]["clauses"]["4"]
+    assert c4["pass"] is False and {r["score"] for r in c4["value"]["separated_worse"]} == {"NC"}
+    assert res["outcome"]["row"] == "ADVERSE"
+
+
+def test_g_uses_k0():
+    check_g_uses_k0(RM)
+
+
+def test_sets_are_never_pooled():
+    check_sets_not_pooled(RM)
+
+
+def test_clause4_is_evaluated():
+    check_clause4_decides(RM)
+
+
+# ------------------------------------------------------------------------------------------------ mutation proofs
+SRC = (SCR / "r10rl_read.py").read_text(encoding="utf-8")
+
+
+def _mutant(tmp_path, old, new, name):
+    assert SRC.count(old) == 1, f"the mutation anchor is not unique: {old!r}"
+    p = tmp_path / f"{name}.py"
+    p.write_text(SRC.replace(old, new), encoding="utf-8", newline="\n")
+    return _load(p, name)
+
+
+def test_mutation_g_at_k1_fails_the_known_value(tmp_path):
+    M = _mutant(tmp_path, "g = rl_pd[ar, k0] - base_pd[ar, k0] ", "g = rl_pd[ar, k1] - base_pd[ar, k1] ", "mut_gk1")
+    with pytest.raises(AssertionError):
+        check_g_uses_k0(M)
+
+
+def test_mutation_pooled_sets_fails_the_known_value(tmp_path):
+    new = ('g = [gain("hold", s) for s in SEEDS]\n'
+           '        g = [{"delta": (gain("hold", s)["delta"] * res["sets"]["hold"]["n_tokens"] + gain("sample", s)["delta"] * res["sets"]["sample"]["n_tokens"])'
+           ' / (res["sets"]["hold"]["n_tokens"] + res["sets"]["sample"]["n_tokens"]), "lo": 1.0} for s in SEEDS]')
+    M = _mutant(tmp_path, 'g = [gain("hold", s) for s in SEEDS]', new, "mut_pool")
+    with pytest.raises(AssertionError):
+        check_sets_not_pooled(M)
+
+
+def test_mutation_clause4_skipped_fails_the_known_value(tmp_path):
+    M = _mutant(tmp_path, '"pass": False if rows4 else (None if unk4 else True)}', '"pass": True}', "mut_c4")
+    with pytest.raises(AssertionError):
+        check_clause4_decides(M)
+
+
+# ------------------------------------------------------------------------------------------------ every outcome row of sec. 7
+def test_row_offline_pass():
+    sample, hold = good_pair(g=2.0)
+    res = read(sample, hold)
+    assert res["problems"] == []
+    assert res["outcome"]["row"] == "OFFLINE-PASS" and res["outcome"]["stage3_pending"] is True
+    assert res["offline_pass"]["all_pass"] is True
+    assert res["sets"]["hold"]["floor"]["floor_points"] == pytest.approx(0.2, abs=1e-3)
+
+
+def test_row_null():
+    sample, hold = good_pair(g=0.3)
+    assert read(sample, hold)["outcome"]["row"] == "NULL"
+
+
+def test_row_key_mismatch():
+    sample, hold = good_pair(g=2.0, s=-0.7)
+    res = read(sample, hold)
+    assert res["key_mismatch"]["holds"] is True
+    assert res["outcome"]["row"] == "KEY-MISMATCH"
+
+
+def test_row_adverse_by_guard_and_by_k4():
+    sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
+    assert read(sample, hold)["outcome"]["row"] == "ADVERSE"
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, halt={"halted": True, "rule": "K4"})["outcome"]["row"] == "ADVERSE"
+
+
+def test_row_underdosed():
+    sample, hold = good_pair(g=2.0)
+    res = read(sample, hold, dose={"reward_first_tenth": 0.70, "reward_last_tenth": 0.702})
+    assert res["outcome"]["row"] == "UNDERDOSED"
+
+
+def test_row_halted():
+    sample, hold = good_pair(g=2.0)
+    for rule in ("K1", "K2", "K3", "K5", "K6"):
+        assert read(sample, hold, halt={"halted": True, "rule": rule})["outcome"]["row"] == "HALTED"
+
+
+def check_every_stop_is_halted(M):
+    """MM 2026-12-15: a run stopped by halt_check_r10's PACE or K3-UNARMED, or by a rule this reader does not know, must read HALTED,
+    never fall through to OFFLINE-PASS on a good dump; a broken in-run probe reads FAIL-BUILD."""
+    sample, hold = good_pair(g=2.0)
+    for rule in ("PACE", "K3-UNARMED", "K9-UNKNOWN", None):
+        row = read(sample, hold, halt={"halted": True, "rule": rule}, M=M)["outcome"]["row"]
+        assert row == "HALTED", (rule, row)
+    assert read(sample, hold, halt={"halted": True, "rule": "PROBE-UNEVALUABLE"}, M=M)["outcome"]["row"] == "FAIL-BUILD"
+    assert read(sample, hold, halt={"halted": False, "rule": None}, M=M)["outcome"]["row"] == "OFFLINE-PASS"
+
+
+def test_every_stop_reads_halted_and_a_broken_probe_reads_fail_build():
+    check_every_stop_is_halted(RM)
+
+
+def test_mutation_halt_whitelist_fails_the_known_value(tmp_path):
+    old = 'conds["HALTED"] = bool(halt["halted"] and halt["rule"] != ADVERSE_HALT_RULE and halt["rule"] not in FAIL_BUILD_HALT_RULES)'
+    M = _mutant(tmp_path, old, 'conds["HALTED"] = bool(halt["halted"] and halt["rule"] in ("K1", "K2", "K3", "K5", "K6"))', "mut_haltlist")
+    with pytest.raises(AssertionError):
+        check_every_stop_is_halted(M)
+
+
+def test_row_fail_build_on_token_mismatch_and_on_cap():
+    sample, hold = good_pair(g=2.0)
+    bad = dict(hold)
+    rows = dict(bad[("rl", 1)])
+    rows["token"] = np.array([t + "x" for t in rows["token"]])
+    bad[("rl", 1)] = rows
+    res = read(sample, bad)
+    assert res["outcome"]["row"] == "FAIL-BUILD" and any("different tokens" in d for d in res["inputs"]["defects"])
+    hold_big = make_set(4, 60, seed=9, g=2.0, noise=0.3, prefix="h")        # 60 tokens per log, above the cap of 50
+    res = read(sample, hold_big)
+    assert res["outcome"]["row"] == "FAIL-BUILD" and any("cap" in d for d in res["inputs"]["defects"])
+
+
+def test_row_fail_build_on_a_missed_control(tmp_path):
+    sample, hold = good_pair(g=2.0, s=-0.7)
+    M = _mutant(tmp_path, "g = rl_pd[ar, k0] - base_pd[ar, k0] ", "g = rl_pd[ar, k1] - base_pd[ar, k1] ", "mut_ctl")
+    res = read(sample, hold, M=M)
+    assert res["outcome"]["row"] == "FAIL-BUILD" and any("G + S != total" in p for p in res["problems"])
+
+
+def test_precedence_order():
+    # HALTED over ADVERSE; ADVERSE over UNDERDOSED; UNDERDOSED over KEY-MISMATCH; KEY-MISMATCH over OFFLINE-PASS
+    sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
+    assert read(sample, hold, halt={"halted": True, "rule": "K5"})["outcome"]["row"] == "HALTED"
+    low = {"reward_first_tenth": 0.70, "reward_last_tenth": 0.702}
+    assert read(sample, hold, dose=low)["outcome"]["row"] == "ADVERSE"
+    sample, hold = good_pair(g=2.0, s=-0.7)
+    assert read(sample, hold, dose=low)["outcome"]["row"] == "UNDERDOSED"
+    assert read(sample, hold)["outcome"]["row"] == "KEY-MISMATCH"
+
+
+def test_missing_run_side_inputs_give_no_verdict_and_name_them():
+    sample, hold = good_pair(g=2.0)
+    res = RM.read_all(dumps_of(sample, hold), None, None, n_boot=NB, taniteval_dir=TEV)
+    o = res["outcome"]
+    assert o["row"] == "NO_VERDICT" and o["provisional_row"] == "OFFLINE-PASS" and set(o["missing_run_side_inputs"]) == {"HALT.json", "DOSE.json"}
+    # a row that no unknown can outrank still stands: HALTED known, dose missing
+    res = RM.read_all(dumps_of(sample, hold), {"halted": True, "rule": "K6"}, None, n_boot=NB, taniteval_dir=TEV)
+    assert res["outcome"]["row"] == "HALTED"
+    # guard fails but HALT.json is missing: ADVERSE is provisional only (HALTED outranks it)
+    sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
+    res = RM.read_all(dumps_of(sample, hold), None, DOSE_OK, n_boot=NB, taniteval_dir=TEV)
+    assert res["outcome"]["row"] == "NO_VERDICT" and res["outcome"]["provisional_row"] == "ADVERSE"
+
+
+def test_missing_dump_and_missing_fan_terms_are_no_verdict_not_a_reading():
+    sample, hold = good_pair(g=2.0)
+    d = dumps_of(sample, hold)
+    d[("hold", "rl", 1)] = None
+    res = RM.read_all(d, GOOD, DOSE_OK, n_boot=NB, taniteval_dir=TEV)
+    assert res["outcome"]["row"] == "NO_VERDICT" and any("hold/rl/seed1" in m for m in res["inputs"]["missing"])
+    d = dumps_of(sample, hold)
+    d[("sample", "base", 0)] = {k: v for k, v in d[("sample", "base", 0)].items() if k != "fan_terms"}
+    res = RM.read_all(d, GOOD, DOSE_OK, n_boot=NB, taniteval_dir=TEV)
+    assert res["outcome"]["row"] == "NO_VERDICT" and any("fan_terms" in m for m in res["inputs"]["missing"])
+
+
+# ------------------------------------------------------------------------------------------------ listing, aggregates, families
+def test_a_separated_worse_row_is_listed_and_a_better_row_is_not():
+    sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
+    res = read(sample, hold)
+    rows = res["separated_worse"]
+    assert any(r["set"] == "hold" and r["aggregate"] == "pick" and r["score"] == "NC" for r in rows)
+    assert not any(r["aggregate"] == "pick" and r["score"] == "EP" for r in rows)
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold)["separated_worse"] == []
+
+
+def test_aggregates_known_values():
+    # one-token-per-cluster fan with known ranks: PDMS 0.60 .. 0.82 step 0.02, base picks index 3, the RL arm index 5, no shift
+    n = 16
+    p = np.tile(0.60 + 0.02 * np.arange(K), (n, 1))
+    mk = lambda k: {"token": np.array([f"a{i}" for i in range(n)]), "log_name": np.array([f"l{i}" for i in range(n)]), "pick": np.full(n, k), "fan_terms": terms_from_pdms(p).astype(np.float32)}  # noqa: E731
+    cell = RM.read_cell(mk(3), mk(5), NB, TEV)
+    a = cell["arms"]
+    assert a["base"]["pick"]["PDMS"] == pytest.approx(66.0, abs=1e-3) and a["rl"]["pick"]["PDMS"] == pytest.approx(70.0, abs=1e-3)
+    assert a["base"]["fan_mean"]["PDMS"] == pytest.approx(71.0, abs=1e-3)
+    assert a["base"]["best_of_fan"]["PDMS"] == pytest.approx(82.0, abs=1e-3) and a["base"]["tenth_best"]["PDMS"] == pytest.approx(64.0, abs=1e-3)
+    assert cell["GS"]["G_mean"] == 0.0 and cell["GS"]["S_mean"] == pytest.approx(4.0, abs=1e-3)
+    assert cell["GS"]["pick_rank"] == {"base": 9.0, "rl": 7.0}
+    assert set(cell["arms"]["rl"]["pick"]) == set(RM.SCORES)
+
+
+def test_families_unavailable_reasons_and_computed_with_plans():
+    sm = make_set(10, 6, seed=11, g=1.0, noise=0.2)
+    cell = RM.read_cell(sm[("base", 0)], sm[("rl", 0)], NB, TEV)
+    f = cell["families"]
+    assert set(f) == {"LONGITUDINAL", "LATERAL", "TACTICAL", "STRATEGIC"}
+    assert f["STRATEGIC"]["status"] == "UNAVAILABLE" and f["STRATEGIC"]["paused"] is False and f["STRATEGIC"]["n"] == 60 and f["STRATEGIC"]["reason"]
+    assert f["LATERAL"]["status"] == "UNAVAILABLE" and f["LATERAL"]["n"] == 60 and "feat_plan" in f["LATERAL"]["reason"]
+    sm = make_set(10, 6, seed=11, g=1.0, noise=0.2, with_plans=True)
+    f = RM.read_cell(sm[("base", 0)], sm[("rl", 0)], NB, TEV)["families"]
+    assert f["LATERAL"]["status"] == "COMPUTED" and f["LATERAL"]["n"] == 60 and f["LONGITUDINAL"]["distance_keeping"]["status"] == "UNAVAILABLE"
+    assert f["LATERAL"]["metrics"]["cross_track_error"]["base_mean_error"] == 0.0
+    assert f["TACTICAL"]["metrics"]["lateral_decision"]["base_accuracy"] == 100.0
+
+
+def test_a_worse_plan_is_a_separated_worse_family_row():
+    sm = make_set(10, 6, seed=12, g=1.0, noise=0.2, with_plans=True)
+    rl = dict(sm[("rl", 0)])
+    plan = np.cumsum(np.tile([[2.0, 0.0]], (8, 1)), 0)
+    bad = plan.copy()
+    bad[:, 1] += 2.0
+    rl["feat_plan"] = np.tile(bad.reshape(-1), (60, 1)).astype(np.float32)
+    cell = RM.read_cell(sm[("base", 0)], rl, NB, TEV)
+    ct = cell["families"]["LATERAL"]["metrics"]["cross_track_error"]
+    assert ct["status"] == "OK" and ct["delta"] == pytest.approx(-2.0, abs=1e-6) and ct["separated_worse"]
+
+
+# ------------------------------------------------------------------------------------------------ the CLI, end to end on parts
+def _write(dirp: Path, rows: dict):
+    dirp.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(dirp / "part_arm_0000.npz", **rows)
+
+
+def test_cli_roundtrip(tmp_path):
+    sample, hold = good_pair(g=2.0)
+    args = []
+    for st, sv in (("sample", sample), ("hold", hold)):
+        for (arm, sd), rows in sv.items():
+            d = tmp_path / f"{st}_{arm}_{sd}"
+            _write(d, rows)
+            args += [f"--{st}-{arm}-s{sd}", str(d)]
+    (tmp_path / "halt.json").write_text(json.dumps(GOOD), encoding="utf-8")
+    (tmp_path / "dose.json").write_text(json.dumps(DOSE_OK), encoding="utf-8")
+    out = tmp_path / "o" / "read.json"
+    rc = RM.main(args + ["--halt", str(tmp_path / "halt.json"), "--dose", str(tmp_path / "dose.json"), "--expect-sample", "60", "--n-boot", str(NB),
+                         "--taniteval-dir", TEV, "--out", str(out)])
+    assert rc == 0
+    j = json.loads(out.read_text(encoding="utf-8"))
+    assert j["schema"] == "r10rl-read/1" and j["outcome"]["row"] == "OFFLINE-PASS"
+    assert set(j["sets"]) == {"sample", "hold"} and set(j["offline_pass"]["clauses"]) == {"1", "2", "3", "4", "5"}
+    assert j["sets"]["hold"]["seeds"]["0"]["paired"]["pick"]["PDMS"]["n_boot"] == NB
+    # the same run with the sample count wrong is a build defect
+    rc = RM.main(args + ["--expect-sample", "61", "--n-boot", str(NB), "--taniteval-dir", TEV, "--out", str(out)])
+    assert json.loads(out.read_text(encoding="utf-8"))["outcome"]["row"] == "FAIL-BUILD"
