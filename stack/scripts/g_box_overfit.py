@@ -1151,7 +1151,8 @@ class TrainerAdapter:
                                             "nav_from_v9": bool(e_ds.r8_nav_from_v9)}
         # ⭐ refcv10 S3 L8-C (MM 4a3d05, 2026-12-15): train() joins the strategic labels onto the dataset (refc_v3_train.py:11576, `_r10str.attach_dataset`); the strategic loss
         # REFUSES a training batch without them (refcv10_str.loss_term), so the replay joins them the same way. OFF (no --r10-strategic-tac): nothing.
-        if tr._r10str.is_on(a):
+        if getattr(getattr(tr, "_r10str", None), "is_on", lambda _a: False)(a):     # a stand-in trainer without the module (tests) joins nothing, as the
+            # `_map_hires_on` line above; the real trainer always has it, and a missing join is LOUD (the strategic loss refuses the batch)
             self.dataset_record["r10_str"] = tr._r10str.attach_dataset(e_ds, a, tr._clip_table_for_caches(a.v2_cache)[0])
         sc = V.VIS1Sidecar(a.vis1_sidecar)
         self.sidecar_stamp = sc.stamp()
