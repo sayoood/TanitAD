@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # r10rl_prelaunch.sh -- the R10-RL pilot's Thor kit, steps in the PI's order (B5; WPB_TRAINER_PLAN sec. 5, THOR_KIT_RUNBOOK.md):
-#   fill -> basedump -> fillsmoke -> ktrl -> smoke   (= `all`)   ...   then, AFTER the MM has written the two pins and landed:   fillfinal -> gate   and STOP.  THE FIRE IS NOT IN THIS KIT.
+#   fill -> basedump -> row9knots -> fillsmoke -> ktrl -> smoke   (= `all`)   ...   then, AFTER the MM has written the two pins and landed:   fillfinal -> gate   and STOP.  THE FIRE IS NOT IN THIS KIT.
 #
 #   r10rl_prelaunch.sh [--dry-run] STAGE --code DIR --commit SHA40 [--work DIR] [--go-file F] [--gate-go-file F] [--config CFG] [--out-root DIR]
-#   STAGE: fill | basedump | fillsmoke | ktrl | smoke | all | fillfinal | gate
+#   STAGE: fill | basedump | row9knots | fillsmoke | ktrl | smoke | all | fillfinal | gate
 #
 #   fill       r10rl_fill.py --stage pre         verify + hash every named input (md5 / sha256 COMPUTED), write fills_pre.json                    CPU, ~1 min
 #   basedump   r10rl_inrun_probe.py base-dump    the A1X-C base dump of the 1,000 probe tokens -> probe_base.npz (its sha256 fills the argv)     GPU, ESTIMATED 20-40 min
+#   row9knots  r10rl_row9_knots.py run           A1X-C's DEPLOYED PICK knots on the 410 row-9 clips (LITERALS 9 / 15) -> row9/row9_knots.json     GPU, ESTIMATED 8-16 min
 #   fillsmoke  r10rl_fill.py --stage smoke       the smoke argv (lr 0.0, steps 40, disarm halts, own --out)                                      CPU, seconds
 #   ktrl       r10rl_ktrl.py select + run        KT-RL on 64 pool tokens + 3 RED arms -> ktrl_record.json (its sha256 closes R10RL-KTRL)         GPU, ~10 min (plan; ESTIMATED)
 #   smoke      r10rl_zero_smoke.py run           40 updates at lr 0 -> k12_record.json (the K1 / K2 literals close R10RL-K12)                     GPU, ~16 min + build (LITERALS; ESTIMATED)
@@ -18,7 +19,8 @@
 # touches nothing, needs no go file.
 #
 # INPUTS by environment (paths on Thor; their hashes are COMPUTED by r10rl_fill.py, never typed):
-#   R10RL_IN_INIT R10RL_IN_POOL R10RL_IN_HOLD R10RL_IN_HUMAN R10RL_IN_ROW9 R10RL_IN_ROW9_KNOTS R10RL_IN_PROBE_TOKENS R10RL_IN_PROBE_CODE R10RL_IN_METRIC_CACHE R10RL_IN_PDM_CODE_DIR
+#   R10RL_IN_INIT R10RL_IN_POOL R10RL_IN_HOLD R10RL_IN_HUMAN R10RL_IN_ROW9 R10RL_IN_PROBE_TOKENS R10RL_IN_PROBE_CODE R10RL_IN_METRIC_CACHE R10RL_IN_PDM_CODE_DIR
+#   (the row-9 knots are NOT an input: the row9knots stage makes them and fillsmoke / fillfinal take that file)
 #   R10RL_BRIDGE_CONFIG (A1X-C's bridge config.json, as the stage-0 queue used)   R7CODE (the dir with gpu_lock.py)   PYTHON (default: the Thor training venv)
 #
 # ⛔ THOR GPU PROTOCOL (as r10s3_prelaunch.sh): /home/nvidia/refcv7_post/thor_gpu.lock (blocking, <= 2 h) AND an EMPTY `nvidia-smi --query-compute-apps` once it is held; held for the whole
@@ -44,8 +46,8 @@ die() { say "REFUSED: $*"; echo "ZZR10RLPRELAUNCH-REFUSEDZZ"; exit 10; }
 pyval() { "$PY" -c "$1" "${@:2}" 9>&- 200>&- | tr -d '\r'; }                 # a value, never a status
 recval() { pyval 'import json,sys; d=json.load(open(sys.argv[1])); [d := d[k] for k in sys.argv[2].split(".")]; print(d)' "$1" "$2"; }
 need_file() { [ -s "$1" ] || die "missing or empty: $1 ($2)"; }
-VALID="fill basedump fillsmoke ktrl smoke all fillfinal gate"
-case " $VALID " in *" $STAGE "*) ;; *) echo "usage: r10rl_prelaunch.sh [--dry-run] {fill|basedump|fillsmoke|ktrl|smoke|all|fillfinal|gate} --code DIR --commit SHA40 [--work DIR] [--go-file F] [--gate-go-file F] [--config CFG]"; exit 2;; esac
+VALID="fill basedump row9knots fillsmoke ktrl smoke all fillfinal gate"
+case " $VALID " in *" $STAGE "*) ;; *) echo "usage: r10rl_prelaunch.sh [--dry-run] {fill|basedump|row9knots|fillsmoke|ktrl|smoke|all|fillfinal|gate} --code DIR --commit SHA40 [--work DIR] [--go-file F] [--gate-go-file F] [--config CFG]"; exit 2;; esac
 [ -n "$CODE" ] || die "--code DIR (the shipped launch tree) is required"
 case "$COMMIT" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) die "--commit must be 40 lowercase hex";; esac
 C12="${COMMIT:0:12}"
@@ -54,14 +56,14 @@ KIT="$HERE"                                       # r10rl_fill.py, r10rl_ktrl.py
 [ -f "$KIT/r10rl_fill.py" ] || KIT="$CODE/stack/scripts"
 GITARGV="$CODE/stack/ops/runs.d/nt-r10rl-s0.argv.json"
 SCRIPTS="$CODE/stack/scripts"
-PRE="$WORK/fills_pre.json"; BASE="$WORK/base/probe_base.npz"; SMARGV="$WORK/smoke/argv.smoke.json"; SMREC="$WORK/smoke/fills_smoke.json"
+PRE="$WORK/fills_pre.json"; BASE="$WORK/base/probe_base.npz"; KNOTS="$WORK/row9/row9_knots.json"; K9REC="$WORK/row9/row9_knots_record.json"; SMARGV="$WORK/smoke/argv.smoke.json"; SMREC="$WORK/smoke/fills_smoke.json"
 KTOK="$WORK/ktrl/ktrl_tokens.json"; KREC="$WORK/ktrl/ktrl_record.json"; K12="$WORK/smoke/k12_record.json"; SMRUN="$WORK/smoke_runs/nt-r10rl-s0"
 FINAL="$WORK/final/nt-r10rl-s0.argv.json"; FREC="$WORK/final/fills_final.json"; GATE_OUT="$WORK/gate"
 export PYTHONPATH="$CODE/stack:$SCRIPTS:$CODE/taniteval${PYTHONPATH:+:$PYTHONPATH}"
 
 IN_ARGS=()                                        # NAME=PATH of every input the environment names
 for pair in r10_rl_init:R10RL_IN_INIT r10_rl_pool:R10RL_IN_POOL r10_rl_hold:R10RL_IN_HOLD r10_rl_human:R10RL_IN_HUMAN r10_rl_row9:R10RL_IN_ROW9 \
-            r10_rl_row9_knots:R10RL_IN_ROW9_KNOTS r10_rl_probe_tokens:R10RL_IN_PROBE_TOKENS r10_rl_probe_code:R10RL_IN_PROBE_CODE \
+            r10_rl_probe_tokens:R10RL_IN_PROBE_TOKENS r10_rl_probe_code:R10RL_IN_PROBE_CODE \
             r10_metric_cache:R10RL_IN_METRIC_CACHE r10_pdm_code_dir:R10RL_IN_PDM_CODE_DIR; do
   n="${pair%%:*}"; v="${pair##*:}"; [ -n "${!v:-}" ] && IN_ARGS+=(--input "$n=${!v}")
 done
@@ -112,11 +114,24 @@ st_basedump() {
       --out-npz "$BASE" --work-dir "$WORK/base/work" --label-backend pdm --label-workers 10 --label-python "$lpy" --pdm-code-dir "${R10RL_IN_PDM_CODE_DIR:-}" --metric-cache "${R10RL_IN_METRIC_CACHE:-}"
   marker ZZR10RL_BASE_DUMP; [ "$DRY" = 1 ] || need_file "$BASE" "the base dump npz"
 }
+st_row9knots() {
+  live_guard
+  [ "$DRY" = 1 ] || { need_file "$PRE" "run the fill stage first"; need_file "$BASE" "run basedump first (the row-9 knots follow the base dump)"; gpu_take; }
+  local lpy
+  if [ "$DRY" = 1 ]; then lpy="<--r10-label-python of the git argv>"
+  else lpy="$(pyval 'import json,sys; a=json.load(open(sys.argv[1]))["argv"]; print(a[a.index("--r10-label-python")+1])' "$GITARGV")"; fi
+  [ "$DRY" = 1 ] || { [ -n "$CFG" ] || die "--config / R10RL_BRIDGE_CONFIG (A1X-C's bridge config.json) is required"; [ ! -e "$KNOTS" ] || die "$KNOTS exists: the row-9 knots are made once"; mkdir -p "$WORK/row9"; }
+  LOGF="$WORK/log/row9_knots.log"
+  run "$PY" "$SCRIPTS/r10rl_row9_knots.py" run --probe-code "$PCODE" --ckpt "$INIT" --config "${CFG:-<config>}" --row9-list "${R10RL_IN_ROW9:-}" \
+      --out-knots "$KNOTS" --out-record "$K9REC" --commit "$COMMIT" --work-dir "$WORK/row9/work" \
+      --label-backend pdm --label-workers 10 --label-python "$lpy" --pdm-code-dir "${R10RL_IN_PDM_CODE_DIR:-}" --metric-cache "${R10RL_IN_METRIC_CACHE:-}"
+  marker ZZR10RL_ROW9_KNOTS_OK; [ "$DRY" = 1 ] || need_file "$KNOTS" "the row-9 knots file"
+}
 st_fillsmoke() {
   live_guard
-  [ "$DRY" = 1 ] || { need_file "$BASE" "run basedump first"; mkdir -p "$WORK/smoke"; }
+  [ "$DRY" = 1 ] || { need_file "$BASE" "run basedump first"; need_file "$KNOTS" "run row9knots first"; mkdir -p "$WORK/smoke"; }
   LOGF="$WORK/log/fill_smoke.log"
-  run "$PY" "$KIT/r10rl_fill.py" --stage smoke --git-argv "$GITARGV" --record "$SMREC" --out "$SMARGV" --smoke-out "$SMRUN" "${IN_ARGS[@]}" --input "r10_rl_probe_base=$BASE"; marker ZZR10RLFILL-OKZZ
+  run "$PY" "$KIT/r10rl_fill.py" --stage smoke --git-argv "$GITARGV" --record "$SMREC" --out "$SMARGV" --smoke-out "$SMRUN" "${IN_ARGS[@]}" --input "r10_rl_probe_base=$BASE" --input "r10_rl_row9_knots=$KNOTS"; marker ZZR10RLFILL-OKZZ
 }
 st_ktrl() {
   live_guard
@@ -144,10 +159,10 @@ st_smoke() {
 }
 st_fillfinal() {
   live_guard
-  [ "$DRY" = 1 ] || { need_file "$K12" "the smoke's K12 record"; need_file "$KREC" "the KT-RL record"; need_file "$BASE" "the base dump"; mkdir -p "$WORK/final"; }
+  [ "$DRY" = 1 ] || { need_file "$K12" "the smoke's K12 record"; need_file "$KREC" "the KT-RL record"; need_file "$BASE" "the base dump"; need_file "$KNOTS" "the row-9 knots"; mkdir -p "$WORK/final"; }
   LOGF="$WORK/log/fill_final.log"
   run "$PY" "$KIT/r10rl_fill.py" --stage final --git-argv "$GITARGV" --record "$FREC" --out "$FINAL" --k12-record "$K12" --ktrl-record "$KREC" --launch-gate "$SCRIPTS/launch_gate.py" \
-      "${IN_ARGS[@]}" --input "r10_rl_probe_base=$BASE"; marker ZZR10RLFILL-OKZZ
+      "${IN_ARGS[@]}" --input "r10_rl_probe_base=$BASE" --input "r10_rl_row9_knots=$KNOTS"; marker ZZR10RLFILL-OKZZ
 }
 st_gate() {
   live_guard
@@ -160,8 +175,8 @@ st_gate() {
 
 say "mode=$([ "$DRY" = 1 ] && echo dry-run || echo live) code=$CODE commit=$C12 work=$WORK"
 case "$STAGE" in
-  fill) st_fill;; basedump) st_basedump;; fillsmoke) st_fillsmoke;; ktrl) st_ktrl;; smoke) st_smoke;;
-  all) st_fill; st_basedump; st_fillsmoke; st_ktrl; st_smoke; say "STOP after the smoke: the two pins are the Master Mind's (see NEXT above)";;
+  fill) st_fill;; basedump) st_basedump;; row9knots) st_row9knots;; fillsmoke) st_fillsmoke;; ktrl) st_ktrl;; smoke) st_smoke;;
+  all) st_fill; st_basedump; st_row9knots; st_fillsmoke; st_ktrl; st_smoke; say "STOP after the smoke: the two pins are the Master Mind's (see NEXT above)";;
   fillfinal) st_fillfinal;; gate) st_gate;;
 esac
 echo "ZZR10RLPRELAUNCH-${STAGE}-DONEZZ"

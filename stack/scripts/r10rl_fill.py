@@ -9,7 +9,7 @@ r10_rl_probe_base  (files: the PATH is named, the hash is COMPUTED: md5 for the 
 r10_pdm_code_dir  (directories).  `halt_k1` / `halt_k2` come from the K12 record of the zero-lr smoke (stage final) -- never typed.
 
 STAGES
-  pre    verify every input that exists by NAME on this host and write the fills record; no argv.  Open: probe_base (not yet dumped), halt_k1, halt_k2.
+  pre    verify every input that exists by NAME on this host and write the fills record; no argv.  Open: probe_base (not yet dumped), row9_knots (made by r10rl_row9_knots.py, after the base dump), halt_k1, halt_k2.
   smoke  the argv of the 40-update zero-lr smoke and of KT-RL (own copy, never gated, never minted): every marker filled except that halt_k1 / halt_k2 are the
          DISARM literal (the smoke measures the statistic; a halt must not stop it), `--lr 0.0`, `--steps 40`, `--out <--smoke-out>`.  Needs probe_base.
   final  the argv that is bound, gated and minted: every marker filled, halt_k1 / halt_k2 from a K12 record whose status is OK.  Nothing else differs from the git argv.
@@ -63,7 +63,7 @@ MARKER_FLAG = {**{n: v[0] for n, v in FILES.items()}, **HASH_FLAGS, **HALT}
 assert len(MARKER_FLAG) == 20
 HEX_LEN = {"md5": 32, "sha256": 64}
 #: names that may stay open, per stage (the marker itself, and for a file input its hash marker)
-OPEN = {"pre": {"r10_rl_probe_base", "r10_rl_probe_base_hash", "halt_k1", "halt_k2"},
+OPEN = {"pre": {"r10_rl_probe_base", "r10_rl_probe_base_hash", "r10_rl_row9_knots", "r10_rl_row9_knots_hash", "halt_k1", "halt_k2"},   # the base dump and the row-9 knots are made AFTER the pre stage
         "smoke": set(), "final": set()}
 SMOKE_CHANGES = {"--lr": SMOKE_LR, "--steps": SMOKE_UPDATES}
 _ABS = re.compile(r"^(/|[A-Za-z]:[/\\])")

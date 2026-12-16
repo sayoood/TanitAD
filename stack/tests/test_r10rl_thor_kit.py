@@ -482,7 +482,7 @@ COMMIT = "a" * 40
 
 
 def test_the_script_is_lf_and_the_python_files_have_no_cr():
-    for n in ("r10rl_prelaunch.sh", "r10rl_fill.py", "r10rl_ktrl.py", "r10rl_zero_smoke.py"):
+    for n in ("r10rl_prelaunch.sh", "r10rl_fill.py", "r10rl_ktrl.py", "r10rl_zero_smoke.py", "r10rl_row9_knots.py"):
         assert b"\r" not in (KIT / n).read_bytes(), n
 
 
@@ -491,11 +491,29 @@ def test_dry_run_prints_the_steps_in_the_pi_order_and_takes_no_lock():
                                                                                                                              "R10RL_IN_PROBE_CODE": "/c/pc", "R10RL_IN_PROBE_TOKENS": "/c/pt.json"})
     assert r.returncode == 0, r.stdout + r.stderr
     out = r.stdout
-    order = [out.index(x) for x in ("r10rl_fill.py --stage pre", "r10rl_inrun_probe.py base-dump", "r10rl_fill.py --stage smoke", "r10rl_ktrl.py select", "r10rl_ktrl.py run",
+    order = [out.index(x) for x in ("r10rl_fill.py --stage pre", "r10rl_inrun_probe.py base-dump", "r10rl_row9_knots.py run", "r10rl_fill.py --stage smoke", "r10rl_ktrl.py select", "r10rl_ktrl.py run",
                                     "r10rl_zero_smoke.py run")]
     assert order == sorted(order), out
+    assert "--row9-list" in out and "--out-knots" in out and "row9/row9_knots.json" in out                      # the knots stage reads the list and writes the file the later fills take
+    assert out.count("r10_rl_row9_knots=") == 1 and out.index("r10_rl_row9_knots=") > out.index("r10rl_row9_knots.py run")      # fillsmoke takes the PRODUCED file, after its stage
     assert "flock" not in out and "waiting for the Thor GPU lock" not in out and "ZZR10RLPRELAUNCH-all-DONEZZ" in out
     assert "launch_gate.py run" not in out and "sup_refcv7" not in out                         # the gate is its own stage, the fire is not in the kit
+
+
+def test_dry_run_row9knots_alone_and_the_final_fill_takes_the_produced_knots():
+    r = sh("--dry-run", "row9knots", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w", "--config", "/c/cfg.json", env_extra={"R10RL_IN_INIT": "/c/init.pt", "R10RL_IN_ROW9": "/c/row9.json",
+                                                                                                                                  "R10RL_IN_PROBE_CODE": "/c/pc"})
+    assert r.returncode == 0 and "r10rl_row9_knots.py run" in r.stdout and "--row9-list /c/row9.json" in r.stdout and f"--commit {COMMIT}" in r.stdout, r.stdout
+    assert "--label-backend pdm" in r.stdout and "ZZR10RLPRELAUNCH-row9knots-DONEZZ" in r.stdout and "flock" not in r.stdout
+    r = sh("--dry-run", "fillfinal", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w")
+    assert r.returncode == 0 and "r10_rl_row9_knots=/tmp/w/row9/row9_knots.json" in r.stdout
+
+
+def test_pre_stage_leaves_the_row9_knots_open_and_the_other_stages_need_them(world):
+    new, rec = run_fill(world, "pre", world.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots")))
+    assert new is None and rec["open"] == ["halt_k1", "halt_k2", "r10_rl_probe_base", "r10_rl_probe_base_hash", "r10_rl_row9_knots", "r10_rl_row9_knots_hash"]
+    refused(run_fill, world, "smoke", world.inputs(drop=("r10_rl_row9_knots",)), smoke_out="/x/y")                   # the argv to run needs the knots
+    refused(run_fill, world, "final", world.inputs(drop=("r10_rl_row9_knots",)), k12=K12_OK)
 
 
 def test_dry_run_gate_and_fillfinal_print_their_commands():
@@ -506,7 +524,7 @@ def test_dry_run_gate_and_fillfinal_print_their_commands():
 
 
 def test_a_live_stage_refuses_without_a_go_file_and_the_gate_without_its_own(tmp_path):
-    for stage in ("fill", "basedump", "ktrl", "smoke", "fillfinal"):
+    for stage in ("fill", "basedump", "row9knots", "ktrl", "smoke", "fillfinal"):
         r = sh(stage, "--code", str(tmp_path).replace("\\", "/"), "--commit", COMMIT, "--work", str(tmp_path / "w").replace("\\", "/"))
         assert r.returncode == 10 and "REFUSED: no --go-file" in r.stdout, (stage, r.stdout)
         assert not (tmp_path / "w").exists()
