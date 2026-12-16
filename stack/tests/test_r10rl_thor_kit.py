@@ -475,7 +475,7 @@ def sh(*args, env_extra=None):
     import os
     env = dict(os.environ)
     env.update(env_extra or {})
-    return subprocess.run([b, str(KIT / "r10rl_prelaunch.sh"), *args], capture_output=True, text=True, timeout=120, env=env)
+    return subprocess.run([b, str(KIT / "r10rl_prelaunch.sh"), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
 
 
 COMMIT = "a" * 40

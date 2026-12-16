@@ -147,7 +147,7 @@ def test_k4_fires_only_on_two_consecutive_separated_worse_probes(tmp_path):
     out = tmp_path / "o"
     got = [rules(call(pr, u, out)) for u in (10, 20, 30, 40)]
     assert got == [[], [], [], ["K4"]], got
-    rec = json.load(open(out / "probe_40.json"))
+    rec = json.load(open(out / "probe_40.json", encoding="utf-8"))
     assert rec["halts"][0]["outcome_row"] == "ADVERSE" and rec["row"]["TTC"]["hi"] < 0
 
 
@@ -170,7 +170,7 @@ def test_k6_best_of_fan_drop_and_endpoint_spread(tmp_path):
     pr, _ = mk(tmp_path, lambda u: cases[u])
     got = {u: rules(call(pr, u, tmp_path / "o")) for u in (10, 20, 30, 40)}
     assert got == {10: ["K6"], 20: ["K6"], 30: [], 40: []}, got
-    r = json.load(open(tmp_path / "o" / "probe_20.json"))["row"]
+    r = json.load(open(tmp_path / "o" / "probe_20.json", encoding="utf-8"))["row"]
     assert abs(r["spread_rl"] / r["spread_base"] - 0.5) < 1e-3
 
 
@@ -187,7 +187,7 @@ def _assert_unevaluable(h, tmp_path):
     out = tmp_path / "halt"
     out.mkdir()
     rec = TR.write_halt(out, h, 10, "rh")
-    on_disk = json.load(open(out / "HALT.json"))
+    on_disk = json.load(open(out / "HALT.json", encoding="utf-8"))
     assert on_disk["rule"] == "PROBE-UNEVALUABLE" and "FAIL-BUILD" in on_disk["reason"] and on_disk["step"] == 10 and (out / "STOP").exists() and rec["rule"] == on_disk["rule"]
     import r10rl_read as RR
     assert on_disk["rule"] in RR.FAIL_BUILD_HALT_RULES
@@ -367,7 +367,7 @@ def test_launch_carries_the_probe_row_into_ckpt_and_k4_halts_the_run(tmp_path):
     out = tmp_path / "o"
     res = w.launch(DC.data_mod(), out, probe=pr)
     assert res["halted"] == "K4" and res["updates_done"] == 2
-    h = json.load(open(out / "HALT.json"))
+    h = json.load(open(out / "HALT.json", encoding="utf-8"))
     assert h["rule"] == "K4" and h["step"] == 2 and "K4" in h["reason"]
     ck = DC.data_mod().load_ckpt(out / "ckpt.pt")
     assert ck["history"][0]["probe"]["update"] == 1                                   # update 1's probe row rode in ckpt.pt (written at update 2)
