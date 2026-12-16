@@ -1541,6 +1541,12 @@ _MAP_ONLY_ATTR = "_tanitad_map_only_ft"
 #: (``refcv9_progress.CALIB_MARKER_ATTR``) -- its ``modules`` (the progress head) are the ONLY trainable subtrees; the
 #: trainable set is held against argv by the flag's own ``built`` lever (``refcv9_progress.register_dvb_levers``).
 _R9_CALIB_ATTR = "_tanitad_r9_calib"
+#: ``--r10-rl`` (R10-RL pilot, D-R10RL-KTRL-DVB-1, MM 2026-12-16): the same shape of ROOT record
+#: (``refcv10_rl_train.FREEZE_ATTR``) -- its ``modules`` (the gen copy of the split last decoder layer) are the ONLY trainable
+#: subtrees; every parameter outside them is frozen BY THAT DECLARATION. The trainable set itself is held against the literal
+#: gen list by ``refcv10_rl_train.build_optimizer`` / ``refcv10_rl.check_trainable``. MEASURED on Thor 2026-12-16: without it the
+#: real trainer refused the first RL launch (KT-RL) with 820 "undeclared" frozen parameters.
+_R10RL_ATTR = "_tanitad_r10rl_freeze"
 
 
 def expected_grad_unreachable(args) -> dict[str, str]:
@@ -1644,9 +1650,12 @@ def check_grad_unreachable(model, args) -> list[Mismatch]:
     _mo_mods = tuple((_mo or {}).get("modules") or ()) if isinstance(_mo, dict) else ()
     _r9 = getattr(model, _R9_CALIB_ATTR, None)
     _r9_mods = tuple((_r9 or {}).get("modules") or ()) if isinstance(_r9, dict) else ()
+    _rl = getattr(model, _R10RL_ATTR, None)
+    _rl_mods = tuple((_rl or {}).get("modules") or ()) if isinstance(_rl, dict) else ()
     stray = [n for n, t in params if not t.requires_grad and not any(_under(n, p) for p in decl)
              and not (_mo_mods and not any(_under(n, m) for m in _mo_mods))
-             and not (_r9_mods and not any(_under(n, m) for m in _r9_mods))]
+             and not (_r9_mods and not any(_under(n, m) for m in _r9_mods))
+             and not (_rl_mods and not any(_under(n, m) for m in _rl_mods))]
     if stray:
         out.append(Mismatch("frozen parameters", "declared (grad-unreachable / frozen-external)",
                             f"{len(stray)} undeclared", "model.named_parameters()",

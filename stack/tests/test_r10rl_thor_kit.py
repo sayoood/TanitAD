@@ -293,9 +293,123 @@ def test_judge_pair_flags_any_deviation_and_pick():
     assert KTRL.judge_pair([r], [r2], only_inputs=True)["exact"]                                  # outputs are not inputs
 
 
+def test_digest_reads_exactly_as_dev_reads_arrays():
+    """D-R10RL-KTRL-DVB-1 (Thor OOM at 97 GB): large arrays are kept as digests; the comparison's meaning must not change."""
+    import numpy as np
+    a = np.array([[1.0, np.nan, -0.0], [4.0, 5.0, 6.0]], np.float32)
+    D = KTRL.Digest
+    assert KTRL.dev(D(a), D(a.copy())) == 0.0 == KTRL.dev(a, a.copy())                             # equal
+    assert KTRL.dev(D(a), D(a.astype(np.float64))) == 0.0 == KTRL.dev(a, a.astype(np.float64))     # same values, other dtype
+    z = a.copy()
+    z[0, 2] = 0.0
+    assert KTRL.dev(D(a), D(z)) == 0.0 == KTRL.dev(a, z)                                            # -0.0 == 0.0
+    off = a.copy()
+    off[1, 0] += 1e-6
+    assert KTRL.dev(D(a), D(off)) == float("inf") and KTRL.dev(a, off) > 0.0                        # a deviation stays a deviation
+    assert KTRL.dev(D(a), D(a[:1])) == float("inf")                                                 # shape
+    assert KTRL.dev(D(a), a.copy()) == 0.0 and KTRL.dev(a.copy(), D(off)) == float("inf")           # one side digested
+
+
+def test_slice_digests_only_above_the_threshold(monkeypatch):
+    import numpy as np
+    x = np.zeros((2, 8), np.float32)
+    assert isinstance(KTRL._slice(x, 0, 2), np.ndarray)
+    monkeypatch.setattr(KTRL, "BIG_BYTES", 0)
+    assert isinstance(KTRL._slice(x, 0, 2), KTRL.Digest)
+
+
 @pytest.fixture(scope="module")
 def tiny():
     return KTRL.tiny_world()
+
+
+def test_ktrl_a_loss_returning_trainer_forward_is_refused_and_make_forward_is_the_fix(tiny):
+    """D-R10RL-KTRL-DVB-1 (MEASURED on Thor 2026-12-16): the seam passed the trainer's loss call (`compute_losses_v3`) as the forward, so the records compared a loss
+    dict with a plan and EVERY output key read inf.  Such a forward is now refused by name, and the RL loop's own wrapper (`make_forward`) gives the model output."""
+    from tanitad.refs import refcv10_rl_data as RLD
+
+    def loss_call(model, batch):                                                                   # like compute_losses_v3: runs the model, returns LOSSES
+        out = tiny["fwd"](model, batch)
+        return {"loss": out["traj"].float().sum() * 0.0, "traj": out["traj"].float().mean()}
+
+    def go(fwd):
+        return KTRL.run_all(tiny["model"], fwd, tiny["make_batch"], tiny["bridge"], tiny["tokens"], tiny["capture"], seed_of=tiny["seed_of"], n_required=tiny["n"],
+                            big_batch=tiny["n"], arm_n=tiny["n"])
+    bad = go(loss_call)
+    assert bad["verdict"] == "FAIL" and "not the model's own output" in str(bad["main"]["raised"])
+    good = go(RLD.make_forward(loss_call))
+    assert good["verdict"] == "PASS", json.dumps(good["main"], default=str)[:600]
+    assert good["arms_red"] == {"no_legal": True, "train_mode": True, "nav_swap": True}
+    assert tiny["model"]._r8_legal_row is True and not tiny["model"].training
+
+
+class EgoShifted:
+    """A bridge whose ego window (handed over by `core.set_ego_window`, NOT a forward argument) is off by 1e-3 m in x."""
+
+    def __init__(self, inner):
+        self.inner, self.model = inner, inner.model
+
+    def forward(self, tok):
+        core = self.model.core
+        orig = core.set_ego_window
+
+        def shifted(poses, n_past, actions=None):
+            p = poses.clone()
+            p[..., 0] += 1e-3                                   # x only: the speed column must still end at v0 (the model's own guard)
+            return orig(p, n_past, actions)
+        core.set_ego_window = shifted
+        try:
+            return self.inner.forward(tok)
+        finally:
+            del core.set_ego_window
+
+
+def test_ktrl_records_the_ego_window_and_names_it_when_it_differs(tiny):
+    """D-R10RL-KTRL-DVB-1 (Thor): every forward argument read exact while anchor_traj differed by metres -- the ego window is an input the forward
+    tap never saw.  It is recorded, reads exact on the unchanged rig, and a 1e-3 m shift on the bridge side is a FAIL that names it."""
+    ok = run_world(tiny)
+    assert ok["verdict"] == "PASS" and ok["main"]["b1"]["max_dev"].get("in::ego_window") == 0.0 and "in::ego_n_past" in ok["main"]["b1"]["max_dev"]
+    bad = run_world(tiny, EgoShifted(tiny["bridge"]))
+    assert bad["verdict"] == "FAIL" and "in::ego_window" in bad["main"]["b1"]["bad_keys"]
+    assert "set_ego_window" not in tiny["model"].core.__dict__
+
+
+class Reseeded:
+    """A bridge whose scene seed is off by one: every model input equal, only the sampler's start noise differs."""
+
+    def __init__(self, inner):
+        self.inner, self.model = inner, inner.model
+
+    def forward(self, tok):
+        import torch
+        orig = torch.manual_seed
+        torch.manual_seed = lambda s: orig(int(s) + 1)
+        try:
+            return self.inner.forward(tok)
+        finally:
+            torch.manual_seed = orig
+
+
+def test_ktrl_internal_diagnostics_localise_a_noise_difference_and_stay_out_of_the_verdict(tiny):
+    """D-R10RL-KTRL-DVB-1: the sampler's own inputs are recorded as `smp::*` DIAGNOSTICS -- exact on the unchanged rig, never in `bad_keys`; a reseeded
+    bridge FAILs on its outputs while every model input stays exact, and the diagnostics name the start noise."""
+    ok = run_world(tiny)
+    internal = ok["main"]["b1"]["internal_max_dev"]
+    assert ok["verdict"] == "PASS" and {"smp::kv", "smp::cond", "smp::eps", "smp::x0_n"} <= set(internal) and all(v == 0.0 for v in internal.values())
+    assert not any(k.startswith("smp::") for k in ok["main"]["b1"]["max_dev"])
+    bad = run_world(tiny, Reseeded(tiny["bridge"]))
+    b1 = bad["main"]["b1"]
+    assert bad["verdict"] == "FAIL" and not [k for k in b1["bad_keys"] if k.startswith("in::")]
+    assert "smp::eps" in b1["internal_n_tokens_off"] and "smp::kv" not in b1["internal_n_tokens_off"]
+
+
+def test_ktrl_tiny_rig_with_every_tensor_digested_keeps_its_verdicts(tiny, monkeypatch):
+    monkeypatch.setattr(KTRL, "BIG_BYTES", 0)                                                       # every array becomes a digest
+    rec = run_world(tiny)
+    assert rec["verdict"] == "PASS", json.dumps(rec["main"], default=str)[:600]
+    assert rec["arms_red"] == {"no_legal": True, "train_mode": True, "nav_swap": True}
+    assert "in::nav_cmd" in rec["arms"]["nav_swap"]["b1"]["bad_keys"]
+    assert run_world(tiny, Perturbed(tiny["bridge"]))["verdict"] == "FAIL"                         # a 1e-7 fan deviation still fails
 
 
 def run_world(w, bridge=None):
@@ -523,6 +637,20 @@ def test_dry_run_gate_and_fillfinal_print_their_commands():
     assert r.returncode == 0 and "--stage final" in r.stdout and "--launch-gate" in r.stdout and "--k12-record" in r.stdout
 
 
+def test_gate_evidence_flags_reach_the_gate_command():
+    """MM 2026-12-16: profile r10rl requires G-SUITE (--suite-verdict), G-SUITE-PINNED (--import-evidence) and the PI's cost decision
+    (--pi-cost-approval); the kit passes each through to `launch_gate.py run` when named, and names none of them when not (control)."""
+    extra = ("--suite-verdict", "/v/verdict.json", "--pi-cost-approval", "/n/pi.json", "--import-evidence", "/d/evidence")
+    r = sh("--dry-run", "gate", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w", *extra)
+    line = [ln for ln in r.stdout.splitlines() if "launch_gate.py run" in ln]
+    assert r.returncode == 0 and len(line) == 1, r.stdout
+    for flag, val in zip(extra[::2], extra[1::2]):
+        assert f"{flag} {val}" in line[0], flag
+    r = sh("--dry-run", "gate", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w")
+    line = [ln for ln in r.stdout.splitlines() if "launch_gate.py run" in ln]
+    assert r.returncode == 0 and len(line) == 1 and not any(f in line[0] for f in extra[::2]), r.stdout
+
+
 def test_a_live_stage_refuses_without_a_go_file_and_the_gate_without_its_own(tmp_path):
     for stage in ("fill", "basedump", "row9knots", "ktrl", "smoke", "fillfinal"):
         r = sh(stage, "--code", str(tmp_path).replace("\\", "/"), "--commit", COMMIT, "--work", str(tmp_path / "w").replace("\\", "/"))
@@ -565,7 +693,7 @@ def test_mutation_the_k2_floor_keeps_k2_from_switching_off():
 def test_mutation_bit_identity_cannot_be_loosened(tiny):
     """A 1e-7 fan deviation is a FAIL; a copy whose `exact` flag accepts deviations below 1.0 passes it (RED for this check)."""
     assert run_world(tiny, Perturbed(tiny["bridge"]))["verdict"] == "FAIL"
-    bad = mutant("r10rl_ktrl", 'exact": all(v == 0.0 for v in mx.values())', 'exact": all(v < 1.0 for v in mx.values())')
+    bad = mutant("r10rl_ktrl", 'exact": all(mx[k] == 0.0 for k in pub)', 'exact": all(mx[k] < 1.0 for k in pub)')
     rec = bad.run_all(tiny["model"], tiny["fwd"], tiny["make_batch"], Perturbed(tiny["bridge"]), tiny["tokens"], tiny["capture"], seed_of=tiny["seed_of"], n_required=tiny["n"],
                       big_batch=tiny["n"], arm_n=tiny["n"])
     assert rec["verdict"] == "PASS"                                                               # the loosened bar lets the deviation through: the real check above is what catches it

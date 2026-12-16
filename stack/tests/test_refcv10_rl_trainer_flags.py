@@ -186,8 +186,52 @@ def check_dvb_gamma_reads_gamma() -> list:
     return [f"the gamma entry disagrees with a correct build: {got[0]}"] if got else []
 
 
+def check_dvb_freeze_is_declared() -> list:
+    """D-R10RL-KTRL-DVB-1 (MEASURED on Thor 2026-12-16: the real trainer's G-DVB refused the first RL launch, 820 'undeclared' frozen parameters):
+    after attach the RL freeze is DECLARED (``FREEZE_ATTR``), so the frozen-parameter mismatch is absent; and the exemption is SCOPED -- a tensor frozen
+    INSIDE the gen modules is still an undeclared freeze (the control that the exemption is not a blanket pass)."""
+    r = _fresh_rig()
+    args, _cfg = r.attach()
+    from tanitad.train import declared_vs_built as D
+    f = []
+    rec = getattr(r.m, r.TR.FREEZE_ATTR, None)
+    if not isinstance(rec, dict) or not rec.get("modules"):
+        f.append(f"attach left no freeze record {r.TR.FREEZE_ATTR!r}: G-DVB reads the RL freeze as undeclared")
+    if r.TR.FREEZE_ATTR != D._R10RL_ATTR:
+        f.append(f"the record name {r.TR.FREEZE_ATTR!r} is not the one G-DVB reads ({D._R10RL_ATTR!r})")
+    got = [m for m in D.check_grad_unreachable(r.m, args) if m.lever == "frozen parameters"]
+    if got:
+        f.append(f"G-DVB still reads the RL freeze as undeclared: {got[0].built} {got[0].why[:200]}")
+    g0 = next(p for n, p in r.m.named_parameters() if n in set(r.gen))
+    g0.requires_grad_(False)
+    try:
+        inside = [m for m in D.check_grad_unreachable(r.m, args) if m.lever == "frozen parameters"]
+    finally:
+        g0.requires_grad_(True)
+    if not inside:
+        f.append("a gen tensor frozen INSIDE the declared trainable modules passed G-DVB: the exemption is a blanket pass")
+    return f
+
+
+def check_attach_stamps_no_rc() -> list:
+    """D-R10RL-KTRL-DVB-1 (MEASURED on Thor 2026-12-16): the supervised loop's per-step body was the only place `model._r8_no_rc` was set, and the RL launch returns
+    before that loop, so KT-RL's trainer path fed `r8_rc` to an --r8-no-rc model.  attach must stamp it FROM THE ARGV, both ways, over a stale value."""
+    f = []
+    for want in (True, False):
+        r = _fresh_rig()
+        args = parse(argv())
+        args.r8_no_rc = want
+        r.m._r8_no_rc = not want                                         # the stale value attach must overwrite
+        r.TR.attach(r.m, args)
+        if getattr(r.m, "_r8_no_rc", None) is not want:
+            f.append(f"attach left model._r8_no_rc = {getattr(r.m, '_r8_no_rc', None)!r} for args.r8_no_rc = {want}: the trainer path feeds a route checkpoint the "
+                     "deployed model never reads")
+    return f
+
+
 CHECKS = {"legal": check_attach_stamps_legal_row, "freeze": check_attach_freezes_all_but_gen, "wd": check_weight_decay_refused, "optwd": check_optimizer_group_decay,
-          "dvbgamma": check_dvb_gamma_reads_gamma}
+          "dvbgamma": check_dvb_gamma_reads_gamma, "dvbfreeze": check_dvb_freeze_is_declared,
+          "norc": check_attach_stamps_no_rc}
 
 MOD = "tanitad.refs.refcv10_rl_train"
 MOD_PATH = "tanitad/refs/refcv10_rl_train.py"
@@ -196,6 +240,8 @@ MUT_FREEZE = {"module": MOD, "path": MOD_PATH, "old": "    RL.freeze_all_but_gen
 MUT_WD = {"module": MOD, "path": MOD_PATH, "old": "or float(wd) != 0.0:", "new": "or False:"}
 MUT_OPTWD = {"module": MOD, "path": MOD_PATH, "old": '"weight_decay": 0.0}], lr=float(args.lr), weight_decay=0.0)\n    probs = optimizer_problems(opt, model, args)\n',
              "new": '"weight_decay": 0.01}], lr=float(args.lr), weight_decay=0.01)\n    probs = []\n'}      # decay 0.01 AND the guard gone
+MUT_FREEZE_RECORD = {"module": MOD, "path": MOD_PATH, "old": "    setattr(model, FREEZE_ATTR, freeze_record(model))", "new": "    pass"}
+MUT_NO_RC = {"module": MOD, "path": MOD_PATH, "old": "    model._r8_no_rc = bool(getattr(args, \"r8_no_rc\", False))\n", "new": ""}
 MUT_DVB = {"module": "tanitad.train.declared_vs_built", "path": "tanitad/train/declared_vs_built.py", "old": '("r10_rl_gamma", "gamma", float)', "new": '("r10_rl_gamma", "kl_beta", float)'}
 
 
@@ -604,8 +650,10 @@ def test_removing_a_registry_entry_fails_the_coverage_check_that_test_declared_v
 # ----------------------------------------------------------------------------------------------------------------------------------------- #
 # 6. mutations                                                                                                                               #
 # ----------------------------------------------------------------------------------------------------------------------------------------- #
-@pytest.mark.parametrize("check,muts", [("legal", [MUT_LEGAL]), ("freeze", [MUT_FREEZE]), ("wd", [MUT_WD]), ("optwd", [MUT_OPTWD]), ("dvbgamma", [MUT_DVB])],
-                         ids=["legal_stamp_removed", "freeze_removed", "wd_refusal_removed", "optimiser_decay_unguarded", "dvb_gamma_reads_wrong_field"])
+@pytest.mark.parametrize("check,muts", [("legal", [MUT_LEGAL]), ("freeze", [MUT_FREEZE]), ("wd", [MUT_WD]), ("optwd", [MUT_OPTWD]), ("dvbgamma", [MUT_DVB]), ("dvbfreeze", [MUT_FREEZE_RECORD]),
+                                        ("norc", [MUT_NO_RC])],
+                         ids=["legal_stamp_removed", "freeze_removed", "wd_refusal_removed", "optimiser_decay_unguarded", "dvb_gamma_reads_wrong_field",
+                              "rl_freeze_record_removed", "rl_no_rc_stamp_removed"])
 def test_mutation_makes_the_check_go_red_and_the_unmutated_control_stays_green(check, muts):
     red = _run(check, muts)
     assert red != [], f"the mutated tree PASSED {check}: the check cannot see this defect"

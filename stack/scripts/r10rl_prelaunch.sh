@@ -35,10 +35,11 @@ PY="${PYTHON:-$( [ -x "$_VENV_PY" ] && echo "$_VENV_PY" || echo python3 )}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"
 LOCKF=/home/nvidia/refcv7_post/thor_gpu.lock
 OUTROOT="${OUT_ROOT:-/home/nvidia/r8ns/nt}"
-CODE=""; COMMIT=""; WORK=""; GO=""; GATEGO=""; CFG="${R10RL_BRIDGE_CONFIG:-}"
+CODE=""; COMMIT=""; WORK=""; GO=""; GATEGO=""; CFG="${R10RL_BRIDGE_CONFIG:-}"; SUITEV=""; PICOST=""; IMPEV=""
 while [ $# -gt 0 ]; do case "$1" in
   --code) CODE="$2"; shift 2;; --commit) COMMIT="$2"; shift 2;; --work) WORK="$2"; shift 2;; --go-file) GO="$2"; shift 2;;
   --gate-go-file) GATEGO="$2"; shift 2;; --config) CFG="$2"; shift 2;; --out-root) OUTROOT="$2"; shift 2;;
+  --suite-verdict) SUITEV="$2"; shift 2;; --pi-cost-approval) PICOST="$2"; shift 2;; --import-evidence) IMPEV="$2"; shift 2;;   # gate only (MM 2026-12-16: profile r10rl needs G-SUITE, G-SUITE-PINNED, the PI cost decision)
   *) echo "REFUSED: unknown argument $1"; exit 2;; esac; done
 
 say() { echo "[r10rl-prelaunch:$STAGE] $*"; }
@@ -168,7 +169,8 @@ st_gate() {
   live_guard
   [ "$DRY" = 1 ] || { [ -n "$GATEGO" ] && [ -s "$GATEGO" ] || die "no --gate-go-file: the MINT needs the PI's go for the gate (this kit never writes it)"; need_file "$FINAL" "run fillfinal first"; gpu_take; mkdir -p "$GATE_OUT"; }
   LOGF="$WORK/log/gate.log"
-  run "$PY" "$SCRIPTS/launch_gate.py" run --profile r10rl --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia
+  local GX=(); [ -n "$SUITEV" ] && GX+=(--suite-verdict "$SUITEV"); [ -n "$PICOST" ] && GX+=(--pi-cost-approval "$PICOST"); [ -n "$IMPEV" ] && GX+=(--import-evidence "$IMPEV")
+  run "$PY" "$SCRIPTS/launch_gate.py" run --profile r10rl --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia ${GX[@]+"${GX[@]}"}
   [ "$DRY" = 1 ] || { V="$(pyval 'import json,glob,sys; fs=sorted(glob.glob(sys.argv[1]+"/*_"+sys.argv[2]+".json")); d=json.load(open(fs[-1])) if fs else {}; print(d.get("verdict","NO-TOKEN"))' "$GATE_OUT" "$C12")"; say "gate verdict: $V"; [ "$V" = PASS ] || die "the gate verdict is '$V', not PASS (see $GATE_OUT)"; }
   say "STOP: a PASS token exists; the FIRE is the PI's and is not in this kit"
 }

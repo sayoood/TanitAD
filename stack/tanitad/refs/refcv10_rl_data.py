@@ -91,7 +91,14 @@ def load_init(model, path, md5: str) -> dict:
     bad = RR.verify_warm_start(model, sd)
     if bad:
         raise TR.RlTrainError(f"[r10-rl-data] the warm start did not reproduce the A1X-C tensors exactly ({len(bad)} differ, first: {bad[0]})")
-    return {"path": str(path), "md5": got, "n_loaded": rec["n_loaded"], "n_rank": rec["n_rank"], "source_step": ck.get("step"), "verified": True}
+    # the emission switch AS THE DEPLOYED LOADER SETS IT (refcv7_loader: `apply_emit_schedule(model, checkpoint_r8_step(keys, step))`): the supervised loop sets it per
+    # step and the RL launch never runs that loop, so the build default (live iff emit_start <= 0) would otherwise decide whether the extra candidates are emitted
+    # (D-R10RL-KTRL-DVB-1).  Here, not in the trainer: every RL start passes through this call, a resume included
+    from tanitad.train import refcv8_train as R8T
+    r8_step = R8T.checkpoint_r8_step(sd.keys(), ck.get("step"))
+    emit_live = bool(R8T.apply_emit_schedule(model, r8_step))
+    return {"path": str(path), "md5": got, "n_loaded": rec["n_loaded"], "n_rank": rec["n_rank"], "source_step": ck.get("step"), "verified": True,
+            "r8_emit": {"r8_step": int(r8_step), "live": emit_live}}
 
 
 # ----------------------------------------------------------------------------------------------------------------------------------------- #

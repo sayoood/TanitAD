@@ -326,6 +326,25 @@ def test_init_md5_mismatch_refuses_and_a_right_md5_loads_exactly(rig, tmp_path):
     assert all(torch.equal(cur[rk], w.init_sd[sk]) for rk, sk in RR.rank_pairs(w.init_sd.keys())), "rank != gen after the warm start"
 
 
+def test_load_init_sets_the_emission_switch_as_the_deployed_loader_does(rig, tmp_path):
+    """D-R10RL-KTRL-DVB-1: the supervised loop set the emission switch per step and the RL launch never runs it; load_init must set it from the INIT checkpoint by
+    refcv7_loader's rule (`apply_emit_schedule(model, checkpoint_r8_step(keys, step))`), over a wrong value (the deliberate regression this reads)."""
+    from tanitad.train import refcv8_train as R8T
+    D = data_mod()
+    w = World(rig, tmp_path)
+    dec = rig.m.core.decoder
+    assert getattr(dec, "r8_cfg", None) is not None, "the rig has no refcv8 emission seam: this test would read nothing"
+    r8_step = R8T.checkpoint_r8_step(w.init_sd.keys(), 21837)
+    want = R8T.emit_live(r8_step, int(getattr(rig.m.cfg.refcv8, "emit_start", 0) or 0))
+    try:
+        dec.r8_emit_live = not want
+        rec = D.load_init(rig.m, str(w.init_path), w.args.r10_rl_init_md5)
+        assert dec.r8_emit_live is want, "load_init left the emission switch where it was: the RL forward emits what the deployed model does not (or vice versa)"
+        assert rec["r8_emit"] == {"r8_step": r8_step, "live": want}
+    finally:
+        dec.r8_emit_live = want
+
+
 def test_reference_is_the_init_gen_and_the_fresh_start_is_the_init(rig, tmp_path):
     D, w = data_mod(), World(rig, tmp_path)
     rig.perturb(seed=21)                                                           # the model as BUILT is not A1X-C

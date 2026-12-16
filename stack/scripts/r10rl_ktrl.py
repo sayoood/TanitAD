@@ -74,6 +74,24 @@ def to_np(x):
     return np.asarray(x)
 
 
+#: the model inputs that are NOT forward arguments: the ego window and its actions, handed over by `core.set_ego_window` and consumed by the next forward.
+#: MEASURED on Thor 2026-12-16 (D-R10RL-KTRL-DVB-1): every forward argument read exact while anchor_traj (the ha0_ext_pose prior reads the ego window) and
+#: the fan differed by metres -- an input the comparison never saw.  They are recorded as inputs (`in::ego_window`, `in::ego_n_past`, `in::ego_actions`)
+HIDDEN_INPUTS = ("ego_window", "ego_n_past", "ego_actions")
+
+
+def ego_inputs(model) -> dict:
+    core = getattr(model, "core", None)
+    w = getattr(core, "_ego_window", None)
+    out = {}
+    if w is not None:
+        out["ego_window"], out["ego_n_past"] = w[0], int(w[1])
+    act = getattr(core, "_ego_actions", None)
+    if act is not None:
+        out["ego_actions"] = act
+    return out
+
+
 class ForwardTap:
     """Records every call of `model.forward` made inside the `with` block: (args, kwargs, output).  The instance attribute is removed again, whatever happens."""
 
@@ -86,8 +104,9 @@ class ForwardTap:
         tap = self
 
         def tapped(*a, **k):
+            hidden = ego_inputs(self.model)                             # read BEFORE the forward: it consumes them
             o = self._orig(*a, **k)
-            tap.calls.append((a, k, o))
+            tap.calls.append((a, {**k, **hidden}, o))
             return o
         self.model.forward = tapped
         return self
@@ -105,9 +124,54 @@ class ForwardTap:
         return self.calls[0]
 
 
+#: a sliced array larger than this is KEPT AS A DIGEST, not as an array (MEASURED on Thor 2026-12-16, D-R10RL-KTRL-DVB-1: keeping every token's full input frames on both
+#: paths, at batch 1 and 16, grew the KT-RL process to 97 GB and the kernel OOM-killed it).  The digest keeps the comparison's meaning EXACTLY: it hashes the
+#: CANONICAL float64 values (equal values in different dtypes are equal, NaN positions compare equal, -0.0 == 0.0, as `dev` reads arrays); a differing digest
+#: reads inf (the bar is bit-identity, so the verdict is unchanged; only the size of a deviation is not kept).
+BIG_BYTES = 1 << 22
+
+
+class Digest:
+    """The exact identity of one large array: shape + sha256 of its canonical float64 values."""
+    __slots__ = ("shape", "sha")
+
+    def __init__(self, a):
+        import numpy as np
+        c = np.array(a, dtype=np.float64, copy=True, order="C")
+        c += 0.0                                                              # -0.0 -> 0.0 (in place: a 0-d array stays an array)
+        c[np.isnan(c)] = np.nan                                               # one NaN bit pattern
+        self.shape, self.sha = tuple(np.shape(a)), hashlib.sha256(c.tobytes()).hexdigest()
+
+    def __eq__(self, other):
+        return isinstance(other, Digest) and self.shape == other.shape and self.sha == other.sha
+
+    def __repr__(self):
+        return f"Digest(shape={self.shape}, sha={self.sha[:12]})"
+
+
 def _slice(v, i: int, b: int):
     a = to_np(v)
-    return a[i] if (a.ndim >= 1 and a.shape[0] == b) else a
+    s = a[i] if (a.ndim >= 1 and a.shape[0] == b) else a
+    return Digest(s) if getattr(s, "nbytes", 0) > BIG_BYTES else s
+
+
+#: the sampler's own inputs, recorded as DIAGNOSTICS (`smp::*`): they localise WHERE two paths with equal inputs part (context, prior, candidate set,
+#: start noise).  They are NOT in the verdict: the pre-registered bar reads the model's inputs and outputs (TOLERANCE).  D-R10RL-KTRL-DVB-1, 2026-12-16
+SAMPLER_FIELDS = ("kv", "cond", "v_ms", "agents", "agent_pad", "agent_pos", "bev", "v", "cand_src", "x0_offset", "x0_n", "eps", "t_noise", "steps")
+INTERNAL = "smp::"
+
+
+def sampler_internals(si) -> dict:
+    out = {}
+    for k in SAMPLER_FIELDS:
+        v = getattr(si, k, None)
+        if v is None:
+            continue
+        out[k] = to_np(v) if hasattr(v, "shape") else v
+    for j, v in enumerate(getattr(si, "prior", None) or ()):
+        if v is not None:
+            out[f"prior{j}"] = to_np(v) if hasattr(v, "shape") else v
+    return out
 
 
 def records_from_call(call, sampler_inputs, b: int) -> list:
@@ -119,15 +183,21 @@ def records_from_call(call, sampler_inputs, b: int) -> list:
     for k, v in kw.items():
         if v is not None:
             base[f"in::{k}"] = v
+    # each tensor leaves the device ONCE (a per-item to_np copied the whole batch b times, and every small slice kept its whole copy alive)
+    base = {k: (to_np(v) if hasattr(v, "shape") else v) for k, v in base.items()}
+    outs = {k: to_np(out[k]) for k in OUT_KEYS if out.get(k) is not None}
+    bank = to_np(sampler_inputs.bank)
+    smp = sampler_internals(sampler_inputs)
     recs = []
     for i in range(b):
         r = {}
         for k, v in base.items():
             r[k] = _slice(v, i, b) if hasattr(v, "shape") else v
-        for k in OUT_KEYS:
-            if out.get(k) is not None:
-                r[f"out::{k}"] = _slice(out[k], i, b)
-        r["bank"] = _slice(sampler_inputs.bank, i, b)
+        for k, v in outs.items():
+            r[f"out::{k}"] = _slice(v, i, b)
+        r["bank"] = _slice(bank, i, b)
+        for k, v in smp.items():
+            r[f"smp::{k}"] = _slice(v, i, b) if hasattr(v, "shape") else v
         if out.get("sel_idx") is not None:
             sel = to_np(out["sel_idx"]).reshape(-1)
             r["pick"] = int(sel[i] if sel.size == b else sel[0])
@@ -138,6 +208,9 @@ def records_from_call(call, sampler_inputs, b: int) -> list:
 def dev(a, b) -> float:
     """0.0 iff bit-identical (NaN positions equal); else the max abs deviation (inf for a shape / type mismatch or a non-numeric difference)."""
     if isinstance(a, (int, float, str, bool)) or isinstance(b, (int, float, str, bool)):
+        return 0.0 if a == b else float("inf")
+    if isinstance(a, Digest) or isinstance(b, Digest):                      # one side large: compare exact identities
+        a, b = (x if isinstance(x, Digest) else Digest(np.asarray(x)) for x in (a, b))
         return 0.0 if a == b else float("inf")
     a, b = np.asarray(a), np.asarray(b)
     if a.shape != b.shape:
@@ -167,8 +240,13 @@ def summarise(per_token: list) -> dict:
     """Max deviation per key over the tokens, and whether any key deviates."""
     keys = sorted({k for d in per_token for k in d})
     mx = {k: max(d.get(k, float("inf")) for d in per_token) for k in keys}
-    return {"max_dev": {k: _j(v) for k, v in mx.items()}, "n_keys": len(keys),
-            "exact": all(v == 0.0 for v in mx.values()), "bad_keys": [k for k, v in mx.items() if v != 0.0]}
+    n_off = {k: sum(1 for d in per_token if d.get(k, float("inf")) != 0.0) for k in keys}
+    pub = [k for k in keys if not k.startswith(INTERNAL)]
+    return {"max_dev": {k: _j(mx[k]) for k in pub}, "n_keys": len(pub),
+            "exact": all(mx[k] == 0.0 for k in pub), "bad_keys": [k for k in pub if mx[k] != 0.0],
+            "n_tokens_off": {k: n_off[k] for k in pub if n_off[k]},
+            "internal_max_dev": {k: _j(mx[k]) for k in keys if k.startswith(INTERNAL)},
+            "internal_n_tokens_off": {k: n_off[k] for k in keys if k.startswith(INTERNAL) and n_off[k]}}
 
 
 def judge_pair(tr: list, br: list, only_inputs: bool = False) -> dict:
@@ -188,6 +266,14 @@ def judge_pair(tr: list, br: list, only_inputs: bool = False) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ the two paths
+def _same_output(out, call, side: str) -> None:
+    """The forward a path returns must BE the model's own output (the tapped call's), or the records compare a loss dict with a plan (MEASURED on Thor 2026-12-16,
+    D-R10RL-KTRL-DVB-1: the seam passed `compute_losses_v3` itself, and every output key read inf).  A path that returns nothing is read from the tap."""
+    if out is not None and out is not call[2]:
+        raise RuntimeError(f"[ktrl] the {side} forward returned {type(out).__name__} with keys {sorted(out)[:6] if isinstance(out, dict) else '-'}, not the model's own "
+                           "output: wrap the trainer's call in refcv10_rl_data.make_forward, as the RL loop does")
+
+
 def trainer_records(model, forward_call, make_batch, tokens, bsz: int, seed_of, capture, mutate=None) -> list:
     """The trainer's path: `make_batch(tokens_of_one_batch) -> (batch, metas)`, then `capture(model, lambda: forward_call(model, batch))` -> (out, SamplerInputsV10) with the
     forward TAPPED.  `seed_of(token)` seeds the global RNG exactly as the bridge does (only at bsz == 1: one scene, one seed).  `mutate(batch)` may change the batch (nav_swap)."""
@@ -205,7 +291,8 @@ def trainer_records(model, forward_call, make_batch, tokens, bsz: int, seed_of, 
                 torch.manual_seed(int(seed_of(toks[0])))
             out, inputs = capture(model, lambda: forward_call(model, batch))
         call = tap.one()
-        recs += records_from_call((call[0], call[1], out if out is not None else call[2]), inputs, len(toks))
+        _same_output(out, call, "trainer")
+        recs += records_from_call(call, inputs, len(toks))
     return recs
 
 
@@ -216,7 +303,8 @@ def bridge_records(adapter, tokens) -> list:
         with ForwardTap(adapter.model) as tap:
             out, inputs = adapter.forward(t)
         call = tap.one()
-        recs += records_from_call((call[0], call[1], out if out is not None else call[2]), inputs, 1)
+        _same_output(out, call, "bridge")
+        recs += records_from_call(call, inputs, 1)
     return recs
 
 
@@ -279,7 +367,7 @@ def run_all(model, forward_call, make_batch, adapter, tokens, capture, *, seed_o
         b16["inputs"] = judge_pair(with_b, br, only_inputs=True)
         full = judge_pair(with_b, br)
         b16["outputs_recorded"] = {"max_dev": {k: v for k, v in full["max_dev"].items() if not k.startswith("in::")}, "pick_agree": full["pick_agree"],
-                                   "barred": False}
+                                   "barred": False, "internal_max_dev": full["internal_max_dev"], "internal_n_tokens_off": full["internal_n_tokens_off"]}
         b16["raised"] = None
     except Exception as ex:                                              # noqa: BLE001
         b16.update(inputs=None, outputs_recorded=None, raised=f"{type(ex).__name__}: {str(ex)[:200]}")
@@ -419,7 +507,8 @@ def thor_run(a) -> int:
         def seed_of(tok):
             return src.B.scene_seed(src.spec["seed"], tok)
 
-        holder["rec"] = run_all(model, forward_call, make_batch, Adapter(), tokens, TR.capture_forward, seed_of=seed_of, tokens_sha256=tsha,
+        rl_forward = RLD.make_forward(forward_call)                      # THE RL loop's forward (refcv10_rl_data.launch: `make_forward(forward_call)`), not the loss call
+        holder["rec"] = run_all(model, rl_forward, make_batch, Adapter(), tokens, TR.capture_forward, seed_of=seed_of, tokens_sha256=tsha,
                                 extra={"init_md5": args.r10_rl_init_md5, "trainer_argv_sha256": hashlib.sha256(json.dumps(argv, separators=(",", ":")).encode()).hexdigest(),
                                        "probe_sidecar_sha256": side["sha256"], "device": str(ns.device)})
         raise _Done()

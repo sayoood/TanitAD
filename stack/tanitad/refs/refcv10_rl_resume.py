@@ -60,7 +60,9 @@ def warm_start(model, unsplit_sd: dict) -> dict:
 
 def verify_warm_start(model, unsplit_sd: dict) -> list:
     """Independent check after :func:`warm_start`: every original tensor and every rank tensor equals its source EXACTLY. Returns the offending keys."""
-    cur = model.state_dict()
-    bad = [k for k in unsplit_sd if not torch.equal(cur[k], unsplit_sd[k])]
-    bad += [r for r, s in rank_pairs(unsplit_sd.keys()) if not torch.equal(cur[r], unsplit_sd[s])]
+    # compared on the CPU: the model may live on cuda while the checkpoint was read with map_location="cpu" (MEASURED on Thor 2026-12-16: torch.equal across devices
+    # RAISED in the first real RL launch, D-R10RL-KTRL-DVB-1).  A device copy is bit-exact, so this is still EXACT equality.
+    cur = {k: v.detach().cpu() for k, v in model.state_dict().items()}
+    bad = [k for k in unsplit_sd if not torch.equal(cur[k], unsplit_sd[k].detach().cpu())]
+    bad += [r for r, s in rank_pairs(unsplit_sd.keys()) if not torch.equal(cur[r], unsplit_sd[s].detach().cpu())]
     return bad

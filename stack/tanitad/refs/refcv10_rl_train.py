@@ -685,6 +685,20 @@ def _check_wd(args) -> None:
                            "the argv must name --weight-decay 0")
 
 
+#: the ROOT freeze record ``declared_vs_built.check_grad_unreachable`` reads BY NAME (``declared_vs_built._R10RL_ATTR``; the map-only / r9 pattern):
+#: its ``modules`` are the ONLY trainable subtrees, so every parameter outside them is frozen BY DECLARATION.  MEASURED on Thor 2026-12-16: without it the
+#: real trainer (G-DVB, before the first step) refused the first RL launch with 820 undeclared frozen parameters (D-R10RL-KTRL-DVB-1).
+FREEZE_ATTR = "_tanitad_r10rl_freeze"
+
+
+def freeze_record(model) -> dict:
+    """``{flag, modules, n_gen_tensors}``: the gen prefixes of the BUILT split model (dot-free module paths, only those that hold a gen tensor)."""
+    gen = RL.gen_tensor_names(model)
+    last = RL.last_layer_index(model)
+    mods = [t.format(L=last).rstrip(".") for t in RL.GEN_PREFIX_TEMPLATES if any(n.startswith(t.format(L=last)) for n in gen)]
+    return {"flag": "--r10-rl", "modules": mods, "n_gen_tensors": len(gen)}
+
+
 def attach(model, args):
     """The build hook (plan row B1).  OFF: refuses a stray RL flag, touches nothing, returns None.  ON: the checks above, ``--weight-decay 0``, the built model is split, the
     config is built from the argv (``w_rl > 0`` is the pilot, ``w_rl == 0`` the control; both halt literals > 0 either way), ``freeze_all_but_gen`` once, the NavSim LEGAL row
@@ -700,6 +714,10 @@ def attach(model, args):
     RL.freeze_all_but_gen(model)
     model._r8_legal_row = True
     model._r10rl_cfg = cfg
+    setattr(model, FREEZE_ATTR, freeze_record(model))    # G-DVB reads it BY NAME: the freeze above is DECLARED (D-R10RL-KTRL-DVB-1)
+    # the eval-forward stamp the SUPERVISED loop sets in its per-step body (refc_v3_train: `model._r8_no_rc = ...`), which the RL launch returns before and so never
+    # reached.  MEASURED on Thor 2026-12-16 (KT-RL, D-R10RL-KTRL-DVB-1): without it the trainer path fed `r8_rc`, which the deployed --r8-no-rc model never reads
+    model._r8_no_rc = bool(getattr(args, "r8_no_rc", False))
     return cfg
 
 

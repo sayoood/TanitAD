@@ -2502,10 +2502,19 @@ def _extr_from_obj(d: dict, path: str, where: str):
             "[m] in the rig frame. A camera whose MOUNT POSE is guessed "
             "biases `ground_range_prior` directly (it back-projects through "
             "the road plane), so it is read from the file or refused.")
-    return FrontWideExtrinsics(
+    base = FrontWideExtrinsics(
         qx=float(d["qx"]), qy=float(d["qy"]), qz=float(d["qz"]),
         qw=float(d["qw"]), x=float(d.get("x", 0.0)),
         y=float(d.get("y", 0.0)), z=float(d.get("z", 1.5)))
+    # D-R10RL-KTRL-DVB-1: an entry that carries its rotation MATRIX is read through it (the deployed bridge's own rotation, bit for bit);
+    # an entry without it reads exactly as before.  A matrix that is no rotation, or not this entry's quaternion, is REFUSED.
+    from tanitad.data import exact_rotation as _xr
+    if _xr.KEY in d:
+        try:
+            return _xr.from_entry(d[_xr.KEY], base, where=f"{path} [{where}]")
+        except ValueError as ex:
+            raise SystemExit(f"[v3] \u26d4 --agent-rig-extrinsics {ex}") from None
+    return base
 
 
 def _read_rig_extrinsics(path: str):

@@ -116,6 +116,13 @@ def test_every_forbidden_lever_is_refused_by_name(flag, val):
     assert has_reason(rs, flag, "must be OFF"), (flag, rs[:3])
 
 
+def test_a_compiled_trunk_is_refused_by_name():
+    """D-R10RL-KTRL-DVB-1: the deployed trunk is eager; the compiled one broke KT-RL's bit identity on Thor."""
+    assert "--trunk-compile" not in filled()
+    rs = rules(filled() + ["--trunk-compile"])
+    assert has_reason(rs, "--trunk-compile", "must be OFF"), rs[:3]
+
+
 def test_the_synthetic_labeller_is_never_a_launch():
     rs = rules(setv(filled(), "--r10-label-backend", "synthetic"))
     assert has_reason(rs, "--r10-label-backend", "REFUSED")
@@ -658,7 +665,8 @@ def test_ROW24_the_cost_pin_must_equal_the_trainers_pace_literal():
     ok = LG._r10rl_profile(cost_cap=str(V.PACE_CAP_S))
     assert "R10RL-COST-PACE" not in {i["id"] for i in ok["open_items"]} and "R10RL-COST" not in {i["id"] for i in ok["open_items"]}
     assert rules(filled(), ok) == []
-    assert LG._r10rl_profile()["r10rl"]["cost_cap"] is None and "R10RL-COST" in {i["id"] for i in PROF["open_items"]}   # the cap itself stays unset
+    assert LG._r10rl_profile()["r10rl"]["cost_cap"] is None                                              # the builder default stays unset
+    assert LG._R10RL_COST_CAP == "8.5" and "R10RL-COST" not in {i["id"] for i in PROF["open_items"]}   # the PI's cap 2026-12-16 ("Yes up to 8.5") closes it
 
 
 def test_ROW24_ARM_a_cost_pin_the_trainer_does_not_enforce_is_refused(monkeypatch):
@@ -666,10 +674,40 @@ def test_ROW24_ARM_a_cost_pin_the_trainer_does_not_enforce_is_refused(monkeypatc
     bad = LG._r10rl_profile(cost_cap="9.0")                                                              # the PI's number differs from the trainer's literal
     assert "R10RL-COST-PACE" in {i["id"] for i in bad["open_items"]}
     assert has_reason(rules(filled(), bad), "R10RL-COST pin", "PACE")
-    monkeypatch.setattr(V, "PACE_CAP_S", 9.0)                                                            # the other direction: the trainer's literal moved, the pin did not
+    assert LG._r10rl_trainer_pace_cap() == (float(V.PACE_CAP_S), None)                                  # control: the AST read IS the module's literal
+    monkeypatch.setattr(LG, "_r10rl_trainer_pace_cap", lambda src=None: (9.0, None))                     # the other direction: the trainer's literal moved, the pin did not
     p = LG._r10rl_profile(cost_cap="8.5")
     assert "R10RL-COST-PACE" in {i["id"] for i in p["open_items"]} and has_reason(rules(filled(), p), "R10RL-COST pin")
     assert LG.r10rl_pace_mismatch("not-a-number") is not None
+    monkeypatch.setattr(LG, "_r10rl_trainer_pace_cap", lambda src=None: (None, "unreadable"))           # an unreadable literal fails closed, never passes
+    assert "cannot be checked" in (LG.r10rl_pace_mismatch("8.5") or "")
+
+
+@pytest.mark.parametrize("body, reason", [("X = 1\n", "0 times"), ("PACE_CAP_S = 8.5\nPACE_CAP_S = 9.0\n", "2 times"),
+                                          ("PACE_CAP_S = float('8.5')\n", "not a literal"), ("PACE_CAP_S = '8.5'\n", "not a number"),
+                                          ("PACE_CAP_S = True\n", "not a number")])
+def test_ROW24_ARM_the_pace_reader_refuses_a_literal_it_cannot_trust(tmp_path, body, reason):
+    f = tmp_path / "ddv2_refcv10.py"
+    f.write_text(body, encoding="utf-8")
+    val, why = LG._r10rl_trainer_pace_cap(f)
+    assert val is None and reason in why
+    f.write_text("PACE_CAP_S = 8.5           # row 4\n", encoding="utf-8")                                 # control: the real form reads
+    assert LG._r10rl_trainer_pace_cap(f) == (8.5, None)
+    assert "cannot read" in LG._r10rl_trainer_pace_cap(tmp_path / "absent.py")[1]
+
+
+def test_ROW24_importing_the_gate_isolated_loads_no_trainer_module():
+    """MEASURED 2026-12-16: with the cost pin set, building the r10rl profile at import time imported tanitad.rl.ddv2_refcv10; a `python -I` caller
+    (thor gate scripts, the e1rig/r9gate3 test subprocesses) has only stack/scripts on sys.path, so `tanitad` resolved to a stale editable install and
+    launch_gate could not be imported at all. The gate must import, and build every profile, with NO tanitad module loaded."""
+    import subprocess
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import launch_gate as L; "
+            "assert L._R10RL_COST_CAP is not None; "
+            "bad = sorted(m for m in sys.modules if m == 'tanitad' or m.startswith('tanitad.')); "
+            "print('LOADED', bad); sys.exit(1 if bad else 0)")
+    r = subprocess.run([sys.executable, "-I", "-c", code, str(STACK / "scripts")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    assert r.returncode == 0, (r.stdout[-800:], r.stderr[-1500:])
+    assert "LOADED []" in r.stdout
 
 
 def test_ROW24_the_pace_literal_is_where_the_halt_rule_reads_it():

@@ -1927,7 +1927,8 @@ R10RL_LABELLER_FLAGS = ("--r10-metric-cache", "--r10-pdm-code-dir", "--r10-label
 R10RL_VALUES = {"--lr": "5e-5", "--warmup": "100", "--lr-schedule": "cosine", "--steps": "1422", "--ema-decay": "0.998", "--weight-decay": "0", "--snapshot-steps": "284,569,853,1138,1422",
                 "--w-r10-rl": "1.0", "--r10-rl-kl-beta": "0.04", "--r10-rl-gamma": "0.8", "--r10-rl-dose": "D1", "--r10-rl-groups": "4", "--r10-rl-k-top": "16",
                 "--r10-rl-k-rand": "4", "--r10-rl-accum": "4", "--r10-rl-grad-clip": "2.0", "--batch": "16", "--seed": "0", "--r10-label-backend": "pdm",
-                "--r10-label-workers": "10", "--r10-rl-row9-sha256": R10RL_ROW9_SHA256}
+                "--r10-label-workers": "10", "--r10-rl-row9-sha256": R10RL_ROW9_SHA256, "--conflict-detector": "off",
+                "--agent-rig-extrinsics": f"{_NT_LAB}/nt_train_plus_eval139_extrinsics_exactR.json"}
 R10RL_VALUES_WHY = {
     "--lr": "R10-RL LITERALS: the RL step size (A1X-C's 1e-4 is NOT inherited)", "--warmup": "R10-RL LITERALS: 100 updates",
     "--lr-schedule": "R10-RL LITERALS row 24 (seal v2 D5): A1X-C's schedule (its argv names none, so the trainer default `cosine`), pinned AND named: K3's envelope scales by the cumulative lr S(t) of THIS schedule, and a changed schedule changes S(t)",
@@ -1938,16 +1939,21 @@ R10RL_VALUES_WHY = {
     "--r10-rl-dose": "R10-RL LITERALS: exploration dose D1", "--r10-rl-groups": "R10-RL LITERALS: G = 4 chains per candidate", "--r10-rl-k-top": "R10-RL LITERALS: 16 top candidates",
     "--r10-rl-k-rand": "R10-RL LITERALS: 4 random candidates", "--r10-rl-accum": "R10-RL LITERALS: 4 micro-steps per update", "--r10-rl-grad-clip": "R10-RL LITERALS: gen clip 2.0",
     "--batch": "R10-RL: 16 clips per micro-step", "--seed": "R10-RL: seed 0", "--r10-label-backend": "R10-RL: the REAL NAVSIM v1.1 PDM labeller",
-    "--r10-label-workers": "R10-RL LITERALS: 10 labeller processes", "--r10-rl-row9-sha256": "R10-RL LITERALS row 9: the pinned row-9 list (refcv10_rl_train.ROW9_LIST_SHA256)"}
+    "--r10-label-workers": "R10-RL LITERALS: 10 labeller processes", "--r10-rl-row9-sha256": "R10-RL LITERALS row 9: the pinned row-9 list (refcv10_rl_train.ROW9_LIST_SHA256)",
+    "--conflict-detector": "the detector reads trunk gradients of the SUPERVISED loop; the RL trunk is FROZEN and that loop never runs (`off`, required by value, as map-only / r9 warm). MEASURED on Thor 2026-12-16: its auto default refused the first RL launch (D-R10RL-KTRL-DVB-1)",
+    "--agent-rig-extrinsics": "R10-RL (D-R10RL-KTRL-DVB-1, MM 2026-12-16): the A1 table + each NavSim entry's EXACT rotation matrix (the rig record's virtual_R_cam_to_lidar, the matrix the deployed bridge reads; built by thor_kit/make_exactR_table.py, 99,824 of 99,963 entries, the 139 PhysicalAI entries unchanged). MEASURED: the quaternion round trip moved every A1 rotation by up to 6.1e-16 and the lift grid by 2.3e-10 between the trainer's route and the bridge's; KT-RL's bar is bit-identity"}
 #: loop-only instruments of the SUPERVISED loop: the RL loop never reads them
 R10RL_INERT_FLAGS = ("--grad-share-every", "--grad-share-terms", "--grad-share-at", "--conflict-every")
+#: the trunk runs EAGER, as the deployed loader runs it (refcv7_loader DROP_FLAGS): MEASURED 2026-12-16 the compiled trunk broke KT-RL's bit identity
+#: (agents off on 64/64 tokens with every input exact), the eager trunk PASSED it (D-R10RL-KTRL-DVB-1)
+R10RL_EAGER_FLAGS = ("--trunk-compile",)
 #: every other lever the A1X-C build does not carry: R10-RL is A1X-C's model + ONE mode, so none of the S2 / L8 levers may ride along
 R10RL_OFF_FLAGS = ("--online-pdm-scorer", "--w-r10-scorer", "--r10-bev-sem", "--w-r10-bev-sem", "--r10-wps", "--w-r10-wps", "--wp-index", "--r10-tgp", "--w-r10-tgp",
                    "--r10-strategic-tac", "--w-r10-str", "--r10-hier-feed", "--stop-at-step")
 R10RL_OUT_RE = r"nt-r10rl-s\d+$"
 #: pins: None = OPEN (an open item keeps every token from PASS); a decided value is written by a reviewed code change (a pin edit moves fingerprints: re-run every launch-gate test)
 _R10RL_PREREG_BLOB: str | None = "2ae22c96a900d903f3131023633852946aa14946"          # R10RL-PREREG: git blob of the sealed card (PREREG_R10RL)
-_R10RL_COST_CAP: str | None = None             # R10RL-COST: the PI's s/micro-step cap (8.5 asked with the G-LIVE-measured pace)
+_R10RL_COST_CAP: str | None = "8.5"            # R10RL-COST: the PI's s/micro-step cap -- PI 2026-12-16 verbatim "Yes up to 8.5" (Thor nt/pi_cost_approval_nt-r10rl-s0_20261216.json)
 _R10RL_HALT: tuple = (None, None)              # R10RL-K12: (--halt-k1, --halt-k2) literals, from the smoke
 _R10RL_KTRL_SHA256: str | None = None          # R10RL-KTRL: sha256 of the KT-RL record
 #: G-LIVE under `--r10-rl`: the keys of the observed micro-step record (loss = total, r10_rl, r10_rl_kl, r10_rl_frac_admitted, r10_rl_n_labelled) -- see `r10rl_step_record`
@@ -1961,19 +1967,49 @@ R10RL_ARMS = ("r10rl_conf_on_gen", "r10rl_wd_positive", "r10rl_veto_no_ttc", "r1
               "r10rl_ref_after_resume", "r10rl_map_trainable", "r10rl_halt_zero", "r10rl_lab_stale", "r10rl_unmasked", "r10rl_geval_no_replay")
 
 
+R10RL_PACE_SRC = Path(__file__).resolve().parents[1] / "tanitad" / "rl" / "ddv2_refcv10.py"   # the trainer module in THIS gate's own tree
+
+
+def _r10rl_trainer_pace_cap(src: Path | None = None):
+    """The trainer's PACE literal (`PACE_CAP_S = <number>` at module level of ddv2_refcv10.py), read from the gate's OWN tree by AST, never by import.
+    Why not import: this runs while launch_gate is being imported (the r10rl profile is built at module level), and a `python -I` caller has only
+    stack/scripts on sys.path, so `tanitad` resolves to whatever is installed (on the dev box: the venv's editable install of a stale tree) or to nothing.
+    MEASURED 2026-12-16: with the pin set, that import failed and launch_gate itself could not be imported (77 suite failures). Returns (value, None) or (None, reason)."""
+    import ast
+    src = Path(src) if src is not None else R10RL_PACE_SRC
+    try:
+        tree = ast.parse(src.read_text(encoding="utf-8"), filename=str(src))
+    except (OSError, SyntaxError, UnicodeDecodeError) as ex:
+        return None, f"cannot read the trainer's PACE literal from {src}: {type(ex).__name__}: {ex}"
+    found = [n.value for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
+             and isinstance(n.targets[0], ast.Name) and n.targets[0].id == "PACE_CAP_S"]
+    if len(found) != 1:
+        return None, f"{src} assigns PACE_CAP_S {len(found)} times at module level (exactly one literal assignment is required)"
+    try:
+        val = ast.literal_eval(found[0])
+    except ValueError:
+        return None, f"{src}: PACE_CAP_S is not a literal"
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None, f"{src}: PACE_CAP_S = {val!r} is not a number"
+    return float(val), None
+
+
 def r10rl_pace_mismatch(cost_cap) -> str | None:
     """LITERALS row 24 (seal v2 D5): None when the R10RL-COST pin equals the trainer's PACE literal (`ddv2_refcv10.PACE_CAP_S`, row 4: seconds per 16-clip micro-step), else the
-    reason. An UNSET pin (None) is the open item R10RL-COST itself, not a mismatch. A cap the trainer does not enforce is not a cap: the PI's number must be the one `halt_check_r10` fires on."""
+    reason. An UNSET pin (None) is the open item R10RL-COST itself, not a mismatch. A cap the trainer does not enforce is not a cap: the PI's number must be the one `halt_check_r10` fires on.
+    The literal is read from this gate's own tree by AST (`_r10rl_trainer_pace_cap`); an unreadable literal is a mismatch (fail closed), never a pass."""
     if cost_cap is None:
         return None
-    from tanitad.rl import ddv2_refcv10 as V
+    pace, why = _r10rl_trainer_pace_cap()
+    if pace is None:
+        return f"R10RL-COST pin {cost_cap!r} cannot be checked: {why}"
     try:
-        same = abs(float(cost_cap) - float(V.PACE_CAP_S)) < 1e-12
+        same = abs(float(cost_cap) - pace) < 1e-12
     except (TypeError, ValueError):
         same = False
     if same:
         return None
-    return (f"R10RL-COST pin {cost_cap!r} != the trainer's PACE literal ddv2_refcv10.PACE_CAP_S = {V.PACE_CAP_S!r}: a cap the trainer does not enforce is not a cap "
+    return (f"R10RL-COST pin {cost_cap!r} != the trainer's PACE literal ddv2_refcv10.PACE_CAP_S = {pace!r}: a cap the trainer does not enforce is not a cap "
             "(LITERALS row 24); change the pin and the literal together, by a reviewed change")
 
 
@@ -1989,7 +2025,7 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
     why.update(R10RL_VALUES_WHY)
     drop = {"--init-from"} | set(R10RL_INERT_FLAGS)
     flags = tuple(f for f in base["required_flags"] if f not in drop) + R10RL_SWITCHES + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
-             "--save-every", "--lr-schedule") + R10RL_LABELLER_FLAGS
+             "--save-every", "--lr-schedule", "--conflict-detector") + R10RL_LABELLER_FLAGS
     flags = tuple(dict.fromkeys(flags))
     fwhy = {k: v for k, v in (base.get("required_flags_why") or {}).items() if k not in drop}
     fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in R10RL_SWITCHES})
@@ -2022,7 +2058,9 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
     forb = tuple(base.get("forbidden_levers") or ()) + (
         (("--init-from",), "R10-RL's init is `--r10-rl-init` (A1X-C's EMA, md5-pinned, read by `refcv10_rl_data.load_init`); a supervised `--init-from` would warm-start twice"),
         (R10RL_INERT_FLAGS, "instruments of the SUPERVISED loop: the RL update loop replaces it and never reads them (declared and never run)"),
-        (R10RL_OFF_FLAGS, "R10-RL is A1X-C's build + ONE mode: no S2 / L8 lever rides along (attribution)"))
+        (R10RL_OFF_FLAGS, "R10-RL is A1X-C's build + ONE mode: no S2 / L8 lever rides along (attribution)"),
+        (R10RL_EAGER_FLAGS, "the RL forward must be the DEPLOYED forward bit for bit, and the deployed trunk is eager (refcv7_loader drops --trunk-compile); "
+                            "MEASURED: the compiled trunk failed KT-RL, the eager one passed (D-R10RL-KTRL-DVB-1)"))
     stages = {k: tuple(c for c in v if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")) for k, v in base["stages"].items()}
     needles = dict(base.get("lever_attach_needles") or {})
     needles["--r10-rl"] = ("_rlt.attach(model, args)", "_rlt.build_optimizer(model, args)", "_rldata.launch(")

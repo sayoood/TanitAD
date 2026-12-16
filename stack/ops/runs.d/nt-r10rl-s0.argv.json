@@ -65,7 +65,7 @@
   "--agent-rig-camera",
   "extrinsics",
   "--agent-rig-extrinsics",
-  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json",
+  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics_exactR.json",
   "--agent-cls-weight",
   "b1",
   "--w-agent",
@@ -141,7 +141,6 @@
   "--trunk-channels-last",
   "--trunk-fold-bn",
   "--trunk-dedup-frames",
-  "--trunk-compile",
   "--clip-clock-sidecar",
   "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl",
   "--workers",
@@ -213,6 +212,8 @@
   "284,569,853,1138,1422",
   "--weight-decay",
   "0",
+  "--conflict-detector",
+  "off",
   "--w-r10-rl",
   "1.0",
   "--r10-rl-kl-beta",
@@ -374,6 +375,27 @@
     "0"
    ],
    "why": "R10-RL LITERALS: R10-RL: weight decay 0 (decay would pull the policy toward zero, not toward the reference); the flag is NAMED (the supervised default is 1e-4)"
+  },
+  {
+   "flag": "--agent-rig-extrinsics",
+   "edit": "value",
+   "now": [
+    "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics_exactR.json"
+   ],
+   "why": "R10-RL (D-R10RL-KTRL-DVB-1, MM 2026-12-16): the A1 table + each NavSim entry's EXACT rotation matrix (the rig record's virtual_R_cam_to_lidar, the matrix the deployed bridge reads; built by thor_kit/make_exactR_table.py, 99,824 of 99,963 entries, the 139 PhysicalAI entries unchanged). MEASURED: the quaternion round trip moved every A1 rotation by up to 6.1e-16 and the lift grid by 2.3e-10 between the trainer's route and the bridge's; KT-RL's bar is bit-identity"
+  },
+  {
+   "flag": "--trunk-compile",
+   "edit": "remove",
+   "why": "R10-RL (D-R10RL-KTRL-DVB-1, MM 2026-12-16): the trunk must run EAGER, as the deployed loader runs it (refcv7_loader DROP_FLAGS removes --trunk-compile). MEASURED on Thor (KT-RL, scratch tree): with the compiled trunk every model input was bit-identical yet the detected agents differed on 64/64 tokens (agent_pos up to 0.69 m) and KT-RL FAILED; with the trunk eager KT-RL PASSED bit for bit on all 64 tokens, every arm RED"
+  },
+  {
+   "flag": "--conflict-detector",
+   "edit": "add",
+   "now": [
+    "off"
+   ],
+   "why": "R10-RL (D-R10RL-KTRL-DVB-1, MM 2026-12-16): the conflict detector reads TRUNK gradients of the supervised loop; under --r10-rl the trunk is FROZEN and the supervised loop never runs. Its auto default is ON for a refcv6 arm with perception terms, and MEASURED on Thor it refused the first RL launch (no trainable trunk prefix). Named off, as the map-only and r9 warm profiles do"
   },
   {
    "flag": "--snapshot-steps",
