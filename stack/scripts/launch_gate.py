@@ -6229,6 +6229,9 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
     "w_r10_str": (lambda a: bool(getattr(a, "r10_strategic_tac", False)) and bool(getattr(a, "no_strategic", False)) and bool(getattr(a, "r10_str_labels", None)) and _w(a, "w_r10_str") > 0,
                   ("r10_str", "r10_str_bearing", "r10_str_dist", "r10_str_n_windows", "r10_str_n_labelled", "r10_str_n_bvalid", "r10_str_n_dvalid"), 1.0,
                   "refcv10 S3 L8-C: the strategic goal loss (cosine bearing + L1 tanh distance) against the 10 s log position, on the re-opened strategic -> tactical edge"),
+    # refcv10 R10-RL: the REINFORCE + KL loss of the RL micro-step. ⚠ WP-B2 part 2 (the RL step loop) MUST log exactly the key `r10_rl` on every training step, or this rule FAILS the smoke.
+    "w_r10_rl": (lambda a: bool(getattr(a, "r10_rl", False)) and bool(getattr(a, "r10_rl_split", False)) and _w(a, "w_r10_rl") > 0,
+                 ("r10_rl",), 1.0, "refcv10 R10-RL: the REINFORCE + KL loss on the gen list (`refcv10_rl_loss.r10rl_loss`)"),
     "w_r8_drivable": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_drivable") > 0
                       and bool(getattr(a, "r8_critic_drivable", False))
                       and str(getattr(a, "map_hires", "off")) == "on", ("r8_drv",), 1.0,

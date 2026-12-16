@@ -40,6 +40,8 @@ LOADER_NOT_REPLAYED = {
     "_r10l.attach_dataset": "refcv10 P7(d) R10-LIGHT: training labels",
     "_r10rh.attach_model": "KNOWN GAP: refcv10 P7 R10-REDHOLD, the attribute G-DVB reads; a checkpoint trained with it would be refused by the loader's G-DVB",
     "_r10l.attach_model": "KNOWN GAP: refcv10 P7 R10-LIGHT, the attribute G-DVB reads; a checkpoint trained with it would be refused by the loader's G-DVB",
+    "_rlt.attach": ("KNOWN GAP: a checkpoint trained with `--r10-rl` -- the loader does not call `_rlt.attach`, so its G-DVB refuses it loudly (`r10_rl`: declared on, "
+                    "`model._r10rl_cfg` None); reading one needs `model._r10rl_eval_build` set and the LEGAL row stamped (WP-B2 part 2 / B3)"),
 }
 
 

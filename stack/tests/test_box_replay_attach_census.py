@@ -50,6 +50,8 @@ NOT_REPLAYED = {
     "_r10rh.attach_model": "KNOWN GAP: refcv10 P7(b)+(c) R10-REDHOLD, the attribute G-DVB reads; an argv declaring it would be refused at the harness's G-DVB",
     "_r10l.attach_dataset": "KNOWN GAP: refcv10 P7(d) R10-LIGHT label patch; no harness replay",
     "_r10l.attach_model": "KNOWN GAP: refcv10 P7(d) R10-LIGHT, the attribute G-DVB reads; an argv declaring it would be refused at the harness's G-DVB",
+    "_rlt.attach": ("KNOWN GAP: refcv10 R10-RL trainer mode (`refcv10_rl_train.attach`: freeze to the gen list, LEGAL stamp, `_r10rl_cfg`); the RL pilot is a fine-tune "
+                    "from A1X-C with no box-overfit record (its gate profile r10rl, WP-B4, names its own checks); an argv with `--r10-rl` would be refused at the harness's G-DVB"),
 }
 
 

@@ -3296,6 +3296,15 @@ REFC_WEIGHT_GATES: dict[str, dict] = {
         "mask": None,
         "already": "refcv10_str.pin_args (both directions) + G-DVB `w_r10_str` (model._w_r10_str is the declared weight)",
     },
+    "w_r10_rl": {
+        "flag": "--w-r10-rl",
+        "term": "refcv10 R10-RL: the REINFORCE + KL loss (`refcv10_rl_loss.r10rl_loss`) on the gen list of the split last decoder layer, computed in the RL micro-step (`refcv10_rl_train`), not in compute_losses_v3",
+        # the term exists iff --r10-rl (trainer mode) and --r10-rl-split (the gen / rank split it trains the gen half of)
+        "gate": lambda a: (bool(getattr(a, "r10_rl", False)) and bool(getattr(a, "r10_rl_split", False)),
+                           "--w-r10-rl needs --r10-rl and --r10-rl-split (the RL trainer mode, and the gen / rank split whose gen list it trains)"),
+        "mask": None,
+        "already": "refcv10_rl_train.check_flags (both directions: any RL flag without --r10-rl is refused) + G-DVB `w_r10_rl` (model._r10rl_cfg.w_rl is the declared weight)",
+    },
     "w_map_pv_aux": {
         "flag": "--w-map-pv-aux",
         "term": "refcv9 F1: the image-plane class CE on the FPN-fused map, target = the GT 10 cm raster re-projected through the lift's own ground-plane geometry",
