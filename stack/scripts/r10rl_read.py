@@ -32,7 +32,7 @@ DEFINITIONS (each is a reading of the card; the open ones are named):
   OFFLINE-PASS clauses (sec. 5):
     1  hold: pick gain >= +1.0 (mean over the two seeds) AND log CI-lo > 0 at BOTH seeds.
     2  sample: pick gain >= +1.0 (mean over the two seeds).  The seed-mean interval is reported and does not decide.
-    3  per set: seed-mean pick gain >= 2 x that set's floor AND > 0 (a gain of 0 never passes, even against a floor of 0; the card does not say, this is a reading).
+    3  per set: seed-mean pick gain >= 2 x that set's floor AND > 0 (a gain of 0 never passes, even against a floor of 0; sealed in PREREG_R10RL v2.1).
     4  NC, DAC, TTC, EP of the PICK: none separated worse, on either set, at either seed.  (The list of separated-worse rows holds every aggregate and family row.)
     5  best of fan: the mean RL - base is not below -1.0 point, on either set, at either seed.
   KEY-MISMATCH (sec. 7): on the hold set, the mean over the two seeds of G >= +1.0 and of S <= -0.5.
@@ -60,7 +60,7 @@ FAMILIES (binding; ADE-style pooling is never done, each family is its own block
   LATERAL       cross-track (end y), final heading, yaw-rate and curvature error vs the human plan, same condition.  Yaw rate and curvature are masked on
                 segments where any of the three plans moves < 0.25 m in a step (the standstill-jitter lesson of RETR-2026-09-26-YAWMASK).
   TACTICAL      the manoeuvre decision of the pick vs the human plan: lateral class (end y beyond +-1.0 m = left/right, else straight) and longitudinal
-                class (end x < 2.0 m = stop, else go); accuracy and the two confusion matrices.  The class thresholds are this reader's reading, not the card's.
+                class (end x < 2.0 m = stop, else go); accuracy and the two confusion matrices.  The class thresholds (2.0 m) are sealed in PREREG_R10RL v2.1.
   STRATEGIC     NOT paused.  s3fam's S_DEC (turn-active command adherence of the pick) and S_GOAL (4 s endpoint error, signed lateral offset, route progress) against
                 the logged human future, per the driving command (the nav INPUT, scored as the instrument does), COMPUTED and REPORT-ONLY when the dump carries
                 `drive_cmd`, `gt_future`, `gt_future_present` (`--family-inputs`); the S_GOAL heading error is UNAVAILABLE (the dump's plan has no heading).
@@ -301,11 +301,11 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
         r.update({"unit": "points of accuracy", "base_accuracy": float(hb.mean()), "rl_accuracy": float(hr.mean()),
                   "confusion_rows_executed_cols_selected": {"base": conf(f(kb), ce, m), "rl": conf(f(kr), ce, m)}})
         tac[name] = r
-    out["LONGITUDINAL"] = {"status": "PARTIAL", "n": nm, "metrics": lon,
+    out["LONGITUDINAL"] = {"status": "COMPUTED" if dk.get("status") == "COMPUTED" else "PARTIAL", "n": nm, "metrics": lon,
                            "distance_keeping": dk,
                            "note": "delta > 0 means the RL arm's error is smaller"}
     out["LATERAL"] = {"status": "COMPUTED", "n": nm, "metrics": lat, "note": "delta > 0 means the RL arm's error is smaller; yaw rate and curvature masked on segments < 0.25 m"}
-    out["TACTICAL"] = {"status": "COMPUTED", "n": nm, "metrics": tac, "note": "delta > 0 means the RL arm's pick matches the executed manoeuvre more often; thresholds are the reader's reading"}
+    out["TACTICAL"] = {"status": "COMPUTED", "n": nm, "metrics": tac, "note": "delta > 0 means the RL arm's pick matches the executed manoeuvre more often; thresholds are sealed in PREREG_R10RL v2.1"}
     return out
 
 

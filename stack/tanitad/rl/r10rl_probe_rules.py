@@ -8,7 +8,7 @@ RL minus base, in POINTS (x100), higher = better.
   K5 harm      pick PDMS below base by MORE than 0.5 point (delta < -0.5) AND CI-hi < 0.
   K6 collapse  best-of-fan lower by MORE than 1.0 point (delta < -1.0), OR endpoint spread below 60 % of A1X-C's.
                Endpoint spread (`endpoint_spread`): mean over tokens of the RMS distance of the fan's end points from that fan's centroid; the card
-               does not define it, this is the reading.
+               does not define it; sealed in PREREG_R10RL v2.1.
   PROBE-UNEVALUABLE  (MM 2026-12-15) a probe whose inputs are missing or non-finite FAILS CLOSED: it fires, and its outcome row is FAIL-BUILD
                (sec. 7: "fix, relaunch. Not a result").  Without it a broken probe reads as "no rule fired" and the run trains on unguarded.
 K1-K3 and the pace cap (divergence, pace) are `halt_check_r10` in `stack/tanitad/rl/ddv2_refcv10.py` and are not here.  K4 maps to the outcome

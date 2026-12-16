@@ -582,3 +582,26 @@ def test_row24_k3_no_lr_is_a_fail_build_rule_and_the_trainer_status_carries_also
     on_disk = json.loads((tmp_path / "halt_status.json").read_text(encoding="utf-8"))
     assert [a["rule"] for a in on_disk["also"]] == ["K4"] and st["rule"] == "K5"
     assert read(sample, hold, halt=on_disk)["outcome"]["row"] == "ADVERSE"
+
+
+def _fam_inputs():
+    sample, _ = good_pair(g=2.0, with_plans=True)
+    rows = sample[("base", 0)], sample[("rl", 0)]
+    return rows[0], rows[1], np.asarray(rows[0]["log_name"])
+
+
+def _fam_status(mod, monkeypatch, dk_status):
+    base, rl, cl = _fam_inputs()
+    monkeypatch.setattr(mod.RF, "distance_keeping_cell", lambda *a, **k: {"status": dk_status, "n": len(cl)})
+    return mod.families(base, rl, cl, 50, TEV)["LONGITUDINAL"]
+
+
+def test_longitudinal_stamp_follows_the_distance_keeping_cell(monkeypatch):
+    """D8: LONGITUDINAL reads COMPUTED when distance keeping is computed, PARTIAL when it is not."""
+    assert _fam_status(RM, monkeypatch, "COMPUTED")["status"] == "COMPUTED"
+    assert _fam_status(RM, monkeypatch, "UNAVAILABLE")["status"] == "PARTIAL"
+
+
+def test_mutation_constant_partial_stamp_fails_the_known_value(tmp_path, monkeypatch):
+    M = _mutant(tmp_path, '"COMPUTED" if dk.get("status") == "COMPUTED" else "PARTIAL"', '"PARTIAL"', "r10rl_read_mut_lon")
+    assert _fam_status(M, monkeypatch, "COMPUTED")["status"] == "PARTIAL"           # the mutant is caught: the real test above would be RED

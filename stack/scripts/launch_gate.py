@@ -1934,7 +1934,7 @@ R10RL_VALUES_WHY = {
     "--steps": "R10-RL LITERALS: 1,422 UPDATES (each = 4 micro-steps of 16 clips)", "--ema-decay": "R10-RL LITERALS: 0.998 over the gen tensors only",
     "--weight-decay": "R10-RL: weight decay 0 (decay would pull the policy toward zero, not toward the reference); the flag is NAMED (the supervised default is 1e-4)",
     "--snapshot-steps": "R10-RL LITERALS row 2: the probe updates 20 / 40 / 60 / 80 / 100 % of 1,422",
-    "--w-r10-rl": "R10-RL: the dose of THE lever (the flag defaults to 0.0 = the control arm)", "--r10-rl-kl-beta": "R10-RL LITERALS row 5d", "--r10-rl-gamma": "R10-RL LITERALS",
+    "--w-r10-rl": "R10-RL: the dose of THE lever (the flag defaults to 0.0 = the control arm)", "--r10-rl-kl-beta": "R10-RL LITERALS_DECIDED_MM row 6 (KL weight 0.04, from SPEC_RL_A1)", "--r10-rl-gamma": "R10-RL LITERALS",
     "--r10-rl-dose": "R10-RL LITERALS: exploration dose D1", "--r10-rl-groups": "R10-RL LITERALS: G = 4 chains per candidate", "--r10-rl-k-top": "R10-RL LITERALS: 16 top candidates",
     "--r10-rl-k-rand": "R10-RL LITERALS: 4 random candidates", "--r10-rl-accum": "R10-RL LITERALS: 4 micro-steps per update", "--r10-rl-grad-clip": "R10-RL LITERALS: gen clip 2.0",
     "--batch": "R10-RL: 16 clips per micro-step", "--seed": "R10-RL: seed 0", "--r10-label-backend": "R10-RL: the REAL NAVSIM v1.1 PDM labeller",
@@ -1946,7 +1946,7 @@ R10RL_OFF_FLAGS = ("--online-pdm-scorer", "--w-r10-scorer", "--r10-bev-sem", "--
                    "--r10-strategic-tac", "--w-r10-str", "--r10-hier-feed", "--stop-at-step")
 R10RL_OUT_RE = r"nt-r10rl-s\d+$"
 #: pins: None = OPEN (an open item keeps every token from PASS); a decided value is written by a reviewed code change (a pin edit moves fingerprints: re-run every launch-gate test)
-_R10RL_PREREG_BLOB: str | None = None          # R10RL-PREREG: git blob of the sealed card (PREREG_R10RL)
+_R10RL_PREREG_BLOB: str | None = "2ae22c96a900d903f3131023633852946aa14946"          # R10RL-PREREG: git blob of the sealed card (PREREG_R10RL)
 _R10RL_COST_CAP: str | None = None             # R10RL-COST: the PI's s/micro-step cap (8.5 asked with the G-LIVE-measured pace)
 _R10RL_HALT: tuple = (None, None)              # R10RL-K12: (--halt-k1, --halt-k2) literals, from the smoke
 _R10RL_KTRL_SHA256: str | None = None          # R10RL-KTRL: sha256 of the KT-RL record

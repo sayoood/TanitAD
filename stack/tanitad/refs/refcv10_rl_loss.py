@@ -6,7 +6,7 @@
   step weighs 1), on the existing proposed advantage (:func:`tanitad.rl.ddv2_refcv10.proposed_advantage`: centred, NOT divided by the std, negatives
   cut to 0, the human-plan BAR and the PER-TERM rule against A1X-C's own plan admit positives, ``-1`` where NC, DAC or TTC fails) and the existing exact
   chain log-probability (:func:`tanitad.rl.ddv2_refcv10.chain_logprob`).  The reward is PDMS of the labeller's five terms.
-* **KL** -- exact 2-D Gaussian KL of the policy MEAN's slot-mean to A1X-C's, ``0.5 x sum_axis((delta / sigma)^2)`` per step, summed over the 2 steps,
+* **KL** -- exact 2-D Gaussian KL of the policy MEAN's slot-mean to A1X-C's, ``0.5 x sum_axis((delta / sigma)^2)`` per step, MEAN over the 2 steps (SPEC_RL_A1 sec. 3, as the code computes; the word "summed" in LITERALS_DECIDED_MM row 6 is SUPERSEDED by the code, seal B1),
   UNIFORM mean over ALL candidates the fan holds (149 on A1X-C), then mean over the clips (LITERALS_DECIDED_MM row 6; LITERALS_PROPOSAL sec. 6).  Both
   policies share sigma (the dose), so ``control_norm`` cancels.  The step inputs ``x_in_k`` come from the REFERENCE chain (the frozen gen copy, zero
   exploration), so at the start ``cur == ref`` bit for bit: KL is exactly 0.0 and so is its gradient (DESIGN sec. 7: why A1X-C is an exact control).
