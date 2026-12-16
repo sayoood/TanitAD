@@ -601,3 +601,204 @@ def test_final_stage_through_the_cli_binds_only_against_closed_pins(world, tmp_p
     a = json.loads((tmp_path / "o1.json").read_text())["argv"]
     assert a[a.index("--halt-k1") + 1] == lit["halt_k1"] and not any("@@FILL" in t for t in a)
     assert json.loads((tmp_path / "r1.json").read_text())["pins"]["ktrl_sha256"] == ks
+
+
+# ----------------------------------------------------------------------------------------------------------------------- seal D3: the fills record counts the lists
+def _counted_world(tmp_path, pool_n=5, hold_n=3, row9_n=2):
+    """a World whose pool / hold / row-9 files are real-format lists (the row-9 literal in the copy of the git argv is their sha256)."""
+    w = World(tmp_path)
+    Path(w.files["r10_rl_pool"]).write_text(json.dumps({"tokens": [f"t{i}" for i in range(pool_n)]}), encoding="utf-8")
+    Path(w.files["r10_rl_hold"]).write_text("".join(f"log{i}\n" for i in range(hold_n)) + "\n", encoding="utf-8")
+    Path(w.files["r10_rl_row9"]).write_text(json.dumps([f"t{i}" for i in range(row9_n)]), encoding="utf-8")
+    sha9 = FILL.file_hash(w.files["r10_rl_row9"], "sha256")
+    for e in w.doc["edits"]:
+        if e.get("flag") == "--r10-rl-row9-sha256":
+            e["now"] = [sha9]
+    w.doc["argv"][w.doc["argv"].index("--r10-rl-row9-sha256") + 1] = sha9
+    w.git.write_text(json.dumps(w.doc, indent=1) + "\n", encoding="utf-8")
+    return w
+
+
+def test_D3_pre_counts_the_pool_hold_and_row9_lists_into_the_fills_record(tmp_path):
+    w = _counted_world(tmp_path)
+    new, rec = run_fill(w, "pre", w.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots")))
+    assert new is None and rec["counts"] == {"pool": 5, "hold": 3, "row9": 2} and rec["expected"] == {}
+    (tmp_path / "x").mkdir()
+    w0 = World(tmp_path / "x")
+    bare = FILL.fill(copy.deepcopy(w0.doc), "pre", w0.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots")), None, None)[1]
+    assert bare["counts"]["row9"] is None and bare["counts"]["hold"] == 2          # an uncountable file is recorded as UNKNOWN (None), never as 0, and is not a refusal without an expectation
+
+
+def test_D3_expected_counts_match_or_refuse_and_no_default_is_invented(tmp_path):
+    w = _counted_world(tmp_path)
+    inp = w.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots"))
+    _n, rec = FILL.fill(copy.deepcopy(w.doc), "pre", inp, None, None, {"pool": 5, "hold": 3, "row9": 2})
+    assert rec["expected"] == {"hold": 3, "pool": 5, "row9": 2}
+    for key, bad in (("pool", 6), ("hold", 2), ("row9", 410)):                     # DELIBERATE REGRESSION: each wrong number is a refusal NAMING the list
+        e = refused(FILL.fill, copy.deepcopy(w.doc), "pre", inp, None, None, {key: bad})
+        assert e.code == 3
+    assert FILL.fill(copy.deepcopy(w.doc), "pre", inp, None, None, None)[1]["expected"] == {}      # no expectation given = none checked (no number is baked into the tool)
+    src = (KIT / "r10rl_fill.py").read_text(encoding="utf-8")
+    assert not re.search(r"\b(91042|91,042|410|3968|2089)\b", src.split("def main")[0].split("COUNTED")[0] + src.split("def main")[1].split("a = ap.parse_args")[0]), "a count literal crept into the tool"
+
+
+def test_D3_an_expectation_on_an_uncountable_or_absent_input_refuses_and_belongs_to_pre_only(tmp_path):
+    w = World(tmp_path)                                                              # synthetic row-9 file is not JSON
+    inp = w.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots"))
+    refused(FILL.fill, copy.deepcopy(w.doc), "pre", inp, None, None, {"row9": 410})
+    refused(FILL.fill, copy.deepcopy(w.doc), "pre", {k: v for k, v in inp.items() if k != "r10_rl_hold"}, None, None, {"hold": 2})
+    refused(FILL.fill, copy.deepcopy(w.doc), "smoke", w.inputs(), None, "/x/y", {"hold": 2})
+    refused(FILL.fill, copy.deepcopy(w.doc), "pre", inp, None, None, {"nonsense": 1})
+
+
+def test_D3_the_cli_flags_reach_the_check(tmp_path):
+    w = _counted_world(tmp_path)
+    base = ["--stage", "pre", "--git-argv", str(w.git)]
+    for k, v in w.inputs(drop=("r10_rl_probe_base", "r10_rl_row9_knots")).items():
+        base += ["--input", f"{k}={v}"]
+    refused(FILL.main, base + ["--record", str(tmp_path / "bad.json"), "--expect-hold", "99"])
+    assert not (tmp_path / "bad.json").exists()
+    assert FILL.main(base + ["--record", str(tmp_path / "ok.json"), "--expect-pool", "5", "--expect-hold", "3", "--expect-row9", "2"]) == 0
+    r = json.loads((tmp_path / "ok.json").read_text(encoding="utf-8"))
+    assert r["counts"] == {"pool": 5, "hold": 3, "row9": 2} and r["expected"] == {"hold": 3, "pool": 5, "row9": 2}
+
+
+# ----------------------------------------------------------------------------------------------------------------------- seal D7: the stage-2 read kit
+S2 = KIT / "r10rl_stage2.sh"
+FRAME = _load("r10rl_famext_frame")
+S2_ENV = {"R10RL_IN_INIT": "/c/init.pt", "R10RL_IN_PROBE_CODE": "/c/pc", "R10RL_IN_METRIC_CACHE": "/c/mc", "R10RL_IN_PDM_CODE_DIR": "/c/pdm",
+          "R10RL_S2_SAMPLE_TOKENS": "/c/sample.json", "R10RL_S2_HOLD_TOKENS": "/c/hold.json"}
+S2_BASE = ["--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w2", "--config", "/c/cfg.json", "--run-dir", "/c/run", "--rl-ckpt", "/c/run/ckpt_ema_1422.pt"]
+
+
+def sh2(*args, env_extra=None):
+    b = _bash()
+    if b is None:
+        pytest.skip("no Git bash on this host")
+    import os
+    env = dict(os.environ)
+    env.update(env_extra or {})
+    return subprocess.run([b, str(S2), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
+
+
+def test_stage2_files_are_lf():
+    for p in (S2, KIT / "r10rl_famext_frame.py"):
+        assert b"\r" not in p.read_bytes(), p.name
+
+
+def test_stage2_dry_run_prints_eight_dumps_then_the_frame_check_then_the_read_and_takes_no_lock():
+    r = sh2("--dry-run", "all", *S2_BASE, "--frame-n", "32", "--tol-m", "0.5", env_extra=S2_ENV)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = r.stdout
+    assert out.count("r10rl_probe.py") == 8 and out.count("--full-fan --family-inputs") == 8
+    for s in ("sample", "hold"):
+        for a in ("base", "rl"):
+            for sd in (0, 1):
+                assert f"dumps/{s}_{a}_s{sd}" in out
+    assert out.count("--arm R8_LEGAL ") == 4 and out.count("--arm R8_LEGAL_s1 ") == 4          # the two inference seeds
+    assert out.count("--ckpt /c/init.pt") == 4 and out.count("--ckpt /c/run/ckpt_ema_1422.pt") == 4         # A1X-C base and the RL final EMA
+    assert out.count("--config /c/cfg.json") == 4 and out.count("--config /c/run/config.json") == 4
+    order = [out.index(x) for x in ("r10rl_probe.py", "r10rl_famext_frame.py check", "r10rl_read.py")]
+    assert order == sorted(order)
+    assert "--halt /c/run/halt_status.json" in out and "--dose /c/run/DOSE.json" in out and "--taniteval-dir /c/code/taniteval" in out
+    assert "--mode sample --chains off" in out and "flock" not in out and "ZZR10RLSTAGE2-all-DONEZZ" in out
+    assert "--n 32 --tol-m 0.5" in out and "--out /tmp/w2/stage2/read.json" in out
+
+
+def test_stage2_refuses_without_its_inputs_and_never_invents_the_frame_numbers():
+    r = sh2("--dry-run", "frame", *S2_BASE, env_extra=S2_ENV)
+    assert r.returncode == 10 and "--frame-n N and --tol-m X are required" in r.stdout
+    r = sh2("--dry-run", "dumps", "--code", "/c/code", "--commit", COMMIT, env_extra=S2_ENV)
+    assert r.returncode == 10 and "--run-dir" in r.stdout
+    r = sh2("--dry-run", "dumps", *S2_BASE[:-2], env_extra=S2_ENV)                       # no --rl-ckpt: dry run prints the (empty) ckpt; the LIVE run refuses it
+    r = sh2("dumps", *S2_BASE, env_extra=S2_ENV)                                          # live without a go file
+    assert r.returncode == 10 and "no --go-file" in r.stdout
+    r = sh2("--dry-run", "nonsense", *S2_BASE)
+    assert r.returncode == 2
+
+
+def test_stage2_read_stage_names_the_frame_record_and_the_no_frame_check_escape():
+    r = sh2("--dry-run", "read", *S2_BASE, "--no-frame-check", env_extra=S2_ENV)
+    assert r.returncode == 0 and "r10rl_read.py" in r.stdout and "r10rl_famext_frame" not in r.stdout
+    src = S2.read_text(encoding="utf-8")
+    assert "DK_NOT_QUOTABLE.txt" in src and 'need_file "$FREC"' in src and '= PASS ] || die' in src      # the read refuses without a PASS record
+
+
+def test_stage2_flags_are_reachable_in_the_tools_it_calls():
+    """a flag the kit passes that the tool does not declare is a launch that dies at argparse (the reachability class)."""
+    src = S2.read_text(encoding="utf-8")
+    probe = (KIT / "r10rl_probe.py").read_text(encoding="utf-8")
+    read = (KIT / "r10rl_read.py").read_text(encoding="utf-8")
+    frame = (KIT / "r10rl_famext_frame.py").read_text(encoding="utf-8")
+    for f in ("--parity-n", "--label-backend", "--label-workers", "--label-python", "--pdm-code-dir", "--metric-cache", "--config", "--arm", "--ckpt", "--out", "--tokens-file", "--mode",
+              "--chains", "--full-fan", "--family-inputs", "--go-file"):
+        assert f'add_argument("{f}"' in probe, f
+        assert f in src, f
+    for f in ("--halt", "--dose", "--taniteval-dir", "--out"):
+        assert f'add_argument("{f}"' in read, f
+    for st in ("sample", "hold"):
+        for arm in ("base", "rl"):
+            assert f'f"--{{st}}-{{arm}}-s{{s}}"' in read.replace(" ", "") or "--{st}-{arm}-s{s}" in read
+    assert 'args+=(--"$set"-"$arm"-s"$seed" "$d")' in src
+    for f in ("--dump", "--metric-cache", "--n", "--tol-m", "--out"):
+        assert f'add_argument("{f}"' in frame, f
+    from importlib import util
+    assert "R8_LEGAL_s1" in src and "tok_hash(a.arm)" in probe                           # seed 1 = the arm name the probe hashes
+
+
+def test_stage2_does_not_write_a_go_file_or_delete_or_fire():
+    src = S2.read_text(encoding="utf-8")
+    assert not re.search(r"\brm\b|\bkill\b|pkill|pgrep|launch_gate\.py run|--mint|> *\"?\$GO\b", src.replace("kills nothing", ""))
+
+
+# the famext frame check: the pure part
+def _gt(ego, human_global):
+    return FRAME.to_ego(np.asarray(human_global, float), ego)
+
+
+import numpy as np  # noqa: E402
+
+
+def test_frame_check_exact_match_passes_and_a_deliberate_offset_or_yaw_error_fails():
+    ego = (100.0, 50.0, 0.7)
+    hg = np.stack([100.0 + np.arange(1, 9) * 3.0 * np.cos(0.7), 50.0 + np.arange(1, 9) * 3.0 * np.sin(0.7)], axis=1)
+    gt = _gt(ego, hg)
+    assert abs(gt[0, 1]) < 1e-9 and abs(gt[7, 0] - 24.0) < 1e-9                                   # the path is straight ahead of the ego
+    good = {"a": FRAME.residuals(FRAME.to_ego(hg, ego), gt)}
+    assert FRAME.judge(good, n_min=1, tol_m=0.1)["verdict"] == "PASS"
+    off = {"a": FRAME.residuals(FRAME.to_ego(hg, (ego[0] + 1.4, ego[1], ego[2])), gt)}            # centre vs rear-axle style offset of 1.4 m
+    assert FRAME.judge(off, n_min=1, tol_m=0.5)["verdict"] == "FAIL"
+    rot = {"a": FRAME.residuals(FRAME.to_ego(hg, (ego[0], ego[1], ego[2] + 0.05)), gt)}           # a 0.05 rad yaw convention error
+    assert FRAME.judge(rot, n_min=1, tol_m=0.5)["verdict"] == "FAIL"
+    assert FRAME.judge(good, n_min=2, tol_m=0.5)["verdict"] == "FAIL"                              # fewer tokens than asked
+    assert FRAME.judge({}, n_min=1, tol_m=0.5)["verdict"] == "FAIL"
+    assert FRAME.judge({"a": np.full(8, np.nan)}, n_min=1, tol_m=0.5)["verdict"] == "FAIL"
+
+
+def _dump(tmp_path, n=3):
+    d = tmp_path / "dump"
+    d.mkdir()
+    gt = np.zeros((n, 8, 3), np.float32)
+    gt[:, :, 0] = np.arange(1, 9) * 3.0
+    np.savez(d / "part_base_0000.npz", token=np.array([f"t{i}" for i in range(n)]), gt_future=gt, gt_future_present=np.ones(n, bool))
+    return d
+
+
+def test_frame_check_cli_never_passes_on_an_unreadable_or_absent_cache(tmp_path):
+    d = _dump(tmp_path)
+    mc = tmp_path / "mc" / "log1" / "stype" / "t0"
+    mc.mkdir(parents=True)
+    (mc / "metric_cache.pkl").write_bytes(b"not a cache")
+    out = tmp_path / "rec.json"
+    assert FRAME.main(["check", "--dump", str(d), "--metric-cache", str(tmp_path / "mc"), "--n", "1", "--tol-m", "0.5", "--out", str(out)]) in (4,)
+    assert json.loads(out.read_text(encoding="utf-8"))["verdict"] == "UNREADABLE"
+    out2 = tmp_path / "rec2.json"
+    assert FRAME.main(["check", "--dump", str(d), "--metric-cache", str(tmp_path / "empty"), "--n", "2", "--tol-m", "0.5", "--out", str(out2)]) == 3     # no cache at all: FAIL, never PASS
+    assert json.loads(out2.read_text(encoding="utf-8"))["verdict"] == "FAIL"
+    assert FRAME.main(["check", "--dump", str(d), "--metric-cache", str(tmp_path / "mc"), "--n", "1", "--tol-m", "0.5", "--out", str(out)]) == 2       # a record is never rewritten
+    assert FRAME.main(["check", "--dump", str(d), "--metric-cache", "x", "--n", "0", "--tol-m", "0.5", "--out", str(tmp_path / "r3.json")]) == 2
+
+
+def test_frame_check_numbers_have_no_default():
+    src = (KIT / "r10rl_famext_frame.py").read_text(encoding="utf-8")
+    assert '"--n", type=int, required=True' in src and '"--tol-m", type=float, required=True' in src

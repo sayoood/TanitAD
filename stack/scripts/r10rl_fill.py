@@ -9,7 +9,8 @@ r10_rl_probe_base  (files: the PATH is named, the hash is COMPUTED: md5 for the 
 r10_pdm_code_dir  (directories).  `halt_k1` / `halt_k2` come from the K12 record of the zero-lr smoke (stage final) -- never typed.
 
 STAGES
-  pre    verify every input that exists by NAME on this host and write the fills record; no argv.  Open: probe_base (not yet dumped), row9_knots (made by r10rl_row9_knots.py, after the base dump), halt_k1, halt_k2.
+  pre    verify every input that exists by NAME on this host and write the fills record (with the COUNTS of the pool / hold / row-9 lists, read as the trainer reads them; --expect-pool N
+         --expect-hold N --expect-row9 N make a different count a refusal -- no default is invented: the numbers are the PI's / the card's); no argv.  Open: probe_base (not yet dumped), row9_knots (made by r10rl_row9_knots.py, after the base dump), halt_k1, halt_k2.
   smoke  the argv of the 40-update zero-lr smoke and of KT-RL (own copy, never gated, never minted): every marker filled except that halt_k1 / halt_k2 are the
          DISARM literal (the smoke measures the statistic; a halt must not stop it), `--lr 0.0`, `--steps 40`, `--out <--smoke-out>`.  Needs probe_base.
   final  the argv that is bound, gated and minted: every marker filled, halt_k1 / halt_k2 from a K12 record whose status is OK.  Nothing else differs from the git argv.
@@ -172,6 +173,24 @@ def resolve_input(name: str, path: str) -> dict:
     return {"path": path, "kind": "file", "algo": algo, "hash": file_hash(path, algo), "bytes": n}
 
 
+def count_list(name: str, path: str) -> int:
+    """The number of entries of a pool / hold / row-9 list, read EXACTLY as the trainer reads it (`refcv10_rl_train.read_pool` / `read_hold` / `read_row9`): a JSON list or a
+    `{"tokens": [...]}` doc for the pool and the row-9 list; a JSON list or one non-blank name per line for the hold list.  Raises ValueError on a file that is not that shape."""
+    txt = Path(path).read_text(encoding="utf-8")
+    if name == "r10_rl_hold":
+        items = json.loads(txt) if txt.lstrip().startswith("[") else txt.splitlines()
+        items = [str(x).strip() for x in items if str(x).strip()]
+    else:
+        doc = json.loads(txt)
+        items = doc["tokens"] if isinstance(doc, dict) else doc
+        if not isinstance(items, list):
+            raise ValueError("not a list of tokens")
+    return len(items)
+
+
+COUNTED = {"r10_rl_pool": "pool", "r10_rl_hold": "hold", "r10_rl_row9": "row9"}
+
+
 def pair_at(argv: list, name: str) -> int:
     """Index of the VALUE token of marker `name`, which must sit right after its own flag (twice would be a refusal)."""
     idx = [i for i, t in enumerate(argv) if t == f"@@FILL:{name}@@"]
@@ -183,8 +202,8 @@ def pair_at(argv: list, name: str) -> int:
     return i
 
 
-def fill(doc: dict, stage: str, inputs: dict, k12: dict | None, smoke_out: str | None) -> tuple:
-    """Pure.  -> (new doc | None for stage pre, record dict).  `inputs` maps name -> path."""
+def fill(doc: dict, stage: str, inputs: dict, k12: dict | None, smoke_out: str | None, expect: dict | None = None) -> tuple:
+    """Pure.  -> (new doc | None for stage pre, record dict).  `inputs` maps name -> path.  `expect` ({"pool": n, "hold": n, "row9": n}, any subset, no defaults) is checked in stage pre."""
     argv = doc.get("argv")
     if not (isinstance(argv, list) and argv and all(isinstance(t, str) for t in argv)):
         refuse("the git argv has no `argv` list of strings")
@@ -250,7 +269,29 @@ def fill(doc: dict, stage: str, inputs: dict, k12: dict | None, smoke_out: str |
            "values": {n: subs[n] for n in sorted(subs)}, "open": open_now}
     if k12 is not None:
         rec["k12_record_sha256"] = k12["sha256"]
+    expect = dict(expect or {})
+    if expect and stage != "pre":
+        refuse("--expect-pool / --expect-hold / --expect-row9 belong to stage pre only")
+    bad = sorted(set(expect) - set(COUNTED.values()))
+    if bad:
+        refuse(f"unknown expected count(s) {bad}")
     if stage == "pre":
+        counts = {}
+        for name, key in COUNTED.items():
+            if name not in resolved:
+                if key in expect:
+                    refuse(f"--expect-{key} {expect[key]}: the {name} input is not present on this host, so its count cannot be checked")
+                continue
+            try:
+                counts[key] = count_list(name, resolved[name]["path"])
+            except (ValueError, KeyError, TypeError) as ex:
+                if key in expect:
+                    refuse(f"--expect-{key} {expect[key]}: {resolved[name]['path']} cannot be counted ({type(ex).__name__}: {str(ex)[:120]})")
+                counts[key] = None                                    # recorded as unknown, never as zero
+            if key in expect and counts[key] != int(expect[key]):
+                refuse(f"{key} list holds {counts[key]} entries, the PI's number is {expect[key]}: wrong or half-written file ({resolved[name]['path']})")
+        rec["counts"] = counts
+        rec["expected"] = {k: int(v) for k, v in sorted(expect.items())}
         return None, rec
     new = copy.deepcopy(doc)
     out = list(argv)
@@ -312,6 +353,9 @@ def main(argv=None) -> int:
     ap.add_argument("--input", action="append", default=[], help="NAME=PATH (repeatable; overrides --inputs-json)")
     ap.add_argument("--k12-record", default=None)
     ap.add_argument("--smoke-out", default=None)
+    ap.add_argument("--expect-pool", type=int, default=None, help="stage pre: the pool list must hold exactly this many tokens (no default)")
+    ap.add_argument("--expect-hold", type=int, default=None, help="stage pre: the hold list must hold exactly this many log names (no default)")
+    ap.add_argument("--expect-row9", type=int, default=None, help="stage pre: the row-9 list must hold exactly this many tokens (no default)")
     ap.add_argument("--ktrl-record", default=None, help="stage final: with --launch-gate, the pins of that file must equal the two records")
     ap.add_argument("--launch-gate", default=None)
     a = ap.parse_args(argv)
@@ -341,7 +385,8 @@ def main(argv=None) -> int:
         refuse("--ktrl-record / --launch-gate belong to stage final only")
     else:
         pins = None
-    new, rec = fill(doc, a.stage, inputs, k12, a.smoke_out)
+    expect = {k: v for k, v in (("pool", a.expect_pool), ("hold", a.expect_hold), ("row9", a.expect_row9)) if v is not None}
+    new, rec = fill(doc, a.stage, inputs, k12, a.smoke_out, expect)
     if pins:
         rec["pins"] = pins
     rec["git_argv_file_sha256"] = hashlib.sha256(raw).hexdigest()
@@ -357,6 +402,8 @@ def main(argv=None) -> int:
     print(f"FILL-OK stage={a.stage} git_argv_sha256={rec['git_argv_sha256']} record={a.record} record_sha256={hashlib.sha256(Path(a.record).read_bytes()).hexdigest()}")
     for n, r in rec["inputs"].items():
         print(f"FILL-INPUT {n}: {r['path']}" + (f" {r['algo']}={r['hash']} bytes={r['bytes']}" if r["kind"] == "file" else ""))
+    for k, v in (rec.get("counts") or {}).items():
+        print(f"FILL-COUNT {k}={v}")
     for n in rec["open"]:
         print(f"FILL-OPEN {n}")
     print("ZZR10RLFILL-OKZZ")

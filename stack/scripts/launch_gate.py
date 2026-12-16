@@ -1924,12 +1924,13 @@ R10RL_FILE_PAIRS = (("--r10-rl-init", "--r10-rl-init-md5", 32), ("--r10-rl-pool"
                     ("--r10-rl-probe-base", "--r10-rl-probe-base-sha256", 64))
 R10RL_LABELLER_FLAGS = ("--r10-metric-cache", "--r10-pdm-code-dir", "--r10-label-python")
 #: LITERALS_DECIDED_MM: the recipe and the RL block (strings: the argv is compared as text)
-R10RL_VALUES = {"--lr": "5e-5", "--warmup": "100", "--steps": "1422", "--ema-decay": "0.998", "--weight-decay": "0", "--snapshot-steps": "284,569,853,1138,1422",
+R10RL_VALUES = {"--lr": "5e-5", "--warmup": "100", "--lr-schedule": "cosine", "--steps": "1422", "--ema-decay": "0.998", "--weight-decay": "0", "--snapshot-steps": "284,569,853,1138,1422",
                 "--w-r10-rl": "1.0", "--r10-rl-kl-beta": "0.04", "--r10-rl-gamma": "0.8", "--r10-rl-dose": "D1", "--r10-rl-groups": "4", "--r10-rl-k-top": "16",
                 "--r10-rl-k-rand": "4", "--r10-rl-accum": "4", "--r10-rl-grad-clip": "2.0", "--batch": "16", "--seed": "0", "--r10-label-backend": "pdm",
                 "--r10-label-workers": "10", "--r10-rl-row9-sha256": R10RL_ROW9_SHA256}
 R10RL_VALUES_WHY = {
     "--lr": "R10-RL LITERALS: the RL step size (A1X-C's 1e-4 is NOT inherited)", "--warmup": "R10-RL LITERALS: 100 updates",
+    "--lr-schedule": "R10-RL LITERALS row 24 (seal v2 D5): A1X-C's schedule (its argv names none, so the trainer default `cosine`), pinned AND named: K3's envelope scales by the cumulative lr S(t) of THIS schedule, and a changed schedule changes S(t)",
     "--steps": "R10-RL LITERALS: 1,422 UPDATES (each = 4 micro-steps of 16 clips)", "--ema-decay": "R10-RL LITERALS: 0.998 over the gen tensors only",
     "--weight-decay": "R10-RL: weight decay 0 (decay would pull the policy toward zero, not toward the reference); the flag is NAMED (the supervised default is 1e-4)",
     "--snapshot-steps": "R10-RL LITERALS row 2: the probe updates 20 / 40 / 60 / 80 / 100 % of 1,422",
@@ -1960,6 +1961,22 @@ R10RL_ARMS = ("r10rl_conf_on_gen", "r10rl_wd_positive", "r10rl_veto_no_ttc", "r1
               "r10rl_ref_after_resume", "r10rl_map_trainable", "r10rl_halt_zero", "r10rl_lab_stale", "r10rl_unmasked", "r10rl_geval_no_replay")
 
 
+def r10rl_pace_mismatch(cost_cap) -> str | None:
+    """LITERALS row 24 (seal v2 D5): None when the R10RL-COST pin equals the trainer's PACE literal (`ddv2_refcv10.PACE_CAP_S`, row 4: seconds per 16-clip micro-step), else the
+    reason. An UNSET pin (None) is the open item R10RL-COST itself, not a mismatch. A cap the trainer does not enforce is not a cap: the PI's number must be the one `halt_check_r10` fires on."""
+    if cost_cap is None:
+        return None
+    from tanitad.rl import ddv2_refcv10 as V
+    try:
+        same = abs(float(cost_cap) - float(V.PACE_CAP_S)) < 1e-12
+    except (TypeError, ValueError):
+        same = False
+    if same:
+        return None
+    return (f"R10RL-COST pin {cost_cap!r} != the trainer's PACE literal ddv2_refcv10.PACE_CAP_S = {V.PACE_CAP_S!r}: a cap the trainer does not enforce is not a cap "
+            "(LITERALS row 24); change the pin and the literal together, by a reviewed change")
+
+
 def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, cost_cap: str | None = None, halt: tuple = (None, None), ktrl: str | None = None,
                    name: str | None = None) -> dict:
     """The `r10rl` profile. `base` defaults to `refcv8-nt-x4c`; every pin defaults to None = an OPEN item."""
@@ -1972,13 +1989,14 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
     why.update(R10RL_VALUES_WHY)
     drop = {"--init-from"} | set(R10RL_INERT_FLAGS)
     flags = tuple(f for f in base["required_flags"] if f not in drop) + R10RL_SWITCHES + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
-             "--save-every") + R10RL_LABELLER_FLAGS
+             "--save-every", "--lr-schedule") + R10RL_LABELLER_FLAGS
     flags = tuple(dict.fromkeys(flags))
     fwhy = {k: v for k, v in (base.get("required_flags_why") or {}).items() if k not in drop}
     fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in R10RL_SWITCHES})
     for a, b, _n in R10RL_FILE_PAIRS:
         fwhy[a] = "R10-RL: a pinned input file (read by its hash or not at all)"
         fwhy[b] = "R10-RL: the hash of its pinned input file"
+    fwhy["--lr-schedule"] = "R10-RL row 24: named in the argv (A1X-C's schedule is the default `cosine`; a pin that is not named is not a pin)"
     fwhy.update({"--r10-rl-probe-code": "R10-RL: the in-run probe's code directory", "--halt-k1": "R10-RL: kill-switch K1 literal (no default)", "--halt-k2": "R10-RL: kill-switch K2 literal (no default)",
                  "--save-every": "R10-RL: the checkpoint cadence (the pilot checkpoints at update boundaries; a positive cadence is required)",
                  "--r10-metric-cache": "R10-RL: the NAVSIM v1.1 metric cache the labeller scores against", "--r10-pdm-code-dir": "R10-RL: the labeller code dir",
@@ -1992,6 +2010,8 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
         opens.append(item("R10RL-PREREG", "the MM seals the R10-RL card (PREREG_R10RL) before the pilot produces data; closing it = writing its git blob into `_R10RL_PREREG_BLOB`", "the Master Mind"))
     if cost_cap is None:
         opens.append(item("R10RL-COST", "the PI's s/micro-step cap (8.5 s proposed), asked with the G-LIVE-measured pace; closing it = writing it into `_R10RL_COST_CAP`", "the PI"))
+    elif r10rl_pace_mismatch(cost_cap):
+        opens.append(item("R10RL-COST-PACE", str(r10rl_pace_mismatch(cost_cap)), "the Master Mind"))
     if halt[0] is None or halt[1] is None:
         opens.append(item("R10RL-K12", "the kill-switch literals --halt-k1 / --halt-k2 come from the zero-lr smoke (K1, K2); closing them = writing both into `_R10RL_HALT`", "the Master Mind (B5 smoke)"))
     else:
@@ -2031,6 +2051,9 @@ def r10rl_argv_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
         v = flag_values(argv, h)
         if v and "@@FILL" not in str(v[0]) and not re.fullmatch(r"[0-9a-f]{%d}" % n, str(v[0])):
             out.append(f"{h} {v[0]!r} is not {n} lowercase hex digits")
+    pm = r10rl_pace_mismatch(rl.get("cost_cap"))
+    if pm:
+        out.append(pm)
     se = flag_values(argv, "--save-every")
     try:
         if se and int(se[0]) < 1:

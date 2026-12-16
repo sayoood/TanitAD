@@ -625,3 +625,53 @@ def test_the_reference_is_recomputed_from_the_init_file_alone(rig, tmp_path):
         dict(rig.m.named_parameters())[gen[0]].add_(1.0)
     assert RD.reference_sha256(rig.LS.GenReference(rig.m)) != want                    # control: a reference taken from a MOVED model reads differently
     rig.restore()
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# (f) LITERALS row 24 (seal v2 D4, D5): the schedule is pinned, and the cost pin must be the trainer's PACE literal                          #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+def test_ROW24_the_schedule_and_warmup_are_pinned_and_named_in_the_argv():
+    assert LG.R10RL_VALUES["--lr-schedule"] == "cosine" and LG.R10RL_VALUES["--warmup"] == "100"
+    assert "--lr-schedule" in PROF["required_flags"] and PROF["required_values"]["--lr-schedule"] == "cosine"
+    a = raw_argv()
+    assert a[a.index("--lr-schedule") + 1] == "cosine" and a[a.index("--warmup") + 1] == "100"          # the committed argv names both
+    assert not has_reason(rules(filled()), "--lr-schedule")                                              # control: green
+    base = json.loads((STACK / "ops/runs.d/nt-a1x-cont-s0.argv.json").read_text(encoding="utf-8"))["argv"]
+    assert "--lr-schedule" not in base                                                                   # A1X-C names none: the trainer default (cosine) is what it ran
+
+
+def test_ROW24_ARM_a_changed_or_unnamed_schedule_is_refused():
+    assert has_reason(rules(setv(filled(), "--lr-schedule", "wsd")), "--lr-schedule")
+    assert has_reason(rules(drop(filled(), "--lr-schedule")), "--lr-schedule")
+    assert has_reason(rules(setv(filled(), "--warmup", "1000")), "--warmup")                             # A1X-C's own warm-up is not the RL one
+
+
+def test_ROW24_the_trainer_default_schedule_is_cosine():
+    ap = trainer().build_parser()
+    assert ap.get_default("lr_schedule") == "cosine"                                                    # what A1X-C ran (its argv names none)
+
+
+def test_ROW24_the_cost_pin_must_equal_the_trainers_pace_literal():
+    from tanitad.rl import ddv2_refcv10 as V
+    assert LG.r10rl_pace_mismatch(None) is None                                                          # unset = the open item R10RL-COST itself, not a mismatch
+    assert LG.r10rl_pace_mismatch(str(V.PACE_CAP_S)) is None and LG.r10rl_pace_mismatch("8.50") is None   # control: equal as numbers
+    ok = LG._r10rl_profile(cost_cap=str(V.PACE_CAP_S))
+    assert "R10RL-COST-PACE" not in {i["id"] for i in ok["open_items"]} and "R10RL-COST" not in {i["id"] for i in ok["open_items"]}
+    assert rules(filled(), ok) == []
+    assert LG._r10rl_profile()["r10rl"]["cost_cap"] is None and "R10RL-COST" in {i["id"] for i in PROF["open_items"]}   # the cap itself stays unset
+
+
+def test_ROW24_ARM_a_cost_pin_the_trainer_does_not_enforce_is_refused(monkeypatch):
+    from tanitad.rl import ddv2_refcv10 as V
+    bad = LG._r10rl_profile(cost_cap="9.0")                                                              # the PI's number differs from the trainer's literal
+    assert "R10RL-COST-PACE" in {i["id"] for i in bad["open_items"]}
+    assert has_reason(rules(filled(), bad), "R10RL-COST pin", "PACE")
+    monkeypatch.setattr(V, "PACE_CAP_S", 9.0)                                                            # the other direction: the trainer's literal moved, the pin did not
+    p = LG._r10rl_profile(cost_cap="8.5")
+    assert "R10RL-COST-PACE" in {i["id"] for i in p["open_items"]} and has_reason(rules(filled(), p), "R10RL-COST pin")
+    assert LG.r10rl_pace_mismatch("not-a-number") is not None
+
+
+def test_ROW24_the_pace_literal_is_where_the_halt_rule_reads_it():
+    src = (STACK / "tanitad/rl/ddv2_refcv10.py").read_text(encoding="utf-8")
+    assert re.search(r"if m > PACE_CAP_S:", src), "halt_check_r10 no longer compares the median against PACE_CAP_S"
