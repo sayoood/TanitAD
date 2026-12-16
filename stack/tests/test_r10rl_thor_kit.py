@@ -252,9 +252,39 @@ def test_final_pins_must_equal_the_records(tmp_path):
     refused(FILL.check_pins, str(lg), K12_OK, str(ktrl))                                           # a FAIL record never closes the pin
 
 
-def test_the_shipped_gate_still_has_the_pins_open():
-    """The kit must refuse today: launch_gate's pins are open (the Master Mind writes them after the smoke and KT-RL)."""
-    refused(FILL.check_pins, str(STACK / "scripts" / "launch_gate.py"), K12_OK, str(STACK / "ops" / "runs.d" / "nt-r10rl-s0.argv.json"))
+BANKED_KIT = STACK.parent / "FlyWheels" / "TanitAD_EvalFlyWheel" / "incoming" / "2026-12-13-r10rl-design" / "results" / "kit_a5da9bdec533"
+
+
+def _as_committed(src: Path, tmp_path: Path) -> Path:
+    """The records are committed with LF (Thor's bytes). A Windows checkout with core.autocrlf=true writes them with CRLF, which changes the sha256
+    the pin is about; undo exactly that conversion and nothing else."""
+    b = src.read_bytes()
+    if b"\r\n" not in b:
+        return src
+    out = tmp_path / src.name
+    out.write_bytes(b.replace(b"\r\n", b"\n"))
+    return out
+
+
+def test_the_shipped_gate_pins_equal_the_banked_records(tmp_path):
+    """R10RL-K12 / R10RL-KTRL closed 2026-12-16 from the kit run on the landed commit a5da9bde (Thor): the shipped gate's pins must equal the BANKED
+    smoke and KT-RL records, read exactly as the kit's fillfinal reads them (`read_k12`, `check_pins`). A pin edited by hand, or a record changed after
+    banking, fails here before it can fail on Thor."""
+    k12p, ktrlp = BANKED_KIT / "k12_record.json", BANKED_KIT / "ktrl_record.json"
+    if not (k12p.is_file() and ktrlp.is_file()):
+        pytest.skip("the banked kit records are not in this tree (a stack-only export)")
+    k12p, ktrlp = _as_committed(k12p, tmp_path), _as_committed(ktrlp, tmp_path)
+    k12 = FILL.read_k12(str(k12p))
+    assert (k12["halt_k1"], k12["halt_k2"]) == ("89.2037373", "0.436523438")
+    got = FILL.check_pins(str(STACK / "scripts" / "launch_gate.py"), k12, str(ktrlp))
+    assert got == {"halt_pin": ["89.2037373", "0.436523438"], "ktrl_sha256": "379d4d291a2f47787d7c0f58d3a2fc16e64bc9223b8a59292a6f158d56d7c24a"}
+    refused(FILL.check_pins, str(STACK / "scripts" / "launch_gate.py"), K12_OK, str(ktrlp))       # control: other smoke literals are refused
+    assert LG_PROFILE_OPEN() == set()                                                              # every R10-RL launch pin is closed
+
+
+def LG_PROFILE_OPEN():
+    import launch_gate as LG
+    return {i["id"] for i in LG.PROFILES["r10rl"]["open_items"]}
 
 
 # ----------------------------------------------------------------------------------------------------------------------- 2. KT-RL

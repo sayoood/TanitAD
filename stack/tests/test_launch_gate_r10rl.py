@@ -48,9 +48,9 @@ def filled() -> list:
         if f in hexlen:
             a[i] = ("a" if hexlen[f] == 64 else "b") * hexlen[f]
         elif f == "--halt-k1":
-            a[i] = "1.0"
+            a[i] = "1.0" if LG._R10RL_HALT[0] is None else str(LG._R10RL_HALT[0])   # once R10RL-K12 is closed the gate REQUIRES the pinned literal
         elif f == "--halt-k2":
-            a[i] = "0.1"
+            a[i] = "0.1" if LG._R10RL_HALT[1] is None else str(LG._R10RL_HALT[1])
         else:
             a[i] = "/standin/" + f.strip("-")
     return a
@@ -78,7 +78,13 @@ def has_reason(rs, *needles) -> bool:
 def test_the_committed_argv_carries_markers_and_the_gate_refuses_it_until_filled():
     rs = rules(raw_argv())
     assert has_reason(rs, "FILL-PLACEHOLDER")
-    assert not has_reason(rs, "requires") and not has_reason(rs, "REQUIRED"), rs        # nothing else is wrong with it
+    # nothing else is wrong with it: a REQUIRED value may only be reported where the committed argv holds that value's own @@FILL marker
+    # (R10RL-K12 closed 2026-12-16: --halt-k1/--halt-k2 are required literals now, and the committed argv carries their markers)
+    other = [r for r in rs if ("requires" in r or "REQUIRED" in r) and not re.search(r"and the argv has \['@@FILL:[a-z0-9_]+@@'\]$", r)]
+    assert other == [], other
+    if None not in LG._R10RL_HALT:
+        assert has_reason(rs, "--halt-k1", str(LG._R10RL_HALT[0]), "REQUIRED", "@@FILL:halt_k1@@")
+        assert has_reason(rs, "--halt-k2", str(LG._R10RL_HALT[1]), "REQUIRED", "@@FILL:halt_k2@@")
 
 
 def test_the_filled_argv_is_accepted():
@@ -173,8 +179,9 @@ def test_each_pin_closes_exactly_its_own_item():
 def test_the_k12_pin_becomes_two_required_values():
     p = LG._r10rl_profile(halt=("1.0", "0.1"))
     assert p["required_values"]["--halt-k1"] == "1.0" and p["required_values"]["--halt-k2"] == "0.1"
-    assert has_reason(rules(setv(filled(), "--halt-k1", "2.0"), p), "--halt-k1")
-    assert rules(filled(), p) == []
+    ok = setv(setv(filled(), "--halt-k1", "1.0"), "--halt-k2", "0.1")                         # this profile's own literals, not the shipped pin's
+    assert has_reason(rules(setv(ok, "--halt-k1", "2.0"), p), "--halt-k1")
+    assert rules(ok, p) == []
 
 
 # ---- profile shape ----------------------------------------------------------------------------------------------------------------------- #
