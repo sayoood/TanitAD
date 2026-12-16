@@ -800,7 +800,7 @@ def _post_clip_norm(params) -> float:
 def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrainState | None = None, human: dict | None = None, row9: Row9 | None = None,
         reference: LS.GenReference | None = None, pool: PoolSpec | None = None, hold_logs=frozenset(), token_to_log=None, opt=None, lr_mult=None, ema=None, probe=None,
         clock=time.perf_counter, start_update: int = 0, history: list | None = None, micro_step_s: list | None = None, halt_window: int = V.HALT_WINDOW,
-        loss_kw: dict | None = None) -> dict:
+        loss_kw: dict | None = None, on_update=None) -> dict:
     """The RL update loop.  ``args.steps`` updates of ``cfg.accum`` micro-steps each.
 
     * ``batches``: an iterator of ``(inputs, metas)`` (``metas[i]["token"]`` per clip); ``forward(model, inputs) -> out`` is the eval forward (it must emit ``sel_score_v3``): both are
@@ -811,6 +811,8 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
     * per update: ``clip_grad_norm_`` over the gen tensors (``--r10-rl-grad-clip``), ``opt.step``, EMA (``--ema-decay``, gen tensors only), then K1-K3 / PACE through
       ``halt_check_r10`` (K3 is skipped for the ``w_rl == 0`` control, whose gen must not move) and ``probe(update=, model=, ema=, out_dir=)`` at :func:`probe_updates` (returns ``None`` or
       a list of halt dicts).  A fired rule writes ``HALT.json`` + ``STOP`` (:func:`write_halt`) and the loop returns; ``RlHalt`` (LABELS / FAIL-BUILD) latches the same way.
+    * ``on_update(update=, model=, opt=, ema=, history=, micro_step_s=)`` (WP-B2 part 2b: the checkpoint writer) is called after every finished update whose step was TAKEN, before the
+      halt rules and the probe are judged (a non-finite step is never checkpointed); it decides its own cadence.
     * ``clock`` is called ONCE at the start and ONCE per finished micro-step: ``micro_step_s`` = the wall time between consecutive completions (data and label waits included).
     * ``metrics.jsonl``: a ``micro`` row per micro-step and an ``update`` row per update, both with the loss key ``r10_rl`` (+ ``r10_kl``, ``n_labelled``, timings).
     -> ``{"updates_done", "halted", "halt", "history", "micro_step_s", "ema", "state", "opt"}``."""
@@ -921,7 +923,7 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
             hist.append({"grad_norm": gn, "x0_out_of_box_frac_final_a_lon": k2, "param_delta_norm": pdn})
             done_updates = u + 1
             n_lab = int(sum(r["n_labelled"] for r in results))
-            _row("update", {"update": u + 1, "r10_rl": float(np.mean([float(r["rl"].detach()) for r in results])), "r10_kl": float(np.mean([float(r["kl"].detach()) for r in results])),
+            _row("update", {"update": u + 1, "step": u + 1, "r10_rl": float(np.mean([float(r["rl"].detach()) for r in results])), "r10_kl": float(np.mean([float(r["kl"].detach()) for r in results])),
                             "n_labelled": n_lab, "n_clips": int(sum(r["n_clips"] for r in results)), "grad_norm": gn, "grad_norm_post_clip": gn_post, "grad_clip": float(cfg.grad_clip),
                             "k2": k2, "param_delta_norm": pdn, "lr": float(opt.param_groups[0]["lr"]), "update_s": float(sum(r["micro_step_s"] for r in results)),
                             "micro_step_s_median": float(np.median([r["micro_step_s"] for r in results])), "finite": finite, "w_rl": float(cfg.w_rl)})
@@ -929,6 +931,8 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
                 halted = write_halt(out_dir, [{"rule": "K1", "value": gn, "threshold": float(cfg.halt_k1),
                                                "reason": f"K1 non-finite pre-clip grad norm {gn!r} at update {u + 1}: the step was NOT taken"}], u + 1, rhash)
                 break
+            if on_update is not None:
+                on_update(update=u + 1, model=model, opt=opt, ema=ema, history=hist, micro_step_s=micro_s)
             fired = V.halt_check_r10(hist, k1=cfg.halt_k1, k2=cfg.halt_k2, micro_step_s=micro_s, window=halt_window) or []
             if float(cfg.w_rl) == 0.0:                                               # the w_rl == 0 control must not move: K3 (and K3-UNARMED) would fire on that by design
                 fired = [f for f in fired if not str(f["rule"]).startswith("K3")]

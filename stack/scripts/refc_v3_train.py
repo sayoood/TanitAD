@@ -100,6 +100,7 @@ from tanitad.refs import refcv8_conditioning as r8c  # noqa: E402  refcv8 WP-B
 from tanitad.train import refcv8_train as r8train  # noqa: E402  refcv8 WP-B (trainer side)
 from tanitad.refs import refcv10_scorer as _r10s  # noqa: E402  refcv10 R10-SCR (the online per-term PDM scorer)
 from tanitad.refs import refcv10_rl_train as _rlt  # noqa: E402  refcv10 R10-RL trainer mode (WP-B1 micro-step; WP-B2 flags / build hook / optimiser)
+from tanitad.refs import refcv10_rl_data as _rldata  # noqa: E402  refcv10 R10-RL WP-B2 part 2b: the pool data source, the A1X-C warm start, ckpt / resume, the done-marker
 from tanitad.refs import refcv10_resume as _r10res  # noqa: E402  refcv10 R10-SCR (the warm restart admitting the new heads)
 from tanitad.train import grad_share as _gshare  # noqa: E402  refcv8 X4: the in-run P-GRAD statistic
 from tanitad.train import map_dose_ctl as _mdc  # noqa: E402  K2DC: the map-dose share controller (--map-hires-share-*; OFF = target None: nothing built)
@@ -3419,6 +3420,26 @@ def _r10_attach_resolver(model, args, cfg) -> None:
         return m
 
     model._r10_resolver = resolver
+
+
+def _rl_meta_resolver(args):
+    """refcv10 R10-RL (WP-B2 part 2b): the episode -> {log_name, token, path} resolver of the RL data source (the logic of `_r10_attach_resolver`, which is gated on R10-SCR's cfg and is not built in
+    RL mode). Reads the v2 clip table, the token table and (pdm backend) the metric-cache index: data, so it is called at the dispatch, after the data source."""
+    import glob as _glob
+    import os
+    from tanitad.train import nt_guard as _ntg
+    sid2clip, _n = _clip_table_for_caches(args.v2_cache)
+    table = _ntg.load_token_table(args.nt_token_table)          # {clip_id: {token, log_name, ...}}
+    index = None
+    if str(args.r10_label_backend) == "pdm":
+        if not getattr(args, "r10_metric_cache", None):
+            raise SystemExit("[r10-rl] --r10-label-backend pdm needs --r10-metric-cache (the NAVSIM v1.1 metric cache of every pool token)")
+        index = {}
+        for pth in _glob.glob(os.path.join(str(args.r10_metric_cache), "**", "metric_cache.pkl"), recursive=True):
+            index[os.path.basename(os.path.dirname(pth))] = pth
+        if not index:
+            raise SystemExit(f"[r10-rl] --r10-metric-cache {args.r10_metric_cache!r} holds no metric_cache.pkl")
+    return _rldata.make_meta_resolver(sid2clip, table, index)
 
 
 def check_effective_weights(args) -> None:
@@ -11655,7 +11676,7 @@ def train(args) -> dict:
     _r10s3_union_warm = False
     _r10_dp_extra = {}                    # refcv10 S3 --r10-reseed: merged into every data_pos the run writes ({} = today's keys)
     _rng_resume = None                    # RNG-RESUME: ckpt["rng"] of the checkpoint this run resumes (None: fresh, or an OLD checkpoint)
-    if ck.exists():
+    if ck.exists() and not _rlt.is_on(args):             # refcv10 R10-RL: its own ckpt.pt (model / ema / opt / update / reference sha256) is read by `refcv10_rl_data.launch`, not by the supervised resume
         state = torch.load(ck, map_location=device, weights_only=False)
         _ema_resume, _b1_resume = _resume_ema_guard(state, args)     # refuses a mismatch BEFORE any state is loaded
         _resume_p10_guard(state, model)                              # v8F alpha-1: the same P10, or REFUSE
@@ -12313,8 +12334,10 @@ def train(args) -> dict:
         _run_config["r9_train_only" if _mof.is_r9(args) else "map_only_ft"] = _mof_rec
         (out_dir / "config.json").write_text(json.dumps(_run_config, indent=1), encoding="utf-8")
         _mof_src = None                   # the guard keeps the frozen reference; the map-only source is not needed
-    if _rlt.is_on(args):                  # refcv10 R10-RL: the RL update loop REPLACES the supervised loop (`compute_losses_v3` is never called); the batch source is WP-B2 part 2b
-        return _rlt.run(model, args, batches=None, forward=None, out_dir=out_dir, opt=opt, lr_mult=sched, start_update=step)
+    if _rlt.is_on(args):                  # refcv10 R10-RL: the RL update loop REPLACES the supervised loop (the supervised loss terms are never summed); WP-B2 part 2b: the pool batches, the A1X-C warm start, ckpt / resume
+        return _rldata.launch(model, args, dataset=ds, row_meta=_rldata.build_row_meta(ds, _rl_meta_resolver(args)), out_dir=out_dir, opt=opt, lr_mult=sched, argv=sys.argv[1:],
+                              forward_call=lambda _m, _b: compute_losses_v3(_m, _b, device, mode=args.mode, ablate_frames=args.ablate_frames, log_metrics=False),
+                              loader_kw=dict(num_workers=int(args.workers), **pf))
     t0, model = time.time(), model.train()
     # the data POSITION, saved in ckpt.pt -- a resumed run continues the same permutation
     _dpos = {"epoch": _train_sampler.epoch, "batch": _train_sampler.skip_batches}
