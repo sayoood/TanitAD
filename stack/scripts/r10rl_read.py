@@ -4,7 +4,7 @@
     python r10rl_read.py \
         --sample-base-s0 DIR --sample-base-s1 DIR --sample-rl-s0 DIR --sample-rl-s1 DIR \
         --hold-base-s0 DIR   --hold-base-s1 DIR   --hold-rl-s0 DIR   --hold-rl-s1 DIR \
-        [--halt HALT.json] [--dose DOSE.json] [--expect-sample 2089] [--expect-hold 0] [--hold-cap 50] \
+        [--halt halt_status.json] [--dose DOSE.json] [--expect-sample 2089] [--expect-hold 0] [--hold-cap 50] \
         [--n-boot 2000] [--taniteval-dir <repo>/taniteval] --out read.json
 
 TWO SETS, NEVER POOLED: `sample` (the 2,089-token selection sample, 30 logs) and `hold` (RL-HOLD: every hold token under a cap of 50 per log,
@@ -47,7 +47,7 @@ DEFINITIONS (each is a reading of the card; the open ones are named):
   that misses: base against itself = exactly 0; a shuffled pairing widens the interval; G + S = total to 1e-9.
 
 RUN-SIDE INPUTS (optional; absent = named as missing, never assumed clean):
-  HALT.json  {"halted": bool, "rule": "K1".."K6", "value": ...}.   DOSE.json  {"reward_first_tenth": x, "reward_last_tenth": y} (PDMS units 0..1;
+  halt_status.json  (the trainer writes it on EVERY ending; HALT.json stays the supervisor's latch) {"halted": false, "rule": null} at a clean finish, {"halted": true, "rule", "value", "update"} at a halt; a record without the key reads as a halt.   DOSE.json  {"reward_first_tenth": x, "reward_last_tenth": y} (PDMS units 0..1;
   pass when (y - x) x 100 >= 1.0) or {"rise_points": r}.
 
 FAMILIES (binding; ADE-style pooling is never done, each family is its own block with its n):
@@ -100,7 +100,7 @@ EXPECT_K = 149                  # plans per fan on the real read (A1X-C's anchor
 DT = 0.5                        # s between knots of a plan
 HALT_RULES = ("K1", "K2", "K3", "K3-UNARMED", "K5", "K6", "PACE")   # the known HALTED rules; any other non-K4 rule also reads HALTED
 ADVERSE_HALT_RULE = "K4"
-FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE",)
+FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD")   # LITERALS row 19: a missing-label stop or a stale fan is a build/data defect
 LAT_DEADBAND_M = 1.0
 STOP_END_X_M = 2.0
 MOVE_MASK_M = 0.25
@@ -108,13 +108,33 @@ NO = "NO_VERDICT"
 ROWS = ("FAIL-BUILD", "HALTED", "ADVERSE", "UNDERDOSED", "KEY-MISMATCH", "OFFLINE-PASS", "NULL")
 NEXT = {
     "FAIL-BUILD": "fix, relaunch. Not a result",
-    "HALTED": "KL weight x5, restart from A1X-C",
+    "HALTED": "KL weight x5, restart from A1X-C",     # the default for K1/K2/K3 (and the label of the row); `next_arm` picks by rule (row 20)
     "ADVERSE": "rows to the PI. Next: a veto-only arm, a quarter epoch (H-RL-VETO-1)",
     "UNDERDOSED": "one arm with G = 8 and lr 1e-4",
     "KEY-MISMATCH": "retrain the selector on the new fan (DDv2 stage II). Before that, at zero cost: rank with the gen copy's own confidence",
     "OFFLINE-PASS": "stage 3 (navtest, 12,146 tokens, both seeds, A1X-C re-read on the same backend); PASS needs LEVER-PASS there",
     "NULL": "if train reward rose but held-out did not: stage 0 on R10-BEV's checkpoint (features). If held-out was still rising: one more epoch",
 }
+
+
+# LITERALS row 20: the next arm of a HALTED run is chosen by the rule that stopped it; a stronger KL cannot fix a pace stop or a dead gradient.
+NEXT_HALTED = {
+    "K1": "KL weight x5, restart from A1X-C",
+    "K2": "KL weight x5, restart from A1X-C",
+    "K3": "KL weight x5, restart from A1X-C",
+    "PACE": "cost: drop the discarded supervised loss compute from the forward, then the PI's cost decision",
+    "K3-UNARMED": "gradient reachability check of gen (no drift at all: the gradient may not reach it)",
+}
+
+
+def next_arm(row: str, halt: dict | None = None) -> str:
+    """The `next` text of an outcome row.  Only HALTED depends on the rule; an unknown rule gets a fail-closed generic text naming it."""
+    if row != "HALTED":
+        return NEXT[row]
+    rule = None if halt is None else halt.get("rule")
+    if rule in NEXT_HALTED:
+        return NEXT_HALTED[rule]
+    return f"halt rule {rule!r} has no pre-registered next arm: do not restart; the MM reads the halt record and decides (fail closed)"
 
 
 # ------------------------------------------------------------------------------------------------ scores
@@ -195,7 +215,9 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
     n = int(len(clusters))
     out = {"STRATEGIC": {"status": "UNAVAILABLE", "n": n, "paused": False,
                          "reason": "NOT paused. The NAVSIM bridge dump holds no route, goal or strategic-decision label (nav is an input, not a scored output), "
-                                   "so no strategic choice is scored; computing it needs a strategic label on the pool, which does not exist for this bridge"}}
+                                   "so no strategic choice is scored. Seal B8 (2026-12-16): the s3fam instrument (S_DEC command adherence, S_GOAL endpoint / route progress) needs the per-token "
+                                   "driving command and a route or goal per token, and the stage-2 dump (`r10rl_probe.py --full-fan`) carries neither (columns: token, log_name, pick, "
+                                   "fan_terms, fan_end_xy, gt_plan, human_present, lab_*); the instrument source is also not in the stack/ tree. Not faked"}}
     gt = base.get("gt_plan") if base.get("gt_plan") is not None else rl.get("gt_plan")
     need = [c for c in ("feat_plan",) if base.get(c) is None or rl.get(c) is None]
     why = None
@@ -206,7 +228,7 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
     if why:
         for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
             out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": why}
-        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge"}
+        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge: distance keeping (famext) needs the lead agent's track from the metric cache, which the dump does not carry"}
         return out
     mask = np.ones(n, bool)
     for src in (base, rl):
@@ -216,7 +238,7 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
         for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
             out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": "no token in this cell has a human plan (human_present is False on all), "
                                                                      "so no accuracy against an executed plan can be computed"}
-        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge"}
+        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge: distance keeping (famext) needs the lead agent's track from the metric cache, which the dump does not carry"}
         return out
     pb, pr, pg =(_plan(x[mask] if x is not None else None, "p") for x in (base["feat_plan"], rl["feat_plan"], gt))
     cl = np.asarray(clusters)[mask]
@@ -566,7 +588,9 @@ def outcome(problems: list, missing: list, cl: dict, km: dict, halt: dict | None
     else:
         # fail closed: every stop that is not K4 (ADVERSE) or a broken probe (FAIL-BUILD) is HALTED, known rule or not
         conds["HALTED"] = bool(halt["halted"] and halt["rule"] != ADVERSE_HALT_RULE and halt["rule"] not in FAIL_BUILD_HALT_RULES)
-    if any(g is False for g in guard):
+    if halt is not None and halt["halted"] and halt["rule"] == ADVERSE_HALT_RULE:
+        conds["ADVERSE"] = True      # LITERALS row 21: K4 is two consecutive separated-worse probes on the EMA weights; it reads ADVERSE on the halt alone
+    elif any(g is False for g in guard):
         conds["ADVERSE"] = True
     elif any(g is None for g in guard):
         conds["ADVERSE"] = None
@@ -579,7 +603,7 @@ def outcome(problems: list, missing: list, cl: dict, km: dict, halt: dict | None
     else:
         conds["UNDERDOSED"] = bool(not dose["pass"])
     conds["KEY-MISMATCH"] = km.get("holds")
-    needed = [m for m, v in (("HALT.json", halt), ("DOSE.json", dose)) if v is None]
+    needed = [m for m, v in (("halt_status.json", halt), ("DOSE.json", dose)) if v is None]
     if missing:
         base_info = {"missing_dumps": missing}
     else:
@@ -590,7 +614,7 @@ def outcome(problems: list, missing: list, cl: dict, km: dict, halt: dict | None
         if v is True:
             if blocked_by:
                 return {"row": NO, "provisional_row": row, "blocked_by_unknown": blocked_by, "missing_run_side_inputs": needed, "why": f"{row} applies, but {blocked_by} (higher precedence) cannot be evaluated", **base_info}
-            return {"row": row, "next": NEXT[row], "conditions": conds, "missing_run_side_inputs": needed, **base_info}
+            return {"row": row, "next": next_arm(row, halt), "conditions": conds, "missing_run_side_inputs": needed, **base_info}
         if v is None and blocked_by is None:
             blocked_by = row
     if missing:
@@ -636,7 +660,7 @@ def read_all(dumps: dict, halt=None, dose=None, *, expect: dict | None = None, h
     res["separated_worse"] = separated_worse_rows(res)
     res["offline_pass"] = {"clauses": cl, "all_pass": (None if any(v["pass"] is None for v in cl.values()) else all(v["pass"] for v in cl.values()))}
     res["key_mismatch"] = km
-    res["run_side"] = {"halt": halt_p if halt_p is not None else "MISSING: HALT.json not supplied", "dose": dose_p if dose_p is not None else "MISSING: DOSE.json not supplied"}
+    res["run_side"] = {"halt": halt_p if halt_p is not None else "MISSING: halt_status.json not supplied", "dose": dose_p if dose_p is not None else "MISSING: DOSE.json not supplied"}
     res["problems"] = problems
     res["outcome"] = outcome(problems, asm["missing"], cl, km, halt_p, dose_p)
     for sv in res["sets"].values():

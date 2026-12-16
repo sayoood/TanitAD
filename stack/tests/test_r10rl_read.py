@@ -333,11 +333,11 @@ def test_missing_run_side_inputs_give_no_verdict_and_name_them():
     sample, hold = good_pair(g=2.0)
     res = RM.read_all(dumps_of(sample, hold), None, None, n_boot=NB, taniteval_dir=TEV)
     o = res["outcome"]
-    assert o["row"] == "NO_VERDICT" and o["provisional_row"] == "OFFLINE-PASS" and set(o["missing_run_side_inputs"]) == {"HALT.json", "DOSE.json"}
+    assert o["row"] == "NO_VERDICT" and o["provisional_row"] == "OFFLINE-PASS" and set(o["missing_run_side_inputs"]) == {"halt_status.json", "DOSE.json"}
     # a row that no unknown can outrank still stands: HALTED known, dose missing
     res = RM.read_all(dumps_of(sample, hold), {"halted": True, "rule": "K6"}, None, n_boot=NB, taniteval_dir=TEV)
     assert res["outcome"]["row"] == "HALTED"
-    # guard fails but HALT.json is missing: ADVERSE is provisional only (HALTED outranks it)
+    # guard fails but halt_status.json is missing: ADVERSE is provisional only (HALTED outranks it)
     sample, hold = good_pair(g=2.0, nc_rl_pick=0.95)
     res = RM.read_all(dumps_of(sample, hold), None, DOSE_OK, n_boot=NB, taniteval_dir=TEV)
     assert res["outcome"]["row"] == "NO_VERDICT" and res["outcome"]["provisional_row"] == "ADVERSE"
@@ -458,3 +458,80 @@ def test_the_trainers_own_halt_file_reads_halted(tmp_path):
     assert read(sample, hold, halt=rec)["outcome"]["row"] == "HALTED"
     rec.pop("halted")
     assert read(sample, hold, halt=rec)["outcome"]["row"] == "HALTED"
+
+
+# ------------------------------------------------------------------------------------------------ LITERALS rows 19-22 (R10-RL seal, reader side)
+def test_labels_and_fail_build_halts_read_fail_build_never_halted():
+    """Row 19: a missing-label stop or a stale fan (the trainer's own FAIL-BUILD) is a build or data defect, not a training instability."""
+    sample, hold = good_pair(g=2.0)
+    for rule in ("LABELS", "FAIL-BUILD", "PROBE-UNEVALUABLE"):
+        assert read(sample, hold, halt={"halted": True, "rule": rule, "value": 1.0})["outcome"]["row"] == "FAIL-BUILD", rule
+    assert read(sample, hold, halt={"halted": True, "rule": "K1"})["outcome"]["row"] == "HALTED"
+
+
+def check_k4_reads_adverse_on_the_halt_alone(M):
+    """Row 21: K4 = two consecutive separated-worse probes on the EMA weights.  With the stage-2 dumps absent the clauses 4 / 5 cannot be
+    evaluated, and the halt alone must still read ADVERSE (it used to read NO_VERDICT)."""
+    sample, hold = good_pair(g=2.0)
+    d = dumps_of(sample, hold)
+    for k in list(d):
+        d[k] = None
+    res = M.read_all(d, {"halted": True, "rule": "K4", "value": 2.0}, DOSE_OK, n_boot=NB, taniteval_dir=TEV)
+    assert res["outcome"]["row"] == "ADVERSE", res["outcome"]
+    # precedence is kept: FAIL-BUILD and HALTED outrank it, and a clean run with dumps absent is still not a verdict
+    assert M.read_all(d, {"halted": True, "rule": "K1"}, DOSE_OK, n_boot=NB, taniteval_dir=TEV)["outcome"]["row"] == "HALTED"
+    assert M.read_all(d, {"halted": True, "rule": "LABELS"}, DOSE_OK, n_boot=NB, taniteval_dir=TEV)["outcome"]["row"] == "FAIL-BUILD"
+    assert M.read_all(d, {"halted": False, "rule": None}, DOSE_OK, n_boot=NB, taniteval_dir=TEV)["outcome"]["row"] == "NO_VERDICT"
+
+
+def test_k4_halt_reads_adverse_with_the_dumps_absent():
+    check_k4_reads_adverse_on_the_halt_alone(RM)
+
+
+def test_mutation_k4_needs_stage2_fails_the_known_value(tmp_path):
+    old = '    if halt is not None and halt["halted"] and halt["rule"] == ADVERSE_HALT_RULE:\n        conds["ADVERSE"] = True'
+    M = _mutant(tmp_path, old, '    if False:\n        conds["ADVERSE"] = True', "mut_k4")
+    with pytest.raises(AssertionError):
+        check_k4_reads_adverse_on_the_halt_alone(M)
+
+
+def test_mutation_labels_not_fail_build_fails_the_known_value(tmp_path):
+    old = 'FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD")'
+    M = _mutant(tmp_path, old, 'FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE",)', "mut_labels")
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, halt={"halted": True, "rule": "LABELS"}, M=M)["outcome"]["row"] == "HALTED"   # the mutant is visibly different
+
+
+def test_the_next_arm_of_a_halted_run_is_chosen_by_the_rule():
+    """Row 20: a stronger KL cannot fix a pace stop or a dead gradient."""
+    sample, hold = good_pair(g=2.0)
+    nxt = {r: read(sample, hold, halt={"halted": True, "rule": r, "value": 1.0})["outcome"]["next"] for r in ("K1", "K2", "K3", "K5", "K6", "PACE", "K3-UNARMED", "K9-NEW")}
+    for r in ("K1", "K2", "K3"):
+        assert nxt[r] == "KL weight x5, restart from A1X-C", r
+    assert nxt["PACE"] == "cost: drop the discarded supervised loss compute from the forward, then the PI's cost decision"
+    assert nxt["K3-UNARMED"].startswith("gradient reachability check of gen")
+    for r in ("K5", "K6", "K9-NEW"):                       # no pre-registered arm: fail closed, never the KL text, and the rule is named
+        assert "KL weight" not in nxt[r] and repr(r) in nxt[r], (r, nxt[r])
+    assert "None" in read(sample, hold, halt={"halted": True, "rule": None})["outcome"]["next"]
+    # the other rows are unchanged
+    assert read(sample, hold, halt={"halted": True, "rule": "K4"})["outcome"]["next"] == RM.NEXT["ADVERSE"]
+    assert read(sample, hold)["outcome"]["next"] == RM.NEXT["OFFLINE-PASS"]
+
+
+def test_a_clean_halt_status_record_reads_through_to_the_clause_rows():
+    """Row 22: the trainer's halt_status.json at a clean finish, with its extra keys, is a clean run, not a halt."""
+    sample, hold = good_pair(g=2.0)
+    clean = {"halted": False, "rule": None, "value": None, "update": 2000}
+    res = read(sample, hold, halt=clean)
+    assert res["run_side"]["halt"]["halted"] is False
+    assert res["outcome"]["row"] == "OFFLINE-PASS" and set(res["offline_pass"]["clauses"]) == {"1", "2", "3", "4", "5"}
+    halted = read(sample, hold, halt={"halted": True, "rule": "K2", "value": 3.5, "update": 700})
+    assert halted["outcome"]["row"] == "HALTED" and halted["run_side"]["halt"]["rule"] == "K2"
+    assert "halt_status.json" in (RM.__doc__ or "")
+
+
+def test_the_strategic_and_distance_keeping_cells_name_what_is_absent():
+    """Seal B8: reported UNAVAILABLE, with the exact missing inputs, never faked."""
+    sample, hold = good_pair(g=0.0)
+    f = read(sample, hold)["sets"]["sample"]["seeds"][0]["families"]
+    assert f["STRATEGIC"]["status"] == "UNAVAILABLE" and f["STRATEGIC"]["n"] > 0 and "driving command" in f["STRATEGIC"]["reason"]

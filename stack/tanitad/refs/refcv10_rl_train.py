@@ -576,7 +576,7 @@ def finish(model, state: RlTrainState, prop: Proposal, labels, mask, info: dict 
             stats[kk] = float(info[kk])
     if n_lab == 0:
         z = torch.zeros((), device=dev)
-        return {"total": z, "rl": z, "kl": z, "live": False, "veto_only": False, **stats}
+        return {"total": z, "rl": z, "kl": z, "live": False, "veto_only": False, "reward_labelled": None, **stats}
     lab = torch.as_tensor(lab_np, device=dev)
     ok = torch.as_tensor(lab_ok, device=dev)
     terms = lab[:, lay.sl("chains")].reshape(b, k, g, 5).clone()
@@ -612,7 +612,9 @@ def finish(model, state: RlTrainState, prop: Proposal, labels, mask, info: dict 
         fr = {kk: (None if o[kk] is None else (o[kk] * b - (b - n_lab)) / n_lab) for kk in frac_keys}    # neutral rows were admitted by construction: take them out
     res = {"total": total, "rl": rl, "kl": kl, "rl_term": cfg.w_rl * rl, "kl_term": cfg.kl_beta * kl, "live": True, "advantage": o["advantage"],
            "reward": o["reward"], "reward_mean": o["reward_mean"], "reward_bar": bar.detach(), "veto_only": bool(o["veto_only"]),
-           "k2": float(V.k2_out_of_box_share(prop.rec.u_final[ok])), "n_cand": o["n_cand"], **stats, **fr}
+           "k2": float(V.k2_out_of_box_share(prop.rec.u_final[ok])), "n_cand": o["n_cand"], **stats, **fr,
+           # LITERALS row 18: the mean chain reward (PDMS, 0..1) over the LABELLED clips ONLY -- an unlabelled clip carries neutral all-ones terms, i.e. PDMS 1.0
+           "reward_labelled": float(o["reward"][ok].detach().to(torch.float64).mean())}
     for kk in ("frac_veto", "frac_nonzero", "frac_positive"):
         res[kk] = o[kk] * b / n_lab                                                 # an indicator mean: neutral rows are 0
     if backward:
@@ -772,6 +774,59 @@ def write_halt(out_dir, fired: list, update: int, rhash: str) -> dict:
     return rec
 
 
+DOSE_FILE = "DOSE.json"
+HALT_STATUS_FILE = "halt_status.json"
+
+
+def _write_json_atomic(path, rec: dict) -> None:
+    tmp = os.fspath(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(rec, fh, indent=1, default=float)
+    os.replace(tmp, os.fspath(path))
+
+
+def _mean_or_none(xs):
+    xs = [float(x) for x in xs if x is not None and math.isfinite(float(x))]
+    return float(np.mean(xs)) if xs else None
+
+
+def write_dose(out_dir) -> dict | None:
+    """LITERALS row 18: ``DOSE.json`` = ``{"reward_first_tenth", "reward_last_tenth"}``, the means of the per-update labelled-clip chain reward (PDMS units 0..1, the
+    ``reward_labelled`` of each ``update`` row of ``metrics.jsonl``) over the first and the last ``max(1, round(0.1 n))`` updates run (``n`` = updates with a reward;
+    a resumed run counts the earlier segments, because the file is appended).  Read from the metrics so a clean finish and a halt use one code path.
+    -> the record, or ``None`` (and no file) when no update carries a reward (nothing was labelled: there is no dose to state)."""
+    path = os.path.join(os.fspath(out_dir), "metrics.jsonl")
+    by_u = {}
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                r = json.loads(line)
+                if r.get("kind") == "update" and r.get("reward_labelled") is not None:
+                    by_u[int(r["update"])] = float(r["reward_labelled"])
+    if not by_u:
+        return None
+    seq = [by_u[u] for u in sorted(by_u)]
+    t = max(1, int(round(0.1 * len(seq))))
+    rec = {"reward_first_tenth": float(np.mean(seq[:t])), "reward_last_tenth": float(np.mean(seq[-t:])), "n_updates": len(seq), "tenth": t,
+           "units": "PDMS 0..1, mean chain reward over labelled clips"}
+    _write_json_atomic(os.path.join(os.fspath(out_dir), DOSE_FILE), rec)
+    return rec
+
+
+def write_halt_status(out_dir, halted: dict | None, update: int) -> dict:
+    """LITERALS row 22: ``halt_status.json`` on EVERY ending -- ``{"halted": false, "rule": null, "value": null, "update": last}`` at a clean finish, ``{"halted": true,
+    "rule", "value", "update"}`` at a halt.  ``HALT.json`` / ``STOP`` stay the supervisor's latch (:func:`write_halt`)."""
+    if halted is None:
+        rec = {"halted": False, "rule": None, "value": None, "update": int(update)}
+    else:
+        rec = {"halted": True, "rule": str(halted["rule"]), "value": halted.get("value"), "update": int(halted.get("update", update))}
+    _write_json_atomic(os.path.join(os.fspath(out_dir), HALT_STATUS_FILE), rec)
+    return rec
+
+
 def _assert_gen_trainable(model) -> None:
     names = RL.trainable_names(model)
     bad = RL.check_trainable(names, model)
@@ -881,15 +936,19 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
         res["micro_step_s"] = s
         _row("micro", {"update": u + 1, "micro": prop.micro_idx, "r10_rl": float(res["rl"].detach()), "r10_kl": float(res["kl"].detach()), "n_labelled": res["n_labelled"],
                        "n_clips": res["n_clips"], "live": bool(res["live"]), "micro_step_s": s, "propose_s": res["propose_s"],
+                       "reward_labelled": res["reward_labelled"], "frac_admitted": res.get("frac_admitted"), "frac_veto": res.get("frac_veto"),
+                       "veto_only": bool(res["veto_only"]),
                        **{kk: res[kk] for kk in ("label_total_s", "collect_wait_s", "latency_s", "bar_det_dev", "human_nc_dac_pass") if kk in res}})
         return res
 
     try:
         for u in range(int(start_update), n_updates):
+            lr_factor = 1.0
             if lr_mult is not None:
+                lr_factor = float(lr_mult(u))
                 for g in opt.param_groups:
                     g.setdefault("initial_lr", float(g["lr"]))
-                    g["lr"] = g["initial_lr"] * float(lr_mult(u))
+                    g["lr"] = g["initial_lr"] * lr_factor
             opt.zero_grad(set_to_none=True)
             results, prev = [], None
             try:
@@ -920,13 +979,17 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
             live = [r for r in results if r["live"]]
             k2 = float(np.mean([r["k2"] for r in live])) if live else 0.0
             pdn = _gen_delta_norm(model, reference)
-            hist.append({"grad_norm": gn, "x0_out_of_box_frac_final_a_lon": k2, "param_delta_norm": pdn})
+            hist.append({"grad_norm": gn, "x0_out_of_box_frac_final_a_lon": k2, "param_delta_norm": pdn, "lr_factor": lr_factor})       # row 17: K3's S(t)
             done_updates = u + 1
             n_lab = int(sum(r["n_labelled"] for r in results))
+            lab_r = [r for r in results if r["reward_labelled"] is not None]
+            rew_u = float(sum(r["reward_labelled"] * r["n_labelled"] for r in lab_r) / sum(r["n_labelled"] for r in lab_r)) if lab_r else None   # row 18: clip-weighted
+            fr_u = {kk: _mean_or_none([r.get(kk) for r in lab_r]) for kk in ("frac_admitted", "frac_veto")}
             _row("update", {"update": u + 1, "step": u + 1, "r10_rl": float(np.mean([float(r["rl"].detach()) for r in results])), "r10_kl": float(np.mean([float(r["kl"].detach()) for r in results])),
                             "n_labelled": n_lab, "n_clips": int(sum(r["n_clips"] for r in results)), "grad_norm": gn, "grad_norm_post_clip": gn_post, "grad_clip": float(cfg.grad_clip),
                             "k2": k2, "param_delta_norm": pdn, "lr": float(opt.param_groups[0]["lr"]), "update_s": float(sum(r["micro_step_s"] for r in results)),
-                            "micro_step_s_median": float(np.median([r["micro_step_s"] for r in results])), "finite": finite, "w_rl": float(cfg.w_rl)})
+                            "micro_step_s_median": float(np.median([r["micro_step_s"] for r in results])), "finite": finite, "w_rl": float(cfg.w_rl),
+                            "reward_labelled": rew_u, **fr_u, "veto_only": bool(any(r["veto_only"] for r in results)), "lr_factor": lr_factor})
             if not finite:
                 halted = write_halt(out_dir, [{"rule": "K1", "value": gn, "threshold": float(cfg.halt_k1),
                                                "reason": f"K1 non-finite pre-clip grad norm {gn!r} at update {u + 1}: the step was NOT taken"}], u + 1, rhash)
@@ -953,5 +1016,7 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
             pipe.close()
         except Exception:
             pass
+    write_dose(out_dir)                                                              # rows 18 / 22: on EVERY ending (clean or halted); a crash raises past here
+    write_halt_status(out_dir, halted, done_updates)
     return {"updates_done": done_updates, "halted": None if halted is None else halted["rule"], "halt": halted, "history": hist, "micro_step_s": micro_s, "ema": ema,
             "state": state, "opt": opt}

@@ -127,7 +127,20 @@ def _prepare(d: dict, name: str, tokens, expect_k) -> dict:
     if pick.shape != (len(toks),) or pick.min() < 0 or pick.max() >= t.shape[1]:
         raise ProbeUnevaluable(f"{name} dump: pick out of range")
     out.update(fan_terms=t, fan_end_xy=e, pick=pick, log_name=[str(x) for x in out["log_name"]])
+    out["sel_idx"] = np.asarray(d["sel_idx"])[order] if "sel_idx" in d else None       # optional: the candidate selection (LITERALS row 22 overlap)
     return out
+
+
+def selection_overlap(base_sel, rl_sel):
+    """LITERALS rows 16 / 22: the mean over tokens of the fraction of the RL model's selected candidates (``sel_idx [n, S]``: the 16 + 4 indices its rank key picks) that
+    A1X-C's base selection shares.  ``None`` unless BOTH dumps carry ``sel_idx`` with the same shape."""
+    if base_sel is None or rl_sel is None:
+        return None
+    b, r = np.asarray(base_sel, np.int64), np.asarray(rl_sel, np.int64)
+    if b.ndim != 2 or b.shape != r.shape or b.shape[1] < 1:
+        raise ProbeUnevaluable(f"sel_idx shapes differ: base {b.shape}, rl {r.shape}")
+    shared = [len(set(b[i].tolist()) & set(r[i].tolist())) / b.shape[1] for i in range(b.shape[0])]
+    return float(np.mean(shared))
 
 
 def _pair(a, b, clusters, n_boot, taniteval_dir):
@@ -158,6 +171,7 @@ def read_probe(base: dict, rl: dict, *, tokens=None, expect_k=RR.EXPECT_K, n_boo
     row["best_of_fan_delta"] = bf["delta"]
     row["spread_rl"] = _num(PR.endpoint_spread(r["fan_end_xy"]))
     row["spread_base"] = _num(PR.endpoint_spread(b["fan_end_xy"]))
+    row["selection_overlap"] = _num(selection_overlap(b["sel_idx"], r["sel_idx"]))      # None when a dump has no sel_idx
     return row
 
 

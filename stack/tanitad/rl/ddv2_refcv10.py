@@ -630,6 +630,22 @@ def _positive_literal(name: str, v) -> float:
     return v
 
 
+def k3_lr_ratio(history: list) -> float:
+    """``S(t) / S(40)`` for ``t = len(history)``: S = the CUMULATIVE lr factor over updates 1..t (LITERALS row 17).  Each history row carries
+    ``lr_factor`` (the lr multiplier its update ran at; 1.0 without a schedule).  A history without the key on every row up to ``t`` (an older checkpoint)
+    or with ``S(40) <= 0`` falls back to the fixed ``t / 40`` envelope of row 5c."""
+    n = len(history)
+    fac = [h.get("lr_factor") for h in history[:n]]
+    if n < K3_ARM_UPDATE or any(f is None for f in fac):
+        return n / K3_ARM_UPDATE
+    fac = [float(f) for f in fac]
+    s40 = sum(fac[:K3_ARM_UPDATE])
+    st = sum(fac)
+    if not (math.isfinite(s40) and s40 > 0.0 and math.isfinite(st)):
+        return n / K3_ARM_UPDATE
+    return st / s40
+
+
 def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None = None, micro_step_s=None,
                    window: int = HALT_WINDOW) -> list | None:
     """The R10-RL pilot kill-switch.  ``history`` = one dict per UPDATE, oldest first (update ``t`` is ``history[t-1]``), carrying
@@ -638,7 +654,9 @@ def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None =
 
     * K1: median over the last ``window`` updates of ``grad_norm`` > ``k1``
     * K2: median over the last ``window`` updates of the K2 statistic > ``max(k2, K2_FLOOR)``
-    * K3: armed at update 40 from the run's own distance: at update ``t >= 40`` halt if ``d(t) > 3 * d(40) * t / 40``
+    * K3: armed at update 40 from the run's own distance: at update ``t >= 40`` halt if ``d(t) > 3 * d(40) * S(t) / S(40)``, S = the cumulative lr
+      factor (``history[i]["lr_factor"]``; LITERALS row 17: the 100-update warm-up makes a fixed ``t / 40`` envelope fire on healthy coherent drift).
+      Without ``lr_factor`` on the rows S(t) = t, the old envelope.
     * PACE: median seconds per micro-step over micro-steps 200..1,200 > 8.5 (judged once micro-step 1,200 exists)
 
     ``k1`` and ``k2`` are REQUIRED and must be > 0 (and finite): missing, 0, negative, NaN or non-numeric RAISES
@@ -667,7 +685,8 @@ def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None =
     if n >= K3_ARM_UPDATE:
         d40 = float(history[K3_ARM_UPDATE - 1]["param_delta_norm"])
         dt = float(history[-1]["param_delta_norm"])
-        thr = K3_FACTOR * d40 * n / K3_ARM_UPDATE
+        ratio = k3_lr_ratio(history)
+        thr = K3_FACTOR * d40 * ratio
         if not (math.isfinite(d40) and d40 > 0.0):
             # MM 2026-12-15: trained tensors that have not moved after 40 updates are the zero-gradient defect, not a healthy run; with
             # d(40) = 0 the envelope is 0 and K3 would later fire on ANY movement under a misleading reason, so halt now and say why
@@ -675,7 +694,7 @@ def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None =
                           "reason": f"K3 cannot arm: param_delta_norm at update {K3_ARM_UPDATE} is {d40!r} (the trained tensors did not move)"})
         elif dt > thr:
             fired.append({"rule": "K3", "value": dt, "threshold": thr, "update": n,
-                          "reason": f"K3 param_delta_norm {dt:.4f} > {thr:.4f} (3 x d(40)={d40:.4f} x {n}/40)"})
+                          "reason": f"K3 param_delta_norm {dt:.4f} > {thr:.4f} (3 x d(40)={d40:.4f} x S({n})/S(40)={ratio:.4f})"})
     if micro_step_s is not None and len(micro_step_s) >= PACE_LAST:
         m = statistics.median(float(s) for s in list(micro_step_s)[PACE_FIRST - 1:PACE_LAST])
         if m > PACE_CAP_S:
