@@ -589,3 +589,17 @@
 - PREREG_HPROBE.md (sha 5bd77dc5, 05:44Z, before any recorded h) and hprobe.py: self-test PASS (both synthetic cases named right, one-pass solve equals single fits to 1.3e-15). It is not in the driver: run it by hand after codecarry.rc, at 6 GiB free or more: hprobe.py BS4 BS4_s0 BS4_s1, then BS.
 - Free commit 2.7 to 4.0 GiB at 05:55Z; my self-test (05:47Z to 05:55Z) ran below the agreed 6 GiB floor, REFe told. Nothing of mine starts below the floor, small jobs included.
 - PI asked: restart Antigravity (15.3 GB)? Open: upload of the 40 models.
+
+## 2026-12-14T16:10Z both waiting jobs stopped so that REFe's scoring gets the memory
+
+- 16:07Z: stopped my own run_codecarry (tree of PID 47852) and sup.py with run_bs4_read.py (tree of PID 58240). Both were only waiting for memory, no child was working; every finished step is skipped on a restart. No rc file was left behind.
+- Reason: run_codecarry starts at 11 GiB free, REFe's L2 scoring at 11.8; mine would have taken the memory first. Agreed with REFe: no new job above about 1 GB on the dev box until REFe writes that scoring is done (about 5 h of GPU time once it starts). No GPU job either.
+- Restart after that message, in this order, each with `python -I C:/Users/Admin/deepbank/sup/launch_wmi.py <cmd>`: 1. C:/Users/Admin/deepbank/sup/run_codecarry.cmd (first, 11 GiB); 2. C:/Users/Admin/deepbank/sup/run_sup.cmd (14.5 GiB, head fit BS4_s1 and the repeat).
+- F: clean-up: two lists ready (DELETE_LIST_PROPOSED_20261214.txt; 33.3 + 33.6 GB), all searches clean, nothing deleted, waits for the PI's yes. F: had 44 GB free at 14:37Z, not from this session.
+
+## 2026-12-16T16:20Z held jobs wait behind REFe's training; F: at 3.6 GB
+
+- REFe's L2_BCE scoring is done (OUTCOME 3, landed by REFe in 48b1e3d1). REFe's next run (l2fu_lr) waits at its memgate since 09:01Z: needs 13,500 MB free commit, the dev box gives 1.7 to 10.5 GB. The GPU is idle for that reason. Running programs hold 24 GiB of the 42 GiB committed; the rest is not held by any process I can see.
+- PI 2026-12-16: "Not now" to restarting Antigravity (it holds 1.7 GiB now, so it would not unblock REFe either).
+- C:/Users/Admin/deepbank/sup/after_refe.py runs detached (run_after_refe.cmd, log after_refe.log): it starts run_codecarry.cmd only when REFe's chain is not waiting at a memgate for 3 checks 10 min apart AND free commit >= 11 GiB; after codecarry.rc it starts run_sup.cmd the same way at 14.5 GiB. Stop: create sup/after_refe.stop. Tested on scratch files (waiting / passed / no chain).
+- F: 3.6 GB free at 16:13Z (44 GB on 12-14); the growth is in other sessions' folders (ntgate, v8proof, thorread), not in mine. My two delete lists (66.9 GB) still wait for the PI's yes.
