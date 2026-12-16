@@ -12313,6 +12313,8 @@ def train(args) -> dict:
         _run_config["r9_train_only" if _mof.is_r9(args) else "map_only_ft"] = _mof_rec
         (out_dir / "config.json").write_text(json.dumps(_run_config, indent=1), encoding="utf-8")
         _mof_src = None                   # the guard keeps the frozen reference; the map-only source is not needed
+    if _rlt.is_on(args):                  # refcv10 R10-RL: the RL update loop REPLACES the supervised loop (`compute_losses_v3` is never called); the batch source is WP-B2 part 2b
+        return _rlt.run(model, args, batches=None, forward=None, out_dir=out_dir, opt=opt, lr_mult=sched, start_update=step)
     t0, model = time.time(), model.train()
     # the data POSITION, saved in ckpt.pt -- a resumed run continues the same permutation
     _dpos = {"epoch": _train_sampler.epoch, "batch": _train_sampler.skip_batches}

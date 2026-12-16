@@ -51,7 +51,7 @@ __all__ = ["POOL_N", "HOLD_N_LOGS", "ROW9_N", "ROW9_LIST_SHA256", "MIN_SETS_FOR_
            "RlHalt", "RlTrainConfig", "PlanLayout", "plan_layout", "sha256_file", "sorted_tokens_sha256", "PoolSpec", "read_pool", "read_hold", "read_human",
            "Row9", "read_row9", "pool_dataset_indices", "check_batch_tokens", "RlLabelPipe", "make_labeller", "RlTrainState", "Proposal", "capture_forward",
            "propose", "finish", "micro_step", "FLAG_DEFAULTS", "CFG_LITERAL_DESTS", "PINNED_FILES", "is_on", "flags_set", "check_flags", "attach",
-           "build_optimizer", "optimizer_problems"]
+           "build_optimizer", "optimizer_problems", "PROBE_FRACTIONS", "probe_updates", "run_hash", "write_halt", "run"]
 
 # ----------------------------------------------------------------------------------------------------------------------------------------- #
 # literals (LITERALS_DECIDED_MM)                                                                                                             #
@@ -735,3 +735,216 @@ def optimizer_problems(opt, model, args) -> list:
         out.append(f"optimizer default weight_decay {opt.defaults.get('weight_decay')} != 0.0")
     out += RL.check_trainable(RL.optimizer_names(model, opt), model)
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+# WP-B2 part 2a: the update loop (WPB_TRAINER_PLAN sec. 3 rows L, E, H, T).  The data source, the init warm start, ckpt / resume and the probe     #
+# subprocess are part 2b / B3: this loop takes an INJECTED batch iterator and a probe CALLABLE.                                                #
+# ----------------------------------------------------------------------------------------------------------------------------------------- #
+PROBE_FRACTIONS = (0.2, 0.4, 0.6, 0.8, 1.0)       # LITERALS row 2: probes after 20 / 40 / 60 / 80 / 100 % of the updates (284, 569, 853, 1,138, 1,422 of 1,422)
+HALT_VERDICT = "HALTED (PREREG_R10RL sec. 4 / WPB_TRAINER_PLAN row H)"
+
+
+def probe_updates(total: int) -> tuple:
+    """The 1-based update counts after which the in-run probe runs: ``round(f * total)`` (284, 569, 853, 1,138, 1,422 at 1,422)."""
+    return tuple(sorted({max(1, int(math.floor(f * int(total) + 0.5))) for f in PROBE_FRACTIONS}))
+
+
+def run_hash(args) -> str:
+    """A hash of the RL argv (every RL dest + lr / steps / batch / seed / ema-decay): the latch and the checkpoint carry it."""
+    keys = list(FLAG_DEFAULTS) + ["lr", "steps", "batch", "seed", "ema_decay", "weight_decay", "warmup"]
+    d = {k: (None if getattr(args, k, None) is None else str(getattr(args, k))) for k in sorted(keys)}
+    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
+
+
+def write_halt(out_dir, fired: list, update: int, rhash: str) -> dict:
+    """Latch a tripped kill-switch: ``HALT.json`` {rule, value, threshold, update, step, reason, verdict, run_hash, utc} + ``STOP``.  ``sup_refcv7.sh`` reads ``rule``, ``value``,
+    ``reason`` and ``step`` back from it and exits 8; it never relaunches.  ``fired`` = dicts as :func:`halt_check_r10` returns them (the first is the headline)."""
+    out_dir = os.fspath(out_dir)
+    first = dict(fired[0])
+    rec = {"rule": str(first["rule"]), "value": first.get("value"), "threshold": first.get("threshold"), "update": int(update), "step": int(update),
+           "reason": str(first.get("reason", "")), "verdict": HALT_VERDICT, "run_hash": rhash, "also": [dict(f) for f in fired[1:]],
+           "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    with open(os.path.join(out_dir, "HALT.json"), "w", encoding="utf-8") as fh:
+        json.dump(rec, fh, indent=1, default=float)
+    with open(os.path.join(out_dir, "STOP"), "w", encoding="utf-8") as fh:
+        fh.write(f"halt: {rec['reason']}\n")
+    return rec
+
+
+def _assert_gen_trainable(model) -> None:
+    names = RL.trainable_names(model)
+    bad = RL.check_trainable(names, model)
+    if bad:
+        raise RlTrainError(f"[r10-rl-train] the trainable set is not the gen list ({len(bad)} differences, first: {bad[0]})")
+
+
+def _gen_delta_norm(model, reference: LS.GenReference) -> float:
+    """L2 distance of the gen tensors to the reference (the K3 statistic)."""
+    params = dict(model.named_parameters())
+    s = 0.0
+    with torch.no_grad():
+        for n in reference.names:
+            s += float((params[n].detach().double() - reference.snap[n].double()).pow(2).sum())
+    return math.sqrt(s)
+
+
+def _post_clip_norm(params) -> float:
+    s = 0.0
+    for p in params:
+        if p.grad is not None:
+            s += float(p.grad.detach().double().pow(2).sum())
+    return math.sqrt(s)
+
+
+def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrainState | None = None, human: dict | None = None, row9: Row9 | None = None,
+        reference: LS.GenReference | None = None, pool: PoolSpec | None = None, hold_logs=frozenset(), token_to_log=None, opt=None, lr_mult=None, ema=None, probe=None,
+        clock=time.perf_counter, start_update: int = 0, history: list | None = None, micro_step_s: list | None = None, halt_window: int = V.HALT_WINDOW,
+        loss_kw: dict | None = None) -> dict:
+    """The RL update loop.  ``args.steps`` updates of ``cfg.accum`` micro-steps each.
+
+    * ``batches``: an iterator of ``(inputs, metas)`` (``metas[i]["token"]`` per clip); ``forward(model, inputs) -> out`` is the eval forward (it must emit ``sel_score_v3``): both are
+      INJECTED (the real pool data source is part 2b).  Per micro-step: ``capture_forward`` -> :func:`propose` (k) -> ``pipe.collect()`` -> :func:`finish` (k-1) -> ``pipe.submit`` (k);
+      the last micro-step of an update is drained before ``opt.step()``.
+    * ``labeller`` builds the pipe (or pass a built ``state``); ``human`` / ``row9`` feed the state; ``reference`` = the :class:`GenReference` of the INIT SOURCE (``None`` is accepted
+      ONLY at ``start_update == 0``, where the live model IS the init).
+    * per update: ``clip_grad_norm_`` over the gen tensors (``--r10-rl-grad-clip``), ``opt.step``, EMA (``--ema-decay``, gen tensors only), then K1-K3 / PACE through
+      ``halt_check_r10`` (K3 is skipped for the ``w_rl == 0`` control, whose gen must not move) and ``probe(update=, model=, ema=, out_dir=)`` at :func:`probe_updates` (returns ``None`` or
+      a list of halt dicts).  A fired rule writes ``HALT.json`` + ``STOP`` (:func:`write_halt`) and the loop returns; ``RlHalt`` (LABELS / FAIL-BUILD) latches the same way.
+    * ``clock`` is called ONCE at the start and ONCE per finished micro-step: ``micro_step_s`` = the wall time between consecutive completions (data and label waits included).
+    * ``metrics.jsonl``: a ``micro`` row per micro-step and an ``update`` row per update, both with the loss key ``r10_rl`` (+ ``r10_kl``, ``n_labelled``, timings).
+    -> ``{"updates_done", "halted", "halt", "history", "micro_step_s", "ema", "state", "opt"}``."""
+    cfg = getattr(model, "_r10rl_cfg", None)
+    if cfg is None:
+        raise RlTrainError("[r10-rl-train] run() before attach(): the model is not an RL build")
+    if batches is None or forward is None:
+        raise RlTrainError("[r10-rl-train] run() has no batch source: the real pool data source is WP-B2 part 2b (inject `batches` and `forward`)")
+    out_dir = os.fspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    if os.path.exists(os.path.join(out_dir, "HALT.json")):
+        raise RlTrainError(f"[r10-rl-train] {out_dir}/HALT.json exists: a tripped kill-switch is final (delete it DELIBERATELY to resume)")
+    n_updates = int(args.steps)
+    if n_updates < 1 or not 0 <= int(start_update) < n_updates:
+        raise RlTrainError(f"[r10-rl-train] start_update {start_update} outside 0..{n_updates - 1}")
+    gen_names = tuple(RL.gen_tensor_names(model))
+    gen_set = set(gen_names)
+    _assert_gen_trainable(model)
+    if state is None:
+        if labeller is None or human is None:
+            raise RlTrainError("[r10-rl-train] run() needs a `state`, or a `labeller` and the `human` plans")
+        if reference is None:
+            if int(start_update) != 0:
+                raise RlTrainError("[r10-rl-train] a resumed run needs the reference of the INIT SOURCE: never rebuilt from the live model (B4)")
+            reference = LS.GenReference(model)
+        state = RlTrainState(cfg=cfg, reference=reference, pipe=RlLabelPipe(labeller, cfg.layout), human=human, row9=row9 or Row9(frozenset(), {}), pool=pool,
+                             hold_logs=frozenset(hold_logs), token_to_log=token_to_log)
+    pipe, reference = state.pipe, state.reference
+    model.eval()                                   # the LEGAL rows and the deployed ladder exist only in eval mode (capture_forward refuses train mode)
+    if opt is None:
+        opt = build_optimizer(model, args)
+    probs = optimizer_problems(opt, model, args)
+    if probs:
+        raise RlTrainError("[r10-rl-train] " + "; ".join(probs))
+    decay = float(getattr(args, "ema_decay", 0.0) or 0.0)
+    if ema is None:
+        if not 0.0 < decay < 1.0:
+            raise RlTrainError(f"[r10-rl-train] --ema-decay {getattr(args, 'ema_decay', None)!r}: the pilot's EMA is 0.998; the argv must name it")
+        from tanitad.train import weight_ema as _wema
+        ema = _wema.WeightEMA(model, decay, exclude=lambda n: n not in gen_set)         # the shadow holds the gen tensors ONLY
+    if set(ema.shadow) != gen_set:
+        raise RlTrainError(f"[r10-rl-train] the EMA shadow is not the gen list ({len(set(ema.shadow) ^ gen_set)} differences)")
+    params = dict(model.named_parameters())
+    gen_params = [params[n] for n in gen_names]
+    rhash = run_hash(args)
+    probe_at = set(probe_updates(n_updates))
+    hist = list(history or [])
+    micro_s = list(micro_step_s or [])
+    accum = int(cfg.accum)
+    mf = open(os.path.join(out_dir, "metrics.jsonl"), "a", encoding="utf-8")
+    halted = None
+    done_updates = int(start_update)
+    t_prev = clock()
+
+    def _row(kind, d):
+        mf.write(json.dumps({"kind": kind, **d}, default=float) + "\n")
+        mf.flush()
+
+    def _fin(prop, labels, mask, info, u):
+        nonlocal t_prev
+        res = finish(model, state, prop, labels, mask, info, loss_kw=loss_kw)
+        t = clock()
+        s = float(t - t_prev)
+        t_prev = t
+        micro_s.append(s)
+        res["micro_step_s"] = s
+        _row("micro", {"update": u + 1, "micro": prop.micro_idx, "r10_rl": float(res["rl"].detach()), "r10_kl": float(res["kl"].detach()), "n_labelled": res["n_labelled"],
+                       "n_clips": res["n_clips"], "live": bool(res["live"]), "micro_step_s": s, "propose_s": res["propose_s"],
+                       **{kk: res[kk] for kk in ("label_total_s", "collect_wait_s", "latency_s", "bar_det_dev", "human_nc_dac_pass") if kk in res}})
+        return res
+
+    try:
+        for u in range(int(start_update), n_updates):
+            if lr_mult is not None:
+                for g in opt.param_groups:
+                    g.setdefault("initial_lr", float(g["lr"]))
+                    g["lr"] = g["initial_lr"] * float(lr_mult(u))
+            opt.zero_grad(set_to_none=True)
+            results, prev = [], None
+            try:
+                for k in range(accum):
+                    _assert_gen_trainable(model)                                     # EVERY micro-step (a requires_grad toggle moves outputs by ~2e-7: WP_A2 item 3)
+                    inputs_b, metas = next(batches)
+                    out, cap = capture_forward(model, lambda: forward(model, inputs_b))
+                    prop = propose(model, state, out, cap, metas, u * accum + k)
+                    done = pipe.collect()                                            # the labels of k-1
+                    if done is not None:
+                        results.append(_fin(prev, *done, u))
+                    pipe.submit(prop)
+                    prev = prop
+                done = pipe.collect()                                                # drain: the last micro-step is finished BEFORE opt.step()
+                results.append(_fin(prev, *done, u))
+            except RlHalt as e:
+                halted = write_halt(out_dir, [{"rule": e.rule, "value": None, "threshold": None, "reason": e.reason}], u + 1, rhash)
+                break
+            extra = [n for n, p in params.items() if p.grad is not None and n not in gen_set]
+            if extra:
+                raise RlTrainError(f"[r10-rl-train] gradient on a tensor outside the gen list: {extra[0]} (+{len(extra) - 1})")
+            gn = float(torch.nn.utils.clip_grad_norm_(gen_params, float(cfg.grad_clip)))        # pre-clip norm (the K1 statistic)
+            gn_post = _post_clip_norm(gen_params)
+            finite = math.isfinite(gn)
+            if finite:
+                opt.step()
+                ema.update(model)
+            live = [r for r in results if r["live"]]
+            k2 = float(np.mean([r["k2"] for r in live])) if live else 0.0
+            pdn = _gen_delta_norm(model, reference)
+            hist.append({"grad_norm": gn, "x0_out_of_box_frac_final_a_lon": k2, "param_delta_norm": pdn})
+            done_updates = u + 1
+            n_lab = int(sum(r["n_labelled"] for r in results))
+            _row("update", {"update": u + 1, "r10_rl": float(np.mean([float(r["rl"].detach()) for r in results])), "r10_kl": float(np.mean([float(r["kl"].detach()) for r in results])),
+                            "n_labelled": n_lab, "n_clips": int(sum(r["n_clips"] for r in results)), "grad_norm": gn, "grad_norm_post_clip": gn_post, "grad_clip": float(cfg.grad_clip),
+                            "k2": k2, "param_delta_norm": pdn, "lr": float(opt.param_groups[0]["lr"]), "update_s": float(sum(r["micro_step_s"] for r in results)),
+                            "micro_step_s_median": float(np.median([r["micro_step_s"] for r in results])), "finite": finite, "w_rl": float(cfg.w_rl)})
+            if not finite:
+                halted = write_halt(out_dir, [{"rule": "K1", "value": gn, "threshold": float(cfg.halt_k1),
+                                               "reason": f"K1 non-finite pre-clip grad norm {gn!r} at update {u + 1}: the step was NOT taken"}], u + 1, rhash)
+                break
+            fired = V.halt_check_r10(hist, k1=cfg.halt_k1, k2=cfg.halt_k2, micro_step_s=micro_s, window=halt_window) or []
+            if float(cfg.w_rl) == 0.0:                                               # the w_rl == 0 control must not move: K3 (and K3-UNARMED) would fire on that by design
+                fired = [f for f in fired if not str(f["rule"]).startswith("K3")]
+            if not fired and probe is not None and (u + 1) in probe_at:
+                try:
+                    fired = list(probe(update=u + 1, model=model, ema=ema, out_dir=out_dir) or [])
+                except RlHalt as e:
+                    fired = [{"rule": e.rule, "value": None, "threshold": None, "reason": e.reason}]
+            if fired:
+                halted = write_halt(out_dir, fired, u + 1, rhash)
+                break
+    finally:
+        mf.close()
+        try:
+            pipe.close()
+        except Exception:
+            pass
+    return {"updates_done": done_updates, "halted": None if halted is None else halted["rule"], "halt": halted, "history": hist, "micro_step_s": micro_s, "ema": ema,
+            "state": state, "opt": opt}
