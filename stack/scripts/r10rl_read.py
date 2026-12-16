@@ -40,6 +40,8 @@ DEFINITIONS (each is a reading of the card; the open ones are named):
   HALTED: the run halted on ANY rule other than K4 and PROBE-UNEVALUABLE -- K1, K2, K3, K5, K6, and also PACE and K3-UNARMED from `halt_check_r10`
   (sec. 4: "A stopped run ... is reported as HALTED with the rule and the value"); an unknown rule also reads HALTED, so a halted run can never fall
   through to OFFLINE-PASS or NULL (MM 2026-12-15).  A halt on PROBE-UNEVALUABLE (a broken in-run probe) reads FAIL-BUILD.
+  Row 23: the fired set is the headline `rule` PLUS the `also` rules.  A FAIL-BUILD rule (PROBE-UNEVALUABLE, LABELS, FAIL-BUILD, K3-NO-LR) anywhere in it reads FAIL-BUILD
+  (it outranks K4); else K4 anywhere in it reads ADVERSE (even with K1/K5/K6 beside it); else HALTED.
   Precedence (sec. 7): FAIL-BUILD, HALTED, ADVERSE, UNDERDOSED, KEY-MISMATCH, then OFFLINE-PASS (clauses 1-5 all pass) or NULL.  An earlier row that
   CANNOT BE EVALUATED (a run-side input is missing) makes the outcome NO_VERDICT with the provisional row named; it is never guessed.
   PASS needs LEVER-PASS on navtest (sec. 6), which this reader does not read: its best row is OFFLINE-PASS, with stage 3 pending.
@@ -105,7 +107,7 @@ EXPECT_K = 149                  # plans per fan on the real read (A1X-C's anchor
 DT = 0.5                        # s between knots of a plan
 HALT_RULES = ("K1", "K2", "K3", "K3-UNARMED", "K5", "K6", "PACE")   # the known HALTED rules; any other non-K4 rule also reads HALTED
 ADVERSE_HALT_RULE = "K4"
-FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD")   # LITERALS row 19: a missing-label stop or a stale fan is a build/data defect
+FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD", "K3-NO-LR")   # LITERALS rows 19, 24: a missing-label stop, a stale fan or K3 without its lr record is a build/data defect
 LAT_DEADBAND_M = 1.0
 STOP_END_X_M = 2.0
 MOVE_MASK_M = 0.25
@@ -118,7 +120,7 @@ NEXT = {
     "UNDERDOSED": "one arm with G = 8 and lr 1e-4",
     "KEY-MISMATCH": "retrain the selector on the new fan (DDv2 stage II). Before that, at zero cost: rank with the gen copy's own confidence",
     "OFFLINE-PASS": "stage 3 (navtest, 12,146 tokens, both seeds, A1X-C re-read on the same backend); PASS needs LEVER-PASS there",
-    "NULL": "if train reward rose but held-out did not: stage 0 on R10-BEV's checkpoint (features). If held-out was still rising: one more epoch",
+    "NULL": "if train reward rose but held-out did not: train the selector too (gen + rank) -- an architecture change, a NAMED BLOCKER pending the PI's go, not an arm the MM may start. If held-out was still rising at the end: one more epoch",
 }
 
 
@@ -127,6 +129,8 @@ NEXT_HALTED = {
     "K1": "KL weight x5, restart from A1X-C",
     "K2": "KL weight x5, restart from A1X-C",
     "K3": "KL weight x5, restart from A1X-C",
+    "K5": "KL weight x5, restart from A1X-C",       # row 23: the probe's pick score separated worse; one lever, the designed regulariser toward A1X-C
+    "K6": "KL weight x5, restart from A1X-C",       # row 23: fan collapse
     "PACE": "cost: drop the discarded supervised loss compute from the forward, then the PI's cost decision",
     "K3-UNARMED": "gradient reachability check of gen (no drift at all: the gradient may not reach it)",
 }
@@ -573,7 +577,15 @@ def parse_halt(h):
         return None
     # MM 2026-12-16: fail closed. The trainer writes HALT.json only on a stop, so a record WITHOUT the key is a halt; only an explicit
     # {"halted": false} is a clean run (refcv10_rl_train.write_halt once wrote no "halted" key and this line read that as False).
-    return {"halted": bool(h["halted"]) if "halted" in h else True, "rule": h.get("rule"), "value": h.get("value")}
+    also = [a.get("rule") if isinstance(a, dict) else a for a in (h.get("also") or [])]      # LITERALS row 23: the other rules that fired at the same update
+    return {"halted": bool(h["halted"]) if "halted" in h else True, "rule": h.get("rule"), "value": h.get("value"), "also": also}
+
+
+def fired_rules(halt: dict | None) -> list:
+    """Every rule of a halt record: the headline `rule` first, then the `also` rules (empty for a clean run or a missing record)."""
+    if halt is None or not halt["halted"]:
+        return []
+    return [halt["rule"]] + list(halt.get("also") or [])
 
 
 def parse_dose(d):
@@ -593,14 +605,18 @@ def outcome(problems: list, missing: list, cl: dict, km: dict, halt: dict | None
     cp = {k: v["pass"] for k, v in cl.items()}
     guard = [cp.get("4"), cp.get("5")]
     conds = {}
-    probe_broken = bool(halt is not None and halt["halted"] and halt["rule"] in FAIL_BUILD_HALT_RULES)
+    fired = fired_rules(halt)
+    # LITERALS row 23 order: a FAIL-BUILD rule ANYWHERE in the fired set reads FAIL-BUILD (a build defect makes every other reading untrustworthy);
+    # then K4 ANYWHERE in the set reads ADVERSE (the probe's own two separated-worse reads, whatever else fired with it); then HALTED
+    probe_broken = any(r in FAIL_BUILD_HALT_RULES for r in fired)
+    k4_fired = ADVERSE_HALT_RULE in fired
     conds["FAIL-BUILD"] = True if (problems or probe_broken) else False
     if halt is None:
         conds["HALTED"] = None
     else:
         # fail closed: every stop that is not K4 (ADVERSE) or a broken probe (FAIL-BUILD) is HALTED, known rule or not
-        conds["HALTED"] = bool(halt["halted"] and halt["rule"] != ADVERSE_HALT_RULE and halt["rule"] not in FAIL_BUILD_HALT_RULES)
-    if halt is not None and halt["halted"] and halt["rule"] == ADVERSE_HALT_RULE:
+        conds["HALTED"] = bool(halt["halted"] and not k4_fired and not probe_broken)
+    if k4_fired:
         conds["ADVERSE"] = True      # LITERALS row 21: K4 is two consecutive separated-worse probes on the EMA weights; it reads ADVERSE on the halt alone
     elif any(g is False for g in guard):
         conds["ADVERSE"] = True
@@ -609,7 +625,7 @@ def outcome(problems: list, missing: list, cl: dict, km: dict, halt: dict | None
     elif halt is None:
         conds["ADVERSE"] = None
     else:
-        conds["ADVERSE"] = bool(halt["halted"] and halt["rule"] == ADVERSE_HALT_RULE)
+        conds["ADVERSE"] = False
     if dose is None or dose["pass"] is None:
         conds["UNDERDOSED"] = None
     else:

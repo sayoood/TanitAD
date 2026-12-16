@@ -822,7 +822,8 @@ def write_halt_status(out_dir, halted: dict | None, update: int) -> dict:
     if halted is None:
         rec = {"halted": False, "rule": None, "value": None, "update": int(update)}
     else:
-        rec = {"halted": True, "rule": str(halted["rule"]), "value": halted.get("value"), "update": int(halted.get("update", update))}
+        rec = {"halted": True, "rule": str(halted["rule"]), "value": halted.get("value"), "update": int(halted.get("update", update)),
+               "also": [{"rule": str(a["rule"]), "value": a.get("value")} for a in (halted.get("also") or [])]}      # LITERALS row 23: K4 may ride in `also`
     _write_json_atomic(os.path.join(os.fspath(out_dir), HALT_STATUS_FILE), rec)
     return rec
 

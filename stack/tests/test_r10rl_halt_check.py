@@ -19,7 +19,7 @@ GN, OOB, PDN = "grad_norm", "x0_out_of_box_frac_final_a_lon", "param_delta_norm"
 
 
 def _row(gn=1.0, oob=0.0, pdn=0.0):
-    return {GN: gn, OOB: oob, PDN: pdn}
+    return {GN: gn, OOB: oob, PDN: pdn, "lr_factor": 1.0}      # row 24: K3 needs the lr record; a constant 1.0 keeps S(t) = t
 
 
 def _healthy(n, k=0.01):

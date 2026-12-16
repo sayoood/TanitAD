@@ -73,11 +73,6 @@ def test_k3_coherent_drift_under_warmup_never_fires_through_1422():
     assert V.k3_lr_ratio(h[:1422]) == pytest.approx((sum(_warm(t) for t in range(1, 1423))) / sum(_warm(t) for t in range(1, 41)))
 
 
-def test_k3_the_old_fixed_envelope_fires_near_update_129_on_the_same_drift():
-    h = _hist(1422, COHERENT, key=False)                           # no lr_factor: the fixed t/40 envelope
-    assert _first_fire(h) == 129
-
-
 def test_RED_k3_restored_fixed_envelope_fires_on_the_coherent_drift():
     m = _mutant("        ratio = k3_lr_ratio(history)\n", "        ratio = n / K3_ARM_UPDATE\n")
     h = _hist(1422, COHERENT)
@@ -106,12 +101,51 @@ def test_k3_unarmed_and_calibration_at_update_40_are_unchanged():
     assert V.halt_check_r10(_hist(39, lambda t, s: 1e6 * s), k1=1e9, k2=0.5) is None          # never before update 40
 
 
-def test_k3_ratio_falls_back_to_linear_without_lr_factor_or_with_zero_s40():
-    assert V.k3_lr_ratio(_hist(80, COHERENT, key=False)) == 2.0
+def test_k3_ratio_zero_s40_still_falls_back_to_linear_but_a_missing_lr_factor_raises():
     z = _hist(80, COHERENT)
     for r in z[:40]:
         r["lr_factor"] = 0.0
-    assert V.k3_lr_ratio(z) == 2.0
+    assert V.k3_lr_ratio(z) == 2.0                                   # the zero-lr smoke: S(40) = 0, K3-UNARMED is its ending
+    with pytest.raises(V.Ddv2V10Error):
+        V.k3_lr_ratio(_hist(80, COHERENT, key=False))
+
+
+def test_row24_k3_armed_without_lr_factor_halts_k3_no_lr_not_the_t_over_40_envelope():
+    h = _hist(1422, COHERENT, key=False)
+    assert _first_fire(h, "K3") is None                              # the old fallback fired K3 at 129; it is gone
+    assert _first_fire(h, "K3-NO-LR") == 40                          # armed at update 40, so it halts there
+    r = V.halt_check_r10(h[:40], k1=1e9, k2=0.5)
+    assert [x["rule"] for x in r] == ["K3-NO-LR"] and r[0]["update"] == 40 and "lr_factor" in r[0]["reason"]
+    assert V.halt_check_r10(h[:39], k1=1e9, k2=0.5) is None          # not armed before 40
+    mixed = _hist(60, COHERENT)
+    del mixed[10]["lr_factor"]                                       # ONE row missing is enough
+    assert [x["rule"] for x in V.halt_check_r10(mixed, k1=1e9, k2=0.5)] == ["K3-NO-LR"]
+    assert V.halt_check_r10(_hist(60, COHERENT), k1=1e9, k2=0.5) is None
+    z = _hist(60, lambda t, s: 0.0, key=False)                       # no lr record and no movement: still named by its build defect, not K3-UNARMED
+    assert [x["rule"] for x in V.halt_check_r10(z, k1=1e9, k2=0.5)] == ["K3-NO-LR"]
+
+
+def test_RED_row24_restored_silent_fallback_fires_k3_at_129_and_never_k3_no_lr():
+    text = SRC.read_text(encoding="utf-8")
+    edits = [("    if n >= K3_ARM_UPDATE and any(h.get(\"lr_factor\") is None for h in history):\n", "    if False:\n"),
+             ("    if n >= K3_ARM_UPDATE and any(f is None for f in fac):\n        raise Ddv2V10Error(", "    if n >= K3_ARM_UPDATE and any(f is None for f in fac):\n        return n / K3_ARM_UPDATE\n        raise Ddv2V10Error(")]
+    for old, new in edits:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    mod = type(sys)("ddv2_refcv10_nolrmut")
+    mod.__file__ = str(SRC)
+    sys.modules[mod.__name__] = mod
+    exec(compile(text, str(SRC), "exec"), mod.__dict__)
+    h = _hist(200, COHERENT, key=False)
+    assert V.halt_check_r10(h[:129], k1=1e9, k2=0.5)[0]["rule"] == "K3-NO-LR"
+    r = mod.halt_check_r10(h[:129], k1=1e9, k2=0.5)                  # the mutant: silent t/40 envelope, the false halt of row 17
+    assert r and [x["rule"] for x in r] == ["K3"]
+    assert mod.halt_check_r10(h[:128], k1=1e9, k2=0.5) is None
+
+
+def test_row24_the_trainer_history_rows_carry_lr_factor():
+    src = (STACK / "tanitad" / "refs" / "refcv10_rl_train.py").read_text(encoding="utf-8")
+    assert '"lr_factor": lr_factor})       # row 17' in src
 
 
 # ------------------------------------------------------------------------------------------------------------------------------- rows 18, 22 (trainer)

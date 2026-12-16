@@ -292,7 +292,7 @@ def test_every_stop_reads_halted_and_a_broken_probe_reads_fail_build():
 
 
 def test_mutation_halt_whitelist_fails_the_known_value(tmp_path):
-    old = 'conds["HALTED"] = bool(halt["halted"] and halt["rule"] != ADVERSE_HALT_RULE and halt["rule"] not in FAIL_BUILD_HALT_RULES)'
+    old = 'conds["HALTED"] = bool(halt["halted"] and not k4_fired and not probe_broken)'
     M = _mutant(tmp_path, old, 'conds["HALTED"] = bool(halt["halted"] and halt["rule"] in ("K1", "K2", "K3", "K5", "K6"))', "mut_haltlist")
     with pytest.raises(AssertionError):
         check_every_stop_is_halted(M)
@@ -489,14 +489,14 @@ def test_k4_halt_reads_adverse_with_the_dumps_absent():
 
 
 def test_mutation_k4_needs_stage2_fails_the_known_value(tmp_path):
-    old = '    if halt is not None and halt["halted"] and halt["rule"] == ADVERSE_HALT_RULE:\n        conds["ADVERSE"] = True'
+    old = '    if k4_fired:\n        conds["ADVERSE"] = True'
     M = _mutant(tmp_path, old, '    if False:\n        conds["ADVERSE"] = True', "mut_k4")
     with pytest.raises(AssertionError):
         check_k4_reads_adverse_on_the_halt_alone(M)
 
 
 def test_mutation_labels_not_fail_build_fails_the_known_value(tmp_path):
-    old = 'FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD")'
+    old = 'FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE", "LABELS", "FAIL-BUILD", "K3-NO-LR")'
     M = _mutant(tmp_path, old, 'FAIL_BUILD_HALT_RULES = ("PROBE-UNEVALUABLE",)', "mut_labels")
     sample, hold = good_pair(g=2.0)
     assert read(sample, hold, halt={"halted": True, "rule": "LABELS"}, M=M)["outcome"]["row"] == "HALTED"   # the mutant is visibly different
@@ -510,7 +510,9 @@ def test_the_next_arm_of_a_halted_run_is_chosen_by_the_rule():
         assert nxt[r] == "KL weight x5, restart from A1X-C", r
     assert nxt["PACE"] == "cost: drop the discarded supervised loss compute from the forward, then the PI's cost decision"
     assert nxt["K3-UNARMED"].startswith("gradient reachability check of gen")
-    for r in ("K5", "K6", "K9-NEW"):                       # no pre-registered arm: fail closed, never the KL text, and the rule is named
+    for r in ("K5", "K6"):                                  # row 23: one lever, the designed regulariser toward A1X-C
+        assert nxt[r] == "KL weight x5, restart from A1X-C", r
+    for r in ("K9-NEW",):                                  # no pre-registered arm: fail closed, never the KL text, and the rule is named
         assert "KL weight" not in nxt[r] and repr(r) in nxt[r], (r, nxt[r])
     assert "None" in read(sample, hold, halt={"halted": True, "rule": None})["outcome"]["next"]
     # the other rows are unchanged
@@ -535,3 +537,48 @@ def test_the_strategic_and_distance_keeping_cells_name_what_is_absent():
     sample, hold = good_pair(g=0.0)
     f = read(sample, hold)["sets"]["sample"]["seeds"][0]["families"]
     assert f["STRATEGIC"]["status"] == "UNAVAILABLE" and f["STRATEGIC"]["n"] > 0 and "driving command" in f["STRATEGIC"]["reason"]
+
+
+# ------------------------------------------------------------------------------------------------ LITERALS rows 23, 24 (seal v2, reader side)
+def test_row23_null_next_arm_names_the_selector_blocker_not_r10bev():
+    txt = RM.NEXT["NULL"]
+    assert "R10-BEV" not in txt and "stage 0" not in txt
+    assert "train the selector too" in txt and "gen + rank" in txt and "NAMED BLOCKER" in txt and "PI's go" in txt and "one more epoch" in txt
+    assert not any("R10-BEV" in v for v in RM.NEXT.values())
+
+
+def test_row23_k4_anywhere_in_the_fired_set_reads_adverse_and_fail_build_outranks_it():
+    sample, hold = good_pair(g=2.0)
+    row = lambda h, M=RM: read(sample, hold, halt=h, M=M)["outcome"]["row"]
+    also = lambda *rules: [{"rule": r, "value": 1.0} for r in rules]
+    assert row({"halted": True, "rule": "K1", "also": also("K4")}) == "ADVERSE"                 # K4 only in `also`
+    assert row({"halted": True, "rule": "K5", "also": also("K6", "K4")}) == "ADVERSE"
+    assert row({"halted": True, "rule": "K4", "also": also("K5")}) == "ADVERSE"                 # K4 headline with K5
+    assert row({"halted": True, "rule": "K1", "also": also("K2")}) == "HALTED"                  # no K4: unchanged
+    assert row({"halted": True, "rule": "K1", "also": ["K4"]}) == "ADVERSE"                     # bare-string also entries read too
+    # order, decided explicitly: a FAIL-BUILD rule anywhere in the set outranks K4 (headline or also)
+    assert row({"halted": True, "rule": "K4", "also": also("LABELS")}) == "FAIL-BUILD"
+    assert row({"halted": True, "rule": "LABELS", "also": also("K4")}) == "FAIL-BUILD"
+    assert row({"halted": True, "rule": "K1", "also": also("K4", "K3-NO-LR")}) == "FAIL-BUILD"
+    assert row({"halted": False, "rule": None, "also": also("K4")}) == "OFFLINE-PASS"           # a clean record has no fired set
+    assert RM.next_arm("ADVERSE", {"rule": "K1"}) == RM.NEXT["ADVERSE"]
+
+
+def test_row23_mutation_k4_in_also_ignored_fails_the_known_value(tmp_path):
+    old = "    k4_fired = ADVERSE_HALT_RULE in fired"
+    M = _mutant(tmp_path, old, "    k4_fired = bool(halt is not None and halt['halted'] and halt['rule'] == ADVERSE_HALT_RULE)", "mut_k4also")
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, halt={"halted": True, "rule": "K1", "also": [{"rule": "K4"}]}, M=M)["outcome"]["row"] == "HALTED"     # visibly different
+    assert read(sample, hold, halt={"halted": True, "rule": "K1", "also": [{"rule": "K4"}]})["outcome"]["row"] == "ADVERSE"
+
+
+def test_row24_k3_no_lr_is_a_fail_build_rule_and_the_trainer_status_carries_also(tmp_path):
+    assert "K3-NO-LR" in RM.FAIL_BUILD_HALT_RULES
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, halt={"halted": True, "rule": "K3-NO-LR", "value": 40.0})["outcome"]["row"] == "FAIL-BUILD"
+    from tanitad.refs import refcv10_rl_train as TR
+    rec = TR.write_halt(str(tmp_path), [{"rule": "K5", "value": 1.0, "reason": "a"}, {"rule": "K4", "value": 2.0, "reason": "b"}], 7, "rh")
+    st = TR.write_halt_status(str(tmp_path), rec, 7)
+    on_disk = json.loads((tmp_path / "halt_status.json").read_text(encoding="utf-8"))
+    assert [a["rule"] for a in on_disk["also"]] == ["K4"] and st["rule"] == "K5"
+    assert read(sample, hold, halt=on_disk)["outcome"]["row"] == "ADVERSE"

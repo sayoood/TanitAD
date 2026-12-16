@@ -632,11 +632,14 @@ def _positive_literal(name: str, v) -> float:
 
 def k3_lr_ratio(history: list) -> float:
     """``S(t) / S(40)`` for ``t = len(history)``: S = the CUMULATIVE lr factor over updates 1..t (LITERALS row 17).  Each history row carries
-    ``lr_factor`` (the lr multiplier its update ran at; 1.0 without a schedule).  A history without the key on every row up to ``t`` (an older checkpoint)
-    or with ``S(40) <= 0`` falls back to the fixed ``t / 40`` envelope of row 5c."""
+    ``lr_factor`` (the lr multiplier its update ran at; 1.0 without a schedule).  ``S(40) <= 0`` (the zero-lr smoke) falls back to ``t / 40``.
+    A row WITHOUT ``lr_factor`` is not a fallback case any more (LITERALS row 24): :func:`halt_check_r10` halts it as ``K3-NO-LR`` before this is called,
+    and a direct call raises :class:`Ddv2V10Error`."""
     n = len(history)
     fac = [h.get("lr_factor") for h in history[:n]]
-    if n < K3_ARM_UPDATE or any(f is None for f in fac):
+    if n >= K3_ARM_UPDATE and any(f is None for f in fac):
+        raise Ddv2V10Error("k3_lr_ratio: a history row has no lr_factor (LITERALS row 24: K3-NO-LR); there is no t/40 fallback")
+    if n < K3_ARM_UPDATE:
         return n / K3_ARM_UPDATE
     fac = [float(f) for f in fac]
     s40 = sum(fac[:K3_ARM_UPDATE])
@@ -656,7 +659,7 @@ def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None =
     * K2: median over the last ``window`` updates of the K2 statistic > ``max(k2, K2_FLOOR)``
     * K3: armed at update 40 from the run's own distance: at update ``t >= 40`` halt if ``d(t) > 3 * d(40) * S(t) / S(40)``, S = the cumulative lr
       factor (``history[i]["lr_factor"]``; LITERALS row 17: the 100-update warm-up makes a fixed ``t / 40`` envelope fire on healthy coherent drift).
-      Without ``lr_factor`` on the rows S(t) = t, the old envelope.
+      A history whose rows lack ``lr_factor`` halts as ``K3-NO-LR`` (LITERALS row 24; the old t/40 fallback is gone).
     * PACE: median seconds per micro-step over micro-steps 200..1,200 > 8.5 (judged once micro-step 1,200 exists)
 
     ``k1`` and ``k2`` are REQUIRED and must be > 0 (and finite): missing, 0, negative, NaN or non-numeric RAISES
@@ -682,7 +685,12 @@ def halt_check_r10(history: list, *, k1: float | None = None, k2: float | None =
         if m > k2_thr:
             fired.append({"rule": "K2", "value": m, "threshold": k2_thr, "update": n,
                           "reason": f"K2 median{window} x0_out_of_box_frac_final_a_lon {m:.4f} > {k2_thr:g}"})
-    if n >= K3_ARM_UPDATE:
+    if n >= K3_ARM_UPDATE and any(h.get("lr_factor") is None for h in history):
+        # LITERALS row 24: K3 is armed but the rows carry no lr record; a silent t/40 envelope re-opens the false halt row 17 closed
+        n_miss = sum(1 for h in history if h.get("lr_factor") is None)
+        fired.append({"rule": "K3-NO-LR", "value": float(n_miss), "threshold": 0.0, "update": n,
+                      "reason": f"K3 is armed but {n_miss} of {n} history rows lack lr_factor: no t/{K3_ARM_UPDATE} fallback (build defect)"})
+    elif n >= K3_ARM_UPDATE:
         d40 = float(history[K3_ARM_UPDATE - 1]["param_delta_norm"])
         dt = float(history[-1]["param_delta_norm"])
         ratio = k3_lr_ratio(history)
