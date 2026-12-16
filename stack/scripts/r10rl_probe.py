@@ -335,6 +335,7 @@ def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity, fu
         hp = human.get(tok) if human else None
         row["gt_plan"] = (np.asarray(hp, np.float32).reshape(-1) if hp is not None else np.zeros(2 * fan0.shape[1], np.float32))
         row["human_present"] = np.bool_(hp is not None)
+        row["fan_end_xy"] = fan0[:, -1, :].astype(np.float32)               # [K, 2] the fan's end points: the in-run probe's K6 endpoint spread (B3)
     return row, knots
 
 
@@ -430,7 +431,7 @@ def parse(argv):
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--precision", default="auto")
     ap.add_argument("--exact-dedup", action="store_true")
-    ap.add_argument("--gpu-lock-token", default="")
+    ap.add_argument("--gpu-lock-token", default=os.environ.get("R10RL_GPU_LOCK_TOKEN", ""), help="default: env R10RL_GPU_LOCK_TOKEN (the in-run probe passes it by env, never argv)")
     ap.add_argument("--label-backend", choices=("pdm", "synthetic"), default="pdm")
     ap.add_argument("--label-workers", type=int, default=10)
     ap.add_argument("--label-batch", type=int, default=0, help="tokens scored at the same time; 0 = --label-workers. Changes the speed, never a number")

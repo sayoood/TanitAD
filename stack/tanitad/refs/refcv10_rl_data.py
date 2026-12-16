@@ -315,6 +315,9 @@ def launch(model, args, *, dataset, row_meta: list, out_dir, opt, lr_mult=None, 
     if (forward is None) == (forward_call is None):
         raise TR.RlTrainError("[r10-rl-data] give exactly one of `forward` and `forward_call`")
     out_dir = os.fspath(out_dir)
+    if probe is None:                                       # B3: an RL launch is never unguarded -- no probe flags, no launch (K4-K6 would not exist)
+        import r10rl_inrun_probe as _ip                     # stack/scripts, on the path as for ``refcv10_rl_train._tok_hash``
+        probe = _ip.make_probe(args)
     os.makedirs(out_dir, exist_ok=True)
     rk = reader_kw or {}
     pool = TR.read_pool(args.r10_rl_pool, args.r10_rl_pool_sha256, **rk.get("pool", {}))
@@ -376,6 +379,10 @@ def launch(model, args, *, dataset, row_meta: list, out_dir, opt, lr_mult=None, 
     if labeller is None:
         labeller = TR.make_labeller(cfg, backend=str(args.r10_label_backend), workers=int(args.r10_label_workers), code_dir=str(getattr(args, "r10_pdm_code_dir", "") or ""),
                                     timeout_s=float(getattr(args, "r10_label_timeout", 900.0)), python=getattr(args, "r10_label_python", None))
+    if hasattr(probe, "bind_labeller"):                     # the probe closes the labeller (no NAVSIM worker resident beside its own) and the next label() reopens it
+        probe.bind_labeller(labeller)
+    if hasattr(probe, "restore"):                           # K4's two-consecutive rule survives a resume: rebuilt from ckpt.pt's history rows
+        probe.restore(hist, start, out_dir)
     save_every = int(getattr(args, "save_every", 0) or 0)
     if save_every < 1:
         raise TR.RlInputError(f"[r10-rl-data] --save-every {getattr(args, 'save_every', None)!r}: the pilot checkpoints at update boundaries; the argv must name a positive cadence")

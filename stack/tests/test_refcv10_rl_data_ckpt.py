@@ -131,6 +131,7 @@ class World:
     def launch(self, D, out, **kw):
         opt = self.rig.TR.build_optimizer(self.rig.m, self.args)
         kw.setdefault("halt_window", 2)
+        kw.setdefault("probe", lambda update, model, ema, out_dir: None)       # B3: launch() without a probe (and without probe flags) is refused; these tests are not about the probe
         res = D.launch(self.rig.m, self.args, dataset=self.ds, row_meta=self.meta, out_dir=out, opt=opt, argv=ARGV, forward=self.env.forward, labeller=self.env.labeller,
                        reader_kw=self.rk, **kw)
         res["_opt"] = opt

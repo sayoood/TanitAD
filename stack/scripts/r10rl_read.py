@@ -537,7 +537,9 @@ def parse_halt(h):
     """None = input missing.  -> {'halted': bool, 'rule': str|None}"""
     if h is None:
         return None
-    return {"halted": bool(h.get("halted")), "rule": h.get("rule"), "value": h.get("value")}
+    # MM 2026-12-16: fail closed. The trainer writes HALT.json only on a stop, so a record WITHOUT the key is a halt; only an explicit
+    # {"halted": false} is a clean run (refcv10_rl_train.write_halt once wrote no "halted" key and this line read that as False).
+    return {"halted": bool(h["halted"]) if "halted" in h else True, "rule": h.get("rule"), "value": h.get("value")}
 
 
 def parse_dose(d):

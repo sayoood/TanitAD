@@ -762,7 +762,7 @@ def write_halt(out_dir, fired: list, update: int, rhash: str) -> dict:
     ``reason`` and ``step`` back from it and exits 8; it never relaunches.  ``fired`` = dicts as :func:`halt_check_r10` returns them (the first is the headline)."""
     out_dir = os.fspath(out_dir)
     first = dict(fired[0])
-    rec = {"rule": str(first["rule"]), "value": first.get("value"), "threshold": first.get("threshold"), "update": int(update), "step": int(update),
+    rec = {"halted": True, "rule": str(first["rule"]), "value": first.get("value"), "threshold": first.get("threshold"), "update": int(update), "step": int(update),
            "reason": str(first.get("reason", "")), "verdict": HALT_VERDICT, "run_hash": rhash, "also": [dict(f) for f in fired[1:]],
            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(out_dir, "HALT.json"), "w", encoding="utf-8") as fh:
@@ -941,6 +941,9 @@ def run(model, args, *, batches, forward, out_dir, labeller=None, state: RlTrain
                     fired = list(probe(update=u + 1, model=model, ema=ema, out_dir=out_dir) or [])
                 except RlHalt as e:
                     fired = [{"rule": e.rule, "value": None, "threshold": None, "reason": e.reason}]
+                prow = getattr(probe, "last_row", None)
+                if prow is not None:                                             # B3: K4's history rides in this update's history row, hence in ckpt.pt
+                    hist[-1]["probe"] = prow
             if fired:
                 halted = write_halt(out_dir, fired, u + 1, rhash)
                 break

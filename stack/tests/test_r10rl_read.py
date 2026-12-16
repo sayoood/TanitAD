@@ -434,3 +434,27 @@ def test_cli_roundtrip(tmp_path):
     # the same run with the sample count wrong is a build defect
     rc = RM.main(args + ["--expect-sample", "61", "--n-boot", str(NB), "--taniteval-dir", TEV, "--out", str(out)])
     assert json.loads(out.read_text(encoding="utf-8"))["outcome"]["row"] == "FAIL-BUILD"
+
+
+def test_a_halt_record_without_the_halted_key_reads_halted():
+    """MM 2026-12-16: the trainer's HALT.json (refcv10_rl_train.write_halt) was written without a "halted" key, and parse_halt read
+    the missing key as False -- a stopped run fell through to OFFLINE-PASS on a good dump.  A HALT record exists only because a run
+    stopped, so a missing key reads as a halt (fail closed); only an explicit {"halted": false} reads as a clean run."""
+    sample, hold = good_pair(g=2.0)
+    for rule in ("K1", "PACE", None):
+        assert read(sample, hold, halt={"rule": rule, "value": 1.0})["outcome"]["row"] == "HALTED", rule
+    assert read(sample, hold, halt={"rule": "K4", "value": 1.0})["outcome"]["row"] == "ADVERSE"
+    assert read(sample, hold, halt={"rule": "PROBE-UNEVALUABLE"})["outcome"]["row"] == "FAIL-BUILD"
+    assert read(sample, hold, halt={"halted": False, "rule": None})["outcome"]["row"] == "OFFLINE-PASS"
+
+
+def test_the_trainers_own_halt_file_reads_halted(tmp_path):
+    """End to end across the two modules: the file write_halt produces, read back by this reader, is a halt."""
+    from tanitad.refs import refcv10_rl_train as TR
+    TR.write_halt(str(tmp_path), [{"rule": "K1", "value": 9.0, "threshold": 1.0, "reason": "test"}], 7, "rh")
+    rec = json.loads((tmp_path / "HALT.json").read_text(encoding="utf-8"))
+    assert rec["halted"] is True
+    sample, hold = good_pair(g=2.0)
+    assert read(sample, hold, halt=rec)["outcome"]["row"] == "HALTED"
+    rec.pop("halted")
+    assert read(sample, hold, halt=rec)["outcome"]["row"] == "HALTED"
