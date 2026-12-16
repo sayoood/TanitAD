@@ -52,13 +52,17 @@ RUN-SIDE INPUTS (optional; absent = named as missing, never assumed clean):
 
 FAMILIES (binding; ADE-style pooling is never done, each family is its own block with its n):
   LONGITUDINAL  target-speed error (last-segment speed of the pick vs the human plan) COMPUTED when `feat_plan` and `gt_plan` are present;
-                distance keeping UNAVAILABLE (no lead-agent state in the bridge dump; the TTC row of the pick is the nearest proxy and is already reported).
+                distance keeping (headway / time gap / TTC / time gap at 2 s of the pick against the lead agent of its own corridor, per CAP-5 slice; famext, ported
+                in `tanitad/eval/r10rl_families.py`) COMPUTED, REPORT-ONLY, when the dump carries the family inputs (`lead_grid`, `lead_len`, `lead_n`, `gt_future`,
+                `ego_speed0`: the probe's `--full-fan --family-inputs`, read from the NAVSIM metric cache where the probe ran); UNAVAILABLE with reason and n otherwise.
   LATERAL       cross-track (end y), final heading, yaw-rate and curvature error vs the human plan, same condition.  Yaw rate and curvature are masked on
                 segments where any of the three plans moves < 0.25 m in a step (the standstill-jitter lesson of RETR-2026-09-26-YAWMASK).
   TACTICAL      the manoeuvre decision of the pick vs the human plan: lateral class (end y beyond +-1.0 m = left/right, else straight) and longitudinal
                 class (end x < 2.0 m = stop, else go); accuracy and the two confusion matrices.  The class thresholds are this reader's reading, not the card's.
-  STRATEGIC     NOT paused.  UNAVAILABLE on the NAVSIM bridge: the dump holds no route, goal or strategic-decision label and nav is an input, so
-                nothing scores a strategic choice; the reason and the n are written to the file.
+  STRATEGIC     NOT paused.  s3fam's S_DEC (turn-active command adherence of the pick) and S_GOAL (4 s endpoint error, signed lateral offset, route progress) against
+                the logged human future, per the driving command (the nav INPUT, scored as the instrument does), COMPUTED and REPORT-ONLY when the dump carries
+                `drive_cmd`, `gt_future`, `gt_future_present` (`--family-inputs`); the S_GOAL heading error is UNAVAILABLE (the dump's plan has no heading).
+                UNAVAILABLE with reason and n otherwise.  Ported in `tanitad/eval/r10rl_families.py`; no clause of the card reads either cell.
 Estimator: paired log-cluster bootstrap (`taniteval/adapters/navsim_ci.py`), 2,000 draws, seed 0, alpha 0.05.  It answers "would another draw of LOGS say
 this?"; it does NOT answer "would another training run say this?" (needs RL-s1) nor "another inference run?" (the floor above, two seeds).
 """
@@ -80,6 +84,7 @@ for _p in (_HERE, _STACK):
         sys.path.insert(0, _p)
 
 import r10rl_probe_read as RD  # noqa: E402  (stage-0 reader: load_dir and the taniteval path helper)
+from tanitad.eval import r10rl_families as RF  # noqa: E402  (STRATEGIC and distance keeping: the s3fam / famext instruments, ported)
 
 SCHEMA = "r10rl-read/1"
 N_BOOT = 2000
@@ -210,14 +215,21 @@ def _kin(p: np.ndarray) -> dict:
     return {"end": p[:, -1], "v_end": ds[:, -1] / DT, "th_end": th[:, -1], "om": om, "kap": kap, "ds": ds}
 
 
+def _family_cell(fn, base: dict, rl: dict, clusters, pf, taniteval_dir) -> dict:
+    """A ported-instrument cell, never a crash: an instrument that cannot run (labeller import, malformed plan) reads UNAVAILABLE with the reason."""
+    try:
+        return fn(base, rl, clusters, pf, taniteval_dir)
+    except Exception as e:  # noqa: BLE001
+        return {"status": "UNAVAILABLE", "n": int(len(clusters)), "reason": f"{type(e).__name__}: {str(e)[:300]}"}
+
+
 def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) -> dict:
     """The four binding families for one cell.  Each is COMPUTED or UNAVAILABLE with its reason and n; none is dropped."""
     n = int(len(clusters))
-    out = {"STRATEGIC": {"status": "UNAVAILABLE", "n": n, "paused": False,
-                         "reason": "NOT paused. The NAVSIM bridge dump holds no route, goal or strategic-decision label (nav is an input, not a scored output), "
-                                   "so no strategic choice is scored. Seal B8 (2026-12-16): the s3fam instrument (S_DEC command adherence, S_GOAL endpoint / route progress) needs the per-token "
-                                   "driving command and a route or goal per token, and the stage-2 dump (`r10rl_probe.py --full-fan`) carries neither (columns: token, log_name, pick, "
-                                   "fan_terms, fan_end_xy, gt_plan, human_present, lab_*); the instrument source is also not in the stack/ tree. Not faked"}}
+    pf = lambda a, b, c: paired(a, b, c, n_boot=n_boot, taniteval_dir=taniteval_dir)      # noqa: E731  (the reader's own estimator, injected into the ported instruments)
+    strat = _family_cell(RF.strategic_cell, base, rl, clusters, pf, taniteval_dir)
+    dk = _family_cell(RF.distance_keeping_cell, base, rl, clusters, pf, taniteval_dir)
+    out = {"STRATEGIC": strat}
     gt = base.get("gt_plan") if base.get("gt_plan") is not None else rl.get("gt_plan")
     need = [c for c in ("feat_plan",) if base.get(c) is None or rl.get(c) is None]
     why = None
@@ -228,7 +240,7 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
     if why:
         for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
             out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": why}
-        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge: distance keeping (famext) needs the lead agent's track from the metric cache, which the dump does not carry"}
+        out["LONGITUDINAL"]["distance_keeping"] = dk
         return out
     mask = np.ones(n, bool)
     for src in (base, rl):
@@ -238,7 +250,7 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
         for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
             out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": "no token in this cell has a human plan (human_present is False on all), "
                                                                      "so no accuracy against an executed plan can be computed"}
-        out["LONGITUDINAL"]["distance_keeping"] = {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge: distance keeping (famext) needs the lead agent's track from the metric cache, which the dump does not carry"}
+        out["LONGITUDINAL"]["distance_keeping"] = dk
         return out
     pb, pr, pg =(_plan(x[mask] if x is not None else None, "p") for x in (base["feat_plan"], rl["feat_plan"], gt))
     cl = np.asarray(clusters)[mask]
@@ -286,7 +298,7 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
                   "confusion_rows_executed_cols_selected": {"base": conf(f(kb), ce, m), "rl": conf(f(kr), ce, m)}})
         tac[name] = r
     out["LONGITUDINAL"] = {"status": "PARTIAL", "n": nm, "metrics": lon,
-                           "distance_keeping": {"status": "UNAVAILABLE", "reason": "no lead-agent state on the NAVSIM bridge (the pick's TTC row is the nearest proxy)"},
+                           "distance_keeping": dk,
                            "note": "delta > 0 means the RL arm's error is smaller"}
     out["LATERAL"] = {"status": "COMPUTED", "n": nm, "metrics": lat, "note": "delta > 0 means the RL arm's error is smaller; yaw rate and curvature masked on segments < 0.25 m"}
     out["TACTICAL"] = {"status": "COMPUTED", "n": nm, "metrics": tac, "note": "delta > 0 means the RL arm's pick matches the executed manoeuvre more often; thresholds are the reader's reading"}

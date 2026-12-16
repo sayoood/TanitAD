@@ -107,7 +107,7 @@ def resume_conflict(path: str, rec: dict) -> list:
     if not os.path.isfile(path):
         return []
     old = json.load(open(path, encoding="utf-8"))
-    return [k for k in ("schema", "arm", "mode", "chains", "doses", "ckpt", "ckpt_bytes", "config", "plans_per_token", "human_knots", "hold_sha256", "full_fan") if old.get(k) != rec.get(k)]
+    return [k for k in ("schema", "arm", "mode", "chains", "doses", "ckpt", "ckpt_bytes", "config", "plans_per_token", "human_knots", "hold_sha256", "full_fan", "family_inputs") if old.get(k) != rec.get(k)]
 
 
 def index_metric_cache(root: str, want: set | None = None) -> dict:
@@ -336,6 +336,7 @@ def propose_token(tok, seed, source, meta, lay, doses, chains, human, parity, fu
         row["gt_plan"] = (np.asarray(hp, np.float32).reshape(-1) if hp is not None else np.zeros(2 * fan0.shape[1], np.float32))
         row["human_present"] = np.bool_(hp is not None)
         row["fan_end_xy"] = fan0[:, -1, :].astype(np.float32)               # [K, 2] the fan's end points: the in-run probe's K6 endpoint spread (B3)
+        row["sel_idx"] = cand.astype(np.int64)                              # [20] the candidates its rank key selected (16 + 4): `r10rl_inrun_probe.selection_overlap` reads it
     return row, knots
 
 
@@ -440,6 +441,8 @@ def parse(argv):
     ap.add_argument("--pdm-code-dir", default="")
     ap.add_argument("--go-file", default="")
     ap.add_argument("--full-fan", action="store_true", help="also score EVERY plan of the arm's fan (stage 2 reader): writes fan_terms [K,5], gt_plan, human_present; default off = stage 0 rows unchanged")
+    ap.add_argument("--family-inputs", action="store_true", help="with --full-fan: also dump the inputs of the reader's STRATEGIC and distance-keeping cells (driving command, logged future, "
+                    "ego speed, lead-agent tracks from the metric cache); default off = the --full-fan rows unchanged")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--source-factory", default="", help="test seam 'module:function'; never used on Thor")
     ap.add_argument("--out", required=True)
@@ -456,6 +459,9 @@ def main(argv=None) -> int:
     if a.label_backend == "synthetic" and not a.source_factory:
         print("ZZREFUSE_synthetic_labels: the synthetic labeller is a CPU-test control; it never produces a reading")
         return 9
+    if a.family_inputs and not a.full_fan:
+        print("ZZREFUSE_family_inputs: --family-inputs extends the --full-fan rows; pass --full-fan")
+        return 15
     lay = plan_layout(chains, len(doses))
     if a.dry:
         print(f"ZZR10RL_DRY mode={a.mode} chains={chains} doses={[d.name for d in doses]} plans_per_token={lay['n']} arm={a.arm}")
@@ -493,6 +499,8 @@ def main(argv=None) -> int:
                 "hold_sha256": hashlib.sha256(open(a.hold_file, "rb").read()).hexdigest() if a.hold_file else None}
     if a.full_fan:
         meta_rec["full_fan"] = True                                          # absent when off: a stage-0 meta file stays byte-identical
+    if a.family_inputs:
+        meta_rec["family_inputs"] = True                                     # absent when off, for the same reason
     bad = resume_conflict(os.path.join(a.out, f"meta_{a.arm}.json"), meta_rec)
     if bad:
         print(f"ZZREFUSE_resume_other_run: {a.out} holds parts of a run with other {bad}; use a new --out")
@@ -519,6 +527,9 @@ def main(argv=None) -> int:
                 log, path = idx.get(tok, ("synthetic", None))
                 meta = {"log_name": log, "token": tok, "path": path}
                 row, knots = propose_token(tok, seed_arm, source, meta, lay, doses, chains, human, parity=(n_prop < a.parity_n), full_fan=a.full_fan)
+                if a.family_inputs:                                          # the reader's STRATEGIC / distance-keeping inputs: the metric cache is read HERE, where it exists
+                    from tanitad.eval import r10rl_families as RF
+                    row.update(RF.dump_inputs(tok, getattr(source, "doc", None), path))
                 n_prop += 1
                 keep(pipe.put(row, knots, meta))
             keep(pipe.drain())

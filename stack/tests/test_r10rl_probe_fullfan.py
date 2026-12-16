@@ -59,7 +59,7 @@ def test_off_mode_writes_exactly_the_stage0_rows(tmp_path):
     assert mod.main(_argv(tmp_path / "on", "--full-fan")) == 0
     off, on = TP._rows(tmp_path / "off"), TP._rows(tmp_path / "on")
     assert set(off) <= STAGE0_KEYS and {"fan_terms", "gt_plan"}.isdisjoint(off)
-    assert set(off) == set(on) - {"fan_terms", "gt_plan", "fan_end_xy"}                         # ON adds only the two columns (human_present exists in both with chains on)
+    assert set(off) == set(on) - {"fan_terms", "gt_plan", "fan_end_xy", "sel_idx"}             # ON adds only these columns (human_present exists in both with chains on)
     for k in off:
         assert np.array_equal(off[k], on[k]), k                                   # every stage-0 column is bit-identical: the fan block changed no other score
     meta_off = json.load(open(tmp_path / "off" / "meta_R8_LEGAL.json", encoding="utf-8"))
