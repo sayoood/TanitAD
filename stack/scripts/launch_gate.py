@@ -1909,6 +1909,738 @@ def r10s3_uplink_probe(model, out: dict, holder: list, arm_name: str | None = No
 
 
 # --------------------------------------------------------------------------------------------- #
+# r10rl: the R10-RL PILOT (trainer mode `--r10-rl`): A1X-C's BUILD + the RL literals            #
+# --------------------------------------------------------------------------------------------- #
+#: WPB_TRAINER_PLAN sec. 4 / LITERALS_DECIDED_MM. `r10rl` = `refcv8-nt-x4c` with the recipe literals REPLACED (not added), the RL block REQUIRED,
+#: the supervised loop's instruments (gradient share, conflict detector) and the supervised warm start (`--init-from`) FORBIDDEN (a lever of a loop that never runs is declared and
+#: never built), and G-MAP-OVERFIT / G-BOX-OVERFIT dropped (LITERALS row 7): the gate proves the map / box tensors do not move by the trainable-literal check (G-DVB) and the
+#: bit-identity of named frozen tensors (G-LIVE), not by a record about a head that is not trained. Four open items keep every token from PASS until each is CLOSED.
+R10RL_ROW9_SHA256 = "750b01b42e7a339a22d24cf615539b00e0fffea1071880b2559fbd5598bbd0a8"      # == refcv10_rl_train.ROW9_LIST_SHA256 (pinned equal by tests)
+R10RL_SWITCHES = ("--r10-rl", "--r10-rl-split")
+#: (path flag, hash flag, hex length): a file is read by its hash or not at all
+R10RL_FILE_PAIRS = (("--r10-rl-init", "--r10-rl-init-md5", 32), ("--r10-rl-pool", "--r10-rl-pool-sha256", 64), ("--r10-rl-hold", "--r10-rl-hold-sha256", 64),
+                    ("--r10-rl-human", "--r10-rl-human-sha256", 64), ("--r10-rl-row9", "--r10-rl-row9-sha256", 64),
+                    ("--r10-rl-row9-knots", "--r10-rl-row9-knots-sha256", 64), ("--r10-rl-probe-tokens", "--r10-rl-probe-tokens-sha256", 64),
+                    ("--r10-rl-probe-base", "--r10-rl-probe-base-sha256", 64))
+R10RL_LABELLER_FLAGS = ("--r10-metric-cache", "--r10-pdm-code-dir", "--r10-label-python")
+#: LITERALS_DECIDED_MM: the recipe and the RL block (strings: the argv is compared as text)
+R10RL_VALUES = {"--lr": "5e-5", "--warmup": "100", "--steps": "1422", "--ema-decay": "0.998", "--weight-decay": "0", "--snapshot-steps": "284,569,853,1138,1422",
+                "--w-r10-rl": "1.0", "--r10-rl-kl-beta": "0.04", "--r10-rl-gamma": "0.8", "--r10-rl-dose": "D1", "--r10-rl-groups": "4", "--r10-rl-k-top": "16",
+                "--r10-rl-k-rand": "4", "--r10-rl-accum": "4", "--r10-rl-grad-clip": "2.0", "--batch": "16", "--seed": "0", "--r10-label-backend": "pdm",
+                "--r10-label-workers": "10", "--r10-rl-row9-sha256": R10RL_ROW9_SHA256}
+R10RL_VALUES_WHY = {
+    "--lr": "R10-RL LITERALS: the RL step size (A1X-C's 1e-4 is NOT inherited)", "--warmup": "R10-RL LITERALS: 100 updates",
+    "--steps": "R10-RL LITERALS: 1,422 UPDATES (each = 4 micro-steps of 16 clips)", "--ema-decay": "R10-RL LITERALS: 0.998 over the gen tensors only",
+    "--weight-decay": "R10-RL: weight decay 0 (decay would pull the policy toward zero, not toward the reference); the flag is NAMED (the supervised default is 1e-4)",
+    "--snapshot-steps": "R10-RL LITERALS row 2: the probe updates 20 / 40 / 60 / 80 / 100 % of 1,422",
+    "--w-r10-rl": "R10-RL: the dose of THE lever (the flag defaults to 0.0 = the control arm)", "--r10-rl-kl-beta": "R10-RL LITERALS row 5d", "--r10-rl-gamma": "R10-RL LITERALS",
+    "--r10-rl-dose": "R10-RL LITERALS: exploration dose D1", "--r10-rl-groups": "R10-RL LITERALS: G = 4 chains per candidate", "--r10-rl-k-top": "R10-RL LITERALS: 16 top candidates",
+    "--r10-rl-k-rand": "R10-RL LITERALS: 4 random candidates", "--r10-rl-accum": "R10-RL LITERALS: 4 micro-steps per update", "--r10-rl-grad-clip": "R10-RL LITERALS: gen clip 2.0",
+    "--batch": "R10-RL: 16 clips per micro-step", "--seed": "R10-RL: seed 0", "--r10-label-backend": "R10-RL: the REAL NAVSIM v1.1 PDM labeller",
+    "--r10-label-workers": "R10-RL LITERALS: 10 labeller processes", "--r10-rl-row9-sha256": "R10-RL LITERALS row 9: the pinned row-9 list (refcv10_rl_train.ROW9_LIST_SHA256)"}
+#: loop-only instruments of the SUPERVISED loop: the RL loop never reads them
+R10RL_INERT_FLAGS = ("--grad-share-every", "--grad-share-terms", "--grad-share-at", "--conflict-every")
+#: every other lever the A1X-C build does not carry: R10-RL is A1X-C's model + ONE mode, so none of the S2 / L8 levers may ride along
+R10RL_OFF_FLAGS = ("--online-pdm-scorer", "--w-r10-scorer", "--r10-bev-sem", "--w-r10-bev-sem", "--r10-wps", "--w-r10-wps", "--wp-index", "--r10-tgp", "--w-r10-tgp",
+                   "--r10-strategic-tac", "--w-r10-str", "--r10-hier-feed", "--stop-at-step")
+R10RL_OUT_RE = r"nt-r10rl-s\d+$"
+#: pins: None = OPEN (an open item keeps every token from PASS); a decided value is written by a reviewed code change (a pin edit moves fingerprints: re-run every launch-gate test)
+_R10RL_PREREG_BLOB: str | None = None          # R10RL-PREREG: git blob of the sealed card (PREREG_R10RL)
+_R10RL_COST_CAP: str | None = None             # R10RL-COST: the PI's s/micro-step cap (8.5 asked with the G-LIVE-measured pace)
+_R10RL_HALT: tuple = (None, None)              # R10RL-K12: (--halt-k1, --halt-k2) literals, from the smoke
+_R10RL_KTRL_SHA256: str | None = None          # R10RL-KTRL: sha256 of the KT-RL record
+#: G-LIVE under `--r10-rl`: the keys of the observed micro-step record (loss = total, r10_rl, r10_rl_kl, r10_rl_frac_admitted, r10_rl_n_labelled) -- see `r10rl_step_record`
+R10RL_LIVE_KEYS = ("loss", "r10_rl", "r10_rl_kl", "r10_rl_frac_admitted", "r10_rl_n_labelled")
+R10RL_ABSENT = {"exact": ("traj", "cls", "cascade", "u0", "sel_v3", "lat", "lon", "law", "tac_v6", "goal_tac", "lat_tac", "lon_tac", "tac_goal", "r8", "r10_scorer"),
+                "prefixes": ("agent", "box3d", "map", "r8_", "r7_", "tac_"),
+                "why": "an RL smoke row emitted a SUPERVISED term: the supervised loop ran (the RL update loop REPLACES it)"}
+R10RL_CKPT_KEYS = ("model", "ema", "opt", "update", "step", "history", "micro_step_s", "reference_sha256", "config")
+R10RL_MAX_MISSING_FRAC = 0.02                  # == refcv10_rl_train.MAX_MISSING_FRAC (pinned equal by tests)
+R10RL_ARMS = ("r10rl_conf_on_gen", "r10rl_wd_positive", "r10rl_veto_no_ttc", "r10rl_drop_phi", "r10rl_no_weight", "r10rl_no_backward", "r10rl_no_legal",
+              "r10rl_ref_after_resume", "r10rl_map_trainable", "r10rl_halt_zero", "r10rl_lab_stale", "r10rl_unmasked", "r10rl_geval_no_replay")
+
+
+def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, cost_cap: str | None = None, halt: tuple = (None, None), ktrl: str | None = None,
+                   name: str | None = None) -> dict:
+    """The `r10rl` profile. `base` defaults to `refcv8-nt-x4c`; every pin defaults to None = an OPEN item."""
+    base = base if base is not None else PROFILES["refcv8-nt-x4c"]
+    vals = dict(base["required_values"])
+    for f in ("--init-from", "--grad-share-every", "--grad-share-at"):
+        vals.pop(f, None)
+    vals.update(R10RL_VALUES)
+    why = {k: v for k, v in (base.get("required_values_why") or {}).items() if k in vals}
+    why.update(R10RL_VALUES_WHY)
+    drop = {"--init-from"} | set(R10RL_INERT_FLAGS)
+    flags = tuple(f for f in base["required_flags"] if f not in drop) + R10RL_SWITCHES + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
+             "--save-every") + R10RL_LABELLER_FLAGS
+    flags = tuple(dict.fromkeys(flags))
+    fwhy = {k: v for k, v in (base.get("required_flags_why") or {}).items() if k not in drop}
+    fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in R10RL_SWITCHES})
+    for a, b, _n in R10RL_FILE_PAIRS:
+        fwhy[a] = "R10-RL: a pinned input file (read by its hash or not at all)"
+        fwhy[b] = "R10-RL: the hash of its pinned input file"
+    fwhy.update({"--r10-rl-probe-code": "R10-RL: the in-run probe's code directory", "--halt-k1": "R10-RL: kill-switch K1 literal (no default)", "--halt-k2": "R10-RL: kill-switch K2 literal (no default)",
+                 "--save-every": "R10-RL: the checkpoint cadence (the pilot checkpoints at update boundaries; a positive cadence is required)",
+                 "--r10-metric-cache": "R10-RL: the NAVSIM v1.1 metric cache the labeller scores against", "--r10-pdm-code-dir": "R10-RL: the labeller code dir",
+                 "--r10-label-python": "R10-RL: the NAVSIM v1.1 labeller interpreter"})
+    positive = tuple(base["required_positive"]) + ("--w-r10-rl", "--halt-k1", "--halt-k2", "--r10-rl-kl-beta")
+    fvals = dict(base.get("forbidden_values") or {}, **{"--r10-label-backend": ("synthetic",)})
+    fvwhy = dict(base.get("forbidden_values_why") or {}, **{"--r10-label-backend": "R10-RL: the analytic synthetic labeller is a CONTROL for tests and CPU smokes, never a launch"})
+    item = lambda i, w, o: {"id": i, "what": w, "owner": o}                     # noqa: E731
+    opens = list(base.get("open_items") or ())
+    if prereg_blob is None:
+        opens.append(item("R10RL-PREREG", "the MM seals the R10-RL card (PREREG_R10RL) before the pilot produces data; closing it = writing its git blob into `_R10RL_PREREG_BLOB`", "the Master Mind"))
+    if cost_cap is None:
+        opens.append(item("R10RL-COST", "the PI's s/micro-step cap (8.5 s proposed), asked with the G-LIVE-measured pace; closing it = writing it into `_R10RL_COST_CAP`", "the PI"))
+    if halt[0] is None or halt[1] is None:
+        opens.append(item("R10RL-K12", "the kill-switch literals --halt-k1 / --halt-k2 come from the zero-lr smoke (K1, K2); closing them = writing both into `_R10RL_HALT`", "the Master Mind (B5 smoke)"))
+    else:
+        vals["--halt-k1"], vals["--halt-k2"] = str(halt[0]), str(halt[1])
+        why["--halt-k1"], why["--halt-k2"] = "R10-RL: K1 literal measured by the zero-lr smoke", "R10-RL: K2 literal measured by the zero-lr smoke"
+    if ktrl is None:
+        opens.append(item("R10RL-KTRL", "the KT-RL record (Thor) is not banked; closing it = writing its sha256 into `_R10RL_KTRL_SHA256`", "the Master Mind (B5)"))
+    forb = tuple(base.get("forbidden_levers") or ()) + (
+        (("--init-from",), "R10-RL's init is `--r10-rl-init` (A1X-C's EMA, md5-pinned, read by `refcv10_rl_data.load_init`); a supervised `--init-from` would warm-start twice"),
+        (R10RL_INERT_FLAGS, "instruments of the SUPERVISED loop: the RL update loop replaces it and never reads them (declared and never run)"),
+        (R10RL_OFF_FLAGS, "R10-RL is A1X-C's build + ONE mode: no S2 / L8 lever rides along (attribution)"))
+    stages = {k: tuple(c for c in v if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")) for k, v in base["stages"].items()}
+    needles = dict(base.get("lever_attach_needles") or {})
+    needles["--r10-rl"] = ("_rlt.attach(model, args)", "_rlt.build_optimizer(model, args)", "_rldata.launch(")
+    needles["--r10-rl-split"] = 'cfg.core.decoder.r10_rl_split = bool(getattr(args, "r10_rl_split", False))'
+    return dict(base, name=name or "r10rl", open_items=tuple(opens), required_flags=flags, required_flags_why=fwhy, required_values=vals, required_values_why=why,
+                required_positive=positive, forbidden_values=fvals, forbidden_values_why=fvwhy, forbidden_levers=forb, refuse_fill_placeholders=True,
+                required_checks=tuple(c for c in base["required_checks"] if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")), stages=stages, smoke_steps=3, resume_extra_steps=1,
+                lever_attach_needles=needles,
+                r10rl={"out_re": R10RL_OUT_RE, "accum": 4, "cost_cap": cost_cap, "prereg_blob": prereg_blob, "ktrl_sha256": ktrl, "halt": tuple(halt)})
+
+
+PROFILES["r10rl"] = _r10rl_profile(prereg_blob=_R10RL_PREREG_BLOB, cost_cap=_R10RL_COST_CAP, halt=_R10RL_HALT, ktrl=_R10RL_KTRL_SHA256)
+
+
+def r10rl_argv_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
+    """The argv-only rules of the `r10rl` profile (inert without `prof["r10rl"]`): the run directory carries its arm, each pinned file's hash has its exact form
+    (an `@@FILL` marker is refused elsewhere), `--save-every` is a positive cadence."""
+    rl = prof.get("r10rl")
+    if not rl:
+        return [], {"on": False}
+    out: list[str] = []
+    o = flag_values(argv, "--out")
+    if o and not re.search(rl["out_re"], re.split(r"[\\/]", str(o[0]).rstrip("/\\"))[-1]):
+        out.append(f"--out {o[0]!r} must end in a run directory matching {rl['out_re']} (the arm's name)")
+    for _p, h, n in R10RL_FILE_PAIRS:
+        v = flag_values(argv, h)
+        if v and "@@FILL" not in str(v[0]) and not re.fullmatch(r"[0-9a-f]{%d}" % n, str(v[0])):
+            out.append(f"{h} {v[0]!r} is not {n} lowercase hex digits")
+    se = flag_values(argv, "--save-every")
+    try:
+        if se and int(se[0]) < 1:
+            out.append(f"--save-every {se[0]} must be >= 1")
+    except ValueError:
+        out.append(f"--save-every {se[0]!r} is not an integer")
+    return out, {"on": True}
+
+
+def r10rl_absent_terms(args) -> list[dict]:
+    """The must-be-ABSENT rule of G-LIVE under `--r10-rl`; [] (inert) otherwise."""
+    if not bool(getattr(args, "r10_rl", False)):
+        return []
+    return [{"id": "r10rl_no_supervised", "exact": tuple(R10RL_ABSENT["exact"]), "prefixes": tuple(R10RL_ABSENT["prefixes"]), "why": R10RL_ABSENT["why"]}]
+
+
+def r10rl_eval_argv(argv: list[str]) -> list[str]:
+    """The argv the EVAL LOADER builds from (G-EVAL): the split model with NO trainer objects -- every RL flag removed except `--r10-rl-split`."""
+    out = list(argv)
+    for f in sorted({f for f, _ in flag_pairs(argv)}):
+        if f != "--r10-rl-split" and (f in ("--r10-rl", "--w-r10-rl", "--halt-k1", "--halt-k2") or f.startswith("--r10-rl-")):
+            out = set_flag(out, f, None)
+    return out
+
+
+def r10rl_step_record(res: dict) -> dict:
+    """One micro-step's observed terms (from `refcv10_rl_train.finish`'s result), in the shape `judge_live` reads."""
+    vals: dict[str, float] = {"loss": float(res["total"].detach()), "r10_rl": float(res["rl"].detach()), "r10_rl_kl": float(res["kl"].detach()),
+                              "r10_rl_n_labelled": float(res["n_labelled"])}
+    if res.get("frac_admitted") is not None:
+        vals["r10_rl_frac_admitted"] = float(res["frac_admitted"])
+    nonfin = sorted(k for k, v in vals.items() if not math.isfinite(v))
+    return {"keys": sorted(vals), "nonfinite": nonfin, "vals": vals}
+
+
+# --------------------------------------------------------------------------------------------- #
+# r10rl: G-LIVE / G-CKPT / G-EVAL / G-DVB instruments (inert without `prof["r10rl"]`)            #
+# --------------------------------------------------------------------------------------------- #
+def r10rl_new_record() -> dict:
+    return {"micro": [], "gen": None, "frozen": {}, "frozen_before": {}, "frozen_after": {}, "gen_before": {}, "gen_after": {}, "gen_dtype": {}, "legal_row": None,
+            "cfg_present": None, "parity": None, "nongen_grad_nz": {}, "nongen_checked": 0, "opt": None, "arm_notes": []}
+
+
+def r10rl_frozen_pick(model, gen: Iterable[str]) -> dict:
+    """The three named frozen tensors: one trunk (encoder), one layer BELOW the gen layer, one `rl_rank` tensor (None = not found)."""
+    gs = set(gen)
+    names = [n for n, _ in model.named_parameters()]
+    last = len(model.core.decoder.layers) - 1
+    pick = lambda pre: next((n for n in names if n.startswith(pre) and n not in gs), None)       # noqa: E731
+    return {"trunk": pick("core.encoder.") or next((n for n in names if n not in gs and ".rl_rank." not in n), None),
+            "layer": pick(f"core.decoder.layers.{last - 1}.") if last >= 1 else None, "rank": pick("core.decoder.rl_rank.")}
+
+
+def r10rl_snapshot(rr: dict, model) -> None:
+    """The state before the FIRST micro-step's loss: the gen list, the three frozen picks, their digests, the stamps."""
+    from tanitad.refs import refcv10_rl as RL
+    gen = list(RL.gen_tensor_names(model))
+    params = dict(model.named_parameters())
+    rr["gen"] = gen
+    rr["frozen"] = r10rl_frozen_pick(model, gen)
+    rr["gen_before"] = {n: tensor_digest(params[n].detach()) for n in gen}
+    rr["gen_dtype"] = {n: str(params[n].dtype) for n in gen}
+    rr["frozen_before"] = {n: tensor_digest(params[n].detach()) for n in rr["frozen"].values() if n}
+    rr["legal_row"] = getattr(model, "_r8_legal_row", False) is True
+    rr["cfg_present"] = getattr(model, "_r10rl_cfg", None) is not None
+
+
+def r10rl_finalize(rr: dict, model) -> None:
+    if not rr.get("gen") or model is None:
+        return
+    params = dict(model.named_parameters())
+    rr["gen_after"] = {n: tensor_digest(params[n].detach()) for n in rr["gen"] if n in params}
+    rr["frozen_after"] = {n: tensor_digest(params[n].detach()) for n in rr["frozen_before"] if n in params}
+
+
+def r10rl_step_hook(rr: dict, model, tracked_ids: set) -> None:
+    """At each opt.step: no tensor OUTSIDE the optimiser may hold a non-zero gradient (exactly none)."""
+    import torch
+    n = 0
+    for name, p in model.named_parameters():
+        if id(p) in tracked_ids:
+            continue
+        n += 1
+        if p.grad is not None and bool(torch.count_nonzero(p.grad) > 0):
+            rr["nongen_grad_nz"][name] = rr["nongen_grad_nz"].get(name, 0) + 1
+    rr["nongen_checked"] = n
+
+
+def r10rl_opt_record(opt, args) -> dict:
+    return {"type": type(opt).__name__, "default_wd": float(opt.defaults.get("weight_decay", -1.0)), "lr_arg": float(getattr(args, "lr", float("nan"))) if args is not None else None,
+            "groups": [{"name": g.get("name"), "wd": float(g.get("weight_decay", -1.0)), "lr": float(g["lr"]), "n": len(g["params"])} for g in opt.param_groups]}
+
+
+def r10rl_observe_install(pat: "_Patcher", rr: dict, TR, V, arm: str | None = None, args=None) -> None:
+    """Hooks only (the trainer's own forward / backward are untouched) on `refcv10_rl_train`: `finish` (the loss half of each micro-step), `propose` (the first call: the
+    DD-v2 bind parity), `build_optimizer` (the recipe that WILL run). `arm` installs one deliberate regression (R10RL_ARMS) UNDER the observer."""
+    import numpy as np
+    _arm = lambda a: arm == a                                                         # noqa: E731
+    if _arm("r10rl_no_backward"):
+        pat.set(TR, "_backward", lambda total, accum: None)                           # the loss / backward line deleted
+        rr["arm_notes"].append("r10rl_no_backward: `_backward` is a no-op")
+    if _arm("r10rl_veto_no_ttc"):
+        pat.set(V, "veto_mask", lambda terms, tol=1e-6: (terms[..., 0] < 1.0 - tol) | (terms[..., 1] < 1.0 - tol))      # TTC dropped from the veto
+        rr["arm_notes"].append("r10rl_veto_no_ttc: veto_mask without TTC")
+    if _arm("r10rl_drop_phi"):
+        pat.setenv(V.MUTATE_ENV, "drop_phi")
+        rr["arm_notes"].append("r10rl_drop_phi: R10RL_BIND_MUTATE=drop_phi")
+    if _arm("r10rl_lab_stale"):
+        pat.setenv("REFCV10_LAB_MUTATE", "stale")
+        rr["arm_notes"].append("r10rl_lab_stale: REFCV10_LAB_MUTATE=stale (the labeller's own label-time check must refuse)")
+    orig_finish, orig_propose, orig_bo = TR.finish, TR.propose, TR.build_optimizer
+    if _arm("r10rl_unmasked"):
+        orig_collect = TR.RlLabelPipe.collect
+
+        def collect_unscorable(self):
+            r = orig_collect(self)
+            if r is None:
+                return r
+            lab, msk, info = r
+            lab, msk = np.array(lab, copy=True), np.array(msk, copy=True)
+            lab[0], msk[0] = 0.0, 0.0                                                # a clip the labeller could not score: ZEROS with mask 0
+            return lab, msk, info
+        pat.set(TR.RlLabelPipe, "collect", collect_unscorable)
+        inner = orig_finish
+
+        def finish_ignores_mask(model, state, prop, labels, mask, info=None, **kw):
+            return inner(model, state, prop, labels, np.ones_like(np.asarray(mask)), info, **kw)      # ... and the loss never masks it
+        orig_finish = finish_ignores_mask
+        rr["arm_notes"].append("r10rl_unmasked: clip 0 comes back zeros / mask 0 and `finish` ignores the mask")
+
+    def finish_obs(model, state, prop, labels, mask, info=None, **kw):
+        if rr["gen"] is None:
+            r10rl_snapshot(rr, model)
+        lab, m = np.asarray(labels, np.float32), np.asarray(mask, np.float32)
+        zero = (np.abs(lab).reshape(lab.shape[0], -1).sum(1) == 0.0) & (m > 0.5)
+        res = orig_finish(model, state, prop, labels, mask, info, **kw)
+        s = r10rl_step_record(res)
+        s.update({"n_clips": int(res["n_clips"]), "n_labelled": int(res["n_labelled"]), "mask_sum": int((m > 0.5).sum()), "zero_label_unmasked": int(zero.sum()), "live": bool(res["live"])})
+        rr["micro"].append(s)
+        return res
+
+    def propose_obs(model, state, out, inputs, metas, micro_idx):
+        p = orig_propose(model, state, out, inputs, metas, micro_idx)
+        if rr["parity"] is None:
+            try:
+                rr["parity"] = dict(V.parity_report(model.core.decoder, p.inputs))
+            except Exception as e:                    # noqa: BLE001 -- recorded, judged
+                rr["parity"] = {"ok": False, "reason": f"{type(e).__name__}: {str(e)[:200]}"}
+        return p
+
+    def bo_obs(model, a):
+        o = orig_bo(model, a)
+        if _arm("r10rl_wd_positive"):
+            for g in o.param_groups:
+                g["weight_decay"] = 1e-4
+            o.defaults["weight_decay"] = 1e-4
+            rr["arm_notes"].append("r10rl_wd_positive: weight decay 1e-4 on the built optimiser")
+        rr["opt"] = r10rl_opt_record(o, a)
+        return o
+    pat.set(TR, "finish", finish_obs)
+    pat.set(TR, "propose", propose_obs)
+    pat.set(TR, "build_optimizer", bo_obs)
+
+
+def r10rl_semantics_reasons(V) -> tuple[list[str], dict]:
+    """The reward rules, MUTATED not inspected: a sample whose ONLY failing term is NC, DAC or TTC reads advantage exactly -1, and a sample that fails none reads a finite advantage >= 0.
+    Runs the module's own `proposed_advantage` (the loss's call), so a veto that lost a term goes RED (arm `r10rl_veto_no_ttc`)."""
+    import torch
+    rows = {"nc": (0.0, 1.0, 1.0), "dac": (1.0, 0.0, 1.0), "ttc": (1.0, 1.0, 0.0)}
+    terms = torch.ones(1, 1, 4, 5)
+    for i, (k, (a, b, c)) in enumerate(rows.items()):
+        terms[0, 0, i, 0], terms[0, 0, i, 1], terms[0, 0, i, 2] = a, b, c
+    terms[0, 0, 3, 3:] = 0.9                                                         # the passing sample, slightly different C / EP
+    reward = V.pdms_from_terms(terms)
+    adv = V.proposed_advantage(reward, terms, torch.ones(1, 1, 5), torch.zeros(1))["advantage"][0, 0]
+    det = {"adv": [float(x) for x in adv]}
+    reasons = [f"the veto does not read advantage -1 on a sample failing only {k.upper()} (got {float(adv[i])})" for i, k in enumerate(rows) if float(adv[i]) != -1.0]
+    if not (math.isfinite(float(adv[3])) and float(adv[3]) >= 0.0):
+        reasons.append(f"the passing sample reads advantage {float(adv[3])} (must be finite and >= 0: control)")
+    return reasons, det
+
+
+def r10rl_isolation_reasons(fwd: Callable, model, gen: Iterable[str]) -> tuple[list[str], dict]:
+    """G-EVAL / WP-A1 isolation on the built model, read at the SAMPLER (the confidence and the ranking query are not model outputs): ONE capture of the sampler state, then one denoising pass
+    on that fixed state. Perturbing ONLY the gen tensors moves the plan (x0) and NOT the confidence / the ranking query `_r8_last_q`; restoring them restores all three. Control: the plan MUST
+    move, or the probe is blind. `fwd(model)` runs the model's forward once (seeded)."""
+    import torch
+    from tanitad.rl import ddv2_refcv10 as V
+    gs = set(gen)
+    params = dict(model.named_parameters())
+    dec = model.core.decoder
+    with V.capture_sampler_inputs(dec) as recs:
+        fwd(model)
+    if len(recs) != 1:
+        return [f"isolation: {len(recs)} sampler captures (must be exactly 1)"], {}
+    r = recs[0]
+    lay = V.Layout.full_of(r)
+    x_n = V._start(dec, r, lay)
+
+    def one():
+        sink: list = []
+        with torch.no_grad(), V.bind_state(dec, r, lay) as bound:
+            x0 = V.make_x0_fn(dec, r, bound, sink=sink)(x_n, 10)
+        return x0, sink[0][0], sink[0][1]
+    saved = {n: params[n].detach().clone() for n in gs}
+    g = torch.Generator().manual_seed(7)
+    x0, conf, lq = one()
+    with torch.no_grad():
+        for n in sorted(gs):
+            params[n].add_(0.05 * torch.randn(params[n].shape, generator=g, dtype=params[n].dtype))
+    try:
+        x0g, cg, lg = one()
+    finally:
+        with torch.no_grad():
+            for n in gs:
+                params[n].copy_(saved[n])
+    x0b, cb, lb = one()
+    det = {"conf_moved": not torch.equal(cg, conf), "query_moved": not torch.equal(lg, lq), "plan_moved": not torch.equal(x0g, x0),
+           "restored": bool(torch.equal(x0b, x0) and torch.equal(cb, conf) and torch.equal(lb, lq))}
+    reasons: list[str] = []
+    if det["conf_moved"]:
+        reasons.append("isolation: the confidence MOVED when only gen weights were perturbed (the confidence is re-attached to gen)")
+    if det["query_moved"]:
+        reasons.append("isolation: the ranking query (_r8_last_q) MOVED when only gen weights were perturbed (the rank key is re-attached to gen)")
+    if not det["plan_moved"]:
+        reasons.append("isolation CONTROL: the plan did not move when gen weights were perturbed (the probe is blind)")
+    if not det["restored"]:
+        reasons.append("isolation CONTROL: restoring the gen weights did not restore the pass")
+    return reasons, det
+
+
+def r10rl_eval_replay_reasons(arm: str | None, model_t, model_l) -> tuple[list[str], dict]:
+    """G-EVAL under `--r10-rl`. KNOWN GAP (tests/test_eval_replay_attach_census.py `_rlt.attach`): the eval loader does NOT replay `_rlt.attach`, so a loader build of an RL checkpoint carries
+    neither the LEGAL stamp nor `_r10rl_eval_build`. The loader is given the argv with the RL flags removed (`r10rl_eval_argv`: the split model, no trainer objects) and THIS function
+    replays exactly the two stamps the probe's eval path must set; the forward comparison then runs on stamped models. The gap is stated in the evidence, never hidden."""
+    det = {"known_gap": "refcv7_loader does not call _rlt.attach (test_eval_replay_attach_census LOADER_NOT_REPLAYED)", "loader_argv": "RL flags removed except --r10-rl-split",
+           "legal_before": getattr(model_l, "_r8_legal_row", False) is True, "replayed": arm != "r10rl_geval_no_replay"}
+    if arm != "r10rl_geval_no_replay":
+        model_l._r10rl_eval_build = True
+        model_l._r8_legal_row = True
+    reasons: list[str] = []
+    from tanitad.refs import refcv10_rl as RL
+    det["loader_split"] = bool(RL.is_split(model_l))
+    if not det["loader_split"]:
+        reasons.append("G-EVAL r10rl: the loader's model is not the gen / rank split")
+    if getattr(model_l, "_r8_legal_row", False) is not True:
+        reasons.append("G-EVAL r10rl: the loader's model does not carry the LEGAL row stamp (_r8_legal_row): the eval forward would read the known v9 nav arguments (the loader replays no `_rlt.attach`)")
+    if getattr(model_t, "_r8_legal_row", False) is not True:
+        reasons.append("G-EVAL r10rl: the trainer's model does not carry the LEGAL row stamp")
+    return reasons, det
+
+
+def r10rl_build_reasons(model, args) -> tuple[list[str], dict]:
+    """G-DVB, the gate's own reads of the BUILT RL model (inert unless `--r10-rl`): trainable set == the literal gen list, the stamps, the config, the reward-rule semantics."""
+    if not bool(getattr(args, "r10_rl", False)):
+        return [], {"on": False}
+    from tanitad.refs import refcv10_rl as RL
+    from tanitad.rl import ddv2_refcv10 as V
+    reasons: list[str] = []
+    det: dict[str, Any] = {"on": True}
+    try:
+        gen = list(RL.gen_tensor_names(model))
+        bad = RL.check_trainable(RL.trainable_names(model), model)
+    except Exception as e:                            # noqa: BLE001 -- a crash is not a pass
+        return [f"G-DVB r10rl: the gen list cannot be read: {type(e).__name__}: {str(e)[:200]}"], det
+    det["n_gen"], det["trainable_diff"] = len(gen), bad[:6]
+    if bad:
+        reasons.append(f"G-DVB r10rl: the trainable set is not the literal gen list ({len(bad)} differences, first: {bad[0]})")
+    if getattr(model, "_r8_legal_row", False) is not True:
+        reasons.append("G-DVB r10rl: model._r8_legal_row is not True (the policy would train on nav arguments that never exist at deployment)")
+    if getattr(model, "_r10rl_cfg", None) is None:
+        reasons.append("G-DVB r10rl: model._r10rl_cfg is None (the mode was declared and never built)")
+    sr, sd = r10rl_semantics_reasons(V)
+    det["semantics"] = sd
+    reasons += [f"G-DVB r10rl: {r}" for r in sr]
+    return reasons, det
+
+
+def judge_r10rl_live(terms: list[dict], problems: list[str], rr: dict, grads: dict, rows: list[dict], summary: dict | None, *, expect_updates: int, accum: int,
+                     exit_msg: str | None, absent_terms: list[dict] | None = None, cost_cap: float | None = None, lr: float | None = None, w_rl: float = 1.0) -> tuple[list[str], dict]:
+    """The pure G-LIVE verdict of an RL smoke (`--r10-rl`): ONE record per micro-step (`r10rl_observe_install`), the per-tensor gradient record of the optimiser's tensors, the run's
+    metrics.jsonl rows. Every declared RL term live and finite; every gen tensor a non-zero gradient; every non-gen tensor exactly none and the three named frozen tensors bit-unchanged;
+    the supervised terms ABSENT; the unlabelled clips masked; the DD-v2 bind parity; KL 0 at the first micro-step; the recipe that runs; the pace."""
+    reasons = list(problems)
+    det: dict[str, Any] = {"expect_updates": expect_updates, "accum": accum}
+    if exit_msg:
+        reasons.append(f"the smoke did not complete: {exit_msg[:600]}")
+    if not (summary and summary.get("done") is True and int(summary.get("step", -1)) == expect_updates):
+        reasons.append(f"summary.json does not say done at update {expect_updates} (got {summary!r}) -- the artifact, not an exit code, is the verdict")
+    mic = rr.get("micro") or []
+    det["n_micro"] = len(mic)
+    if len(mic) != expect_updates * accum:
+        reasons.append(f"{len(mic)} micro-steps observed, expected {expect_updates} updates x {accum} = {expect_updates * accum}")
+    per = []
+    for t in terms:
+        for k in t["keys"]:
+            present = sum(1 for s in mic if k in s["keys"])
+            bad = sum(1 for s in mic if k in s.get("nonfinite", ()))
+            per.append({"rule": t["id"], "key": k, "present_steps": present, "of": len(mic), "nonfinite_steps": bad})
+            if present == 0 or present < len(mic) * float(t.get("min_frac", 1.0)):
+                reasons.append(f"declared RL term `{k}` ({t['why']}) present on {present}/{len(mic)} micro-steps")
+            if bad:
+                reasons.append(f"declared RL term `{k}` non-finite on {bad} micro-step(s)")
+    det["terms"] = per
+    fr = [s["vals"].get("r10_rl_frac_admitted") for s in mic if s["vals"].get("r10_rl_frac_admitted") is not None]
+    if fr and not all(0.0 <= x <= 1.0 for x in fr):
+        reasons.append(f"r10_rl_frac_admitted outside [0, 1]: {fr[:4]}")
+    if absent_terms:
+        keys = {k for r in rows for k in r} | {k for s in mic for k in s["keys"]}
+        for t in absent_terms:
+            hit = sorted(k for k in keys if k in t["exact"] or any(k.startswith(p) for p in t["prefixes"]))
+            if hit:
+                reasons.append(f"{t['why']}: {hit[:10]} (G-LIVE must-be-absent rule {t['id']})")
+    # the logged record and the observer must agree (the gate read the same calls the log shows)
+    ups = {int(r["update"]): r for r in rows if r.get("kind") == "update"}
+    for u in range(1, expect_updates + 1):
+        r = ups.get(u)
+        if r is None:
+            reasons.append(f"metrics.jsonl has no `update` row for update {u}")
+            continue
+        for k in ("r10_rl", "r10_kl", "n_labelled"):
+            if k not in r or not math.isfinite(float(r[k])):
+                reasons.append(f"metrics.jsonl update {u}: `{k}` missing or non-finite")
+        blk = mic[(u - 1) * accum:u * accum]
+        if blk and "r10_rl" in r:
+            m = sum(s["vals"]["r10_rl"] for s in blk) / len(blk)
+            if abs(float(r["r10_rl"]) - m) > 1e-5 * (1.0 + abs(m)):
+                reasons.append(f"control: metrics.jsonl update {u} r10_rl={r['r10_rl']} vs observed {m:.6g} -- the gate observed different calls than the log")
+        if blk and "n_labelled" in r and int(r["n_labelled"]) != sum(s["n_labelled"] for s in blk):
+            reasons.append(f"control: metrics.jsonl update {u} n_labelled differs from the observed micro-steps")
+    # labels: unlabelled clips are masked, never silently pushed
+    n_clips = sum(s["n_clips"] for s in mic)
+    n_unl = sum(s["n_clips"] - s["mask_sum"] for s in mic)
+    det["unlabelled_frac"] = (n_unl / n_clips) if n_clips else None
+    for i, s in enumerate(mic):
+        if s["n_labelled"] != s["mask_sum"]:
+            reasons.append(f"micro-step {i}: the loss counted {s['n_labelled']} labelled clips but the labeller labelled {s['mask_sum']} (an unlabelled clip left UNMASKED)")
+            break
+    if any(s["zero_label_unmasked"] for s in mic):
+        reasons.append("a clip with all-zero labels carries mask 1 (the labeller's 'could not score' signature, unmasked)")
+    if n_clips and n_unl / n_clips > R10RL_MAX_MISSING_FRAC:
+        reasons.append(f"{n_unl}/{n_clips} clips unlabelled (> {R10RL_MAX_MISSING_FRAC:.0%}): the labeller is not scoring")
+    if mic and not mic[0]["live"]:
+        reasons.append("the first micro-step had no labelled clip")
+    if mic and mic[0]["vals"].get("r10_rl_kl", 0.0) > 1e-6:
+        reasons.append(f"KL at the first micro-step is {mic[0]['vals']['r10_rl_kl']:.3g} (> 1e-6): the reference is not the init")
+    # stamps, parity
+    if not rr.get("legal_row"):
+        reasons.append("model._r8_legal_row was not True at the first micro-step")
+    if not rr.get("cfg_present"):
+        reasons.append("model._r10rl_cfg was absent at the first micro-step")
+    par = rr.get("parity")
+    det["parity"] = par
+    if par is None:
+        reasons.append("the DD-v2 bind parity was never read (propose did not run)")
+    elif not par.get("ok"):
+        reasons.append(f"DD-v2 bind parity FAILED: the zero-exploration re-drive is not the deployed fan ({par.get('reason') or str(par.get('n_wrong')) + ' wrong'})")
+    # gradients
+    gen = list(rr.get("gen") or [])
+    det["n_gen"] = len(gen)
+    if not gen:
+        reasons.append("no gen list was observed")
+    names = {k for k in grads if k != "per_param"}
+    if gen and names != set(gen):
+        reasons.append(f"the optimiser's tensors are not the gen list: {len(names - set(gen))} outside it (first {sorted(names - set(gen))[:2]}), {len(set(gen) - names)} gen tensors missing")
+    dead = [n for n in gen if n in grads and int(grads[n].get("nz_steps", 0)) < 1]
+    if dead:
+        reasons.append(f"{len(dead)} gen tensor(s) received ZERO gradient over the smoke (first {dead[:3]}): the loss does not reach them")
+    if any(grads[n].get("nonfinite") for n in gen if n in grads):
+        reasons.append("non-finite gradient on a gen tensor")
+    if gen and any(int(grads[n].get("steps", 0)) != expect_updates for n in gen if n in grads):
+        reasons.append(f"the optimiser stepped a number of times other than {expect_updates}")
+    if rr.get("nongen_grad_nz"):
+        reasons.append(f"{len(rr['nongen_grad_nz'])} tensor(s) outside the gen list held a non-zero gradient (first {sorted(rr['nongen_grad_nz'])[:2]}): the freeze is broken")
+    fz = rr.get("frozen") or {}
+    det["frozen"] = fz
+    for k in ("trunk", "layer", "rank"):
+        if not fz.get(k):
+            reasons.append(f"the named frozen {k} tensor was not found")
+    chg = sorted(n for n, d in (rr.get("frozen_before") or {}).items() if (rr.get("frozen_after") or {}).get(n) != d)
+    if chg:
+        reasons.append(f"named frozen tensor(s) CHANGED over the smoke: {chg}")
+    moved = sorted(n for n in gen if (rr.get("gen_after") or {}).get(n) != (rr.get("gen_before") or {}).get(n))
+    det["gen_moved"] = len(moved)
+    if gen and not moved:
+        reasons.append("no gen tensor changed over the smoke: the optimiser stepped nothing")
+    # recipe
+    o = rr.get("opt")
+    det["opt"] = o
+    if not o:
+        reasons.append("the built optimiser was never recorded")
+    else:
+        if o["type"] != "AdamW":
+            reasons.append(f"optimiser is {o['type']}, the recipe is AdamW")
+        if len(o["groups"]) != 1 or o["groups"][0]["name"] != "gen":
+            reasons.append(f"param groups are {[g['name'] for g in o['groups']]}, the recipe is exactly one group `gen`")
+        if any(g["wd"] != 0.0 for g in o["groups"]) or o["default_wd"] != 0.0:
+            reasons.append(f"weight decay is not 0.0 (groups {[g['wd'] for g in o['groups']]}, default {o['default_wd']})")
+        if lr is not None and any(abs(g["lr"] - lr) > 1e-12 for g in o["groups"]):
+            reasons.append(f"group lr {[g['lr'] for g in o['groups']]} != --lr {lr}")
+        if gen and o["groups"] and o["groups"][0]["n"] != len(gen):
+            reasons.append(f"the optimiser holds {o['groups'][0]['n']} tensors, the gen list {len(gen)}")
+    # pace (measured for the PI's cost approval; judged against the cap once the PI writes it)
+    ms = [float(r["micro_step_s"]) for r in rows if r.get("kind") == "micro" and "micro_step_s" in r]
+    use = ms[1:] if len(ms) > 2 else ms
+    if use:
+        srt = sorted(use)
+        det["cost"] = {"n": len(ms), "median_micro_step_s": srt[len(srt) // 2], "mean_micro_step_s": sum(use) / len(use), "max_micro_step_s": max(use), "cap": cost_cap}
+        if cost_cap is not None and srt[len(srt) // 2] > cost_cap:
+            reasons.append(f"R10RL-COST: median micro-step {srt[len(srt) // 2]:.2f} s exceeds the PI's cap {cost_cap} s")
+    else:
+        reasons.append("no micro_step_s was logged: the pace is unmeasured")
+    if w_rl <= 0.0:
+        reasons.append("--w-r10-rl is not positive: this is the control arm, not the pilot")
+    det["arm_notes"] = list(rr.get("arm_notes") or [])
+    return reasons, det
+
+
+def r10rl_reference_from_init(path, gen: Iterable[str], dtypes: dict | None = None) -> str:
+    """The reference's sha256 recomputed from the INIT FILE alone (the gen tensors carry the ORIGINAL names in the unsplit A1X-C state): independent of every trainer object."""
+    import torch
+    from tanitad.refs import refcv10_rl_data as RD
+    obj = torch.load(path, map_location="cpu", weights_only=False)
+    sd = obj["model"] if isinstance(obj, dict) and "model" in obj else obj
+    dt = {k: getattr(torch, v.split(".")[-1]) for k, v in (dtypes or {}).items()}
+    return RD.tensors_sha256({n: (sd[n].to(dt[n]) if n in dt else sd[n]) for n in gen})
+
+
+def judge_r10rl_ckpt(ckpt1: dict | None, ckpt_mid: dict | None, run2: dict, *, steps: int, accum: int, run_hash: str, init_ref_sha: str | None, gen: list[str]) -> tuple[list[str], dict]:
+    """G-CKPT of an RL run: the written `ckpt.pt` (its keys, update, run hash, the reference sha256 EQUAL to the one recomputed from the init file), and the RESUME LEG: run again from the
+    checkpoint of update steps-1 (same argv): done at `steps`, the second checkpoint carries the SAME reference sha256, the gen weights at its first micro-step ARE the checkpoint's, and exactly the
+    remaining micro-steps ran."""
+    reasons: list[str] = []
+    det: dict[str, Any] = {}
+    if ckpt1 is None:
+        return ["G-CKPT: the smoke wrote no ckpt.pt"], det
+    miss = [k for k in R10RL_CKPT_KEYS if k not in ckpt1]
+    if miss:
+        reasons.append(f"ckpt.pt lacks {miss}")
+    if int(ckpt1.get("update", -1)) != steps:
+        reasons.append(f"ckpt.pt update {ckpt1.get('update')} != {steps}")
+    if (ckpt1.get("config") or {}).get("run_hash") != run_hash:
+        reasons.append("ckpt.pt config.run_hash is not THIS argv's RL hash")
+    ref = str(ckpt1.get("reference_sha256", ""))
+    det["reference_sha256"] = ref
+    if not re.fullmatch(r"[0-9a-f]{64}", ref):
+        reasons.append(f"ckpt.pt reference_sha256 {ref[:16]!r} is not a sha256")
+    if init_ref_sha is None:
+        reasons.append("the reference was not recomputed from the init file (G-CKPT cannot prove the KL anchor)")
+    elif ref != init_ref_sha:
+        reasons.append(f"ckpt.pt reference_sha256 {ref[:16]} != the one recomputed from the INIT file {init_ref_sha[:16]}: the KL is anchored somewhere else")
+    if ckpt_mid is None:
+        reasons.append("no checkpoint of update steps-1 was kept: the resume leg cannot run")
+        return reasons, det
+    if run2.get("exit"):
+        reasons.append(f"the resume leg did not complete: {str(run2['exit'])[:500]}")
+    s2 = run2.get("summary")
+    if not (s2 and s2.get("done") is True and int(s2.get("step", -1)) == steps):
+        reasons.append(f"resume leg summary.json does not say done at update {steps} (got {s2!r})")
+    c2 = run2.get("ckpt")
+    if c2 is None:
+        reasons.append("the resume leg wrote no ckpt.pt")
+    else:
+        if int(c2.get("update", -1)) != steps:
+            reasons.append(f"resume leg ckpt update {c2.get('update')} != {steps}")
+        if str(c2.get("reference_sha256")) != ref:
+            reasons.append("the resumed run's reference_sha256 differs from the first run's (the reference was rebuilt from a trained model)")
+    rr2 = run2.get("rr") or {}
+    mid_sd = ckpt_mid.get("model") or {}
+    want = {n: tensor_digest(mid_sd[n]) for n in gen if n in mid_sd}
+    got = rr2.get("gen_before") or {}
+    bad = sorted(n for n in gen if want.get(n) != got.get(n))
+    det["resume_gen_mismatch"] = len(bad)
+    if bad:
+        reasons.append(f"{len(bad)} gen tensor(s) at the resumed run's first micro-step are not the checkpoint's (first {bad[:2]}): the resume did not load the weights")
+    n2 = len(rr2.get("micro") or [])
+    if n2 != (steps - int(ckpt_mid.get("update", 0))) * accum:
+        reasons.append(f"the resume leg ran {n2} micro-steps, expected {(steps - int(ckpt_mid.get('update', 0))) * accum}")
+    return reasons, det
+
+
+def job_smoke_r10rl(ctx: Ctx, T, checks: list[str]) -> dict[str, dict]:
+    """The smoke job of the `r10rl` profile (G-LIVE, G-CKPT): the REAL trainer in RL mode (`T.main`) for `smoke_steps` UPDATES (3 = 12 micro-steps) on the launch's real pool and the real labeller,
+    observed by hooks only; then, for G-CKPT, the SAME argv resumed from the checkpoint of update steps-1."""
+    import shutil
+    import torch
+    evs = {c: new_evidence(ctx, c) for c in checks}
+    run_dir = Path(ctx.out_dir) / "smoke" / time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+    run_dir.mkdir(parents=True, exist_ok=False)
+    base = ctx.local_argv()
+    if ctx.options.get("cpu_only") and has_flag(base, "--trunk-compile"):
+        base = set_flag(base, "--trunk-compile", None)
+    steps = int(ctx.options.get("smoke_steps") or ctx.prof["smoke_steps"])
+    argv1, smoke_dep = smoke_argv(base, steps, 1)
+    argv1 = set_flag(argv1, "--out", [str(run_dir)])
+    all_inputs = _inputs_read(ctx, [f for f, _ in data_inputs(ctx.argv, ctx.prof)])
+    parser = T.build_parser()
+    args = parser.parse_args(argv1)
+    terms, problems = declared_terms(T, args)
+    absent = r10rl_absent_terms(args)
+    accum = int(args.r10_rl_accum)
+    _say(f"G-LIVE (r10rl) smoke: {steps} updates x {accum} micro-steps, out {run_dir}")
+    kept = {}
+    mid_path = run_dir / "ckpt_mid.pt"
+    from tanitad.refs import refcv10_rl_data as RD
+    orig_save = RD.save_ckpt
+
+    def save_keep(path, *a, **k):
+        r = orig_save(path, *a, **k)
+        if int(k.get("update", -1)) == steps - 1:
+            shutil.copyfile(path, mid_path)
+            kept["mid"] = True
+        return r
+    p0 = _Patcher()
+    p0.set(RD, "save_ckpt", save_keep)
+    try:
+        run1 = run_smoke(ctx, T, argv1, snapshot="final")
+    finally:
+        p0.restore()
+    rows1 = read_metrics(run_dir / "metrics.jsonl")
+    summ1 = read_json(run_dir / "summary.json") if (run_dir / "summary.json").is_file() else None
+    rr1 = run1.get("r10rl") or r10rl_new_record()
+    if "G-LIVE" in evs:
+        ev = evs["G-LIVE"]
+        ev["inputs_read"] = all_inputs
+        gt = {k: v for k, v in (run1.get("grads") or {}).items()}
+        cap = (ctx.prof.get("r10rl") or {}).get("cost_cap")
+        reasons, det = judge_r10rl_live(terms, problems, rr1, gt, rows1, summ1, expect_updates=steps, accum=accum, exit_msg=run1.get("exit"), absent_terms=absent,
+                                        cost_cap=None if cap is None else float(cap), lr=float(args.lr), w_rl=float(args.w_r10_rl))
+        det.update({"smoke_argv": argv1, "run_dir": str(run_dir), "elapsed_s": run1["elapsed_s"], "declared_terms": terms,
+                    "departures_from_launch_argv": {**smoke_dep, "--out": "smoke dir"}, "cuda_max_mem_gb": run1.get("cuda_max_mem_gb"), "batch": int(args.batch)})
+        ev["details"].update(det)
+        finish_evidence(ev, "FAIL" if reasons else "PASS", reasons)
+    if "G-CKPT" in evs:
+        ev = evs["G-CKPT"]
+        ev["inputs_read"] = all_inputs
+        ckp = run_dir / "ckpt.pt"
+        ck1 = torch.load(ckp, map_location="cpu", weights_only=False) if ckp.is_file() else None
+        mid = torch.load(mid_path, map_location="cpu", weights_only=False) if mid_path.is_file() else None
+        run2 = {}
+        init_sha = None
+        gen = list(rr1.get("gen") or [])
+        if ck1 is not None and gen:
+            init_p = flag_values(ctx.local_argv(), "--r10-rl-init")
+            try:
+                init_sha = r10rl_reference_from_init(init_p[0], gen, rr1.get("gen_dtype")) if init_p else None
+            except Exception as e:                    # noqa: BLE001 -- recorded, judged
+                ev["details"]["init_reference_error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        if ck1 is not None and mid is not None and not run1.get("exit"):
+            shutil.copyfile(mid_path, ckp)
+            (run_dir / "summary.json").unlink(missing_ok=True)
+            r2 = run_smoke(ctx, T, argv1, snapshot="post_load")
+            run2 = {"exit": r2.get("exit"), "rr": r2.get("r10rl"),
+                    "summary": read_json(run_dir / "summary.json") if (run_dir / "summary.json").is_file() else None,
+                    "ckpt": torch.load(ckp, map_location="cpu", weights_only=False) if ckp.is_file() else None}
+        reasons, det = judge_r10rl_ckpt(ck1, mid, run2, steps=steps, accum=accum, run_hash=T._rlt.run_hash(args), init_ref_sha=init_sha, gen=gen)
+        ev["details"].update(det)
+        finish_evidence(ev, "FAIL" if reasons else "PASS", reasons)
+    return evs
+
+
+def apply_r10rl_build_arm(ctx: Ctx, pat: "_Patcher", T) -> str | None:
+    """The `r10rl` regression arms that act AT THE BUILD (after the trainer's own `_rlt.attach`): the confidence re-attached to gen (the rank copy tied to the gen modules),
+    one MAP tensor trainable again, the LEGAL stamp removed. G-DVB / G-EVAL must go RED."""
+    arm = getattr(ctx, "arm", None)
+    if arm not in ("r10rl_conf_on_gen", "r10rl_map_trainable", "r10rl_no_legal"):
+        return None
+    TR = T._rlt
+    orig = TR.attach
+
+    def wrapped(model, args, _o=orig):
+        cfg = _o(model, args)
+        if cfg is None:
+            return cfg
+        dec = model.core.decoder
+        if arm == "r10rl_conf_on_gen":
+            src = {"layer": dec.layers[-1], "adaln": None if dec.adaln is None else dec.adaln[-1], "r8_proj": None if dec.r8_mod is None else dec.r8_mod.proj[-1]}
+            for k in list(dec.rl_rank.keys()):
+                if src.get(k) is not None:
+                    dec.rl_rank[k] = src[k]
+        elif arm == "r10rl_map_trainable":
+            for n, p in model.named_parameters():
+                if not p.requires_grad and ("hires" in n or n.startswith("_map")):
+                    p.requires_grad_(True)
+                    break
+        else:
+            model._r8_legal_row = False
+        return cfg
+    pat.set(TR, "attach", wrapped)
+    return f"{arm}: injected after the trainer's `_rlt.attach`"
+
+
+def r10rl_resume_arm(ctx: Ctx, pat: "_Patcher", argv: list[str]) -> None:
+    """Arm `r10rl_ref_after_resume`: on a RESUME (a ckpt.pt already in --out) the KL reference is built AFTER the trained weights are loaded."""
+    if not arm_is(ctx, "r10rl_ref_after_resume"):
+        return
+    from tanitad.refs import refcv10_rl_data as RD
+    out = (flag_values(argv, "--out") or [None])[0]
+    orig = RD.load_init
+
+    def load_then_resume(model, path, md5, _o=orig):
+        r = _o(model, path, md5)
+        ck = os.path.join(str(out), RD.CKPT_NAME) if out else None
+        if ck and os.path.exists(ck):
+            model.load_state_dict(RD.load_ckpt(ck)["model"], strict=True)
+        return r
+    pat.set(RD, "load_init", load_then_resume)
+
+
+# --------------------------------------------------------------------------------------------- #
 # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
 # --------------------------------------------------------------------------------------------- #
 #: The PI, 2026-10-26 (option (a), cap 6 Thor-hours): "fine-tune ONLY the map-only modules (refine + near +
@@ -3322,6 +4054,11 @@ class _ForwardCaptured(Exception):
 class _Patcher:
     def __init__(self):
         self._undo: list[tuple[Any, str, Any, bool]] = []
+        self._env_undo: list[tuple[str, str | None]] = []
+
+    def setenv(self, key: str, value: str) -> None:
+        self._env_undo.append((key, os.environ.get(key)))
+        os.environ[key] = value
 
     def set(self, obj: Any, name: str, value: Any) -> None:
         had = name in getattr(obj, "__dict__", {})
@@ -3338,6 +4075,12 @@ class _Patcher:
                 except AttributeError:
                     setattr(obj, name, old)
         self._undo.clear()
+        for key, old in reversed(self._env_undo):
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
+        self._env_undo.clear()
 
 
 def child_bootstrap(ctx: Ctx) -> dict:
@@ -4246,6 +4989,7 @@ def profile_argv_rules(prof: dict, argv: list[str], options: dict | None = None,
     refusals += dose_controller_static_reasons(argv)[0]            # K2DC: --map-hires-share-* declared without a target / incoherent (inert without any of the four flags)
     refusals += r10bev_dose_static_reasons(argv)[0]                # R10-BEV dose: --r10-bev-share-* declared without a target / incoherent (inert without any of the four flags)
     refusals += r10dose_static_reasons(argv)[0]                    # refcv10 P4 dose: --r10-dose-* declared without terms / incoherent (inert without any of the five flags)
+    refusals += r10rl_argv_reasons(prof, argv)[0]                  # refcv10 R10-RL (profile r10rl): the run directory, the hash forms, the checkpoint cadence (inert without `prof["r10rl"]`)
     refusals += r10s3_argv_reasons(prof, argv)[0]                  # refcv10 S3 (r10s3-h / r10s3-f): the run directory carries its arm, the reseed / md5 forms (inert without `prof["r10s3"]`)
     return refusals, pi_pending_reasons(prof, argv)
 
@@ -5463,7 +6207,7 @@ def required_checks_of(prof: dict, argv: list[str]) -> list[str]:
     """The checks a token for THIS argv needs: the profile's list, plus G-MAP-OVERFIT whenever the
     10 cm head is on (a launch prerequisite on any profile). Ordered, without repeats."""
     req = list(prof["required_checks"])
-    if hires_on(prof, argv):
+    if hires_on(prof, argv) and not prof.get("r10rl"):          # R10-RL: the map head is NOT trained (G-DVB's trainable-literal check + G-LIVE's frozen bit identity prove it, LITERALS row 7)
         req.append("G-MAP-OVERFIT")
     return list(dict.fromkeys(req))
 
@@ -6319,7 +7063,10 @@ def declared_terms(T, args) -> tuple[list[dict], list[str]]:
     """-> (rules that apply to THIS argv, coverage problems). Nothing is hand-listed per ARM:
     the table is keyed by the TRAINER's own registries and must cover all of them."""
     problems: list[str] = []
-    terms = ([{"id": "perc_rig", "keys": list(RIG_LIVE[0]), "min_frac": 1.0, "why": RIG_LIVE[1]}]
+    r10rl = bool(getattr(args, "r10_rl", False))
+    terms = ([{"id": "r10rl", "keys": list(R10RL_LIVE_KEYS), "min_frac": 1.0, "why": "R10-RL: the REINFORCE + KL micro-step (the RL update loop REPLACES the supervised loss)"}]
+             if r10rl else
+             [{"id": "perc_rig", "keys": list(RIG_LIVE[0]), "min_frac": 1.0, "why": RIG_LIVE[1]}]
              if bool(getattr(args, "r9_perc_rig", False)) else
              [{"id": "planner", "keys": list(LIVE_ALWAYS[0]), "min_frac": 1.0,
                "why": LIVE_ALWAYS[1]}])
@@ -6331,6 +7078,8 @@ def declared_terms(T, args) -> tuple[list[dict], list[str]]:
         if dest not in LIVE_WEIGHT_RULES:
             problems.append(f"the trainer registers weight `{dest}` and G-LIVE has no rule for it")
     for dest, (pred, keys, frac, why) in LIVE_WEIGHT_RULES.items():
+        if r10rl:                                            # R10-RL: the supervised weights name loss terms the RL loop never computes (G-LIVE reads the `r10rl` set above)
+            continue
         if pred(args):
             terms.append({"id": dest, "keys": list(keys), "min_frac": frac, "why": why})
     flags = None
@@ -6343,7 +7092,7 @@ def declared_terms(T, args) -> tuple[list[dict], list[str]]:
     for f in fields:
         if f not in LIVE_FLAG_RULES:
             problems.append(f"refcv6 DiffusionFlags.{f} has no G-LIVE rule")
-    if flags is not None:
+    if flags is not None and not r10rl:
         for f, (keys, why) in LIVE_FLAG_RULES.items():
             if keys and bool(getattr(flags, f, False)):
                 terms.append({"id": f, "keys": list(keys), "min_frac": 1.0, "why": why})
@@ -6995,6 +7744,8 @@ def run_smoke(ctx: Ctx, T, argv: list[str], *, snapshot: str) -> dict:
 
         def step_wrap(*a, **k):
             rec["step_times"].append(time.perf_counter())
+            if rec.get("r10rl") is not None:
+                r10rl_step_hook(rec["r10rl"], model, ids_in)
             with torch.no_grad():
                 for n_, p_ in track:
                     r = rec["grads"][n_]
@@ -7134,6 +7885,12 @@ def run_smoke(ctx: Ctx, T, argv: list[str], *, snapshot: str) -> dict:
             return keep, tele
         pat.set(_v6sel.SpeedCeilingFilter, "forward", scf_wrap)
     _apply_smoke_arm(ctx, T, pat, argv)
+    rl_on = bool(ctx.prof.get("r10rl"))
+    if rl_on:                                               # refcv10 R10-RL: observe the RL micro-step (hooks only); the arm, if any, acts UNDER the observer
+        from tanitad.rl import ddv2_refcv10 as _V10
+        rec["r10rl"] = r10rl_new_record()
+        r10rl_resume_arm(ctx, pat, argv)
+        r10rl_observe_install(pat, rec["r10rl"], T._rlt, _V10, getattr(ctx, "arm", None))
     # ⛔ MEASURED 2026-09-27 on Thor (6fa5e8b): the trainer stamps `config.json["argv"] =
     # sys.argv[1:]`, and in-process that was the GATE's own command line ("check --ctx ..."), so
     # G-EVAL crashed rebuilding from the smoke's record. The smoke runs as a launch would: the
@@ -7163,7 +7920,12 @@ def run_smoke(ctx: Ctx, T, argv: list[str], *, snapshot: str) -> dict:
                if mo_is_frozen(k_)}
         rec["map_only"]["n_frozen_tensors_checked"] = len(state["mo_snap"])
         rec["map_only"]["frozen_changed"] = sorted(k_ for k_, d_ in state["mo_snap"].items() if now.get(k_) != d_)
-    if snapshot == "final" and state["model"] is not None:
+    if rec.get("r10rl") is not None:
+        r10rl_finalize(rec["r10rl"], state["model"])
+    if snapshot == "final" and state["model"] is not None and rec.get("r10rl") is not None:
+        rec["final"] = {"model": state_digests(state["model"].state_dict()), "opt": optimizer_digests(state["opt"].state_dict())}      # R10-RL: no supervised batch exists for the grad-unreachable probe
+        rec["dpos_final"] = None
+    elif snapshot == "final" and state["model"] is not None:
         rec["final"] = {"model": state_digests(state["model"].state_dict()),
                         "opt": optimizer_digests(state["opt"].state_dict())}
         rec["dpos_final"] = dict(state["dpos"]) if state["dpos"] is not None else None
@@ -8056,6 +8818,13 @@ def smoke_argv(base: list[str], steps: int, log_every: int, alarm_flag: str | No
     (`--grad-share-every` and the controller's `--map-hires-share-every` stay multiples of `--log-every`). The alarm judges their MEAN."""
     out = set_flag(list(base), "--steps", [str(steps)])
     dep: dict[str, Any] = {"--steps": steps}
+    if has_flag(base, "--r10-rl"):
+        # R10-RL: --steps counts UPDATES. A checkpoint every update (the resume leg needs the one of update steps-1), a warm-up of ONE update (the smoke must move the gen tensors), and the
+        # snapshot grid dropped (the grid is the launch's 1,422 updates; the RL loop does not read it)
+        out = set_flag(set_flag(out, "--save-every", ["1"]), "--warmup", ["1"])
+        out = set_flag(out, "--snapshot-steps", None)
+        dep.update({"--save-every": "-> 1 (the resume leg resumes from update steps-1)", "--warmup": "-> 1", "--snapshot-steps": "dropped (the launch's probe grid; unread by the RL loop)"})
+        return out, dep
     L = max(1, int(log_every))
     ev = flag_values(base, "--grad-share-every")
     try:
@@ -10594,6 +11363,9 @@ def job_model(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
     _mapft_arm = apply_mapft_build_arm(ctx, pat, T)        # refcv8-mapft's arms act at the trainer's freeze
     if _mapft_arm:
         _say("arm: " + _mapft_arm)
+    _r10rl_arm = apply_r10rl_build_arm(ctx, pat, T)        # refcv10 R10-RL's build arms act after the trainer's `_rlt.attach`
+    if _r10rl_arm:
+        _say("arm: " + _r10rl_arm)
     _r9w_arm = apply_refcv9_build_arm(ctx, pat, T)         # refcv9-warm's arms act at the trainer's --r9-train-only freeze
     if _r9w_arm:
         _say("arm: " + _r9w_arm)
@@ -10765,6 +11537,10 @@ def job_model(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
             _tsrc = (Path(ctx.tree) / ctx.prof["trainer"]).read_bytes().decode("utf-8", "replace")
         except OSError:
             _tsrc = ""
+        rlb_, rld_ = r10rl_build_reasons(model, args)           # refcv10 R10-RL: the trainable list == the literal gen list, the stamps, the reward-rule semantics (inert otherwise)
+        if rld_.get("on"):
+            det["r10rl"] = rld_
+        reasons += rlb_
         lar_, lad_ = lever_attach_reasons(ctx.prof, ctx.argv, _tsrc)
         det["lever_attach"] = lad_
         reasons += lar_
@@ -11072,7 +11848,7 @@ def eval_identity(ctx: Ctx, T, model_t, args_t, scratch: Path,
     stamps_path = str(smoke_cfg) if smoke_cfg else ctx.options.get("eval_stamps")
     stamps = read_json(stamps_path) if stamps_path else {}
     config = {k: v for k, v in stamps.items() if k != "argv"}
-    config["argv"] = list(ctx.argv)
+    config["argv"] = list(r10rl_eval_argv(ctx.argv) if ctx.prof.get("r10rl") else ctx.argv)       # R10-RL: the loader builds the split model with NO trainer objects
     s_steps, s_le = smoke_step_count(T, ctx.local_argv(),
                                      int(ctx.options.get("smoke_steps") or ctx.prof["smoke_steps"]))
     same_argv, rule = stamps_written_for(
@@ -11106,6 +11882,10 @@ def eval_identity(ctx: Ctx, T, model_t, args_t, scratch: Path,
         return [f"the eval loader's STRICT load failed: {str(e)[:600]}{hint}"], det
     finally:
         pat.restore()
+    if ctx.prof.get("r10rl"):                                  # R10-RL: replay the two stamps the loader does not (KNOWN GAP, stated in the evidence)
+        rlr_, rld_ = r10rl_eval_replay_reasons(getattr(ctx, "arm", None), model_t, model_l)
+        det["r10rl_eval"] = rld_
+        reasons += rlr_
     sd = rec.get("state_dict", {})
     det["strict_load"] = {"missing": sd.get("missing"), "unexpected": sd.get("unexpected"),
                           "n_keys": sd.get("n_keys")}
@@ -11232,6 +12012,11 @@ def eval_identity(ctx: Ctx, T, model_t, args_t, scratch: Path,
     if n_moved == 0:
         reasons.append("negative control: perturbing a decoder parameter moved NO output -- the "
                        "comparison is blind")
+    if ctx.prof.get("r10rl"):                                  # R10-RL: the isolation probe on the TRAINER's attached model (gen perturbed: the confidence must not move)
+        from tanitad.refs import refcv10_rl as _RL
+        ir_, id_ = r10rl_isolation_reasons(lambda m: _forward_out(T, m, batch, args_t, 1234), model_t, _RL.gen_tensor_names(model_t))
+        det["r10rl_isolation"] = id_
+        reasons += ir_
     try:
         ck.unlink()
     except OSError:
@@ -11244,11 +12029,15 @@ def smoke_step_count(T, base_argv: list[str], configured: int) -> tuple[int, int
     coordinator 2026-09-26): a periodic row that is not the final row must exist, because the
     refcv6 reach off-by-one fills ONLY the final row. Never fewer than `configured`."""
     le = int(getattr(T.build_parser().parse_args(list(base_argv)), "log_every", 1) or 1)
+    if has_flag(base_argv, "--r10-rl"):                      # R10-RL: --steps counts updates; no periodic-row rule applies
+        return int(configured), le
     return max(int(configured), 2 * le), le
 
 
 def job_smoke(ctx: Ctx, checks: list[str]) -> dict[str, dict]:
     T = load_trainer(ctx)
+    if ctx.prof.get("r10rl"):                                  # refcv10 R10-RL: the RL smoke (G-LIVE, G-CKPT) is its own job
+        return job_smoke_r10rl(ctx, T, checks)
     evs = {c: new_evidence(ctx, c) for c in checks}
     extra = int(ctx.prof["resume_extra_steps"])
     run_dir = Path(ctx.out_dir) / "smoke" / time.strftime("%Y%m%dT%H%M%S", time.gmtime())

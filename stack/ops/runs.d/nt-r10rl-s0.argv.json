@@ -1,0 +1,678 @@
+{
+ "run": "nt-r10rl-s0",
+ "note": "R10-RL PILOT (WPB_TRAINER_PLAN sec. 4, LITERALS_DECIDED_MM): A1X-C's build argv (nt-a1x-cont-s0) with the recipe literals REPLACED (lr 5e-5, warmup 100, steps 1422 UPDATES, ema 0.998, weight-decay 0, snapshot-steps = the probe grid), the supervised loop's instruments and --init-from REMOVED, and the RL block ADDED (--r10-rl --r10-rl-split + the literals + the pinned inputs). NO A1X-C ckpt.pt is staged into --out. Profile r10rl. Every @@FILL:<name>@@ is a Thor fact filled by the pre-launch kit (never invented): the six file paths + their sha256 / md5, the probe code dir, the two halt literals, the labeller environment. The gate refuses an argv that still carries one.",
+ "argv": [
+  "--arm",
+  "hier",
+  "--size",
+  "small",
+  "--trunk",
+  "timm",
+  "--trunk-name",
+  "resnet101.a1_in1k",
+  "--trunk-mode",
+  "shared",
+  "--trunk-fuse",
+  "concat1x1",
+  "--ego-history",
+  "--no-strategic",
+  "--image-hw",
+  "416",
+  "1024",
+  "--sampler",
+  "ddim",
+  "--f1-random-t",
+  "--f2-dd-step",
+  "--f3-per-layer",
+  "--f4-adaln",
+  "--f5-focal",
+  "--f5-emitting-conf",
+  "--f6-w-u0-zero",
+  "--f9-assert-vocab",
+  "--anchors",
+  "/home/nvidia/data/anchors/refc_anchors_6s_v0cond_alat_117.pt",
+  "--anchor-v0-conditioned",
+  "--n-anchors",
+  "117",
+  "--v2-cache",
+  "/home/nvidia/r8ns/nt/v2ep_a1",
+  "--v7-labels",
+  "/home/nvidia/r8ns/nt/labels/a1/s2_labels_nt_train.jsonl.gz",
+  "--nav-from-v7",
+  "--eval-cache",
+  "/home/nvidia/data/refcv6-b1-416x1024-eval139",
+  "--eval-labels",
+  "/home/nvidia/data/v8labels/labels/s2_labels_v8_eval.jsonl.gz",
+  "--eval-every",
+  "500",
+  "--eval-batches",
+  "8",
+  "--speed-max-sidecar-v6-eval",
+  "/home/nvidia/data/refcv6_speed_max_v8_eval.jsonl",
+  "--tac-decoder-v6",
+  "--w-tac-v6",
+  "1.0",
+  "--tac-decoder-d-bev",
+  "96",
+  "--graft-behaviour-sel",
+  "--max-speed-input-v6",
+  "--speed-max-sidecar-v6",
+  "/home/nvidia/r8ns/nt/labels/a1/speed_label_nt_train.jsonl",
+  "--agents",
+  "head",
+  "--agent-join",
+  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents.jsonl.xz",
+  "--agent-rig-camera",
+  "extrinsics",
+  "--agent-rig-extrinsics",
+  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json",
+  "--agent-cls-weight",
+  "b1",
+  "--w-agent",
+  "1.0",
+  "--w-map",
+  "0",
+  "--map-gt-root",
+  "/home/nvidia/data/sam3_gt_v3",
+  "--w-box3d",
+  "1.0",
+  "--join3d",
+  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents_3d.jsonl.xz",
+  "--slot-presence-loss",
+  "focal",
+  "--slot-presence-prior",
+  "0.01",
+  "--slot-deep-supervision",
+  "--slot-vis1",
+  "--vis1-sidecar",
+  "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+  "--slot-query-select",
+  "learned_ref",
+  "--bev-coupling",
+  "--equalize-bottom-rows",
+  "43",
+  "--residual-prior",
+  "ha0_ext_pose",
+  "--graft-tac8-prior",
+  "--graft-nav-compliance",
+  "--nav-compliance-tau-rad",
+  "0.1806411302089691",
+  "--nav-compliance-tau-file",
+  "/home/nvidia/data/refcv8/nav_compliance_tau_train4572.json",
+  "--speed-ceiling-filter",
+  "--map-hires",
+  "on",
+  "--w-map-hires",
+  "1.0",
+  "--map-hires-class-weights",
+  "/home/nvidia/data/refcv7/map_hires_class_weights_train_100x30.json",
+  "--map-hires-decision-rule",
+  "prior_corrected",
+  "--map-hires-x-max-m",
+  "100",
+  "--map-hires-y-half-m",
+  "30",
+  "--map-hires-grad-ckpt",
+  "on",
+  "--map-hires-near-lift-m",
+  "20",
+  "--map-hires-near-refine-blocks",
+  "1",
+  "--bev-source",
+  "map_hires_pool",
+  "--bev-planner-crop-m",
+  "60",
+  "16",
+  "--opt",
+  "dd",
+  "--lr",
+  "5e-5",
+  "--warmup",
+  "100",
+  "--seed",
+  "0",
+  "--u8-batches",
+  "--trunk-chunk-ckpt",
+  "8",
+  "--trunk-frozen-bn",
+  "--trunk-bf16",
+  "--trunk-channels-last",
+  "--trunk-fold-bn",
+  "--trunk-dedup-frames",
+  "--trunk-compile",
+  "--clip-clock-sidecar",
+  "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl",
+  "--workers",
+  "6",
+  "--save-every",
+  "500",
+  "--log-every",
+  "50",
+  "--batch",
+  "16",
+  "--steps",
+  "1422",
+  "--out",
+  "/home/nvidia/r8ns/nt/runs/nt-r10rl-s0",
+  "--refcv8",
+  "--w-r8-cons",
+  "0.05",
+  "--r8-n-alloc",
+  "32",
+  "--r8-alloc-emit",
+  "--r8-alloc-emit-start",
+  "1000",
+  "--w-r8-alloc-l1",
+  "1.0",
+  "--w-r8-listwise",
+  "0.0",
+  "--w-r8-sat",
+  "0.1",
+  "--w-r8-subscore",
+  "0.5",
+  "--r8-lat-prior-dropout",
+  "0.3",
+  "--r8-v9-labels",
+  "/home/nvidia/r8ns/nt/labels/a1/v9_labels_nt_train.npz",
+  "--r8-v9-labels-eval",
+  "/home/nvidia/refcv8_v9labels/release/v9_labels_eval139.npz",
+  "--r8-v9-md5",
+  "65bf1f62461913d05732944d51ba13c2",
+  "--r8-v9-eval-md5",
+  "6b5c7f207cffc3b7eb3cd527fd433599",
+  "--r8-v9-lat-variant",
+  "a",
+  "--r8-nav-from-v9",
+  "--r8-no-rc",
+  "--r8-nav-args-dropout",
+  "0.5",
+  "--join-defect-masks",
+  "/home/nvidia/r8ns/nt/launch_tree/stack/tanitad/configs/refcv8_join_label_defects_train4572.json",
+  "--r8-speed-input",
+  "label",
+  "--r8-speed-unknown-p",
+  "0.45",
+  "--w-r8-v9-cons",
+  "0.05",
+  "--ema-decay",
+  "0.998",
+  "--window-starts",
+  "first",
+  "--nt-heldout",
+  "/home/nvidia/r8ns/nt/launch_tree/stack/tanitad/configs/refcv8_nt/nt_heldout.json",
+  "--nt-heldout-sha256",
+  "4b5b1aee2be780026c3df58ffc7924f8220459e4d9aa603ef801d76d8af95652",
+  "--nt-token-table",
+  "/home/nvidia/r8ns/nt/labels/a1/token_table_nt.json",
+  "--r8-speed-unknown-always",
+  "--map-min-coverage",
+  "0.0",
+  "--snapshot-steps",
+  "284,569,853,1138,1422",
+  "--weight-decay",
+  "0",
+  "--w-r10-rl",
+  "1.0",
+  "--r10-rl-kl-beta",
+  "0.04",
+  "--r10-rl-gamma",
+  "0.8",
+  "--r10-rl-dose",
+  "D1",
+  "--r10-rl-groups",
+  "4",
+  "--r10-rl-k-top",
+  "16",
+  "--r10-rl-k-rand",
+  "4",
+  "--r10-rl-accum",
+  "4",
+  "--r10-rl-grad-clip",
+  "2.0",
+  "--r10-label-backend",
+  "pdm",
+  "--r10-label-workers",
+  "10",
+  "--r10-rl-split",
+  "--r10-rl",
+  "--r10-rl-init",
+  "@@FILL:r10_rl_init@@",
+  "--r10-rl-init-md5",
+  "@@FILL:r10_rl_init_hash@@",
+  "--r10-rl-pool",
+  "@@FILL:r10_rl_pool@@",
+  "--r10-rl-pool-sha256",
+  "@@FILL:r10_rl_pool_hash@@",
+  "--r10-rl-hold",
+  "@@FILL:r10_rl_hold@@",
+  "--r10-rl-hold-sha256",
+  "@@FILL:r10_rl_hold_hash@@",
+  "--r10-rl-human",
+  "@@FILL:r10_rl_human@@",
+  "--r10-rl-human-sha256",
+  "@@FILL:r10_rl_human_hash@@",
+  "--r10-rl-row9",
+  "@@FILL:r10_rl_row9@@",
+  "--r10-rl-row9-sha256",
+  "750b01b42e7a339a22d24cf615539b00e0fffea1071880b2559fbd5598bbd0a8",
+  "--r10-rl-row9-knots",
+  "@@FILL:r10_rl_row9_knots@@",
+  "--r10-rl-row9-knots-sha256",
+  "@@FILL:r10_rl_row9_knots_hash@@",
+  "--r10-rl-probe-tokens",
+  "@@FILL:r10_rl_probe_tokens@@",
+  "--r10-rl-probe-tokens-sha256",
+  "@@FILL:r10_rl_probe_tokens_hash@@",
+  "--r10-rl-probe-base",
+  "@@FILL:r10_rl_probe_base@@",
+  "--r10-rl-probe-base-sha256",
+  "@@FILL:r10_rl_probe_base_hash@@",
+  "--r10-rl-probe-code",
+  "@@FILL:r10_rl_probe_code@@",
+  "--halt-k1",
+  "@@FILL:halt_k1@@",
+  "--halt-k2",
+  "@@FILL:halt_k2@@",
+  "--r10-metric-cache",
+  "@@FILL:r10_metric_cache@@",
+  "--r10-pdm-code-dir",
+  "@@FILL:r10_pdm_code_dir@@",
+  "--r10-label-python",
+  "/home/nvidia/venvs/navsim-cpu/bin/python"
+ ],
+ "edits": [
+  {
+   "flag": "--grad-share-every",
+   "edit": "remove",
+   "was": [
+    "50"
+   ],
+   "why": "A1X-C's supervised loop / warm start: the RL loop replaces it (profile r10rl forbids it)"
+  },
+  {
+   "flag": "--grad-share-terms",
+   "edit": "remove",
+   "was": [
+    "tac_v6,map_hires"
+   ],
+   "why": "A1X-C's supervised loop / warm start: the RL loop replaces it (profile r10rl forbids it)"
+  },
+  {
+   "flag": "--grad-share-at",
+   "edit": "remove",
+   "was": [
+    "18700,24950"
+   ],
+   "why": "A1X-C's supervised loop / warm start: the RL loop replaces it (profile r10rl forbids it)"
+  },
+  {
+   "flag": "--conflict-every",
+   "edit": "remove",
+   "was": [
+    "50"
+   ],
+   "why": "A1X-C's supervised loop / warm start: the RL loop replaces it (profile r10rl forbids it)"
+  },
+  {
+   "flag": "--init-from",
+   "edit": "remove",
+   "was": [
+    "/home/nvidia/r8ns/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt"
+   ],
+   "why": "A1X-C's supervised loop / warm start: the RL loop replaces it (profile r10rl forbids it)"
+  },
+  {
+   "flag": "--lr",
+   "edit": "value",
+   "was": [
+    "1e-4"
+   ],
+   "now": [
+    "5e-5"
+   ],
+   "why": "R10-RL LITERALS (WPB_TRAINER_PLAN sec. 4): replaced, not added"
+  },
+  {
+   "flag": "--warmup",
+   "edit": "value",
+   "was": [
+    "1000"
+   ],
+   "now": [
+    "100"
+   ],
+   "why": "R10-RL LITERALS (WPB_TRAINER_PLAN sec. 4): replaced, not added"
+  },
+  {
+   "flag": "--steps",
+   "edit": "value",
+   "was": [
+    "24956"
+   ],
+   "now": [
+    "1422"
+   ],
+   "why": "R10-RL LITERALS (WPB_TRAINER_PLAN sec. 4): replaced, not added"
+  },
+  {
+   "flag": "--ema-decay",
+   "edit": "value",
+   "was": [
+    "0.9998"
+   ],
+   "now": [
+    "0.998"
+   ],
+   "why": "R10-RL LITERALS (WPB_TRAINER_PLAN sec. 4): replaced, not added"
+  },
+  {
+   "flag": "--weight-decay",
+   "edit": "add",
+   "now": [
+    "0"
+   ],
+   "why": "R10-RL LITERALS: R10-RL: weight decay 0 (decay would pull the policy toward zero, not toward the reference); the flag is NAMED (the supervised default is 1e-4)"
+  },
+  {
+   "flag": "--snapshot-steps",
+   "edit": "value",
+   "was": [
+    "15598,18717,21837,24956"
+   ],
+   "now": [
+    "284,569,853,1138,1422"
+   ],
+   "why": "R10-RL LITERALS (WPB_TRAINER_PLAN sec. 4): replaced, not added"
+  },
+  {
+   "flag": "--w-r10-rl",
+   "edit": "add",
+   "now": [
+    "1.0"
+   ],
+   "why": "R10-RL LITERALS: R10-RL: the dose of THE lever (the flag defaults to 0.0 = the control arm)"
+  },
+  {
+   "flag": "--r10-rl-kl-beta",
+   "edit": "add",
+   "now": [
+    "0.04"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS row 5d"
+  },
+  {
+   "flag": "--r10-rl-gamma",
+   "edit": "add",
+   "now": [
+    "0.8"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS"
+  },
+  {
+   "flag": "--r10-rl-dose",
+   "edit": "add",
+   "now": [
+    "D1"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: exploration dose D1"
+  },
+  {
+   "flag": "--r10-rl-groups",
+   "edit": "add",
+   "now": [
+    "4"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: G = 4 chains per candidate"
+  },
+  {
+   "flag": "--r10-rl-k-top",
+   "edit": "add",
+   "now": [
+    "16"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: 16 top candidates"
+  },
+  {
+   "flag": "--r10-rl-k-rand",
+   "edit": "add",
+   "now": [
+    "4"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: 4 random candidates"
+  },
+  {
+   "flag": "--r10-rl-accum",
+   "edit": "add",
+   "now": [
+    "4"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: 4 micro-steps per update"
+  },
+  {
+   "flag": "--r10-rl-grad-clip",
+   "edit": "add",
+   "now": [
+    "2.0"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: gen clip 2.0"
+  },
+  {
+   "flag": "--r10-label-backend",
+   "edit": "add",
+   "now": [
+    "pdm"
+   ],
+   "why": "R10-RL LITERALS: R10-RL: the REAL NAVSIM v1.1 PDM labeller"
+  },
+  {
+   "flag": "--r10-label-workers",
+   "edit": "add",
+   "now": [
+    "10"
+   ],
+   "why": "R10-RL LITERALS: R10-RL LITERALS: 10 labeller processes"
+  },
+  {
+   "flag": "--out",
+   "edit": "value",
+   "was": [
+    "/home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0"
+   ],
+   "now": [
+    "/home/nvidia/r8ns/nt/runs/nt-r10rl-s0"
+   ],
+   "why": "the arm's run directory"
+  },
+  {
+   "flag": "--r10-rl-split",
+   "edit": "add",
+   "now": [],
+   "why": "R10-RL: the gen / rank split of the last decoder layer (default OFF)"
+  },
+  {
+   "flag": "--r10-rl",
+   "edit": "add",
+   "now": [],
+   "why": "THE mode (default OFF)"
+  },
+  {
+   "flag": "--r10-rl-init",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_init@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-init-md5",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_init_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-pool",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_pool@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-pool-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_pool_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-hold",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_hold@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-hold-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_hold_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-human",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_human@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-human-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_human_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-row9",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_row9@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-row9-sha256",
+   "edit": "add",
+   "now": [
+    "750b01b42e7a339a22d24cf615539b00e0fffea1071880b2559fbd5598bbd0a8"
+   ],
+   "why": "R10-RL: the pinned row-9 list sha256 (a repo constant)"
+  },
+  {
+   "flag": "--r10-rl-row9-knots",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_row9_knots@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-row9-knots-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_row9_knots_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-probe-tokens",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_probe_tokens@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-probe-tokens-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_probe_tokens_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-probe-base",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_probe_base@@"
+   ],
+   "why": "R10-RL pinned input: filled at launch (a host fact)"
+  },
+  {
+   "flag": "--r10-rl-probe-base-sha256",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_probe_base_hash@@"
+   ],
+   "why": "R10-RL: the file's hash, filled at launch from the staged file (never invented)"
+  },
+  {
+   "flag": "--r10-rl-probe-code",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_rl_probe_code@@"
+   ],
+   "why": "R10-RL: the in-run probe's code dir, filled at launch"
+  },
+  {
+   "flag": "--halt-k1",
+   "edit": "add",
+   "now": [
+    "@@FILL:halt_k1@@"
+   ],
+   "why": "R10-RL: kill-switch K1 literal (open item R10RL-K12: from the zero-lr smoke)"
+  },
+  {
+   "flag": "--halt-k2",
+   "edit": "add",
+   "now": [
+    "@@FILL:halt_k2@@"
+   ],
+   "why": "R10-RL: kill-switch K2 literal (open item R10RL-K12: from the zero-lr smoke)"
+  },
+  {
+   "flag": "--r10-metric-cache",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_metric_cache@@"
+   ],
+   "why": "R10-RL: the NAVSIM v1.1 metric cache root (host fact; as R10-SCR)"
+  },
+  {
+   "flag": "--r10-pdm-code-dir",
+   "edit": "add",
+   "now": [
+    "@@FILL:r10_pdm_code_dir@@"
+   ],
+   "why": "R10-RL: the staged labeller code dir (host fact; as R10-SCR)"
+  },
+  {
+   "flag": "--r10-label-python",
+   "edit": "add",
+   "now": [
+    "/home/nvidia/venvs/navsim-cpu/bin/python"
+   ],
+   "why": "R10-RL: the NAVSIM v1.1 labeller interpreter (as R10-SCR)"
+  }
+ ],
+ "base": {
+  "path": "stack/ops/runs.d/nt-a1x-cont-s0.argv.json"
+ }
+}
