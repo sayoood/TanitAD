@@ -468,7 +468,7 @@ def test_E12_end_to_end_a_refused_branch_stops_train_before_any_step(src, tmp_pa
 # =========================================================================== #
 def pins(text: str) -> dict:
     """Each line of the trainer that makes the schedule REACHABLE, counted in ``text``."""
-    i_stage, i_resume = text.find("_lrs.stage_branch(args, out_dir, _wsd_src)"), text.find("    if ck.exists():\n        state = torch.load(ck")
+    i_stage, i_resume = text.find("_lrs.stage_branch(args, out_dir, _wsd_src)"), text.find("\n        state = torch.load(ck")      # MM 2026-12-16: anchored on the resume load itself; R10-RL changed its guard to `if ck.exists() and not _rlt.is_on(args):`
     return {
         "import": text.count("from tanitad.train import lr_schedule as _lrs"),
         "G-DVB register": text.count("_lrs.register_dvb_levers(_dvb.register)"),
