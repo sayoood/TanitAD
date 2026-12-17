@@ -1,0 +1,25 @@
+orig sha256 61e140edb9da01acbbba4eef81e74bbb68b57e2ff31842e05958759446d97397 == pinned True
+copy sha256 3131b0966c81b932fcb1fc93aee09a54a9f47ecca877b1d519c6e5746d409812
+ckpt E:/Projects/TanitAD-artifacts/v8f-dagger/M2b_s0_dag/ckpt_last.pt o_interface full kin_mode yaw step 3000
+inputs {'cache': 'E:/Projects/TanitAD-artifacts/lorapod_eval', 'tracks': 'E:/Projects/TanitAD-artifacts/lorapod_eval/native_tracks.pt', 'grid': 'C:/Users/Admin/v8proof_a186_drive/a196/tree/TanitAD Research Lab/Architecture & Inference/Research/2026-10-17-v8f-mini/raw/eval_grid_windows.json', 'join': 'C:/Users/Admin/v8proof_a186_drive/a196/tree/TanitAD Research Lab/Architecture & Inference/Research/2026-10-17-v8f-mini/raw/join_eval141.npz', 'synthetic': False}
+[8/8] 6s
+wrote C:/Users/Admin/v8proof_a186_drive/a196/work/eq_orig\t1v8f_EQ.json
+[8/8] 1s
+wrote C:/Users/Admin/v8proof_a186_drive/a196/work/eq_copy\t1v8f_EQ.json
+[PASS] EQ-files: 10 files in each out dir, same names = True
+[PASS] EQ-bitwise: 104 arrays compared across 10 files, 0 differ []
+window selection: 2399 grid windows, 326 with logged v0 > 19.4 m/s; picked grid idx [0, 834, 835, 836, 837, 914, 1607, 2381] with v0 [10.28, 36.27, 36.26, 36.27, 36.27, 13.95, 0.43, 0.11]
+[PASS] EQ-selected-windows: 8 windows x 3 ticks: plan0 equal True, executed equal True, 23 tick fields, differing []
+speed code idx [46, 56, 57, 58, 59] cells ['lon_v_target_ms', 'v_a_ms', 'v_end_ms', 'v_lo_ms', 'v_hi_ms']
+[PASS] REACH-full-speedcells: 3 forward calls, 24 rows: 120 differing cells (5 x rows = 120), columns [46, 56, 57, 58, 59], non-speed cells 0, O's cells == standardised v0: True
+[PASS] REACH-full-plan-moves: 24/24 tick plans differ from options-off; max |d plan| 43.4610 m
+[PASS] REACH-full-T-own-heads-untouched: tick-0 rows: T's own cons_pred (dumped) bit-identical to options-off (the override acts on the code O reads, not on T's head)
+[PASS] REACH-full-gt-oracle: 3 calls; stats {'forward_calls': 3, 'code_overrides': 3, 'rows_overridden': 24, 'gt_rows_without_label_kept_own': 0, 'gt_nan_cells_set_to_mu': 0, 'clamp_calls': 0, 'clamp_rows': 0}
+[PASS] REACH-cut-identical: [E:/Projects/TanitAD-artifacts/v8f-flatdag/M2b_s0_flatdag/ckpt_last.pt] plan0 equal True, executed equal True, tick fields differing []; O's code all zeros True; override reached T's code in 3 calls (1440 cells of the offered code differ) and was zeroed by the cut
+[PASS] REACH-clamp-slow-identical: 4/4 windows with max NOW speed over all ticks <= 19.4 m/s bit-identical (plan, tau, executed); their max speeds [10.28, 13.95, 1.38, 3.79]
+[PASS] REACH-clamp-fast-changes: 4/4 faster windows changed; their max speeds [36.27, 36.26, 36.27, 36.27]; clamp stats {'forward_calls': 3, 'code_overrides': 0, 'rows_overridden': 0, 'gt_rows_without_label_kept_own': 0, 'gt_nan_cells_set_to_mu': 0, 'clamp_calls': 3, 'clamp_rows': 12}
+[PASS] REACH-clamp-prior-untouched: tick 0: P10 prior bit-identical for every window (the prior reads the unclamped speed)
+[FAIL (expected RED)] MUT-t-speed-REACH: line 'new[:, self.idx] = torch.where(sel, val, code[:, self.idx])     # a196' deleted: 0 differing cells, v0 match False
+[FAIL (expected RED)] MUT-clamp-REACH: line 'self.model._ego = self._ego_clamped' deleted: 0/4 faster windows changed
+SUMMARY: 11/11 must-pass checks PASS; mutations RED 2/2
+rc=0
