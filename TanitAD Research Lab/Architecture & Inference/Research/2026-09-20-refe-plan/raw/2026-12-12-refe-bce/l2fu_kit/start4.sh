@@ -22,6 +22,8 @@ if [ $A = s1 ]; then
     *) echo "$(ts) trigger said: $V" >> $L; exit 1;;
   esac
 fi
-n=0; while f=$(df -Pk /c | awk 'NR==2{print int($4/1048576)}'); [ "${f:-0}" -lt 9 ]; do [ $((n % 30)) -eq 0 ] && echo "$(ts) C: ${f:-?} GB free: waiting for 9" >> $L; n=$((n+1)); sleep 120; done
+# 2026-12-17 (MM): the lr train died at step 500 when C: hit 0 bytes; the relaunch resumes from <out>/state.  Hold on C: >= 9 GB
+# AND on the release file being present (RefCV9 deletes it the moment R10-H's dev-box half starts), re-checked together each pass.
+n=0; while f=$(df -Pk /c | awk 'NR==2{print int($4/1048576)}'); [ "${f:-0}" -lt 9 ] || [ ! -f $REL ]; do [ $((n % 30)) -eq 0 ] && echo "$(ts) C: ${f:-?} GB free (need 9), release file $([ -f $REL ] && echo present || echo ABSENT): waiting" >> $L; n=$((n+1)); sleep 120; done
 export L2_MINT_COMMIT_MB=14000
 echo "$(ts) chain $A (C: $f GB free)" >> $L; exec bash $RUN/kit/l2fu_chain.sh $A
