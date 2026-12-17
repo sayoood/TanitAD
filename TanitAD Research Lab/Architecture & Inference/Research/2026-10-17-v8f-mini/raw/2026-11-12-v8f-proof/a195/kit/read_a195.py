@@ -95,7 +95,7 @@ def main(cap, causal, chain, strata, names, side, hdir, out):
     for a in ("DAG", "FLATDAG"):
         for s in S:
             hdr = json.load(open(glob.glob(f"{cap}/{a}_s{s}_cap2/t1v8f_*.json")[0]))
-            remap[f"{a}_s{s}"] = (hdr.get("causal_bucket") or hdr.get("header", {}).get("causal_bucket") or {}).get("stats_model_ticks", {}).get("cap2_remapped", 0)
+            remap[f"{a}_s{s}"] = (hdr.get("t1v8f", {}).get("causal_bucket") or hdr.get("causal_bucket") or {}).get("stats_model_ticks", {}).get("cap2_remapped", 0)
             dw = np.nanmax(np.abs(D[a, s, "cap2"]["cl"] - D[a, s, "causal"]["cl"]).reshape(len(ep), -1), 1) > 1e-6
             n_diff[f"{a}_s{s}"] = int(dw.sum()); diff_ok &= set(int(i) for i in ep[dw]) <= fast_clip
     c2 = all(v > 0 for v in remap.values()) and diff_ok and all(v > 0 for v in n_diff.values())
