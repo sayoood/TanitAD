@@ -623,3 +623,10 @@
   Pearson(GTALL)-Pearson(SHUF) 0.66-0.73; GTSPEED share 0.49-0.59; GTREST share <= 0.03; LABELS ~ GTALL.
 * TRAINCLIP stays held (MM ruling 6: CODE-NOT / CODE-PART only). hprobe: C:/Users/Admin/deepbank/aside_chk/run_hprobe.sh (selftest, BS4, BS), log run_hprobe.log.
 * Next: read RESULT_HPROBE_{BS4,BS}.json, register H-ST-CODE-1, PI card next_recov/PI_CARD_CODE_AFTER.md, land hold_deepbank_bt (builder mm_land_db/mk_hold_deepbank_bt.py).
+
+## 2026-12-18T11:01Z landed de4bbbbc (code test BLOCKED + HPROBE H-PART + PI card); next lever RH pre-registered and recording
+* HPROBE H-PART on both pairs, controls pass (RESULT_HPROBE_{BS4,BS}.json). PI card: next_recov/PI_CARD_CODE_AFTER.md (mask recommended; needs a go).
+* PREREG_RIDGEHEAD frozen 2026-12-18T10:57:30Z (sha 21805bcb...), H-ST-RH-1: ridge readout of own-code h, fitted on the 141 training clips, replaces the head at inference; CPU only.
+* Step 1 recording: sup/run_rh_rec.cmd launched 10:58:17Z (WMI pid 73764), driver next_recov/ridgehead/run_rh_rec.py, start bar 10.2 GiB free, out ridgehead/out/rec, rc C:/Users/Admin/deepbank/sup/rh_rec.rc.
+* Build (fit, rollouts with readout swap, read, driver) delegated to a Sonnet helper per ridgehead/BRIEF_RH_BUILD.md; its handoff: ridgehead/HANDOFF_RH.md.
+* Temp to delete after the read: C:/Users/Admin/deepbank/rh_tmp, C:/Users/Admin/deepbank/trainclip_tmp (587 MB clip copy, source on E:).
