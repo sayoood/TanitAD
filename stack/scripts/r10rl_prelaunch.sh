@@ -167,10 +167,11 @@ st_fillfinal() {
 }
 st_gate() {
   live_guard
-  [ "$DRY" = 1 ] || { [ -n "$GATEGO" ] && [ -s "$GATEGO" ] || die "no --gate-go-file: the MINT needs the PI's go for the gate (this kit never writes it)"; need_file "$FINAL" "run fillfinal first"; gpu_take; mkdir -p "$GATE_OUT"; }
+  local EVO="$CODE/stack/ops/refcv8nt_eval_remap_thor.json"    # MM 2026-12-18: G-EVAL builds the eval model under the Thor file names; gate #1 on d3e50e9a FAILED G-EVAL without it (every other NT kit passes it)
+  [ "$DRY" = 1 ] || { [ -n "$GATEGO" ] && [ -s "$GATEGO" ] || die "no --gate-go-file: the MINT needs the PI's go for the gate (this kit never writes it)"; need_file "$EVO" "the NT eval remap: G-EVAL cannot build the eval model without it"; [ -z "$IMPEV" ] || compgen -G "$IMPEV/G-*.json" > /dev/null || die "--import-evidence $IMPEV holds no G-*.json: name the evidence/ dir itself (the gate globs G-*.json directly in it; its parent reads INCOMPLETE, MM 2026-12-18)"; need_file "$FINAL" "run fillfinal first"; gpu_take; mkdir -p "$GATE_OUT"; }
   LOGF="$WORK/log/gate.log"
   local GX=(); [ -n "$SUITEV" ] && GX+=(--suite-verdict "$SUITEV"); [ -n "$PICOST" ] && GX+=(--pi-cost-approval "$PICOST"); [ -n "$IMPEV" ] && GX+=(--import-evidence "$IMPEV")
-  run "$PY" "$SCRIPTS/launch_gate.py" run --profile r10rl --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia ${GX[@]+"${GX[@]}"}
+  run "$PY" "$SCRIPTS/launch_gate.py" run --profile r10rl --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia --eval-remap-overrides "$EVO" ${GX[@]+"${GX[@]}"}
   [ "$DRY" = 1 ] || { V="$(pyval 'import json,glob,sys; fs=sorted(glob.glob(sys.argv[1]+"/*_"+sys.argv[2]+".json")); d=json.load(open(fs[-1])) if fs else {}; print(d.get("verdict","NO-TOKEN"))' "$GATE_OUT" "$C12")"; say "gate verdict: $V"; [ "$V" = PASS ] || die "the gate verdict is '$V', not PASS (see $GATE_OUT)"; }
   say "STOP: a PASS token exists; the FIRE is the PI's and is not in this kit"
 }

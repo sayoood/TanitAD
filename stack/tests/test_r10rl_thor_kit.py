@@ -7,6 +7,7 @@ CPU only (the tiny refcv8-type rig, synthetic files, synthetic histories / check
 * KT-RL     : deviation / comparison logic, token selection, the tiny-rig dry run (PASS, all three arms RED), a 1e-7 deviation in the bridge path turns it FAIL;
 * smoke     : K1 / K2 derivation by the LITERALS rule, rounding up, the floor, the refusal classes, `check` on a synthetic checkpoint, the pilot argv refused, constants pinned to the module;
 * prelaunch : `--dry-run all` prints the steps in order, takes no lock; a live stage refuses without a go file; the gate refuses without its own go file; the .sh is LF;
+              the gate passes the NT eval remap, and a live gate refuses a missing remap and an --import-evidence dir without G-*.json (MM 2026-12-18);
 * MUTATIONS (a COPY of a module's source with one statement changed, loaded in-process; the same check must go RED, the control GREEN): the computed hash replaced, the K2 floor removed, the
   bit-identity bar loosened.
 """
@@ -679,6 +680,44 @@ def test_gate_evidence_flags_reach_the_gate_command():
     r = sh("--dry-run", "gate", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w")
     line = [ln for ln in r.stdout.splitlines() if "launch_gate.py run" in ln]
     assert r.returncode == 0 and len(line) == 1 and not any(f in line[0] for f in extra[::2]), r.stdout
+
+
+def test_the_gate_passes_the_nt_eval_remap():
+    """MM 2026-12-18: gate #1 on d3e50e9a FAILED G-EVAL because st_gate never passed --eval-remap-overrides (every other NT kit does). The remap is the
+    shipped tree's own file, named on the one launch_gate line; a fill or fillfinal command never carries it (control)."""
+    r = sh("--dry-run", "gate", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w")
+    line = [ln for ln in r.stdout.splitlines() if "launch_gate.py run" in ln]
+    assert r.returncode == 0 and len(line) == 1, r.stdout
+    assert "--eval-remap-overrides /c/code/stack/ops/refcv8nt_eval_remap_thor.json" in line[0], line[0]
+    r = sh("--dry-run", "fillfinal", "--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w")
+    assert r.returncode == 0 and "--eval-remap-overrides" not in r.stdout, r.stdout
+
+
+def test_the_live_gate_refuses_a_missing_remap_and_an_evidence_parent_dir(tmp_path):
+    """MM 2026-12-18: the gate globs G-*.json directly in each --import-evidence dir, so naming the PARENT of evidence/ read INCOMPLETE on d3e50e9a.
+    A live gate refuses that dir and a missing remap BEFORE the GPU lock; the evidence/ dir itself passes both checks and the gate then stops at the
+    missing final argv (control: the refusal is the check, not the setup)."""
+    if _bash() is None:
+        pytest.skip("no Git bash on this host")
+    p = lambda x: str(x).replace("\\", "/")
+    code = tmp_path / "code"
+    (code / "stack" / "ops").mkdir(parents=True)
+    dev = tmp_path / "dev"
+    (dev / "evidence").mkdir(parents=True)
+    (dev / "evidence" / "G-SUITE-PINNED.json").write_text("{}\n")
+    go = tmp_path / "go.txt"
+    go.write_text("go\n")
+    base = ("gate", "--code", p(code), "--commit", COMMIT, "--work", p(tmp_path / "w"), "--go-file", p(go), "--gate-go-file", p(go))
+    r = sh(*base, "--import-evidence", p(dev / "evidence"))
+    assert r.returncode == 10 and "the NT eval remap" in r.stdout and "waiting for the Thor GPU lock" not in r.stdout, r.stdout      # no remap file in the tree
+    (code / "stack" / "ops" / "refcv8nt_eval_remap_thor.json").write_text('{"--join3d": "/x"}\n')
+    r = sh(*base, "--import-evidence", p(dev))
+    assert r.returncode == 10 and "holds no G-*.json" in r.stdout and "evidence/ dir itself" in r.stdout, r.stdout                      # the parent dir
+    assert "waiting for the Thor GPU lock" not in r.stdout and not (tmp_path / "w" / "gate").exists()
+    r = sh(*base, "--import-evidence", p(dev / "evidence"))
+    assert r.returncode == 10 and "run fillfinal first" in r.stdout and "holds no G-*.json" not in r.stdout, r.stdout                 # control: the evidence/ dir passes
+    r = sh(*base)
+    assert r.returncode == 10 and "run fillfinal first" in r.stdout, r.stdout                                                         # control: no import dir, no check
 
 
 def test_a_live_stage_refuses_without_a_go_file_and_the_gate_without_its_own(tmp_path):
