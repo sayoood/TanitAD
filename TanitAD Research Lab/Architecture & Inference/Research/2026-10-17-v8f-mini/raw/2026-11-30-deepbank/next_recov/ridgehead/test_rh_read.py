@@ -108,6 +108,13 @@ def build_world(tmp_path):
         shutil.copy(f"{src}/ep{e:04d}.npz", dst)
     json.dump({"mode": "identity", "readout_file": None, "readout_sha256": None, "seed": 0, "age": "aged", "smoke_clips": 10}, open(f"{w.c1}/{RR.run_key(RR.KIND, 'aged', 0)}/RH_READOUT.json", "w"))
     w.c1_root = w.c1
+    # ---- AMEND A1: the full-grid identity dump (all N_EP clips of BS's aged s0 dump, copied; sidecar smoke_clips 0) under out/c1full
+    c1f = f"{w.out}/c1full"
+    dstf = f"{c1f}/{RR.run_key(RR.KIND, 'aged', 0)}/dump_x"
+    os.makedirs(dstf)
+    for e in range(N_EP):
+        shutil.copy(f"{src}/ep{e:04d}.npz", dstf)
+    json.dump({"mode": "identity", "readout_file": None, "readout_sha256": None, "seed": 0, "age": "aged", "smoke_clips": 0}, open(f"{c1f}/{RR.run_key(RR.KIND, 'aged', 0)}/RH_READOUT.json", "w"))
     return w
 
 
@@ -411,6 +418,39 @@ def test_read_all_end_to_end_names_and_blocks(world, tmp_path):
     np.savez(bad, **z)
     res2, rc2 = RH.read_all(save=False)
     assert rc2 == 2 and res2["name"] == "BLOCKED" and not res2["controls_all_pass"]
+
+
+# ------------------------------------------------------------------ AMEND A1: C1 on the full aged grid
+def test_C1A1_full_grid_is_the_required_C1_and_its_mutants_block(world, tmp_path):
+    res, rc = RH.read_all(save=False)
+    assert rc == 0 and res["name"] == "R-LOWERS" and res["controls"]["C1"]["pass"] and res["controls"]["C1"]["n_files"] == N_EP
+    assert res["amendment"]["read_under"] == "A1" and res["amendment"]["sha256"] == RH.A1_SHA
+    assert res["amendment"]["C1_as_written_10_clip_smoke"]["pass"]                                # the synthetic smoke is a true copy: recorded beside, names nothing
+    assert RH.a1_sha_ok() and not RH.a1_sha_ok(frozen="1" * 64)
+    a1c = tmp_path / "a1.md"
+    a1c.write_bytes(open(RH.A1_FILE, "rb").read() + b"x")
+    assert not RH.a1_sha_ok(a1=str(a1c))                                                          # an edited amendment fails its sha
+    d = dump_dir_of(f"{world.out}/c1full", RR.KIND, "aged", 0)
+    f = f"{d}/ep0140.npz"                                                                         # the LAST clip: a smoke could never see it
+    keep = dict(np.load(f, allow_pickle=True))
+    z = dict(keep)
+    z["ol"] = z["ol"].copy()
+    z["ol"][0, 0, 0] += 1e-12
+    np.savez(f, **z)
+    r = RH.read_all(save=False)[0]
+    assert r["name"] == "BLOCKED" and not r["controls"]["C1"]["pass"] and r["controls"]["C1"]["max_abs_diff"] > 0
+    np.savez(f, **keep)
+    assert RH.read_all(save=False)[0]["name"] == "R-LOWERS"
+    side = f"{world.out}/c1full/{RR.run_key(RR.KIND, 'aged', 0)}/RH_READOUT.json"
+    sc = json.load(open(side))
+    json.dump({**sc, "smoke_clips": 10}, open(side, "w"))                                         # a smoke sidecar is not the full-grid form
+    assert RH.read_all(save=False)[0]["name"] == "BLOCKED"
+    json.dump(sc, open(side, "w"))
+    os.remove(f)                                                                                  # 140 files instead of 141
+    assert RH.read_all(save=False)[0]["name"] == "BLOCKED"
+    np.savez(f, **keep)
+    assert RH.read_all(save=False)[0]["name"] == "R-LOWERS"
+    # (main(["--c1-full"]) is not called here: it writes HERE/C1A1_RH.json, the real driver's marker)
 
 
 def test_readout_on_eval_numbers_on_a_planted_readout(world):

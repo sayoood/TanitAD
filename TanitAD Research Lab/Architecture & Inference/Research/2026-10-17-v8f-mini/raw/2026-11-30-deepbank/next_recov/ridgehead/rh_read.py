@@ -36,6 +36,11 @@ PREREG_SHA = "21805bcbd451c9c46fb1b84cbd4f2639451bd75adbf11ba2e461ff0888dfda3b"
 F_CARD, BAR, B_BOOT = BR.F_CARD, BR.BAR, BR.B_BOOT
 OUT_T1, REPLAY, OUT = RR.OUT_T1, RR.REPLAY, HERE + "/out"
 C1_CLIPS, C2_TOL, N_WIN = 10, 1e-4, RR.N_WIN_AGED
+# AMEND_A1_RIDGEHEAD.md (frozen 2026-12-18T14:16:23Z, before any RH rollout): C1-A1 = the identity run over the FULL aged grid of seed 0
+# (out/c1full, the banked run's batches) reproduces all 141 banked dumps, max abs diff 0.0; C1 as written (10-clip smoke) is recorded beside.
+A1_FILE, A1_SHA_FILE = HERE + "/AMEND_A1_RIDGEHEAD.md", HERE + "/AMEND_A1_RIDGEHEAD.sha256"
+A1_SHA = "3c45c78c58d6913994663d1430bd13edee411be575a2aad757faadb514011b8a"
+C1_A1_SUB = "/c1full"                                       # under OUT, looked up at call time
 EVAL_NAMES = ("grid_p30", "eval_grid_windows", "read_inputs", "strat1")
 BS_HEAD_R_QUOTED = [0.143, 0.036]                           # PREREG_RIDGEHEAD, Beside: BS's head, r per seed as quoted there
 FRESH_PAIR = "fresh:RH_minus_BS"
@@ -127,8 +132,10 @@ def compare_dump_dirs(a_dir, b_dir, names):
     return {"max_abs_diff": worst, "n_files": len(names), "n_arrays": n_arr, "problems": probs}
 
 
-def c1_identity(c1_root=None, bs_t1=None, k=0, n_clips=C1_CLIPS):
-    """C1 recomputed from the files: the identity run of seed 0 (RH code path, BS's own along_head at the swap point, first 10 clips, aged) against BS's banked aged dumps, every array, max abs diff 0.0"""
+def c1_identity(c1_root=None, bs_t1=None, k=0, n_clips=C1_CLIPS, smoke=None):
+    """C1 recomputed from the files: the identity run of seed 0 (RH code path, BS's own along_head at the swap point, first 10 clips, aged) against BS's banked aged dumps, every array, max abs diff 0.0.
+    smoke: the sidecar's smoke_clips value required (default n_clips; 0 for the full-grid form of AMEND A1)"""
+    smoke = n_clips if smoke is None else smoke
     c1_root, bs_t1 = c1_root or OUT + "/c1", bs_t1 or RR.BS_T1
     d = dump_dir(c1_root, KIND, "aged", k)
     b = dump_dir(bs_t1, "BS", "aged", k)
@@ -138,8 +145,28 @@ def c1_identity(c1_root=None, bs_t1=None, k=0, n_clips=C1_CLIPS):
     sc = json.load(open(side, encoding="utf-8"))
     names = sorted(os.path.basename(f) for f in glob.glob(d + "/ep*.npz"))
     cmp_ = compare_dump_dirs(d, b, names)
-    ok = bool(sc.get("mode") == "identity" and sc.get("smoke_clips") == n_clips and len(names) == n_clips and not cmp_["problems"] and cmp_["max_abs_diff"] == 0.0 and cmp_["n_arrays"] > 0)
+    ok = bool(sc.get("mode") == "identity" and sc.get("smoke_clips") == smoke and len(names) == n_clips and not cmp_["problems"] and cmp_["max_abs_diff"] == 0.0 and cmp_["n_arrays"] > 0)
     return {"pass": ok, "sidecar_mode": sc.get("mode"), "smoke_clips": sc.get("smoke_clips"), "seed": k, **cmp_, "identity_dump": d, "banked_dump": b}
+
+
+def a1_sha_ok(a1=None, sha_file=None, frozen=None):
+    """AMEND A1's sha256 equals its .sha256 file AND the value frozen in this script"""
+    a1, sha_file, frozen = a1 or A1_FILE, sha_file or A1_SHA_FILE, A1_SHA if frozen is None else frozen
+    try:
+        h = sha256_file(a1)
+        filed = open(sha_file, encoding="utf-8").read().split()[0].lower()
+    except (OSError, IndexError):
+        return False
+    return h == filed == frozen
+
+
+def c1_a1(c1_root=None, bs_t1=None, k=0):
+    """C1-A1 (AMEND_A1_RIDGEHEAD): the identity run over the FULL aged grid of seed 0 (all 141 clips, the banked batches), every array, max abs diff 0.0; also requires A1's sha"""
+    r = c1_identity(c1_root or OUT + C1_A1_SUB, bs_t1, k, n_clips=RR.N_EP, smoke=0)
+    r["a1_sha_ok"] = a1_sha_ok()
+    r["pass"] = bool(r.get("pass") and r["a1_sha_ok"])
+    r["form"] = "C1-A1 full aged grid (AMEND_A1_RIDGEHEAD.md)"
+    return r
 
 
 def c2_first_call(t1=None, out=None, replay=None, tol=C2_TOL, n_win=None):
@@ -261,7 +288,8 @@ def read_all(save=True, out_file=None):
            "estimator": "episode-cluster bootstrap over episodes (clip_index), B 2000, rng seed 0, 95 % percentile, seeds pooled; episode question only (H-ESTIM-SEED-1)", "evidence_class": "MEASURED, rh_read.py",
            "stated_guess_before_data": STATED_GUESS}
     ctl = {"P0": p0()}
-    ctl["C1"] = _try(c1_identity)
+    ctl["C1"] = _try(c1_a1)                                                  # AMEND A1: the full-grid form is the required control
+    res["amendment"] = {"file": A1_FILE, "sha256": A1_SHA, "read_under": "A1", "C1_as_written_10_clip_smoke": _try(c1_identity)}
     ctl["C2"] = _try(c2_first_call)
     ctl["C3"] = _try(c3_fit)
     ctl["C4"] = _try(c4_keys)
@@ -307,6 +335,11 @@ def main(argv=None):
         c1 = c1_identity()
         json.dump(c1, open(HERE + "/C1_RH.json", "w", encoding="utf-8"), indent=1)
         print("C1", c1["pass"], c1.get("max_abs_diff"))
+        return 0 if c1["pass"] else 2
+    if "--c1-full" in a:
+        c1 = c1_a1()
+        json.dump(c1, open(HERE + "/C1A1_RH.json", "w", encoding="utf-8"), indent=1)
+        print("C1A1", c1["pass"], c1.get("max_abs_diff"), "n_files", c1.get("n_files"), "a1_sha_ok", c1.get("a1_sha_ok"))
         return 0 if c1["pass"] else 2
     res, rc = read_all()
     print(json.dumps({"name": res.get("name"), "controls": {c: v.get("pass") for c, v in res.get("controls", {}).items()}, "D_R": res.get("D_R")}, indent=1))

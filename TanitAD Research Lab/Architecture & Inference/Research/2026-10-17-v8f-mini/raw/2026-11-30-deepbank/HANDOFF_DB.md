@@ -638,3 +638,12 @@
 * Memory 11:21Z: free commit 6.8-8.8 GiB (NtFC pool 14.0 GiB nonpaged; RefCV9's ntgate pytest 2.9 GiB). run_rh_rec.py still waits for 10.2 GiB.
 * Own temp pending deletion (delete refused by the permission mode 11:3xZ, not retried): C:/Users/Admin/deepbank/rh_bt (432 MB, pytest basetemp of the re-run).
 * Slips: the MM (10:58Z) and the helper each ran one python with stdin by mistake; no code ran; no process left.
+
+## 2026-12-18T14:26Z RH: fits done; C1 as written FAILED (batch shape); AMEND A1 frozen; driver relaunched on C1-A1
+* Recording done 14:08:49Z (sup/rh_rec.rc RC 0; BS_s1 needed 8 attempts, own memory guard at 6.0 GiB). Fits (training clips only): s0 lambda 1000, oof skill 0.167; s1 lambda 10000 (grid top), oof skill 0.075.
+* C1 as written FAILED 14:12:37Z: identity smoke (10 clips) vs banked BS aged s0, max abs diff 2.99e-4 (ridgehead/C1_RH.json). Driver stopped before any rollout (out/run_rh.c1fail.out, out/rh.c1fail.rc).
+* Diagnosis (C:/Users/Admin/deepbank/aside_chk/c1_diag.py): ep0-7 bit-identical; windows 76, 88, 89 differ (ol too), all in the smoke's partial third batch (26 vs banked 32). Threads equal (both l3_roll.env(), 2).
+* ridgehead/AMEND_A1_RIDGEHEAD.md frozen 14:16:23Z (sha 3c45c78c...): C1-A1 = full aged grid identity run (out/c1full), bar 0.0; C1 as written stays FAILED on record.
+* Code: rh_read.py (c1_a1, a1_sha_ok, --c1-full, C1 required = C1-A1, as-written recorded beside); run_rh.py C1 step -> full grid; test_rh_read.py + full-grid world and A1 mutant test. MM run: 47 passed (245 s).
+* run_rh.cmd relaunched 14:25:41Z (WMI pid 13124); watcher on out/run_rh.cmd.rc. Waits for 10.2 GiB free (9.3 now).
+* Temp: pytest basetemp in the session scratchpad (rh_bt_a1); C:/Users/Admin/deepbank/rh_bt still pending (delete refused earlier, not retried).

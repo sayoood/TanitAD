@@ -151,16 +151,18 @@ def main(argv=None):
     for k in (0, 1):
         if not step(f"fit_s{k}", [PY, "-I", "-X", "utf8", HERE + f"/fit_rh.py", str(k)], lambda k=k: os.path.isfile(f"{OUT}/readout_s{k}.npz") and os.path.isfile(f"{OUT}/fit_s{k}.json"), a, tries=1, light=True):
             return finish(f"STOP_FIT_s{k}", 1)
-    # 4. C1
-    c1_done = lambda: os.path.isfile(HERE + "/C1_RH.json") and json.load(open(HERE + "/C1_RH.json")).get("pass") is True  # noqa: E731
+    # 4. C1 -- AMEND_A1_RIDGEHEAD.md (frozen 2026-12-18T14:16:23Z): the required form is C1-A1, the identity run over the FULL aged grid of seed 0
+    #    (out/c1full, the banked run's batches), all 141 dumps equal BS's banked ones, max abs diff 0.0. C1 as written (the 10-clip smoke, out/c1,
+    #    C1_RH.json) FAILED at 2.99e-4 and stays on record; rh_read.py reports it beside.
+    c1_done = lambda: os.path.isfile(HERE + "/C1A1_RH.json") and json.load(open(HERE + "/C1A1_RH.json")).get("pass") is True  # noqa: E731
     if not c1_done():
-        c1_dir = f"{OUT}/c1/I10RGH_RR50E1P30_s0"
-        if not step("c1_identity", [PY, "-I", "-X", "utf8", HERE + "/rh_roll.py", "RH_s0", "aged", "--identity", "--smoke", "10", "--out-root", OUT + "/c1"], lambda: os.path.isfile(c1_dir + "/RH_READOUT.json") and len([f for f in os.listdir(c1_dir) if f.startswith("dump_")]) == 1 and len(os.listdir(c1_dir + "/" + [f for f in os.listdir(c1_dir) if f.startswith("dump_")][0])) == 10, a, tries=6):
-            return finish("STOP_C1_IDENTITY_RUN", 1)
-        r = subprocess.run([PY, "-I", "-X", "utf8", HERE + "/rh_read.py", "--c1-only"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, cwd=NR)
-        say("C1: " + r.stdout.strip()[-300:])
+        c1_dir = f"{OUT}/c1full/I10RGH_RR50E1P30_s0"
+        if not step("c1a1_identity_full", [PY, "-I", "-X", "utf8", HERE + "/rh_roll.py", "RH_s0", "aged", "--identity", "--out-root", OUT + "/c1full"], lambda: os.path.isfile(c1_dir + "/RH_READOUT.json") and len([f for f in os.listdir(c1_dir) if f.startswith("dump_")]) == 1 and len(os.listdir(c1_dir + "/" + [f for f in os.listdir(c1_dir) if f.startswith("dump_")][0])) == 141, a, tries=6):
+            return finish("STOP_C1A1_IDENTITY_RUN", 1)
+        r = subprocess.run([PY, "-I", "-X", "utf8", HERE + "/rh_read.py", "--c1-full"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, cwd=NR)
+        say("C1A1: " + r.stdout.strip()[-300:])
         if r.returncode != 0:
-            return finish("STOP_C1_FAILED (every name would read BLOCKED; see C1_RH.json)", 1)
+            return finish("STOP_C1A1_FAILED (every name reads BLOCKED; see C1A1_RH.json and AMEND_A1_RIDGEHEAD.md's fail branch)", 1)
     # 5. the rollouts
     for age in ("aged", "fresh"):
         for k in (0, 1):
