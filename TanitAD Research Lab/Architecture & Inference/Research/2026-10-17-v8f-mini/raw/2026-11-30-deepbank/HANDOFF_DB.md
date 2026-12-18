@@ -647,3 +647,14 @@
 * Code: rh_read.py (c1_a1, a1_sha_ok, --c1-full, C1 required = C1-A1, as-written recorded beside); run_rh.py C1 step -> full grid; test_rh_read.py + full-grid world and A1 mutant test. MM run: 47 passed (245 s).
 * run_rh.cmd relaunched 14:25:41Z (WMI pid 13124); watcher on out/run_rh.cmd.rc. Waits for 10.2 GiB free (9.3 now).
 * Temp: pytest basetemp in the session scratchpad (rh_bt_a1); C:/Users/Admin/deepbank/rh_bt still pending (delete refused earlier, not retried).
+
+## 2026-12-18T16:05Z RH READ (R-LOWERS under A1; a fresh loss, not an aged gain); H-ST-RH-2 pre-registered and building
+* Driver ended RC 0 at 15:46:28Z. C1-A1 PASS (0.0 over 141 dumps, 431 s). 4 rollouts ~6-7 min each, own peak 3.1 GiB. All controls pass.
+* ridgehead/RESULT_RH.json: D_R -1.464 m [-2.391, -0.482], seeds -1.671 / -1.257: R-LOWERS. RH - T9r -1.827 [-2.786, -0.808]: UNRESOLVED under the 1.0 m rule, not cleared.
+* Post-hoc split (ridgehead/rh_parts.py -> RH_PARTS.json, names nothing): aged part +0.511 [-0.558, 1.734]; fresh part +1.975 [1.570, 2.414]. The excess fell by a fresh loss. Readout b +0.757 / +0.550 m/s (aged-only rows); eval skill -0.038 / -0.130.
+* Same split for BS - T9r (bs_parts.py -> BS_PARTS.json): aged -0.351 [-0.521, -0.163], fresh +0.012 [-0.046, 0.073]: BS's gain holds.
+* Four families RH - BS fresh: LONG MIXED (along MAE +1.77 WORSE), LAT n.s., TAC WORSE +2.10, STRAT MIXED (30 m WORSE); aged: LONG MIXED, LAT n.s., TAC WORSE, STRAT not computed on the aged grid.
+* PI card (next_recov/PI_CARD_CODE_AFTER.md): R-LOWERS meaning kept (option 1 to the PI first) with the substance stated: no measured floor.
+* ridgehead_w/PREREG_RIDGEHEAD_W.md frozen 15:52:48Z (sha 6ebcd450...): RW = readout fitted on aged + fresh first calls of the training clips; primary D_A = aged part, fresh non-inferior clause; names W-LOWERS / W-TRADES / W-NO-EFFECT / W-RAISES / UNRESOLVED.
+* Build agent (Sonnet, background) on ridgehead_w/BRIEF_RW_BUILD.md; it builds and tests and does not launch. MM launches run_rw.cmd after review.
+* Temp kept for now: ridgehead/out/c1full and out/t1 dumps (re-creatable from the landed code; RW compares with BS's banked rollouts, not these) -> delete after RW's read lands.

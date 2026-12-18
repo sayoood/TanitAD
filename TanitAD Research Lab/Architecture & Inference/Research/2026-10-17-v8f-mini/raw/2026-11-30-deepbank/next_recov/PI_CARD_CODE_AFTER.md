@@ -40,6 +40,26 @@ alone gives. My guess before the data was H-PART with skill 0.05 to 0.20, and bo
 | 2 | An input that carries the gap, for example a speed read from vision into O, with or without the mask | The probe finds only part of the gap in h (skill 0.08 to 0.13). An input could carry the rest. | An architecture change: design and pre-registration first, then 2 arms | your go on the design |
 | 3 | Not now | | | |
 
-Running now without a go (CPU only, no training): a zero-training proxy for option 1. A linear readout of h under own code, fitted on the
-141 frozen TRAINING clips only, replaces the head at inference on eval-141. It is pre-registered before any data. If it lowers the aged along
-excess, option 1 has a measured floor before any GPU time. If it does not, option 2 moves up.
+## The zero-training proxy, first form (H-ST-RH-1, READ 2026-12-18)
+A linear readout of h under own code, fitted on the first scored calls of the 141 frozen TRAINING clips (aged rows only), replaced the head at
+inference on eval-141 (CPU, no training). Source: `next_recov/ridgehead/RESULT_RH.json`, read under `AMEND_A1_RIDGEHEAD.md` (the identity
+control as written failed by 0.0003 m on a smaller last batch; the amended full-grid form passed at exactly 0.0). All controls pass.
+
+| what | RH - BS, seeds pooled, 95 % interval (episode question only) |
+|---|---|
+| **primary: aged along excess (name R-LOWERS)** | **-1.464 m [-2.391, -0.482]**, seeds -1.671 / -1.257 |
+| aged part of that excess (post-hoc split, names nothing) | +0.511 m [-0.558, 1.734]: the aged drive did not improve |
+| fresh part (post-hoc split, names nothing) | +1.975 m [1.570, 2.414]: the fresh drive got about 2 m worse |
+| readout skill on eval aged first calls | -0.038 / -0.130 (Pearson 0.008 / 0.084): it does not read the gap on eval |
+| four families, fresh | LONGITUDINAL MIXED (along MAE +1.77 m WORSE), LATERAL not separated, TACTICAL WORSE (+2.10 m), STRATEGIC MIXED (30 m arc WORSE) |
+
+The committed meaning of R-LOWERS is "option 1 goes to you first", and it stays written. In substance, though, the name came from a
+fresh loss, not from reading the gap: the readout learned a constant +0.55 to +0.76 m/s offset from aged-only rows (HYPOTHESIS: that offset
+carries the fresh loss). So this proxy gives option 1 **no measured floor**. The same split of BS's own earlier gain (-0.363 m against T9r)
+shows it is a real aged gain (aged part -0.351 m, fresh part +0.012 m).
+
+## Running now without a go (CPU only, no training): the proxy's second form (H-ST-RH-2)
+`next_recov/ridgehead_w/PREREG_RIDGEHEAD_W.md`, frozen 2026-12-18T15:52:48Z before any data. The readout is fitted on aged AND fresh first calls
+of the training clips (where it drives), and the primary is the aged part with the fresh drive required non-inferior. W-LOWERS gives option 1
+a measured floor; W-NO-EFFECT moves option 2 up; W-TRADES keeps both. Option 1's own read, if you approve it, will use the same form (aged part
+primary, fresh non-inferior).
