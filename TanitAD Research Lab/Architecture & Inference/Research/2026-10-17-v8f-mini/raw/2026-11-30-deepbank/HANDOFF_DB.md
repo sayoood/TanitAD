@@ -603,3 +603,23 @@
 - PI 2026-12-16: "Not now" to restarting Antigravity (it holds 1.7 GiB now, so it would not unblock REFe either).
 - C:/Users/Admin/deepbank/sup/after_refe.py runs detached (run_after_refe.cmd, log after_refe.log): it starts run_codecarry.cmd only when REFe's chain is not waiting at a memgate for 3 checks 10 min apart AND free commit >= 11 GiB; after codecarry.rc it starts run_sup.cmd the same way at 14.5 GiB. Stop: create sup/after_refe.stop. Tested on scratch files (waiting / passed / no chain).
 - F: 3.6 GB free at 16:13Z (44 GB on 12-14); the growth is in other sessions' folders (ntgate, v8proof, thorread), not in mine. My two delete lists (66.9 GB) still wait for the PI's yes.
+
+## 2026-12-17T12:20Z REFe done, GPU free; training-clip read frozen; dev-box memory cause found
+
+- REFe 11:53Z: its chain ended, GPU lock released, nothing queued. R10-H dev-box half over 12-16 20:34Z (rc 1, RefCV9's). My held jobs are CPU-only; no GPU job of mine has a go.
+- after_refe.py still gates the code test: 11:56Z free 11.8 GiB ok 1/3, then free fell back below 11.
+- next_recov/trainclip/ built by a Sonnet helper (inputs: cache_union corpus part, join_union.npz, native_tracks_union.pt; 141 clips, 1,271 windows; clip copy C:/Users/Admin/deepbank/trainclip_tmp/cache, 587 MB, delete after the read). Self-test re-run by the MM: PASS. PREREG_TRAINCLIP.md FROZEN 12:18:01Z, sha 46af8799 (MM rulings 1-7 inside). Runs only on CODE-NOT / CODE-PART. Smoke not run (needs 12 GiB free). Launch: launch_wmi.py next_recov/trainclip/run_trainclip_smoke.cmd, then run_trainclip.cmd.
+- MEASURED 12:16Z (aside_chk/pooltags.py, read-only NtQuerySystemInformation class 22): kernel nonpaged pool 13.7 GiB of 31.8 GiB RAM; tag NtFC (NTFS) 12.7 GiB in 60.86 M live allocations; all processes' private memory 27.0 GiB of 49.7 committed; total handles 349k (so not open files). Uptime since 12-13 15:27Z. This is the dev-box memory blocker. Growth rate: pool_rate.log. Fix candidates are the PI's (restart, Norton filter driver, Windows build 26300).
+- E: 0 B free (df and WMI). Not this session, not REFe. Writer search running (aside_chk/e_new_20261217.txt).
+- 12:27Z: NtFC grows 12.709 -> 12.737 GiB in 10 min (0.17 GiB/h, about 4 GiB/day; aside_chk/pool_rate.log). Memory note devbox-nonpaged-pool-ntfc-leak; REFe told.
+- 12:28Z: code-test start bar 11.0 -> 10.2 GiB free (measured own replay peak 4.1 + 6, the REFe agreement's form); stop floor 6.0 and kill cap 5.0 unchanged. Edited by aside_chk/set_start_bar.py: run_codecarry.py (START_GIB) and sup/after_refe.py; backups *.before_20261217. after_refe restarted 12:28:29Z (ok 1/3 at 10.6 GiB); launch due about 12:48Z.
+- 13:54Z: E: writer found (read-only search, aside_chk/e_new_20261217.txt): E:/TanitAstraResearch/experiments/e509_sweep/real (tar + mp4, 12-16 20:18Z to 12-17 03:09Z) and e549_scale; the 40 largest new files alone are 6.00 GB. TanitAstraResearch is another project: not touched, reported to the PI.
+
+## 2026-12-18T10:45Z code test read: BLOCKED by C3 on both pairs (premise named the wrong time); hprobe running
+* codecarry.rc RC 0 at 2026-12-18T10:37:06Z (after_refe launched it 2026-12-17T19:48:31Z; four arms, own peak 4.12-4.14 GiB, ~430 s each, bad []).
+* RESULT_CODECARRY_BS4.json / _BS.json: name BLOCKED. C0, C1, C2, P0 pass; C3 fails: median |v_a - logged v(NOW)| 0.602 m/s (bar 0.10).
+* Cause (C3_DIAG.md): v_a_ms = logged v(NOW + 2 s) per V9_SCHEMA.md:52. Measured: join v_a at row t0-10 (2 s, rows 0.2 s) vs logged v(t0): median 0.0072 m/s.
+* Beside, names nothing: G = g(GTALL)-g(OWN) BS4 0.354 [0.324,0.388] / 0.276 [0.230,0.330]; BS 0.345 [0.292,0.402] / 0.220 [0.164,0.282];
+  Pearson(GTALL)-Pearson(SHUF) 0.66-0.73; GTSPEED share 0.49-0.59; GTREST share <= 0.03; LABELS ~ GTALL.
+* TRAINCLIP stays held (MM ruling 6: CODE-NOT / CODE-PART only). hprobe: C:/Users/Admin/deepbank/aside_chk/run_hprobe.sh (selftest, BS4, BS), log run_hprobe.log.
+* Next: read RESULT_HPROBE_{BS4,BS}.json, register H-ST-CODE-1, PI card next_recov/PI_CARD_CODE_AFTER.md, land hold_deepbank_bt (builder mm_land_db/mk_hold_deepbank_bt.py).

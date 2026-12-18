@@ -3,6 +3,7 @@ import ctypes, os, subprocess, sys, time
 sys.path.insert(0, "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7")
 import r7_gate as G  # noqa: E402  (run_guarded: stops only its own process tree when free commit falls below KILL_GIB)
 KILL_GIB = 6.0
+START_GIB = 10.2  # 2026-12-17: measured own replay peak 4.1 GiB (dvkey) + 6 GiB free; was cap + 6 = 11.0
 D = "F:/TanitAD-scratch/rollhist/deepbank/next_recov/codecarry"; H = "F:/TanitAD-scratch/rollhist/deepbank/next_recov"; PY = "C:/Users/Admin/venvs/tanitad/Scripts/python.exe"
 T = "C:/Users/Admin/deepbank/codecarry_tmp"; os.makedirs(D + "/out", exist_ok=True); os.makedirs(T, exist_ok=True)
 class MS(ctypes.Structure):
@@ -37,7 +38,7 @@ def tree_gib(pid):
     except psutil.Error: pass
     return n / 2**30
 def capped(cmd, lg):                                                                  # start with cap + 6 GiB free; stop the own tree above the cap or below 6 GiB free
-    cap = CAPS[CAP_I[0]]; G.wait_free(cap + KILL_GIB, 172800, 30); t0, peak, why = time.time(), 0.0, None
+    cap = CAPS[CAP_I[0]]; G.wait_free(START_GIB, 172800, 30); t0, peak, why = time.time(), 0.0, None
     with open(lg, "a", encoding="utf-8") as fh:
         p = subprocess.Popen(cmd, cwd=T, env=env, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)
         while p.poll() is None:

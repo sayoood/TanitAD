@@ -54,7 +54,7 @@ def launch(cmd):
 
 say("start")
 if not os.path.exists(S + "/codecarry.rc"):
-    gate("codecarry", 11.0)
+    gate("codecarry", 10.2)
     if not launch(S + "/run_codecarry.cmd"):
         sys.exit(1)
     while not os.path.exists(S + "/codecarry.rc"):
