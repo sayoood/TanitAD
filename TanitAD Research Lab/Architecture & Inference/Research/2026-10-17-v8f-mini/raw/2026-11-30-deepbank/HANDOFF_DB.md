@@ -630,3 +630,11 @@
 * Step 1 recording: sup/run_rh_rec.cmd launched 10:58:17Z (WMI pid 73764), driver next_recov/ridgehead/run_rh_rec.py, start bar 10.2 GiB free, out ridgehead/out/rec, rc C:/Users/Admin/deepbank/sup/rh_rec.rc.
 * Build (fit, rollouts with readout swap, read, driver) delegated to a Sonnet helper per ridgehead/BRIEF_RH_BUILD.md; its handoff: ridgehead/HANDOFF_RH.md.
 * Temp to delete after the read: C:/Users/Admin/deepbank/rh_tmp, C:/Users/Admin/deepbank/trainclip_tmp (587 MB clip copy, source on E:).
+
+## 2026-12-18T11:27Z RH build done (helper), MM re-ran its tests: 46 passed; driver launched
+* Helper built ridgehead/fit_rh.py, rh_roll.py (meta-path swap of _along_shift; --identity for C1; folder kind I10RGH_*), rh_read.py, rh_engine.py, run_rh.py/.cmd; HANDOFF_RH.md.
+* MM re-run: pytest test_fit_rh.py test_rh_read.py test_rh_roll.py -> 46 passed in 206 s. Not yet run on the real model: C1 identity smoke, the fit, the rollouts (all inside run_rh.py, C1 first).
+* run_rh.cmd launched 11:21:54Z (WMI pid 51300): waits for out/rec/BS_s{0,1}.ok, fits, C1, 4 rollouts, engine, read -> RESULT_RH.json, out/rh.rc, out/run_rh.cmd.rc.
+* Memory 11:21Z: free commit 6.8-8.8 GiB (NtFC pool 14.0 GiB nonpaged; RefCV9's ntgate pytest 2.9 GiB). run_rh_rec.py still waits for 10.2 GiB.
+* Own temp pending deletion (delete refused by the permission mode 11:3xZ, not retried): C:/Users/Admin/deepbank/rh_bt (432 MB, pytest basetemp of the re-run).
+* Slips: the MM (10:58Z) and the helper each ran one python with stdin by mistake; no code ran; no process left.
