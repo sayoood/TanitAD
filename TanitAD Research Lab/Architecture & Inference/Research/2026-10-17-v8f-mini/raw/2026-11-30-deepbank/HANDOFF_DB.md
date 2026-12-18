@@ -696,3 +696,9 @@
 * RC - BS families: aged LONG WORSE, LAT n.s., TAC WORSE; fresh LONG MIXED, LAT WORSE, TAC n.s., STRAT WORSE (30/50/80 m). RW - RC aged: LONG BETTER, LAT MIXED (yaw -6.3), TAC BETTER (-2.26).
 * Register H-ST-RH-3 READ; PI card: option 1 stays first, needs the PI's go (2 dev-box arms ~35 min + launch kit).
 * Temp to delete after this lands (re-creatable from landed code): ridgehead/out/c1full + out/t1 dumps; ridgehead_w/out/c1full; ridgehead_w/out/t1 + ridgehead_c/out/t1 dumps only after the mask arm's read no longer needs RW/RC as references.
+
+## 2026-12-18T18:15:55Z H-ST-RH-4 (every-call readout) pre-registered; build agent running
+* ridgehead_e/PREREG_RIDGEHEAD_E.md frozen 18:15:01Z (sha c8ac8c0f...): readout fitted on every scored call of the training clips (aged + fresh), lambda 1e-2..1e6, folds by clip; primary D_E = RE - RW aged part; fresh clause RE - BS; bar clause RE - T9r < -1.0 m. Names E-CLEARS / E-LOWERS / E-TRADES / E-NO-EFFECT / E-RAISES / UNRESOLVED.
+* Why: RW - T9r aged part -1.098 [-1.646, -0.530] is past 1.0 m on the point but does not clear; RW's first-call fit criterion scored below 0 while the h part carries the gain (H-READS).
+* Build agent (Sonnet, background) on ridgehead_e/BRIEF_RE_BUILD.md; it builds and tests, does not launch. MM reviews, reruns tests, launches run_re.cmd.
+* The mask arm (card option 1) waits for the PI's go.
