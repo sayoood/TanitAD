@@ -648,7 +648,7 @@
 * run_rh.cmd relaunched 14:25:41Z (WMI pid 13124); watcher on out/run_rh.cmd.rc. Waits for 10.2 GiB free (9.3 now).
 * Temp: pytest basetemp in the session scratchpad (rh_bt_a1); C:/Users/Admin/deepbank/rh_bt still pending (delete refused earlier, not retried).
 
-## 2026-12-18T16:05Z RH READ (R-LOWERS under A1; a fresh loss, not an aged gain); H-ST-RH-2 pre-registered and building
+## 2026-12-18T15:56Z RH READ (R-LOWERS under A1; a fresh loss, not an aged gain); H-ST-RH-2 pre-registered and building
 * Driver ended RC 0 at 15:46:28Z. C1-A1 PASS (0.0 over 141 dumps, 431 s). 4 rollouts ~6-7 min each, own peak 3.1 GiB. All controls pass.
 * ridgehead/RESULT_RH.json: D_R -1.464 m [-2.391, -0.482], seeds -1.671 / -1.257: R-LOWERS. RH - T9r -1.827 [-2.786, -0.808]: UNRESOLVED under the 1.0 m rule, not cleared.
 * Post-hoc split (ridgehead/rh_parts.py -> RH_PARTS.json, names nothing): aged part +0.511 [-0.558, 1.734]; fresh part +1.975 [1.570, 2.414]. The excess fell by a fresh loss. Readout b +0.757 / +0.550 m/s (aged-only rows); eval skill -0.038 / -0.130.
@@ -658,3 +658,14 @@
 * ridgehead_w/PREREG_RIDGEHEAD_W.md frozen 15:52:48Z (sha 6ebcd450...): RW = readout fitted on aged + fresh first calls of the training clips; primary D_A = aged part, fresh non-inferior clause; names W-LOWERS / W-TRADES / W-NO-EFFECT / W-RAISES / UNRESOLVED.
 * Build agent (Sonnet, background) on ridgehead_w/BRIEF_RW_BUILD.md; it builds and tests and does not launch. MM launches run_rw.cmd after review.
 * Temp kept for now: ridgehead/out/c1full and out/t1 dumps (re-creatable from the landed code; RW compares with BS's banked rollouts, not these) -> delete after RW's read lands.
+* Stamp note: the heading above first read 16:05Z (a local-clock slip); date -u at writing was ~15:56Z.
+* Deleted 15:58:34Z: C:/Users/Admin/AppData/Local/Temp/claude/4ac3a056b343bb35/bfe78918-15e8-439b-8566-593ca3297bd8/scratchpad/rh_bt_a1 (my pytest basetemp of the 47-test RH run; size not measured; results landed in bcee3199).
+
+## 2026-12-18T16:25Z RW (H-ST-RH-2) built, reviewed, launched
+* Build agent (Sonnet) done: ridgehead_w/ fit_rw.py, make_fresh_grid.py (FIT_GRID_FRESH.json: training fresh grid 2,399 windows by the eval fresh rule, rule reproduces eval exactly), rw_roll.py (kind RGW, form fresh_train identity recording, first-call h + dv_hat on aged and fresh), rw_read.py, rw_engine.py, run_rw.py/.cmd, memfree.py, tests. HANDOFF_RW.md has the detail.
+* C1 (identity, full aged grid, seed 0): PASS, max abs diff 0.0 over 141 files (ridgehead_w/C1_RW.json); the driver skips it.
+* MM review: name_of matches the prereg table; primary = BR.delta(ra), fresh clause = BR.delta(fa) ci hi < 0.248. Fresh targets are exactly 0.0 at every fresh row (own = logged at tick 0), recorded as is.
+* MM test rerun (whole files, basetemp in the session scratchpad rw_bt_mm): test_fit_rw 7 passed, test_rw_roll 22 passed, test_rw_read 25 passed (266 s). A first rerun errored on every test because the basetemp's parent folder did not exist (pytest does not create parents); not a code fault.
+* Agent's deletions (literal paths, logged by it): C:/Users/Admin/deepbank/rw_bt (570 MB), ridgehead_w/out/smoke (3.1 MB), ridgehead_w/__pycache__ (288 KB), empty ridgehead_w/tmp. It reports one `python -` call started by mistake and stopped at once (ran nothing).
+* run_rw.cmd launched 16:22:43Z (WMI pid 68464); log ridgehead_w/out/run_rw.out; result RESULT_RW.json; rc out/rw.rc, out/run_rw.cmd.rc. Watcher on out/run_rw.cmd.rc. Sequence: argv_diff, fresh recording s0/s1, fits, 4 rollouts, engine, read; each step waits for 10.2 GiB free commit.
+* On the end: name as written; split beside is now the primary itself; then register H-ST-RH-2 READ, PI card, land, and the mask-arm question per the committed meaning.
