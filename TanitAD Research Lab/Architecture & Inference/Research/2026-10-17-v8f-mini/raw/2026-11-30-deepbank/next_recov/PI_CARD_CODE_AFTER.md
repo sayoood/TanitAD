@@ -75,8 +75,16 @@ Committed meaning: **option 1 has a measured floor and comes to you first.** Wha
 positive constant (+0.19 to +0.26 m/s; its fit chose the strongest shrinkage, out-of-fold skill below 0) plus a small part that tracks h
 (Pearson 0.19 to 0.28 on eval).
 
-## Running now without a go (CPU only, no training): the constant-offset control (H-ST-RH-3)
-`next_recov/ridgehead_c/PREREG_RIDGEHEAD_C.md`, frozen 17:14:31Z before any data: the same arm with the readout's weights set to zero, so only
-its constant is left. If RW still beats it (H-READS), the floor is gap reading and option 1 stays first. If the constant gives the same gain
-(H-OFFSET), the floor is a speed bias: the card adds a bias-only lever beside option 1. Option 1's own read, if you approve it, uses the same
-form (aged part primary, fresh non-inferior).
+## The constant-offset control (H-ST-RH-3, READ 2026-12-18): H-READS
+`next_recov/ridgehead_c/PREREG_RIDGEHEAD_C.md`, frozen 17:14:31Z before any data; result `next_recov/ridgehead_c/RESULT_RC.json`. The same arm
+with the readout's weights set to zero, so only its constant (+0.26 / +0.19 m/s) is left. All controls pass.
+
+| what | aged along error, 95 % interval (episode question only) |
+|---|---|
+| **RW minus the constant (primary, name H-READS)** | **-1.328 m [-1.929, -0.741]**, seeds -1.335 / -1.322 |
+| the constant minus BS | +0.582 m [0.130, 1.011]: the constant alone makes the aged drive worse (speed, along, headway, tactical all worse) |
+| RW minus BS (from H-ST-RH-2) | -0.747 m, the sum of the two lines above to 0.0 m |
+
+So the gain is not a speed bias: it comes from the part of the readout that follows h, i.e. from reading the gap. **Option 1 stays first
+(committed meaning).** It needs your go: 2 arms on the dev box, about 35 min training each, after a launch kit (the new flag's gate entry and
+mutant tests). Its read will use the RW form: the aged part primary, the fresh drive required non-inferior, four families.

@@ -689,3 +689,10 @@
 * MM review: name_of matches the prereg table; primary = BR.delta(RW blocks, RC blocks, ra) = RW - RC; C2 tol 1e-6. MM full rerun: test_rc_roll 11 passed, test_rc_read 22 passed (268 s).
 * Agent's deletions (logged in HANDOFF_RC.md): C:/Users/Admin/deepbank/rc_bt (701 MB), RC/out/smoke (1.9 MB), RC/__pycache__ (212 KB), RC/tmp (empty). MM deleted C:/Users/Admin/deepbank/rc_bt_mm (555 MB, my test rerun basetemp).
 * run_rc.cmd launched 17:35:57Z (WMI pid 49612); log RC/out/run_rc.out; result RESULT_RC.json; watcher on out/run_rc.cmd.rc.
+
+## 2026-12-18T18:13:11Z RC READ: H-READS (the gain needs the h part; the constant alone hurts)
+* Driver RC 0 at 18:11:56Z (rollouts 6.5-7.5 min each). All controls pass (C2 8.5e-9 m/s).
+* ridgehead_c/RESULT_RC.json: D_H = RW - RC aged part -1.328 [-1.929, -0.741], seeds -1.335 / -1.322: H-READS. RC - BS aged +0.582 [0.130, 1.011] WORSE; additivity residual 0.0.
+* RC - BS families: aged LONG WORSE, LAT n.s., TAC WORSE; fresh LONG MIXED, LAT WORSE, TAC n.s., STRAT WORSE (30/50/80 m). RW - RC aged: LONG BETTER, LAT MIXED (yaw -6.3), TAC BETTER (-2.26).
+* Register H-ST-RH-3 READ; PI card: option 1 stays first, needs the PI's go (2 dev-box arms ~35 min + launch kit).
+* Temp to delete after this lands (re-creatable from landed code): ridgehead/out/c1full + out/t1 dumps; ridgehead_w/out/c1full; ridgehead_w/out/t1 + ridgehead_c/out/t1 dumps only after the mask arm's read no longer needs RW/RC as references.
