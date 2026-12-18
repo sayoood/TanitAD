@@ -702,3 +702,11 @@
 * Why: RW - T9r aged part -1.098 [-1.646, -0.530] is past 1.0 m on the point but does not clear; RW's first-call fit criterion scored below 0 while the h part carries the gain (H-READS).
 * Build agent (Sonnet, background) on ridgehead_e/BRIEF_RE_BUILD.md; it builds and tests, does not launch. MM reviews, reruns tests, launches run_re.cmd.
 * The mask arm (card option 1) waits for the PI's go.
+
+## 2026-12-18T18:47:43Z RE (H-ST-RH-4) built, reviewed, launched (waits for memory)
+* Build agent (Sonnet) done: ridgehead_e/ re_roll.py (imports rw_roll.py sha bfa944b8 unchanged, patches 5 names in the child; every-call record re_calls.npz; forms aged_train / fresh_train; kind RGE), fit_re.py (9 lambdas, 5 folds by clip), re_read.py, re_engine.py, run_re.py/.cmd.
+* Scored calls (agent): the forward_infer calls of the planner in the main rollout loop (v8f_t1_eval.py rollout(), for n in range(H // m), H 30, m 10): 3 per window. Expected rows 3,813 aged + 7,197 fresh per seed.
+* Not run on real data by the agent (free commit 8.0-8.3 GiB < 10.2): C1 and the aged_train recording path. One fresh_train smoke (3 clips, 153 rows) ran at 8.2 GiB, below its own guard (agent's slip, finished clean). The driver runs C1 (full aged grid identity, 0.0) before any eval rollout and stops on failure.
+* MM review: name_of follows the prereg table in order; driver order argv -> RW present -> recordings -> fits -> C1 -> 4 rollouts -> engine -> read. MM full rerun: 10 + 28 + 25 passed.
+* Agent's deletions: C:/Users/Admin/deepbank/re_bt (704 MB), RE/out/smoke (4 MB), RE/__pycache__ (1 MB), two ~1 KB scratch scripts in C:/Users/Admin/deepbank. MM deleting C:/Users/Admin/deepbank/re_bt_mm (my rerun basetemp).
+* run_re.cmd launched 18:45:32Z (WMI pid 2284); free commit 6.9 GiB at launch, so it waits for 10.2 GiB. Watcher on out/run_re.cmd.rc. BS4_s1 head-fit job also still waits (14.5 GiB bar). Both are blocked by low free commit (dev-box restart is PI question c).
