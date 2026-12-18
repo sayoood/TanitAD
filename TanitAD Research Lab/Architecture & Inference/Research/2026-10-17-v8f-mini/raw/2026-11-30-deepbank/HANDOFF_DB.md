@@ -682,3 +682,10 @@
 * Build agent (Sonnet, background) on ridgehead_c/BRIEF_RC_BUILD.md; builds and tests, does not launch. MM reviews, reruns tests, launches run_rc.cmd.
 * PI card: RW section + the control; committed meaning W-LOWERS = option 1 has a measured floor and goes to the PI first. Mask question stays open with the PI.
 * Temp to delete after RC lands (re-creatable): ridgehead/out/c1full + out/t1 dumps, ridgehead_w/out/c1full dumps, ridgehead_w/out/t1/*RR50E1TR* dumps.
+* Stamp note: the 17:20Z heading above was written at date -u 17:15:51Z. Landed 499ef467 (RW read + H-ST-RH-3 prereg); ls-remote equals local.
+
+## 2026-12-18T17:37:20Z RC (H-ST-RH-3) built, reviewed, launched
+* Build agent (Sonnet) done: ridgehead_c/ make_rc_readout.py (ran: c_K 0.262185 / 0.190480, w zeroed, other keys exact), rc_roll.py (imports ridgehead_w/rw_roll.py sha bfa944b8 unchanged, kind RGC, refuses write paths outside RC/out), rc_read.py, rc_engine.py, run_rc.py/.cmd, tests. Agent: no file changed in ridgehead_w/, ridgehead/, bsr/ (find -newer). Smoke 3 clips: dv_hat = c_K to 8e-9.
+* MM review: name_of matches the prereg table; primary = BR.delta(RW blocks, RC blocks, ra) = RW - RC; C2 tol 1e-6. MM full rerun: test_rc_roll 11 passed, test_rc_read 22 passed (268 s).
+* Agent's deletions (logged in HANDOFF_RC.md): C:/Users/Admin/deepbank/rc_bt (701 MB), RC/out/smoke (1.9 MB), RC/__pycache__ (212 KB), RC/tmp (empty). MM deleted C:/Users/Admin/deepbank/rc_bt_mm (555 MB, my test rerun basetemp).
+* run_rc.cmd launched 17:35:57Z (WMI pid 49612); log RC/out/run_rc.out; result RESULT_RC.json; watcher on out/run_rc.cmd.rc.
