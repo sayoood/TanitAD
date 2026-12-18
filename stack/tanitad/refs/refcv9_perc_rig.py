@@ -214,8 +214,9 @@ def r10_exemptions(model) -> tuple:
     from tanitad.refs.refcv10_bev_resume import NEW_PREFIX as bev_pfx
     from tanitad.refs.refcv10_resume import NEW_PREFIX as scr_pfx
     from tanitad.refs.refcv10_wps_resume import NEW_PREFIX as wps_pfx
+    from tanitad.refs.refcv10_tgp import KEY_PREFIXES as tgp_pfx      # R10-H / R10-F (--r10-tgp): r10_tgp., core.decoder.r10_goal_mod., core.decoder.r10_goal_sel. -- the SAME constant refcv10_s3_resume admits (MM 2026-12-18: gate_224b4290c76e_nt-r10s3h-s0 refused G-LIVE on the 60 keys)
     out = []
-    for pfx in (bev_pfx, wps_pfx, scr_pfx):
+    for pfx in (bev_pfx, wps_pfx, scr_pfx) + tuple(tgp_pfx):
         mod = model
         for part in pfx[:-1].split("."):
             mod = getattr(mod, part, None)
