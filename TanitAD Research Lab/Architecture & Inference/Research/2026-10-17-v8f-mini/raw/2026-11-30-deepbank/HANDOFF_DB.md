@@ -669,3 +669,16 @@
 * Agent's deletions (literal paths, logged by it): C:/Users/Admin/deepbank/rw_bt (570 MB), ridgehead_w/out/smoke (3.1 MB), ridgehead_w/__pycache__ (288 KB), empty ridgehead_w/tmp. It reports one `python -` call started by mistake and stopped at once (ran nothing).
 * run_rw.cmd launched 16:22:43Z (WMI pid 68464); log ridgehead_w/out/run_rw.out; result RESULT_RW.json; rc out/rw.rc, out/run_rw.cmd.rc. Watcher on out/run_rw.cmd.rc. Sequence: argv_diff, fresh recording s0/s1, fits, 4 rollouts, engine, read; each step waits for 10.2 GiB free commit.
 * On the end: name as written; split beside is now the primary itself; then register H-ST-RH-2 READ, PI card, land, and the mask-arm question per the committed meaning.
+* Landed ee3642f3 (RW build; parent 5b16c72e, another session's R10-RL commit); ls-remote equals local.
+* Stale hold C:/Users/Admin/qland/hold_deepbank_by (built on 4d4376ae before the remote moved): delete denied by the permission mode, not retried; landed instead as hold_deepbank_bz. It holds copies only (16 RW files + the handoff); safe to delete with the PI's yes.
+* Deleted 16:25:25Z: C:/Users/Admin/AppData/Local/Temp/claude/4ac3a056b343bb35/bfe78918-15e8-439b-8566-593ca3297bd8/scratchpad/rw_bt_mm (my pytest basetemp of the RW test rerun, 571 MB).
+
+## 2026-12-18T17:20Z RW READ: W-LOWERS; H-ST-RH-3 (constant-offset control) pre-registered and building
+* Driver RC 0 at 17:12:12Z (fresh rec ~5.5 min/seed, fits 3 s, rollouts 6-7 min, engine 58 s). All controls pass.
+* ridgehead_w/RESULT_RW.json: D_A (aged part) -0.747 m [-1.215, -0.270], seeds -0.561 / -0.932; D_F +0.027 [-0.167, 0.227] non-inferior: W-LOWERS. RW - T9r aged part -1.098 [-1.646, -0.530]: does not clear the 1.0 m rule.
+* Aged families RW - BS: speed MAE -0.240 BETTER, along MAE -0.890 BETTER, yaw-rate -3.515 BETTER, ade_tac -0.992 BETTER; heading and headway n.s.; fresh: all n.s., no worse cell.
+* Fits: lambda 1e4 both (grid top), OOF skill -0.025 / -0.050, b' +0.262 / +0.190; eval aged Pearson 0.281 / 0.187. Readout = positive constant + small h part.
+* ridgehead_c/PREREG_RIDGEHEAD_C.md frozen 17:14:31Z (sha fe1cf224...): RC = RW readout with w zeroed (constant b'); primary D_H = RW - RC aged part; names H-READS / H-OFFSET / H-HURTS / UNRESOLVED.
+* Build agent (Sonnet, background) on ridgehead_c/BRIEF_RC_BUILD.md; builds and tests, does not launch. MM reviews, reruns tests, launches run_rc.cmd.
+* PI card: RW section + the control; committed meaning W-LOWERS = option 1 has a measured floor and goes to the PI first. Mask question stays open with the PI.
+* Temp to delete after RC lands (re-creatable): ridgehead/out/c1full + out/t1 dumps, ridgehead_w/out/c1full dumps, ridgehead_w/out/t1/*RR50E1TR* dumps.

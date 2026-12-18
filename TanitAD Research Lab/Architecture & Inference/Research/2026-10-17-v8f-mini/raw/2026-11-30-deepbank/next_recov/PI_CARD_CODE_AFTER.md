@@ -58,8 +58,25 @@ fresh loss, not from reading the gap: the readout learned a constant +0.55 to +0
 carries the fresh loss). So this proxy gives option 1 **no measured floor**. The same split of BS's own earlier gain (-0.363 m against T9r)
 shows it is a real aged gain (aged part -0.351 m, fresh part +0.012 m).
 
-## Running now without a go (CPU only, no training): the proxy's second form (H-ST-RH-2)
-`next_recov/ridgehead_w/PREREG_RIDGEHEAD_W.md`, frozen 2026-12-18T15:52:48Z before any data. The readout is fitted on aged AND fresh first calls
-of the training clips (where it drives), and the primary is the aged part with the fresh drive required non-inferior. W-LOWERS gives option 1
-a measured floor; W-NO-EFFECT moves option 2 up; W-TRADES keeps both. Option 1's own read, if you approve it, will use the same form (aged part
-primary, fresh non-inferior).
+## The proxy's second form (H-ST-RH-2, READ 2026-12-18): W-LOWERS
+`next_recov/ridgehead_w/PREREG_RIDGEHEAD_W.md`, frozen 15:52:48Z before any data; result `next_recov/ridgehead_w/RESULT_RW.json`. The readout
+is fitted on aged AND fresh first calls of the training clips (where it drives); the primary is the aged part, with the fresh drive required
+non-inferior. All controls pass (identity over the full aged grid: 0.0).
+
+| what | RW - BS, seeds pooled, 95 % interval (episode question only) |
+|---|---|
+| **primary: aged along error (name W-LOWERS)** | **-0.747 m [-1.215, -0.270]**, seeds -0.561 / -0.932 |
+| fresh along error (must not be worse) | +0.027 m [-0.167, 0.227]: non-inferior |
+| aged, four families | LONGITUDINAL: speed MAE -0.24 m/s and along MAE -0.89 m better; LATERAL: yaw-rate MAE -3.5 deg/s better; TACTICAL: -0.99 m better; STRATEGIC: not computed on the aged grid |
+| fresh, four families | all not separated (STRATEGIC 30, 50, 80 m included); no fresh cell worse |
+| against T9r, aged part | -1.098 m [-1.646, -0.530]: past 1.0 m on the point, but the interval does not clear the bar |
+
+Committed meaning: **option 1 has a measured floor and comes to you first.** What the floor is made of is still open: the readout is mostly a
+positive constant (+0.19 to +0.26 m/s; its fit chose the strongest shrinkage, out-of-fold skill below 0) plus a small part that tracks h
+(Pearson 0.19 to 0.28 on eval).
+
+## Running now without a go (CPU only, no training): the constant-offset control (H-ST-RH-3)
+`next_recov/ridgehead_c/PREREG_RIDGEHEAD_C.md`, frozen 17:14:31Z before any data: the same arm with the readout's weights set to zero, so only
+its constant is left. If RW still beats it (H-READS), the floor is gap reading and option 1 stays first. If the constant gives the same gain
+(H-OFFSET), the floor is a speed bias: the card adds a bias-only lever beside option 1. Option 1's own read, if you approve it, uses the same
+form (aged part primary, fresh non-inferior).
