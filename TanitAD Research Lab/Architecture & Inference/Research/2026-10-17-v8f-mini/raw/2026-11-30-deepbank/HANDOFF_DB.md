@@ -710,3 +710,9 @@
 * MM review: name_of follows the prereg table in order; driver order argv -> RW present -> recordings -> fits -> C1 -> 4 rollouts -> engine -> read. MM full rerun: 10 + 28 + 25 passed.
 * Agent's deletions: C:/Users/Admin/deepbank/re_bt (704 MB), RE/out/smoke (4 MB), RE/__pycache__ (1 MB), two ~1 KB scratch scripts in C:/Users/Admin/deepbank. MM deleting C:/Users/Admin/deepbank/re_bt_mm (my rerun basetemp).
 * run_re.cmd launched 18:45:32Z (WMI pid 2284); free commit 6.9 GiB at launch, so it waits for 10.2 GiB. Watcher on out/run_re.cmd.rc. BS4_s1 head-fit job also still waits (14.5 GiB bar). Both are blocked by low free commit (dev-box restart is PI question c).
+
+## 2026-12-19T13:30:44Z MM: PI go on the supervision mask (option 1); H-ST-BSM-1 pre-registered; mechanism build started
+* PI 2026-12-19: "Yes, build and run" (option 1 of next_recov/PI_CARD_CODE_AFTER.md). Go record next_recov/bsm/records/PI_GO_BSM.json.
+* next_recov/l2/PREREG_L2_BSM.md frozen 13:28:05Z, sha256 8d24c57c06650a5724f262bca35fca5575d417220282527b91c17d1d8187417f (.sha256 beside it). Flag --along-sup-code {any, own} in a new tree tree_bsm; arms BSM_s0/s1 = BS_sK argv + --along-sup-code own; primary BSM - T9r excess with a fresh clause; secondaries BSM - BS aged part and g_head.
+* A Sonnet agent builds the mechanism from next_recov/bsm/BRIEF_BSM_BUILD.md (tree_bsm, patch, test_v8f_along_sup_code.py, mutants, SCOUT_BSM.md, gated test driver). Then: launch kit kit14 from kit13 (checker kind BSM, G-DVB entry, probe in the smoke, run-record check), full G-SUITE on tree_bsm against tree_bs, read port from bs4r.
+* Memory at 13:24Z: free commit 2.75 GiB of 53.9; nonpaged pool 13.8 GiB, NtFC 12.9 GiB (pooltags.py). Process private 29.8 GiB over 629 processes, none above 1.1 GiB. Training needs about 15 GiB free: blocked until a dev-box restart (PI's call) or the pool falls. RE driver (cmd pid 2284) and the BS4_s1 head-fit supervisor still wait on their memory bars.

@@ -88,3 +88,7 @@ with the readout's weights set to zero, so only its constant (+0.26 / +0.19 m/s)
 So the gain is not a speed bias: it comes from the part of the readout that follows h, i.e. from reading the gap. **Option 1 stays first
 (committed meaning).** It needs your go: 2 arms on the dev box, about 35 min training each, after a launch kit (the new flag's gate entry and
 mutant tests). Its read will use the RW form: the aged part primary, the fresh drive required non-inferior, four families.
+
+## PI go (2026-12-19): option 1
+"Yes, build and run". Pre-registered as H-ST-BSM-1: `next_recov/l2/PREREG_L2_BSM.md` (sha256 8d24c57c..., frozen 2026-12-19T13:28:05Z), go
+record `next_recov/bsm/records/PI_GO_BSM.json`. Build brief `next_recov/bsm/BRIEF_BSM_BUILD.md`.
