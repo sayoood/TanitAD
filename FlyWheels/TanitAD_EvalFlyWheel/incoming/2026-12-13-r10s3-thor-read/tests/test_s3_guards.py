@@ -131,6 +131,22 @@ def test_the_stop_at_step_run_as_the_supervisor_records_it_is_accepted(fake, spe
     assert not [m for m, _ in RUN_BREAKS if m in refusals(dry(fake, spec).stdout)]
 
 
+@pytest.mark.parametrize("spec", ARMBOUND, ids=rid)
+def test_the_trainers_config_with_argv_effective_reads_each_flag_once(fake, spec):
+    # MM 4a3d05 2026-12-19 (D-S3-ARGVFIX-1): the REAL trainer's config.json (nt-r10s3h-s0, MEASURED) carries `argv` AND `argv_effective`
+    # (241 tokens each) and a nested EMPTY anchors.artifact_provenance.argv. Counted over the whole file, every flag read twice and the
+    # finished run was refused as ZZREFUSE_run_no_stop_step / ZZREFUSE_run_no_steps. This kit's fixtures wrote `argv` alone.
+    a = ["--arm", "x", "--steps", "24956", "--snapshot-steps", "15598,18717,21837,24956", "--stop-at-step", "21837", "--seed", "0"]
+    cfg = {"arm": "x", "seed": 0, "argv": a, "argv_effective": list(a), "anchors": {"artifact_provenance": {"argv": []}}}
+    wr(str(runp(fake, spec) / "config.json"), json.dumps(cfg, indent=2))
+    out = refusals(dry(fake, spec).stdout)
+    assert not [m for m, _ in RUN_BREAKS if m in out], out
+    # a flag repeated INSIDE argv is still refused by name (the guard's meaning is unchanged)
+    cfg["argv"] = a + ["--stop-at-step", "21837"]
+    wr(str(runp(fake, spec) / "config.json"), json.dumps(cfg, indent=2))
+    assert "ZZREFUSE_run_no_stop_step" in refusals(dry(fake, spec).stdout)
+
+
 def test_ZZREFUSE_admit_stopped_is_s2_only(fake):
     r = dry(fake, NT_H, env_extra={"R10_ADMIT_STOPPED": "1"})
     assert "ZZREFUSE_admit_stopped_is_s2_only" in refusals(r.stdout)

@@ -13,8 +13,13 @@ s3_card_sealed() {
     || refuse ZZREFUSE_card_not_sealed "$THOR_CARD vs $THOR_CARD_SHA (the MM copies the SEALED PREREG_R10S3 text and writes the sha256 file; a DRAFT card never reads)" 9
 }
 s3_argv_val() {   # <flag> -> the ONE value of that flag in the run's config.json argv ("" when absent or repeated); list form ["--f","N"] or "--f=N"
+  # MM 4a3d05 2026-12-19 (D-S3-ARGVFIX-1): counted INSIDE the `"argv":[...]` list, never over the whole file. The trainer's config.json carries the
+  # top-level `argv` (refc_v3_train.py:11865) AND `argv_effective` (both 241 tokens on nt-r10s3h-s0, MEASURED) plus a nested EMPTY
+  # anchors.artifact_provenance.argv, so the whole-file count read every flag twice and refused the finished run as "zero or several times".
+  # `"argv_effective":[` never matches `"argv":[`; a nested empty argv adds nothing; a flag repeated inside argv is still refused.
+  # Same fix as stack/ops/r9e2_read/e2read_launch_k2dc02cl.sh item (h), 2026-11-22.
   local flat v
-  flat=$(tr -d ' \n\r\t' < "$THOR_RUN/config.json" 2>/dev/null)
+  flat=$(tr -d ' \n\r\t' < "$THOR_RUN/config.json" 2>/dev/null | grep -oE '"argv":\[[^]]*\]')
   v=$( { printf '%s' "$flat" | grep -oE "\"$1\",\"[0-9]+\"" | grep -oE '[0-9]+"$' | tr -d '"'; printf '%s' "$flat" | grep -oE "\"$1=[0-9]+\"" | grep -oE '[0-9]+'; } )
   [ "$(printf '%s\n' "$v" | grep -c .)" = 1 ] && echo "$v" || echo ""
 }
