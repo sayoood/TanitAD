@@ -1,0 +1,98 @@
+{
+ "tag": "I10RGE_RR50E1P30TR_s1_m10_causal_heads",
+ "ckpt": "C:/Users/Admin/lever3/runs/BS_s1/train/ckpt_last.pt",
+ "kin_mode": "yaw",
+ "tier": "T1 (self-action OPEN loop; ego state = own executed motion)",
+ "replan_steps": 10,
+ "replan_hz": 0.5,
+ "schedule": "periodic",
+ "scene": "logged",
+ "nav": "deadreckon",
+ "limit": "causal",
+ "n_windows": 1271,
+ "model_keys_read": [
+  "a_s",
+  "a_t",
+  "base",
+  "feats",
+  "frame_ok",
+  "limit",
+  "limit_ok",
+  "nav",
+  "p10f",
+  "pose_now",
+  "pose_s",
+  "pose_t"
+ ],
+ "windows_with_envelope_clip": {
+  "cl": 0,
+  "fl": 0
+ },
+ "envelope_ms": 60.0,
+ "strict": {
+  "kinematics": true,
+  "route": true,
+  "camera": false,
+  "speed_bucket": true
+ },
+ "open_channels": [
+  "camera stream (logged frames after t0 carry the human's ego-motion)"
+ ],
+ "acts": {
+  "cl": {
+   "mean_abs_a_mps2": 5.578978516429645,
+   "zero_accel_frac": 0.0175533790933015,
+   "zero_tol_mps2": 0.001,
+   "n_windows": 1271,
+   "n_steps": 29
+  },
+  "ol": {
+   "mean_abs_a_mps2": 5.533796684415288,
+   "zero_accel_frac": 0.016305379961474808,
+   "zero_tol_mps2": 0.001,
+   "n_windows": 1271,
+   "n_steps": 29
+  },
+  "fl": {
+   "mean_abs_a_mps2": 6.882458034021421,
+   "zero_accel_frac": 0.0026859111750183132,
+   "zero_tol_mps2": 0.001,
+   "n_windows": 1271,
+   "n_steps": 29
+  }
+ },
+ "causal_bucket": {
+  "rule": "speed_max_bin(max finite measured ego speed over rows [j - 20, j])",
+  "stats_model_ticks": {
+   "ticks": 3813,
+   "confusion_logged_x_causal": [
+    [
+     1000,
+     226,
+     16,
+     0
+    ],
+    [
+     516,
+     862,
+     5,
+     0
+    ],
+    [
+     57,
+     176,
+     820,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     135
+    ]
+   ]
+  }
+ },
+ "ticks_file": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/t1/I10RGE_RR50E1P30TR_s1/ticks\\ticks_I10RGE_RR50E1P30TR_s1_m10_causal_heads.npz",
+ "ticks_heads": true
+}

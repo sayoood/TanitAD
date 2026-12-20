@@ -1,0 +1,113 @@
+{
+ "prereg": "PREREG_RIDGEHEAD_E.md (Fit)",
+ "seed_K": 1,
+ "lambda": 1000000.0,
+ "lambdas": [
+  0.01,
+  0.1,
+  1.0,
+  10.0,
+  100.0,
+  1000.0,
+  10000.0,
+  100000.0,
+  1000000.0
+ ],
+ "oof_skill_by_lambda": [
+  -0.31086083696611744,
+  -0.2386312763478602,
+  -0.1524281397402849,
+  -0.08343587213959736,
+  -0.02651439617275053,
+  -0.0007386947870109406,
+  -0.0054445083877801,
+  0.016799412624475263,
+  0.028561127596612224
+ ],
+ "fold_skills_at_chosen_lambda": [
+  0.013859500569288419,
+  0.08221591894013425,
+  -0.006879907221462034,
+  0.05466132593866935,
+  -0.010304284258952023
+ ],
+ "oof_skill_chosen": 0.028561127596612224,
+ "b": 0.4548404009550045,
+ "n_rows": 11010,
+ "n_rows_by_form": {
+  "aged": 3813,
+  "fresh": 7197
+ },
+ "n_rows_expected": {
+  "aged": 3813,
+  "fresh": 7197
+ },
+ "n_rows_dropped_nonfinite": 0,
+ "n_episodes": 141,
+ "n_folds": 5,
+ "fold_rng": 0,
+ "in_sample_by_form": {
+  "aged": {
+   "n": 3813,
+   "in_sample_skill": 0.08011955906683532,
+   "mean_y": 0.9145715885538946,
+   "mean_pred": 0.4601265742401324
+  },
+  "fresh": {
+   "n": 7197,
+   "in_sample_skill": -0.02728269547858231,
+   "mean_y": 0.21127293974692224,
+   "mean_pred": 0.4520397647543385
+  }
+ },
+ "inputs": {
+  "calls_file_aged": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/t1/I10RGE_RR50E1P30TR_s1/re_calls.npz",
+  "calls_file_fresh": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/t1/I10RGE_RR50E1TR_s1/re_calls.npz",
+  "sha256": {
+   "calls_aged": "587b1c7d70010586bea31239cc04da8f72c4684b6b0a609182add7a8eb75db83",
+   "calls_fresh": "9673877d7a99a4da44ca6e3392ea182b604ba5edeb24cc1890503d2ce8dffa4a"
+  },
+  "selection_json": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/trainclip/SELECTION.json",
+  "fit_rows_json": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/FIT_ROWS.json"
+ },
+ "eval_files_read_by_the_fit": [],
+ "C3": {
+  "n_train_clips_selection": 141,
+  "shared_clip_ids_with_eval": {
+   "eval_grid_0": 0,
+   "eval_grid_1": 0
+  },
+  "disjoint": true,
+  "sign_max_abs_y_minus_logged_minus_own": 0.0,
+  "sign_ok": true,
+  "sign_tol": 1e-05,
+  "sign_vs_recorded_dv": 0.0,
+  "recording_mode": {
+   "aged": "identity",
+   "fresh": "identity"
+  },
+  "recording_n_bad": {
+   "aged": 0,
+   "fresh": 0
+  },
+  "recordings_used_BS_own_head": true,
+  "coverage": {
+   "aged": {
+    "windows": 1271,
+    "windows_with_all_ticks": 1271,
+    "expected_windows": 1271
+   },
+   "fresh": {
+    "windows": 2399,
+    "windows_with_all_ticks": 2399,
+    "expected_windows": 2399
+   }
+  },
+  "every_window_has_a_row": true,
+  "tick0_keys_equal_RW_fit_rows": true,
+  "a_clip_is_never_split_across_folds": true
+ },
+ "out": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/readout_s1.npz",
+ "readout_sha256": "eb2ee953bad0842e25fa29f27ea58a6c1213e3cda8d178fe5c4bf5224309adf9",
+ "note": "eval grids are read ONLY for the clip-id disjointness count of C3 (ids, no window, no h); the fit reads only the two training records"
+}
