@@ -203,6 +203,8 @@ EDITS = {
         ("bash $THOR_KIT/thor_xtac.sh --roll", "bash $THOR_KIT/thor_s3_mech.sh --roll", 1, "M18 the roll sub-command re-exec is this script"),
         ("echo \"thor_xtac start", "echo \"thor_s3_mech start", 1, "M19 start line"),
         ("(derived from the pod runner; every pod refusal kept, see build_thor_sample_scripts.py EDITS).", "(S3 mode: derived from the second kit's thor_xtac.sh; every refusal kept, see build_thor_s3_scripts.py EDITS).", 1, "M20 header"),
+        ("$XK/code/xtac_read.py $XK/navsim_bars8.py $FAM", "$XK/code/xtac_read.py $K/2026-12-02-nt-a1-navtest-read/code/x2_read.py $K/2026-12-02-nt-a1-navtest-read/code/nt_decide_rules.py $XK/navsim_bars8.py $FAM", 1,
+         "M21 xtac_read.py loads <kit>/2026-12-02-nt-a1-navtest-read/code/x2_read.py (+ its sibling nt_decide_rules.py) at step 6, after ~2 h of rolls: the pre-flight refuses before any roll when either is missing (D-S3-KITX2READ-1)"),
     ],
     "thor/thor_s3_roll_sample.sh": [
         ('. "$(dirname "$0")/a1xc_env.sh"', '. "$(dirname "$0")/thor_env.sh"', 1, "R1 the Thor kit3 env (the arm's own tree and config; THOR_JOB / THOR_TSEED exported by the runner)"),

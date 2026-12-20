@@ -695,3 +695,32 @@ def test_ZZREFUSE_tree_blob_when_the_tarball_does_not_extract(fake):
     wr(str(tar) + ".sha256", hashlib.sha256(tar.read_bytes()).hexdigest() + "  " + tar.name + "\n")
     r = run(fake, "thor_s3_sample.sh", "h", "0", "21837")
     assert "ZZREFUSE_tree_blob extract failed" in r.stdout and r.returncode == 11 and len(live_refusals(r.stdout)) == 1, r.stdout[-300:]
+
+
+# ---- D-S3-KITX2READ-1: the mechanism check refuses BEFORE any roll when the file xtac_read.py loads at step 6 is not in the kit ------------------------------------------------
+X2_FILES = ("2026-12-02-nt-a1-navtest-read/code/x2_read.py", "2026-12-02-nt-a1-navtest-read/code/nt_decide_rules.py")
+
+
+def test_the_mechanism_check_dry_run_passes_with_x2_read_in_the_kit(fake):
+    for f in X2_FILES:
+        assert (fake / "kit" / f).is_file(), f
+    assert refusals(dry(fake, MECH).stdout) == []
+
+
+@pytest.mark.parametrize("f", X2_FILES, ids=["x2_read", "nt_decide_rules"])
+def test_RED_the_mechanism_check_refuses_when_x2_read_or_its_rules_are_not_in_the_kit(fake, f):
+    (fake / "kit" / f).unlink()
+    r = dry(fake, MECH)
+    assert "ZZREFUSE_missing_input" in refusals(r.stdout), r.stdout[-400:]
+    assert any(f in ln for ln in r.stdout.splitlines() if "REFUSE" in ln), r.stdout[-400:]
+
+
+def test_RED_the_paths_check_reports_a_missing_x2_read(fake):
+    p = fake / "kit" / X2_FILES[0]
+    ok = C.subprocess.run([C.BASH, (fake / "kit" / "thor_paths_check3.sh").as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env={**os.environ, "THOR_KIT": (fake / "kit").as_posix()}).stdout
+    assert "OK" in "".join(l for l in ok.splitlines() if l.endswith("x2_read.py"))
+    p.unlink()
+    bad = C.subprocess.run([C.BASH, (fake / "kit" / "thor_paths_check3.sh").as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "THOR_KIT": (fake / "kit").as_posix()}).stdout
+    assert any(l.startswith("MISSING") and l.endswith("x2_read.py") for l in bad.splitlines()), bad[-500:]

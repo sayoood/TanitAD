@@ -79,7 +79,7 @@ A4=$XK/PREREG_XTAC_AMENDMENT4.md; A4_SHA=$XK/PREREG_XTAC_AMENDMENT4.sha256.txt  
 s3_card_sealed
 s3_run_finished
 # THOR: the pod-era GO_XTAC.txt is replaced by $THOR_ACK (AMENDMENT_ACK_THOR_XTAC.txt), checked at the top of this runner (ZZREFUSE_no_go_ack)
-for f in $CK $XK/code/tac_probe.py $XK/code/build_xtac_gt.py $XK/code/xtac_read.py $XK/navsim_bars8.py $FAM $K/x2x3/x3_identity_check.py $SAMPLE $SAMPLE_INP; do pc_need "$f" ZZREFUSE_missing_input; done
+for f in $CK $XK/code/tac_probe.py $XK/code/build_xtac_gt.py $XK/code/xtac_read.py $K/2026-12-02-nt-a1-navtest-read/code/x2_read.py $K/2026-12-02-nt-a1-navtest-read/code/nt_decide_rules.py $XK/navsim_bars8.py $FAM $K/x2x3/x3_identity_check.py $SAMPLE $SAMPLE_INP; do pc_need "$f" ZZREFUSE_missing_input; done
 s3_arm_prep   # pin, tree, battery dir, own config, md5 RECORD (every roll below is held to it), D8(e) override files, reach check (C-REACH); thor_s3_lib.sh
 [ "$(df -BG --output=avail / | tail -1 | tr -dc 0-9)" -ge 15 ] || refuse ZZREFUSE_disk_lt15G "" 12
 tq_queue_chains; [ $DRY = 1 ] || tq_trainer_check

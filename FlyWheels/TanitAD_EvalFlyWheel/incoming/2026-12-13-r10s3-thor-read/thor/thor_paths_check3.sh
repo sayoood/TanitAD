@@ -12,7 +12,7 @@ for f in $KIT/x2x3/x2x3_env.sh /home/nvidia/refcv7_post/thor_gpu.lock /home/nvid
   $NTD/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt $NTD/runs/nt-a1x-cont-s0/summary.json; do chk $f; done
 for f in thor_common.sh thor_queue.sh thor_prep3.sh thor_s3_lib.sh thor_env.sh s3_pins.env thor_navtest_read.sh thor_s3_navtest_read.sh thor_s3_nt.sh thor_s3_eq.sh thor_s3_eqhf.sh thor_s3_sample.sh \
   thor_s3_d1.sh thor_s3_mech.sh thor_s3_roll_sample.sh thor_s3_score_sample.sh thor_run_queue3.sh r10_reach.py eq_a1xc.py r10_s3_tgpseam.py x2x3/x3_identity_check.py xtac/PREREG_XTAC.md \
-  xtac/code/tac_probe.py xtac/code/build_xtac_gt.py xtac/code/xtac_read.py xtac/navsim_bars8.py xtac/paired_families_navsim.py; do chk $KIT/$f; done
+  xtac/code/tac_probe.py xtac/code/build_xtac_gt.py xtac/code/xtac_read.py 2026-12-02-nt-a1-navtest-read/code/x2_read.py 2026-12-02-nt-a1-navtest-read/code/nt_decide_rules.py xtac/navsim_bars8.py xtac/paired_families_navsim.py; do chk $KIT/$f; done
 for l in h f; do for s in 0 1; do
   exp $NTD/runs/nt-r10s3$l-s$s/summary.json; exp $NTD/runs/nt-r10s3$l-s$s/ckpt_ema_21837.pt; exp $NTD/runs/nt-r10s3$l-s$s/ckpt_ema_18717.pt; exp $NTD/runs/nt-r10s3$l-s$s/config.json
   exp $NTD/runs.d/nt-r10s3$l-s$s.env; exp $NTD/AMENDMENT_ACK_THOR_R10S3$(echo $l | tr a-z A-Z)_S$s.txt

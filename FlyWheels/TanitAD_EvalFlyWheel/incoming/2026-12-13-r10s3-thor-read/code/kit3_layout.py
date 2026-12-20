@@ -34,6 +34,9 @@ LAYOUT = [
     ("xtac/code/tac_probe.py", XT + "/code/tac_probe.py", "unchanged"),
     ("xtac/code/build_xtac_gt.py", XT + "/code/build_xtac_gt.py", "unchanged"),
     ("xtac/code/xtac_read.py", XT + "/code/xtac_read.py", "unchanged"),
+    # xtac_read.py:32-33 loads INC/2026-12-02-nt-a1-navtest-read/code/x2_read.py (INC = dirname(dirname(its own dir)) = the kit root), and x2_read.py imports its sibling nt_decide_rules.py (D-S3-KITX2READ-1)
+    (FH + "/code/x2_read.py", FH + "/code/x2_read.py", "unchanged"),
+    (FH + "/code/nt_decide_rules.py", FH + "/code/nt_decide_rules.py", "unchanged"),
     ("xtac/navsim_bars8.py", "2026-10-19-refcv8-navsim/code/navsim_bars8.py", "unchanged"),
     ("xtac/paired_families_navsim.py", "2026-10-21-refcv8-wiseft/families/code/paired_families_navsim.py", "unchanged"),
     ("thor_env.sh", "thor/thor_env.sh", "own"),

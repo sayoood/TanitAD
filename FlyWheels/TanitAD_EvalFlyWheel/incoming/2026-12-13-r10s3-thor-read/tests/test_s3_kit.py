@@ -63,7 +63,7 @@ def test_unchanged_copies_keep_the_source_blob(tmp_path):
             n += 1
         if dest in KNOWN:
             assert bid.startswith(KNOWN[dest]), (dest, bid)
-    assert n == 15 and len(rows) == len(L.LAYOUT)
+    assert n == 17 and len(rows) == len(L.LAYOUT)
 
 
 def test_RED_blob_compare_sees_a_changed_byte(tmp_path):
@@ -184,3 +184,51 @@ def test_the_stop_record_the_run_finished_check_reads_is_what_the_supervisor_wri
         assert key in sup, key
     run = open(os.path.join(C.REPO, "stack", "tanitad", "train", "r10_s3_run.py"), encoding="utf-8").read()
     assert '"stopped_at_step": int(step), "steps": self.steps' in run
+
+
+# ---- D-S3-KITX2READ-1: the kit must ship what xtac_read.py loads relative to its own location ------------------------------------------------------------------------------------
+X2_DIR = "2026-12-02-nt-a1-navtest-read/code"
+X2_BLOBS = {X2_DIR + "/x2_read.py": "81c79d0f22ba34c8a91c0edf92704e845e983a54", X2_DIR + "/nt_decide_rules.py": "a8fbed1ec2e3a4ff237ac519b3187ef239858646"}   # git blobs at tip 9fe237df
+
+
+def test_the_kit_ships_x2_read_and_its_sibling_at_the_path_xtac_read_expects(tmp_path):
+    rows = {dest: (bid, kind) for bid, dest, src, kind in L.assemble(C.INC, str(tmp_path / "k"))}
+    for dest, want in X2_BLOBS.items():
+        assert dest in rows and rows[dest] == (want, "unchanged"), (dest, rows.get(dest))
+        assert os.path.isfile(tmp_path / "k" / dest)
+    xr = open(os.path.join(C.INC, "2026-12-11-xtac", "code", "xtac_read.py"), encoding="utf-8").read()
+    assert 'INC = os.path.dirname(os.path.dirname(HERE))' in xr and 'os.path.join(INC, "2026-12-02-nt-a1-navtest-read", "code", "x2_read.py")' in xr
+
+
+_JOIN = re.compile(r'os\.path\.join\(\s*INC\s*,((?:\s*"[^"]+"\s*,?)+)\)')
+
+
+def test_every_kit_python_file_that_joins_INC_finds_its_target_in_the_kit_layout(tmp_path):
+    """INC = dirname(dirname(HERE)) is the kit root once installed: each literal os.path.join(INC, "<incoming folder>", ...) of a shipped .py must resolve inside the assembled kit."""
+    out = tmp_path / "k"
+    L.assemble(C.INC, str(out))
+    n = 0
+    for dest, src, kind in L.LAYOUT:
+        if kind != "unchanged" or not dest.endswith(".py"):
+            continue
+        text = open(os.path.join(C.INC, src), encoding="utf-8").read()
+        if not re.search(r"^INC\s*=\s*os\.path\.dirname\(os\.path\.dirname\(HERE\)\)", text, re.M):
+            continue
+        for m in _JOIN.finditer(text):
+            rel = re.findall(r'"([^"]+)"', m.group(1))
+            kit_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.join(str(out), dest))))     # what INC is on Thor for this file
+            assert os.path.isfile(os.path.join(kit_root, *rel)), (dest, rel)
+            n += 1
+    assert n >= 1                                                                        # the xtac_read.py join at least
+
+
+def test_RED_the_INC_guard_sees_a_layout_without_x2_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "LAYOUT", [r for r in L.LAYOUT if not r[0].endswith("/x2_read.py")])
+    with pytest.raises(AssertionError):
+        test_every_kit_python_file_that_joins_INC_finds_its_target_in_the_kit_layout(tmp_path)
+
+
+def test_the_paths_check_lists_x2_read_and_the_rules_file():
+    t = open(os.path.join(THOR, "thor_paths_check3.sh"), encoding="utf-8").read()
+    for dest in X2_BLOBS:
+        assert dest in t, dest
