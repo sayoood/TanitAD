@@ -755,3 +755,11 @@
 - Register H-ST-RH-4 READ landed in hold_deepbank_cj (built from tip d02d7739). The in-progress out/fs1/run_fs1.out and out/fs1/t1/*/ files were removed from my hold copy before landing (my own hold copies; sources untouched); they land with the replicate read.
 - MM slips: two bash calls started a stdin python by mistake (once typed directly, once through backticks in an unquoted heredoc); both hung, both stopped with TaskStop; no process left, nothing written.
 - Next on fs1 end: read RESULT_RE_FS1.json, register the replicate read under H-ST-RH-4, land. kit14 g_suite_run still waits for 14 GiB (0/773 files).
+- 2026-12-20T07:33:34Z MM: the two stamps in the entry above are local time (UTC+1): it was written at 07:33Z, and run_fs1.cmd launched at 07:25Z (run_fs1.out: fs1_roll_s0_aged attempt 0 at 07:25:18Z, free 12.2 GiB).
+
+## 2026-12-20T07:46:50Z MM: RE fit replicate read UNRESOLVED; RE branch's committed steps done; BSM read tests launched
+- run_fs1 ended 07:45Z: both seed-0 rollouts ok (141/141 each), fs1_engine ok, fs1_read BLOCKED on C2 = KeyError('RGE') (my fs1_read.py did not set the seed-0 dump root before C2). Fixed (use_seed0_replicate() before c2_first_call, register_kind() after); the blocked record kept as out/fs1/RESULT_RE_FS1.blocked_c2_keyerror.json; re-read 07:46Z: all controls pass.
+- RESULT_RE_FS1.json UNRESOLVED: D_E' +0.275 m [-0.213, +0.789] (seeds +0.058 / +0.492); fresh RE' - BS +0.252 [-0.003, +0.518] (not non-inferior); RE' - T9r aged part -0.823 [-1.582, -0.050]. RE' - RE: aged -0.120 [-0.362, +0.115], fresh -0.166 [-0.270, -0.059].
+- Reading: neither every-call fit beats RW; RE's committed UNRESOLVED step (fit replicate) is done; RW stays the floor, the mask arm stays first. Register H-ST-RH-4 updated (hold_deepbank_ck).
+- Launched next_recov/bsmr/run_bsmr_tests.cmd (WMI pid 60152; 8 GiB gate, 3 polls) ahead of training, so the read's 109 tests + 129 mutants are known before the arms finish. Watcher b0grmhiw0 on bsmr/run_bsmr_tests.rc. mm_sequence step 4 runs the same driver again after the prelaunch.
+- Still waiting: kit14 g_suite_run (14 GiB per file, 0/773), training (15 GiB). The PI's restart answer is open.

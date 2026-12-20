@@ -58,11 +58,14 @@ def controls():
     except SystemExit as e:
         c["C1"] = {"pass": False, "problem": str(e)}
     try:
+        use_seed0_replicate()                       # c2_first_call loads the dump keys through SP.DUMP_ROOT[KIND] (first read: KeyError('RGE'), the kind was not registered)
         r = RD.c2_first_call(t1=FS1_T1, out=FS1, replay=FS1_REPLAY)["runs"]
         rows = {n: r[n] for n in ("aged_s0", "fresh_s0")}
         c["C2"] = {"pass": all(bool(v.get("PASS")) for v in rows.values()), "runs": rows}
     except Exception as e:  # noqa: BLE001
         c["C2"] = {"pass": False, "problem": repr(e)[:400]}
+    finally:
+        RD.register_kind()
     try:
         js = json.load(open(FS1 + "/fit_s0.json", encoding="utf-8"))
         c["C3"] = {"pass": bool(FE.fit_good(js) and js["fold_rng"] == 1 and not js.get("problems") and js["readout_sha256"] == sha(FS1 + "/readout_s0.npz")),
