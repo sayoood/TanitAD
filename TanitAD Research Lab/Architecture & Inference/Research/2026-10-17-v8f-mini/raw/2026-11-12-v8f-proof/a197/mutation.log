@@ -1,0 +1,25 @@
+FAILED tests/test_v8f_o_speed_clamp.py::test_on_rows_at_or_below_X_are_bit_identical_and_faster_rows_change
+FAILED tests/test_v8f_o_speed_clamp.py::test_the_training_forward_is_bounded_too
+FAILED tests/test_v8f_o_speed_clamp.py::test_mutation_the_clamp_line_deleted_goes_red
+FAILED tests/test_v8f_o_speed_clamp.py::test_the_evaluator_builds_the_bound_from_the_checkpoint
+FAILED tests/test_v8f_o_speed_clamp.py::test_the_probe_reads_off_as_off_and_passes_on_the_built_model
+ERROR tests/test_v8f_o_speed_clamp.py::test_the_checkpoint_round_trip_keeps_the_bound_and_rebuilds_the_identical_model
+ERROR tests/test_v8f_o_speed_clamp.py::test_flag_off_records_keep_their_key_sets
+ERROR tests/test_v8f_o_speed_clamp.py::test_init_ckpt_bounded_into_unbounded_is_refused_and_the_reverse_is_allowed
+5 failed, 11 passed, 1 warning, 3 errors in 37.79s
+                raise SystemExit(f"ZZDVB-REFUSEDZZ {e}")
+                raise SystemExit("ZZDVB-REFUSEDZZ --encoder lora needs --frames-root")
+                raise SystemExit(f"ZZDVB-REFUSEDZZ init-ckpt {a.init_ckpt}: {type(e).__name__}: {str(e)[:600]}")
+            raise SystemExit("ZZDVB-REFUSEDZZ declared-vs-built: " + "; ".join(bad))
+        except AssertionError as e:
+            raise SystemExit(f"ZZDVB-REFUSEDZZ declared-vs-built: {e}")
+        except AssertionError as e:
+            raise SystemExit(f"ZZDVB-REFUSEDZZ declared-vs-built: {e}")
+E           AssertionError: o-speed-clamp probe: the bound does not reach O's plan -- 0 of 8 rows above 7.970 m/s moved (a bound that is declared and does nothing): {'o_speed_feat_clamp': 3.0, 'rows': 16, 'rows_over_declared': 16, 'v_max': 10.24818229675293, 'v_median': 7.970042705535889, 'forced_ro
+E           SystemExit: ZZDVB-REFUSEDZZ o-speed-clamp: o-speed-clamp probe: the bound does not reach O's plan -- 0 of 8 rows above 7.970 m/s moved (a bound that is declared and does nothing): {'o_speed_feat_clamp': 3.0, 'rows': 16, 'rows_over_declared': 16, 'v_max': 10.24818229675293, 'v_median': 7.
+E       AssertionError: moved rows [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False] != rows above X [True, False, True, True, False, False, False, True, False, False, True, True, True, False, True, False]
+E       assert False
+E        +  where False = <built-in method equal of type object at 0x00007FFFF42F8DE0>(tensor([False, False, False, False, False, False, False, False, False, False,\n        False, False, False, False, False, False]), tensor([ True, False,  True,  True, False, False, False,  True, False, False,\n   
+E        +    where <built-in method equal of type object at 0x00007FFFF42F8DE0> = torch.equal
+E        +    and   tensor([False, False, False, False, False, False, False, False, False, False,\n        False, False, False, False, False, False]) = namespace(b={'feats': tensor([[[[ 4.6875e-01,  1.1719e-02,  5.0000e-01,  ...,  0.0000e+00,\n           -3.9062e-02,  3....res=64, bias=True)\n    (1
+E        +    and   tensor([ True, False,  True,  True, False, False, False,  True, False, False,\n         True,  True,  True, False,  True, False]) = namespace(b={'feats': tensor([[[[ 4.6875e-01,  1.1719e-02,  5.0000e-01,  ...,  0.0000e+00,\n           -3.9062e-02,  3....res=64, bias=True)\n    (1

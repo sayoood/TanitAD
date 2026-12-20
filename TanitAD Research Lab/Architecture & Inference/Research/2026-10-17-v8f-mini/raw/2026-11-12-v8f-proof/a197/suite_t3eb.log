@@ -1,0 +1,257 @@
+..FF...............F.................sssssssssssssssssssssssssssssssssss [ 15%]
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 30%]
+sssssssssssssssssssssssssssssssssssssssssssssss......................... [ 45%]
+..................................ss.......ss.....FF.................... [ 60%]
+.............s..F..s.......sssssssssssssssssssssssssssssssssssssssssssss [ 75%]
+sssss..ss.....................s......................................... [ 90%]
+.......................................s.......                          [100%]
+================================== FAILURES ===================================
+_ test_full_builds_the_saved_pre_change_model_and_forward_bit_for_bit_with_the_same_rng_stream _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+
+    @needs_ref
+    def test_full_builds_the_saved_pre_change_model_and_forward_bit_for_bit_with_the_same_rng_stream(world):
+>       new, old, b, _ = _old_pair(world)
+                         ^^^^^^^^^^^^^^^^
+
+tests\test_v8f_flat.py:228: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+n = 12, seed = 2
+mod = <module 'tanitad.models.v8f_mini' from 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\tree3e_base\\stack\\tanitad\\models\\v8f_mini.py'>
+
+    def _old_pair(world, n=12, seed=2, mod=None):
+        """The same weights and the same batch in `mod` (default: the CURRENT module, o_interface full) and in the saved pre-change module."""
+        mod = mod or M
+        J = _J(world)
+        cfg = mod.V8FMiniConfig(**{**_T.TINY, "wm": "off"})
+        assert {k: cfg.__dict__[k] for k in PRE_FLAT_OFF} == PRE_FLAT_OFF, "an excluded key is not at its OFF value: the saved module cannot be this build"
+        kw = {k: v for k, v in cfg.__dict__.items() if k not in PRE_FLAT_OFF}      # the saved module predates every key in PRE_FLAT_OFF
+        mu, sd = M.cons_stats(J)
+        torch.manual_seed(3)
+        new = mod.V8FMini(cfg, mod.P10Prior.synthetic(0), mu, sd)
+        torch.manual_seed(3)
+>       old = REF_M.V8FMini(REF_M.V8FMiniConfig(**kw), REF_M.P10Prior.synthetic(0), mu, sd)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: V8FMiniConfig.__init__() got an unexpected keyword argument 'goal_pos_weight_stop'
+
+tests\test_v8f_flat.py:204: TypeError
+_ test_full_reproduces_the_saved_pre_change_200_step_loss_trace_exactly_and_cut_does_not _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+
+    @needs_ref
+    def test_full_reproduces_the_saved_pre_change_200_step_loss_trace_exactly_and_cut_does_not(world):
+        """PREREG proof 2: the same seed, the same batches, the same optimiser, 200 steps: every loss float of `full` equals the saved pre-change module's. The control: `cut` leaves B's trace
+        within three steps (once O's zero-init head has weights, O reads constants instead of S's checkpoints and T's code) -- the trace is sensitive to the lever it is meant to hold fixed."""
+>       new, old, _, J = _old_pair(world)
+                         ^^^^^^^^^^^^^^^^
+
+tests\test_v8f_flat.py:283: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+n = 12, seed = 2
+mod = <module 'tanitad.models.v8f_mini' from 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\tree3e_base\\stack\\tanitad\\models\\v8f_mini.py'>
+
+    def _old_pair(world, n=12, seed=2, mod=None):
+        """The same weights and the same batch in `mod` (default: the CURRENT module, o_interface full) and in the saved pre-change module."""
+        mod = mod or M
+        J = _J(world)
+        cfg = mod.V8FMiniConfig(**{**_T.TINY, "wm": "off"})
+        assert {k: cfg.__dict__[k] for k in PRE_FLAT_OFF} == PRE_FLAT_OFF, "an excluded key is not at its OFF value: the saved module cannot be this build"
+        kw = {k: v for k, v in cfg.__dict__.items() if k not in PRE_FLAT_OFF}      # the saved module predates every key in PRE_FLAT_OFF
+        mu, sd = M.cons_stats(J)
+        torch.manual_seed(3)
+        new = mod.V8FMini(cfg, mod.P10Prior.synthetic(0), mu, sd)
+        torch.manual_seed(3)
+>       old = REF_M.V8FMini(REF_M.V8FMiniConfig(**kw), REF_M.P10Prior.synthetic(0), mu, sd)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: V8FMiniConfig.__init__() got an unexpected keyword argument 'goal_pos_weight_stop'
+
+tests\test_v8f_flat.py:204: TypeError
+_ test_a_mutant_that_applies_the_cut_under_full_breaks_the_identity_with_the_saved_module _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+tmp_path = WindowsPath('C:/Users/Admin/v8proof_a186_drive/a197/bt_t3eb/test_a_mutant_that_applies_the0')
+
+    @needs_ref
+    def test_a_mutant_that_applies_the_cut_under_full_breaks_the_identity_with_the_saved_module(world, tmp_path):
+        mod = _mutant(tmp_path, "cut_applied_under_full", MUTANTS["cut_applied_under_full"])
+        try:
+>           new, old, b, _ = _old_pair(world, mod=mod)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_v8f_flat.py:539: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn0', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+n = 12, seed = 2
+mod = <module 'v8f_mini_mut_cut_applied_under_full' from 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\test_a_mutant_that_applies_the0\\v8f_mini_cut_applied_under_full.py'>
+
+    def _old_pair(world, n=12, seed=2, mod=None):
+        """The same weights and the same batch in `mod` (default: the CURRENT module, o_interface full) and in the saved pre-change module."""
+        mod = mod or M
+        J = _J(world)
+        cfg = mod.V8FMiniConfig(**{**_T.TINY, "wm": "off"})
+        assert {k: cfg.__dict__[k] for k in PRE_FLAT_OFF} == PRE_FLAT_OFF, "an excluded key is not at its OFF value: the saved module cannot be this build"
+        kw = {k: v for k, v in cfg.__dict__.items() if k not in PRE_FLAT_OFF}      # the saved module predates every key in PRE_FLAT_OFF
+        mu, sd = M.cons_stats(J)
+        torch.manual_seed(3)
+        new = mod.V8FMini(cfg, mod.P10Prior.synthetic(0), mu, sd)
+        torch.manual_seed(3)
+>       old = REF_M.V8FMini(REF_M.V8FMiniConfig(**kw), REF_M.P10Prior.synthetic(0), mu, sd)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: V8FMiniConfig.__init__() got an unexpected keyword argument 'goal_pos_weight_stop'
+
+tests\test_v8f_flat.py:204: TypeError
+_ test_w_acc_zero_builds_the_saved_pre_change_model_and_loss_and_gradients_bit_for_bit _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn1', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+
+    @needs_ref
+    def test_w_acc_zero_builds_the_saved_pre_change_model_and_loss_and_gradients_bit_for_bit(world):
+>       new, old, b = _old_pair(world)
+                      ^^^^^^^^^^^^^^^^
+
+tests\test_v8f_oacc.py:273: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn1', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+n = 12, seed = 2
+
+    def _old_pair(world, n=12, seed=2):
+        J = _J(world)
+        cfg = M.V8FMiniConfig(**{**_T.TINY, "wm": "off"})
+        assert {k: cfg.__dict__[k] for k in PRE_OACC_OFF} == PRE_OACC_OFF, "an excluded key is not at its OFF value: the saved module cannot be this build"
+        kw = {k: v for k, v in cfg.__dict__.items() if k not in PRE_OACC_OFF}      # the saved module predates every key in PRE_OACC_OFF
+        mu, sd = M.cons_stats(J)
+        torch.manual_seed(3)
+        new = M.V8FMini(cfg, M.P10Prior.synthetic(0), mu, sd)
+        torch.manual_seed(3)
+>       old = REF_M.V8FMini(REF_M.V8FMiniConfig(**kw), REF_M.P10Prior.synthetic(0), mu, sd)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: V8FMiniConfig.__init__() got an unexpected keyword argument 'goal_pos_weight_stop'
+
+tests\test_v8f_oacc.py:264: TypeError
+_ test_a_200_step_cpu_loss_trace_at_w_acc_zero_is_the_saved_modules_exactly_and_at_a_positive_weight_it_is_not _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn1', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+
+    @needs_ref
+    def test_a_200_step_cpu_loss_trace_at_w_acc_zero_is_the_saved_modules_exactly_and_at_a_positive_weight_it_is_not(world):
+>       new, old, _ = _old_pair(world)
+                      ^^^^^^^^^^^^^^^^
+
+tests\test_v8f_oacc.py:320: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\syn1', 'joins': {'train': {'clip': array(['syn-train-00...n-001', 'syn-train-002', 'syn-train-003', 'syn-train-004', 'syn-train-005'], 'eval': ['syn-eval-000', 'syn-eval-001']}}
+n = 12, seed = 2
+
+    def _old_pair(world, n=12, seed=2):
+        J = _J(world)
+        cfg = M.V8FMiniConfig(**{**_T.TINY, "wm": "off"})
+        assert {k: cfg.__dict__[k] for k in PRE_OACC_OFF} == PRE_OACC_OFF, "an excluded key is not at its OFF value: the saved module cannot be this build"
+        kw = {k: v for k, v in cfg.__dict__.items() if k not in PRE_OACC_OFF}      # the saved module predates every key in PRE_OACC_OFF
+        mu, sd = M.cons_stats(J)
+        torch.manual_seed(3)
+        new = M.V8FMini(cfg, M.P10Prior.synthetic(0), mu, sd)
+        torch.manual_seed(3)
+>       old = REF_M.V8FMini(REF_M.V8FMiniConfig(**kw), REF_M.P10Prior.synthetic(0), mu, sd)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: V8FMiniConfig.__init__() got an unexpected keyword argument 'goal_pos_weight_stop'
+
+tests\test_v8f_oacc.py:264: TypeError
+_ test_the_hx_fit_is_hblends_own_closed_form_on_the_checkpoints_held_outputs __
+
+fitworld = {'ckpt': WindowsPath('C:/Users/Admin/v8proof_a186_drive/a197/bt_t3eb/oacc_fit0/b/ckpt_last.pt'), 'root': WindowsPath('..._t3eb/oacc_fit0/fit_clips.json'), 'base': WindowsPath('C:/Users/Admin/v8proof_a186_drive/a197/bt_t3eb/oacc_fit0'), ...}
+tmp_path = WindowsPath('C:/Users/Admin/v8proof_a186_drive/a197/bt_t3eb/test_the_hx_fit_is_hblends_own0')
+
+    def test_the_hx_fit_is_hblends_own_closed_form_on_the_checkpoints_held_outputs(fitworld, tmp_path):
+        fw = fitworld
+        out, npz = tmp_path / "hx.json", tmp_path / "hx.npz"
+>       assert _no_crash(OE.main, ["hx", *_model_route_args(fw, out, ["--tag", "M2b-oacc_s0", "--fit-windows-out", str(npz)])]) == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_v8f_oacc.py:879: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fn = <function main at 0x0000018CB385A700>
+a = (['hx', '--ckpt', 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\oacc_fit0\\b\\ckpt_last.pt', '--fit-clips', 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_t3eb\\oacc_fit0\\fit_clips.json', '--cache-dir', ...],)
+k = {}
+
+    def _no_crash(fn, *a, **k):
+        """Call ``fn``; an exception out of the instrument under test is a FAILED assertion (it crashed on an input it must judge), never an error. SystemExit (a refusal) passes through."""
+        try:
+            return fn(*a, **k)
+        except Exception as e:                                                             # noqa: BLE001
+            err = f"{getattr(fn, '__name__', fn)} raised {type(e).__name__}: {str(e)[:300]}"
+>       pytest.fail(err)                                     # outside the except: no chained context, so the first E line of the report is this Failed, not the instrument's own traceback
+        ^^^^^^^^^^^^^^^^
+E       Failed: main raised FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\tree3e_base\\TanitAD Research Lab\\Architecture & Inference\\Research\\2026-10-17-v8f-mini\\raw\\2026-10-25-hblend\\v8f_hblend.py'
+
+tests\test_v8f_oacc.py:82: Failed
+============================== warnings summary ===============================
+tests/test_v8f_flat.py::test_trainer_argv_reaches_the_config_the_checkpoint_the_records_and_the_gate
+  C:\Users\Admin\v8proof_a186_drive\a197\tree3e_base\stack\scripts\v8f_mini_train.py:2968: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    "sec": time.time() - t0, **{k: float(v) for k, v in T.items()}}
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_v8f_flat.py::test_full_builds_the_saved_pre_change_model_and_forward_bit_for_bit_with_the_same_rng_stream
+FAILED tests/test_v8f_flat.py::test_full_reproduces_the_saved_pre_change_200_step_loss_trace_exactly_and_cut_does_not
+FAILED tests/test_v8f_flat.py::test_a_mutant_that_applies_the_cut_under_full_breaks_the_identity_with_the_saved_module
+FAILED tests/test_v8f_oacc.py::test_w_acc_zero_builds_the_saved_pre_change_model_and_loss_and_gradients_bit_for_bit
+FAILED tests/test_v8f_oacc.py::test_a_200_step_cpu_loss_trace_at_w_acc_zero_is_the_saved_modules_exactly_and_at_a_positive_weight_it_is_not
+FAILED tests/test_v8f_oacc.py::test_the_hx_fit_is_hblends_own_closed_form_on_the_checkpoints_held_outputs
+SKIPPED [9] tests\test_v8f_flat.py:1086: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1111: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [4] tests\test_v8f_flat.py:1123: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [9] tests\test_v8f_flat.py:1137: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1145: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1153: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [9] tests\test_v8f_flat.py:1176: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1195: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1209: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1223: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1237: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1250: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1272: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1299: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1323: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [100] tests\test_v8f_flat.py:1506: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1519: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1528: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1535: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1544: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1558: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1575: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1584: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1597: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1615: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1631: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1643: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:1667: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:2243: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [1] tests\test_v8f_flat.py:2315: the v8F-mini package (the reader, the banked M2b runs) is not in this checkout
+SKIPPED [2] tests\test_v8f_flat.py:2514: the cache builder (the tiny geometry's grid constants) is not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:775: HBLEND's banked fit windows are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:963: HSPEC's package is not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1504: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1526: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1556: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1569: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1592: the banked B evals / P10 files are not in this checkout
+SKIPPED [43] tests\test_v8f_oacc.py:1727: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1742: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1769: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1857: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:1874: the banked B evals / P10 files are not in this checkout
+SKIPPED [1] tests\test_v8f_oacc.py:2609: the v8F-mini package is not in this checkout
+SKIPPED [1] tests\test_v8f_stopbal.py:112: STOPBAL_PRISTINE (a pristine export of the tip's stack/) not set
+6 failed, 259 passed, 214 skipped, 1 warning in 293.21s (0:04:53)
+rc=1

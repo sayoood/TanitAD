@@ -109,6 +109,9 @@ FLAG_CHECKS = {
     # PREREG_LEVELHEAD_A2 (arm LLR): the lead head + how O reads the heads. `lever:lead_head` = built_levers().get("lead_head", "off"); `cfg:w_lead` = the BUILT config's weight; `lever:aux_cond` = built_levers().get("aux_cond", "add")
     # (the BUILT wiring: e_lead / e_level exist iff add, e_aux iff token and a head is on). argv -> make_config -> the BUILT model -> declared_vs_built (bad_lead) -> lead_head_probe (G-LIVE) -> `lead_stage(b, LL)` BEFORE the ego stages.
     "lead_head": "lever:lead_head", "w_lead": "cfg:w_lead", "aux_cond": "lever:aux_cond",
+    # H-V8F-PROOF-292: O's ego-speed feature bound. `lever:o_speed_feat_clamp` = equals built_levers().get("o_speed_feat_clamp") (None when off): argv -> make_config -> the BUILT model -> declared_vs_built (bad_ospeed)
+    # -> o_speed_clamp_probe (G-LIVE: on a COPY with O's head woken, the rows above X move and the rows at or below X are bit-identical, a bound above every row reads EXACTLY 0.0, the P10 prior reads EXACTLY 0.0) -> run_o in the loop
+    "o_speed_feat_clamp": "lever:o_speed_feat_clamp",
     "init_ckpt": "data:init_ckpt",            # O-RECOVER's start state: the MODEL weights of an earlier checkpoint, config-checked, loaded strictly and READ BACK (load_init_ckpt) -> declared_vs_built (bad_init_ckpt)
     # PREREG_V8F_LORA: the encoder lever. `enc:<k>` = equals the BUILT encoder's lever (enc.built_levers()); with --encoder cache there is no encoder and every
     # one of these must be at its default (a declared flag that builds nothing is REFUSED, not ignored)
@@ -163,6 +166,11 @@ def build_parser():
                     help="PREREG_LEVELHEAD_A2: how O reads the heads' outputs. add (default) = e_level(v_hat.detach() / 10) and e_lead([sigmoid(logit), gap_hat].detach()) are zero-initialised and ADDED to O's ego conditioning token (the step-0 forward is the "
                          "init's). token = O gets ONE extra conditioning token e_aux(Linear(3, d), default init) of [v_hat / 10 (0 without the level head), sigmoid(logit), gap_hat] (detached), REPLACING both additive paths (the step-0 forward differs "
                          "from the init's by construction). token is refused unless --level-head or --lead-head is on")
+    # ---- H-V8F-PROOF-292 (the a196 card's committed next step): O's ego-speed feature bound, at training AND inference. Default None = off; its G-DVB entry is in FLAG_CHECKS, its clause in bad_ospeed, its G-LIVE in o_speed_clamp_probe.
+    ap.add_argument("--o-speed-feat-clamp", dest="o_speed_feat_clamp", type=float, default=None,
+                    help="H-V8F-PROOF-292: X m/s. The ego speed that enters O's EGO-CONDITIONING features is bounded at X (v, v^2, v*a, v*k, v^2*k recomputed from min(v, X); a, k, a*k unchanged) on every row with v > X, "
+                         "inside the model (V8FMini.run_o), so the checkpoint's cfg carries it and every evaluator builds the same clamp. P10's prior, S's and T's ego tokens and the executor are untouched. "
+                         "Absent (default) = no clamp = every earlier arm, bit for bit. The value comes from the card (the urban train-speed p99, 19.4 m/s), is written into the argv and never tuned")
     # ---- PREREG_V8F_HACC_MC section 7 (O-RECOVER): an ego-state perturbation of the kinematic inputs; targets and labels are never touched. Every flag defaults to OFF (the defaults are
     # data.EGO_PERTURB_DEFAULTS), and every flag has its G-DVB entry in FLAG_CHECKS and its clause in bad_ego_perturb.
     ap.add_argument("--ego-perturb-p", dest="ego_perturb_p", type=float, default=D.EGO_PERTURB_DEFAULTS["p"],
@@ -320,7 +328,8 @@ def make_config(a) -> M.V8FMiniConfig:
                            w_cons=a.w_cons, w_traj=a.w_traj, w_pen=a.w_pen, w_pen_self=a.w_pen_self, w_wm=a.w_wm,
                            detach_upper=a.detach_upper, kin_mode=a.kin_mode, cons_absent=lv["cons_absent"], code_mix=a.code_mix, o_interface=a.o_interface, w_acc=a.w_acc, launch_intent_w=a.launch_intent_w,
                            level_head=a.level_head, w_level=a.w_level,
-                           lead_head=a.lead_head, w_lead=a.w_lead, aux_cond=a.aux_cond)
+                           lead_head=a.lead_head, w_lead=a.w_lead, aux_cond=a.aux_cond,
+                           o_speed_feat_clamp=a.o_speed_feat_clamp)
 
 
 def bad_encoder(a, enc, data_info) -> list:
@@ -659,6 +668,8 @@ INIT_CKPT_MATCH = ("d", "heads", "ff", "d_feat", "n_tok", "hist", "hmax", "n_q",
                    "o_interface")                      # PREREG_V8F_FLATDAG: a checkpoint trained under the cut must be fine-tuned under the cut (and a full one under full). The key is read only when the checkpoint HAS it:
                                                        # checkpoints written before --o-interface existed (every M2b) carry none and load exactly as before. Without it a FLAT-DAG argv that forgets `--o-interface cut`
                                                        # builds FULL, loads the cut weights and PASSES the gate (MEASURED oaccflat_check/RESULT.md F1); the run is then REFUSED only by C-F3, hours later
+INIT_CKPT_MATCH = INIT_CKPT_MATCH + ("o_speed_feat_clamp",)   # H-V8F-PROOF-292: O's input wiring, read the same way (a checkpoint records the key ONLY when its bound was on, M.ckpt_cfg): an unbounded checkpoint (every earlier
+                                                               # one) may start a bounded fine-tune, but a BOUNDED checkpoint must be continued under the same bound -- an argv that forgets it would silently drop the wiring O was trained on
 
 
 def load_init_ckpt(path, model, cfg, apply: bool = True) -> dict:
@@ -938,6 +949,72 @@ def bad_lead(a, model, data_info=None) -> list:
     return bad
 
 
+def bad_ospeed(a, model) -> list:
+    """H-V8F-PROOF-292, G-DVB: ``--o-speed-feat-clamp`` read back from the BUILT model. Empty = pass. Refused: a bound declared that the built model does not carry (or carries at another value), a bound built that
+    was not declared, a bound that is not a finite speed > 0. That the built bound REACHES O is G-LIVE's job (:func:`o_speed_clamp_probe`)."""
+    bad = []
+    want = a.o_speed_feat_clamp
+    if want is not None and not (math.isfinite(want) and want > 0.0):
+        bad.append(f"o_speed_feat_clamp {want!r} is not a finite speed > 0 m/s")
+    got = model.built_levers().get("o_speed_feat_clamp")
+    if got != want:
+        bad.append(f"lever o_speed_feat_clamp: declared {want} but built {got}")
+    if model.cfg.o_speed_feat_clamp != want:
+        bad.append(f"cfg.o_speed_feat_clamp: declared {want} but built {model.cfg.o_speed_feat_clamp}")
+    return bad
+
+
+def o_speed_clamp_probe(model, batch, cfg) -> dict:
+    """G-LIVE for H-V8F-PROOF-292: the BUILT model's bound REACHES O's plan, on the rows it names and on no other -- read from the BUILT model's ``forward_infer`` on the real probe batch (a COPY, eval mode,
+    O's zero-init head woken on the copy so a change at O's input can be seen at its output). With the lever off: {"o_speed_feat_clamp": None} (the default run is the pre-change run; nothing runs).
+      natural   the declared X on the probe batch: rows with v > X (O's tick frame, ``p10f[:, -1, 0]``) are counted; rows with v <= X are bit-identical to the same copy with the bound removed.
+      forced    X' = the median of the probe rows' speeds (so the reach is tested even when no probe row exceeds X): EVERY row above X' changes its plan, EVERY other row is bit-identical.
+      control   X'' above every row: the plan equals the unbounded copy's EXACTLY (max |diff| 0.0), and P10's prior (``out["p10"]``) equals it EXACTLY under the forced bound (the prior is never bounded).
+    Raises AssertionError on any failure (the launch is refused)."""
+    X = cfg.o_speed_feat_clamp
+    if X is None:
+        return {"o_speed_feat_clamp": None, "pass": True, "skipped": "--o-speed-feat-clamp not named: no bound is built (the default run is the pre-change run)"}
+    m = copy.deepcopy(model).cpu().eval()
+    with torch.no_grad():
+        w = m.head_o[2].weight
+        w.copy_(torch.randn(w.shape, generator=torch.Generator().manual_seed(11)) * 0.05)
+    b = {k: (v.cpu() if torch.is_tensor(v) else v) for k, v in batch.items()}
+    v = b["p10f"][:, -1, 0].double()
+
+    def run(bound):
+        m.cfg.o_speed_feat_clamp = bound
+        with torch.no_grad():
+            o = m.forward_infer(b)
+        return o["traj60"].detach(), o["p10"].detach()
+
+    try:
+        free, p_free = run(None)
+        nat, _ = run(X)
+        xf = float(v.median())
+        forced, p_forced = run(xf)
+        ctl, _ = run(float(v.max()) + 1.0)
+    finally:
+        m.cfg.o_speed_feat_clamp = X
+    moved = lambda t: (t != free).reshape(t.shape[0], -1).any(1)          # noqa: E731
+    over_n, over_f = v > X, v > xf
+    res = {"o_speed_feat_clamp": X, "rows": int(v.shape[0]), "rows_over_declared": int(over_n.sum()), "v_max": float(v.max()), "v_median": xf,
+           "forced_rows_over": int(over_f.sum()), "forced_rows_moved": int((moved(forced) & over_f).sum()), "forced_rows_under_moved": int((moved(forced) & ~over_f).sum()),
+           "declared_rows_under_moved": int((moved(nat) & ~over_n).sum()), "declared_rows_over_moved": int((moved(nat) & over_n).sum()),
+           "control_max_abs_diff": float((ctl - free).abs().max()), "prior_max_abs_diff_forced": float((p_forced - p_free).abs().max())}
+    if res["forced_rows_over"] == 0:
+        raise AssertionError(f"o-speed-clamp probe: no probe row is above the median speed {xf} (a constant-speed batch cannot test the reach): {res}")
+    if res["forced_rows_moved"] != res["forced_rows_over"]:
+        raise AssertionError(f"o-speed-clamp probe: the bound does not reach O's plan -- {res['forced_rows_moved']} of {res['forced_rows_over']} rows above {xf:.3f} m/s moved (a bound that is declared and does nothing): {res}")
+    if res["forced_rows_under_moved"] or res["declared_rows_under_moved"]:
+        raise AssertionError(f"o-speed-clamp probe: rows at or below the bound changed (the bound must touch only the rows above it): {res}")
+    if res["declared_rows_over_moved"] != res["rows_over_declared"]:
+        raise AssertionError(f"o-speed-clamp probe: {res['declared_rows_over_moved']} of {res['rows_over_declared']} rows above the declared {X} m/s moved: {res}")
+    if res["control_max_abs_diff"] != 0.0 or res["prior_max_abs_diff_forced"] != 0.0:
+        raise AssertionError(f"o-speed-clamp probe: a control that must read EXACTLY 0.0 did not (bound above every row, or P10's prior under the bound): {res}")
+    res["pass"] = True
+    return res
+
+
 def declared_vs_built(a, cfg, model, opt, data_info, enc=None, ego=None, sched=None, dag=None, comp=None, rec=None) -> list:
     """Return the list of mismatches (empty = pass). Each flag is checked against what was BUILT, by FLAG_CHECKS kind."""
     bad = bad_encoder(a, enc, data_info)
@@ -945,6 +1022,7 @@ def declared_vs_built(a, cfg, model, opt, data_info, enc=None, ego=None, sched=N
     bad += bad_ego_perturb(a, ego) + bad_init_ckpt(a, data_info) + bad_schedule(a, sched)          # O-RECOVER (PREREG_V8F_HACC_MC section 7); bad_schedule: --warmup read back from the built schedule
     bad += bad_level(a, model, data_info)                                                        # PREREG_V8F_LEVEL: --level-head / --w-level read back from the BUILT model
     bad += bad_lead(a, model, data_info)                                                         # PREREG_LEVELHEAD_A2: --lead-head / --w-lead / --aux-cond read back from the BUILT model and the built label arrays
+    bad += bad_ospeed(a, model)                                                                  # H-V8F-PROOF-292: --o-speed-feat-clamp read back from the BUILT model
     bad += bad_dagger(a, dag, model.cfg, data_info)                                              # PREREG_V8F_DAGGER: --dagger-p / --dagger-bank / --dagger-seed read back from the BUILT swap
     bad += bad_ego_dagger(a, comp, ego, dag)                                                     # AMEND1 section 1: --ego-perturb-with-dagger read back from the BUILT stage
     parser_dests = {act.dest for act in build_parser()._actions if act.dest != "help"}
@@ -2584,6 +2662,10 @@ def main(argv=None):
         ldp = lead_head_probe(model, probe, cfg)          # PREREG_LEVELHEAD_A2: G-LIVE on the loop's own label call (lead_stage); the term reaches the loss with its weight, BOTH outputs get their gradient, the detach control reads EXACTLY 0.0, the lead output reaches O, the head is vision-only (off: nothing run)
     except (AssertionError, ValueError) as e:
         raise SystemExit(f"ZZDVB-REFUSEDZZ lead-head: {e}")
+    try:
+        osp = o_speed_clamp_probe(model, probe, cfg)      # H-V8F-PROOF-292: G-LIVE; the BUILT bound moves O's plan on every row above it and on no other, the controls (bound above every row, P10's prior) read EXACTLY 0.0 (off: nothing runs)
+    except (AssertionError, ValueError) as e:
+        raise SystemExit(f"ZZDVB-REFUSEDZZ o-speed-clamp: {e}")
     levers = model.built_levers()
     levers["ego_perturb"] = ego.built_levers()                        # recorded like every other lever (selfcheck.json, summary.json, the checkpoint)
     levers["dagger"] = dag.built_levers()                             # PREREG_V8F_DAGGER: what was BUILT (the bank's path and sha256 included) ...
@@ -2614,6 +2696,8 @@ def main(argv=None):
     if cfg.lead_head == "on":                                           # PREREG_LEVELHEAD_A2: lever-ON arms only (a flag-off selfcheck.json keeps its key set)
         sc["lead_head_probe"] = ldp
         sc["lead_labels"] = info["lead_labels"]
+    if cfg.o_speed_feat_clamp is not None:                              # H-V8F-PROOF-292: lever-ON arms only (a flag-off selfcheck.json keeps its key set)
+        sc["o_speed_clamp_probe"] = osp
     if ident is not None:
         sc["identity_probe"] = ident
     json.dump(sc, open(os.path.join(a.out, "selfcheck.json"), "w"), indent=1, default=str)
@@ -2638,6 +2722,8 @@ def main(argv=None):
     lead_on = cfg.lead_head == "on"                                # PREREG_LEVELHEAD_A2: off (the default) = the loop runs no new line
     launch_tot = {"rows": 0, "eligible": 0, "n": 0}                # ... run totals: rows seen, GT-valid rows (the along-track label exists), GT-launch rows; carried in the checkpoint of an arm that has the lever ON only
     launch_int = {"rows": 0, "eligible": 0, "n": 0}                # ... and since the last log line
+    ospeed_on = cfg.o_speed_feat_clamp is not None                 # H-V8F-PROOF-292: off (the default) = the loop runs no new line
+    ospeed_tot = {"rows": 0, "over": 0}                            # ... run totals: rows seen, rows whose speed at O's tick (the batch the loss receives) is above the bound; carried in the checkpoint of an arm that has the lever ON only
     if os.path.exists(ck_path) and not a.no_resume:
         ck = torch.load(ck_path, map_location="cpu", weights_only=False)
         if ck["argv_sha"] != argv_sha(argv):
@@ -2654,11 +2740,12 @@ def main(argv=None):
         ov_tot.update(ck.get("ego_dagger_overlap") or {})
         rec_tot.update(ck.get("recover_totals") or {})
         launch_tot.update(ck.get("launch_totals") or {})
+        ospeed_tot.update(ck.get("o_speed_clamp_totals") or {})
         print(f"[resume] step {step} epoch {ep} batch {bi}", flush=True)
 
     def save(final=False):
         blob = {"model": model.state_dict(), "opt": opt.state_dict(), "step": step, "epoch": ep, "batch_in_epoch": bi,
-                "argv_sha": argv_sha(argv), "cfg": cfg.__dict__, "p10_path": os.path.abspath(a.p10) if not a.synthetic else "",
+                "argv_sha": argv_sha(argv), "cfg": M.ckpt_cfg(cfg), "p10_path": os.path.abspath(a.p10) if not a.synthetic else "",
                 "grid": a.grid, "arm": a.arm, "seed": a.seed, "cons_mu": mu, "cons_sd": sd,
                 "cfg_tuple_fields": {"wm_strides": list(cfg.wm_strides)},
                 "ego_perturb": ego.built_levers(), "init_ckpt": info.get("init_ckpt"), "ego_totals": dict(ego_tot),
@@ -2669,6 +2756,8 @@ def main(argv=None):
             blob["recover"], blob["recover_totals"] = rcv.built_levers(), dict(rec_tot)
         if launch_on:                                                   # lever-ON arms only: a flag-off checkpoint keeps its key set
             blob["launch_totals"] = dict(launch_tot)
+        if ospeed_on:                                                   # H-V8F-PROOF-292: lever-ON arms only (cfg carries o_speed_feat_clamp then, M.ckpt_cfg)
+            blob["o_speed_clamp_totals"] = dict(ospeed_tot)
         if enc is not None:             # `model` keeps B's layout (the unchanged v8f_mini_eval.py loads it); the LoRA matrices travel beside it
             blob["lora"], blob["encoder_levers"] = enc.lora_state_dict(), enc.built_levers()
         torch.save(blob, ck_path + ".tmp")
@@ -2731,6 +2820,9 @@ def main(argv=None):
                 b["level_y"], b["level_ok"] = lvl_lab
             if lead_on:                                            # PREREG_LEVELHEAD_A2: attached AFTER the stages: the loss reads b["lead_y"], b["lead_has"], b["lead_near"]
                 b["lead_y"], b["lead_has"], b["lead_near"] = lead_lab
+            if ospeed_on:                                          # H-V8F-PROOF-292: count the rows the model's bound acts on (the bound itself is applied INSIDE the model, V8FMini.run_o)
+                ospeed_tot["rows"] += int(b["p10f"].shape[0])
+                ospeed_tot["over"] += int((b["p10f"][:, -1, 0] > cfg.o_speed_feat_clamp).sum())
             b = to_dev(b, dev)
             for g in opt.param_groups:
                 g["lr"] = lr_at(step) * g.get("lr_mult", 1.0)
@@ -2812,6 +2904,10 @@ def main(argv=None):
     if lead_on:
         summary["lead_head"], summary["w_lead"] = "on", cfg.w_lead
         summary["lead_labels"] = info["lead_labels"]
+    if ospeed_on:                                                          # H-V8F-PROOF-292: the lever-ON arm's run record (a flag-off summary.json keeps its key set)
+        summary["o_speed_feat_clamp"] = cfg.o_speed_feat_clamp
+        summary["o_speed_clamp_rows"], summary["o_speed_clamp_over"] = ospeed_tot["rows"], ospeed_tot["over"]
+        summary["o_speed_clamp_share"] = (ospeed_tot["over"] / ospeed_tot["rows"]) if ospeed_tot["rows"] else None
     if enc is not None:
         summary["encoder"] = "lora"
     json.dump(summary, open(os.path.join(a.out, "summary.json"), "w"), indent=1, default=str)      # LAST, atomically meaningful

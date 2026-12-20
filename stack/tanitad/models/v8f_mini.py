@@ -155,6 +155,11 @@ NEW_LEVER_KEY_PREFIXES = LEVEL_KEY_PREFIXES + LEAD_KEY_PREFIXES + AUX_KEY_PREFIX
 #: identifiers the lead head's own code (``V8FMini._lead``) and the aux-token assembly (``V8FMini._aux_in``) must not mention (the level list + the lead labels): the head is VISION ONLY
 LEAD_FORBIDDEN_NAMES = LEVEL_FORBIDDEN_NAMES + ("lead_y", "lead_has", "lead_near", "lead_gap_h", "s_h", "pose_now")
 LEAD_ALLOWED_KEYS = frozenset({"frame_ok"})
+#: H-V8F-PROOF-292 training card (`--o-speed-feat-clamp X`, m/s): the ego speed that enters O's EGO-CONDITIONING features is bounded at X. On the rows where the measured speed v > X, O's f8 =
+#: (v, a, k, v^2, v*a, v*k, v^2*k, a*k) is rebuilt with min(v, X) (a, k, a*k keep their input values) -- exactly the a196 inference hook (v8f_t1_eval_ovr.py `_ego_clamped`), now applied INSIDE
+#: ``run_o`` at training AND inference. P10's prior, S's and T's ego tokens and the executor read the unclamped features. ``None`` (default) = no clamp = every earlier arm, bit for bit. The field is
+#: recorded in a checkpoint's cfg ONLY when set (:func:`ckpt_cfg`: a flag-off checkpoint keeps the tip's key set); the evaluators build ``V8FMiniConfig(**ck["cfg"])`` and so build the same clamp.
+OSPEED_CFG_FIELDS = ("o_speed_feat_clamp",)
 
 
 LIMITS_MS = (30 / 3.6, 50 / 3.6, 100 / 3.6, 120 / 3.6)
@@ -227,6 +232,7 @@ class V8FMiniConfig:
     w_lead: float = 0.0                # PREREG_LEVELHEAD_A2 (`--w-lead`): the weight of BCE(presence) + Huber(gap_hat) in the total. Must be > 0 with the head on and exactly 0.0 with it off (checked by the launch gate)
     aux_cond: str = "add"              # PREREG_LEVELHEAD_A2 (`--aux-cond`): how O reads the head outputs: add (e_level / e_lead ADDED to the ego token, zero-init) | token (ONE extra conditioning token, replaces both additive paths)
     w_level: float = 0.0               # PREREG_V8F_LEVEL (`--w-level`): the weight of Huber(v_hat, logged speed) in the total. Must be > 0 with the head on and exactly 0.0 with it off (checked by the launch gate: a head with no loss, or a weight with no head, is refused)
+    o_speed_feat_clamp: float | None = None   # H-V8F-PROOF-292 (`--o-speed-feat-clamp`): X m/s, the bound on the ego speed in O's ego-conditioning features (OSPEED_CFG_FIELDS, clamp_speed_feats). None = no clamp = every earlier arm, bit for bit
 
     @property
     def window_start_effective(self) -> int:
@@ -258,6 +264,9 @@ class V8FMiniConfig:
             raise ValueError(f"aux_cond must be one of {AUX_COND_MODES}, got {self.aux_cond!r}")
         if not (math.isfinite(self.w_lead) and self.w_lead >= 0.0):
             raise ValueError(f"w_lead must be a finite number >= 0, got {self.w_lead!r}")
+        if self.o_speed_feat_clamp is not None and (isinstance(self.o_speed_feat_clamp, bool) or not isinstance(self.o_speed_feat_clamp, (int, float))
+                                                    or not (math.isfinite(self.o_speed_feat_clamp) and self.o_speed_feat_clamp > 0.0)):
+            raise ValueError(f"o_speed_feat_clamp must be None or a finite speed > 0 m/s, got {self.o_speed_feat_clamp!r}")
         if self.hmax < self.hist + self.max_age_s:
             raise ValueError("hmax must cover hist + max_age_s")
         if self.window_start != -1 and not 0 <= self.window_start <= self.hist - 1:
@@ -280,6 +289,25 @@ def transform_ckpt(ck: Tensor, src: Tensor, dst: Tensor) -> Tensor:
     dx, dy = wx - dst[:, 0:1], wy - dst[:, 1:2]
     cd, sd = torch.cos(dst[:, 2])[:, None], torch.sin(dst[:, 2])[:, None]
     return torch.stack([cd * dx + sd * dy, -sd * dx + cd * dy, wrap(ck[..., 2] + src[:, 2:3] - dst[:, 2:3])], -1)
+
+
+# ------------------------------------------------------------------------------------------------ O's ego-speed clamp (H-V8F-PROOF-292)
+def clamp_speed_feats(f8: Tensor, vmax: float) -> Tensor:
+    """``f8`` [B, 8] = (v, a, k, v^2, v*a, v*k, v^2*k, a*k) (``taniteval.floors_kin.kin_features``' order) with the speed bounded at ``vmax`` on the rows where ``v > vmax``: the five speed-bearing
+    features are recomputed from min(v, vmax) in float64 and cast back; ``a``, ``k`` and ``a*k`` keep the input's own values. Rows with ``v <= vmax`` are the input's values, bit for bit
+    (``torch.where``). The a196 inference hook's arithmetic (``v8f_t1_eval_ovr.py`` ``_ego_clamped``), verbatim."""
+    over = f8[:, 0] > vmax
+    f = f8.double()
+    v, a, k = torch.clamp(f[:, 0], max=vmax), f[:, 1], f[:, 2]
+    g = torch.stack([v, a, k, v * v, v * a, v * k, v * v * k, a * k], 1).to(f8.dtype)
+    g[:, 1], g[:, 2], g[:, 7] = f8[:, 1], f8[:, 2], f8[:, 7]
+    return torch.where(over[:, None], g, f8)
+
+
+def ckpt_cfg(cfg: "V8FMiniConfig") -> dict:
+    """The config dict a checkpoint records: ``cfg.__dict__`` without the fields of a lever that is OFF and records itself only when on (:data:`OSPEED_CFG_FIELDS` when
+    ``o_speed_feat_clamp`` is None), so a flag-off checkpoint keeps the tip's key set; ``V8FMiniConfig(**ckpt_cfg(cfg))`` rebuilds ``cfg``."""
+    return {k: v for k, v in cfg.__dict__.items() if cfg.o_speed_feat_clamp is not None or k not in OSPEED_CFG_FIELDS}
 
 
 # ------------------------------------------------------------------------------------------------ P10 prior
@@ -826,7 +854,9 @@ class V8FMini(nn.Module):
         cfg = self.cfg
         i = last_o
         ages = torch.stack([b["a_t"].float() * DT, b["a_s"].float() * DT], -1)
-        ego_tok = self._ego(self._at(b["p10f"], i))
+        f8_o = self._at(b["p10f"], i)
+        f8_o = clamp_speed_feats(f8_o, cfg.o_speed_feat_clamp) if cfg.o_speed_feat_clamp is not None else f8_o      # H-V8F-PROOF-292: ONE line (a mutation deletes it); O's ego token ONLY (the prior below reads b["p10f"] itself)
+        ego_tok = self._ego(f8_o)
         if self.e_level is not None:                                    # PREREG_V8F_LEVEL: O reads e_level(v_hat.detach() / 10), ADDED to its ego conditioning token (zero-init: x + 0.0 == x, so the step-0 forward is the off model's;
             # an APPENDED token cannot be: it changes cond.mean(1), the query, and adds a softmax key). ``run_o`` keeps its six-argument signature (the trainer's probes, the T1 sub-eval and the tests wrap it) and computes
             # the level itself from ``adapt`` -- the same value ``_forward`` computes for the loss, so every caller of ``run_o`` gets the lever.
@@ -1121,6 +1151,8 @@ class V8FMini(nn.Module):
             lv["aux_vision_only_source"] = not aux_source_problems()
             if self.e_aux is not None:
                 lv["aux_token_dim"] = int(self.e_aux.in_features)
+        if cfg.o_speed_feat_clamp is not None:                             # H-V8F-PROOF-292: present ONLY when set (a flag-off model keeps its key set); the gate reads built.get("o_speed_feat_clamp")
+            lv["o_speed_feat_clamp"] = float(cfg.o_speed_feat_clamp)
         return lv
 
 
