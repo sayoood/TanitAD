@@ -65,7 +65,7 @@ pc_roll_nt() {
 }
 if stage_done smoke; then echo "SKIP smoke"; else pc_roll_nt $THOR_TAG $CK $MD5 none SMOKE20; stage_mark smoke; fi
 if stage_done full; then echo "SKIP full"; else pc_roll_nt $THOR_TAG $CK $MD5 none FULL; stage_mark full; fi
-pc_assert_grep 'QQTGP \[\]' $X23/navtest/$THOR_TAG/tgp_export_check.log ZZFAIL_tgp_export   # the FULL roll's seams carry tgp_xy / tgp_valid for every token (the launcher's own artifact assertion, re-read here)
+pc_assert_grep '^QQTGP \{\}$' $X23/navtest/$THOR_TAG/tgp_export_check.log ZZFAIL_tgp_export   # the FULL roll's seams carry tgp_xy / tgp_valid for every token (the launcher's own artifact assertion, re-read here)
 pc_score_all "$THOR_TAG|$THOR_TAG|R8_LEGAL=$X23/navtest/$THOR_TAG/bridge_navtest/seam_R8_LEGAL.npz|R8_LEGAL_s1=$X23/navtest/$THOR_TAG/bridge_navtest/seam_R8_LEGAL_s1.npz"
 pc_do "echo \"ZZR10NT_ALL_DONE_${THOR_JOBU} step=$CH backend=thor $(date -u +%FT%TZ)\" | tee -a $THOR_X/THOR_MARKERS.txt"
 pc_emit "ZZR10NT_ALL_DONE_${THOR_JOBU} step=$CH backend=thor"

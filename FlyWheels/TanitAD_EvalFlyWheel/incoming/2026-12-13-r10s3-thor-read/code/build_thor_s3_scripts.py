@@ -85,7 +85,7 @@ pc_roll_nt() {
 if stage_done smoke; then echo "SKIP smoke"; else pc_roll_nt $THOR_TAG $CK $MD5 none SMOKE20; stage_mark smoke; fi
 '''
 NT_SCORE_OLD = '''pc_score_all "$THOR_TAG|$THOR_TAG|'''
-NT_SCORE_NEW = '''pc_assert_grep 'QQTGP \\[\\]' $X23/navtest/$THOR_TAG/tgp_export_check.log ZZFAIL_tgp_export   # the FULL roll's seams carry tgp_xy / tgp_valid for every token (the launcher's own artifact assertion, re-read here)
+NT_SCORE_NEW = '''pc_assert_grep '^QQTGP \\{\\}$' $X23/navtest/$THOR_TAG/tgp_export_check.log ZZFAIL_tgp_export   # the FULL roll's seams carry tgp_xy / tgp_valid for every token (the launcher's own artifact assertion, re-read here)
 pc_score_all "$THOR_TAG|$THOR_TAG|'''
 
 EQ_ARGS_OLD = '''ARG=${1:-}
