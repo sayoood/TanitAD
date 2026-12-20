@@ -96,13 +96,20 @@ def seed_split_pairs():
 
 
 # ---------------------------------------------------------------------------------------------------------------------- 6.1 outcome rows
-def test_PASS_names_the_uplink_off_follow_up_and_is_draft_marked():
+def test_PASS_names_the_uplink_off_follow_up_and_is_draft_marked(monkeypatch):
+    monkeypatch.setattr(S3, "CARD_SEALED_SHA256", None)         # the DRAFT-card state this test pins (the real card was sealed 2026-12-15: r10_s3.py:35)
     r = run()
     assert r["outcome"] == "PASS" and r["H1"]["holds"] and r["H2"]["holds"] and r["H3"]["holds"] and r["H4"]["holds"] and r["convergence_guard"]["tripped"] is False
     assert "uplink-OFF R10-H" in r["named_next_arm"] and "--uplink-grad off" in r["named_next_arm"]
     assert r["mark"] == "DRAFT-CARD" and r["card_sealed"] is False and r["presentable"] is False and "not_presentable_reason" in r
     assert r["R10_DD"]["outcome"] == "PASS"
     assert len(r["disclosures"]) == 4 and any("UNDER-STATES" in d for d in r["disclosures"])
+
+
+def test_PASS_with_the_real_sealed_card_is_not_draft_marked_and_is_presentable():
+    assert S3.CARD_SEALED_SHA256 is not None and len(S3.CARD_SEALED_SHA256) == 64          # the real constant: the card is sealed
+    r = run()
+    assert r["outcome"] == "PASS" and r["mark"] is None and r["card_sealed"] is True and r["presentable"] is True and "not_presentable_reason" not in r   # r10_s3_outcome.py:383-385,431
 
 
 def test_PASS_OFF_UNCONVERGED_when_F_is_still_climbing_faster_than_H_by_more_than_the_sample_F_inf():
@@ -538,7 +545,11 @@ def test_RED_strategic_unconverged_a_noise_floor_of_infinity_hides_the_flag(monk
 
 
 def test_RED_seal_a_card_that_is_sealed_in_the_mutant_is_presentable_but_the_real_one_is_not(monkeypatch):
+    # the card was sealed 2026-12-15, so the pair of states is now: DRAFT (constant None) is not presentable; SEALED (real constant, or any sha) is
+    monkeypatch.setattr(S3, "CARD_SEALED_SHA256", None)
     assert run()["presentable"] is False
+    monkeypatch.undo()
+    assert S3.CARD_SEALED_SHA256 is not None and run()["presentable"] is True              # the real, sealed constant
     monkeypatch.setattr(S3, "CARD_SEALED_SHA256", "f" * 64)
     assert run()["presentable"] is True
 

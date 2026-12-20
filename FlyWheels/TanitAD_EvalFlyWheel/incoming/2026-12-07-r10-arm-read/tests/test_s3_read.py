@@ -112,7 +112,8 @@ def test_OFF_an_S2_arm_never_takes_a_train_seed_and_its_verdict_has_no_S3_keys(p
 
 
 # ---- 3. the S3 arm read ----------------------------------------------------------------------------------------------------------------------
-def test_s3_arm_read_green_is_beside_only_unsealed_and_never_presentable(pair, tmp_path):
+def test_s3_arm_read_green_is_beside_only_unsealed_and_never_presentable(pair, tmp_path, monkeypatch):
+    monkeypatch.setattr(S3, "CARD_SEALED_SHA256", None)          # the DRAFT-card state this test pins (the real card was sealed 2026-12-15: r10_s3.py:35)
     h_run = SS.make_s3_run(str(tmp_path), "h", 0)
     out = str(tmp_path / "out")
     assert R.main(SS.read_argv(pair, pair["h_build"], out, h_run, pair["sel"], pair["fi"])) == 0          # no --glive-* flags: optional for S3
@@ -147,6 +148,16 @@ def test_RED_s3_arm_read_with_the_wrong_run_dir_name_fails_a_control(pair, tmp_p
     assert "run_dir_is_this_arms_and_training_seed" in v["failed_controls"]
 
 
+def test_s3_arm_read_with_the_real_sealed_card_is_sealed_but_a_dry_standin_is_still_not_presentable(pair, tmp_path):
+    assert S3.CARD_SEALED_SHA256 is not None and len(S3.CARD_SEALED_SHA256) == 64          # the real constant
+    h_run = SS.make_s3_run(str(tmp_path), "h", 0)
+    out = str(tmp_path / "out")
+    assert R.main(SS.read_argv(pair, pair["h_build"], out, h_run, pair["sel"], pair["fi"])) == 0          # argv keeps --dry-standin
+    v = json.load(open(os.path.join(out, "R10_R10S3H_S0_VERDICT.json")))
+    assert v["status"] == "OK" and v["failed_controls"] == [] and v["outcome"] == "BESIDE-ONLY"
+    assert v["card_sealed"] is True and v["presentable"] is False and "not_presentable_reason" not in v and "NOT A RESULT" in v["WARNING"]      # r10_s3.py:241: dry_standin alone blocks it
+
+
 def test_s3_seal_flag_is_the_only_gate_to_presentable(pair, tmp_path, monkeypatch):
     monkeypatch.setattr(S3, "CARD_SEALED_SHA256", "0" * 64)
     out = str(tmp_path / "out")
@@ -165,7 +176,8 @@ def _pair(pair, tmp_path, name="pf", **kw):
     return R.main(argv), str(tmp_path / name / "out")
 
 
-def test_pair_hf_green_same_tree(pair, tmp_path):
+def test_pair_hf_green_same_tree(pair, tmp_path, monkeypatch):
+    monkeypatch.setattr(S3, "CARD_SEALED_SHA256", None)          # DRAFT-card state (the real card is sealed: r10_s3.py:35)
     rc, out = _pair(pair, tmp_path, h_commit=SS.COMMIT_H, f_commit=SS.COMMIT_H)
     assert rc == 0
     v = json.load(open(os.path.join(out, "R10S3_HF_PAIR_s0.json")))
@@ -176,6 +188,14 @@ def test_pair_hf_green_same_tree(pair, tmp_path):
         assert c["delta_x100"] > 0 and c["separated_above_0_log_and_drive"] is True and c["separated_below_0_log_and_drive"] is False
     assert v["reads_x100"]["H"]["s0"] > v["reads_x100"]["F"]["s0"] and "HIER-1" in v["not_decided_here"]
     assert set(v["guard_metrics_HF"]) == {"NC", "DAC", "TTC", "EP"} and v["H_minus_A1XC"]["s0"]["delta_x100"] > v["F_minus_A1XC"]["s0"]["delta_x100"]
+
+
+def test_pair_hf_with_the_real_sealed_card_is_sealed_but_a_dry_standin_is_still_not_presentable(pair, tmp_path):
+    assert S3.CARD_SEALED_SHA256 is not None
+    rc, out = _pair(pair, tmp_path, h_commit=SS.COMMIT_H, f_commit=SS.COMMIT_H)
+    assert rc == 0
+    v = json.load(open(os.path.join(out, "R10S3_HF_PAIR_s0.json")))
+    assert v["status"] == "OK" and v["card_sealed"] is True and v["presentable"] is False and "not_presentable_reason" not in v      # r10_s3.py:368: dry_standin blocks it
 
 
 def test_pair_hf_direction_flips_when_the_arms_are_swapped(pair, tmp_path):
