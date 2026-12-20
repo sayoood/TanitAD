@@ -1,0 +1,5297 @@
+{
+ "id": "R10S3_ARM_VERDICT",
+ "schema": "r10_s3-1",
+ "arm": "r10s3h",
+ "train_seed": 0,
+ "run": "nt-r10s3h-s0",
+ "sealed": "PREREG_R10S3.md (SEALED 2026-12-15; 2026-12-11-r10s3-prereg)",
+ "card_sealed": true,
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, backend B_POD (RTX A5000 CUDA roll, pod CPU scorer; never closed loop)",
+ "estimator": "paired log-cluster bootstrap, single-stage token mean, B 2000, seed 0, cluster log_name, sensitivity nuplan_drive (SPEC 5 conjunction), percentile 95 %; answers 'another draw of LOGS' only (not another TRAINING run, not another INFERENCE run)",
+ "evidence_class": "MEASURED (artifact paths in `inputs`) for every number",
+ "a1xc_selection": {
+  "file": "C:/Users/Admin/r10hread_1220/inp/SELECTION_A1XC.json",
+  "sha256": "ed7e03ac1520180a0f55287b4eaf09af9e64fd02327903b599554c111bac619f",
+  "chosen_step": 21837,
+  "status": "OK"
+ },
+ "inputs": {
+  "arm_csv": {
+   "s0": "C:/Users/Admin/r10hread_1220/pull/h0/navtest/r3h/scores_navtest/r8nt_r3h_R8_LEGAL/r8nt_r3h_R8_LEGAL.csv",
+   "s1": "C:/Users/Admin/r10hread_1220/pull/h0/navtest/r3h/scores_navtest/r8nt_r3h_R8_LEGAL_s1/r8nt_r3h_R8_LEGAL_s1.csv"
+  },
+  "ctrl_csv": {
+   "s0": "C:/Users/Admin/r10hread_1220/pull/a1xc/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.csv",
+   "s1": "C:/Users/Admin/r10hread_1220/pull/a1xc/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.csv"
+  },
+  "f_inf_file": "C:/Users/Admin/r10hread_1220/out/F_INF_A1XC_THOR.json",
+  "run_files_sha256": {
+   "config.json": "bdb74768d87b4f5c44a67f973208f638071b1bed7ea9d5f5c98fe09ebf67485d",
+   "summary.json": "61cf370d761492b4bf17ee4e62b5f5ce67a239e759c546e7cf37c8e96ea83da1",
+   "metrics.jsonl": "fc592aea69cb162e0e14a78c0f658697fce74f3f1f4e90e482f7e6cfe5bfcf1c",
+   "zerograd_gate.json": "3d334bdae4750d041675dcf9765008ccbb619bb6aa0026a8e97cb515b879fcaa"
+  },
+  "cap_labels_dir": "C:/Users/Admin/r10hread_1220/tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-04-capscorecard/fixtures",
+  "inputs": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz"
+ },
+ "checkpoint": {
+  "arm_step": 21837,
+  "ctrl_step": 21837,
+  "matched": true
+ },
+ "reads_x100": {
+  "arm": {
+   "s0": 83.8147,
+   "s1": 83.6906
+  },
+  "a1xc": {
+   "s0": 84.0794,
+   "s1": 84.0299
+  },
+  "delta": {
+   "s0": -0.2646,
+   "s1": -0.3393
+  }
+ },
+ "paired_all_tokens": {
+  "PDMS": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": -0.2646,
+    "wins": 3947,
+    "ties": 4385,
+    "losses": 3814,
+    "n": 12146,
+    "log": {
+     "lo": -0.5762,
+     "hi": 0.0706,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.5975,
+     "hi": 0.0478,
+     "n_clusters": 44
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": -0.3393,
+    "wins": 3963,
+    "ties": 4381,
+    "losses": 3802,
+    "n": 12146,
+    "log": {
+     "lo": -0.6789,
+     "hi": 0.0233,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.6271,
+     "hi": -0.0479,
+     "n_clusters": 44
+    }
+   }
+  },
+  "NC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": -0.1235,
+    "wins": 55,
+    "ties": 12022,
+    "losses": 69,
+    "n": 12146,
+    "log": {
+     "lo": -0.2862,
+     "hi": 0.0361,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.2645,
+     "hi": 0.0102,
+     "n_clusters": 44
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": -0.1935,
+    "wins": 52,
+    "ties": 12018,
+    "losses": 76,
+    "n": 12146,
+    "log": {
+     "lo": -0.38,
+     "hi": -0.008,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.3951,
+     "hi": 0.0095,
+     "n_clusters": 44
+    }
+   }
+  },
+  "DAC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": 0.1729,
+    "wins": 144,
+    "ties": 11879,
+    "losses": 123,
+    "n": 12146,
+    "log": {
+     "lo": -0.1012,
+     "hi": 0.4587,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.1034,
+     "hi": 0.4256,
+     "n_clusters": 44
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": 0.0494,
+    "wins": 136,
+    "ties": 11880,
+    "losses": 130,
+    "n": 12146,
+    "log": {
+     "lo": -0.2576,
+     "hi": 0.372,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.2058,
+     "hi": 0.3203,
+     "n_clusters": 44
+    }
+   }
+  },
+  "TTC": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": -0.4693,
+    "wins": 86,
+    "ties": 11917,
+    "losses": 143,
+    "n": 12146,
+    "log": {
+     "lo": -0.7406,
+     "hi": -0.184,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.7222,
+     "hi": -0.2259,
+     "n_clusters": 44
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": -0.4611,
+    "wins": 103,
+    "ties": 11884,
+    "losses": 159,
+    "n": 12146,
+    "log": {
+     "lo": -0.7428,
+     "hi": -0.1956,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.7452,
+     "hi": -0.2111,
+     "n_clusters": 44
+    }
+   }
+  },
+  "EP": {
+   "s0": {
+    "status": "OK",
+    "delta_x100": -0.3329,
+    "wins": 3943,
+    "ties": 4451,
+    "losses": 3752,
+    "n": 12146,
+    "log": {
+     "lo": -0.6269,
+     "hi": -0.0206,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.6583,
+     "hi": -0.0568,
+     "n_clusters": 44
+    }
+   },
+   "s1": {
+    "status": "OK",
+    "delta_x100": -0.3736,
+    "wins": 3946,
+    "ties": 4459,
+    "losses": 3741,
+    "n": 12146,
+    "log": {
+     "lo": -0.7021,
+     "hi": -0.0128,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": -0.6408,
+     "hi": -0.0897,
+     "n_clusters": 44
+    }
+   }
+  }
+ },
+ "F_inf_a1xc_beside": 0.0495,
+ "metric_guard_beside": {
+  "worse_at_seeds": {
+   "NC": [],
+   "DAC": [],
+   "TTC": [
+    "s0",
+    "s1"
+   ],
+   "EP": [
+    "s0",
+    "s1"
+   ]
+  },
+  "worse_at_log_level_only_beside": {
+   "NC": [
+    "s1"
+   ],
+   "DAC": [],
+   "TTC": [],
+   "EP": []
+  },
+  "holds": false
+ },
+ "cap_guard_beside": {
+  "holds": false,
+  "failing_slices": [
+   "cap2_any",
+   "cap2_left",
+   "cap5_c_stopped_queue"
+  ],
+  "underpowered": [],
+  "cannot_rule": [],
+  "ok": [
+   "all_tokens",
+   "cap1",
+   "cap2_right",
+   "cap3_turn",
+   "cap3_turn_left",
+   "cap3_turn_right",
+   "cap3_straight_through",
+   "cap6_red",
+   "cap6_not_red",
+   "cap9",
+   "cap5_a_steady",
+   "cap5_b_braking",
+   "cap5_d_cut_in",
+   "cap5_e_leaving"
+  ],
+  "capabilities_unavailable_on_navtest": {
+   "CAP-7": "trajectory-fan content: UNAVAILABLE on navtest (CAP-0 reports it on the navtrain sample only); work item, not a pass"
+  },
+  "expected_to_move_named_in_advance": [
+   "card sec. 1 H-HIER-1: the live hierarchy incl. its uplink raises navtest PDMS over R10-F (a CARD verdict over the H - F cells, not this arm's)"
+  ],
+  "metric_scope": "deciding row = slice PDMS paired delta (CI-hi < 0 at log AND drive level at BOTH seeds); the slice's NC/DAC/TTC/EP deltas are reported beside and go to the PI list, they do not decide (HANDOFF D4). CAP-specific labeller metrics (lane offset, turn direction, ...) need the pod labeller on this arm's plans and are NOT in this read (work item)."
+ },
+ "cap_slices": {
+  "all_tokens": {
+   "capability": "CAP-4 / CAP-8 (selected plan, all tokens)",
+   "n": 12146,
+   "n_logs": 136,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.2646,
+     "wins": 3947,
+     "ties": 4385,
+     "losses": 3814,
+     "n": 12146,
+     "log": {
+      "lo": -0.5762,
+      "hi": 0.0706,
+      "n_clusters": 136
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.5975,
+      "hi": 0.0478,
+      "n_clusters": 44
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.3393,
+     "wins": 3963,
+     "ties": 4381,
+     "losses": 3802,
+     "n": 12146,
+     "log": {
+      "lo": -0.6789,
+      "hi": 0.0233,
+      "n_clusters": 136
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.6271,
+      "hi": -0.0479,
+      "n_clusters": 44
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.1235,
+      "wins": 55,
+      "ties": 12022,
+      "losses": 69,
+      "n": 12146,
+      "log": {
+       "lo": -0.2862,
+       "hi": 0.0361,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2645,
+       "hi": 0.0102,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.1729,
+      "wins": 144,
+      "ties": 11879,
+      "losses": 123,
+      "n": 12146,
+      "log": {
+       "lo": -0.1012,
+       "hi": 0.4587,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1034,
+       "hi": 0.4256,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4693,
+      "wins": 86,
+      "ties": 11917,
+      "losses": 143,
+      "n": 12146,
+      "log": {
+       "lo": -0.7406,
+       "hi": -0.184,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7222,
+       "hi": -0.2259,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3329,
+      "wins": 3943,
+      "ties": 4451,
+      "losses": 3752,
+      "n": 12146,
+      "log": {
+       "lo": -0.6269,
+       "hi": -0.0206,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6583,
+       "hi": -0.0568,
+       "n_clusters": 44
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.1935,
+      "wins": 52,
+      "ties": 12018,
+      "losses": 76,
+      "n": 12146,
+      "log": {
+       "lo": -0.38,
+       "hi": -0.008,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.3951,
+       "hi": 0.0095,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.0494,
+      "wins": 136,
+      "ties": 11880,
+      "losses": 130,
+      "n": 12146,
+      "log": {
+       "lo": -0.2576,
+       "hi": 0.372,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2058,
+       "hi": 0.3203,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4611,
+      "wins": 103,
+      "ties": 11884,
+      "losses": 159,
+      "n": 12146,
+      "log": {
+       "lo": -0.7428,
+       "hi": -0.1956,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7452,
+       "hi": -0.2111,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3736,
+      "wins": 3946,
+      "ties": 4459,
+      "losses": 3741,
+      "n": 12146,
+      "log": {
+       "lo": -0.7021,
+       "hi": -0.0128,
+       "n_clusters": 136
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6408,
+       "hi": -0.0897,
+       "n_clusters": 44
+      }
+     }
+    }
+   }
+  },
+  "cap1": {
+   "capability": "CAP-1 keeping lane",
+   "n": 7669,
+   "n_logs": 134,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.4291,
+     "wins": 2643,
+     "ties": 2653,
+     "losses": 2373,
+     "n": 7669,
+     "log": {
+      "lo": -0.7781,
+      "hi": -0.0864,
+      "n_clusters": 134
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.796,
+      "hi": -0.0718,
+      "n_clusters": 44
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.1615,
+     "wins": 2673,
+     "ties": 2631,
+     "losses": 2365,
+     "n": 7669,
+     "log": {
+      "lo": -0.5221,
+      "hi": 0.2268,
+      "n_clusters": 134
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.4675,
+      "hi": 0.1549,
+      "n_clusters": 44
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.2478,
+      "wins": 25,
+      "ties": 7599,
+      "losses": 45,
+      "n": 7669,
+      "log": {
+       "lo": -0.4865,
+       "hi": -0.0196,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4769,
+       "hi": -0.0343,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.013,
+      "wins": 44,
+      "ties": 7580,
+      "losses": 45,
+      "n": 7669,
+      "log": {
+       "lo": -0.2366,
+       "hi": 0.2157,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2757,
+       "hi": 0.2517,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.6259,
+      "wins": 42,
+      "ties": 7537,
+      "losses": 90,
+      "n": 7669,
+      "log": {
+       "lo": -0.9796,
+       "hi": -0.2861,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.9799,
+       "hi": -0.2812,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3254,
+      "wins": 2646,
+      "ties": 2693,
+      "losses": 2330,
+      "n": 7669,
+      "log": {
+       "lo": -0.6643,
+       "hi": 0.0126,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7041,
+       "hi": 0.0344,
+       "n_clusters": 44
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.2347,
+      "wins": 31,
+      "ties": 7588,
+      "losses": 50,
+      "n": 7669,
+      "log": {
+       "lo": -0.4416,
+       "hi": -0.0195,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.434,
+       "hi": -0.0315,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.1565,
+      "wins": 53,
+      "ties": 7575,
+      "losses": 41,
+      "n": 7669,
+      "log": {
+       "lo": -0.1473,
+       "hi": 0.4611,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1029,
+       "hi": 0.3992,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4825,
+      "wins": 56,
+      "ties": 7520,
+      "losses": 93,
+      "n": 7669,
+      "log": {
+       "lo": -0.7889,
+       "hi": -0.1753,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7801,
+       "hi": -0.2043,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.0808,
+      "wins": 2663,
+      "ties": 2678,
+      "losses": 2328,
+      "n": 7669,
+      "log": {
+       "lo": -0.4401,
+       "hi": 0.2889,
+       "n_clusters": 134
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4035,
+       "hi": 0.233,
+       "n_clusters": 44
+      }
+     }
+    }
+   }
+  },
+  "cap2_any": {
+   "capability": "CAP-2 lane change",
+   "n": 223,
+   "n_logs": 53,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -2.4753,
+     "wins": 71,
+     "ties": 98,
+     "losses": 54,
+     "n": 223,
+     "log": {
+      "lo": -4.1525,
+      "hi": -0.7948,
+      "n_clusters": 53
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -3.9805,
+      "hi": -0.9685,
+      "n_clusters": 29
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -2.6114,
+     "wins": 67,
+     "ties": 96,
+     "losses": 60,
+     "n": 223,
+     "log": {
+      "lo": -4.675,
+      "hi": -0.6301,
+      "n_clusters": 53
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -4.6087,
+      "hi": -0.8753,
+      "n_clusters": 29
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -1.5695,
+      "wins": 0,
+      "ties": 219,
+      "losses": 4,
+      "n": 223,
+      "log": {
+       "lo": -3.2001,
+       "hi": -0.2262,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.6971,
+       "hi": -0.4329,
+       "n_clusters": 29
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.8969,
+      "wins": 0,
+      "ties": 221,
+      "losses": 2,
+      "n": 223,
+      "log": {
+       "lo": -2.3044,
+       "hi": 0.0,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.3392,
+       "hi": 0.0,
+       "n_clusters": 29
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.7937,
+      "wins": 1,
+      "ties": 217,
+      "losses": 5,
+      "n": 223,
+      "log": {
+       "lo": -3.7037,
+       "hi": 0.4468,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -4.0821,
+       "hi": 0.4878,
+       "n_clusters": 29
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -2.1053,
+      "wins": 72,
+      "ties": 98,
+      "losses": 53,
+      "n": 223,
+      "log": {
+       "lo": -3.9112,
+       "hi": -0.3803,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -3.5439,
+       "hi": -0.518,
+       "n_clusters": 29
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.4484,
+      "wins": 0,
+      "ties": 222,
+      "losses": 1,
+      "n": 223,
+      "log": {
+       "lo": -1.3987,
+       "hi": 0.0,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.3424,
+       "hi": 0.0,
+       "n_clusters": 29
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -1.3453,
+      "wins": 0,
+      "ties": 220,
+      "losses": 3,
+      "n": 223,
+      "log": {
+       "lo": -2.8439,
+       "hi": 0.0,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.8708,
+       "hi": 0.0,
+       "n_clusters": 29
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -2.6906,
+      "wins": 1,
+      "ties": 215,
+      "losses": 7,
+      "n": 223,
+      "log": {
+       "lo": -5.0985,
+       "hi": -0.4063,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.0006,
+       "hi": -0.5848,
+       "n_clusters": 29
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -1.5131,
+      "wins": 71,
+      "ties": 99,
+      "losses": 53,
+      "n": 223,
+      "log": {
+       "lo": -3.7292,
+       "hi": 0.3127,
+       "n_clusters": 53
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -3.5664,
+       "hi": 0.3174,
+       "n_clusters": 29
+      }
+     }
+    }
+   }
+  },
+  "cap2_left": {
+   "capability": "CAP-2 lane change",
+   "n": 64,
+   "n_logs": 27,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -7.2189,
+     "wins": 18,
+     "ties": 32,
+     "losses": 14,
+     "n": 64,
+     "log": {
+      "lo": -12.3607,
+      "hi": -2.4504,
+      "n_clusters": 27
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -12.5162,
+      "hi": -2.4078,
+      "n_clusters": 20
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -5.8749,
+     "wins": 17,
+     "ties": 32,
+     "losses": 15,
+     "n": 64,
+     "log": {
+      "lo": -10.2912,
+      "hi": -1.5819,
+      "n_clusters": 27
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -11.0388,
+      "hi": -1.5346,
+      "n_clusters": 20
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -3.9062,
+      "wins": 0,
+      "ties": 61,
+      "losses": 3,
+      "n": 64,
+      "log": {
+       "lo": -8.5531,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -8.5714,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -3.125,
+      "wins": 0,
+      "ties": 62,
+      "losses": 2,
+      "n": 64,
+      "log": {
+       "lo": -7.5758,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -7.6923,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -4.6875,
+      "wins": 0,
+      "ties": 61,
+      "losses": 3,
+      "n": 64,
+      "log": {
+       "lo": -9.8361,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -9.8361,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -6.1488,
+      "wins": 20,
+      "ties": 32,
+      "losses": 12,
+      "n": 64,
+      "log": {
+       "lo": -11.273,
+       "hi": -1.443,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -11.225,
+       "hi": -1.489,
+       "n_clusters": 20
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -1.5625,
+      "wins": 0,
+      "ties": 63,
+      "losses": 1,
+      "n": 64,
+      "log": {
+       "lo": -4.7638,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.0021,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -3.125,
+      "wins": 0,
+      "ties": 62,
+      "losses": 2,
+      "n": 64,
+      "log": {
+       "lo": -7.5758,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -7.6923,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -4.6875,
+      "wins": 0,
+      "ties": 61,
+      "losses": 3,
+      "n": 64,
+      "log": {
+       "lo": -9.4611,
+       "hi": 0.0,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -10.0,
+       "hi": 0.0,
+       "n_clusters": 20
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -4.4096,
+      "wins": 18,
+      "ties": 34,
+      "losses": 12,
+      "n": 64,
+      "log": {
+       "lo": -8.9878,
+       "hi": 0.2684,
+       "n_clusters": 27
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -9.5106,
+       "hi": 0.2139,
+       "n_clusters": 20
+      }
+     }
+    }
+   }
+  },
+  "cap2_right": {
+   "capability": "CAP-2 lane change",
+   "n": 159,
+   "n_logs": 43,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.5659,
+     "wins": 53,
+     "ties": 66,
+     "losses": 40,
+     "n": 159,
+     "log": {
+      "lo": -1.624,
+      "hi": 0.4691,
+      "n_clusters": 43
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.2786,
+      "hi": 0.0365,
+      "n_clusters": 25
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -1.2977,
+     "wins": 50,
+     "ties": 64,
+     "losses": 45,
+     "n": 159,
+     "log": {
+      "lo": -2.8239,
+      "hi": 0.1589,
+      "n_clusters": 43
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -2.6863,
+      "hi": -0.1548,
+      "n_clusters": 25
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.6289,
+      "wins": 0,
+      "ties": 158,
+      "losses": 1,
+      "n": 159,
+      "log": {
+       "lo": -2.0003,
+       "hi": 0.0,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.8072,
+       "hi": 0.0,
+       "n_clusters": 25
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.0,
+      "wins": 0,
+      "ties": 159,
+      "losses": 0,
+      "n": 159,
+      "log": {
+       "lo": 0.0,
+       "hi": 0.0,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 0.0,
+       "n_clusters": 25
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.6289,
+      "wins": 1,
+      "ties": 156,
+      "losses": 2,
+      "n": 159,
+      "log": {
+       "lo": -2.7587,
+       "hi": 1.3699,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.9207,
+       "hi": 1.2987,
+       "n_clusters": 25
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.4777,
+      "wins": 52,
+      "ties": 66,
+      "losses": 41,
+      "n": 159,
+      "log": {
+       "lo": -1.9078,
+       "hi": 0.3729,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.7529,
+       "hi": 0.414,
+       "n_clusters": 25
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.0,
+      "wins": 0,
+      "ties": 159,
+      "losses": 0,
+      "n": 159,
+      "log": {
+       "lo": 0.0,
+       "hi": 0.0,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 0.0,
+       "n_clusters": 25
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.6289,
+      "wins": 0,
+      "ties": 158,
+      "losses": 1,
+      "n": 159,
+      "log": {
+       "lo": -1.9868,
+       "hi": 0.0,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.9419,
+       "hi": 0.0,
+       "n_clusters": 25
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.8868,
+      "wins": 1,
+      "ties": 154,
+      "losses": 4,
+      "n": 159,
+      "log": {
+       "lo": -4.5461,
+       "hi": 0.641,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -4.2738,
+       "hi": 0.0,
+       "n_clusters": 25
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3473,
+      "wins": 53,
+      "ties": 65,
+      "losses": 41,
+      "n": 159,
+      "log": {
+       "lo": -1.7711,
+       "hi": 0.4893,
+       "n_clusters": 43
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.7468,
+       "hi": 0.5231,
+       "n_clusters": 25
+      }
+     }
+    }
+   }
+  },
+  "cap3_turn": {
+   "capability": "CAP-3 turning",
+   "n": 2630,
+   "n_logs": 107,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 0.7637,
+     "wins": 748,
+     "ties": 970,
+     "losses": 912,
+     "n": 2630,
+     "log": {
+      "lo": 0.0134,
+      "hi": 1.6102,
+      "n_clusters": 107
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 0.1316,
+      "hi": 1.526,
+      "n_clusters": 41
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.215,
+     "wins": 752,
+     "ties": 968,
+     "losses": 910,
+     "n": 2630,
+     "log": {
+      "lo": -1.0921,
+      "hi": 0.718,
+      "n_clusters": 107
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.0465,
+      "hi": 0.8098,
+      "n_clusters": 41
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.6274,
+      "wins": 19,
+      "ties": 2610,
+      "losses": 1,
+      "n": 2630,
+      "log": {
+       "lo": 0.2941,
+       "hi": 1.0639,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.2699,
+       "hi": 1.1111,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.7605,
+      "wins": 67,
+      "ties": 2516,
+      "losses": 47,
+      "n": 2630,
+      "log": {
+       "lo": -0.0339,
+       "hi": 1.6091,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.1611,
+       "hi": 1.3761,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.7605,
+      "wins": 39,
+      "ties": 2572,
+      "losses": 19,
+      "n": 2630,
+      "log": {
+       "lo": 0.2039,
+       "hi": 1.395,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.1319,
+       "hi": 1.5307,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.038,
+      "wins": 736,
+      "ties": 983,
+      "losses": 911,
+      "n": 2630,
+      "log": {
+       "lo": -0.687,
+       "hi": 0.9123,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6068,
+       "hi": 0.8699,
+       "n_clusters": 41
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.3992,
+      "wins": 15,
+      "ties": 2611,
+      "losses": 4,
+      "n": 2630,
+      "log": {
+       "lo": 0.0403,
+       "hi": 0.8485,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0631,
+       "hi": 0.8715,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.1521,
+      "wins": 55,
+      "ties": 2516,
+      "losses": 59,
+      "n": 2630,
+      "log": {
+       "lo": -0.9411,
+       "hi": 0.7529,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.8202,
+       "hi": 0.6951,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.2281,
+      "wins": 35,
+      "ties": 2566,
+      "losses": 29,
+      "n": 2630,
+      "log": {
+       "lo": -0.4625,
+       "hi": 0.9792,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4338,
+       "hi": 0.9766,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.6073,
+      "wins": 740,
+      "ties": 987,
+      "losses": 903,
+      "n": 2630,
+      "log": {
+       "lo": -1.4471,
+       "hi": 0.3404,
+       "n_clusters": 107
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.3217,
+       "hi": 0.375,
+       "n_clusters": 41
+      }
+     }
+    }
+   }
+  },
+  "cap3_turn_left": {
+   "capability": "CAP-3 turning",
+   "n": 1685,
+   "n_logs": 86,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 0.6648,
+     "wins": 477,
+     "ties": 683,
+     "losses": 525,
+     "n": 1685,
+     "log": {
+      "lo": -0.3125,
+      "hi": 1.6793,
+      "n_clusters": 86
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.2235,
+      "hi": 1.7066,
+      "n_clusters": 39
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.3919,
+     "wins": 481,
+     "ties": 692,
+     "losses": 512,
+     "n": 1685,
+     "log": {
+      "lo": -1.5204,
+      "hi": 0.7737,
+      "n_clusters": 86
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.2376,
+      "hi": 0.7275,
+      "n_clusters": 39
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.5045,
+      "wins": 11,
+      "ties": 1673,
+      "losses": 1,
+      "n": 1685,
+      "log": {
+       "lo": 0.1263,
+       "hi": 1.0032,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0848,
+       "hi": 1.1312,
+       "n_clusters": 39
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.7715,
+      "wins": 40,
+      "ties": 1618,
+      "losses": 27,
+      "n": 1685,
+      "log": {
+       "lo": -0.2787,
+       "hi": 1.8227,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1471,
+       "hi": 1.6834,
+       "n_clusters": 39
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.5935,
+      "wins": 23,
+      "ties": 1649,
+      "losses": 13,
+      "n": 1685,
+      "log": {
+       "lo": 0.0,
+       "hi": 1.3475,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1526,
+       "hi": 1.5567,
+       "n_clusters": 39
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.0523,
+      "wins": 471,
+      "ties": 693,
+      "losses": 521,
+      "n": 1685,
+      "log": {
+       "lo": -0.877,
+       "hi": 1.0486,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.8464,
+       "hi": 1.1179,
+       "n_clusters": 39
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.3264,
+      "wins": 9,
+      "ties": 1673,
+      "losses": 3,
+      "n": 1685,
+      "log": {
+       "lo": -0.1134,
+       "hi": 0.8535,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1028,
+       "hi": 0.9398,
+       "n_clusters": 39
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.5341,
+      "wins": 29,
+      "ties": 1618,
+      "losses": 38,
+      "n": 1685,
+      "log": {
+       "lo": -1.6042,
+       "hi": 0.6052,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.3995,
+       "hi": 0.4887,
+       "n_clusters": 39
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.5935,
+      "wins": 24,
+      "ties": 1647,
+      "losses": 14,
+      "n": 1685,
+      "log": {
+       "lo": -0.2098,
+       "hi": 1.4612,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 1.3991,
+       "n_clusters": 39
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.7981,
+      "wins": 472,
+      "ties": 704,
+      "losses": 509,
+      "n": 1685,
+      "log": {
+       "lo": -1.8732,
+       "hi": 0.3283,
+       "n_clusters": 86
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.6773,
+       "hi": 0.3715,
+       "n_clusters": 39
+      }
+     }
+    }
+   }
+  },
+  "cap3_turn_right": {
+   "capability": "CAP-3 turning",
+   "n": 945,
+   "n_logs": 76,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 0.94,
+     "wins": 271,
+     "ties": 287,
+     "losses": 387,
+     "n": 945,
+     "log": {
+      "lo": -0.3173,
+      "hi": 2.3567,
+      "n_clusters": 76
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.2483,
+      "hi": 2.3241,
+      "n_clusters": 35
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 0.1004,
+     "wins": 271,
+     "ties": 276,
+     "losses": 398,
+     "n": 945,
+     "log": {
+      "lo": -1.1669,
+      "hi": 1.4674,
+      "n_clusters": 76
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.0696,
+      "hi": 1.3565,
+      "n_clusters": 35
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.8466,
+      "wins": 8,
+      "ties": 937,
+      "losses": 0,
+      "n": 945,
+      "log": {
+       "lo": 0.2849,
+       "hi": 1.6129,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.2358,
+       "hi": 1.6344,
+       "n_clusters": 35
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.7407,
+      "wins": 27,
+      "ties": 898,
+      "losses": 20,
+      "n": 945,
+      "log": {
+       "lo": -0.6253,
+       "hi": 2.2523,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.3151,
+       "hi": 2.0906,
+       "n_clusters": 35
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 1.0582,
+      "wins": 16,
+      "ties": 923,
+      "losses": 6,
+      "n": 945,
+      "log": {
+       "lo": 0.1003,
+       "hi": 2.206,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.1002,
+       "hi": 2.2187,
+       "n_clusters": 35
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.0125,
+      "wins": 265,
+      "ties": 290,
+      "losses": 390,
+      "n": 945,
+      "log": {
+       "lo": -1.1736,
+       "hi": 1.3651,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.1509,
+       "hi": 1.3515,
+       "n_clusters": 35
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.5291,
+      "wins": 6,
+      "ties": 938,
+      "losses": 1,
+      "n": 945,
+      "log": {
+       "lo": 0.0,
+       "hi": 1.2513,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 1.2563,
+       "n_clusters": 35
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.5291,
+      "wins": 26,
+      "ties": 898,
+      "losses": 21,
+      "n": 945,
+      "log": {
+       "lo": -0.6545,
+       "hi": 1.7939,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4055,
+       "hi": 1.5472,
+       "n_clusters": 35
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4233,
+      "wins": 11,
+      "ties": 919,
+      "losses": 15,
+      "n": 945,
+      "log": {
+       "lo": -1.7105,
+       "hi": 0.9281,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.6898,
+       "hi": 0.9384,
+       "n_clusters": 35
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.2669,
+      "wins": 268,
+      "ties": 283,
+      "losses": 394,
+      "n": 945,
+      "log": {
+       "lo": -1.4273,
+       "hi": 0.9837,
+       "n_clusters": 76
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.2499,
+       "hi": 0.8589,
+       "n_clusters": 35
+      }
+     }
+    }
+   }
+  },
+  "cap3_straight_through": {
+   "capability": "CAP-3 turning (control slice)",
+   "n": 3613,
+   "n_logs": 133,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.5224,
+     "wins": 1200,
+     "ties": 1277,
+     "losses": 1136,
+     "n": 3613,
+     "log": {
+      "lo": -0.9184,
+      "hi": -0.119,
+      "n_clusters": 133
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.8958,
+      "hi": -0.0971,
+      "n_clusters": 44
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.3009,
+     "wins": 1213,
+     "ties": 1279,
+     "losses": 1121,
+     "n": 3613,
+     "log": {
+      "lo": -0.683,
+      "hi": 0.0836,
+      "n_clusters": 133
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.7515,
+      "hi": 0.1884,
+      "n_clusters": 44
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.2353,
+      "wins": 13,
+      "ties": 3578,
+      "losses": 22,
+      "n": 3613,
+      "log": {
+       "lo": -0.5252,
+       "hi": 0.0664,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4858,
+       "hi": 0.0414,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.0554,
+      "wins": 19,
+      "ties": 3573,
+      "losses": 21,
+      "n": 3613,
+      "log": {
+       "lo": -0.32,
+       "hi": 0.2176,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.3161,
+       "hi": 0.2329,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.6919,
+      "wins": 21,
+      "ties": 3546,
+      "losses": 46,
+      "n": 3613,
+      "log": {
+       "lo": -1.1836,
+       "hi": -0.2044,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.155,
+       "hi": -0.2197,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.4384,
+      "wins": 1207,
+      "ties": 1297,
+      "losses": 1109,
+      "n": 3613,
+      "log": {
+       "lo": -0.8187,
+       "hi": -0.06,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7409,
+       "hi": -0.0865,
+       "n_clusters": 44
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.1246,
+      "wins": 18,
+      "ties": 3573,
+      "losses": 22,
+      "n": 3613,
+      "log": {
+       "lo": -0.4566,
+       "hi": 0.1867,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4879,
+       "hi": 0.2694,
+       "n_clusters": 44
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.1661,
+      "wins": 21,
+      "ties": 3577,
+      "losses": 15,
+      "n": 3613,
+      "log": {
+       "lo": -0.1093,
+       "hi": 0.4425,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.0943,
+       "hi": 0.4415,
+       "n_clusters": 44
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.775,
+      "wins": 25,
+      "ties": 3535,
+      "losses": 53,
+      "n": 3613,
+      "log": {
+       "lo": -1.1933,
+       "hi": -0.3748,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.1718,
+       "hi": -0.3948,
+       "n_clusters": 44
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.1213,
+      "wins": 1219,
+      "ties": 1302,
+      "losses": 1092,
+      "n": 3613,
+      "log": {
+       "lo": -0.506,
+       "hi": 0.2566,
+       "n_clusters": 133
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5609,
+       "hi": 0.3612,
+       "n_clusters": 44
+      }
+     }
+    }
+   }
+  },
+  "cap6_red": {
+   "capability": "CAP-6 traffic lights",
+   "n": 1574,
+   "n_logs": 93,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -1.0472,
+     "wins": 446,
+     "ties": 807,
+     "losses": 321,
+     "n": 1574,
+     "log": {
+      "lo": -1.8177,
+      "hi": -0.2603,
+      "n_clusters": 93
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.7189,
+      "hi": -0.3598,
+      "n_clusters": 41
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.7465,
+     "wins": 438,
+     "ties": 801,
+     "losses": 335,
+     "n": 1574,
+     "log": {
+      "lo": -1.5497,
+      "hi": 0.1517,
+      "n_clusters": 93
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.5734,
+      "hi": 0.0606,
+      "n_clusters": 41
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.6353,
+      "wins": 6,
+      "ties": 1552,
+      "losses": 16,
+      "n": 1574,
+      "log": {
+       "lo": -1.3379,
+       "hi": 0.0586,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.3653,
+       "hi": 0.0802,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.1906,
+      "wins": 2,
+      "ties": 1567,
+      "losses": 5,
+      "n": 1574,
+      "log": {
+       "lo": -0.5131,
+       "hi": 0.135,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5773,
+       "hi": 0.2171,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.2706,
+      "wins": 7,
+      "ties": 1540,
+      "losses": 27,
+      "n": 1574,
+      "log": {
+       "lo": -2.2065,
+       "hi": -0.3625,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.2357,
+       "hi": -0.4389,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.7216,
+      "wins": 449,
+      "ties": 818,
+      "losses": 307,
+      "n": 1574,
+      "log": {
+       "lo": -1.5083,
+       "hi": 0.1176,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.422,
+       "hi": 0.0683,
+       "n_clusters": 41
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.5718,
+      "wins": 7,
+      "ties": 1551,
+      "losses": 16,
+      "n": 1574,
+      "log": {
+       "lo": -1.3282,
+       "hi": 0.2347,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.3344,
+       "hi": 0.2445,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.3177,
+      "wins": 2,
+      "ties": 1565,
+      "losses": 7,
+      "n": 1574,
+      "log": {
+       "lo": -0.7432,
+       "hi": 0.0651,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6692,
+       "hi": 0.0,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.3177,
+      "wins": 18,
+      "ties": 1533,
+      "losses": 23,
+      "n": 1574,
+      "log": {
+       "lo": -1.1296,
+       "hi": 0.4849,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.147,
+       "hi": 0.4984,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.8006,
+      "wins": 430,
+      "ties": 814,
+      "losses": 330,
+      "n": 1574,
+      "log": {
+       "lo": -1.6423,
+       "hi": 0.1533,
+       "n_clusters": 93
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.6807,
+       "hi": 0.1294,
+       "n_clusters": 41
+      }
+     }
+    }
+   }
+  },
+  "cap6_not_red": {
+   "capability": "CAP-6 traffic lights",
+   "n": 540,
+   "n_logs": 75,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.7499,
+     "wins": 85,
+     "ties": 321,
+     "losses": 134,
+     "n": 540,
+     "log": {
+      "lo": -1.9404,
+      "hi": 0.3698,
+      "n_clusters": 75
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.8038,
+      "hi": 0.5505,
+      "n_clusters": 37
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.1469,
+     "wins": 90,
+     "ties": 327,
+     "losses": 123,
+     "n": 540,
+     "log": {
+      "lo": -1.2865,
+      "hi": 0.8674,
+      "n_clusters": 75
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.2538,
+      "hi": 0.9778,
+      "n_clusters": 37
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.3704,
+      "wins": 6,
+      "ties": 530,
+      "losses": 4,
+      "n": 540,
+      "log": {
+       "lo": -0.7287,
+       "hi": 1.597,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5918,
+       "hi": 1.6314,
+       "n_clusters": 37
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.7407,
+      "wins": 1,
+      "ties": 534,
+      "losses": 5,
+      "n": 540,
+      "log": {
+       "lo": -1.6275,
+       "hi": 0.0,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.789,
+       "hi": 0.0,
+       "n_clusters": 37
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.9259,
+      "wins": 6,
+      "ties": 523,
+      "losses": 11,
+      "n": 540,
+      "log": {
+       "lo": -2.5424,
+       "hi": 0.5965,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.3613,
+       "hi": 0.4954,
+       "n_clusters": 37
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.5036,
+      "wins": 84,
+      "ties": 326,
+      "losses": 130,
+      "n": 540,
+      "log": {
+       "lo": -1.626,
+       "hi": 0.717,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.5441,
+       "hi": 0.7965,
+       "n_clusters": 37
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.0926,
+      "wins": 6,
+      "ties": 529,
+      "losses": 5,
+      "n": 540,
+      "log": {
+       "lo": -0.83,
+       "hi": 1.013,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7792,
+       "hi": 1.2009,
+       "n_clusters": 37
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.3704,
+      "wins": 0,
+      "ties": 538,
+      "losses": 2,
+      "n": 540,
+      "log": {
+       "lo": -0.9209,
+       "hi": 0.0,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.887,
+       "hi": 0.0,
+       "n_clusters": 37
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.1852,
+      "wins": 11,
+      "ties": 519,
+      "losses": 10,
+      "n": 540,
+      "log": {
+       "lo": -1.0246,
+       "hi": 1.4493,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.9452,
+       "hi": 1.493,
+       "n_clusters": 37
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3527,
+      "wins": 85,
+      "ties": 332,
+      "losses": 123,
+      "n": 540,
+      "log": {
+       "lo": -1.2844,
+       "hi": 0.5847,
+       "n_clusters": 75
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.2442,
+       "hi": 0.6029,
+       "n_clusters": 37
+      }
+     }
+    }
+   }
+  },
+  "cap9": {
+   "capability": "CAP-9 free space",
+   "n": 91,
+   "n_logs": 10,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -1.7917,
+     "wins": 34,
+     "ties": 31,
+     "losses": 26,
+     "n": 91,
+     "log": {
+      "lo": -7.084,
+      "hi": 2.0031,
+      "n_clusters": 10
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -6.6218,
+      "hi": 2.1529,
+      "n_clusters": 8
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 1.4399,
+     "wins": 39,
+     "ties": 31,
+     "losses": 21,
+     "n": 91,
+     "log": {
+      "lo": -3.8279,
+      "hi": 5.0714,
+      "n_clusters": 10
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -3.6387,
+      "hi": 5.0637,
+      "n_clusters": 8
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -1.0989,
+      "wins": 1,
+      "ties": 88,
+      "losses": 2,
+      "n": 91,
+      "log": {
+       "lo": -5.7971,
+       "hi": 2.7788,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.6196,
+       "hi": 2.6316,
+       "n_clusters": 8
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -1.0989,
+      "wins": 1,
+      "ties": 88,
+      "losses": 2,
+      "n": 91,
+      "log": {
+       "lo": -5.4795,
+       "hi": 2.0279,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.0,
+       "hi": 1.9608,
+       "n_clusters": 8
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.0,
+      "wins": 2,
+      "ties": 87,
+      "losses": 2,
+      "n": 91,
+      "log": {
+       "lo": -5.7971,
+       "hi": 3.5406,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.5556,
+       "hi": 3.5714,
+       "n_clusters": 8
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -2.3222,
+      "wins": 32,
+      "ties": 31,
+      "losses": 28,
+      "n": 91,
+      "log": {
+       "lo": -6.6329,
+       "hi": 1.5653,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -6.2745,
+       "hi": 1.6397,
+       "n_clusters": 8
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.0,
+      "wins": 2,
+      "ties": 87,
+      "losses": 2,
+      "n": 91,
+      "log": {
+       "lo": -5.7971,
+       "hi": 3.5406,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -5.5556,
+       "hi": 3.5714,
+       "n_clusters": 8
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 1.0989,
+      "wins": 1,
+      "ties": 90,
+      "losses": 0,
+      "n": 91,
+      "log": {
+       "lo": 0.0,
+       "hi": 3.4894,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 3.5714,
+       "n_clusters": 8
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 1.0989,
+      "wins": 2,
+      "ties": 88,
+      "losses": 1,
+      "n": 91,
+      "log": {
+       "lo": -3.2258,
+       "hi": 4.0823,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.7798,
+       "hi": 4.0014,
+       "n_clusters": 8
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.8184,
+      "wins": 39,
+      "ties": 31,
+      "losses": 21,
+      "n": 91,
+      "log": {
+       "lo": -4.8581,
+       "hi": 4.9543,
+       "n_clusters": 10
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -4.704,
+       "hi": 4.9502,
+       "n_clusters": 8
+      }
+     }
+    }
+   }
+  },
+  "cap5_a_steady": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 364,
+   "n_logs": 59,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": 0.6515,
+     "wins": 135,
+     "ties": 73,
+     "losses": 156,
+     "n": 364,
+     "log": {
+      "lo": -0.1592,
+      "hi": 1.3553,
+      "n_clusters": 59
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.1274,
+      "hi": 1.2668,
+      "n_clusters": 31
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 0.4685,
+     "wins": 133,
+     "ties": 74,
+     "losses": 157,
+     "n": 364,
+     "log": {
+      "lo": -0.0741,
+      "hi": 1.1324,
+      "n_clusters": 59
+     },
+     "drive": {
+      "status": "OK",
+      "lo": 0.0888,
+      "hi": 0.9211,
+      "n_clusters": 31
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.1374,
+      "wins": 0,
+      "ties": 363,
+      "losses": 1,
+      "n": 364,
+      "log": {
+       "lo": -0.4878,
+       "hi": 0.0,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4871,
+       "hi": 0.0,
+       "n_clusters": 31
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.5495,
+      "wins": 3,
+      "ties": 360,
+      "losses": 1,
+      "n": 364,
+      "log": {
+       "lo": 0.0,
+       "hi": 1.1869,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 1.1799,
+       "n_clusters": 31
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.5495,
+      "wins": 3,
+      "ties": 360,
+      "losses": 1,
+      "n": 364,
+      "log": {
+       "lo": -0.513,
+       "hi": 1.795,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.4677,
+       "hi": 1.8074,
+       "n_clusters": 31
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.3976,
+      "wins": 133,
+      "ties": 75,
+      "losses": 156,
+      "n": 364,
+      "log": {
+       "lo": -0.6536,
+       "hi": 1.235,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5652,
+       "hi": 1.1982,
+       "n_clusters": 31
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.2747,
+      "wins": 2,
+      "ties": 361,
+      "losses": 1,
+      "n": 364,
+      "log": {
+       "lo": 0.0,
+       "hi": 0.9934,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 0.8877,
+       "n_clusters": 31
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.2747,
+      "wins": 1,
+      "ties": 363,
+      "losses": 0,
+      "n": 364,
+      "log": {
+       "lo": 0.0,
+       "hi": 0.929,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.0,
+       "hi": 0.8877,
+       "n_clusters": 31
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 1.3736,
+      "wins": 5,
+      "ties": 359,
+      "losses": 0,
+      "n": 364,
+      "log": {
+       "lo": 0.2857,
+       "hi": 2.9159,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": 0.2597,
+       "hi": 3.0075,
+       "n_clusters": 31
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.0611,
+      "wins": 129,
+      "ties": 77,
+      "losses": 158,
+      "n": 364,
+      "log": {
+       "lo": -0.5548,
+       "hi": 0.7162,
+       "n_clusters": 59
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5955,
+       "hi": 0.7303,
+       "n_clusters": 31
+      }
+     }
+    }
+   }
+  },
+  "cap5_b_braking": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 762,
+   "n_logs": 80,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.377,
+     "wins": 211,
+     "ties": 301,
+     "losses": 250,
+     "n": 762,
+     "log": {
+      "lo": -1.4921,
+      "hi": 0.8474,
+      "n_clusters": 80
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.5613,
+      "hi": 1.0263,
+      "n_clusters": 36
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.7047,
+     "wins": 203,
+     "ties": 301,
+     "losses": 258,
+     "n": 762,
+     "log": {
+      "lo": -1.7112,
+      "hi": 0.4128,
+      "n_clusters": 80
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.8272,
+      "hi": 0.703,
+      "n_clusters": 36
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.5249,
+      "wins": 8,
+      "ties": 742,
+      "losses": 12,
+      "n": 762,
+      "log": {
+       "lo": -1.6397,
+       "hi": 0.6768,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.6718,
+       "hi": 0.4809,
+       "n_clusters": 36
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.3937,
+      "wins": 5,
+      "ties": 755,
+      "losses": 2,
+      "n": 762,
+      "log": {
+       "lo": -0.2886,
+       "hi": 1.2436,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2866,
+       "hi": 1.2485,
+       "n_clusters": 36
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.0499,
+      "wins": 7,
+      "ties": 740,
+      "losses": 15,
+      "n": 762,
+      "log": {
+       "lo": -2.4581,
+       "hi": 0.2467,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.6013,
+       "hi": 0.4055,
+       "n_clusters": 36
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.1962,
+      "wins": 207,
+      "ties": 312,
+      "losses": 243,
+      "n": 762,
+      "log": {
+       "lo": -1.4552,
+       "hi": 1.2107,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.5423,
+       "hi": 1.1532,
+       "n_clusters": 36
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.6562,
+      "wins": 5,
+      "ties": 747,
+      "losses": 10,
+      "n": 762,
+      "log": {
+       "lo": -1.4761,
+       "hi": 0.2553,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.4949,
+       "hi": 0.1912,
+       "n_clusters": 36
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.2625,
+      "wins": 3,
+      "ties": 758,
+      "losses": 1,
+      "n": 762,
+      "log": {
+       "lo": -0.2714,
+       "hi": 0.9929,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2924,
+       "hi": 0.9817,
+       "n_clusters": 36
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.4436,
+      "wins": 7,
+      "ties": 737,
+      "losses": 18,
+      "n": 762,
+      "log": {
+       "lo": -2.7415,
+       "hi": -0.3051,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.7502,
+       "hi": -0.1496,
+       "n_clusters": 36
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.3528,
+      "wins": 205,
+      "ties": 311,
+      "losses": 246,
+      "n": 762,
+      "log": {
+       "lo": -1.3327,
+       "hi": 0.796,
+       "n_clusters": 80
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.4808,
+       "hi": 0.8937,
+       "n_clusters": 36
+      }
+     }
+    }
+   }
+  },
+  "cap5_c_stopped_queue": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 1607,
+   "n_logs": 116,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.9829,
+     "wins": 529,
+     "ties": 646,
+     "losses": 432,
+     "n": 1607,
+     "log": {
+      "lo": -1.8046,
+      "hi": -0.1083,
+      "n_clusters": 116
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.8982,
+      "hi": -0.0191,
+      "n_clusters": 42
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -1.5309,
+     "wins": 521,
+     "ties": 638,
+     "losses": 448,
+     "n": 1607,
+     "log": {
+      "lo": -2.4741,
+      "hi": -0.628,
+      "n_clusters": 116
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -2.467,
+      "hi": -0.6365,
+      "n_clusters": 42
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.9956,
+      "wins": 8,
+      "ties": 1575,
+      "losses": 24,
+      "n": 1607,
+      "log": {
+       "lo": -1.7492,
+       "hi": -0.3419,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.8003,
+       "hi": -0.3126,
+       "n_clusters": 42
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.2489,
+      "wins": 11,
+      "ties": 1589,
+      "losses": 7,
+      "n": 1607,
+      "log": {
+       "lo": -0.3365,
+       "hi": 0.9233,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2864,
+       "hi": 0.9266,
+       "n_clusters": 42
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -1.4935,
+      "wins": 13,
+      "ties": 1557,
+      "losses": 37,
+      "n": 1607,
+      "log": {
+       "lo": -2.3843,
+       "hi": -0.6501,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.4666,
+       "hi": -0.6467,
+       "n_clusters": 42
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.8408,
+      "wins": 529,
+      "ties": 662,
+      "losses": 416,
+      "n": 1607,
+      "log": {
+       "lo": -1.7341,
+       "hi": 0.1141,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.8127,
+       "hi": 0.1253,
+       "n_clusters": 42
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -1.5246,
+      "wins": 5,
+      "ties": 1572,
+      "losses": 30,
+      "n": 1607,
+      "log": {
+       "lo": -2.3342,
+       "hi": -0.8219,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.3778,
+       "hi": -0.7524,
+       "n_clusters": 42
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.1867,
+      "wins": 11,
+      "ties": 1588,
+      "losses": 8,
+      "n": 1607,
+      "log": {
+       "lo": -0.3755,
+       "hi": 0.7861,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.3206,
+       "hi": 0.8049,
+       "n_clusters": 42
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -2.0535,
+      "wins": 15,
+      "ties": 1544,
+      "losses": 48,
+      "n": 1607,
+      "log": {
+       "lo": -3.0406,
+       "hi": -1.2249,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -3.0461,
+       "hi": -1.3074,
+       "n_clusters": 42
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -1.3449,
+      "wins": 519,
+      "ties": 660,
+      "losses": 428,
+      "n": 1607,
+      "log": {
+       "lo": -2.3806,
+       "hi": -0.3724,
+       "n_clusters": 116
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -2.4239,
+       "hi": -0.2711,
+       "n_clusters": 42
+      }
+     }
+    }
+   }
+  },
+  "cap5_d_cut_in": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 2225,
+   "n_logs": 109,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.1902,
+     "wins": 573,
+     "ties": 1141,
+     "losses": 511,
+     "n": 2225,
+     "log": {
+      "lo": -0.8947,
+      "hi": 0.5074,
+      "n_clusters": 109
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.93,
+      "hi": 0.6379,
+      "n_clusters": 40
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": -0.8175,
+     "wins": 591,
+     "ties": 1126,
+     "losses": 508,
+     "n": 2225,
+     "log": {
+      "lo": -1.7163,
+      "hi": 0.1122,
+      "n_clusters": 109
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.719,
+      "hi": 0.0574,
+      "n_clusters": 40
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.2697,
+      "wins": 20,
+      "ties": 2191,
+      "losses": 14,
+      "n": 2225,
+      "log": {
+       "lo": -0.1252,
+       "hi": 0.6866,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.1386,
+       "hi": 0.7385,
+       "n_clusters": 40
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": 0.0,
+      "wins": 24,
+      "ties": 2177,
+      "losses": 24,
+      "n": 2225,
+      "log": {
+       "lo": -0.6902,
+       "hi": 0.6577,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6856,
+       "hi": 0.661,
+       "n_clusters": 40
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4494,
+      "wins": 32,
+      "ties": 2151,
+      "losses": 42,
+      "n": 2225,
+      "log": {
+       "lo": -1.3407,
+       "hi": 0.4667,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.4244,
+       "hi": 0.6484,
+       "n_clusters": 40
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": 0.0043,
+      "wins": 574,
+      "ties": 1161,
+      "losses": 490,
+      "n": 2225,
+      "log": {
+       "lo": -0.6585,
+       "hi": 0.6693,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6839,
+       "hi": 0.7007,
+       "n_clusters": 40
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.0674,
+      "wins": 18,
+      "ties": 2187,
+      "losses": 20,
+      "n": 2225,
+      "log": {
+       "lo": -0.5797,
+       "hi": 0.4088,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7782,
+       "hi": 0.5254,
+       "n_clusters": 40
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.5393,
+      "wins": 19,
+      "ties": 2175,
+      "losses": 31,
+      "n": 2225,
+      "log": {
+       "lo": -1.2602,
+       "hi": 0.1753,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.2119,
+       "hi": 0.1105,
+       "n_clusters": 40
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.5843,
+      "wins": 34,
+      "ties": 2144,
+      "losses": 47,
+      "n": 2225,
+      "log": {
+       "lo": -1.5145,
+       "hi": 0.3508,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.5984,
+       "hi": 0.3031,
+       "n_clusters": 40
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.6584,
+      "wins": 587,
+      "ties": 1149,
+      "losses": 489,
+      "n": 2225,
+      "log": {
+       "lo": -1.4935,
+       "hi": 0.1685,
+       "n_clusters": 109
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.5189,
+       "hi": 0.1643,
+       "n_clusters": 40
+      }
+     }
+    }
+   }
+  },
+  "cap5_e_leaving": {
+   "capability": "CAP-5 reacting on the lead vehicle",
+   "n": 1143,
+   "n_logs": 108,
+   "pdms": {
+    "s0": {
+     "status": "OK",
+     "delta_x100": -0.5984,
+     "wins": 217,
+     "ties": 602,
+     "losses": 324,
+     "n": 1143,
+     "log": {
+      "lo": -1.282,
+      "hi": 0.0622,
+      "n_clusters": 108
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -1.482,
+      "hi": 0.2071,
+      "n_clusters": 41
+     }
+    },
+    "s1": {
+     "status": "OK",
+     "delta_x100": 0.0408,
+     "wins": 232,
+     "ties": 608,
+     "losses": 303,
+     "n": 1143,
+     "log": {
+      "lo": -0.7587,
+      "hi": 0.8385,
+      "n_clusters": 108
+     },
+     "drive": {
+      "status": "OK",
+      "lo": -0.8339,
+      "hi": 0.9016,
+      "n_clusters": 41
+     }
+    }
+   },
+   "sub_scores_beside": {
+    "s0": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": -0.3062,
+      "wins": 3,
+      "ties": 1133,
+      "losses": 7,
+      "n": 1143,
+      "log": {
+       "lo": -0.7273,
+       "hi": 0.0468,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.6883,
+       "hi": 0.0861,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.0875,
+      "wins": 5,
+      "ties": 1132,
+      "losses": 6,
+      "n": 1143,
+      "log": {
+       "lo": -0.655,
+       "hi": 0.4651,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.8133,
+       "hi": 0.4913,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": -0.4374,
+      "wins": 6,
+      "ties": 1126,
+      "losses": 11,
+      "n": 1143,
+      "log": {
+       "lo": -1.2019,
+       "hi": 0.2718,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.101,
+       "hi": 0.3312,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.8231,
+      "wins": 217,
+      "ties": 605,
+      "losses": 321,
+      "n": 1143,
+      "log": {
+       "lo": -1.5115,
+       "hi": -0.1557,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.8144,
+       "hi": 0.0106,
+       "n_clusters": 41
+      }
+     }
+    },
+    "s1": {
+     "NC": {
+      "status": "OK",
+      "delta_x100": 0.3937,
+      "wins": 9,
+      "ties": 1130,
+      "losses": 4,
+      "n": 1143,
+      "log": {
+       "lo": -0.1915,
+       "hi": 1.0618,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.2825,
+       "hi": 1.0927,
+       "n_clusters": 41
+      }
+     },
+     "DAC": {
+      "status": "OK",
+      "delta_x100": -0.175,
+      "wins": 4,
+      "ties": 1133,
+      "losses": 6,
+      "n": 1143,
+      "log": {
+       "lo": -0.6636,
+       "hi": 0.2944,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.7753,
+       "hi": 0.3168,
+       "n_clusters": 41
+      }
+     },
+     "TTC": {
+      "status": "OK",
+      "delta_x100": 0.175,
+      "wins": 10,
+      "ties": 1125,
+      "losses": 8,
+      "n": 1143,
+      "log": {
+       "lo": -0.5701,
+       "hi": 0.9214,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -0.5293,
+       "hi": 0.9701,
+       "n_clusters": 41
+      }
+     },
+     "EP": {
+      "status": "OK",
+      "delta_x100": -0.0972,
+      "wins": 227,
+      "ties": 612,
+      "losses": 304,
+      "n": 1143,
+      "log": {
+       "lo": -0.9433,
+       "hi": 0.7376,
+       "n_clusters": 108
+      },
+      "drive": {
+       "status": "OK",
+       "lo": -1.0537,
+       "hi": 0.855,
+       "n_clusters": 41
+      }
+     }
+    }
+   }
+  }
+ },
+ "run_record": {
+  "summary_done": true,
+  "final_step": 21837,
+  "finished": {
+   "done": true,
+   "stop_at_step": 21837,
+   "steps": 24956,
+   "final_step_key_used": "final_step",
+   "values_read": {
+    "final_step": 21837
+   },
+   "r10_stop": {
+    "schema": "tanitad.r10_s3_run/1",
+    "stopped_at_step": 21837,
+    "steps": 24956,
+    "lr_schedule_reads": "--steps (unchanged)",
+    "complete": false
+   },
+   "note": "C-RUN replaces D1's final_step == 24,956 for S3 (card sec. 6.3); the S2 arms keep 24,956 exactly"
+  },
+  "stop_plan": {
+   "stop_at_step": 21837,
+   "steps": 24956
+  },
+  "run_dir_name": "nt-r10s3h-s0",
+  "run_dir_name_matches_arm": true,
+  "zerograd_status": "PASS",
+  "zerograd_names_listed_beside_never_decide": [],
+  "metrics_rows": 396,
+  "glive": null,
+  "files": {
+   "config.json": "bdb74768d87b4f5c44a67f973208f638071b1bed7ea9d5f5c98fe09ebf67485d",
+   "summary.json": "61cf370d761492b4bf17ee4e62b5f5ce67a239e759c546e7cf37c8e96ea83da1",
+   "metrics.jsonl": "fc592aea69cb162e0e14a78c0f658697fce74f3f1f4e90e482f7e6cfe5bfcf1c",
+   "zerograd_gate.json": "3d334bdae4750d041675dcf9765008ccbb619bb6aa0026a8e97cb515b879fcaa"
+  },
+  "fail_build": {
+   "fail_build": null,
+   "reasons": [],
+   "note": "S3: not decided by this reader. C-ZG / C-UPLINK / C-LIVE / C-PREM are read from the zerograd gate, the minting G-LIVE and s3_premises (card sec. 6.3)."
+  }
+ },
+ "outcome": "BESIDE-ONLY",
+ "named_next_arm": null,
+ "outcome_note": "an S3 arm read is not a HIER-1 verdict: HIER-1 is the card's four H - F cells (pair_hf) across both training seeds (sec. 3.1), and R10-DD's comparison to A1X-C is a two-seed mean (sec. 3.3). This read supplies the arm's paired rows vs A1X-C and the run-finished check (C-RUN); no S2 LEVER-PASS / dose / fail-build outcome exists for it.",
+ "pi_list_every_separated_worse_row": [
+  {
+   "row": "all tokens NC s1",
+   "delta_x100": -0.1935,
+   "ci_log": [
+    -0.38,
+    -0.008
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.3951,
+    "hi": 0.0095,
+    "n_clusters": 44
+   },
+   "n": 12146,
+   "deciding": false
+  },
+  {
+   "row": "all tokens TTC s0",
+   "delta_x100": -0.4693,
+   "ci_log": [
+    -0.7406,
+    -0.184
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7222,
+    "hi": -0.2259,
+    "n_clusters": 44
+   },
+   "n": 12146,
+   "deciding": true
+  },
+  {
+   "row": "all tokens TTC s1",
+   "delta_x100": -0.4611,
+   "ci_log": [
+    -0.7428,
+    -0.1956
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7452,
+    "hi": -0.2111,
+    "n_clusters": 44
+   },
+   "n": 12146,
+   "deciding": true
+  },
+  {
+   "row": "all tokens EP s0",
+   "delta_x100": -0.3329,
+   "ci_log": [
+    -0.6269,
+    -0.0206
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.6583,
+    "hi": -0.0568,
+    "n_clusters": 44
+   },
+   "n": 12146,
+   "deciding": true
+  },
+  {
+   "row": "all tokens EP s1",
+   "delta_x100": -0.3736,
+   "ci_log": [
+    -0.7021,
+    -0.0128
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.6408,
+    "hi": -0.0897,
+    "n_clusters": 44
+   },
+   "n": 12146,
+   "deciding": true
+  },
+  {
+   "row": "all_tokens TTC s0",
+   "n": 12146,
+   "delta_x100": -0.4693,
+   "ci_log": [
+    -0.7406,
+    -0.184
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7222,
+    "hi": -0.2259,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "all_tokens EP s0",
+   "n": 12146,
+   "delta_x100": -0.3329,
+   "ci_log": [
+    -0.6269,
+    -0.0206
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.6583,
+    "hi": -0.0568,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "all_tokens NC s1",
+   "n": 12146,
+   "delta_x100": -0.1935,
+   "ci_log": [
+    -0.38,
+    -0.008
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.3951,
+    "hi": 0.0095,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "all_tokens TTC s1",
+   "n": 12146,
+   "delta_x100": -0.4611,
+   "ci_log": [
+    -0.7428,
+    -0.1956
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7452,
+    "hi": -0.2111,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "all_tokens EP s1",
+   "n": 12146,
+   "delta_x100": -0.3736,
+   "ci_log": [
+    -0.7021,
+    -0.0128
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.6408,
+    "hi": -0.0897,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap1 PDMS s0",
+   "n": 7669,
+   "delta_x100": -0.4291,
+   "ci_log": [
+    -0.7781,
+    -0.0864
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.796,
+    "hi": -0.0718,
+    "n_clusters": 44
+   },
+   "deciding": false
+  },
+  {
+   "row": "cap1 NC s0",
+   "n": 7669,
+   "delta_x100": -0.2478,
+   "ci_log": [
+    -0.4865,
+    -0.0196
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.4769,
+    "hi": -0.0343,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap1 TTC s0",
+   "n": 7669,
+   "delta_x100": -0.6259,
+   "ci_log": [
+    -0.9796,
+    -0.2861
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.9799,
+    "hi": -0.2812,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap1 NC s1",
+   "n": 7669,
+   "delta_x100": -0.2347,
+   "ci_log": [
+    -0.4416,
+    -0.0195
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.434,
+    "hi": -0.0315,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap1 TTC s1",
+   "n": 7669,
+   "delta_x100": -0.4825,
+   "ci_log": [
+    -0.7889,
+    -0.1753
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7801,
+    "hi": -0.2043,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap2_any PDMS s0",
+   "n": 223,
+   "delta_x100": -2.4753,
+   "ci_log": [
+    -4.1525,
+    -0.7948
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -3.9805,
+    "hi": -0.9685,
+    "n_clusters": 29
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap2_any NC s0",
+   "n": 223,
+   "delta_x100": -1.5695,
+   "ci_log": [
+    -3.2001,
+    -0.2262
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.6971,
+    "hi": -0.4329,
+    "n_clusters": 29
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap2_any EP s0",
+   "n": 223,
+   "delta_x100": -2.1053,
+   "ci_log": [
+    -3.9112,
+    -0.3803
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -3.5439,
+    "hi": -0.518,
+    "n_clusters": 29
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap2_any PDMS s1",
+   "n": 223,
+   "delta_x100": -2.6114,
+   "ci_log": [
+    -4.675,
+    -0.6301
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -4.6087,
+    "hi": -0.8753,
+    "n_clusters": 29
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap2_any TTC s1",
+   "n": 223,
+   "delta_x100": -2.6906,
+   "ci_log": [
+    -5.0985,
+    -0.4063
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -5.0006,
+    "hi": -0.5848,
+    "n_clusters": 29
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap2_left PDMS s0",
+   "n": 64,
+   "delta_x100": -7.2189,
+   "ci_log": [
+    -12.3607,
+    -2.4504
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -12.5162,
+    "hi": -2.4078,
+    "n_clusters": 20
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap2_left EP s0",
+   "n": 64,
+   "delta_x100": -6.1488,
+   "ci_log": [
+    -11.273,
+    -1.443
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -11.225,
+    "hi": -1.489,
+    "n_clusters": 20
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap2_left PDMS s1",
+   "n": 64,
+   "delta_x100": -5.8749,
+   "ci_log": [
+    -10.2912,
+    -1.5819
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -11.0388,
+    "hi": -1.5346,
+    "n_clusters": 20
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap3_straight_through PDMS s0",
+   "n": 3613,
+   "delta_x100": -0.5224,
+   "ci_log": [
+    -0.9184,
+    -0.119
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.8958,
+    "hi": -0.0971,
+    "n_clusters": 44
+   },
+   "deciding": false
+  },
+  {
+   "row": "cap3_straight_through TTC s0",
+   "n": 3613,
+   "delta_x100": -0.6919,
+   "ci_log": [
+    -1.1836,
+    -0.2044
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.155,
+    "hi": -0.2197,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap3_straight_through EP s0",
+   "n": 3613,
+   "delta_x100": -0.4384,
+   "ci_log": [
+    -0.8187,
+    -0.06
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -0.7409,
+    "hi": -0.0865,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap3_straight_through TTC s1",
+   "n": 3613,
+   "delta_x100": -0.775,
+   "ci_log": [
+    -1.1933,
+    -0.3748
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.1718,
+    "hi": -0.3948,
+    "n_clusters": 44
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap6_red PDMS s0",
+   "n": 1574,
+   "delta_x100": -1.0472,
+   "ci_log": [
+    -1.8177,
+    -0.2603
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.7189,
+    "hi": -0.3598,
+    "n_clusters": 41
+   },
+   "deciding": false
+  },
+  {
+   "row": "cap6_red TTC s0",
+   "n": 1574,
+   "delta_x100": -1.2706,
+   "ci_log": [
+    -2.2065,
+    -0.3625
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.2357,
+    "hi": -0.4389,
+    "n_clusters": 41
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_b_braking TTC s1",
+   "n": 762,
+   "delta_x100": -1.4436,
+   "ci_log": [
+    -2.7415,
+    -0.3051
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.7502,
+    "hi": -0.1496,
+    "n_clusters": 36
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_c_stopped_queue PDMS s0",
+   "n": 1607,
+   "delta_x100": -0.9829,
+   "ci_log": [
+    -1.8046,
+    -0.1083
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.8982,
+    "hi": -0.0191,
+    "n_clusters": 42
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap5_c_stopped_queue NC s0",
+   "n": 1607,
+   "delta_x100": -0.9956,
+   "ci_log": [
+    -1.7492,
+    -0.3419
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.8003,
+    "hi": -0.3126,
+    "n_clusters": 42
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_c_stopped_queue TTC s0",
+   "n": 1607,
+   "delta_x100": -1.4935,
+   "ci_log": [
+    -2.3843,
+    -0.6501
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.4666,
+    "hi": -0.6467,
+    "n_clusters": 42
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_c_stopped_queue PDMS s1",
+   "n": 1607,
+   "delta_x100": -1.5309,
+   "ci_log": [
+    -2.4741,
+    -0.628
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.467,
+    "hi": -0.6365,
+    "n_clusters": 42
+   },
+   "deciding": true
+  },
+  {
+   "row": "cap5_c_stopped_queue NC s1",
+   "n": 1607,
+   "delta_x100": -1.5246,
+   "ci_log": [
+    -2.3342,
+    -0.8219
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.3778,
+    "hi": -0.7524,
+    "n_clusters": 42
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_c_stopped_queue TTC s1",
+   "n": 1607,
+   "delta_x100": -2.0535,
+   "ci_log": [
+    -3.0406,
+    -1.2249
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -3.0461,
+    "hi": -1.3074,
+    "n_clusters": 42
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_c_stopped_queue EP s1",
+   "n": 1607,
+   "delta_x100": -1.3449,
+   "ci_log": [
+    -2.3806,
+    -0.3724
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -2.4239,
+    "hi": -0.2711,
+    "n_clusters": 42
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  },
+  {
+   "row": "cap5_e_leaving EP s0",
+   "n": 1143,
+   "delta_x100": -0.8231,
+   "ci_log": [
+    -1.5115,
+    -0.1557
+   ],
+   "ci_drive": {
+    "status": "OK",
+    "lo": -1.8144,
+    "hi": 0.0106,
+    "n_clusters": 41
+   },
+   "deciding": false,
+   "note": "slice sub-score beside; not a sealed deciding row (HANDOFF D4)"
+  }
+ ],
+ "families": {
+  "complete": true,
+  "estimator": "paired log-cluster bootstrap via refav1_arm._paired_families (B 2000, seed 0); NavSim tier T1",
+  "per_seed": {
+   "s0": {
+    "status": "OK",
+    "n_tokens": 12146,
+    "n_log_clusters": 136,
+    "controls": {
+     "P1_self_pair_zero": true,
+     "P2_human_analytic": {
+      "errors": {
+       "ade_m": 0.0,
+       "fde_m": 0.0,
+       "LON_speed_mae_mps": 0.0,
+       "LON_along_mae_m": 0.0,
+       "LON_accel_mae_mps2": 0.0,
+       "LAT_cross_mae_m": 0.0,
+       "LAT_heading_mae_deg": 0.0,
+       "LAT_yaw_rate_mae_radps": 0.0,
+       "LAT_curvature_mae_1pm": 0.0,
+       "LAT_yaw_rate_mae_masked_radps": 0.0
+      },
+      "agreements": {
+       "TAC_traj_lat_correct": 1.0,
+       "TAC_traj_lon_correct": 1.0
+      },
+      "pass": true
+     },
+     "P3_same_gt": true,
+     "all_pass": true
+    },
+    "paired": {
+     "ADE": {
+      "ade_m": {
+       "delta": -0.0011,
+       "lo": -0.0085,
+       "hi": 0.0065,
+       "ci95": 0.0075,
+       "p_delta_gt0": 0.3885,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "fde_m": {
+       "delta": -0.0014,
+       "lo": -0.0223,
+       "hi": 0.0192,
+       "ci95": 0.0207,
+       "p_delta_gt0": 0.4395,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     },
+     "LONGITUDINAL": {
+      "LON_speed_mae_mps": {
+       "delta": 0.0004,
+       "lo": -0.0043,
+       "hi": 0.005,
+       "ci95": 0.0047,
+       "p_delta_gt0": 0.5635,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LON_along_mae_m": {
+       "delta": 0.0004,
+       "lo": -0.0061,
+       "hi": 0.0071,
+       "ci95": 0.0066,
+       "p_delta_gt0": 0.5455,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LON_accel_mae_mps2": {
+       "delta": 0.0018,
+       "lo": -0.0002,
+       "hi": 0.0038,
+       "ci95": 0.002,
+       "p_delta_gt0": 0.9605,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     },
+     "LATERAL": {
+      "LAT_cross_mae_m": {
+       "delta": -0.0045,
+       "lo": -0.0078,
+       "hi": -0.0014,
+       "ci95": 0.0032,
+       "p_delta_gt0": 0.002,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LAT_heading_mae_deg": {
+       "delta": -0.0105,
+       "lo": -0.036,
+       "hi": 0.0142,
+       "ci95": 0.0251,
+       "p_delta_gt0": 0.202,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12102,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 44
+      },
+      "LAT_yaw_rate_mae_radps": {
+       "delta": -0.0002,
+       "lo": -0.0005,
+       "hi": 0.0,
+       "ci95": 0.0003,
+       "p_delta_gt0": 0.048,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 185
+      },
+      "LAT_curvature_mae_1pm": {
+       "delta": -0.0,
+       "lo": -0.0001,
+       "hi": 0.0,
+       "ci95": 0.0001,
+       "p_delta_gt0": 0.0555,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 185
+      },
+      "LAT_yaw_rate_mae_masked_radps": {
+       "delta": -0.0002,
+       "lo": -0.0005,
+       "hi": 0.0,
+       "ci95": 0.0003,
+       "p_delta_gt0": 0.048,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 185
+      }
+     },
+     "TACTICAL": {
+      "TAC_traj_lat_correct": {
+       "delta": 0.001,
+       "lo": -0.0012,
+       "hi": 0.0031,
+       "ci95": 0.0022,
+       "p_delta_gt0": 0.7945,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "TAC_traj_lon_correct": {
+       "delta": -0.0041,
+       "lo": -0.0086,
+       "hi": -0.0002,
+       "ci95": 0.0042,
+       "p_delta_gt0": 0.019,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     }
+    },
+    "unavailable": {
+     "strategic": {
+      "status": "UNAVAILABLE",
+      "n": 12146,
+      "reason": "NavSim scores no strategic decision and the refcv8 NavSim bridge exports no strategic output; the PhysicalAI battery carries the strategic family"
+     },
+     "longitudinal.distance_keeping": {
+      "status": "UNAVAILABLE",
+      "n": 12146,
+      "reason": "no lead-agent track on the NavSim bridge (taniteval/adapters/navsim.py lead_block); a WORK ITEM, not a pass"
+     }
+    },
+    "direction": "R10S3H_R8_LEGAL - A1XC_R8_LEGAL"
+   },
+   "s1": {
+    "status": "OK",
+    "n_tokens": 12146,
+    "n_log_clusters": 136,
+    "controls": {
+     "P1_self_pair_zero": true,
+     "P2_human_analytic": {
+      "errors": {
+       "ade_m": 0.0,
+       "fde_m": 0.0,
+       "LON_speed_mae_mps": 0.0,
+       "LON_along_mae_m": 0.0,
+       "LON_accel_mae_mps2": 0.0,
+       "LAT_cross_mae_m": 0.0,
+       "LAT_heading_mae_deg": 0.0,
+       "LAT_yaw_rate_mae_radps": 0.0,
+       "LAT_curvature_mae_1pm": 0.0,
+       "LAT_yaw_rate_mae_masked_radps": 0.0
+      },
+      "agreements": {
+       "TAC_traj_lat_correct": 1.0,
+       "TAC_traj_lon_correct": 1.0
+      },
+      "pass": true
+     },
+     "P3_same_gt": true,
+     "all_pass": true
+    },
+    "paired": {
+     "ADE": {
+      "ade_m": {
+       "delta": -0.003,
+       "lo": -0.0087,
+       "hi": 0.0025,
+       "ci95": 0.0056,
+       "p_delta_gt0": 0.153,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "fde_m": {
+       "delta": -0.0052,
+       "lo": -0.0211,
+       "hi": 0.0102,
+       "ci95": 0.0156,
+       "p_delta_gt0": 0.256,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     },
+     "LONGITUDINAL": {
+      "LON_speed_mae_mps": {
+       "delta": -0.0,
+       "lo": -0.0039,
+       "hi": 0.0036,
+       "ci95": 0.0038,
+       "p_delta_gt0": 0.4935,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LON_along_mae_m": {
+       "delta": -0.0001,
+       "lo": -0.0053,
+       "hi": 0.0049,
+       "ci95": 0.0051,
+       "p_delta_gt0": 0.4875,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LON_accel_mae_mps2": {
+       "delta": 0.0018,
+       "lo": -0.0001,
+       "hi": 0.0036,
+       "ci95": 0.0018,
+       "p_delta_gt0": 0.968,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     },
+     "LATERAL": {
+      "LAT_cross_mae_m": {
+       "delta": -0.0061,
+       "lo": -0.0098,
+       "hi": -0.0024,
+       "ci95": 0.0037,
+       "p_delta_gt0": 0.0,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "LAT_heading_mae_deg": {
+       "delta": -0.031,
+       "lo": -0.0557,
+       "hi": -0.007,
+       "ci95": 0.0243,
+       "p_delta_gt0": 0.006,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 12101,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 45
+      },
+      "LAT_yaw_rate_mae_radps": {
+       "delta": -0.0003,
+       "lo": -0.0006,
+       "hi": -0.0001,
+       "ci95": 0.0003,
+       "p_delta_gt0": 0.0045,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 185
+      },
+      "LAT_curvature_mae_1pm": {
+       "delta": -7e-05,
+       "lo": -0.00014,
+       "hi": -1e-05,
+       "ci95": 7e-05,
+       "p_delta_gt0": 0.014,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "display_dp": 5,
+       "display_note": "rendered at 5 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+       "n_dropped_nonfinite": 185
+      },
+      "LAT_yaw_rate_mae_masked_radps": {
+       "delta": -0.0003,
+       "lo": -0.0006,
+       "hi": -0.0001,
+       "ci95": 0.0003,
+       "p_delta_gt0": 0.0045,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 11961,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 185
+      }
+     },
+     "TACTICAL": {
+      "TAC_traj_lat_correct": {
+       "delta": 0.0006,
+       "lo": -0.0016,
+       "hi": 0.0026,
+       "ci95": 0.0021,
+       "p_delta_gt0": 0.665,
+       "separated": false,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      },
+      "TAC_traj_lon_correct": {
+       "delta": -0.0058,
+       "lo": -0.0104,
+       "hi": -0.0012,
+       "ci95": 0.0046,
+       "p_delta_gt0": 0.005,
+       "separated": true,
+       "reducer": "mean",
+       "n_windows": 12146,
+       "n_episodes": 136,
+       "n_boot": 2000,
+       "estimator": "paired_episode_cluster_bootstrap",
+       "n_dropped_nonfinite": 0
+      }
+     }
+    },
+    "unavailable": {
+     "strategic": {
+      "status": "UNAVAILABLE",
+      "n": 12146,
+      "reason": "NavSim scores no strategic decision and the refcv8 NavSim bridge exports no strategic output; the PhysicalAI battery carries the strategic family"
+     },
+     "longitudinal.distance_keeping": {
+      "status": "UNAVAILABLE",
+      "n": 12146,
+      "reason": "no lead-agent track on the NavSim bridge (taniteval/adapters/navsim.py lead_block); a WORK ITEM, not a pass"
+     }
+    },
+    "direction": "R10S3H_R8_LEGAL_s1 - A1XC_R8_LEGAL_s1"
+   }
+  },
+  "families": {
+   "LONGITUDINAL": {
+    "s0": {
+     "LON_speed_mae_mps": {
+      "delta": 0.0004,
+      "lo": -0.0043,
+      "hi": 0.005,
+      "ci95": 0.0047,
+      "p_delta_gt0": 0.5635,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LON_along_mae_m": {
+      "delta": 0.0004,
+      "lo": -0.0061,
+      "hi": 0.0071,
+      "ci95": 0.0066,
+      "p_delta_gt0": 0.5455,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LON_accel_mae_mps2": {
+      "delta": 0.0018,
+      "lo": -0.0002,
+      "hi": 0.0038,
+      "ci95": 0.002,
+      "p_delta_gt0": 0.9605,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     }
+    },
+    "s1": {
+     "LON_speed_mae_mps": {
+      "delta": -0.0,
+      "lo": -0.0039,
+      "hi": 0.0036,
+      "ci95": 0.0038,
+      "p_delta_gt0": 0.4935,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LON_along_mae_m": {
+      "delta": -0.0001,
+      "lo": -0.0053,
+      "hi": 0.0049,
+      "ci95": 0.0051,
+      "p_delta_gt0": 0.4875,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LON_accel_mae_mps2": {
+      "delta": 0.0018,
+      "lo": -0.0001,
+      "hi": 0.0036,
+      "ci95": 0.0018,
+      "p_delta_gt0": 0.968,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     }
+    },
+    "distance_keeping": {
+     "status": "UNAVAILABLE",
+     "n": 12146,
+     "reason": "no lead-agent track on the NavSim bridge (taniteval/adapters/navsim.py lead_block); a WORK ITEM, not a pass"
+    }
+   },
+   "LATERAL": {
+    "s0": {
+     "LAT_cross_mae_m": {
+      "delta": -0.0045,
+      "lo": -0.0078,
+      "hi": -0.0014,
+      "ci95": 0.0032,
+      "p_delta_gt0": 0.002,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LAT_heading_mae_deg": {
+      "delta": -0.0105,
+      "lo": -0.036,
+      "hi": 0.0142,
+      "ci95": 0.0251,
+      "p_delta_gt0": 0.202,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12102,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 44
+     },
+     "LAT_yaw_rate_mae_radps": {
+      "delta": -0.0002,
+      "lo": -0.0005,
+      "hi": 0.0,
+      "ci95": 0.0003,
+      "p_delta_gt0": 0.048,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 185
+     },
+     "LAT_curvature_mae_1pm": {
+      "delta": -0.0,
+      "lo": -0.0001,
+      "hi": 0.0,
+      "ci95": 0.0001,
+      "p_delta_gt0": 0.0555,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 185
+     },
+     "LAT_yaw_rate_mae_masked_radps": {
+      "delta": -0.0002,
+      "lo": -0.0005,
+      "hi": 0.0,
+      "ci95": 0.0003,
+      "p_delta_gt0": 0.048,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 185
+     }
+    },
+    "s1": {
+     "LAT_cross_mae_m": {
+      "delta": -0.0061,
+      "lo": -0.0098,
+      "hi": -0.0024,
+      "ci95": 0.0037,
+      "p_delta_gt0": 0.0,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "LAT_heading_mae_deg": {
+      "delta": -0.031,
+      "lo": -0.0557,
+      "hi": -0.007,
+      "ci95": 0.0243,
+      "p_delta_gt0": 0.006,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 12101,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 45
+     },
+     "LAT_yaw_rate_mae_radps": {
+      "delta": -0.0003,
+      "lo": -0.0006,
+      "hi": -0.0001,
+      "ci95": 0.0003,
+      "p_delta_gt0": 0.0045,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 185
+     },
+     "LAT_curvature_mae_1pm": {
+      "delta": -7e-05,
+      "lo": -0.00014,
+      "hi": -1e-05,
+      "ci95": 7e-05,
+      "p_delta_gt0": 0.014,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "display_dp": 5,
+      "display_note": "rendered at 5 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+      "n_dropped_nonfinite": 185
+     },
+     "LAT_yaw_rate_mae_masked_radps": {
+      "delta": -0.0003,
+      "lo": -0.0006,
+      "hi": -0.0001,
+      "ci95": 0.0003,
+      "p_delta_gt0": 0.0045,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 11961,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 185
+     }
+    }
+   },
+   "TACTICAL": {
+    "s0": {
+     "TAC_traj_lat_correct": {
+      "delta": 0.001,
+      "lo": -0.0012,
+      "hi": 0.0031,
+      "ci95": 0.0022,
+      "p_delta_gt0": 0.7945,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "TAC_traj_lon_correct": {
+      "delta": -0.0041,
+      "lo": -0.0086,
+      "hi": -0.0002,
+      "ci95": 0.0042,
+      "p_delta_gt0": 0.019,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     }
+    },
+    "s1": {
+     "TAC_traj_lat_correct": {
+      "delta": 0.0006,
+      "lo": -0.0016,
+      "hi": 0.0026,
+      "ci95": 0.0021,
+      "p_delta_gt0": 0.665,
+      "separated": false,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     },
+     "TAC_traj_lon_correct": {
+      "delta": -0.0058,
+      "lo": -0.0104,
+      "hi": -0.0012,
+      "ci95": 0.0046,
+      "p_delta_gt0": 0.005,
+      "separated": true,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "paired_episode_cluster_bootstrap",
+      "n_dropped_nonfinite": 0
+     }
+    }
+   },
+   "STRATEGIC": {
+    "status": "UNAVAILABLE",
+    "n": 12146,
+    "reason": "NavSim scores no strategic decision and the refcv8 NavSim bridge exports no strategic output; the PhysicalAI battery carries the strategic family"
+   }
+  }
+ },
+ "controls": {
+  "F_inf_record_matches_the_control_reads": {
+   "pass": true,
+   "record": {
+    "F_inf": 0.0495,
+    "p_s0": 84.0794,
+    "p_s1": 84.0299,
+    "ctrl_step": 21837
+   },
+   "read_now": {
+    "s0": 84.0794,
+    "s1": 84.0299
+   }
+  },
+  "F_inf_basis_is_A1XC_read_step": {
+   "pass": true,
+   "ctrl_step": 21837,
+   "selection_chosen_step": 21837,
+   "selection_sha256": "ed7e03ac1520180a0f55287b4eaf09af9e64fd02327903b599554c111bac619f",
+   "note": "MM rulings D1+D2: 'A1X-C's final checkpoint' (sealed S1) = the step A1X-C's sealed selection chose; F_inf is measured on that read"
+  },
+  "F_inf_basis_step_equals_the_read_step": {
+   "pass": true
+  },
+  "read_step_is_A1XC_read_step": {
+   "pass": true,
+   "arm_step": 21837,
+   "ctrl_step": 21837,
+   "selection_chosen_step": 21837,
+   "note": "MM ruling D1+D2: arm step == control step == the selection's chosen step"
+  },
+  "K6_self_pair_zero": {
+   "pass": true,
+   "read": {
+    "status": "OK",
+    "delta_x100": 0.0,
+    "wins": 0,
+    "ties": 12146,
+    "losses": 0,
+    "n": 12146,
+    "log": {
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 136
+    },
+    "drive": {
+     "status": "OK",
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_clusters": 44
+    }
+   }
+  },
+  "K6_shuffled_pairing_widens": {
+   "pass": true,
+   "width_true": 0.6468,
+   "width_shuffled": 2.976
+  },
+  "identical_tokens_all_arms": {
+   "pass": true,
+   "n": 12146,
+   "note": "read_arm refused any token-set difference"
+  },
+  "scorer_count_guards": {
+   "pass": true,
+   "n_guards": 4,
+   "bad": {}
+  },
+  "K0_POD_identity_record": {
+   "pass": true,
+   "band": 1.36,
+   "note": "backend identity, MEASURED 2026-12-03; reused, not re-run"
+  },
+  "run_stop_step_equals_the_read_step": {
+   "pass": true,
+   "run_stop_at_step": 21837,
+   "arm_step": 21837,
+   "selection_chosen_step": 21837,
+   "note": "card sec. 2.1: --stop-at-step is the read step (MM Q3); the read is of the snapshot the run stopped at"
+  },
+  "run_dir_is_this_arms_and_training_seed": {
+   "pass": true,
+   "run_dir_name": "nt-r10s3h-s0",
+   "want": "nt-r10s3h-s0"
+  }
+ },
+ "claim_status": "one training seed of H-HIER-1: a seed-0 pair is not a HIER-1 reading (card sec. 2.3; H-ESTIM-SEED-1)",
+ "failed_controls": [],
+ "presentable": true,
+ "status": "OK"
+}
