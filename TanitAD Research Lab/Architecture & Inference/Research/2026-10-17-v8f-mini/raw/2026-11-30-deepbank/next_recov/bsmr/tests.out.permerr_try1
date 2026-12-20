@@ -1,0 +1,15 @@
+2026-12-20T07:46:27Z WAITING for free commit >= 8.0 GiB on 3 polls 120 s apart (cap 12.0 h)
+2026-12-20T07:46:27Z free commit 12.54 GiB, consecutive polls >= 8.0: 1/3
+2026-12-20T07:48:27Z free commit 12.45 GiB, consecutive polls >= 8.0: 2/3
+2026-12-20T07:50:27Z free commit 12.40 GiB, consecutive polls >= 8.0: 3/3
+2026-12-20T07:50:27Z RUNNING check_mutants_apply
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\deepbank\next_recov\bsmr\run_bsmr_tests.py", line 120, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\next_recov\bsmr\run_bsmr_tests.py", line 92, in main
+    rc = step("check_mutants_apply", [PY, "-I", "-X", "utf8", HERE + "/build/check_mutants_apply.py"], env)
+  File "F:\TanitAD-scratch\rollhist\deepbank\next_recov\bsmr\run_bsmr_tests.py", line 64, in step
+    with open(OUT, "a", encoding="utf-8", errors="replace") as lf:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsmr/tests.out'

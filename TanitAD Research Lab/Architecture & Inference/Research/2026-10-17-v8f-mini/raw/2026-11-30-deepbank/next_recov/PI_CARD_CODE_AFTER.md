@@ -92,3 +92,31 @@ mutant tests). Its read will use the RW form: the aged part primary, the fresh d
 ## PI go (2026-12-19): option 1
 "Yes, build and run". Pre-registered as H-ST-BSM-1: `next_recov/l2/PREREG_L2_BSM.md` (sha256 8d24c57c..., frozen 2026-12-19T13:28:05Z), go
 record `next_recov/bsm/records/PI_GO_BSM.json`. Build brief `next_recov/bsm/BRIEF_BSM_BUILD.md`.
+
+## The proxy's every-call form (H-ST-RH-4, READ 2026-12-20): UNRESOLVED, twice
+`next_recov/ridgehead_e/PREREG_RIDGEHEAD_E.md`; result `next_recov/ridgehead_e/RESULT_RE.json`. The same ridge readout, fitted on every
+scored call of the 141 training clips (aged and fresh rows) instead of RW's rows. All six controls pass (the identity check reads max abs diff
+0.0 over 141 files). Tier T1-kin/hb0.2; paired episode-cluster bootstrap over the 141 eval episodes, B 2000 (episode question only).
+
+| what | 95 % interval, seeds pooled |
+|---|---|
+| **RE minus RW, aged part (primary)** | **+0.395 m [-0.095, +0.925]**, seeds +0.298 / +0.492 |
+| RE minus BS, fresh drive (must be non-inferior) | +0.418 m [+0.160, +0.689]: worse |
+| RE minus T9r, aged part | -0.703 m [-1.503, +0.134] |
+
+A fit-seed check (`next_recov/ridgehead_e/PREREG_RE_FITSEED.md`, frozen 2026-12-20T07:20:00Z) found that seed 0's lambda moves with the
+fold draw (1e4 at fold rng 0, 1e5 at rng 1; seed 1 is 1e6 at every rng), so seed 0 was refitted at rng 1 and its two rollouts re-run
+(`next_recov/ridgehead_e/out/fs1/RESULT_RE_FS1.json`, all controls pass):
+
+| what | 95 % interval, seeds pooled |
+|---|---|
+| **RE' minus RW, aged part** | **+0.275 m [-0.213, +0.789]**, seeds +0.058 / +0.492 |
+| RE' minus BS, fresh drive | +0.252 m [-0.003, +0.518]: not non-inferior |
+| RE' minus RE | aged -0.120 m [-0.362, +0.115], fresh -0.166 m [-0.270, -0.059] |
+
+Four families, RE' minus RW, aged: LONGITUDINAL worse (speed +0.340, along +1.082), LATERAL better (heading -0.992, yaw rate -4.291),
+TACTICAL worse (+1.681); STRATEGIC not computed on the aged grid (its engine controls fail there). Fresh: LONGITUDINAL and TACTICAL worse.
+
+So fitting on every call does not beat RW with either fold draw. **RW stays the floor and option 1 (H-ST-BSM-1) stays first.** Its build
+and tests are done; the suite step and training wait on free memory (the suite needs 14 GB free before each file, training 15 GB; the
+dev box peaks near 12.5 GB because a kernel pool leak holds about 13 GB until a restart).

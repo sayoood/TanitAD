@@ -50,7 +50,7 @@ GOOD_LEVERS = {"w_along_sup": 1.0, "along_sup_windows": "swap", "along_sup_code"
 def NAME(d, ok, **kw):
     """R.name_of with a non-inferior fresh clause unless the test passes its own: the ported tests of the three aged conditions read M-CLEARS / M-NO-EFFECT / M-RAISES as S-LOWERS / S-NO-EFFECT / S-RAISES"""
     kw.setdefault("DF", DF_OK)
-    return NAME(d, ok, **kw)
+    return R.name_of(d, ok, **kw)
 
 
 def GOOD_LOG(n=60, tf=4):
@@ -1328,7 +1328,7 @@ def test_driver_pins_the_own_bytes_read_in_both_heavy_paths_and_the_new_steps():
 # ------------------------------------------------------------------ 2026-12-13: the replay keeps the batches a stopped run finished (offset_replay_resume.py; the bitwise proof is build/resume_proof.py)
 def _resume_tool():
     import importlib.util as iu
-    sp = iu.spec_from_file_location("offset_replay_resume", os.path.dirname(HERE) + "/offset_replay_resume.py")
+    sp = iu.spec_from_file_location("offset_replay_resume", NR + "/offset_replay_resume.py")
     m = iu.module_from_spec(sp)
     sp.loader.exec_module(m)
     return m
@@ -1388,7 +1388,7 @@ def test_mm13_driver_replays_resume_and_memory_stops_do_not_end_the_sequence_aft
     body = src[i:src.index("# ---- 0. P0", i)]
     assert body.count('[PY, "-I", NR + "/offset_replay_resume.py"') == 1 and '"/offset_replay.py"' not in body
     assert "tries=MEM_TRIES, cool_s=MEM_COOL_S" in src and RUN.MEM_TRIES == 40 and RUN.MEM_COOL_S == 120
-    dv = open(os.path.dirname(HERE) + "/dvkey/run_dvkey.py", encoding="utf-8").read()
+    dv = open(NR + "/dvkey/run_dvkey.py", encoding="utf-8").read()
     assert '[H + "/offset_replay_resume.py"]' in dv and '["--key"]' in dv
 
 
@@ -1828,7 +1828,7 @@ def test_headfit_beside_reports_the_split_and_reads_bs_files_in_place(tmp_path):
     fb.mkdir()
     for a in ("BS_s0", "BS_s1", "BS4_s0", "BS4_s1"):
         json.dump({"n": 1100, "g_fit": 0.2, "rows_sha256": "r", "pass": True}, open(f"{fb}/HEADFIT_{a}.json", "w"))
-    r = R.headfit_beside(d, fallback=str(fb))
+    r = R.headfit_beside(d, fallback=fb.as_posix())                           # forward slashes, as the read's real fallback (BS4_DIR) is written
     assert r["arms"]["BSM_s0"]["own_code_rows"]["g_fit"] == 0.4 and r["arms"]["BSM_s0"]["teacher_forced_rows"]["g_fit"] == 0.9
     assert r["arms"]["BS_s0"]["g_fit"] == 0.2 and r["arms"]["BS4_s1"]["source"].endswith("/bs4r/HEADFIT_BS4_s1.json")
     assert r["same_rows_BS_vs_BSM"]["s0"] == {"same_rows": True, "n_BS": 1100, "n_BSM": 1000}
@@ -1848,7 +1848,7 @@ def test_driver_floors_are_the_measured_peak_plus_six_gib():
     marks = ["dvhat_{arm}", 'run("codecarry_read"', "headfit_{arm}", "bs_block_check", '/bsm_engine.py"', 'read_step("read")']
     idx = [src.index(m) for m in marks]
     assert idx == sorted(idx), dict(zip(marks, idx))
-    assert RUN.CC_DIR.endswith("/next_recov/codecarry") and RUN.CC_OUT.endswith("/bsmr/codecarry_out") and 'HERE + "/bsm_codecarry.py", "read"' in src
+    assert RUN.CC_DIR.endswith("/next_recov/codecarry") and RUN.CC_OUT == RUN.HERE + "/codecarry_out" and 'CC_OUT = HERE + "/codecarry_out"' in src and 'HERE + "/bsm_codecarry.py", "read"' in src
 
 
 def test_main_banks_the_primary_with_the_fresh_clause_before_any_secondary():

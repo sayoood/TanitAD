@@ -1,0 +1,30 @@
+
+===== 2026-12-20T07:59:23Z check_mutants_apply: C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I -X utf8 F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsmr/build/check_mutants_apply.py
+mutants 129 not applicable 0
+===== 2026-12-20T07:59:23Z check_mutants_apply rc 0
+
+===== 2026-12-20T07:59:23Z pytest_whole_file: C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I -m pytest -q -x -rf -p no:cacheprovider --basetemp=C:/Users/Admin/deepbank/bsmr_bt/full F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsmr/test_bsm_read.py
+F
+================================== FAILURES ===================================
+_______________ test_names_every_name_reachable_and_boundaries ________________
+
+    def test_names_every_name_reachable_and_boundaries():
+        n = NAME
+>       assert n(D(-1.5, -2.0, -1.2, [-1.4, -1.6]), True) == "M-CLEARS"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_bsm_read.py:64: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+test_bsm_read.py:53: in NAME
+    return NAME(d, ok, **kw)
+           ^^^^^^^^^^^^^^^^^
+test_bsm_read.py:53: in NAME
+    return NAME(d, ok, **kw)
+           ^^^^^^^^^^^^^^^^^
+E   RecursionError: maximum recursion depth exceeded
+!!! Recursion detected (same locals & position)
+=========================== short test summary info ===========================
+FAILED test_bsm_read.py::test_names_every_name_reachable_and_boundaries - Rec...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 0.75s
+===== 2026-12-20T07:59:24Z pytest_whole_file rc 1
