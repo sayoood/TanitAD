@@ -38,7 +38,8 @@ def rig(tmp_path_factory):
         _, m, _rec = W.l8_model(T, base, args)
         m.eval()
         argv = STOP_ARGV + ["--r10-hier-feed", mode] + (["--r10-hier-const", table[0], "--r10-hier-const-md5", table[1]] if mode == "const" else [])
-        out[mode] = (m, {"r10_tgp": G.stamp(m, args), "r10_hier": H.stamp(m, args), "argv": argv})
+        # the WRITER's layout (refc_v3_train.py `"r10_l8": {"tgp","hier","str"}`; refcv7_loader.py:563), not an invented top level
+        out[mode] = (m, {"r10_l8": {"tgp": G.stamp(m, args), "hier": H.stamp(m, args)}, "argv": argv})
     return out
 
 
@@ -97,13 +98,14 @@ def test_RED_A1s_config_and_model_fail_the_s3_check(rig, arm):
 def test_RED_each_mutation_turns_exactly_its_check_red_in_H(rig):
     m, cfg = rig["live"]
     sc = lambda **o: {**cfg, **o}      # noqa: E731
+    l8 = lambda **o: sc(r10_l8={**cfg["r10_l8"], **o})      # noqa: E731
     # config
-    assert _red(_checks("r10s3h", m, sc(r10_tgp={**cfg["r10_tgp"], "built": False})), "config_declares")
+    assert _red(_checks("r10s3h", m, l8(tgp={**cfg["r10_l8"]["tgp"], "built": False})), "config_declares")
     assert _red(_checks("r10s3h", m, sc(argv=[t for t in cfg["argv"] if t != "--uplink-grad" and t != "on"])), "uplink_declared")
     assert _red(_checks("r10s3h", m, sc(argv=cfg["argv"][:-1] + ["const"])), "feed_declared")
-    assert _red(_checks("r10s3h", m, sc(r10_hier={**cfg["r10_hier"], "feed": "const"})), "feed_declared")
-    assert _red(_checks("r10s3h", m, sc(r10_tgp={**cfg["r10_tgp"], "n_params_head": cfg["r10_tgp"]["n_params_head"] + 1})), "heads_built")
-    assert _red(_checks("r10s3h", m, sc(r10_tgp={**cfg["r10_tgp"], "n_params_mod": cfg["r10_tgp"]["n_params_mod"] + 1})), "heads_built")
+    assert _red(_checks("r10s3h", m, l8(hier={**cfg["r10_l8"]["hier"], "feed": "const"})), "feed_declared")
+    assert _red(_checks("r10s3h", m, l8(tgp={**cfg["r10_l8"]["tgp"], "n_params_head": cfg["r10_l8"]["tgp"]["n_params_head"] + 1})), "heads_built")
+    assert _red(_checks("r10s3h", m, l8(tgp={**cfg["r10_l8"]["tgp"], "n_params_mod": cfg["r10_l8"]["tgp"]["n_params_mod"] + 1})), "heads_built")
     # build
     m.train()
     try:

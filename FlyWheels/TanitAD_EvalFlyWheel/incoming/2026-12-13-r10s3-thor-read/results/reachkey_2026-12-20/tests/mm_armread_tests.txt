@@ -1,0 +1,73 @@
+........................................................................ [ 16%]
+........................................................................ [ 32%]
+............s.........................s................................. [ 48%]
+........................................................................ [ 65%]
+...........F....................................................F....... [ 81%]
+..........................................F...F......................... [ 97%]
+.........                                                                [100%]
+================================== FAILURES ===================================
+________ test_PASS_names_the_uplink_off_follow_up_and_is_draft_marked _________
+
+    def test_PASS_names_the_uplink_off_follow_up_and_is_draft_marked():
+        r = run()
+        assert r["outcome"] == "PASS" and r["H1"]["holds"] and r["H2"]["holds"] and r["H3"]["holds"] and r["H4"]["holds"] and r["convergence_guard"]["tripped"] is False
+        assert "uplink-OFF R10-H" in r["named_next_arm"] and "--uplink-grad off" in r["named_next_arm"]
+>       assert r["mark"] == "DRAFT-CARD" and r["card_sealed"] is False and r["presentable"] is False and "not_presentable_reason" in r
+E       AssertionError: assert (None == 'DRAFT-CARD')
+
+FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_outcome.py:103: AssertionError
+_ test_RED_seal_a_card_that_is_sealed_in_the_mutant_is_presentable_but_the_real_one_is_not _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001E5F7F00B40>
+
+    def test_RED_seal_a_card_that_is_sealed_in_the_mutant_is_presentable_but_the_real_one_is_not(monkeypatch):
+>       assert run()["presentable"] is False
+E       assert True is False
+
+FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_outcome.py:541: AssertionError
+____ test_s3_arm_read_green_is_beside_only_unsealed_and_never_presentable _____
+
+pair = {'root': 'C:\\Users\\Admin\\r10reach_fix_1220\\bt_mm_arm\\s3read0\\pair', 'inputs': 'C:\\Users\\Admin\\r10reach_fix_12...rs\\Admin\\r10reach_fix_1220\\bt_mm_arm\\s3read0\\pair\\h\\scores\\r8nt_rb_R8_LEGAL_s1\\r8nt_rb_R8_LEGAL_s1.csv'}, ...}
+tmp_path = WindowsPath('C:/Users/Admin/r10reach_fix_1220/bt_mm_arm/test_s3_arm_read_green_is_besi0')
+
+    def test_s3_arm_read_green_is_beside_only_unsealed_and_never_presentable(pair, tmp_path):
+        h_run = SS.make_s3_run(str(tmp_path), "h", 0)
+        out = str(tmp_path / "out")
+        assert R.main(SS.read_argv(pair, pair["h_build"], out, h_run, pair["sel"], pair["fi"])) == 0          # no --glive-* flags: optional for S3
+        v = json.load(open(os.path.join(out, "R10_R10S3H_S0_VERDICT.json")))
+        assert v["id"] == "R10S3_ARM_VERDICT" and v["status"] == "OK" and v["failed_controls"] == [] and v["run"] == "nt-r10s3h-s0" and v["train_seed"] == 0
+>       assert v["outcome"] == "BESIDE-ONLY" and v["card_sealed"] is False and v["presentable"] is False and "DRAFT" in v["not_presentable_reason"]
+E       AssertionError: assert ('BESIDE-ONLY' == 'BESIDE-ONLY'
+E         
+E           BESIDE-ONLY and True is False)
+
+FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_read.py:121: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"outcome": "BESIDE-ONLY", "status": "OK", "presentable": false, "out": "C:\\Users\\Admin\\r10reach_fix_1220\\bt_mm_arm\\test_s3_arm_read_green_is_besi0\\out\\R10_R10S3H_S0_VERDICT.json"}
+________________________ test_pair_hf_green_same_tree _________________________
+
+pair = {'root': 'C:\\Users\\Admin\\r10reach_fix_1220\\bt_mm_arm\\s3read0\\pair', 'inputs': 'C:\\Users\\Admin\\r10reach_fix_12...rs\\Admin\\r10reach_fix_1220\\bt_mm_arm\\s3read0\\pair\\h\\scores\\r8nt_rb_R8_LEGAL_s1\\r8nt_rb_R8_LEGAL_s1.csv'}, ...}
+tmp_path = WindowsPath('C:/Users/Admin/r10reach_fix_1220/bt_mm_arm/test_pair_hf_green_same_tree0')
+
+    def test_pair_hf_green_same_tree(pair, tmp_path):
+        rc, out = _pair(pair, tmp_path, h_commit=SS.COMMIT_H, f_commit=SS.COMMIT_H)
+        assert rc == 0
+        v = json.load(open(os.path.join(out, "R10S3_HF_PAIR_s0.json")))
+>       assert v["status"] == "OK" and v["failed_controls"] == [] and v["training_seed"] == 0 and v["card_sealed"] is False and v["presentable"] is False
+E       AssertionError: assert ('OK' == 'OK'
+E         
+E           OK and [] == []
+E         
+E         Use -v to get more diff and 0 == 0 and True is False)
+
+FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_read.py:172: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "OK", "presentable": false, "training_seed": 0, "out": "C:\\Users\\Admin\\r10reach_fix_1220\\bt_mm_arm\\test_pair_hf_green_same_tree0\\pf\\out\\R10S3_HF_PAIR_s0.json"}
+=========================== short test summary info ===========================
+FAILED FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_outcome.py::test_PASS_names_the_uplink_off_follow_up_and_is_draft_marked
+FAILED FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_outcome.py::test_RED_seal_a_card_that_is_sealed_in_the_mutant_is_presentable_but_the_real_one_is_not
+FAILED FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_read.py::test_s3_arm_read_green_is_beside_only_unsealed_and_never_presentable
+FAILED FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_s3_read.py::test_pair_hf_green_same_tree
+SKIPPED [1] FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_r10_read.py:393: sealed card not in the export
+SKIPPED [1] FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-07-r10-arm-read\tests\test_r10_read.py:581: sealed card not in the export
+rc=1

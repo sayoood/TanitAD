@@ -243,12 +243,23 @@ def _tgp_functional(tgp, feed):
         return chk("goal_feed_functional", False, f"{type(e).__name__}: {e}")
 
 
+# The trainer (stack/scripts/refc_v3_train.py, `"r10_l8": {"tgp": ..., "hier": ..., "str": ...}`) and the eval loader (stack/tanitad/eval/refcv7_loader.py) write the S3 build stamps
+# NESTED under ONE config.json key.  There is no older writer with top-level r10_tgp / r10_hier keys (checked at tip 75810df8); a top-level read can only ever see "absent".
+CFG_L8_KEY = "r10_l8"
+
+
+def _l8_stamp(cfg_json, name):
+    """``config.json["r10_l8"][name]`` (name: tgp / hier / str) or None."""
+    blk = (cfg_json or {}).get(CFG_L8_KEY)
+    return blk.get(name) if isinstance(blk, dict) else None
+
+
 def check_s3(letter, model, cfg_json=None, expect_tree=None, decoder_src=None, model_src=None, tgp=None, tanitad_file=None, argv_remap=_NOT_GIVEN, battery_code=None):
     """R10S3-READKIT / card sec. 6.3 C-REACH, for ``letter`` h (R10-H, feed ``live``) or f (R10-F, feed ``const``) on a BUILT model. Line numbers are tip bc588869; the S3 launch commit is
     not pinned yet, so the regexes name the wiring, not the line:
       tree_is_arm_tree     the imported ``tanitad`` lives under --expect-tree/stack
-      config_declares      ``config.json[r10_tgp]`` is the build stamp (``refcv10_tgp.stamp``): ``built`` true, t_g, ``n_params_head`` / ``n_params_mod`` / ``n_layers_mod`` ints > 0
-      feed_declared        the run's own argv names ``--r10-hier-feed`` ONCE and it is the arm's (live / const); a ``config.json[r10_hier]`` stamp, if present, agrees
+      config_declares      ``config.json[r10_l8][tgp]`` is the build stamp (``refcv10_tgp.stamp``): ``built`` true, t_g, ``n_params_head`` / ``n_params_mod`` / ``n_layers_mod`` ints > 0
+      feed_declared        the run's own argv names ``--r10-hier-feed`` ONCE and it is the arm's (live / const); a ``config.json[r10_l8][hier]`` stamp, if present, agrees
       uplink_declared      the run's own argv names ``--uplink-grad on`` once (Q10: named in BOTH arms; structurally inert in F)
       heads_built          ``model.r10_tgp`` (params == stamp), ``core.decoder.r10_goal_mod`` (params == stamp), ``core.decoder.r10_goal_sel`` exist, the state_dict carries the three
                            ``KEY_PREFIXES``, and the head's ``t_g`` is the stamp's
@@ -265,15 +276,15 @@ def check_s3(letter, model, cfg_json=None, expect_tree=None, decoder_src=None, m
         tf = (tanitad_file or "").replace("\\", "/")
         want = expect_tree.replace("\\", "/").rstrip("/") + "/stack/"
         out.append(chk("tree_is_arm_tree", tf.startswith(want), f"tanitad at {tf!r}, want under {want!r}"))
-    st = (cfg_json or {}).get("r10_tgp")
+    st = _l8_stamp(cfg_json, "tgp")
     ints = [st.get(k) for k in ("n_params_head", "n_params_mod", "n_layers_mod")] if isinstance(st, dict) else []
     out.append(chk("config_declares", isinstance(st, dict) and st.get("built") is True and isinstance(st.get("t_g"), (int, float)) and len(ints) == 3
                    and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in ints),
-                   f"config.json[r10_tgp]={'absent' if st is None else json.dumps({k: st.get(k) for k in ('built', 't_g', 'n_params_head', 'n_params_mod', 'n_layers_mod')} if isinstance(st, dict) else st)[:200]}"))
+                   f"config.json[r10_l8][tgp]={'absent' if st is None else json.dumps({k: st.get(k) for k in ('built', 't_g', 'n_params_head', 'n_params_mod', 'n_layers_mod')} if isinstance(st, dict) else st)[:200]}"))
     fa = _argv_vals(cfg_json, "--r10-hier-feed")
-    hs = (cfg_json or {}).get("r10_hier")
+    hs = _l8_stamp(cfg_json, "hier")
     hs_feed = hs.get("feed") if isinstance(hs, dict) else None
-    out.append(chk("feed_declared", fa == [feed] and (hs is None or hs_feed == feed), f"argv --r10-hier-feed={fa}, config.json[r10_hier].feed={hs_feed!r}, want {feed!r}"))
+    out.append(chk("feed_declared", fa == [feed] and (hs is None or hs_feed == feed), f"argv --r10-hier-feed={fa}, config.json[r10_l8][hier].feed={hs_feed!r}, want {feed!r}"))
     ua = _argv_vals(cfg_json, "--uplink-grad")
     out.append(chk("uplink_declared", ua == ["on"], f"argv --uplink-grad={ua}, want ['on'] (named in both arms, Q10)"))
     core = getattr(model, "core", None)

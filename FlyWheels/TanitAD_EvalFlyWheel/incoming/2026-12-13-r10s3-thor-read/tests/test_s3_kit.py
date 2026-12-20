@@ -15,7 +15,7 @@ THOR = os.path.join(C.KIT, "thor")
 CODE = os.path.join(C.KIT, "code")
 DERIVED = ["thor_prep3.sh", "thor_s3_navtest_read.sh", "thor_s3_nt.sh", "thor_s3_eq.sh", "thor_s3_mech.sh", "thor_s3_roll_sample.sh", "thor_s3_score_sample.sh"]
 HAND = ["thor_env.sh", "thor_s3_lib.sh", "thor_s3_sample.sh", "thor_s3_d1.sh", "thor_s3_eqhf.sh", "thor_run_queue3.sh", "thor_paths_check3.sh"]
-KNOWN = {"thor_common.sh": "8d14816b", "thor_queue.sh": "db575d84", "x2x3/x2x3_env.sh": "979abeb7", "r10_reach.py": "de3b3b0a", "eq_a1xc.py": "7e5b2428", "thor_navtest_read.sh": "cbaa58c0"}   # MANIFEST.tsv of the first Thor kit
+KNOWN = {"thor_common.sh": "8d14816b", "thor_queue.sh": "db575d84", "x2x3/x2x3_env.sh": "979abeb7", "r10_reach.py": "5c62436c", "eq_a1xc.py": "7e5b2428", "thor_navtest_read.sh": "cbaa58c0"}   # MANIFEST.tsv of the first Thor kit
 
 
 def blob(path):

@@ -1,0 +1,113 @@
+{
+ "_note": "cut from the real R10-H run config.json (2026-12-20): r10_l8 tgp/hier/str stamps, r10_s3_run, and the --r10-*/--uplink-grad/--stop-at-step argv entries only; label/table paths and md5s removed",
+ "r10_l8": {
+  "tgp": {
+   "schema": "tanitad.refcv10_tgp/1",
+   "declared": {
+    "enabled": true,
+    "w": 0.5,
+    "t_g": 4.0,
+    "tf_start": 1.0,
+    "tf_end": 0.5,
+    "drop": 0.1,
+    "d_model": 128,
+    "seed": 0
+   },
+   "built": true,
+   "t_g": 4.0,
+   "slot": 5,
+   "n_params_head": 599428,
+   "n_layers_mod": 4,
+   "n_params_mod": 21504,
+   "sched": [
+    1.0,
+    0.5
+   ],
+   "drop": 0.1,
+   "key_prefixes": [
+    "r10_tgp.",
+    "core.decoder.r10_goal_mod.",
+    "core.decoder.r10_goal_sel."
+   ],
+   "n_cond": 11,
+   "inputs": "detached agent + BEV tokens; nav_1h; measured ego motion; g_str (detached); NO tactical-decoder tensor",
+   "eval_feed": "prediction always"
+  },
+  "hier": {
+   "schema": "tanitad.r10_hier_const/1",
+   "feed": "live",
+   "man_tf": [
+    0.5,
+    0.25
+   ],
+   "feeds": [
+    "F1",
+    "F2",
+    "F3",
+    "F3t",
+    "F4",
+    "F5",
+    "F6",
+    "F7"
+   ],
+   "table_path": null,
+   "table_md5": null,
+   "table_meta": null,
+   "declared": {
+    "feed": "live",
+    "man_tf": "0.5,0.25",
+    "md5": null
+   }
+  },
+  "str": {
+   "schema": "tanitad.r10_str/1",
+   "declared": {
+    "enabled": true,
+    "w": 0.1,
+    "t_s": 10.0,
+    "dist_scale_m": 100.0,
+    "min_bearing_dist_m": 2.0,
+    "pooled_detached": true
+   },
+   "built": true,
+   "bypass_ctx": true,
+   "bypass_tac": false,
+   "t_s": 10.0,
+   "k_fut": 20,
+   "dist_scale_m": 100.0,
+   "min_bearing_dist_m": 2.0,
+   "new_state_dict_keys": 0,
+   "n_params_trained": 67587,
+   "input": "StrategicCtx input DETACHED (v1): the strategic loss trains the strategic modules only",
+   "reaches": "the plan ONLY through z_tac (E4 FiLM); ctx_dec stays None",
+   "labels_md5": "18b3d237d90b68857bfe70682c237357"
+  }
+ },
+ "r10_s3_run": {
+  "reseed": null,
+  "stop_at_step": 21837,
+  "steps": 24956
+ },
+ "argv": [
+  "--r10-tgp",
+  "--r10-tgp-t",
+  "4.0",
+  "--r10-tgp-tf",
+  "1.0,0.5",
+  "--r10-tgp-drop",
+  "0.1",
+  "--r10-man-tf",
+  "0.5,0.25",
+  "--r10-strategic-tac",
+  "--r10-str-labels",
+  "<path>",
+  "--r10-str-labels-md5",
+  "18b3d237d90b68857bfe70682c237357",
+  "--r10-hier-feed",
+  "live",
+  "--uplink-grad",
+  "on",
+  "--stop-at-step",
+  "21837"
+ ]
+}
