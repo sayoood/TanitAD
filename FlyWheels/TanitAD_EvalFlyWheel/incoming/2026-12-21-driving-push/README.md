@@ -42,12 +42,15 @@ The pod copy of A1X-C's read (the score files banked under `2026-12-06-a1xc-read
 ## 4. What is run and what waits
 
 * Done here: the attribution (sec. 2), zero GPU.
-* Running (zero GPU): a read-only inventory of what the R10-RL kit hard-codes to A1X-C, for the R10-H port (`C:/Users/Admin/r10hrl_port/PORT_PLAN.md` when done).
-* **Waits on the PI:** the R10-RL stage-2 navtest read (GPU, no training), then the R10-HRL training run.
+* Done (zero GPU, Sonnet agent, read-only at 81366bae; MM spot-check): the R10-H port inventory, `PORT_PLAN_R10HRL.md`. The MM re-read its one code defect from source: in `stack/scripts/refc_v3_train.py` at 81366bae, `_rlt.attach(model, args)` (it freezes everything but the gen list) runs on the line BEFORE `model.r10_attach(args)` (which builds the L8 modules), so an RL run on an L8 base would build its L8 modules trainable and the RL build would refuse. Fix = reorder, build step 1. Its other findings (L8 keys land frozen in both copies; KT-RL compares no goal key; the `r10rl` gate profile refuses L8 flags) are INHERITED from the agent with file:line, not re-read.
+* ⚠ **Correction to the read cost in sec. 3:** the sealed R10-RL card runs **stage 2** (the offline read: 8 dumps = {sample 2,089, hold 3,968 ESTIMATED} x {RL, A1X-C} x 2 inference seeds) **before stage 3** (navtest, only after OFFLINE-PASS; `PREREG_R10RL.md` sec. 5-6). At R10-H's MEASURED navtest roll rate (24,292 rolls in under 1.6 h on Thor), stage 2 is about 1.5 Thor GPU-h and stage 3 about 1.5 to 3 h (3 if A1X-C must be re-rolled on the same backend): **about 3 to 4.5 GPU-h in all, ESTIMATED**, not the 1.5 h first quoted.
+* **Waits on the PI:** R10-RL's stage 2 (GPU, no training), then stage 3 if it passes, then the R10-HRL build's GPU steps (port plan sec. 6 steps 7-9).
+* **Named risk for R10-HRL (from the port plan, adopted):** RL could raise PDMS by learning to ignore the goal. Its read must carry the TGP cell (`tgp_err_m`) and the K-SHUF / O-TGP4 controls on the RL checkpoint; the R10-RL reader has no TGP cell today (a work item).
 
 ## Files
 
 * `code/pdms_attr.py` — the attribution (stdlib only).
 * `results/attr_r10h_thor.json` — R10-H s0 seed 0 / seed 1 and A1X-C seed 0, all from the Thor reads of 2026-12-20.
+* `PORT_PLAN_R10HRL.md` — the R10-H port inventory (agent, read-only).
 * `results/attr_a1xc_pod.json` — A1X-C seed 0 / 1 from the banked pod read.
 * Neither JSON holds a token; each names only its source CSV file.
