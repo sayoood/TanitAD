@@ -82,18 +82,20 @@ SETS = {
             "P": ("PRIOR", "model-free prior", "extends the past motion, no network", "prior"),
         },
         "title_lines": [
-            "R10-H, the newest model, plans through a 4-second goal point that its tactical level predicts (cyan diamond).",
+            "R10-H plans through its hierarchy: a 10 s position from the strategic level (white star), then a manoeuvre and a 4 s goal point from the tactical level (cyan diamond).",
             "It is not yet better than A1X-C on navtest: 83.75 vs 84.05 PDMS, paired -0.26 / -0.34, intervals include 0.",
         ],
         "facts": [
             "The hierarchy is used. Shuffling the goal point between scenes costs R10-H 21.5 / 20.7 PDMS points (A1, the same test on its own tactical input: 11.1 / 10.4). "
             "Feeding the true 4 s position instead adds only 1.3 / 1.2. Navtrain sample, 2,089 scenes, inference seeds 0 / 1.",
+            "Hierarchy on the six clips: lane keep 226, turn right 35, turn left 15 scenes; cruise 183, brake 87, accelerate 6; 10 s position median 56 m. "
+            "Re-rolled on Thor for this reel; plans equal the scored roll's exactly.",
             "R10-H minus A1X-C over all of navtest (x100, seeds 0 / 1): time-to-collision -0.47 / -0.46 and progress -0.33 / -0.37, separated worse; drivable area not worse. "
             "At seed 0 R10-H is higher in 3,947 scenes, lower in 3,814, equal in 4,385.",
             "Metric families: LONGITUDINAL nothing separated. LATERAL cross-track error smaller at both seeds (better). TACTICAL longitudinal decision correct -0.4 / -0.6 points (worse). "
             "STRATEGIC and distance keeping cannot be scored on NavSim.",
             "The pre-registered scene-type guard fails: left turns -7.2 / -5.9 (64 scenes), any turn -2.5 / -2.6 (223), stopped queues -1.0 / -1.5 (1,607).",
-            "What this does not show: closed-loop driving, or the hierarchy verdict, which compares R10-H with R10-F (the same training without the live goal feed) over two training seeds. One training seed.",
+            "Not shown: closed-loop driving, or the hierarchy verdict (R10-H vs R10-F, the same training without the live goal feed, over two training seeds). One training seed.",
         ],
     },
 }
@@ -125,6 +127,54 @@ def draw_goal(img, clip, k):
         d.text((px, py + 14), f"goal {gx:.0f} m ahead (off view)", font=F(12, True), fill=GOAL, anchor="ma")
 
 
+STRC = (245, 245, 245)
+LAT3 = ("LANE_KEEP", "TURN_L", "TURN_R")
+LON6 = ("FOLLOW", "CRUISE", "BRAKE_TO", "CREEP", "HOLD", "ACCELERATE")
+LAT3N = {"LANE_KEEP": "lane keep", "TURN_L": "turn left", "TURN_R": "turn right"}
+LON6N = {"FOLLOW": "follow", "CRUISE": "cruise", "BRAKE_TO": "brake", "CREEP": "creep", "HOLD": "hold", "ACCELERATE": "accelerate"}
+
+
+def star(d, x, y, r, fill=STRC):
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        rr = r if i % 2 == 0 else r * 0.45
+        pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
+    d.polygon(pts, fill=fill, outline=(0, 0, 0))
+
+
+def draw_str(img, clip, k):
+    """R10-H's strategic output decoded to the ego position 10 s ahead (refcv10_str.py), on the camera pane and the BEV pane."""
+    t = clip.toks[k]
+    sx, sy = clip.D.hx[t]["str_xy10"]
+    d = ImageDraw.Draw(img)
+    c, r, v = clip.cams[t].project_ground(np.array([[sx, sy]], np.float64))
+    if bool(v[0]):
+        x, y = float(c[0]) * N.CAM_S, TITLE_H + float(r[0]) * N.CAM_S
+        if 0 <= x < N.CAM_W and TITLE_H <= y < ROW2_Y:
+            star(d, x, y, 12)
+            d.text((x + 16, y - 14), "10 s", font=F(15, True), fill=STRC, anchor="lm")
+    bx0, by0 = N.BEV_XY
+    ox, oy = bx0 + N.BEV_W / 2, by0 + N.BEV_H - 78
+    px, py = ox - sy * clip.ppm, oy - sx * clip.ppm
+    if bx0 + 8 <= px <= bx0 + N.BEV_W - 8 and by0 + 28 <= py <= by0 + N.BEV_H - 30:
+        star(d, px, py, 11)
+        return
+    dx, dy = px - ox, py - oy
+    cand = [1.0]
+    if dx < 0:
+        cand.append((bx0 + 14 - ox) / dx)
+    if dx > 0:
+        cand.append((bx0 + N.BEV_W - 14 - ox) / dx)
+    if dy < 0:
+        cand.append((by0 + 34 - oy) / dy)
+    f = min(c_ for c_ in cand if c_ > 0)
+    ex, ey = ox + dx * f, oy + dy * f
+    star(d, ex, ey, 9)
+    anc = "ra" if ex > bx0 + N.BEV_W - 120 else ("la" if ex < bx0 + 120 else "ma")
+    d.text((ex, ey + 14), f"10 s: {math.hypot(sx, sy):.0f} m (off view)", font=F(12, True), fill=STRC, anchor=anc)
+
+
 class Data(N.Data):
     def __init__(self, name):
         self.name, self.cfg, self.ema_arm = name, SETS[name], "LEGAL"
@@ -148,6 +198,8 @@ class Data(N.Data):
             z = np.load(A.ARMS[self.cfg["arms"]["W"][0]]["seam"], allow_pickle=False)
             self.tgp = {str(t): (float(g[0]), float(g[1])) for t, g, v in zip(z["token"], z["tgp_xy"], z["tgp_valid"]) if bool(v)}
             assert all(t in self.tgp for lg in self.logs for t in self.wanted[lg]), "a clip scene has no valid goal point"
+            self.hx = json.load(open(HERE.parent / "data" / "hierx_local.json", encoding="utf-8"))
+            assert all(t in self.hx for lg in self.logs for t in self.wanted[lg]), "a clip scene has no hierarchy export"
 
 
 def pooled(D, a):
@@ -197,10 +249,12 @@ def panel_scores(clip, k, d):
     if D.cfg.get("hier"):
         gx, gy = D.tgp[t]
         ex, ey = (float(v) for v in D.plan("W", t)[-1, :2])
+        hx = D.hx[t]
+        la, lo = int(np.argmax(hx["lat3"])), int(np.argmax(hx["lon6"]))
         side = lambda y: f"{abs(y):.1f} m {'left' if y >= 0 else 'right'}"  # noqa: E731
         lines = [("scene", f"log {clip.log}   scene {t}   ego {sp * 3.6:.0f} km/h", DIM),
-                 ("STRATEGIC", f"route command {nav}  (an input; NavSim exports no strategic output)", FG),
-                 ("TACTICAL", f"goal point at 4 s: {gx:.1f} m ahead, {side(gy)}  (cyan diamond)", GOAL),
+                 ("STRATEGIC", f"route {nav} (input)  ->  position in 10 s: {hx['str_xy10'][0]:.0f} m ahead, {side(hx['str_xy10'][1])}  (white star)", FG),
+                 ("TACTICAL", f"{LAT3N[LAT3[la]]} {hx['lat3'][la]:.0%}, {LON6N[LON6[lo]]} {hx['lon6'][lo]:.0%}  ->  goal at 4 s: {gx:.1f} m ahead, {side(gy)}  (diamond)", GOAL),
                  ("OPERATIVE", f"R10-H plan at 4 s: {ex:.1f} m ahead, {side(ey)};  {math.hypot(ex - gx, ey - gy):.1f} m from the goal", THETA)]
         for i, (p, q, col) in enumerate(lines):
             d.text((24, ry - 6 + i * 27), p, font=F(15, True), fill=col if p != "scene" else DIM)
@@ -262,7 +316,7 @@ def compose(clip, k):
     img.paste(N.draw_camera(clip, k), N.CAM_XY)
     d = ImageDraw.Draw(img, "RGBA")
     hier = bool(D.cfg.get("hier"))
-    d.rounded_rectangle([12, TITLE_H + 10, 372 + (40 if hier else 0), TITLE_H + 138 + (28 if hier else 0)], radius=8, fill=(0, 0, 0, 150))
+    d.rounded_rectangle([12, TITLE_H + 10, 372 + (40 if hier else 0), TITLE_H + 138 + (56 if hier else 0)], radius=8, fill=(0, 0, 0, 150))
     for i, (nm, col, dsh) in enumerate([("human driver (logged)", GT, False)] + [(D.cfg["arms"][a][1], COL[a], a == "P") for a in "WEP"]):
         yy = TITLE_H + 30 + i * 28
         if dsh:
@@ -274,6 +328,9 @@ def compose(clip, k):
         yy = TITLE_H + 30 + 4 * 28
         diamond(d, 46, yy, 9)
         d.text((78, yy), "R10-H goal point (tactical, 4 s)", font=F(17, True), fill=FG, anchor="lm")
+        yy += 28
+        star(d, 46, yy, 10)
+        d.text((78, yy), "R10-H position in 10 s (strategic)", font=F(17, True), fill=FG, anchor="lm")
     st = D.inp[clip.toks[k]]["ego_statuses"][-1]
     chip = f"route: {N.NAV_NAMES[int(np.argmax(st['driving_command']))]}   {math.hypot(*st['ego_velocity']) * 3.6:.0f} km/h"
     wch = d.textlength(chip, font=F(22, True)) + 28
@@ -281,6 +338,7 @@ def compose(clip, k):
     d.text((N.CAM_W - 12 - wch / 2, TITLE_H + 30), chip, font=F(22, True), fill=FG, anchor="mm")
     img.paste(N.draw_bev(clip, k), N.BEV_XY)
     if hier:
+        draw_str(img, clip, k)
         draw_goal(img, clip, k)
     d = ImageDraw.Draw(img)
     d.line([(1280, TITLE_H), (1280, ROW2_Y)], fill=EDGE, width=1)

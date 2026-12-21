@@ -29,3 +29,20 @@ One more reel of 4:26, same rule, same six clips (276 scenes), rendered on the C
 * **Clip means (R10-H minus A1X-C):** -0.0, -0.6, +0.1, -2.3, -2.3, -2.3 (pooled -1.1; full set -0.3).
 * **Cards quote:** the mechanism read (`D-R10S3-MECH-READ-1`: goal shuffled -21.5 / -20.7, true 4 s position +1.3 / +1.2, navtrain sample), the navtest sub-scores, the four families and the failed scene-type guard. Tier: open loop, one training seed; not the HIER-1 verdict (that needs R10-F).
 * **Files:** `TanitAD_navtest_R10H_hierarchy_1080p.mp4` (71.3 MB) and `_720p.mp4` (15.1 MB) on the dev box, sha256 in `MANIFEST.json`; the 720p copy was sent to the PI on 2026-12-21. Reproduce: `python -I code/means.py`, then `python -I code/ev_driver.py HIER`.
+
+### 2026-12-21 (later): the strategic and tactical outputs added (PI go: "Yes, run it")
+
+The NavSim bridge does not export R10-H's strategic or manoeuvre outputs, so they were extracted by ONE short diagnostic GPU pass on Thor
+(`code/thor/r10h_hierx_roll.sh` + `code/thor/r10h_hierx.py`): R10-H s0 EMA 21,837, the sealed navtest roll's exact bridge argv, restricted to the
+276 clip scenes, through a wrapper that installs `r10_s3_tgpseam` unchanged and adds a forward hook copying `g_str`, `r8_logp_lat3` and
+`r8_logp_lon6` into each row's diag. Kit GPU protocol (flock, no GPU app, no python, no trainer), checkpoint md5 checked; 132 s of GPU
+(08:25-08:27Z), Thor idle again after. Not a sealed read and not a new result.
+
+* **Faithfulness check (`code/hierx_extract.py`, `data/hierx_check.json`):** at both inference seeds the re-rolled plans (knots and poses) and
+  goal points equal the sealed roll's rows for all 276 scenes, max abs difference 0.0; posteriors sum to 1 within 2e-4.
+* **Strategic (white star):** `g_str` = (cos b, sin b, tanh(d / 100 m)) for the ego position 10 s ahead (`refcv10_str.py`), decoded as
+  d = 100 atanh(g2). On the clips: median 56 m, range 31 to 104 m.
+* **Tactical:** the refcv8 posteriors the planner consumes, lateral (LANE_KEEP, TURN_L, TURN_R) and longitudinal (FOLLOW, CRUISE, BRAKE_TO,
+  CREEP, HOLD, ACCELERATE). Arg-max over the clips: lane keep 226, turn right 35, turn left 15; cruise 183, brake 87, accelerate 6.
+* The per-scene values (`data/hierx_local.json`) and the scene list hold NavSim tokens and stay on the dev box; Thor keeps the rows under
+  `nt/thor_read/r10s3h_s0/hierx/`.
