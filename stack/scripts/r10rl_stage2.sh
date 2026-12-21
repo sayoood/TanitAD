@@ -14,6 +14,11 @@
 # checkpoint the run was built from).  --run-dir: the run's output directory (halt_status.json, DOSE.json, config.json).  Environment (paths on Thor):
 #   R10RL_S2_SAMPLE_TOKENS  the 2,089-token selection-sample list      R10RL_S2_HOLD_TOKENS  the RL-HOLD list under the cap of 50 per log (about 3,968; LITERALS row 3b)
 #   R10RL_IN_INIT R10RL_IN_PROBE_CODE R10RL_IN_METRIC_CACHE R10RL_IN_PDM_CODE_DIR R10RL_BRIDGE_CONFIG R7CODE   (as r10rl_prelaunch.sh)
+#   THE SAMPLE SET HAS ITS OWN SCENES (MM 2026-12-21, after a live refusal "2089 of 2089 asked tokens are not in --inputs"): the selection sample is not in the
+#   pool's inputs or bank, so its four dumps replace the bridge argv's --inputs / --bank1 / --bank1-kind / --v2ep-manifest / --v2ep-rigs / --logs-root with
+#   R10RL_S2_SAMPLE_INPUTS  R10RL_S2_SAMPLE_BANK  R10RL_S2_SAMPLE_BANK_KIND (default navtest)  R10RL_S2_SAMPLE_LOGS, and read R10RL_S2_SAMPLE_METRIC_CACHE
+#   instead of R10RL_IN_METRIC_CACHE (stage 0's sample probe: thor_r10rl_stage0.sh b_probe_sample).  The hold set keeps the bridge argv and R10RL_IN_METRIC_CACHE.
+#   The frame check reads the sample base dump, so it reads R10RL_S2_SAMPLE_METRIC_CACHE too.
 # The bridge argv comes from <probe-code>/probe_bridge.json (the file the in-run probe and the base dump already share); fixed arguments are appended LAST.
 # --config: A1X-C's bridge config (base arm; default R10RL_BRIDGE_CONFIG).  --rl-config: the run's config.json (default <run-dir>/config.json: it carries --r10-rl-split).
 # SEEDS: seed 0 = `--arm R8_LEGAL`, seed 1 = `--arm R8_LEGAL_s1` (the probe derives its scene noise from the arm name: stage 0's convention).
@@ -89,20 +94,26 @@ st_dumps() {
     need_file "$RLCKPT" "--rl-ckpt: the RL run's final EMA checkpoint"; need_file "$INIT" "R10RL_IN_INIT: A1X-C's checkpoint (the base arm)"
     need_file "$RLCFG" "--rl-config (the run's config.json)"; [ -n "$CFG" ] || die "--config / R10RL_BRIDGE_CONFIG (A1X-C's bridge config.json) is required"; need_file "$CFG" "A1X-C's bridge config"
     need_file "${R10RL_S2_SAMPLE_TOKENS:-}" "R10RL_S2_SAMPLE_TOKENS"; need_file "${R10RL_S2_HOLD_TOKENS:-}" "R10RL_S2_HOLD_TOKENS"; need_file "$PCODE/probe_bridge.json" "R10RL_IN_PROBE_CODE/probe_bridge.json"
+    need_file "${R10RL_S2_SAMPLE_INPUTS:-}" "R10RL_S2_SAMPLE_INPUTS (the sample's own inputs: the sample is not in the pool's)"
+    for v in R10RL_S2_SAMPLE_BANK R10RL_S2_SAMPLE_LOGS R10RL_S2_SAMPLE_METRIC_CACHE R10RL_IN_METRIC_CACHE; do [ -d "${!v:-}" ] || die "$v is not a directory: ${!v:-<unset>}"; done
     lpy="$(pyval 'import json,sys; a=json.load(open(sys.argv[1]))["argv"]; print(a[a.index("--r10-label-python")+1])' "$GITARGV")"
     mkdir -p "$S2"; pyval 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["argv"]))' "$PCODE/probe_bridge.json" > "$S2/bridge_argv.txt"
     gpu_take
   fi
   local SIDE=(); [ "$DRY" = 1 ] && SIDE=("<the argv of $PCODE/probe_bridge.json>") || { tr -d '\r' < "$S2/bridge_argv.txt" > "$S2/bridge_argv.lf.txt"; mapfile -t SIDE < "$S2/bridge_argv.lf.txt"; }
+  local SIDE_S=() i=0 side=() mc=""                       # the sample set: the bridge argv minus its scene source, plus the sample's own
+  while [ "$i" -lt "${#SIDE[@]}" ]; do case "${SIDE[$i]}" in --inputs|--bank1|--bank1-kind|--v2ep-manifest|--v2ep-rigs|--logs-root|--metric-cache) i=$((i + 2));; *) SIDE_S+=("${SIDE[$i]}"); i=$((i + 1));; esac; done
+  SIDE_S+=(--inputs "${R10RL_S2_SAMPLE_INPUTS:-<sample-inputs>}" --bank1 "${R10RL_S2_SAMPLE_BANK:-<sample-bank>}" --bank1-kind "${R10RL_S2_SAMPLE_BANK_KIND:-navtest}" --logs-root "${R10RL_S2_SAMPLE_LOGS:-<sample-logs>}")
   for set in $SETS; do for arm in $ARMS; do for seed in $SEEDS; do
     d="$(dump_dir "$set" "$arm" "$seed")"
-    if [ "$set" = sample ]; then tokfile="${R10RL_S2_SAMPLE_TOKENS:-}"; else tokfile="${R10RL_S2_HOLD_TOKENS:-}"; fi
+    if [ "$set" = sample ]; then tokfile="${R10RL_S2_SAMPLE_TOKENS:-}"; side=("${SIDE_S[@]}"); mc="${R10RL_S2_SAMPLE_METRIC_CACHE:-}"
+    else tokfile="${R10RL_S2_HOLD_TOKENS:-}"; side=("${SIDE[@]}"); mc="${R10RL_IN_METRIC_CACHE:-}"; fi
     if [ "$arm" = base ]; then ckpt="$INIT"; cfg="${CFG:-<config>}"; else ckpt="$RLCKPT"; cfg="$RLCFG"; fi
     if [ "$seed" = 0 ]; then armname=R8_LEGAL; else armname=R8_LEGAL_s1; fi
     if [ "$DRY" != 1 ] && grep -qs "ZZR10RL_DONE" "$S2/log/dump_$(basename "$d").log"; then say "$d already complete (marker in its log): skipped"; continue; fi
     LOGF="$S2/log/dump_$(basename "$d").log"
-    run "$PY" "$SCRIPTS/r10rl_probe.py" --parity-n 0 --label-backend pdm --label-workers 10 --label-python "$lpy" --pdm-code-dir "${R10RL_IN_PDM_CODE_DIR:-}" --metric-cache "${R10RL_IN_METRIC_CACHE:-}" \
-        "${SIDE[@]}" --config "$cfg" --arm "$armname" --ckpt "$ckpt" --out "$d" --tokens-file "$tokfile" --mode sample --chains off --full-fan --family-inputs --go-file "${GO:-<go-file>}"
+    run "$PY" "$SCRIPTS/r10rl_probe.py" --parity-n 0 --label-backend pdm --label-workers 10 --label-python "$lpy" --pdm-code-dir "${R10RL_IN_PDM_CODE_DIR:-}" --metric-cache "$mc" \
+        "${side[@]}" --config "$cfg" --arm "$armname" --ckpt "$ckpt" --out "$d" --tokens-file "$tokfile" --mode sample --chains off --full-fan --family-inputs --go-file "${GO:-<go-file>}"
     marker ZZR10RL_DONE
   done; done; done
   say "dumps: ${SETS// /,} x ${ARMS// /,} x seeds ${SEEDS// /,} -> $DUMPS"
@@ -112,7 +123,7 @@ st_frame() {
   [ -n "$FRAMEN" ] && [ -n "$TOLM" ] || die "--frame-n N and --tol-m X are required (no default: the PI's / the card's numbers)"
   [ "$DRY" = 1 ] || { need_file "$(ls "$(dump_dir sample base 0)"/part_*.npz 2>/dev/null | head -n 1)" "run dumps first"; [ ! -e "$FREC" ] || die "$FREC exists: a frame record is never rewritten"; }
   LOGF="$S2/log/frame.log"
-  run "$PY" "$KIT/r10rl_famext_frame.py" check --dump "$(dump_dir sample base 0)" --metric-cache "${R10RL_IN_METRIC_CACHE:-}" --n "$FRAMEN" --tol-m "$TOLM" --out "$FREC"
+  run "$PY" "$KIT/r10rl_famext_frame.py" check --dump "$(dump_dir sample base 0)" --metric-cache "${R10RL_S2_SAMPLE_METRIC_CACHE:-}" --n "$FRAMEN" --tol-m "$TOLM" --out "$FREC"
   if [ "$DRY" != 1 ] && ! grep -q "ZZR10RL_FRAME_OKZZ" "$LOGF"; then say "the frame check did NOT pass (see $FREC): distance keeping is NOT quotable"; echo "ZZR10RLSTAGE2-FRAME-NOTPASSZZ"; exit 11; fi
 }
 st_read() {

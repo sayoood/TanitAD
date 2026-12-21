@@ -864,7 +864,9 @@ def test_D3_the_cli_flags_reach_the_check(tmp_path):
 S2 = KIT / "r10rl_stage2.sh"
 FRAME = _load("r10rl_famext_frame")
 S2_ENV = {"R10RL_IN_INIT": "/c/init.pt", "R10RL_IN_PROBE_CODE": "/c/pc", "R10RL_IN_METRIC_CACHE": "/c/mc", "R10RL_IN_PDM_CODE_DIR": "/c/pdm",
-          "R10RL_S2_SAMPLE_TOKENS": "/c/sample.json", "R10RL_S2_HOLD_TOKENS": "/c/hold.json"}
+          "R10RL_S2_SAMPLE_TOKENS": "/c/sample.json", "R10RL_S2_HOLD_TOKENS": "/c/hold.json",
+          "R10RL_S2_SAMPLE_INPUTS": "/c/sinp.json.gz", "R10RL_S2_SAMPLE_BANK": "/c/sbank", "R10RL_S2_SAMPLE_LOGS": "/c/slogs",
+          "R10RL_S2_SAMPLE_METRIC_CACHE": "/c/smc"}
 S2_BASE = ["--code", "/c/code", "--commit", COMMIT, "--work", "/tmp/w2", "--config", "/c/cfg.json", "--run-dir", "/c/run", "--rl-ckpt", "/c/run/ckpt_ema_1422.pt"]
 
 
@@ -900,6 +902,25 @@ def test_stage2_dry_run_prints_eight_dumps_then_the_frame_check_then_the_read_an
     assert "--halt /c/run/halt_status.json" in out and "--dose /c/run/DOSE.json" in out and "--taniteval-dir /c/code/taniteval" in out
     assert "--mode sample --chains off" in out and "flock" not in out and "ZZR10RLSTAGE2-all-DONEZZ" in out
     assert "--n 32 --tol-m 0.5" in out and "--out /tmp/w2/stage2/read.json" in out
+
+
+def test_stage2_sample_set_reads_its_own_scenes_and_cache_and_the_hold_set_keeps_the_pools():
+    """MM 2026-12-21: the first live run REFUSED with "2089 of 2089 asked tokens are not in --inputs": both sets got the pool's bridge argv and cache."""
+    r = sh2("--dry-run", "all", *S2_BASE, "--frame-n", "32", "--tol-m", "0.5", env_extra=S2_ENV)
+    assert r.returncode == 0, r.stdout + r.stderr
+    dumps = [ln for ln in r.stdout.splitlines() if "r10rl_probe.py" in ln]
+    assert len(dumps) == 8
+    for ln in dumps:
+        if "/dumps/sample_" in ln:
+            assert "--metric-cache /c/smc " in ln and "--inputs /c/sinp.json.gz --bank1 /c/sbank --bank1-kind navtest --logs-root /c/slogs" in ln, ln
+            assert "--tokens-file /c/sample.json" in ln
+        else:
+            assert "/dumps/hold_" in ln and "--metric-cache /c/mc " in ln and "/c/sinp" not in ln and "--tokens-file /c/hold.json" in ln, ln
+    frame = [ln for ln in r.stdout.splitlines() if "r10rl_famext_frame.py check" in ln]
+    assert len(frame) == 1 and "--metric-cache /c/smc " in frame[0] and "dumps/sample_base_s0" in frame[0]
+    src = S2.read_text(encoding="utf-8")
+    assert "--inputs|--bank1|--bank1-kind|--v2ep-manifest|--v2ep-rigs|--logs-root|--metric-cache) i=$((i + 2))" in src      # the scene source is REPLACED, not duplicated
+    assert 'need_file "${R10RL_S2_SAMPLE_INPUTS:-}"' in src and "R10RL_S2_SAMPLE_BANK R10RL_S2_SAMPLE_LOGS R10RL_S2_SAMPLE_METRIC_CACHE" in src
 
 
 def test_stage2_refuses_without_its_inputs_and_never_invents_the_frame_numbers():
