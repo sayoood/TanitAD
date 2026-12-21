@@ -12,8 +12,13 @@ import nv_render as N  # noqa: E402
 ROOT = HERE.parent / "out"
 FF = N.ffmpeg_exe()
 FP = str(Path(FF).with_name("ffprobe.exe"))
-NAMES = {"PROGRESS": "TanitAD_navtest_planner_progress", "BEVPATH": "TanitAD_navtest_bev_path_test", "HIER": "TanitAD_navtest_R10H_hierarchy"}
+NAMES = {"PROGRESS": "TanitAD_navtest_planner_progress", "BEVPATH": "TanitAD_navtest_bev_path_test", "HIER": "TanitAD_navtest_R10H_hierarchy", "HIER2": "TanitAD_navtest_R10H_all_outputs"}
 SETS_RUN = sys.argv[1:] or ["PROGRESS", "BEVPATH"]
+
+
+def RENDER(st):
+    """HIER2 (every R10-H output, 2026-12-21) has its own renderer; the other sets go through ev_render.py."""
+    return [str(HERE / "hier2_render.py")] if st == "HIER2" else [str(HERE / "ev_render.py"), st]
 
 
 def probe(p):
@@ -32,10 +37,10 @@ for st in SETS_RUN:
     todo = [i for i in range(6) if not (clips[i].exists() and "CLIP-OK" in (d / f"clip{i}.log").read_text())] if d.exists() else list(range(6))
     d.mkdir(parents=True, exist_ok=True)
     for g in (todo[:2], todo[2:4], todo[4:]):
-        ps = [subprocess.Popen([sys.executable, "-I", str(HERE / "ev_render.py"), st, "clip", "--clip", str(i), "--out", str(clips[i])], stdout=open(d / f"clip{i}.log", "w"), stderr=subprocess.STDOUT) for i in g]
+        ps = [subprocess.Popen([sys.executable, "-I"] + RENDER(st) + ["clip", "--clip", str(i), "--out", str(clips[i])], stdout=open(d / f"clip{i}.log", "w"), stderr=subprocess.STDOUT) for i in g]
         rcs = [p.wait() for p in ps]
         assert all(r == 0 for r in rcs), (st, list(g), rcs)
-    subprocess.run([sys.executable, "-I", str(HERE / "ev_render.py"), st, "cards", "--out", str(d / "cards")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "-I"] + RENDER(st) + ["cards", "--out", str(d / "cards")], check=True, stdout=subprocess.DEVNULL)
     parts = [d / "cards/title.mp4"] + clips + [d / "cards/closing.mp4"]
     (d / "concat.txt").write_text("".join(f"file '{str(p).replace(chr(92), '/')}'\n" for p in parts), encoding="utf-8")
     t, meta = 0.0, [";FFMETADATA1"]

@@ -46,3 +46,35 @@ The NavSim bridge does not export R10-H's strategic or manoeuvre outputs, so the
   CREEP, HOLD, ACCELERATE). Arg-max over the clips: lane keep 226, turn right 35, turn left 15; cruise 183, brake 87, accelerate 6.
 * The per-scene values (`data/hierx_local.json`) and the scene list hold NavSim tokens and stay on the dev box; Thor keeps the rows under
   `nt/thor_read/r10s3h_s0/hierx/`.
+
+### 2026-12-21 (evening): every R10-H output on screen (PI: "I dont see the trajectory fan in the video, the detected objects and the generated bev map, the emitted tactical and strategic goals ..., the different tactical behaviors")
+
+A second reel, `TanitAD_navtest_R10H_all_outputs`, same six clips (276 scenes). What R10-H emits was mapped from source first
+(`data/R10H_OUTPUT_SPEC.md`, read at code commit a2ebcc5f), then exported by a second short diagnostic GPU pass on Thor
+(`code/thor/r10h_hierx2_roll.sh` + `code/thor/r10h_hierx2.py`): EMA 21,837, the sealed roll's bridge argv, inference seed 0 only, 80 s of
+GPU (08:44-08:46Z), 1.16 GB peak, Thor idle after. The hook copies the small outputs into each row's diag and writes one npz per scene
+(fan, scores, masks, tags; 3D box and 2D agent slots; the BEV map as a uint8 class code). Not a sealed read and not a new result.
+
+* **Checks (`code/hierx2_extract.py`, `data/hierx2_check.json`):** plans and goal points equal the sealed roll, max abs diff 0.0 m; each
+  emitted plan equals the fan candidate at `sel_idx` (0.0 m). The selector picked a base anchor in 275 of 276 scenes.
+* **Fan:** all 149 candidates (117 v0-conditioned anchors + 32 allocated), coloured by each candidate's lateral tag (lane keep / turn left /
+  turn right), opacity by the softmax share of `sel_score_v3`.
+* **BEV map:** `map_hires_logits` decoded by the head's own rule, argmax(z - log w), unobserved cells dimmed. ⚠️ **The map head received no
+  gradient in R10-H** (zerograd gate, b_zero_state list): these are warm-start weights. Orientation was tested on data, not assumed:
+  99.2 % of the logged human path (0.5 to 4 s, lift-valid cells) lies on codes the head calls drivable, against 25.2 % if mirrored.
+  On camera-reached cells, lane lines (4,494) and crosswalks (5,796) cover under 0.01 % of 131,364,025 cells; arrows, edges and
+  hatching none. The map is drivable / sidewalk / no-class in practice.
+* **Objects:** 3D box slots (`box[..., :2]`, not the stale `box3d[..., :2]`). ⚠️ **No slot reaches the head's own presence rule of 0.5 in
+  any of the 276 scenes** (best 0.47, median best 0.14); the reel draws presence >= 0.10 with same-class duplicates within 1.5 m merged,
+  and says so on screen. Ego-frame origin offset between the rig and the ego pose not measured.
+* **Tactical goals:** `tacv6_goal_logits`, the 22 v7 tokens. Only 6 had labels in training (FOLLOW_LANE, TURN_L, TURN_R, YIELD_FOR_TURN_L,
+  YIELD_FOR_TURN_R, STOP_POINT); those are drawn as bars, and the other 16 (all four traffic-light tokens among them) are listed in grey as
+  untrained when they fire. Geometric tactical goals `g_tac` at 2 / 4 / 6 s and the TGP 4 s goal are drawn in the model's view.
+* **Behaviours:** the v6 decoder's 8-way lateral and 8-way longitudinal posteriors, and the selected candidate's (lat3, lon6) tag.
+* **Strategic:** R10-H has no strategic-token head (the v7 strategic tokens exist on the label side only); its strategic output is
+  `g_str`, the 10 s position, shown as the white star.
+* Per-scene data (`hierx2_local.json`, the npz side files) holds NavSim tokens and stays on the dev box; Thor keeps the run under
+  `nt/thor_read/r10s3h_s0/hierx2/`.
+* **Files:** `TanitAD_navtest_R10H_all_outputs_1080p.mp4` (84.7 MB) and `_720p.mp4` (18.8 MB), 4:29, on the dev box, sha256 in
+  `MANIFEST.json`; the 720p copy was sent to the PI on 2026-12-21. Reproduce: `python -I code/hierx2_extract.py`, then
+  `python -I code/ev_driver.py HIER2` (renderer `code/hier2_render.py`).
