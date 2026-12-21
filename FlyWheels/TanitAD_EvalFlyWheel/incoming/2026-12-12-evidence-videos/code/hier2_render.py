@@ -66,7 +66,7 @@ SET["title_lines"] = [
 ]
 SET["facts"] = [
     "Re-rolled on Thor for this reel (276 scenes, inference seed 0): the plans equal the scored navtest roll exactly, and each emitted plan is the fan candidate the selector picked.",
-    "BEV map: its head got no gradient in R10-H (warm-start weights), yet 99.2 % of the human path lies on cells it calls drivable (25 % if mirrored). It separates drivable from not; lane lines and crosswalks cover under 0.01 % of observed cells, arrows, edges and hatching none.",
+    "BEV map: its head got no gradient in R10-H (warm-start weights), yet 99.7 % of the human path lies on cells it calls drivable (66 % if mirrored). It is mostly drivable, sidewalk or no class: lane lines cover 0.05 % and crosswalks 0.03 % of camera-reached cells.",
     "Objects: no detection reaches the head's own presence rule of 0.5 in any scene (best 0.47, median best 0.14); boxes are drawn from 0.10 with duplicates merged. The register records the same symptom for the refcv7 box head (REFCV7-GBO-EARLY).",
     "Goal tokens: 6 of the 22 v7 tokens had labels in training and are shown as decisions; the other 16 (traffic lights, exits, lane changes, ...) are untrained and greyed. No strategic-token head exists; the strategic output is the 10 s position.",
     "Scores over all of navtest are those of the scored roll: time-to-collision and progress separated worse than A1X-C; left turns -7.2 / -5.9. One training seed, open loop; not the hierarchy verdict (that needs R10-F).",
@@ -82,6 +82,14 @@ class Data(E.Data):
 
     def side(self, t):
         return np.load(SIDE / f"hx_{int(self.hx2[t]['hx_idx']):05d}.npz")
+
+
+def lift_fine(lv):
+    """0.25 m lift-valid [400, 240] -> 0.1 m [1000, 600], exactly as map_head_hires.lift_valid_to_fine (nearest-exact, factor 2.5)."""
+    assert lv.shape == (400, 240), lv.shape
+    ir = np.floor((np.arange(1000) + 0.5) * 0.4).astype(int)
+    ic = np.floor((np.arange(600) + 0.5) * 0.4).astype(int)
+    return lv[ir][:, ic]
 
 
 def sig(x):
@@ -160,7 +168,7 @@ def mapimg(z):
     code = z["map_code"]                                    # rows: x = (a + .5) * .1 m forward; cols: y = -30 + (j + .5) * .1 m (col 0 = right)
     rgb = MAPCOL[code]
     lv = z["map_lift_valid"]
-    lvf = np.repeat(np.repeat(lv, 5, 0), 5, 1)[:1000, :600] if lv.shape == (400, 240) else np.ones(code.shape, bool)
+    lvf = lift_fine(lv)
     rgb = np.where(lvf[..., None], rgb, (rgb * 0.35).astype(np.uint8))
     im = Image.fromarray(np.ascontiguousarray(rgb[::-1, ::-1]))   # up = +x, left = +y
     return im.resize((int(60 * PPM), int(100 * PPM)), Image.NEAREST)

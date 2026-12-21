@@ -29,6 +29,14 @@ LON8 = ("FOLLOW", "CRUISE", "YIELD_MERGE", "BRAKE_TO", "CREEP", "HOLD", "ADAPT_S
 DRIVABLE = (1, 2, 3, 4, 6)
 
 
+def lift_fine(lv):
+    """0.25 m lift-valid [400, 240] -> 0.1 m [1000, 600], exactly as map_head_hires.lift_valid_to_fine (nearest-exact, factor 2.5)."""
+    assert lv.shape == (400, 240), lv.shape
+    ir = np.floor((np.arange(1000) + 0.5) * 0.4).astype(int)
+    ic = np.floor((np.arange(600) + 0.5) * 0.4).astype(int)
+    return lv[ir][:, ic]
+
+
 def rows(p, keep):
     out = {}
     with open(p, encoding="utf-8") as f:
@@ -45,6 +53,7 @@ assert set(hx) == keep and set(se) == keep
 inp = json.load(gzip.open(A.INP, "rt", encoding="utf-8"))["tokens"]
 dk = dg = dfan = 0.0
 on = {"spec": [0, 0], "mirror": [0, 0]}
+on_all = [0, 0]
 ndet, nagent, cls_c, goal_pos, lat_c, lon_c, map_frac = [], [], Counter(), Counter(), Counter(), Counter(), Counter()
 loc = {}
 sel_c, sel_kind, sel_lat, sel_lon = Counter(), Counter(), Counter(), Counter()
@@ -61,12 +70,16 @@ for t in WANT:
     sel_lat[("LANE_KEEP", "TURN_L", "TURN_R")[int(z["r8_lat3"][0][sel])]] += 1
     sel_lon[("FOLLOW", "CRUISE", "BRAKE_TO", "CREEP", "HOLD", "ACCELERATE")[int(z["r8_lon6"][0][sel])]] += 1
     code, lv = z["map_code"], z["map_lift_valid"]
-    lvf = np.repeat(np.repeat(lv, 5, 0), 5, 1)[:1000, :600] if lv.shape == (400, 240) else None
+    lvf = lift_fine(lv)
     h = np.asarray(inp[t]["human_future_poses"], np.float64)[:, :2]
     for x, y in h:
+        a0, j0 = int(x / 0.1), int((y + 30.0) / 0.1)
+        if 0 <= a0 < 1000 and 0 <= j0 < 600:
+            on_all[1] += 1
+            on_all[0] += int(code[a0, j0] in DRIVABLE)
         a = int(x / 0.1)
         for nm, j in (("spec", int((y + 30.0) / 0.1)), ("mirror", int((30.0 - y) / 0.1))):
-            if 0 <= a < 1000 and 0 <= j < 600 and (lvf is None or lvf[a, j]):
+            if 0 <= a < 1000 and 0 <= j < 600 and lvf[a, j]:
                 on[nm][1] += 1
                 on[nm][0] += int(code[a, j] in DRIVABLE)
     m = z["box_presence"] >= 0.5
@@ -77,7 +90,7 @@ for t in WANT:
     goal_pos.update(GOALS22[k] for k in np.where(gl >= 0.5)[0])
     lat_c[LAT8[int(np.argmax(r["diag"]["hx_tacv6_lat_logits"]))]] += 1
     lon_c[LON8[int(np.argmax(r["diag"]["hx_tacv6_lon_logits"]))]] += 1
-    vals, cnt = np.unique(code if lvf is None else code[lvf], return_counts=True)
+    vals, cnt = np.unique(code[lvf], return_counts=True)
     map_frac.update({int(v): int(c) for v, c in zip(vals, cnt)})
     loc[t] = {"hx_idx": i, **{k: r["diag"][k] for k in r["diag"] if k.startswith("hx_")}}
 tot = sum(map_frac.values())
@@ -85,6 +98,7 @@ chk = {"n_scenes": len(WANT), "seed": 0,
        "plans_equal_sealed": {"max_abs_diff_knots_m": dk, "max_abs_diff_tgp_m": dg},
        "plan_is_fan_candidate_at_sel_idx": {"max_abs_diff_m": dfan},
        "map_orientation_test": {k: {"human_points_on_drivable": v[0], "human_points_scored": v[1], "share": round(v[0] / max(v[1], 1), 4)} for k, v in on.items()},
+       "map_orientation_spec_all_cells_no_mask": {"human_points_on_drivable": on_all[0], "human_points_scored": on_all[1], "share": round(on_all[0] / max(on_all[1], 1), 4)},
        "detections_per_scene_box3d_presence_ge_0.5": {"median": float(np.median(ndet)), "max": int(np.max(ndet))},
        "detections_per_scene_agent2d_presence_ge_0.5": {"median": float(np.median(nagent)), "max": int(np.max(nagent))},
        "box3d_class_counts": {str(k): v for k, v in sorted(cls_c.items())},
@@ -94,6 +108,8 @@ chk = {"n_scenes": len(WANT), "seed": 0,
                               "lat3_tag": dict(sel_lat), "lon6_tag": dict(sel_lon),
                               "note": "fan indices are per-scene slots whose behaviour tags change from scene to scene; a repeated index is not a repeated trajectory"},
        "map_code_share_in_lift_valid": {str(k): round(v / tot, 4) for k, v in sorted(map_frac.items())},
+       "map_code_cells_in_lift_valid": {str(k): int(v) for k, v in sorted(map_frac.items())}, "lift_valid_cells": int(tot),
+       "lift_valid_upsample": "map_head_hires.lift_valid_to_fine rule (nearest-exact x2.5); the reel before 2026-12-21 evening used x5 + crop (wrong)",
        "source": "diagnostic re-roll 2 of R10-H s0 EMA 21,837 on Thor (r10h_hierx2.py), sealed bridge argv, 276 clip scenes, seed 0, 2026-12-21"}
 D = Path(__file__).resolve().parent.parent / "data"
 (D / "hierx2_check.json").write_text(json.dumps(chk, indent=1), encoding="utf-8")

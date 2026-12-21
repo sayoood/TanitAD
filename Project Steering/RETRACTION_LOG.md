@@ -19397,3 +19397,12 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Damage:** none run; the false sentence stood for about two hours, and the next suite was launched expecting a full pass.
 **Root-cause class:** a failure list read through a truncated print (the first 600 characters showed only supervisor entries) and generalised to the whole list. Read every entry of a failure list before describing it; count by kind.
 **What found it:** the G-SUITE precheck of the next suite, which checks every failure against the pinned environment list instead of against the parent commit.
+
+## RETR-2026-12-21-LIFTMASK (MM 4a3d05)
+
+**Retracted:** the BEV-map numbers in GOALS row D-R10H-OUTPUTS-DIAG-1, the evidence-reel README and the reel's closing card: "99.2 % of the human path on drivable, 25.2 % if mirrored" and "lane 4,494 and crosswalk 5,796 of 131,364,025 lift-valid cells" (the card said lane lines and crosswalks were under 0.01 %, and in an earlier copy that they never appear). Also every frame of the reel sent at ~10:00, which dimmed 13.9 % of the map cells wrongly as "camera did not reach".
+**What is true (MEASURED, `FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-12-12-evidence-videos/data/hierx2_check.json`):** 99.73 % (2,182 / 2,188) on drivable, 66.0 % mirrored; of 148,618,839 lift-valid cells lane 68,559 (0.05 %), crosswalk 41,909 (0.03 %), arrow 2,282, edge 944, hatched 0. The orientation conclusion stands, by a smaller margin.
+**Damage:** three copies of the reel went to the PI with a wrong coverage shading and wrong numbers on the card; the row stood wrong for about one hour. No decision rested on it.
+**Root-cause class:** a resampling factor taken from the wrong grid ratio (x5 where 0.25 m to 0.1 m is x2.5), and a crop (`[:1000, :600]`) that made the shapes agree and so hid the error. Same family as "a derived constant silently changes the experiment". Resample a grid with the model's own function or its exact rule (`map_head_hires.lift_valid_to_fine`, nearest-exact), assert the input shape, and never crop to make shapes match.
+**What found it:** the PI, from one frame: a straight diagonal edge that does not pass through the car, which no camera field of view can produce. The fixed helper now matches the model's function on every cell of all 276 scenes.
+**Same turn, smaller:** two closing-card sentences were corrected before this one: "matches the low-confidence alarm logged since A1" (no such entry; the register row is REFCV7-GBO-EARLY), and "lane lines, crosswalks and edges never appear".

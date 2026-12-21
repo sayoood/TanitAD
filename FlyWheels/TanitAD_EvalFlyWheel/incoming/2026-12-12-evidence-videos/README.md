@@ -61,9 +61,15 @@ GPU (08:44-08:46Z), 1.16 GB peak, Thor idle after. The hook copies the small out
   turn right), opacity by the softmax share of `sel_score_v3`.
 * **BEV map:** `map_hires_logits` decoded by the head's own rule, argmax(z - log w), unobserved cells dimmed. ⚠️ **The map head received no
   gradient in R10-H** (zerograd gate, b_zero_state list): these are warm-start weights. Orientation was tested on data, not assumed:
-  99.2 % of the logged human path (0.5 to 4 s, lift-valid cells) lies on codes the head calls drivable, against 25.2 % if mirrored.
-  On camera-reached cells, lane lines (4,494) and crosswalks (5,796) cover under 0.01 % of 131,364,025 cells; arrows, edges and
-  hatching none. The map is drivable / sidewalk / no-class in practice.
+  99.73 % (2,182 / 2,188) of the logged human path (0.5 to 4 s, lift-valid cells) lies on codes the head calls drivable, against 66.0 % if
+  mirrored (99.73 % also with no mask).
+  Of 148,618,839 camera-reached cells: lane line 68,559 (0.05 %), crosswalk 41,909 (0.03 %), arrow 2,282, edge 944, hatched 0. The map
+  is drivable / sidewalk / no-class in practice.
+* ⚠️ **CORRECTED the same evening (PI spotted a straight diagonal edge in the map pane):** the camera-coverage mask (0.25 m) was first
+  upsampled x5 and cropped, i.e. a quarter of the mask stretched over the whole map; the model's own rule
+  (`map_head_hires.lift_valid_to_fine`) is nearest-exact x2.5. 13.9 % of cells were dimmed wrongly, and the first map numbers (99.2 % /
+  25.2 % mirrored; lane 4,494 and crosswalk 5,796 of 131,364,025) were computed on the wrong mask. The `lift_fine` helper in both scripts
+  now matches the model's function on every cell of all 276 scenes (0 differ), and the reel was re-rendered.
 * **Objects:** 3D box slots (`box[..., :2]`, not the stale `box3d[..., :2]`). ⚠️ **No slot reaches the head's own presence rule of 0.5 in
   any of the 276 scenes** (best 0.47, median best 0.14); the reel draws presence >= 0.10 with same-class duplicates within 1.5 m merged,
   and says so on screen. Ego-frame origin offset between the rig and the ego pose not measured.
@@ -75,6 +81,6 @@ GPU (08:44-08:46Z), 1.16 GB peak, Thor idle after. The hook copies the small out
   `g_str`, the 10 s position, shown as the white star.
 * Per-scene data (`hierx2_local.json`, the npz side files) holds NavSim tokens and stays on the dev box; Thor keeps the run under
   `nt/thor_read/r10s3h_s0/hierx2/`.
-* **Files:** `TanitAD_navtest_R10H_all_outputs_1080p.mp4` (84.7 MB) and `_720p.mp4` (18.8 MB), 4:29, on the dev box, sha256 in
+* **Files:** `TanitAD_navtest_R10H_all_outputs_1080p.mp4` (84.8 MB) and `_720p.mp4` (18.7 MB), 4:29, on the dev box, sha256 in
   `MANIFEST.json`; the 720p copy was sent to the PI on 2026-12-21. Reproduce: `python -I code/hierx2_extract.py`, then
   `python -I code/ev_driver.py HIER2` (renderer `code/hier2_render.py`).
