@@ -52,7 +52,12 @@ CLSCOL = ((255, 110, 110), (255, 150, 60), (255, 150, 60), (255, 120, 140), (255
           (200, 255, 120), (200, 200, 200))
 MAPCOL = np.array([(16, 18, 22), (66, 70, 80), (215, 215, 215), (235, 225, 120), (190, 200, 255), (235, 120, 60), (160, 110, 180), (40, 62, 46)], np.uint8)
 MAPNAMES = ("no class", "drivable", "lane line", "crosswalk", "arrow", "edge", "hatched", "sidewalk")
-DET_SHOW = 0.10
+DET_SHOW = 0.10                            # v1 only (2026-12-21 morning); v2 draws the navtrain-fitted operating point below
+LABELS = Path("C:/Users/Admin/r10hread_1220/detread/pull/det_labels.json")   # LOCAL ONLY: NavSim labels keyed by navtest token
+DETFIT = HERE.parent / "data" / "detfit_display.json"                          # lever 1 (PREREG_DETFIT): per head NMS radius + gate
+P_FLOOR = 0.05
+MATCH_M = 2.0
+HIT, MISS, OUTS, AGC = (90, 230, 120), (255, 170, 60), (150, 150, 150), (90, 220, 255)
 GOALC = E.GOAL
 STRC = E.STRC
 
@@ -71,6 +76,15 @@ SET["facts"] = [
     "Goal tokens: 6 of the 22 v7 tokens had labels in training and are shown as decisions; the other 16 (traffic lights, exits, lane changes, ...) are untrained and greyed. No strategic-token head exists; the strategic output is the 10 s position.",
     "Scores over all of navtest are those of the scored roll: time-to-collision and progress separated worse than A1X-C; left turns -7.2 / -5.9. One training seed, open loop; not the hierarchy verdict (that needs R10-F).",
 ]
+if DETFIT.exists():                       # v2: the objects fact is the lever-1 read (navtrain-fitted point, frozen, read on navtest 1,000)
+    _op = json.load(open(DETFIT, encoding="utf-8"))
+    _b, _a = _op["box"], _op["agent"]
+    SET["head"] = "R10-H on NavSim navtest: everything the model emits, level by level (v2)"
+    SET["facts"][2] = (
+        f"Objects (3-D box head): duplicates removed within {_b['radius_m']:g} m and a presence cut-off of {_b['gate']:.2f}, both fitted on 2,089 "
+        f"navtrain scenes, never on navtest. On 1,000 navtest scenes that frozen point finds {_b['rec']:.0%} of labelled objects at "
+        f"{_b['prec']:.0%} precision (AP@2m {_b['ap_raw']:.2f} -> {_b['ap_nms']:.2f}). No slot reaches the head's own 0.5 rule. Cyan rings: the "
+        f"agent head the planner reads (AP {_a['ap_raw']:.2f} -> {_a['ap_nms']:.2f}); a perfect agent list moved A1's score by only +0.08 (D-EP2B-SCALE-1).")
 E.SETS["HIER2"] = SET
 
 
@@ -79,6 +93,10 @@ class Data(E.Data):
         super().__init__("HIER2")
         self.hx2 = json.load(open(HERE.parent / "data" / "hierx2_local.json", encoding="utf-8"))
         assert all(t in self.hx2 for lg in self.logs for t in self.wanted[lg]), "a clip scene has no full export"
+        self.lab = json.load(open(LABELS, encoding="utf-8"))
+        assert all(t in self.lab for lg in self.logs for t in self.wanted[lg]), "a clip scene has no NavSim label"
+        self.op = json.load(open(DETFIT, encoding="utf-8"))
+        assert self.op["box"]["outcome"].startswith("ADMITTED"), self.op["box"]["outcome"]
 
     def side(self, t):
         return np.load(SIDE / f"hx_{int(self.hx2[t]['hx_idx']):05d}.npz")
@@ -102,18 +120,57 @@ def softmax(x):
     return e / e.sum()
 
 
-def dets(z):
-    """Boxes with presence >= DET_SHOW, greedy-merged: same class within 1.5 m keeps the most present."""
-    p = z["box_presence"]
-    idx = [int(i) for i in np.argsort(-p) if p[i] >= DET_SHOW]
+def nms_keep(p, xy, r):
+    """detection_nms.centre_nms_keep's rule (det_fit.py's vectorised form, equal to the reference loop): slots below P_FLOOR kept; the
+    rest in descending presence, a slot dropped iff within r of an already-kept slot."""
+    hi = p >= P_FLOOR
+    keep = ~hi
+    cand = np.nonzero(hi)[0]
+    order = cand[np.argsort(-p[cand], kind="mergesort")]
+    D = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    sup = np.zeros(len(p), bool)
+    for i in order:
+        if not sup[i]:
+            keep[i] = True
+            sup |= D[i] <= r
+    return keep
+
+
+def in_scope(x, y):
+    return abs(math.atan2(y, x)) <= math.radians(60.0) and 2.5 < x <= 60.0 and abs(y) <= 16.0
+
+
+def dets(z, op, head="box"):
+    """v2: the lever-1 operating point (NMS radius + presence gate fitted on navtrain, PREREG_DETFIT), presence order."""
+    p = z[head + "_presence"].astype(np.float64)
+    bx = z[head + "_box"].astype(np.float64)
+    k = nms_keep(p, bx[:, :2], float(op["radius_m"]))
     out = []
-    for i in idx:
-        x, y, l_, w_ = (float(v) for v in z["box_box"][i])
-        c = int(z["box_cls"][i])
-        if any(o["c"] == c and math.hypot(o["x"] - x, o["y"] - y) < 1.5 for o in out):
+    for i in np.argsort(-p, kind="stable"):
+        if not (k[i] and p[i] >= float(op["gate"])):
             continue
-        out.append({"x": x, "y": y, "l": max(l_, 0.4), "w": max(w_, 0.4), "yaw": float(z["box_yaw"][i]), "c": c, "p": float(p[i])})
+        x, y, l_, w_ = (float(v) for v in bx[i])
+        out.append({"x": x, "y": y, "l": max(l_, 0.4), "w": max(w_, 0.4), "yaw": float(z[head + "_yaw"][i]), "c": int(z[head + "_cls"][i]),
+                    "p": float(p[i]), "tp": False, "scope": in_scope(x, y)})
     return out
+
+
+def labels(D, t, ds):
+    """NavSim labels of the scene ([cx, cy, yaw, l, w, cls]); greedy match of the drawn boxes in presence order, nearest unmatched label
+    within 2 m (det_score.py's matcher) -> det['tp'] and label['hit']."""
+    lb = [{"x": b[0], "y": b[1], "yaw": b[2], "l": max(b[3], 0.4), "w": max(b[4], 0.4), "cls": b[5], "hit": False,
+           "scope": in_scope(b[0], b[1])} for b in D.lab[t]["boxes"]]
+    for o in ds:
+        best, bd = None, MATCH_M
+        for q in lb:
+            if q["hit"]:
+                continue
+            dd = math.hypot(q["x"] - o["x"], q["y"] - o["y"])
+            if dd <= bd:
+                best, bd = q, dd
+        if best is not None:
+            best["hit"], o["tp"] = True, True
+    return lb
 
 
 def corners(o):
@@ -125,7 +182,7 @@ def corners(o):
 
 
 # ----------------------------------------------------------------------------------------------------------------- camera
-def camera(clip, k, z, ds):
+def camera(clip, k, z, ds, lb=()):
     img = N.draw_camera(clip, k).convert("RGBA")
     t = clip.toks[k]
     cam = clip.cams[t]
@@ -138,11 +195,16 @@ def camera(clip, k, z, ds):
         for a, b in G.runs(v):
             if b > a:
                 d.line([(float(c[q]) * CAM_S, float(r[q]) * CAM_S) for q in range(a, b + 1)], fill=FANCOL[int(lat[j])] + (60,), width=1)
+    for q_ in lb:
+        if q_["scope"] and not q_["hit"]:
+            c, r, v = cam.project_ground(np.asarray(corners(q_), np.float64))
+            if bool(np.all(v)):
+                d.polygon([(float(c[q]) * CAM_S, float(r[q]) * CAM_S) for q in range(4)], outline=MISS + (230,), width=2)
     for o in ds:
         c, r, v = cam.project_ground(np.asarray(corners(o), np.float64))
         if bool(np.all(v)):
             pts = [(float(c[q]) * CAM_S, float(r[q]) * CAM_S) for q in range(4)]
-            d.polygon(pts, outline=CLSCOL[o["c"]] + (int(120 + 135 * min(o["p"] / 0.5, 1.0)),), width=2)
+            d.polygon(pts, outline=(HIT if o["tp"] else RED) + (240,), width=3)
     img = Image.alpha_composite(img, ov).convert("RGB")
     d = ImageDraw.Draw(img)
     for xy, kind in ((clip.D.tgp[t], "goal"), (tuple(clip.D.hx[t]["str_xy10"]), "star")):
@@ -174,7 +236,7 @@ def mapimg(z):
     return im.resize((int(60 * PPM), int(100 * PPM)), Image.NEAREST)
 
 
-def model_view(clip, k, z, ds):
+def model_view(clip, k, z, ds, lb=(), ag=()):
     D, t = clip.D, clip.toks[k]
     im = Image.new("RGB", (W_, H_), (10, 11, 14))
     m = mapimg(z)
@@ -187,12 +249,28 @@ def model_view(clip, k, z, ds):
         d.text((MV_X + 6, a[1] - 7), f"{gx} m", font=F(11), fill=DIM)
     d.line([P(0, 0), P(92, 0)], fill=(255, 255, 255, 30), width=1)
     d.polygon([P(x, y) for x, y in ((-0.9, 0.975), (3.95, 0.975), (3.95, -0.975), (-0.9, -0.975))], fill=(90, 110, 150, 200), outline=(190, 205, 235, 255))
-    for q, o in enumerate(ds):
-        col = CLSCOL[o["c"]] + (int(110 + 145 * min(o["p"] / 0.5, 1.0)),)
+    for q_ in lb:                                           # NavSim labels: white = found, orange = missed (scored scope), grey = outside it
+        if not (-2 <= q_["x"] <= 100 and abs(q_["y"]) <= 31):
+            continue
+        col = (OUTS + (110,)) if not q_["scope"] else ((235, 235, 235, 190) if q_["hit"] else MISS + (255,))
+        d.polygon([P(x, y) for x, y in corners(q_)], fill=(None if q_["hit"] or not q_["scope"] else MISS + (60,)), outline=col,
+                  width=(2 if q_["scope"] and not q_["hit"] else 1))
+    for o in ag:                                            # the planner-facing agent head at its own fitted point
+        px, py = P(o["x"], o["y"])
+        d.ellipse([px - 7, py - 7, px + 7, py + 7], outline=AGC + (230,), width=2)
+    nlab = 0
+    for o in ds:
+        col = (HIT if o["tp"] else RED) + (255,)
         d.polygon([P(x, y) for x, y in corners(o)], outline=col, width=2)
-        if q < 6:
-            px, py = P(o["x"], o["y"])
-            d.text((px + 8, py), f"{CLS[o['c']]} {o['p']:.2f}", font=F(11, True), fill=col, anchor="lm")
+        px, py = P(o["x"], o["y"])
+        if o["tp"]:
+            d.ellipse([px - 3, py - 3, px + 3, py + 3], fill=HIT + (255,))
+        else:
+            d.line([(px - 4, py - 4), (px + 4, py + 4)], fill=RED + (255,), width=2)
+            d.line([(px - 4, py + 4), (px + 4, py - 4)], fill=RED + (255,), width=2)
+        if nlab < 6 and MV_X + 8 < px < W_ - 90:
+            d.text((px + 9, py), f"{CLS[o['c']]} {o['p']:.2f}", font=F(11, True), fill=col, anchor="lm")
+            nlab += 1
     fan, lat, sc = z["anchor_traj"][0], z["r8_lat3"][0], z["sel_score_v3"][0]
     pr = softmax(sc)
     order = np.argsort(pr)
@@ -230,7 +308,7 @@ def model_view(clip, k, z, ds):
     dd = ImageDraw.Draw(pane, "RGBA")
     dd.rectangle([0, 0, MV_W, 30], fill=(0, 0, 0, 190))
     dd.text((10, 15), "THE MODEL'S OWN VIEW  (generated BEV map, 10 px/m)", font=F(15, True), fill=FG, anchor="lm")
-    y0 = MV_H - 64
+    y0 = MV_H - 96
     dd.rectangle([0, y0, MV_W, MV_H], fill=(0, 0, 0, 200))
     lx = 10
     for i, nm in ((1, "drivable"), (7, "sidewalk"), (0, "no class")):
@@ -245,7 +323,22 @@ def model_view(clip, k, z, ds):
         lx += 128 if i == 0 else 100
     dd.rectangle([lx + 2, y0 + 33, lx + 12, y0 + 43], outline=GOALC, width=2)
     dd.text((lx + 18, y0 + 38), "tactical goals 2/4/6 s", font=F(12), fill=FG, anchor="lm")
-    dd.text((10, y0 + 55), "map head got no gradient in R10-H (warm-start weights); boxes below the head's 0.5 rule, shown from 0.10", font=F(11), fill=DIM, anchor="lm")
+    ob, oa = D.op["box"], D.op["agent"]
+    lx = 10
+    for kind, nm in (("hit", "box on a labelled object"), ("fp", "box on nothing"), ("miss", "labelled, missed"), ("ag", "planner's agent head")):
+        if kind == "hit":
+            dd.rectangle([lx, y0 + 52, lx + 14, y0 + 64], outline=HIT, width=2)
+            dd.ellipse([lx + 4, y0 + 55, lx + 10, y0 + 61], fill=HIT)
+        elif kind == "fp":
+            dd.rectangle([lx, y0 + 52, lx + 14, y0 + 64], outline=RED, width=2)
+        elif kind == "miss":
+            dd.rectangle([lx, y0 + 52, lx + 14, y0 + 64], outline=MISS, fill=tuple(int(v * 0.3) for v in MISS), width=2)
+        else:
+            dd.ellipse([lx, y0 + 51, lx + 14, y0 + 65], outline=AGC, width=2)
+        dd.text((lx + 20, y0 + 58), nm, font=F(12), fill=FG, anchor="lm")
+        lx += int(dd.textlength(nm, font=F(12))) + 40
+    dd.text((10, y0 + 78), f"boxes: NMS {ob['radius_m']:g} m + cut-off {ob['gate']:.2f} (agent {oa['radius_m']:g} m, {oa['gate']:.2f}), fitted on "
+            f"2,089 navtrain scenes; white = NavSim label", font=F(11), fill=DIM, anchor="lm")
     return pane
 
 
@@ -329,7 +422,7 @@ def hier_panel(clip, k, z, ds, img):
     yy = y0 + 44
     lines = [("fan", "149 = 117 anchors + 32 allocated"), ("selected", f"#{sel} ({'anchor' if kind == 0 else 'allocated'}), score share {pr[sel]:.0%}"),
              ("its behaviour", f"{LAT3N[l3]} + {LON6N[l6]}"), ("plan at 4 s", f"{ex:.1f} m ahead, {abs(ey):.1f} m {'left' if ey >= 0 else 'right'}"),
-             ("to the goal", f"{math.hypot(ex - gx, ey - gy):.1f} m"), ("objects", f"{len(ds)} drawn (0.10+), best {float(z['box_presence'].max()):.2f}")]
+             ("to the goal", f"{math.hypot(ex - gx, ey - gy):.1f} m"), ("objects", objects_line(ds, D.lab_cur))]
     for lab, val in lines:
         d.text((x, yy), lab, font=F(13, True), fill=DIM)
         d.text((x + 100, yy), val, font=F(14, True), fill=FG)
@@ -360,18 +453,28 @@ def hier_panel(clip, k, z, ds, img):
     d.text((x, yy + 4), f"this clip: R10-H {100 * clip.pd['W'].mean():.1f}, A1X-C {100 * clip.pd['E'].mean():.1f}; all navtest 83.8 vs 84.1", font=F(12), fill=GOLD)
 
 
+def objects_line(ds, lb):
+    """In the scored scope (front 120 deg, 2.5-60 m, |y| <= 16 m): boxes on a labelled object / all boxes; labelled objects found / all."""
+    bs = [o for o in ds if o["scope"]]
+    ls = [q for q in lb if q["scope"]]
+    return f"{sum(o['tp'] for o in bs)}/{len(bs)} boxes hit, {sum(q['hit'] for q in ls)}/{len(ls)} labels found"
+
+
 def compose(clip, k):
     D, t = clip.D, clip.toks[k]
     z = D.side(t)
-    ds = dets(z)
+    ds = dets(z, D.op["box"])
+    lb = labels(D, t, ds)
+    ag = dets(z, D.op["agent"], "agent")
+    D.lab_cur = lb
     img = Image.new("RGB", (W_, H_), N.BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W_, TITLE_H], fill=(10, 12, 16))
     d.text((18, 13), SET["head"], font=F(25, True), fill=FG)
     d.text((W_ - 18, 14), f"clip {clip.li + 1} of {len(D.logs)}  |  scene {k + 1}/{clip.n}  |  t = {clip.t_s[k]:.1f} s", font=F(22, True), fill=GOLD, anchor="ra")
-    img.paste(camera(clip, k, z, ds), (0, TITLE_H))
+    img.paste(camera(clip, k, z, ds, lb), (0, TITLE_H))
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([10, TITLE_H + 8, 330, TITLE_H + 158], radius=8, fill=(0, 0, 0, 160))
+    d.rounded_rectangle([10, TITLE_H + 8, 330, TITLE_H + 206], radius=8, fill=(0, 0, 0, 160))
     for i, (nm, col) in enumerate((("human driver (logged)", GT), ("R10-H plan", THETA), ("A1X-C plan (best planner)", EMA), ("model-free prior", PRIOR))):
         yy = TITLE_H + 24 + i * 24
         d.line([(22, yy), (60, yy)], fill=col + (255,), width=5)
@@ -380,14 +483,20 @@ def compose(clip, k):
     d.line([(22, yy), (60, yy)], fill=FANCOL[0] + (200,), width=1)
     d.text((70, yy), "R10-H candidate fan (149)", font=F(15, True), fill=FG, anchor="lm")
     yy += 24
-    d.rectangle([24, yy - 7, 58, yy + 7], outline=CLSCOL[0], width=2)
-    d.text((70, yy), "detected objects (footprint)", font=F(15, True), fill=FG, anchor="lm")
+    d.rectangle([24, yy - 7, 58, yy + 7], outline=HIT, width=3)
+    d.text((70, yy), "detected, on a labelled object", font=F(15, True), fill=FG, anchor="lm")
+    yy += 24
+    d.rectangle([24, yy - 7, 58, yy + 7], outline=RED, width=3)
+    d.text((70, yy), "detected, nothing there", font=F(15, True), fill=FG, anchor="lm")
+    yy += 24
+    d.rectangle([24, yy - 7, 58, yy + 7], outline=MISS, width=2)
+    d.text((70, yy), "labelled object, missed", font=F(15, True), fill=FG, anchor="lm")
     st = D.inp[t]["ego_statuses"][-1]
     chip = f"route: {N.NAV_NAMES[int(np.argmax(st['driving_command']))]}   {math.hypot(*st['ego_velocity']) * 3.6:.0f} km/h"
     wch = d.textlength(chip, font=F(20, True)) + 26
     d.rounded_rectangle([CAM_W - wch - 10, TITLE_H + 8, CAM_W - 10, TITLE_H + 44], radius=8, fill=(0, 0, 0, 170))
     d.text((CAM_W - 10 - wch / 2, TITLE_H + 26), chip, font=F(20, True), fill=FG, anchor="mm")
-    img.paste(model_view(clip, k, z, ds), (MV_X, TITLE_H))
+    img.paste(model_view(clip, k, z, ds, lb, ag), (MV_X, TITLE_H))
     hier_panel(clip, k, z, ds, img)
     d = ImageDraw.Draw(img)
     d.line([(MV_X, TITLE_H), (MV_X, H_)], fill=EDGE, width=1)
@@ -402,14 +511,14 @@ def main():
     ap.add_argument("--clip", type=int, default=0)
     ap.add_argument("--scene", type=int, default=0)
     ap.add_argument("--out")
-    ap.add_argument("--crf", type=int, default=20)
+    ap.add_argument("--crf", type=int, default=16)          # v2 ("high quality", PI 2026-12-21): crf 16, preset slow
     a = ap.parse_args()
     D = Data()
     if a.mode == "still":
         compose(D.clip(a.clip), a.scene).save(a.out)
     elif a.mode == "clip":
         c = D.clip(a.clip)
-        p = N.open_ffmpeg(a.out, N.FPS, a.crf, threads=3)
+        p = N.open_ffmpeg(a.out, N.FPS, a.crf, threads=3, preset="slow")
         N.write_still(p, E.clip_card(c), 3.0)
         for k in range(c.n):
             raw = np.asarray(compose(c, k), np.uint8).tobytes()
@@ -425,7 +534,7 @@ def main():
         clips = [D.clip(i) for i in range(len(D.logs))]
         for nm, img, sec in (("title", E.title_card(D), 10.0), ("closing", E.closing_card(D, clips), 20.0)):
             img.save(out / f"{nm}.png")
-            p = N.open_ffmpeg(out / f"{nm}.mp4", N.FPS, a.crf, threads=2)
+            p = N.open_ffmpeg(out / f"{nm}.mp4", N.FPS, a.crf, threads=2, preset="slow")
             N.write_still(p, img, sec)
             p.stdin.close()
             assert p.wait() == 0

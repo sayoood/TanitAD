@@ -22,6 +22,8 @@ but its presence sits far below the 0.5 gate (recall 3.4 % there).
   in-scope slots per scene blanket the area. The verdict rests on AP (17x the control) and AUROC; the ceiling is reported, not relied on.
 * ⚠️ "Under-confident" does not mean good: AP 0.34 (box) and 0.22 (the planner-facing agent head) with best F1 0.36 / 0.27.
 * The planner does NOT hard-gate at 0.5: `refc_agents.AgentTokenEmbed` scales agent tokens by presence (soft; `agent_presence_hard` false in
-  R10-H's config). So the low absolute presence is a calibration and display matter; the planner-relevant limit is the agent head's quality.
+  R10-H's config). So the low absolute presence is a calibration and display matter. ⛔ CORRECTED 2026-12-21 (RETR-2026-12-21-AGENTLIMIT): this line went on
+  "the planner-relevant limit is the agent head's quality"; D-EP2B-SCALE-1 measured a PERFECT agent list at +0.08 [-0.13, +0.29] PDMS through
+  this wiring (A1), so a better detector is not the driving lever. The display lever is done in `../2026-12-21-r10h-detector-fit/`.
 * Inherited, not made by R10-H: its trainer evals show 4-6 confident box slots for 339 targets and 0 agent slots at every eval from step
   12,500 (warm start) to 21,837.

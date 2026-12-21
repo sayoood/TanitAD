@@ -109,9 +109,9 @@ def ffmpeg_exe():
     return str(c[0])
 
 
-def open_ffmpeg(out, fps=FPS, crf=18, threads=4):
+def open_ffmpeg(out, fps=FPS, crf=18, threads=4, preset="medium"):
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W_}x{H_}", "-r", str(fps), "-i", "-",
-           "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", "-threads", str(threads),
+           "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", "-threads", str(threads),
            "-g", str(fps * 2), "-movflags", "+faststart", str(out)]
     return subprocess.Popen(cmd, stdin=subprocess.PIPE)
 

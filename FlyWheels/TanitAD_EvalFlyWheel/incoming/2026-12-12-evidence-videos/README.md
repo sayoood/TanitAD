@@ -84,3 +84,19 @@ GPU (08:44-08:46Z), 1.16 GB peak, Thor idle after. The hook copies the small out
 * **Files:** `TanitAD_navtest_R10H_all_outputs_1080p.mp4` (84.8 MB) and `_720p.mp4` (18.7 MB), 4:29, on the dev box, sha256 in
   `MANIFEST.json`; the 720p copy was sent to the PI on 2026-12-21. Reproduce: `python -I code/hierx2_extract.py`, then
   `python -I code/ev_driver.py HIER2` (renderer `code/hier2_render.py`).
+
+### 2026-12-21 (night): v2 of the all-outputs reel -- detections at a navtrain-fitted operating point, labelled objects drawn (PI go "Do 1 and 2 and generate a new high quality video")
+* **Objects** now use lever 1 (`../2026-12-21-r10h-detector-fit/`, D-R10H-DETFIT-1): centre NMS 2.5 m + the navtrain P = R presence gate
+  (3-D box head 0.188, agent head 0.170), fitted on 2,089 navtrain scenes, frozen, admitted on navtest 1,000 under Amendment 1 (box AP@2m
+  0.341 -> 0.432, precision 0.40, recall 0.47, 1.11 boxes per detected object). The v1 rule (presence >= 0.10, same-class merge 1.5 m) is gone.
+* **Labelled objects** (NavSim `anns`, ego frame, vehicle / pedestrian / bicycle; local file `det_labels.json`, tokens, dev box only) are drawn
+  under the boxes: a box on a labelled object is GREEN (a dot at its centre), a box on nothing is RED (a cross), a labelled object no box
+  found is ORANGE (scored scope: front 120 deg, 2.5-60 m, |y| <= 16 m; grey outside it). Matching = det_score.py's greedy 2 m rule.
+* **Cyan rings:** the agent head the planner reads, at its own fitted point (it reads the raw soft scores; the rings are a display).
+* The OPERATIVE panel's objects line counts boxes on a label and labels found, in the scored scope. The closing card's objects fact quotes
+  the navtest read and D-EP2B-SCALE-1 (a perfect agent list moved A1 by +0.08 PDMS), so the reel does not imply a driving gain.
+* **High quality:** clips encoded x264 CRF 16, preset slow (v1: CRF 20, medium); the 720p phone copy CRF 22 (v1: 25).
+  `TanitAD_navtest_R10H_all_outputs_v2_1080p.mp4` (110.0 MB) and `_v2_720p.mp4` (23.8 MB), 4:29, sha256 in `MANIFEST.json`; the 720p
+  copy was sent to the PI. v1 files stay on the dev box; v1's intermediate clips (85 MB) were deleted (re-creatable).
+* Reproduce: `python code/ev_driver.py HIER2` (`python -I` no longer works on the dev box: numpy is in the user site, which `-I` disables;
+  the driver now starts its renderers without `-I`). Needs `data/detfit_display.json` (in this package) and the local label file.
