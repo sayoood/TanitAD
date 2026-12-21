@@ -6,6 +6,7 @@ X = "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navte
 XC = "C:/Users/Admin/r10read_dev/a1xc_w/navtest/x4c/navtest/xc"
 BARS = "C:/Users/Admin/refcv8_pf/navsim_ckpt/pkg/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-10-19-refcv8-navsim/code/navsim_bars8.py"
 INP = "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/navtest/inputs/navtest_inputs.json.gz"
+H10 = "C:/Users/Admin/r10hread_1220/pull"
 
 
 def _a(root, tag, arm="R8_LEGAL", s1=True):
@@ -22,6 +23,9 @@ ARMS = {
     "R8": _a(f"{X}/r8off", "r8off"),
     "A1KNOCK": _a(f"{X}/a1knock", "a1knock"),
     "PRIOR": {"seam": f"{X}/prior/bridge_navtest/seam_PRIOR_ha0p.npz", "csv": f"{X}/floors/scores_navtest/r8nt_pod_PRIOR_ha0p/r8nt_pod_PRIOR_ha0p.csv"},
+    # 2026-12-21: R10-H s0 (EMA 21,837) and A1X-C (EMA 21,837), BOTH rolled and scored on Thor -- the pair of D-R10S3H-NAVTEST-READ-1
+    "R10H": _a(f"{H10}/h0/navtest/r3h", "r3h"),
+    "A1XC_T": _a(f"{H10}/a1xc/xc", "xc"),
 }
 
 

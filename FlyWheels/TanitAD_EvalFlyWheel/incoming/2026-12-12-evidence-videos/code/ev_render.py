@@ -71,7 +71,58 @@ SETS = {
             "A1 is the checkpoint before A1X-C, where the test was run. One training seed.",
         ],
     },
+    "HIER": {
+        "hier": True,
+        "card_head": "R10-H and its hierarchy on NavSim navtest",
+        "head": "R10-H, the newest TanitAD model, and its hierarchy on NavSim navtest",
+        "sub": "R10-H (live hierarchy) vs A1X-C (best planner so far) vs a model-free prior",
+        "arms": {
+            "W": ("R10H", "R10-H (live hierarchy)", "A1X-C's training + the tactical goal feed", "R10-H"),
+            "E": ("A1XC_T", "A1X-C (best planner)", "the reference, no live goal feed", "A1X-C"),
+            "P": ("PRIOR", "model-free prior", "extends the past motion, no network", "prior"),
+        },
+        "title_lines": [
+            "R10-H, the newest model, plans through a 4-second goal point that its tactical level predicts (cyan diamond).",
+            "It is not yet better than A1X-C on navtest: 83.75 vs 84.05 PDMS, paired -0.26 / -0.34, intervals include 0.",
+        ],
+        "facts": [
+            "The hierarchy is used. Shuffling the goal point between scenes costs R10-H 21.5 / 20.7 PDMS points (A1, the same test on its own tactical input: 11.1 / 10.4). "
+            "Feeding the true 4 s position instead adds only 1.3 / 1.2. Navtrain sample, 2,089 scenes, inference seeds 0 / 1.",
+            "R10-H minus A1X-C over all of navtest (x100, seeds 0 / 1): time-to-collision -0.47 / -0.46 and progress -0.33 / -0.37, separated worse; drivable area not worse. "
+            "At seed 0 R10-H is higher in 3,947 scenes, lower in 3,814, equal in 4,385.",
+            "Metric families: LONGITUDINAL nothing separated. LATERAL cross-track error smaller at both seeds (better). TACTICAL longitudinal decision correct -0.4 / -0.6 points (worse). "
+            "STRATEGIC and distance keeping cannot be scored on NavSim.",
+            "The pre-registered scene-type guard fails: left turns -7.2 / -5.9 (64 scenes), any turn -2.5 / -2.6 (223), stopped queues -1.0 / -1.5 (1,607).",
+            "What this does not show: closed-loop driving, or the hierarchy verdict, which compares R10-H with R10-F (the same training without the live goal feed) over two training seeds. One training seed.",
+        ],
+    },
 }
+GOAL = (70, 215, 255)
+
+
+def diamond(d, x, y, r):
+    d.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill=GOAL, outline=(0, 0, 0))
+
+
+def draw_goal(img, clip, k):
+    """R10-H's tactical goal point (seam tgp_xy, ego frame, 4 s) on the camera pane and the BEV pane."""
+    t = clip.toks[k]
+    gx, gy = clip.D.tgp[t]
+    d = ImageDraw.Draw(img)
+    c, r, v = clip.cams[t].project_ground(np.array([[gx, gy]], np.float64))
+    if bool(v[0]):
+        x, y = float(c[0]) * N.CAM_S, TITLE_H + float(r[0]) * N.CAM_S
+        if 0 <= x < N.CAM_W and TITLE_H <= y < ROW2_Y:
+            diamond(d, x, y, 11)
+            d.text((x + 16, y), "goal 4 s", font=F(16, True), fill=GOAL, anchor="lm")
+    bx0, by0 = N.BEV_XY
+    px, py = bx0 + N.BEV_W / 2 - gy * clip.ppm, by0 + N.BEV_H - 78 - gx * clip.ppm
+    if bx0 + 8 <= px <= bx0 + N.BEV_W - 8 and by0 + 28 <= py <= by0 + N.BEV_H - 30:
+        diamond(d, px, py, 10)
+    else:
+        px, py = min(max(px, bx0 + 14), bx0 + N.BEV_W - 14), min(max(py, by0 + 34), by0 + N.BEV_H - 34)
+        diamond(d, px, py, 7)
+        d.text((px, py + 14), f"goal {gx:.0f} m ahead (off view)", font=F(12, True), fill=GOAL, anchor="ma")
 
 
 class Data(N.Data):
@@ -93,6 +144,10 @@ class Data(N.Data):
         self.logs = list(self.wanted.keys())
         self.n_eligible = len(self.logs)
         self.sel = {lg: {"tier": "", "rank": i + 1} for i, lg in enumerate(self.logs)}
+        if self.cfg.get("hier"):
+            z = np.load(A.ARMS[self.cfg["arms"]["W"][0]]["seam"], allow_pickle=False)
+            self.tgp = {str(t): (float(g[0]), float(g[1])) for t, g, v in zip(z["token"], z["tgp_xy"], z["tgp_valid"]) if bool(v)}
+            assert all(t in self.tgp for lg in self.logs for t in self.wanted[lg]), "a clip scene has no valid goal point"
 
 
 def pooled(D, a):
@@ -139,6 +194,18 @@ def panel_scores(clip, k, d):
     st = D.inp[t]["ego_statuses"][-1]
     sp = math.hypot(*st["ego_velocity"])
     nav = N.NAV_NAMES[int(np.argmax(st["driving_command"]))]
+    if D.cfg.get("hier"):
+        gx, gy = D.tgp[t]
+        ex, ey = (float(v) for v in D.plan("W", t)[-1, :2])
+        side = lambda y: f"{abs(y):.1f} m {'left' if y >= 0 else 'right'}"  # noqa: E731
+        lines = [("scene", f"log {clip.log}   scene {t}   ego {sp * 3.6:.0f} km/h", DIM),
+                 ("STRATEGIC", f"route command {nav}  (an input; NavSim exports no strategic output)", FG),
+                 ("TACTICAL", f"goal point at 4 s: {gx:.1f} m ahead, {side(gy)}  (cyan diamond)", GOAL),
+                 ("OPERATIVE", f"R10-H plan at 4 s: {ex:.1f} m ahead, {side(ey)};  {math.hypot(ex - gx, ey - gy):.1f} m from the goal", THETA)]
+        for i, (p, q, col) in enumerate(lines):
+            d.text((24, ry - 6 + i * 27), p, font=F(15, True), fill=col if p != "scene" else DIM)
+            d.text((140, ry - 6 + i * 27), q, font=F(16, p == "STRATEGIC" or p == "TACTICAL" or p == "OPERATIVE"), fill=FG if p != "scene" else DIM)
+        return
     for i, (p, q) in enumerate([("log", clip.log), ("scene", t), ("route", f"{nav}    ego speed {sp * 3.6:.0f} km/h")]):
         d.text((24, ry + i * 26), p, font=F(15, True), fill=DIM)
         d.text((90, ry + i * 26), q, font=F(16, mono=True), fill=FG)
@@ -194,7 +261,8 @@ def compose(clip, k):
     d.text((W_ - 18, 14), f"clip {clip.li + 1} of {len(D.logs)}  |  scene {k + 1}/{clip.n}  |  t = {clip.t_s[k]:.1f} s", font=F(22, True), fill=GOLD, anchor="ra")
     img.paste(N.draw_camera(clip, k), N.CAM_XY)
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([12, TITLE_H + 10, 372, TITLE_H + 138], radius=8, fill=(0, 0, 0, 150))
+    hier = bool(D.cfg.get("hier"))
+    d.rounded_rectangle([12, TITLE_H + 10, 372 + (40 if hier else 0), TITLE_H + 138 + (28 if hier else 0)], radius=8, fill=(0, 0, 0, 150))
     for i, (nm, col, dsh) in enumerate([("human driver (logged)", GT, False)] + [(D.cfg["arms"][a][1], COL[a], a == "P") for a in "WEP"]):
         yy = TITLE_H + 30 + i * 28
         if dsh:
@@ -202,12 +270,18 @@ def compose(clip, k):
         else:
             d.line([(24, yy), (68, yy)], fill=col + (255,), width=6)
         d.text((78, yy), nm, font=F(17, True), fill=FG, anchor="lm")
+    if hier:
+        yy = TITLE_H + 30 + 4 * 28
+        diamond(d, 46, yy, 9)
+        d.text((78, yy), "R10-H goal point (tactical, 4 s)", font=F(17, True), fill=FG, anchor="lm")
     st = D.inp[clip.toks[k]]["ego_statuses"][-1]
     chip = f"route: {N.NAV_NAMES[int(np.argmax(st['driving_command']))]}   {math.hypot(*st['ego_velocity']) * 3.6:.0f} km/h"
     wch = d.textlength(chip, font=F(22, True)) + 28
     d.rounded_rectangle([N.CAM_W - wch - 12, TITLE_H + 10, N.CAM_W - 12, TITLE_H + 50], radius=8, fill=(0, 0, 0, 170))
     d.text((N.CAM_W - 12 - wch / 2, TITLE_H + 30), chip, font=F(22, True), fill=FG, anchor="mm")
     img.paste(N.draw_bev(clip, k), N.BEV_XY)
+    if hier:
+        draw_goal(img, clip, k)
     d = ImageDraw.Draw(img)
     d.line([(1280, TITLE_H), (1280, ROW2_Y)], fill=EDGE, width=1)
     panel_scores(clip, k, d)
@@ -236,7 +310,7 @@ def _wrap(d, y, txt, width, size, fill=FG, bold=False, lh=1.42, x=None):
 
 def title_card(D):
     img, d = N.card_base()
-    d.text((W_ // 2, 120), D.cfg["head"], font=F(56, True), fill=FG, anchor="mm")
+    d.text((W_ // 2, 120), D.cfg.get("card_head", D.cfg["head"]), font=F(56, True), fill=FG, anchor="mm")
     d.text((W_ // 2, 190), D.cfg["sub"], font=F(28), fill=DIM, anchor="mm")
     y = 280
     for ln in D.cfg["title_lines"]:
@@ -280,7 +354,7 @@ def closing_card(D, clips):
     for lab, n, v in (("", "276", {a: pooled(D, a) for a in "WEP"}), ("", "12,146", {a: full(D, a, "mean") for a in "WEP"})):
         nm0 = "six clips together" if n == "276" else "all of navtest (mean of both inference seeds)"
         for (nm, x), s in zip(cols, [lab, nm0, n, f"{v['W']:.1f}", f"{v['E']:.1f}", f"{v['P']:.1f}", f"{v['W'] - v['E']:+.1f}"]):
-            d.text((x, y), s, font=F(21, True, nm not in ("clip", "log")), fill=GOLD if nm == "orange minus magenta" else FG, anchor="la" if nm in ("clip", "log") else "ra")
+            d.text((x, y), s, font=F(21, True, nm not in ("clip", "log")), fill=(GOLD if v["W"] - v["E"] >= 0 else RED) if nm == "orange minus magenta" else FG, anchor="la" if nm in ("clip", "log") else "ra")
         y += 34
     y += 36
     for ln in D.cfg["facts"]:
