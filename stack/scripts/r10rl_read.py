@@ -53,6 +53,9 @@ RUN-SIDE INPUTS (optional; absent = named as missing, never assumed clean):
   pass when (y - x) x 100 >= 1.0) or {"rise_points": r}.
 
 FAMILIES (binding; ADE-style pooling is never done, each family is its own block with its n):
+  THE HUMAN PLAN (LONGITUDINAL target speed, LATERAL, TACTICAL): `gt_plan` where `human_present` holds; when the probe ran without `--human-knots` (stage 2 did:
+                human_present False on every token, MEASURED 2026-12-21) the dump's own `gt_future` x y (the export's human_future_poses, the family inputs), on the
+                tokens with gt_future_present in both arms; each cell names its source in `human_plan` (MM 2026-12-21, report-only families, no clause reads them).
   LONGITUDINAL  target-speed error (last-segment speed of the pick vs the human plan) COMPUTED when `feat_plan` and `gt_plan` are present;
                 distance keeping (headway / time gap / TTC / time gap at 2 s of the pick against the lead agent of its own corridor, per CAP-5 slice; famext, ported
                 in `tanitad/eval/r10rl_families.py`) COMPUTED, REPORT-ONLY, when the dump carries the family inputs (`lead_grid`, `lead_len`, `lead_n`, `gt_future`,
@@ -199,6 +202,27 @@ def gs_terms(rl_pd: np.ndarray, base_pd: np.ndarray, k0: np.ndarray, k1: np.ndar
     return {"G": g, "S": s, "total": total, "residual": float(np.max(np.abs(g + s - total))) if len(g) else 0.0}
 
 
+HUMAN_SRC_KNOTS = "gt_plan: the probe's --human-knots map"
+HUMAN_SRC_FUTURE = ("gt_future: the dump's logged human future (the export's human_future_poses, x y of [8, 3], ego rear-axle frame, 0.5 s knots; the frame check "
+                    "compares it with the NAVSIM log), on the tokens where gt_future_present holds in both arms")
+
+
+def human_plan_from_future(base: dict, rl: dict, n: int) -> tuple:
+    """-> (plan [n, 16], mask [n], None) from the dump's `gt_future`, or (None, None, why).  The two arms read the same scenes, so their gt_future must agree."""
+    gb, pb, gr, pr = base.get("gt_future"), base.get("gt_future_present"), rl.get("gt_future"), rl.get("gt_future_present")
+    if gb is None or gr is None or pb is None or pr is None:
+        return None, None, "the dump has no gt_future / gt_future_present (dump with --full-fan --family-inputs)"
+    gb, gr = np.asarray(gb, np.float64), np.asarray(gr, np.float64)
+    if gb.shape != gr.shape or gb.ndim != 3 or gb.shape[0] != n or gb.shape[2] < 2:
+        return None, None, f"gt_future shapes {gb.shape} / {gr.shape}, need [{n}, T, >=2]"
+    m = np.asarray(pb, bool) & np.asarray(pr, bool)
+    if not m.any():
+        return None, None, "gt_future_present is False on every token"
+    if not np.isfinite(gb[m, :, :2]).all() or float(np.max(np.abs(gb[m, :, :2] - gr[m, :, :2]))) > 1e-4:
+        return None, None, "the two arms' gt_future differ or are not finite (not the same scenes)"
+    return gb[:, :, :2].reshape(n, -1), m, None
+
+
 def _plan(x, name):
     x = np.asarray(x, np.float64)
     return x.reshape(len(x), -1, 2)
@@ -236,24 +260,25 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
     out = {"STRATEGIC": strat}
     gt = base.get("gt_plan") if base.get("gt_plan") is not None else rl.get("gt_plan")
     need = [c for c in ("feat_plan",) if base.get(c) is None or rl.get(c) is None]
-    why = None
+    why, mask, src_note = None, None, HUMAN_SRC_KNOTS
     if need:
         why = "the dump has no feat_plan (the pick's plan) in both arms"
-    elif gt is None:
-        why = "the dump has no gt_plan (the human plan geometry) so no accuracy against an executed plan can be computed"
+    if not why and gt is not None:
+        mask = np.ones(n, bool)
+        for src in (base, rl):
+            if src.get("human_present") is not None:
+                mask &= np.asarray(src["human_present"], bool)
+    if not why and (gt is None or not mask.any()):               # MM 2026-12-21: no --human-knots map -> the dump's own logged future, when it has one
+        fut, fmask, fwhy = human_plan_from_future(base, rl, n)
+        if fut is not None:
+            gt, mask, src_note = fut, fmask, HUMAN_SRC_FUTURE
+        elif gt is None:
+            why = f"the dump has no gt_plan (the human plan geometry) so no accuracy against an executed plan can be computed; gt_future: {fwhy}"
+        else:                                                     # MM 2026-12-15: no token has a human plan -> UNAVAILABLE, never a crash
+            why = f"no token in this cell has a human plan (human_present is False on all), so no accuracy against an executed plan can be computed; gt_future: {fwhy}"
     if why:
         for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
             out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": why}
-        out["LONGITUDINAL"]["distance_keeping"] = dk
-        return out
-    mask = np.ones(n, bool)
-    for src in (base, rl):
-        if src.get("human_present") is not None:
-            mask &= np.asarray(src["human_present"], bool)
-    if not mask.any():                                            # MM 2026-12-15: no token has a human plan -> UNAVAILABLE, never a crash
-        for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
-            out[fam] = {"status": "UNAVAILABLE", "n": n, "reason": "no token in this cell has a human plan (human_present is False on all), "
-                                                                     "so no accuracy against an executed plan can be computed"}
         out["LONGITUDINAL"]["distance_keeping"] = dk
         return out
     pb, pr, pg =(_plan(x[mask] if x is not None else None, "p") for x in (base["feat_plan"], rl["feat_plan"], gt))
@@ -306,6 +331,8 @@ def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) ->
                            "note": "delta > 0 means the RL arm's error is smaller"}
     out["LATERAL"] = {"status": "COMPUTED", "n": nm, "metrics": lat, "note": "delta > 0 means the RL arm's error is smaller; yaw rate and curvature masked on segments < 0.25 m"}
     out["TACTICAL"] = {"status": "COMPUTED", "n": nm, "metrics": tac, "note": "delta > 0 means the RL arm's pick matches the executed manoeuvre more often; thresholds are sealed in PREREG_R10RL v2.1"}
+    for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
+        out[fam]["human_plan"] = src_note
     return out
 
 

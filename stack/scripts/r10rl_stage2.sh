@@ -20,7 +20,9 @@
 #   instead of R10RL_IN_METRIC_CACHE (stage 0's sample probe: thor_r10rl_stage0.sh b_probe_sample).  The hold set keeps the bridge argv and R10RL_IN_METRIC_CACHE.
 #   The frame check reads the sample base dump, so it reads R10RL_S2_SAMPLE_METRIC_CACHE too.
 # The bridge argv comes from <probe-code>/probe_bridge.json (the file the in-run probe and the base dump already share); fixed arguments are appended LAST.
-# --config: A1X-C's bridge config (base arm; default R10RL_BRIDGE_CONFIG).  --rl-config: the run's config.json (default <run-dir>/config.json: it carries --r10-rl-split).
+# --config: A1X-C's bridge config (base arm; default R10RL_BRIDGE_CONFIG).  --rl-config: the RL arm's bridge config, default THE --config NAMED IN
+# <probe-code>/probe_bridge.json (the split bridge config: A1X-C's bridge config + --r10-rl-split, the file the in-run probe and stage 3 load).
+# NOT the run's config.json: its argv names the RL trainer's agent-join files, which the eval loader refuses (MM 2026-12-21, live refusal).
 # SEEDS: seed 0 = `--arm R8_LEGAL`, seed 1 = `--arm R8_LEGAL_s1` (the probe derives its scene noise from the arm name: stage 0's convention).
 # FRAME CHECK: `--frame-n N --tol-m X` have NO default (the PI's / the card's numbers).  `read` refuses without a PASS record unless `--no-frame-check`, which runs the read and
 # writes DK_NOT_QUOTABLE.txt next to read.json: the distance-keeping rows may then not be quoted.
@@ -56,7 +58,6 @@ case " $VALID " in *" $STAGE "*) ;; *) echo "usage: r10rl_stage2.sh [--dry-run] 
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "--commit must be 40 lowercase hex digits"
 C12="${COMMIT:0:12}"
 [ -n "$WORK" ] || WORK="$OUTROOT/r10rl_kit/$C12"
-[ -n "$RLCFG" ] || RLCFG="$RUNDIR/config.json"
 SCRIPTS="$CODE/stack/scripts"; KIT="$HERE"; [ -f "$KIT/r10rl_read.py" ] || KIT="$SCRIPTS"
 GITARGV="$CODE/stack/ops/runs.d/nt-r10rl-s0.argv.json"
 S2="$WORK/stage2"; DUMPS="$S2/dumps"; READ="$S2/read.json"; FREC="$S2/frame_record.json"
@@ -88,11 +89,13 @@ dump_dir() { echo "$DUMPS/$1_$2_s$3"; }                    # set arm seed
 st_dumps() {
   live_guard
   local lpy tokvar tokfile ckpt cfg arm d
-  if [ "$DRY" = 1 ]; then lpy="<--r10-label-python of the git argv>"
+  if [ "$DRY" = 1 ]; then lpy="<--r10-label-python of the git argv>"; [ -n "$RLCFG" ] || RLCFG="<the --config of probe_bridge.json>"
   else
     need_file "$RUNDIR/halt_status.json" "the pilot has not finished: the trainer writes it on EVERY ending"
     need_file "$RLCKPT" "--rl-ckpt: the RL run's final EMA checkpoint"; need_file "$INIT" "R10RL_IN_INIT: A1X-C's checkpoint (the base arm)"
-    need_file "$RLCFG" "--rl-config (the run's config.json)"; [ -n "$CFG" ] || die "--config / R10RL_BRIDGE_CONFIG (A1X-C's bridge config.json) is required"; need_file "$CFG" "A1X-C's bridge config"
+    need_file "$PCODE/probe_bridge.json" "R10RL_IN_PROBE_CODE/probe_bridge.json"
+    [ -n "$RLCFG" ] || RLCFG="$(pyval 'import json,sys; a=json.load(open(sys.argv[1]))["argv"]; print(a[a.index("--config")+1])' "$PCODE/probe_bridge.json")"
+    need_file "$RLCFG" "--rl-config (default: the --config of probe_bridge.json, the split bridge config)"; [ -n "$CFG" ] || die "--config / R10RL_BRIDGE_CONFIG (A1X-C's bridge config.json) is required"; need_file "$CFG" "A1X-C's bridge config"
     need_file "${R10RL_S2_SAMPLE_TOKENS:-}" "R10RL_S2_SAMPLE_TOKENS"; need_file "${R10RL_S2_HOLD_TOKENS:-}" "R10RL_S2_HOLD_TOKENS"; need_file "$PCODE/probe_bridge.json" "R10RL_IN_PROBE_CODE/probe_bridge.json"
     need_file "${R10RL_S2_SAMPLE_INPUTS:-}" "R10RL_S2_SAMPLE_INPUTS (the sample's own inputs: the sample is not in the pool's)"
     for v in R10RL_S2_SAMPLE_BANK R10RL_S2_SAMPLE_LOGS R10RL_S2_SAMPLE_METRIC_CACHE R10RL_IN_METRIC_CACHE; do [ -d "${!v:-}" ] || die "$v is not a directory: ${!v:-<unset>}"; done
@@ -123,7 +126,10 @@ st_frame() {
   [ -n "$FRAMEN" ] && [ -n "$TOLM" ] || die "--frame-n N and --tol-m X are required (no default: the PI's / the card's numbers)"
   [ "$DRY" = 1 ] || { need_file "$(ls "$(dump_dir sample base 0)"/part_*.npz 2>/dev/null | head -n 1)" "run dumps first"; [ ! -e "$FREC" ] || die "$FREC exists: a frame record is never rewritten"; }
   LOGF="$S2/log/frame.log"
-  run "$PY" "$KIT/r10rl_famext_frame.py" check --dump "$(dump_dir sample base 0)" --metric-cache "${R10RL_S2_SAMPLE_METRIC_CACHE:-}" --n "$FRAMEN" --tol-m "$TOLM" --out "$FREC"
+  # --logs-root (MM 2026-12-21, live UNREADABLE): the NAVSIM v1.1 cache has no human trajectory, so the human future comes from the sample's own NAVSIM logs
+  [ "$DRY" = 1 ] || [ -d "${R10RL_S2_SAMPLE_LOGS:-}" ] || die "R10RL_S2_SAMPLE_LOGS is not a directory: the frame check reads the human future from the NAVSIM logs"
+  run "$PY" "$KIT/r10rl_famext_frame.py" check --dump "$(dump_dir sample base 0)" --metric-cache "${R10RL_S2_SAMPLE_METRIC_CACHE:-}" --logs-root "${R10RL_S2_SAMPLE_LOGS:-<sample-logs>}" \
+      --n "$FRAMEN" --tol-m "$TOLM" --out "$FREC"
   if [ "$DRY" != 1 ] && ! grep -q "ZZR10RL_FRAME_OKZZ" "$LOGF"; then say "the frame check did NOT pass (see $FREC): distance keeping is NOT quotable"; echo "ZZR10RLSTAGE2-FRAME-NOTPASSZZ"; exit 11; fi
 }
 st_read() {

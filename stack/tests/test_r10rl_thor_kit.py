@@ -896,7 +896,7 @@ def test_stage2_dry_run_prints_eight_dumps_then_the_frame_check_then_the_read_an
                 assert f"dumps/{s}_{a}_s{sd}" in out
     assert out.count("--arm R8_LEGAL ") == 4 and out.count("--arm R8_LEGAL_s1 ") == 4          # the two inference seeds
     assert out.count("--ckpt /c/init.pt") == 4 and out.count("--ckpt /c/run/ckpt_ema_1422.pt") == 4         # A1X-C base and the RL final EMA
-    assert out.count("--config /c/cfg.json") == 4 and out.count("--config /c/run/config.json") == 4
+    assert out.count("--config /c/cfg.json") == 4 and out.count("--config <the --config of probe_bridge.json>") == 4      # MM 2026-12-21: not the run's config.json
     order = [out.index(x) for x in ("r10rl_probe.py", "r10rl_famext_frame.py check", "r10rl_read.py")]
     assert order == sorted(order)
     assert "--halt /c/run/halt_status.json" in out and "--dose /c/run/DOSE.json" in out and "--taniteval-dir /c/code/taniteval" in out
@@ -918,9 +918,23 @@ def test_stage2_sample_set_reads_its_own_scenes_and_cache_and_the_hold_set_keeps
             assert "/dumps/hold_" in ln and "--metric-cache /c/mc " in ln and "/c/sinp" not in ln and "--tokens-file /c/hold.json" in ln, ln
     frame = [ln for ln in r.stdout.splitlines() if "r10rl_famext_frame.py check" in ln]
     assert len(frame) == 1 and "--metric-cache /c/smc " in frame[0] and "dumps/sample_base_s0" in frame[0]
+    assert "--logs-root /c/slogs " in frame[0], frame[0]                     # MM 2026-12-21: the v1.1 cache has no human trajectory; the sample's NAVSIM logs do
     src = S2.read_text(encoding="utf-8")
     assert "--inputs|--bank1|--bank1-kind|--v2ep-manifest|--v2ep-rigs|--logs-root|--metric-cache) i=$((i + 2))" in src      # the scene source is REPLACED, not duplicated
     assert 'need_file "${R10RL_S2_SAMPLE_INPUTS:-}"' in src and "R10RL_S2_SAMPLE_BANK R10RL_S2_SAMPLE_LOGS R10RL_S2_SAMPLE_METRIC_CACHE" in src
+
+
+def test_stage2_rl_arm_defaults_to_the_probe_bridge_config_and_rl_config_overrides():
+    """MM 2026-12-21: the RL arm on <run-dir>/config.json REFUSED at load (the trainer's agent-join files are not the kit's)."""
+    src = S2.read_text(encoding="utf-8")
+    assert 'RLCFG="$RUNDIR/config.json"' not in src
+    assert 'print(a[a.index("--config")+1])\' "$PCODE/probe_bridge.json"' in src
+    r = sh2("--dry-run", "dumps", *S2_BASE, "--rl-config", "/c/split.json", env_extra=S2_ENV)
+    assert r.returncode == 0, r.stdout + r.stderr
+    rl = [ln for ln in r.stdout.splitlines() if "r10rl_probe.py" in ln and "_rl_s" in ln]
+    assert len(rl) == 4 and all("--config /c/split.json " in ln for ln in rl)
+    base = [ln for ln in r.stdout.splitlines() if "r10rl_probe.py" in ln and "_base_s" in ln]
+    assert len(base) == 4 and all("--config /c/cfg.json " in ln for ln in base)
 
 
 def test_stage2_refuses_without_its_inputs_and_never_invents_the_frame_numbers():
@@ -958,7 +972,7 @@ def test_stage2_flags_are_reachable_in_the_tools_it_calls():
         for arm in ("base", "rl"):
             assert f'f"--{{st}}-{{arm}}-s{{s}}"' in read.replace(" ", "") or "--{st}-{arm}-s{s}" in read
     assert 'args+=(--"$set"-"$arm"-s"$seed" "$d")' in src
-    for f in ("--dump", "--metric-cache", "--n", "--tol-m", "--out"):
+    for f in ("--dump", "--metric-cache", "--n", "--tol-m", "--out", "--logs-root"):
         assert f'add_argument("{f}"' in frame, f
     from importlib import util
     assert "R8_LEGAL_s1" in src and "tok_hash(a.arm)" in probe                           # seed 1 = the arm name the probe hashes
@@ -1020,3 +1034,94 @@ def test_frame_check_cli_never_passes_on_an_unreadable_or_absent_cache(tmp_path)
 def test_frame_check_numbers_have_no_default():
     src = (KIT / "r10rl_famext_frame.py").read_text(encoding="utf-8")
     assert '"--n", type=int, required=True' in src and '"--tol-m", type=float, required=True' in src
+
+
+# the famext frame check on a NAVSIM v1.1 cache (MM 2026-12-21, first live run UNREADABLE: no human trajectory in the cache, TimePoint = {"time_us": ...})
+class _Bag:
+    def __init__(self, **kw):
+        self._state = (None, kw)
+
+
+class _Obj:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+T0_US = 1_000_000_000
+STEP_US = 500_133                                    # the measured 2 Hz log step (0.5 s + 0.13 ms jitter)
+
+
+def _fake_cache(ego, t0=T0_US, human=False, r=1.461):
+    x, y, h = ego
+    cen = _Bag(x=x + r * np.cos(h), y=y + r * np.sin(h), heading=h)                   # the cache stores the CENTRE; rear axle = centre - r (cos h, sin h)
+    es = _Obj(_car_footprint=_Obj(_center=cen), _dynamic_car_state=_Obj(_rear_axle_to_center_dist=r), _time_point=_Bag(time_us=t0))
+    return _Obj(ego_state=es, **({} if not human else {"human_trajectory": None}))
+
+
+def _fake_log(token, ego, i=2, n_after=9, step_m=3.0, t0=T0_US, shift=(0.0, 0.0), drop=None):
+    x, y, h = ego
+    frames = []
+    for j in range(i + n_after + 1):
+        k = j - i
+        ts = t0 + k * STEP_US + (500_000 if drop is not None and k >= drop else 0)
+        frames.append({"token": token if k == 0 else f"other{j}", "timestamp": ts,
+                       "ego2global_translation": np.array([x + k * step_m * np.cos(h) + shift[0], y + k * step_m * np.sin(h) + shift[1], 600.0])})
+    return frames
+
+
+def test_frame_time_us_reads_the_v11_timepoint_and_the_old_spelling():
+    assert FRAME._time_us(_Bag(time_us=5)) == 5 and FRAME._time_us(_Bag(_time_us=7)) == 7
+    with pytest.raises(AttributeError):
+        FRAME._time_us(_Bag(other=1))
+    with pytest.raises(FRAME.FrameUnreadable, match="--logs-root"):
+        FRAME.human_global_poses(_fake_cache((0.0, 0.0, 0.0), human=True))     # a v1.1 cache: no human trajectory -> UNREADABLE with the remedy, never PASS
+
+
+def test_frame_log_source_exact_match_and_deliberate_regressions():
+    ego = (664000.0, 3997000.0, 1.59)
+    gt = np.stack([np.arange(1, 9) * 3.0, np.zeros(8)], axis=1)                     # straight ahead, 3 m per 0.5 s, ego rear-axle frame
+    hg, xy0, late = FRAME.human_global_poses_from_log(_fake_log("tA", ego), "tA", T0_US)
+    assert np.allclose(xy0, ego[:2]) and np.max(FRAME.residuals(FRAME.to_ego(hg, ego), gt)) < 1e-6 and late < 0.01      # 8 x 0.13 ms jitter
+    hg, _, _ = FRAME.human_global_poses_from_log(_fake_log("tA", ego, shift=(1.461 * np.cos(1.59), 1.461 * np.sin(1.59))), "tA", T0_US)
+    assert np.max(FRAME.residuals(FRAME.to_ego(hg, ego), gt)) > 1.4                 # centre logged as rear axle: a 1.46 m residual, the check FAILs at 0.10
+    hg, _, late = FRAME.human_global_poses_from_log(_fake_log("tA", ego, drop=4), "tA", T0_US)      # a missing frame: compared BY INDEX (NAVSIM's cut), the gap reported
+    assert np.max(FRAME.residuals(FRAME.to_ego(hg, ego), gt)) < 1e-6 and 0.49 < late < 0.51
+    for kw, why in (({"n_after": 5}, "frames after the token"), ({"t0": T0_US + 20_000}, "timestamp")):
+        with pytest.raises(FRAME.FrameUnreadable, match=why):
+            FRAME.human_global_poses_from_log(_fake_log("tA", ego, **kw), "tA", T0_US)
+    with pytest.raises(FRAME.FrameUnreadable, match="1 times|0 times"):
+        FRAME.human_global_poses_from_log(_fake_log("tB", ego), "tA", T0_US)
+
+
+def test_frame_check_with_logs_root_passes_on_a_match_and_fails_on_a_rear_axle_mixup(tmp_path, monkeypatch):
+    import pickle
+    ego = (664000.0, 3997000.0, 0.4)
+    n = 3
+    toks = [f"t{i}" for i in range(n)]
+    d = tmp_path / "dump"
+    d.mkdir()
+    gt = np.zeros((n, 8, 3), np.float32)
+    gt[:, :, 0] = np.arange(1, 9) * 3.0
+    np.savez(d / "part_base_0000.npz", token=np.array(toks), log_name=np.array(["log1"] * n), gt_future=gt, gt_future_present=np.ones(n, bool))
+    for name, shift in (("good", (0.0, 0.0)), ("bad", (1.461 * np.cos(0.4), 1.461 * np.sin(0.4)))):
+        logs = tmp_path / f"logs_{name}"
+        logs.mkdir()
+        frames = []
+        for t in toks:                                                         # three scenes of one log, each with its own 9 future frames
+            frames += _fake_log(t, ego, i=0, shift=shift)
+        for j, fr in enumerate(frames):
+            if not str(fr["token"]).startswith("t"):
+                fr["token"] = f"other{name}{j}"
+        (logs / "log1.pkl").write_bytes(pickle.dumps(frames))
+        monkeypatch.setattr(FRAME, "find_cache", lambda root, tok: f"{root}/log1/stype/{tok}/metric_cache.pkl")
+        monkeypatch.setattr(FRAME, "load_cache", lambda p: _fake_cache(ego))
+        out = tmp_path / f"rec_{name}.json"
+        rc = FRAME.main(["check", "--dump", str(d), "--metric-cache", str(tmp_path / "mc"), "--logs-root", str(logs), "--n", "3", "--tol-m", "0.10", "--out", str(out)])
+        rec = json.loads(out.read_text(encoding="utf-8"))
+        if name == "good":
+            assert rc == 0 and rec["verdict"] == "PASS" and rec["n"] == 3 and "NAVSIM log" in rec["source"] and rec["t0_offset_m"]["max"] < 1e-6, rec
+            assert rec["log_time_gaps"]["n_tokens"] == 0, rec
+        else:
+            assert rc == 3 and rec["verdict"] == "FAIL" and rec["max_residual_m"] > 1.4, rec
+    rc = FRAME.main(["check", "--dump", str(d), "--metric-cache", str(tmp_path / "mc"), "--n", "3", "--tol-m", "0.10", "--out", str(tmp_path / "rec_nologs.json")])
+    assert rc == 4 and "--logs-root" in json.loads((tmp_path / "rec_nologs.json").read_text(encoding="utf-8"))["why"]   # no logs: UNREADABLE with the remedy

@@ -407,6 +407,52 @@ def test_a_worse_plan_is_a_separated_worse_family_row():
     assert ct["status"] == "OK" and ct["delta"] == pytest.approx(-2.0, abs=1e-6) and ct["separated_worse"]
 
 
+def _stage2_like(seed=13):
+    """the stage-2 dumps as MEASURED 2026-12-21: plans present, no --human-knots (gt_plan zeros, human_present False everywhere), gt_future present."""
+    sm = make_set(10, 6, seed=seed, g=1.0, noise=0.2, with_plans=True)
+    plan = np.cumsum(np.tile([[2.0, 0.0]], (8, 1)), 0)
+    fut = np.zeros((60, 8, 3), np.float32)
+    fut[:, :, :2] = plan
+    base, rl = dict(sm[("base", 0)]), dict(sm[("rl", 0)])
+    for r in (base, rl):
+        r["gt_plan"] = np.zeros((60, 16), np.float32)
+        r["human_present"] = np.zeros(60, bool)
+        r["gt_future"] = fut.copy()
+        r["gt_future_present"] = np.ones(60, bool)
+    return base, rl, plan
+
+
+def test_no_human_knots_reads_the_families_on_the_dumps_logged_future():
+    """MM 2026-12-21: stage 2 ran without --human-knots, so LONGITUDINAL / LATERAL / TACTICAL read UNAVAILABLE on 2 x 2 cells although every token carried its
+    logged human future (gt_future).  They now read on gt_future and name it; a deliberately worse RL plan is a separated-worse row on that source."""
+    base, rl, plan = _stage2_like()
+    f = RM.read_cell(base, rl, NB, TEV)["families"]
+    for fam in ("LONGITUDINAL", "LATERAL", "TACTICAL"):
+        assert f[fam]["human_plan"] == RM.HUMAN_SRC_FUTURE and f[fam]["n"] == 60, f[fam]
+    assert f["LATERAL"]["status"] == "COMPUTED" and f["LATERAL"]["metrics"]["cross_track_error"]["base_mean_error"] == 0.0
+    assert f["TACTICAL"]["metrics"]["lateral_decision"]["base_accuracy"] == 100.0
+    bad = plan.copy()
+    bad[:, 1] += 2.0
+    rl2 = dict(rl, feat_plan=np.tile(bad.reshape(-1), (60, 1)).astype(np.float32))
+    ct = RM.read_cell(base, rl2, NB, TEV)["families"]["LATERAL"]["metrics"]["cross_track_error"]
+    assert ct["delta"] == pytest.approx(-2.0, abs=1e-6) and ct["separated_worse"]
+    part = dict(base, gt_future_present=np.arange(60) % 3 != 0)                       # only the tokens with a logged future in BOTH arms are read
+    assert RM.read_cell(part, rl, NB, TEV)["families"]["LATERAL"]["n"] == 40
+
+
+def test_logged_future_fallback_refuses_when_the_arms_disagree_or_have_none():
+    base, rl, _ = _stage2_like(seed=14)
+    gf = rl["gt_future"].copy()
+    gf[:, :, 1] += 0.5
+    f = RM.read_cell(base, dict(rl, gt_future=gf), NB, TEV)["families"]
+    assert f["LATERAL"]["status"] == "UNAVAILABLE" and "differ" in f["LATERAL"]["reason"] and "no token in this cell has a human plan" in f["LATERAL"]["reason"]
+    f = RM.read_cell(dict(base, gt_future_present=np.zeros(60, bool)), rl, NB, TEV)["families"]
+    assert f["TACTICAL"]["status"] == "UNAVAILABLE" and "False on every token" in f["TACTICAL"]["reason"]
+    knots = dict(base, human_present=np.ones(60, bool), gt_plan=base["feat_plan"].copy())        # a --human-knots map wins over the logged future
+    r2 = dict(rl, human_present=np.ones(60, bool), gt_plan=base["feat_plan"].copy())
+    assert RM.read_cell(knots, r2, NB, TEV)["families"]["LATERAL"]["human_plan"] == RM.HUMAN_SRC_KNOTS
+
+
 # ------------------------------------------------------------------------------------------------ the CLI, end to end on parts
 def _write(dirp: Path, rows: dict):
     dirp.mkdir(parents=True, exist_ok=True)
