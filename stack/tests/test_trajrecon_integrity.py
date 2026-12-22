@@ -95,16 +95,23 @@ def test_import_is_lazy_and_dependency_free() -> None:
     The package is an optional extra (`trajrecon`) and also needs ffmpeg+ffprobe
     on PATH. If this import went eager, a bare `import tanitad.data` would break
     for every consumer without those installed.
+
+    In a fresh interpreter. This used to pop ``scipy``/``pandas`` from THIS process,
+    which left their submodules behind and broke every later test that used scipy
+    ("Module 'scipy' has no attribute '_lib'"), and it checked nothing once trajrecon
+    was already imported.
     """
+    import os
+    import subprocess
     import sys
 
-    for mod in ("cv2", "scipy", "matplotlib", "pandas"):
-        sys.modules.pop(mod, None)
-
-    from tanitad.data import trajrecon  # noqa: F401
-
-    heavy = [m for m in ("cv2", "scipy", "matplotlib") if m in sys.modules]
-    assert not heavy, f"importing trajrecon eagerly pulled in {heavy}"
+    code = ("import sys, tanitad.data.trajrecon; "
+            "print([m for m in ('cv2', 'scipy', 'matplotlib', 'pandas') if m in sys.modules])")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        [str(PKG.parents[2]), os.environ.get("PYTHONPATH", "")])}
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "[]", f"importing trajrecon eagerly pulled in {out.stdout}"
 
 
 def test_geodetic_transform_is_numerically_sane() -> None:

@@ -71,7 +71,7 @@ import importlib
 import json
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -401,7 +401,7 @@ def export_bundle(records: Iterable[TimestepRecord], out_dir: str | Path,
     arms_meta = [{
         "name": n,
         "color": resim_color(n),
-        "ckpt": (Path(arm_ckpts[n]).name
+        "ckpt": (PureWindowsPath(arm_ckpts[n]).name   # drops Windows and POSIX folders alike
                  if arm_ckpts and n in arm_ckpts else None),
         "ade": round(float(np.mean(arm_ade[n])), 4) if arm_ade[n] else None,
         "fde": round(float(np.mean(arm_fde[n])), 4) if arm_fde[n] else None,
