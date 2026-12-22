@@ -147,3 +147,16 @@ def test_contract_poses_are_the_rear_axles_too(drive):
     # displacement along the chord turns by half the step's yaw: v*dt*(w*dt)/2
     chord = np.hypot(np.diff(poses[:, 0]), np.diff(poses[:, 1])) * wm / 2
     assert abs(np.sum((lat - chord)[q] * wm[q]) / np.sum(wm[q] ** 2)) < 0.15
+
+
+def test_a_late_start_begins_where_the_car_is(drive):
+    """``--t-start``: seeding from the first fix of the recording left the whole path
+    hundreds of metres off, because the outlier gate then rejects every later fix."""
+    s, t, E, N, psi, w = drive
+    traj = estimate_trajectory(s, IdentityFrame(), t_lo=100.0,
+                               cfg=dict(lever_long=L, lever_lat=W))
+    assert traj.t[0] >= 100.0
+    k = np.round(traj.t / .01).astype(int)
+    # truth starts at the origin, the solution at the first fix (the phone, noisy)
+    off = np.hypot(traj.E - E[k], traj.N - N[k])
+    assert off.max() < 4.0, off.max()

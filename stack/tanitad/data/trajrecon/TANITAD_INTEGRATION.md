@@ -88,8 +88,49 @@ so the point 5 s ahead was off by `2 L sin(turn/2)` in turns. `contract.py` read
 directly and never had that error. Impact on artifacts in this repo:
 `TanitAD Research Hub/Data Engineering/Implementation/incoming/2026-12-22-trajrecon-lever-arm/`.
 
-Ported from upstream `4b3b184`. This copy still lacks upstream's accelerometer tier 0 (2026-11-22),
-`--t-start`, exact variable-frame-rate access and the `estimate_foe` memory fix (BACKLOG A11).
+## In step with upstream (2026-12-22)
+
+Synced to TrajectoryReconstruction `9aaa9fa`. Change code there first, then copy; a fix made only here
+is how the two drifted apart. To check, with the upstream repository next to this one:
+
+```bash
+for f in ../TrajectoryReconstruction/trajlib/*.py ../TrajectoryReconstruction/{pipeline,render_video,run_demo}.py; do
+  b=$(basename $f); [ $b = __init__.py ] && continue
+  diff -q <(tr -d '\r' < $f) <(tr -d '\r' < stack/tanitad/data/trajrecon/$b)
+done            # expected: only trajectory.py, one docstring line
+```
+
+What the sync brought, beyond the turn fix above:
+
+| change | why it matters | measured with this copy |
+|---|---|---|
+| accelerometer tier 0: raw specific force in the fixed mount frame | the phone's `Orientation` tilts toward sustained acceleration and cancels most of it | 1000N drive, GNSS hold-out: position RMS 1.30 -> 1.02 m, speed RMS 0.26 -> 0.14 m/s. 2026-08-08 (74 s, n = 82): neutral, position 0.68 -> 0.69 m, speed RMS 0.08 -> 0.11 m/s with p95 0.16 -> 0.14 |
+| exact frame access by timestamp, real-time output | on variable-frame-rate video an index seek lands on the wrong frame | 2026-08-08 recording: the old seek returned the wrong frame for 31 of 40 samples (up to 3 frames, about 2 m of driving), the new one for none |
+| `--t-start`, `--render-window` | skip a manoeuvre at the start; write only a part | end-to-end run below. The first upstream version seeded a late start from the first fix of the recording: 249 m off here, found by this run and fixed upstream (`9aaa9fa`), now 0.73 m |
+| `estimate_foe` nearest-midpoint search | the all-pairs table needed about 8 GB on a 25 min drive | upstream |
+| decoder options chosen by asking the ffmpeg binary | the options added upstream in November need ffmpeg 6.1; 4.2.2 decoded 0 frames without an error | `tests/test_trajrecon_frames_vfr.py`, end-to-end run below |
+
+Not copied: upstream's `tools/` (`verify_overlay.py`, `reexport_trajectory.py`, `retime_overlay.py`),
+`studies/` and `handover/`.
+
+**End-to-end on 2026-08-08 14-19-54**, this copy, `--lane-width 3.50`: full run with
+`--render-window 30 40` and video (ffmpeg 6.1.1), and `--t-start 20 --no-video` with ffmpeg 4.2.2. Both
+finish; the video start time is the same (3.3036 s); hold-out position RMS 0.69 and 0.73 m.
+
+⚠️ **The camera self-calibration of that recording changed with the sync. Do not take it as is.**
+
+| | before | after | 2026-09-13 study |
+|---|---|---|---|
+| `f*h` (px m) | 2870 [2655, 2935], rejected | 2707 [2596, 2877], accepted | 2431 |
+| focal (px) | 1478 (default) | 1785 | 1533 |
+| height (m) | 1.17 (default) | 1.517 | 1.573 |
+| yaw (deg) | -6.82 | -5.66 | -6.40 (v8) |
+
+The measurement moved within its own interval because it now reads the right frames, but that carried
+the implied field of view from 53.8 to 56.5 deg, across the 55 deg plausibility limit, so a default was
+replaced by a measurement. Height and `f*h` are closer to the study, the focal length is further away.
+Both runs report the same verdict. For this recording pass the study's values explicitly (`--focal-px`,
+`--cam-height`, `--lock-height`, `--cam-yaw`, `--horizon-row`). The trajectory does not depend on them.
 
 ## Transfer provenance
 

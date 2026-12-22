@@ -38,8 +38,11 @@ independent video-only path (0.82 -> 0.23 m in turns).
 
 ## Open
 
-* This copy still lacks upstream's accelerometer fix (tier 0, 2026-11-22), `--t-start`, the exact
-  variable-frame-rate access and the `estimate_foe` memory fix. Backlog item A11.
+* ~~This copy still lacks upstream's accelerometer fix, `--t-start`, exact frame access and the
+  `estimate_foe` memory fix.~~ Done the same day, see `TANITAD_INTEGRATION.md`, "In step with upstream".
+* Overlay videos rendered before that sync picked frames by index. On the 2026-08-08 recording that is
+  the wrong frame in 31 of 40 samples, up to 3 frames (0.1 s) away (`seek_check_2026-08-08.py`): a second
+  reason to regenerate them before reuse.
 * The bend tables and v12 were not recomputed here: that needs the 2026-08-08 frames and a new render.
 
 ## Manifest
@@ -49,3 +52,4 @@ independent video-only path (0.82 -> 0.23 m in turns).
 | fix | `stack/tanitad/data/trajrecon/{trajectory,validate,pipeline,render_video}.py` |
 | test | `stack/tests/test_trajrecon_lever_arm.py` |
 | comparison script and numbers | `before_after_2026-08-08.py`, `raw/before_after_2026-08-08.json` (this folder) |
+| frame-seek check, camera calibration before/after the sync | `seek_check_2026-08-08.py`, `raw/calibration_{before,after}_sync.json` (this folder) |

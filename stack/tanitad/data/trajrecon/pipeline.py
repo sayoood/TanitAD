@@ -50,6 +50,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from trajlib.frames import FrameSource, realtime_repeats
 from trajlib import diagnose as DG
 from trajlib import timesync as TS
 from trajlib import viz
@@ -67,7 +68,7 @@ PENDING, RUNNING, DONE, REJECTED, FAILED = "PENDING", "RUNNING", "DONE", "REJECT
 # registry stores it per recording, so a fixed bug automatically re-opens the
 # archives it previously mis-handled -- without that, a rejection is permanent
 # even after the code that caused it has been corrected.
-PIPELINE_VERSION = "1.6.2-rear-axle"
+PIPELINE_VERSION = "1.7.1-late-start"
 
 
 # --------------------------------------------------------------------------- #
@@ -293,12 +294,15 @@ def process_one(zip_path, out_dir, scratch, args, log) -> dict:
     # ---------------------------------------------------- frame & trajectory
     vframe = estimate_vehicle_frame(session)
     log(f"vehicle frame: {vframe.fwd_sign_source}, lateral_score={vframe.lateral_score:.3f}")
+    t_lo = getattr(args, "t_start", None)
+    if t_lo is not None:
+        log(f"trajectory starts at session time {t_lo:.1f} s (--t-start): earlier data excluded")
     # The phone's offset from the rear axle enters the GNSS measurement model, so the
     # solved path IS the rear axle's. The lateral value is the operator prior: a later
     # lane-based refinement (centimetres) only moves the camera, not the path.
     traj_cfg = dict(lever_long=args.mount_longitudinal, lever_lat=args.lateral_offset)
-    traj = estimate_trajectory(session, vframe, cfg=traj_cfg)
-    val = validate(session, vframe, traj, k=5, cfg=traj_cfg)
+    traj = estimate_trajectory(session, vframe, t_lo=t_lo, cfg=traj_cfg)
+    val = validate(session, vframe, traj, k=5, cfg=traj_cfg, t_lo=t_lo)
     log.block("validation", val)
     d_traj = DG.diagnose_trajectory(traj, val)
     log.block("trajectory", d_traj)
@@ -762,9 +766,33 @@ def self_calibrate(video, cam, traj, sync, args, log, session=None, vframe=None)
 def _ego_at(traj, t_ref, args):
     """Ego window at ``t_ref``: the rear axle's path, for the export, still and video."""
     return ego_trajectory(traj, float(t_ref), t_past=args.t_past,
-                          standstill_speed=args.standstill_speed,
-                          t_future_standstill=args.t_future_standstill,
-                          t_future=args.t_future, dt_out=args.dt_out)
+                         standstill_speed=args.standstill_speed,
+                         t_future_standstill=args.t_future_standstill,
+                         t_future=args.t_future, dt_out=args.dt_out)
+
+
+def trajectory_record(frame, pts_s, t_ref, session, traj, steer, args) -> dict | None:
+    """One line of trajectory.jsonl. Shared with tools/reexport_trajectory.py."""
+    ego = _ego_at(traj, t_ref, args)
+    if ego is None:
+        return None
+    sw = float(np.interp(t_ref, steer.t, steer.wheel_deg))
+    sv = bool(np.interp(t_ref, steer.t, steer.valid.astype(float)) > 0.5)
+    return dict(
+        frame=frame, pts_s=round(pts_s, 6),
+        t_session_s=round(t_ref, 6),
+        t_utc=round(float(session.elapsed_to_utc(t_ref)), 3),
+        speed_ms=round(float(ego["speed_ref"]), 4),
+        steer_wheel_deg=round(sw, 2), steer_valid=sv,
+        standstill=bool(ego.get("standstill", False)),
+        t_future_s=round(float(ego.get("t_future_s", args.t_future)), 2),
+        complete=bool(ego["complete"]),
+        t=[round(float(x), 2) for x in ego["t"]],
+        x=[round(float(x), 4) for x in ego["x"]],
+        y=[round(float(x), 4) for x in ego["y"]],
+        yaw=[round(float(x), 5) for x in ego["yaw"]],
+        v=[round(float(x), 4) for x in ego["speed"]],
+        pos_sigma=[round(float(x), 3) for x in ego["pos_std"]])
 
 
 def emit_outputs(out_dir, session, video, sync, traj, steer, cam, args, log, calib=None):
@@ -777,6 +805,14 @@ def emit_outputs(out_dir, session, video, sync, traj, steer, cam, args, log, cal
                         (ft <= traj.t[-1] - args.t_future))[0]
     log(f"{len(usable)} of {len(ft)} frames have a complete "
         f"[-{args.t_past:.0f}, +{args.t_future:.0f}] s window")
+    if getattr(args, "render_window", None):
+        # Calibration and the trajectory above used the whole recording; only the
+        # per-frame outputs (trajectory.jsonl, frames, video) are cut to the window.
+        w0, w1 = args.render_window
+        usable = usable[(ft[usable] >= w0) & (ft[usable] <= w1)]
+        log(f"render window {w0:.1f}-{w1:.1f} s (session time): {len(usable)} frames")
+        if len(usable) == 0:
+            raise RuntimeError("--render-window selects no frame with a complete window")
 
     # -- sensors, session level -------------------------------------------- #
     sdir = os.path.join(out_dir, "sensors")
@@ -799,26 +835,11 @@ def emit_outputs(out_dir, session, video, sync, traj, steer, cam, args, log, cal
     with open(tj, "w", encoding="utf-8") as f:
         for fi in usable:
             t_ref = float(ft[fi])
-            ego = _ego_at(traj, t_ref, args)
-            if ego is None:
+            rec = trajectory_record(int(fi), float(video.pts[fi]), t_ref, session, traj,
+                                    steer, args)
+            if rec is None:
                 continue
-            sw = float(np.interp(t_ref, steer.t, steer.wheel_deg))
-            sv = bool(np.interp(t_ref, steer.t, steer.valid.astype(float)) > 0.5)
-            f.write(json.dumps(dict(
-                frame=int(fi), pts_s=round(float(video.pts[fi]), 6),
-                t_session_s=round(t_ref, 6),
-                t_utc=round(float(session.elapsed_to_utc(t_ref)), 3),
-                speed_ms=round(float(ego["speed_ref"]), 4),
-                steer_wheel_deg=round(sw, 2), steer_valid=sv,
-                standstill=bool(ego.get("standstill", False)),
-                t_future_s=round(float(ego.get("t_future_s", args.t_future)), 2),
-                complete=bool(ego["complete"]),
-                t=[round(float(x), 2) for x in ego["t"]],
-                x=[round(float(x), 4) for x in ego["x"]],
-                y=[round(float(x), 4) for x in ego["y"]],
-                yaw=[round(float(x), 5) for x in ego["yaw"]],
-                v=[round(float(x), 4) for x in ego["speed"]],
-                pos_sigma=[round(float(x), 3) for x in ego["pos_std"]])) + "\n")
+            f.write(json.dumps(rec) + "\n")
             n_written += 1
     outs["trajectory.jsonl"] = f"{n_written} frames, ego frame FLU, past+future"
 
@@ -876,14 +897,10 @@ def emit_outputs(out_dir, session, video, sync, traj, steer, cam, args, log, cal
 
 
 def _grab_bgr(video, index):
-    import cv2
     if hasattr(video, "read_bgr"):
         return video.read_bgr(index)
-    cap = cv2.VideoCapture(video.path)
-    cap.set(cv2.CAP_PROP_POS_FRAMES, index)
-    ok, img = cap.read()
-    cap.release()
-    return img if ok else None
+    with FrameSource(video) as src:          # exact by PTS (variable frame rate)
+        return src.get(int(index))
 
 
 def _extract_frames(video, indices, out_dir, quality, width):
@@ -946,14 +963,27 @@ def _render_video(video, indices, ft, traj, steer, cam, args, out_path, log):
     if ffmpeg is None:
         log("ffmpeg not on PATH; skipping the video", "WARN")
         return 0
-    fps = max(video.avg_fps / max(args.video_stride, 1), 1.0)
+    # Output at the stream's NOMINAL rate (the median frame interval) and repeat a
+    # frame where it really lasted longer, so the clip plays in real time on
+    # variable-frame-rate video (trajlib.frames.realtime_repeats).
+    pts = np.asarray(getattr(video, "pts", []), dtype=float)
+    dts = np.diff(pts)
+    nominal = (1.0 / float(np.median(dts[dts > 0]))) if (dts > 0).sum() > 10 else video.avg_fps
+    fps = max(nominal / max(args.video_stride, 1), 1.0)
+    reps = realtime_repeats(ft[np.asarray(indices)], fps) if len(indices) else []
     track = (load_attitude_track(args.attitude_track)
              if getattr(args, "attitude_track", None) else None)
     proc, n = None, 0
     t0 = time.time()
+    # One decoder for the whole render, positioned by PTS: _grab_bgr's per-frame
+    # CAP_PROP_POS_FRAMES seek lands on the wrong frame on variable-frame-rate
+    # video (see trajlib/frames.py), and reopening the file per frame is slow.
+    src = FrameSource(video)
     for k, fi in enumerate(indices):
+        if reps[k] == 0:
+            continue
         ego = _ego_at(traj, float(ft[fi]), args)
-        img = _grab_bgr(video, int(fi))
+        img = src.get(int(fi)) if ego is not None else None
         if ego is None or img is None:
             continue
         cam_t = camera_for_time(cam, track, float(ft[fi]))
@@ -966,10 +996,13 @@ def _render_video(video, indices, ft, traj, steer, cam, args, out_path, log):
                  "-c:v", "libx264", "-preset", "medium", "-crf", str(args.crf),
                  "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path],
                 stdin=subprocess.PIPE)
-        proc.stdin.write(panel.tobytes())
+        buf = panel.tobytes()
+        for _ in range(int(reps[k])):
+            proc.stdin.write(buf)
         n += 1
         if k and k % 300 == 0:
             log(f"    video {k}/{len(indices)} ({time.time() - t0:.0f}s)")
+    src.release()
     if proc is not None:
         proc.stdin.close()
         proc.wait()
@@ -1100,6 +1133,15 @@ def main():
     ap.add_argument("--frame-quality", type=int, default=90)
     ap.add_argument("--frame-width", type=int, default=0, help="0 keeps native width")
     ap.add_argument("--video-stride", type=int, default=1)
+    ap.add_argument("--t-start", type=float, default=None,
+                    help="start the trajectory at this session time (s). For a manoeuvre at the "
+                         "start of a recording -- e.g. reversing out of a parking space, which the "
+                         "forward-only speed model and the NEGATIVE_SPEED check cannot represent "
+                         "(2026-11-21 Oberer Brand: min speed -2.1 m/s in the first 20 s).")
+    ap.add_argument("--render-window", type=float, nargs=2, default=None,
+                    metavar=("T0", "T1"),
+                    help="only write per-frame outputs (trajectory.jsonl, frames, video) for "
+                         "session time T0..T1 s; calibration still uses the whole recording")
     ap.add_argument("--panel-height", type=int, default=720)
     ap.add_argument("--crf", type=int, default=22)
     ap.add_argument("--no-video", action="store_true")

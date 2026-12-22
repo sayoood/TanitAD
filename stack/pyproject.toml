@@ -44,7 +44,7 @@ real = ["av>=12", "huggingface_hub>=0.24", "truststore>=0.9",
 # still reports VERDICT: OK. That is the dangerous shape -- a dependency break
 # that costs a measurement instead of raising.
 # The unbounded `>=4.9` is what admitted 5.x. Capping is preferred over patching
-# `lane_calib.py`, because the 24 upstream modules are landed byte-exact and that
+# `lane_calib.py`, because the 24 upstream modules were landed byte-exact and that
 # provenance is worth more than avoiding a version pin. (`vp_calib.py:120` is NOT
 # affected -- it uses `.reshape(-1, 4)`, which is correct under both shapes.)
 trajrecon = ["opencv-python>=4.9,<5", "scipy>=1.11", "pandas>=2.0", "matplotlib>=3.8"]

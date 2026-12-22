@@ -31,18 +31,15 @@ instead. This mirrors the lazy ``av`` import in :mod:`tanitad.data.comma2k19`.
 
 Provenance and evidence class
 -----------------------------
-This package was copied from the upstream ``trajlib`` project. The module bodies
-were originally unmodified; **that is no longer true and the exceptions are
-listed here**, because a silently-drifted "verbatim" copy is worse than an
-honestly-annotated one.
+This package is a copy of the upstream TrajectoryReconstruction project. Since
+2026-12-22 every module except ``contract.py`` and this file matches upstream
+commit ``9aaa9fa`` in content (line endings differ; ``trajectory.py`` points to
+another document in one docstring line). How to check, and what the sync brought:
+``TANITAD_INTEGRATION.md``, "In step with upstream".
 
-**Deliberate divergences from upstream** (each with the measurement that forced it):
+**Changes that were made here first** and are part of upstream now, each with the
+measurement that forced it:
 
-* ``trajectory.py``, ``validate.py``, ``pipeline.py``, ``render_video.py`` --
-  carry upstream's lever-arm fix (``4b3b184``, 2026-12-22): the filter state is the
-  rear axle and ``to_vehicle_reference`` is gone. Not a divergence in itself, but
-  the files are no longer the transferred ones: they are that fix merged onto the
-  older copy. ``tests/test_trajrecon_lever_arm.py`` pins it.
 * ``camera.py`` — ``estimate_foe``'s rotation gate is fed from the **gyro**
   (``_gyro_rot_on_frame_pairs``) rather than from ``timesync.image_angular_rate``.
   That function is a TIMING instrument: its own docstring says the yaw amplitude

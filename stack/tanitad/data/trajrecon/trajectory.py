@@ -206,6 +206,8 @@ DEFAULT_CFG = dict(
                              # hold-out position; trust the receiver's own number
     lever_long=0.0,          # phone position in the vehicle frame, metres ahead of
     lever_lat=0.0,           # the rear axle / left of its centre (see State above)
+    accel_mode="auto",       # longitudinal accel source: auto | legacy | none
+                             # (see trajlib/accel_source.py)
 )
 
 
@@ -335,7 +337,7 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
         omega = sosfiltfilt(butter(2, fc, "low", fs=fs, output="sos"), omega)
 
     L, W_lat = float(cfg["lever_long"]), float(cfg["lever_lat"])
-    asrc = longitudinal_acceleration(session, vframe, t_grid)
+    asrc = longitudinal_acceleration(session, vframe, t_grid, mode=cfg.get("accel_mode", "auto"))
     a_f = asrc.a_fwd
     if asrc.usable:
         # The accelerometer rides on the phone: a_phone = dv/dt - omega^2 L - domega/dt W.
@@ -357,13 +359,22 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
     # NaN from the first step -- exactly what happened on the Rose Ave recording,
     # where the opening fixes have speed = -1 and bearing = -1.  Seed from the
     # first fix that actually carries a finite value.
-    g0 = gps.iloc[0]
+    #
+    # With ``t_lo`` the first fix of the RECORDING is where the car was, not where it
+    # is: seeding there put a drive started 20 s in 249 m off, and the outlier gate
+    # then kept it there (2026-08-08 14-19-54).  Seed from the first fix after t_lo.
+    seed = gps
+    if t_lo is not None:
+        seed = gps[gps["seconds_elapsed"].to_numpy(dtype=float) >= t_start - dt]
+        if not len(seed):
+            raise ValueError(f"no GNSS fix at or after t_lo = {t_lo} s")
+    g0 = seed.iloc[0]
     p0 = enu.forward(float(g0["latitude"]), float(g0["longitude"]))[0, :2]
 
     def _first_finite(col, default):
-        if col not in gps.columns:
+        if col not in seed.columns:
             return default
-        v = gps[col].to_numpy(dtype=float)
+        v = seed[col].to_numpy(dtype=float)
         ok = np.nonzero(np.isfinite(v))[0]
         return float(v[ok[0]]) if len(ok) else default
 
