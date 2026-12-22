@@ -452,3 +452,10 @@ time. One minute of physical measurement replaces all three declined estimators.
 4. **A windscreen-mount height of 2.139 m was rejected as implausible.** Either the homographies are
    bad or the mount is not where the prior assumes; a tape measure settles it in one minute and
    would unblock `--cam-height`.
+
+---
+
+⚠️ **Correction 2026-12-22 (`R-2026-12-22-leverarm`).** `trajectory.jsonl` and every `overlay.mp4` of
+14-19-54 show a wrong path in bends: the 5 s point is off by 0.10 m median, 0.56 m at most (the clip has
+no turn above 15° in 5 s). Straight road and all camera values are unaffected. The hold-out in §3 moves
+from 0.70 to 0.68 m. Details: `…/incoming/2026-12-22-trajrecon-lever-arm/TRAJRECON_LEVER_ARM.md`.

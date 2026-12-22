@@ -3898,3 +3898,35 @@ lag-1 autocorrelation +0.64. It tracks **time** (r −0.41), not steering (r +0.
 **CLASS: a pooled statistic answering a question about a subset** — same family as the sample-mean vs
 per-frame-minimum error in `R-2026-09-19-greenhue`, now in the time dimension. ⇒ **When the PI reports
 a failure at a specific moment, test for time-dependence BEFORE citing a pooled number against him.**
+
+---
+
+## `R-2026-12-22-leverarm` — "the exported trajectory is the rear axle's path" — in turns it was not
+
+**WITHDRAWN:** `trajrecon/AUDIT.md` F15 and the `calibration.json` note derived from it: that
+`to_vehicle_reference` turns the solved path into the rear axle's. It moved a path that already had the
+rear axle's shape a further 2 m back. Error at the 5 s horizon: `2 L sin(turn/2)` — **1.4–1.7 m mean in
+turns above 20°** on three upstream drives, at most **0.56 m** on our 2026-08-08 recording.
+
+**WHAT IS TRUE, MEASURED 2026-12-22.** The exported point moved sideways at −2.04 m × yaw rate with a
+mount offset of 1.996 m; a rear axle does not move sideways. After the fix: −0.05 m. A path from video
+alone agrees with the corrected export to 0.23 m in turns, against 0.82 m before (upstream). Synthetic
+drive with known truth: 2.5 m before, under 0.35 m after (`stack/tests/test_trajrecon_lever_arm.py`).
+
+**NOT AFFECTED:** training episodes, corpora, checkpoints, registry numbers — nothing was ever built
+from this export. Full list: `…/incoming/2026-12-22-trajrecon-lever-arm/TRAJRECON_LEVER_ARM.md`.
+
+**ROOT CAUSE — THREE LAYERS.**
+1. **C3, mechanism instead of measurement.** "GNSS locates the phone, so the solved path is the phone's"
+   is plausible and wrong: the motion model, not the sensor, sets the shape of the path between fixes.
+   F15's evidence (max 2.57 m) was the **size of the correction**, quoted as the size of the error. No
+   comparison with the road was ever made.
+2. **Every check that ran was blind to it.** Straight-road lane checks cannot see an error that is zero
+   on straight road, and the hold-out scored the filter state, not the export.
+3. **The fix nearly repeated it.** Its first version modelled the phone's swing in the GNSS bearing, by
+   the same kind of argument. The hold-out heading got worse on all three drives; measured, the bearing
+   does not contain the swing. And the first regression test passed on the broken code, because it
+   tested the filter and the error was in the export.
+
+⇒ **Rule: a frame or reference-point correction is evidence only when something independent of it agrees
+better afterwards — and its regression test must be seen to FAIL on the old code.**

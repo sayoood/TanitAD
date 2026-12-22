@@ -23,6 +23,7 @@ Strike items through when done, with the commit.
 | A8 | **Sub-JEPA regulariser swap**: isotropic prior in random **low-dimensional subspaces** vs our ambient `SigRegConfig` (`n_slices=512`, w 0.1) | HYPOTHESIS-class lead, public code exists |
 | A9 | **Task-list hygiene** — #37/#39 are marked completed but were falsified (pod1 still down; pod3 had drifted back) | a task list that lies is worse than none |
 | A10 | **Bank gen-1 `sc_train.py`'s remaining pod-only siblings** if any | stranding rule |
+| A11 | **Sync `stack/tanitad/data/trajrecon` with upstream** (accelerometer tier 0, `--t-start`, exact VFR frame access, `estimate_foe` memory fix) | the lever-arm fix is ported (`…/incoming/2026-12-22-trajrecon-lever-arm/`), the rest is not. Upstream measured the accelerometer channel this copy uses at gain **0.12** against GNSS on the 1000N drive, 0.99 after its fix. Needed before any episode is built from trajrecon |
 
 ## B. ONE GPU — executable now (pod3; ⛔ eval stays free for C64-A)
 

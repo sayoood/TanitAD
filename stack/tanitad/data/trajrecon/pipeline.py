@@ -57,8 +57,7 @@ from trajlib.camera import calibrate_camera
 from trajlib.attitude_track import camera_for_time, load_attitude_track
 from trajlib.io_sensorlogger import load_session
 from trajlib.steering import AUDI_A6_ETRON, estimate_steering
-from trajlib.trajectory import (ego_trajectory, estimate_trajectory,
-                                to_vehicle_reference)
+from trajlib.trajectory import ego_trajectory, estimate_trajectory
 from trajlib.validate import validate
 from trajlib.vehicle_frame import estimate_vehicle_frame
 
@@ -68,7 +67,7 @@ PENDING, RUNNING, DONE, REJECTED, FAILED = "PENDING", "RUNNING", "DONE", "REJECT
 # registry stores it per recording, so a fixed bug automatically re-opens the
 # archives it previously mis-handled -- without that, a rejection is permanent
 # even after the code that caused it has been corrected.
-PIPELINE_VERSION = "1.6.1-lateral"
+PIPELINE_VERSION = "1.6.2-rear-axle"
 
 
 # --------------------------------------------------------------------------- #
@@ -294,8 +293,12 @@ def process_one(zip_path, out_dir, scratch, args, log) -> dict:
     # ---------------------------------------------------- frame & trajectory
     vframe = estimate_vehicle_frame(session)
     log(f"vehicle frame: {vframe.fwd_sign_source}, lateral_score={vframe.lateral_score:.3f}")
-    traj = estimate_trajectory(session, vframe)
-    val = validate(session, vframe, traj, k=5)
+    # The phone's offset from the rear axle enters the GNSS measurement model, so the
+    # solved path IS the rear axle's. The lateral value is the operator prior: a later
+    # lane-based refinement (centimetres) only moves the camera, not the path.
+    traj_cfg = dict(lever_long=args.mount_longitudinal, lever_lat=args.lateral_offset)
+    traj = estimate_trajectory(session, vframe, cfg=traj_cfg)
+    val = validate(session, vframe, traj, k=5, cfg=traj_cfg)
     log.block("validation", val)
     d_traj = DG.diagnose_trajectory(traj, val)
     log.block("trajectory", d_traj)
@@ -746,32 +749,22 @@ def self_calibrate(video, cam, traj, sync, args, log, session=None, vframe=None)
                  "lane markings are unusable.")
     put("mount_longitudinal_m", args.mount_longitudinal, "m", "operator prior",
         note="+forward. Phone position ahead of the vehicle reference point (rear "
-             "axle). The exported trajectory is the rear axle's path, not the "
-             "phone's: a point mounted this far forward swings wide through every "
-             "turn, and ignoring it left up to 2.6 m of lateral error at "
-             "intersections while straight-road checks still showed centimetres.")
+             "axle), used as the GNSS lever arm inside the filter. The exported "
+             "trajectory is the rear axle's path, not the phone's.")
     put("trajectory_reference", "rear axle", "-",
-        f"phone re-referenced by (L={args.mount_longitudinal:.2f}, "
-        f"W={args.lateral_offset:+.2f}) m via a per-point rigid transform")
+        f"state of the filter; GNSS lever arm (L={traj.meta['lever_long']:.2f}, "
+        f"W={traj.meta['lever_lat']:+.2f}) m")
     put("vehicle_width_m", args.vehicle_width, "m", "operator setting")
     return cam, rec
 
 
 # --------------------------------------------------------------------------- #
 def _ego_at(traj, t_ref, args):
-    """Ego window at ``t_ref``, re-referenced from the phone to the vehicle.
-
-    GNSS locates the phone; the vehicle body follows a different curve through
-    every turn.  Doing the transform here means the JSONL export, the validation
-    still and the video all get the same, correct path.
-    """
-    ego = ego_trajectory(traj, float(t_ref), t_past=args.t_past,
-                         standstill_speed=args.standstill_speed,
-                         t_future_standstill=args.t_future_standstill,
-                         t_future=args.t_future, dt_out=args.dt_out)
-    if ego is None:
-        return None
-    return to_vehicle_reference(ego, args.mount_longitudinal, args.lateral_offset)
+    """Ego window at ``t_ref``: the rear axle's path, for the export, still and video."""
+    return ego_trajectory(traj, float(t_ref), t_past=args.t_past,
+                          standstill_speed=args.standstill_speed,
+                          t_future_standstill=args.t_future_standstill,
+                          t_future=args.t_future, dt_out=args.dt_out)
 
 
 def emit_outputs(out_dir, session, video, sync, traj, steer, cam, args, log, calib=None):

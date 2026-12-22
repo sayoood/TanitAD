@@ -567,6 +567,12 @@ recomputes speed along the transformed path (phone and rear axle differ by about
 ``omega*L``, ~0.6 m/s at 0.3 rad/s). The exported trajectory is the **rear axle's**
 path, and ``calibration.json`` records ``trajectory_reference``.
 
+> **SUPERSEDED 2026-12-22.** The diagnosis (a phone ahead of the axle swings wide) is right, the
+> remedy was not: the filter already forced its state to move along the heading, i.e. like the rear
+> axle, so subtracting the offset again put the exported point L BEHIND the axle. The numbers above
+> are the size of the transform, never a comparison with the road. See TANITAD_INTEGRATION.md,
+> "The exported path and the phone's offset", and RETRACTION_LOG `R-2026-12-22-leverarm`.
+
 ### F16 -- calibration.json contradicted itself (high)
 
 ``extrinsics.lateral_offset_m`` was hardcoded to ``0.0`` while

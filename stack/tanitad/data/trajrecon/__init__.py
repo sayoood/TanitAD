@@ -38,6 +38,11 @@ honestly-annotated one.
 
 **Deliberate divergences from upstream** (each with the measurement that forced it):
 
+* ``trajectory.py``, ``validate.py``, ``pipeline.py``, ``render_video.py`` --
+  carry upstream's lever-arm fix (``4b3b184``, 2026-12-22): the filter state is the
+  rear axle and ``to_vehicle_reference`` is gone. Not a divergence in itself, but
+  the files are no longer the transferred ones: they are that fix merged onto the
+  older copy. ``tests/test_trajrecon_lever_arm.py`` pins it.
 * ``camera.py`` — ``estimate_foe``'s rotation gate is fed from the **gyro**
   (``_gyro_rot_on_frame_pairs``) rather than from ``timesync.image_angular_rate``.
   That function is a TIMING instrument: its own docstring says the yaw amplitude

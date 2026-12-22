@@ -70,6 +70,27 @@ the `v < 0.5 m/s` bin carried physically impossible yaw rates, and it read as a 
 failure (pooled `yaw_rate` R² 0.1046 against those labels vs 0.8108 against repaired
 ones, with nothing retrained). Do not rediscover this.
 
+## The exported path and the phone's offset (2026-12-22)
+
+The filter state is the **rear axle**. The phone's mount offset is an input to the solve, not a
+correction afterwards:
+
+```python
+traj = estimate_trajectory(session, vframe, cfg=dict(lever_long=2.1, lever_lat=-0.35))
+```
+
+`pipeline.py` and `render_video.py` pass `--mount-longitudinal` / `--lateral-offset` themselves. To
+compare with a GNSS position use `traj.phone_at(t)`, never `E` / `N`. The GNSS bearing is compared
+with the heading: measured, it does not contain the phone's sideways swing.
+
+Before this date the export subtracted the offset from a path that already moved like the rear axle,
+so the point 5 s ahead was off by `2 L sin(turn/2)` in turns. `contract.py` reads the filter state
+directly and never had that error. Impact on artifacts in this repo:
+`TanitAD Research Hub/Data Engineering/Implementation/incoming/2026-12-22-trajrecon-lever-arm/`.
+
+Ported from upstream `4b3b184`. This copy still lacks upstream's accelerometer tier 0 (2026-11-22),
+`--t-start`, exact variable-frame-rate access and the `estimate_foe` memory fix (BACKLOG A11).
+
 ## Transfer provenance
 
 The source was copied from a Google Drive folder that this environment cannot reach

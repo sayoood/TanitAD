@@ -3459,3 +3459,19 @@ where the car actually was, not a rotation. Render: `out_v12`, 2216/2216 frames,
 
 ⚠️ Validated mainly on 5–40 s. After ~40 s there are almost no prediction/outcome pairs, so v12 there is
 the cowl track plus a constant (+0.13°) — v11 behaviour.
+
+## §159 The path under every bend number here was wrong — corrected 2026-12-22
+
+The exported path these sections draw had the phone-to-axle offset (2.1 m) subtracted twice
+(`R-2026-12-22-leverarm`). It is right on straight road and wrong in bends. MEASURED on this
+recording, new minus old path, `…/incoming/2026-12-22-trajrecon-lever-arm/raw/`:
+
+| quantity | change | consequence |
+|---|---|---|
+| straight road (`\|lat30\| < 0.5`), 8–30 m | 0.001 m median | v8 (yaw −6.40, lateral −0.320, horizon 472) **stands** |
+| §142 / §143 left bends | +0.05 m at 8 m … +0.15 m at 30 m | the ribbon sits further **inside**: "the driver cuts the corner" **stands, stronger**; +0.164 is not the number |
+| §143 right bends | −0.03 m at 8 m … −0.09 m at 30 m | same; −0.457 is not the number |
+| §154–§158, yaw equivalent in 30–40 s | −0.13° median, at most 0.22° within 0–50 s | v12 absorbed up to that much path error; refit before reuse |
+| the PI's window 33.5–35.5 s at 30 m | −0.001 m | §156 ("it is not the trajectory") **stands** for that window |
+
+Not recomputed here: the tables and v12 need the frames and a new render.
