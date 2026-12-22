@@ -488,10 +488,11 @@ def terms_rule(terms: Tensor, terms_base: Tensor, eps: float = 1e-6) -> Tensor:
 
 
 def proposed_advantage(reward: Tensor, terms: Tensor, terms_base: Tensor | None = None, reward_human: Tensor | None = None, *,
-                       use_bar: bool = True, use_terms: bool = True, veto: bool = True, eps: float = 1e-6) -> dict:
+                       use_bar: bool = True, use_terms: bool = True, veto: bool = True, positive: bool = True, eps: float = 1e-6) -> dict:
     """The proposed advantage over ``reward [B, K, G]`` (PDMS units): reward minus the group mean, NOT divided by the std;
     negatives set to 0; the two admission rules; ``-1`` where NC, DAC or TTC fails (``veto``).  Order as the card: centre ->
-    clamp -> admission -> veto (the veto overrides).  ``adv`` is exactly 0.0 where nothing is admitted and nothing vetoed."""
+    clamp -> admission -> veto (the veto overrides).  ``adv`` is exactly 0.0 where nothing is admitted and nothing vetoed.
+    ``positive=False`` (``--r10-rl-veto-only``, H-RL-VETO-1) switches the positive part off: ``adv`` is 0 or -1 and the admission rules are only logged."""
     if reward.dim() != 3:
         raise Ddv2V10Error(f"reward must be [B, K, G], got {tuple(reward.shape)}")
     b, k, g = reward.shape
@@ -513,6 +514,8 @@ def proposed_advantage(reward: Tensor, terms: Tensor, terms_base: Tensor | None 
         allowed = allowed & adm_terms
     centred = reward - reward.mean(dim=-1, keepdim=True)
     pos = centred.clamp(min=0)
+    if not positive:
+        pos = torch.zeros_like(pos)
     adv = torch.where(allowed, pos, torch.zeros_like(pos))
     fail = veto_mask(terms)
     if veto:

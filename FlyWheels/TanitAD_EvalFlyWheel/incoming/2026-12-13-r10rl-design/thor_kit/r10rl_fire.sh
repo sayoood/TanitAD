@@ -12,9 +12,10 @@ set -u
 DRY=0; [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
 SHA=""; WORK=""; GOF=""
 while [ $# -gt 0 ]; do case "$1" in --commit) SHA="$2"; shift 2;; --work) WORK="$2"; shift 2;; --go-file) GOF="$2"; shift 2;; *) echo "unknown $1"; exit 2;; esac; done
-ARM=nt-r10rl-s0; NTD=/home/nvidia/r8ns/nt; PY=/home/nvidia/venvs/tanitad-train/bin/python; LOCKF=/home/nvidia/refcv7_post/thor_gpu.lock
+ARM="${R10RL_ARM:-nt-r10rl-s0}"; NTD=/home/nvidia/r8ns/nt; PY=/home/nvidia/venvs/tanitad-train/bin/python; LOCKF=/home/nvidia/refcv7_post/thor_gpu.lock
 say() { echo "[r10rl-fire] $*"; }
 die() { say "REFUSED: $*"; echo "ZZR10RLFIRE-REFUSEDZZ"; exit 10; }
+case "$ARM" in nt-r10rl-veto-s[0-9]) PROFILE=r10rl-veto;; nt-r10rl-s[0-9]) PROFILE=r10rl;; *) die "R10RL_ARM=$ARM is not an R10-RL arm";; esac   # the zero-gradient allow list is per profile
 pyval() { "$PY" -c "$1" "${@:2}" 9>&- 200>&- | tr -d '\r'; }
 case "$SHA" in [0-9a-f]*) [ "${#SHA}" = 40 ] || die "--commit must be 40 hex";; *) die "--commit must be 40 hex";; esac
 C12=${SHA:0:12}
@@ -30,7 +31,7 @@ RO="$(pyval 'import json,sys; a=json.load(open(sys.argv[1]))["argv"]; print(a[a.
 [ "$RO" = "$NTD/runs/$ARM" ] || die "argv --out $RO is not $NTD/runs/$ARM"
 [ -e "$RO/ckpt.pt" ] && die "$RO/ckpt.pt exists: this is a resume, not a first fire (the supervisor resumes on its own)"
 mkdir -p "$WORK/fire"
-ZGL="$(cd "$TREE_LAUNCH" && PYTHONPATH="$TREE_LAUNCH/stack" "$PY" "$TREE_LAUNCH/stack/scripts/zerograd_allow_from_gate.py" --profile r10rl --argv "$FINAL" --emit bash 2>"$WORK/fire/zg_allow.err" 9>&- 200>&- | tr -d '\r')"
+ZGL="$(cd "$TREE_LAUNCH" && PYTHONPATH="$TREE_LAUNCH/stack" "$PY" "$TREE_LAUNCH/stack/scripts/zerograd_allow_from_gate.py" --profile "$PROFILE" --argv "$FINAL" --emit bash 2>"$WORK/fire/zg_allow.err" 9>&- 200>&- | tr -d '\r')"
 case "$ZGL" in *$'\n'*) die "the derived ZEROGRAD_ALLOW is more than one line";; ZEROGRAD_ALLOW=\(*\)) ;; *) die "the derived ZEROGRAD_ALLOW is not one ZEROGRAD_ALLOW=(...) line (see $WORK/fire/zg_allow.err)";; esac
 rm -f "$VJ"; "$PY" "$TREE_LAUNCH/stack/scripts/launch_gate.py" verify --token "$TOK" --argv-file "$FINAL" --tree "$TREE_LAUNCH" --commit "$SHA" --json "$VJ" > "$WORK/fire/verify.log" 2>&1 9>&- 200>&-
 [ "$(pyval 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","NONE"))' "$VJ" 2>/dev/null)" = MATCH ] || die "verify did not MATCH ($VJ)"

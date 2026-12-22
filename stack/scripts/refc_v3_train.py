@@ -14254,6 +14254,8 @@ def build_parser() -> argparse.ArgumentParser:
     g8.add_argument("--r10-rl", action="store_true",
                     help="R10-RL: the trainer's RL mode (a micro-step loop over pool clips, NAVSIM labels, the gen list only). Needs --r10-rl-split, --weight-decay 0 and every literal below.")
     g8.add_argument("--w-r10-rl", type=float, default=0.0, help="R10-RL: weight of the policy-gradient term. 0.0 (default) = the control arm: gen gradient exactly 0.0 at the reference")
+    g8.add_argument("--r10-rl-veto-only", action="store_true",
+                    help="R10-RL (H-RL-VETO-1): no positive advantage; only the NC / DAC / TTC veto (-1) and the KL train. Default OFF = the full reward")
     g8.add_argument("--r10-rl-kl-beta", type=float, default=None, help="R10-RL: KL-to-reference weight (no default)")
     g8.add_argument("--r10-rl-gamma", type=float, default=None, help="R10-RL: reward discount over the chain steps, 0 < gamma <= 1 (no default)")
     g8.add_argument("--r10-rl-dose", type=str, default=None, help="R10-RL: exploration dose name (D1 / D2 / D3; no default)")

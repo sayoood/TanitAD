@@ -515,7 +515,7 @@ def test_pool_restriction_and_the_hold_guard_refuse(tmp_path):
 def test_the_config_refuses_undeclared_attributes_absent_dests_and_a_switched_off_halt():
     from tanitad.refs import refcv10_rl_train as TR
     import argparse
-    kw = dict(w_rl=1.0, kl_beta=0.04, gamma=0.8, dose="D1", groups=4, k_top=16, k_rand=4, accum=4, grad_clip=2.0, seed=0, batch=16, halt_k1=2.0, halt_k2=0.05)
+    kw = dict(w_rl=1.0, kl_beta=0.04, gamma=0.8, dose="D1", groups=4, k_top=16, k_rand=4, accum=4, grad_clip=2.0, seed=0, batch=16, halt_k1=2.0, halt_k2=0.05, veto_only=False)
     c = TR.RlTrainConfig(**kw)
     with pytest.raises(Exception):
         c.w_rl = 2.0

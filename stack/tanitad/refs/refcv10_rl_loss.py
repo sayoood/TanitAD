@@ -144,7 +144,7 @@ def kl_to_reference(decoder, inputs: V.SamplerInputsV10, ref_rec: V.ChainRecord,
 
 def r10rl_loss(decoder, inputs: V.SamplerInputsV10, layout: V.Layout, rec: V.ChainRecord, dose: V.Dose, *, terms: Tensor, terms_base: Tensor | None,
                reward_bar: Tensor | None, ref_rec: V.ChainRecord, w_rl: float = 1.0, beta: float = KL_BETA, gamma: float = GAMMA,
-               use_bar: bool = True, use_terms: bool = True, veto: bool = True) -> dict:
+               use_bar: bool = True, use_terms: bool = True, veto: bool = True, positive: bool = True) -> dict:
     """The R10-RL training loss.  Returns the TOTAL and each term separately.
 
     * ``layout`` / ``rec``: the sampled chains (``layout.cols [B, K*G]`` from :func:`chain_cols`) and their roll-out record (exploration offsets drawn).
@@ -165,7 +165,7 @@ def r10rl_loss(decoder, inputs: V.SamplerInputsV10, layout: V.Layout, rec: V.Cha
     if tuple(layout.cols.shape) != (b, k * g):
         raise RlLossError(f"layout.cols {tuple(layout.cols.shape)} != [B={b}, K*G={k * g}]")
     reward = rewards_from_terms(terms)
-    adv = V.proposed_advantage(reward, terms, terms_base, reward_bar, use_bar=use_bar, use_terms=use_terms, veto=veto)
+    adv = V.proposed_advantage(reward, terms, terms_base, reward_bar, use_bar=use_bar, use_terms=use_terms, veto=veto, positive=positive)
     logp = V.chain_logprob(decoder, inputs, layout, rec, dose)
     _finite("logp", logp.detach())
     rl = rl_term(logp, adv["advantage"], gamma)

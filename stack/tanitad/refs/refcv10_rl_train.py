@@ -89,7 +89,7 @@ class RlHalt(RuntimeError):
 _ARGS = {                                         # config field -> argparse dest (WPB_TRAINER_PLAN sec. 3 row F)
     "w_rl": "w_r10_rl", "kl_beta": "r10_rl_kl_beta", "gamma": "r10_rl_gamma", "dose": "r10_rl_dose", "groups": "r10_rl_groups", "k_top": "r10_rl_k_top",
     "k_rand": "r10_rl_k_rand", "accum": "r10_rl_accum", "grad_clip": "r10_rl_grad_clip", "halt_k1": "halt_k1", "halt_k2": "halt_k2", "seed": "seed",
-    "batch": "batch"}
+    "batch": "batch", "veto_only": "r10_rl_veto_only"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,14 +108,19 @@ class RlTrainConfig:
     batch: int
     halt_k1: float | None = None
     halt_k2: float | None = None
+    veto_only: bool = False                      # --r10-rl-veto-only (H-RL-VETO-1): the advantage has no positive part
 
     def __post_init__(self):
+        if not isinstance(self.veto_only, bool):
+            raise RlInputError(f"[r10-rl-train] config veto_only={self.veto_only!r} is not a bool")
         for n in ("w_rl", "kl_beta", "gamma", "grad_clip"):
             v = getattr(self, n)
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
                 raise RlInputError(f"[r10-rl-train] config {n}={v!r} is not a finite number")
         if self.w_rl < 0.0 or self.kl_beta < 0.0 or not 0.0 < self.gamma <= 1.0:
             raise RlInputError(f"[r10-rl-train] config w_rl={self.w_rl} kl_beta={self.kl_beta} gamma={self.gamma}: need w_rl, kl_beta >= 0 and 0 < gamma <= 1")
+        if self.veto_only and not self.w_rl > 0.0:
+            raise RlInputError("[r10-rl-train] veto_only with w_rl 0: the veto would be declared and reach no gradient")
         if self.groups < 2:
             raise RlInputError(f"[r10-rl-train] groups={self.groups}: a group of one has no relative signal")
         if self.k_top < 1 or self.k_rand < 0 or self.accum < 1 or self.batch < 1:
@@ -598,8 +603,11 @@ def finish(model, state: RlTrainState, prop: Proposal, labels, mask, info: dict 
     base[neutral] = 1.0
     bar[neutral] = -1.0
     kw = dict(loss_kw or {})
+    kw.setdefault("positive", not cfg.veto_only)                                   # --r10-rl-veto-only: no positive advantage
     o = LS.r10rl_loss(model.core.decoder, prop.inputs, prop.layout, prop.rec, cfg.dose_obj, terms=terms, terms_base=base, reward_bar=bar, ref_rec=prop.ref_rec,
                       w_rl=cfg.w_rl, beta=cfg.kl_beta, gamma=cfg.gamma, **kw)
+    if cfg.veto_only and o["frac_positive"] != 0.0:                                # the lever RUNS, not only exists: a declared veto-only arm that rewards anything stops
+        raise RlTrainError(f"[r10-rl-train] --r10-rl-veto-only, but {o['frac_positive']:.4f} of the advantages are positive: the loss is not veto-only")
     frac_keys = ("frac_admitted", "frac_admitted_bar", "frac_admitted_terms")
     if n_lab == b:
         total, rl, kl = o["total"], o["rl"], o["kl"]
@@ -641,7 +649,7 @@ FLAG_DEFAULTS = {
     "r10_rl_accum": None, "r10_rl_grad_clip": None, "halt_k1": None, "halt_k2": None, "r10_rl_init": None, "r10_rl_init_md5": None, "r10_rl_pool": None,
     "r10_rl_pool_sha256": None, "r10_rl_hold": None, "r10_rl_hold_sha256": None, "r10_rl_human": None, "r10_rl_human_sha256": None, "r10_rl_row9": None,
     "r10_rl_row9_sha256": None, "r10_rl_row9_knots": None, "r10_rl_row9_knots_sha256": None, "r10_rl_probe_tokens": None, "r10_rl_probe_tokens_sha256": None,
-    "r10_rl_probe_base": None, "r10_rl_probe_base_sha256": None, "r10_rl_probe_code": None}
+    "r10_rl_probe_base": None, "r10_rl_probe_base_sha256": None, "r10_rl_probe_code": None, "r10_rl_veto_only": False}
 #: the literals that feed ``RlTrainConfig`` (a ``None`` here is an argv that did not name the lever)
 CFG_LITERAL_DESTS = ("r10_rl_kl_beta", "r10_rl_gamma", "r10_rl_dose", "r10_rl_groups", "r10_rl_k_top", "r10_rl_k_rand", "r10_rl_accum", "r10_rl_grad_clip", "halt_k1", "halt_k2")
 #: file flag -> the flag that pins it (sha256, or md5 for the init checkpoint): a path without its hash (or the hash without the path) is refused
@@ -773,6 +781,8 @@ def probe_updates(total: int) -> tuple:
 def run_hash(args) -> str:
     """A hash of the RL argv (every RL dest + lr / steps / batch / seed / ema-decay): the latch and the checkpoint carry it."""
     keys = list(FLAG_DEFAULTS) + ["lr", "steps", "batch", "seed", "ema_decay", "weight_decay", "warmup"]
+    if not getattr(args, "r10_rl_veto_only", False):
+        keys.remove("r10_rl_veto_only")                # added after nt-r10rl-s0: an argv without it keeps the hash its checkpoints carry
     d = {k: (None if getattr(args, k, None) is None else str(getattr(args, k))) for k in sorted(keys)}
     return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
 

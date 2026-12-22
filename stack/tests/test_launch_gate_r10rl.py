@@ -216,7 +216,7 @@ def test_pinned_constants_equal_the_trainer_modules():
 
 
 def test_off_identity_no_other_profile_carries_r10rl():
-    assert [n for n, p in LG.PROFILES.items() if p.get("r10rl")] == ["r10rl"]
+    assert [n for n, p in LG.PROFILES.items() if p.get("r10rl")] == ["r10rl", "r10rl-veto"]
     for n in ("refcv8-nt-x4c", "r10scr", "r10s3-h"):
         assert LG.r10rl_argv_reasons(LG.PROFILES[n], [])[0] == [] and LG.r10rl_argv_reasons(LG.PROFILES[n], [])[1] == {"on": False}
 

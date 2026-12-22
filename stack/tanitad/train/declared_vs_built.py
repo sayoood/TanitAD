@@ -846,6 +846,18 @@ for _d, _f, _k in (("r10_rl_kl_beta", "kl_beta", float), ("r10_rl_gamma", "gamma
                    ("r10_rl_k_top", "k_top", int), ("r10_rl_k_rand", "k_rand", int), ("r10_rl_accum", "accum", int), ("r10_rl_grad_clip", "grad_clip", float),
                    ("halt_k1", "halt_k1", float), ("halt_k2", "halt_k2", float)):
     register(_d, "built", _rl_lit(_d, _f, _k))
+def _c_r10_rl_veto_only(m, a):
+    """``--r10-rl-veto-only``: the built config carries it (the loss reads it from there); without --r10-rl it must be off."""
+    if _rl_eval(m):
+        return []
+    v = bool(_a(a, "r10_rl_veto_only", False))
+    if not bool(_a(a, "r10_rl", False)):
+        return _eq("r10_rl_veto_only", False, v, "named without --r10-rl (a lever of a mode that is off)")
+    cfg = getattr(m, "_r10rl_cfg", None)
+    return _eq("r10_rl_veto_only", v, None if cfg is None else cfg.veto_only, "model._r10rl_cfg.veto_only")
+
+
+register("r10_rl_veto_only", "built", _c_r10_rl_veto_only)
 register("r10_rl", "built", _c_r10_rl)
 register("w_r10_rl", "loss", _c_w_r10_rl)
 for _d, _why in (("r10_rl_init", "the init checkpoint path; `refcv10_rl_train.check_flags` refuses it without --r10-rl-init-md5 (the md5 is checked against the file by the B3 init branch, WP-B2 part 2)"),

@@ -1951,6 +1951,13 @@ R10RL_EAGER_FLAGS = ("--trunk-compile",)
 R10RL_OFF_FLAGS = ("--online-pdm-scorer", "--w-r10-scorer", "--r10-bev-sem", "--w-r10-bev-sem", "--r10-wps", "--w-r10-wps", "--wp-index", "--r10-tgp", "--w-r10-tgp",
                    "--r10-strategic-tac", "--w-r10-str", "--r10-hier-feed", "--stop-at-step")
 R10RL_OUT_RE = r"nt-r10rl-s\d+$"
+#: `r10rl-veto` = `r10rl` + the veto-only switch at a quarter epoch (H-RL-VETO-1, PREREG_R10RL_VETO sec. 2); `r10rl` itself REFUSES the switch
+R10RLV_SWITCH = "--r10-rl-veto-only"
+R10RLV_OUT_RE = r"nt-r10rl-veto-s\d+$"
+R10RLV_VALUES = {"--steps": "356", "--snapshot-steps": "71,142,214,285,356"}
+R10RLV_VALUES_WHY = {"--steps": "PREREG_R10RL_VETO sec. 2: a quarter epoch, 1,422 / 4 rounded up to 356 UPDATES",
+                     "--snapshot-steps": "PREREG_R10RL_VETO sec. 2: the probe updates 20 / 40 / 60 / 80 / 100 % of 356"}
+_R10RLV_PREREG_BLOB: str | None = "7545740826d6f8438a4ad9c2308425d980e49f4a"         # git blob of the arm's card (PREREG_R10RL_VETO.md)
 #: pins: None = OPEN (an open item keeps every token from PASS); a decided value is written by a reviewed code change (a pin edit moves fingerprints: re-run every launch-gate test)
 _R10RL_PREREG_BLOB: str | None = "2ae22c96a900d903f3131023633852946aa14946"          # R10RL-PREREG: git blob of the sealed card (PREREG_R10RL)
 _R10RL_COST_CAP: str | None = "8.5"            # R10RL-COST: the PI's s/micro-step cap -- PI 2026-12-16 verbatim "Yes up to 8.5" (Thor nt/pi_cost_approval_nt-r10rl-s0_20261216.json)
@@ -2014,8 +2021,8 @@ def r10rl_pace_mismatch(cost_cap) -> str | None:
 
 
 def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, cost_cap: str | None = None, halt: tuple = (None, None), ktrl: str | None = None,
-                   name: str | None = None) -> dict:
-    """The `r10rl` profile. `base` defaults to `refcv8-nt-x4c`; every pin defaults to None = an OPEN item."""
+                   name: str | None = None, veto_only: bool = False) -> dict:
+    """The `r10rl` profile. `base` defaults to `refcv8-nt-x4c`; every pin defaults to None = an OPEN item. `veto_only` = the `r10rl-veto` arm."""
     base = base if base is not None else PROFILES["refcv8-nt-x4c"]
     vals = dict(base["required_values"])
     for f in ("--init-from", "--grad-share-every", "--grad-share-at"):
@@ -2023,12 +2030,16 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
     vals.update(R10RL_VALUES)
     why = {k: v for k, v in (base.get("required_values_why") or {}).items() if k in vals}
     why.update(R10RL_VALUES_WHY)
+    if veto_only:
+        vals.update(R10RLV_VALUES)
+        why.update(R10RLV_VALUES_WHY)
+    switches = R10RL_SWITCHES + ((R10RLV_SWITCH,) if veto_only else ())
     drop = {"--init-from"} | set(R10RL_INERT_FLAGS)
-    flags = tuple(f for f in base["required_flags"] if f not in drop) + R10RL_SWITCHES + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
+    flags = tuple(f for f in base["required_flags"] if f not in drop) + switches + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
              "--save-every", "--lr-schedule", "--conflict-detector") + R10RL_LABELLER_FLAGS
     flags = tuple(dict.fromkeys(flags))
     fwhy = {k: v for k, v in (base.get("required_flags_why") or {}).items() if k not in drop}
-    fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in R10RL_SWITCHES})
+    fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in switches})
     for a, b, _n in R10RL_FILE_PAIRS:
         fwhy[a] = "R10-RL: a pinned input file (read by its hash or not at all)"
         fwhy[b] = "R10-RL: the hash of its pinned input file"
@@ -2061,6 +2072,8 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
         (R10RL_OFF_FLAGS, "R10-RL is A1X-C's build + ONE mode: no S2 / L8 lever rides along (attribution)"),
         (R10RL_EAGER_FLAGS, "the RL forward must be the DEPLOYED forward bit for bit, and the deployed trunk is eager (refcv7_loader drops --trunk-compile); "
                             "MEASURED: the compiled trunk failed KT-RL, the eager one passed (D-R10RL-KTRL-DVB-1)"))
+    if not veto_only:
+        forb += (((R10RLV_SWITCH,), "the veto-only arm is its own profile (`r10rl-veto`): under this one it would launch another arm by this arm's name"),)
     stages = {k: tuple(c for c in v if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")) for k, v in base["stages"].items()}
     needles = dict(base.get("lever_attach_needles") or {})
     needles["--r10-rl"] = ("_rlt.attach(model, args)", "_rlt.build_optimizer(model, args)", "_rldata.launch(")
@@ -2069,10 +2082,12 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
                 required_positive=positive, forbidden_values=fvals, forbidden_values_why=fvwhy, forbidden_levers=forb, refuse_fill_placeholders=True,
                 required_checks=tuple(c for c in base["required_checks"] if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")), stages=stages, smoke_steps=3, resume_extra_steps=1,
                 lever_attach_needles=needles,
-                r10rl={"out_re": R10RL_OUT_RE, "accum": 4, "cost_cap": cost_cap, "prereg_blob": prereg_blob, "ktrl_sha256": ktrl, "halt": tuple(halt)})
+                r10rl={"out_re": R10RLV_OUT_RE if veto_only else R10RL_OUT_RE, "veto_only": veto_only, "accum": 4, "cost_cap": cost_cap, "prereg_blob": prereg_blob, "ktrl_sha256": ktrl, "halt": tuple(halt)})
 
 
 PROFILES["r10rl"] = _r10rl_profile(prereg_blob=_R10RL_PREREG_BLOB, cost_cap=_R10RL_COST_CAP, halt=_R10RL_HALT, ktrl=_R10RL_KTRL_SHA256)
+# the veto-only arm keeps s0's K1 / K2 literals, KT-RL record and s/micro-step cap (PREREG_R10RL_VETO sec. 3 and 8: the forward pass, sampler and labeller are unchanged)
+PROFILES["r10rl-veto"] = _r10rl_profile(prereg_blob=_R10RLV_PREREG_BLOB, cost_cap=_R10RL_COST_CAP, halt=_R10RL_HALT, ktrl=_R10RL_KTRL_SHA256, name="r10rl-veto", veto_only=True)
 
 
 def r10rl_argv_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
@@ -2196,6 +2211,10 @@ def r10rl_observe_install(pat: "_Patcher", rr: dict, TR, V, arm: str | None = No
     if _arm("r10rl_veto_no_ttc"):
         pat.set(V, "veto_mask", lambda terms, tol=1e-6: (terms[..., 0] < 1.0 - tol) | (terms[..., 1] < 1.0 - tol))      # TTC dropped from the veto
         rr["arm_notes"].append("r10rl_veto_no_ttc: veto_mask without TTC")
+    if _arm("r10rl_veto_positive"):                                                  # profile r10rl-veto only: the switch is declared and the loss ignores it
+        orig_adv = V.proposed_advantage
+        pat.set(V, "proposed_advantage", lambda *a, positive=True, **k: orig_adv(*a, **k))
+        rr["arm_notes"].append("r10rl_veto_positive: proposed_advantage ignores positive=False")
     if _arm("r10rl_drop_phi"):
         pat.setenv(V.MUTATE_ENV, "drop_phi")
         rr["arm_notes"].append("r10rl_drop_phi: R10RL_BIND_MUTATE=drop_phi")
@@ -2229,7 +2248,8 @@ def r10rl_observe_install(pat: "_Patcher", rr: dict, TR, V, arm: str | None = No
         zero = (np.abs(lab).reshape(lab.shape[0], -1).sum(1) == 0.0) & (m > 0.5)
         res = orig_finish(model, state, prop, labels, mask, info, **kw)
         s = r10rl_step_record(res)
-        s.update({"n_clips": int(res["n_clips"]), "n_labelled": int(res["n_labelled"]), "mask_sum": int((m > 0.5).sum()), "zero_label_unmasked": int(zero.sum()), "live": bool(res["live"])})
+        s.update({"n_clips": int(res["n_clips"]), "n_labelled": int(res["n_labelled"]), "mask_sum": int((m > 0.5).sum()), "zero_label_unmasked": int(zero.sum()), "live": bool(res["live"]),
+                  "frac_positive": res.get("frac_positive"), "frac_veto": res.get("frac_veto")})
         rr["micro"].append(s)
         return res
 
@@ -2271,6 +2291,12 @@ def r10rl_semantics_reasons(V) -> tuple[list[str], dict]:
     reasons = [f"the veto does not read advantage -1 on a sample failing only {k.upper()} (got {float(adv[i])})" for i, k in enumerate(rows) if float(adv[i]) != -1.0]
     if not (math.isfinite(float(adv[3])) and float(adv[3]) >= 0.0):
         reasons.append(f"the passing sample reads advantage {float(adv[3])} (must be finite and >= 0: control)")
+    vo = V.proposed_advantage(reward, terms, torch.ones(1, 1, 5), torch.zeros(1), positive=False)["advantage"][0, 0]      # --r10-rl-veto-only: same veto, no positive part
+    det["adv_veto_only"] = [float(x) for x in vo]
+    if [float(x) for x in vo] != [-1.0, -1.0, -1.0, 0.0]:
+        reasons.append(f"positive=False reads {det['adv_veto_only']}, not [-1, -1, -1, 0]: the veto-only advantage is wrong")
+    if not float(adv[3]) > 0.0:
+        reasons.append(f"control: with the positive part on, the passing sample reads {float(adv[3])} (must be > 0, or the veto-only check is blind)")
     return reasons, det
 
 
@@ -2371,7 +2397,8 @@ def r10rl_build_reasons(model, args) -> tuple[list[str], dict]:
 
 
 def judge_r10rl_live(terms: list[dict], problems: list[str], rr: dict, grads: dict, rows: list[dict], summary: dict | None, *, expect_updates: int, accum: int,
-                     exit_msg: str | None, absent_terms: list[dict] | None = None, cost_cap: float | None = None, lr: float | None = None, w_rl: float = 1.0) -> tuple[list[str], dict]:
+                     exit_msg: str | None, absent_terms: list[dict] | None = None, cost_cap: float | None = None, lr: float | None = None, w_rl: float = 1.0,
+                     veto_only: bool = False) -> tuple[list[str], dict]:
     """The pure G-LIVE verdict of an RL smoke (`--r10-rl`): ONE record per micro-step (`r10rl_observe_install`), the per-tensor gradient record of the optimiser's tensors, the run's
     metrics.jsonl rows. Every declared RL term live and finite; every gen tensor a non-zero gradient; every non-gen tensor exactly none and the three named frozen tensors bit-unchanged;
     the supervised terms ABSENT; the unlabelled clips masked; the DD-v2 bind parity; KL 0 at the first micro-step; the recipe that runs; the pace."""
@@ -2399,6 +2426,14 @@ def judge_r10rl_live(terms: list[dict], problems: list[str], rr: dict, grads: di
     fr = [s["vals"].get("r10_rl_frac_admitted") for s in mic if s["vals"].get("r10_rl_frac_admitted") is not None]
     if fr and not all(0.0 <= x <= 1.0 for x in fr):
         reasons.append(f"r10_rl_frac_admitted outside [0, 1]: {fr[:4]}")
+    if veto_only:                                                    # --r10-rl-veto-only: read off the loss that ran, not off the argv
+        lv = [s for s in mic if s.get("live")]
+        det["veto_only"] = {"n_live": len(lv), "frac_positive_max": max((s["frac_positive"] for s in lv if s.get("frac_positive") is not None), default=None),
+                            "frac_veto_mean": (sum(float(s.get("frac_veto") or 0.0) for s in lv) / len(lv)) if lv else None}
+        if not lv or any(s.get("frac_positive") is None or float(s["frac_positive"]) != 0.0 for s in lv):
+            reasons.append(f"--r10-rl-veto-only: a live micro-step has a positive (or unread) advantage share: {[s.get('frac_positive') for s in lv][:4]}")
+        if not any(float(s.get("frac_veto") or 0.0) > 0.0 for s in lv):
+            reasons.append("--r10-rl-veto-only: no sample was vetoed over the smoke: the arm has no training signal")
     if absent_terms:
         keys = {k for r in rows for k in r} | {k for s in mic for k in s["keys"]}
         for t in absent_terms:
@@ -2620,7 +2655,8 @@ def job_smoke_r10rl(ctx: Ctx, T, checks: list[str]) -> dict[str, dict]:
         gt = {k: v for k, v in (run1.get("grads") or {}).items()}
         cap = (ctx.prof.get("r10rl") or {}).get("cost_cap")
         reasons, det = judge_r10rl_live(terms, problems, rr1, gt, rows1, summ1, expect_updates=steps, accum=accum, exit_msg=run1.get("exit"), absent_terms=absent,
-                                        cost_cap=None if cap is None else float(cap), lr=float(args.lr), w_rl=float(args.w_r10_rl))
+                                        cost_cap=None if cap is None else float(cap), lr=float(args.lr), w_rl=float(args.w_r10_rl),
+                                        veto_only=bool(getattr(args, "r10_rl_veto_only", False)))
         det.update({"smoke_argv": argv1, "run_dir": str(run_dir), "elapsed_s": run1["elapsed_s"], "declared_terms": terms,
                     "departures_from_launch_argv": {**smoke_dep, "--out": "smoke dir"}, "cuda_max_mem_gb": run1.get("cuda_max_mem_gb"), "batch": int(args.batch)})
         ev["details"].update(det)

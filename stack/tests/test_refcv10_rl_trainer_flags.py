@@ -299,12 +299,12 @@ def test_every_new_dest_exists_with_its_pinned_default_and_off_parses_to_the_zer
     from tanitad.refs import refcv10_rl_train as TR
     a = T.build_parser().parse_args(["--arm", "hier", "--out", "_x"])
     assert a.r10_rl is False
-    assert set(TR.FLAG_DEFAULTS) | {"r10_rl"} == set(NEW_DESTS) and len(NEW_DESTS) == 29
+    assert set(TR.FLAG_DEFAULTS) | {"r10_rl"} == set(NEW_DESTS) | {"r10_rl_veto_only"} and len(NEW_DESTS) == 29      # the veto-only switch has its own file (test_r10rl_veto_only.py)
     for d, dflt in TR.FLAG_DEFAULTS.items():
         assert getattr(a, d) == dflt, d
     assert a.w_r10_rl == 0.0 and TR.flags_set(a) == [] and not TR.is_on(a)
     # the literals have NO default: only the weight is 0.0, everything else None (the argv must name it)
-    assert [d for d, v in TR.FLAG_DEFAULTS.items() if v is not None] == ["w_r10_rl"]
+    assert [d for d, v in TR.FLAG_DEFAULTS.items() if v is not None] == ["w_r10_rl", "r10_rl_veto_only"]
 
 
 def test_off_attach_touches_nothing_and_the_model_builds_exactly_as_before(fresh):

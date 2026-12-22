@@ -25,6 +25,7 @@ PINS = [
     ("_R10W_PREREG_BLOB", lambda: LG._R10W_PREREG_BLOB, f"{_F}/2026-12-06-r10wps-prereg/PREREG_R10WPS.md"),
     ("_R10S3_PREREG_BLOB", lambda: LG._R10S3_PREREG_BLOB, f"{_F}/2026-12-11-r10s3-prereg/PREREG_R10S3.md"),
     ("_R10RL_PREREG_BLOB", lambda: LG._R10RL_PREREG_BLOB, f"{_F}/2026-12-13-r10rl-design/PREREG_R10RL.md"),
+    ("_R10RLV_PREREG_BLOB", lambda: LG._R10RLV_PREREG_BLOB, f"{_F}/2026-12-13-r10rl-design/PREREG_R10RL_VETO.md"),
     ("_NT_AMENDMENT_ACK.prereg_blob", lambda: LG._NT_AMENDMENT_ACK["prereg_blob"], f"{_NT}/PREREG_NT_DECIDE.md"),
     ("_NT_AMENDMENT_ACK.git_blob", lambda: LG._NT_AMENDMENT_ACK["git_blob"], LG._NT_AMENDMENT_ACK["repo_path"]),
 ]

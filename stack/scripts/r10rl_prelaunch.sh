@@ -55,11 +55,13 @@ C12="${COMMIT:0:12}"
 [ -n "$WORK" ] || WORK="$OUTROOT/r10rl_kit/$C12"
 KIT="$HERE"                                       # r10rl_fill.py, r10rl_ktrl.py, r10rl_zero_smoke.py sit beside this script (or in $CODE/stack/scripts when shipped)
 [ -f "$KIT/r10rl_fill.py" ] || KIT="$CODE/stack/scripts"
-GITARGV="$CODE/stack/ops/runs.d/nt-r10rl-s0.argv.json"
+ARM="${R10RL_ARM:-nt-r10rl-s0}"                    # the arm picks its committed argv AND its gate profile together, so one never runs under the other's name
+case "$ARM" in nt-r10rl-veto-s[0-9]) PROFILE=r10rl-veto;; nt-r10rl-s[0-9]) PROFILE=r10rl;; *) die "R10RL_ARM=$ARM is not an R10-RL arm";; esac
+GITARGV="$CODE/stack/ops/runs.d/$ARM.argv.json"
 SCRIPTS="$CODE/stack/scripts"
 PRE="$WORK/fills_pre.json"; BASE="$WORK/base/probe_base.npz"; KNOTS="$WORK/row9/row9_knots.json"; K9REC="$WORK/row9/row9_knots_record.json"; SMARGV="$WORK/smoke/argv.smoke.json"; SMREC="$WORK/smoke/fills_smoke.json"
-KTOK="$WORK/ktrl/ktrl_tokens.json"; KREC="$WORK/ktrl/ktrl_record.json"; K12="$WORK/smoke/k12_record.json"; SMRUN="$WORK/smoke_runs/nt-r10rl-s0"
-FINAL="$WORK/final/nt-r10rl-s0.argv.json"; FREC="$WORK/final/fills_final.json"; GATE_OUT="$WORK/gate"
+KTOK="$WORK/ktrl/ktrl_tokens.json"; KREC="$WORK/ktrl/ktrl_record.json"; K12="$WORK/smoke/k12_record.json"; SMRUN="$WORK/smoke_runs/$ARM"
+FINAL="$WORK/final/$ARM.argv.json"; FREC="$WORK/final/fills_final.json"; GATE_OUT="$WORK/gate"
 export PYTHONPATH="$CODE/stack:$SCRIPTS:$CODE/taniteval${PYTHONPATH:+:$PYTHONPATH}"
 
 IN_ARGS=()                                        # NAME=PATH of every input the environment names
@@ -171,7 +173,7 @@ st_gate() {
   [ "$DRY" = 1 ] || { [ -n "$GATEGO" ] && [ -s "$GATEGO" ] || die "no --gate-go-file: the MINT needs the PI's go for the gate (this kit never writes it)"; need_file "$EVO" "the NT eval remap: G-EVAL cannot build the eval model without it"; [ -z "$IMPEV" ] || compgen -G "$IMPEV/G-*.json" > /dev/null || die "--import-evidence $IMPEV holds no G-*.json: name the evidence/ dir itself (the gate globs G-*.json directly in it; its parent reads INCOMPLETE, MM 2026-12-18)"; need_file "$FINAL" "run fillfinal first"; gpu_take; mkdir -p "$GATE_OUT"; }
   LOGF="$WORK/log/gate.log"
   local GX=(); [ -n "$SUITEV" ] && GX+=(--suite-verdict "$SUITEV"); [ -n "$PICOST" ] && GX+=(--pi-cost-approval "$PICOST"); [ -n "$IMPEV" ] && GX+=(--import-evidence "$IMPEV")
-  run "$PY" "$SCRIPTS/launch_gate.py" run --profile r10rl --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia --eval-remap-overrides "$EVO" ${GX[@]+"${GX[@]}"}
+  run "$PY" "$SCRIPTS/launch_gate.py" run --profile "$PROFILE" --stage thor --tree "$CODE" --commit "$COMMIT" --argv-file "$FINAL" --out-dir "$GATE_OUT" --eval-kit /home/nvidia --eval-remap-overrides "$EVO" ${GX[@]+"${GX[@]}"}
   [ "$DRY" = 1 ] || { V="$(pyval 'import json,glob,sys; fs=sorted(glob.glob(sys.argv[1]+"/*_"+sys.argv[2]+".json")); d=json.load(open(fs[-1])) if fs else {}; print(d.get("verdict","NO-TOKEN"))' "$GATE_OUT" "$C12")"; say "gate verdict: $V"; [ "$V" = PASS ] || die "the gate verdict is '$V', not PASS (see $GATE_OUT)"; }
   say "STOP: a PASS token exists; the FIRE is the PI's and is not in this kit"
 }
