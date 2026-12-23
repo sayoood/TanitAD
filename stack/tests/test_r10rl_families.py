@@ -299,7 +299,8 @@ def make_dump(n_logs=12, per_log=6, plan_scale=1.0, against=False, with_inputs=T
     gt = np.stack([curve(rate[c]) for c in cmd])
     plan = np.stack([curve(-rate[c] if (against and c != 1) else rate[c]) for c in cmd])[..., :2] * plan_scale
     d = {"token": np.array([f"tok{i:03d}" for i in range(n)]), "log_name": logs, "pick": np.zeros(n, np.int64), "fan_terms": np.ones((n, 12, 5), np.float32) * 0.5,
-         "feat_plan": plan.reshape(n, -1).astype(np.float32) + rng.normal(0, 0.0, (n, 16)).astype(np.float32)}
+         "feat_plan": plan.reshape(n, -1).astype(np.float32) + rng.normal(0, 0.0, (n, 16)).astype(np.float32),
+         "plan_times_s": np.tile(np.arange(1, 9) * 0.5, (n, 1))}        # `curve` is on the 0.5 s grid; a real dump (no such column) is on the model's knots
     if with_inputs:
         grid, ln, ns, v0 = [], [], [], []
         for i in range(n):
@@ -536,3 +537,39 @@ def test_probe_to_reader_end_to_end_fills_both_cells(tmp_path, monkeypatch):
             assert fam["STRATEGIC"]["status"] in ("PARTIAL", "COMPUTED") and fam["STRATEGIC"]["n_scored"] >= 1, (st, seed, fam["STRATEGIC"])
             dk = fam["LONGITUDINAL"]["distance_keeping"] if "LONGITUDINAL" in fam else fam.get("distance_keeping")
             assert dk is not None and dk["status"] == "COMPUTED" and dk["n_cache_read"] == 16, (st, seed, dk)
+
+
+# ------------------------------------------------------------------------------------------------ the plan's time grid (D-R10RL-PLANGRID-1, MM 2026-12-23)
+def test_the_knot_times_are_the_models():
+    from tanitad.rl import ddv2_refcv10 as V
+    assert tuple(RF.KNOT_T) == tuple(V.KNOT_T) and RF.HALF_T == (0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0)
+
+
+def test_the_spline_operator_reproduces_every_cubic_and_the_shared_knots():
+    W = RF.spline_operator()
+    kt, ht = np.array(RF.KNOT_T), np.array(RF.HALF_T)
+    for c in ((3.0, 0.0, 0.0), (5.0, -0.7, 0.0), (8.0, 0.4, -0.05)):             # a not-a-knot cubic spline is exact on cubics through the origin
+        poly = lambda s: c[0] * s + c[1] * s ** 2 + c[2] * s ** 3                # noqa: E731
+        assert np.abs(W @ poly(kt) - poly(ht)).max() < 1e-10
+    y = np.random.default_rng(0).normal(size=8)
+    out = W @ y
+    assert np.allclose(out[[0, 1, 2, 3, 5, 7]], y[[0, 1, 2, 3, 4, 5]], atol=1e-12)      # 0.5 1 1.5 2 3 4 s are knots: reproduced; 2.5 and 3.5 s are interpolated
+
+
+def test_the_spline_operator_equals_the_bridges_scipy_spline():
+    ip = pytest.importorskip("scipy.interpolate")
+    p = np.random.default_rng(1).normal(size=(8, 2)).cumsum(0)
+    ref = ip.CubicSpline(np.concatenate([[0.0], RF.KNOT_T]), np.vstack([[0.0, 0.0], p]), axis=0, bc_type="not-a-knot")(np.array(RF.HALF_T))
+    assert np.abs(RF.spline_operator() @ p - ref).max() < 1e-10
+
+
+def test_half_second_plans_converts_once_keeps_a_marked_grid_and_refuses_an_unknown_one():
+    p = np.stack([np.array(RF.KNOT_T) * 10.0, np.zeros(8)], -1).reshape(1, 16).astype(np.float32)
+    a = RF.half_second_plans({"feat_plan": p})
+    assert np.allclose(a["feat_plan"].reshape(8, 2)[:, 0], np.array(RF.HALF_T) * 10.0, atol=1e-5) and np.allclose(a["plan_times_s"], [RF.HALF_T])
+    assert RF.half_second_plans(a) is a                                         # idempotent: a second call changes nothing
+    marked = {"feat_plan": p, "plan_times_s": np.array([RF.HALF_T])}
+    assert RF.half_second_plans(marked)["feat_plan"] is p
+    with pytest.raises(RF.PlanFormatError):
+        RF.half_second_plans({"feat_plan": p, "plan_times_s": np.arange(1.0, 9.0)[None]})
+    assert RF.half_second_plans({"token": np.array(["a"])}) == {"token": np.array(["a"])}

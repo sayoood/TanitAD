@@ -74,6 +74,8 @@ def make_set(n_logs, per_log, *, g=0.0, s=0.0, noise=0.0, floor=0.0, nc_rl_pick=
             for a in ("base", "rl"):
                 rows[a]["feat_plan"] = np.tile(plan.reshape(-1), (n, 1)).astype(np.float32)
             rows["base"]["gt_plan"] = rows["rl"]["gt_plan"] = np.tile(plan.reshape(-1), (n, 1)).astype(np.float32)
+            for a in ("base", "rl"):
+                rows[a]["plan_times_s"] = np.tile(np.arange(1, 9) * 0.5, (n, 1))        # these synthetic plans are on the 0.5 s grid and say so (a real dump is on the model's knots)
         out[("base", sd)], out[("rl", sd)] = rows["base"], rows["rl"]
     return out
 
@@ -451,6 +453,40 @@ def test_logged_future_fallback_refuses_when_the_arms_disagree_or_have_none():
     knots = dict(base, human_present=np.ones(60, bool), gt_plan=base["feat_plan"].copy())        # a --human-knots map wins over the logged future
     r2 = dict(rl, human_present=np.ones(60, bool), gt_plan=base["feat_plan"].copy())
     assert RM.read_cell(knots, r2, NB, TEV)["families"]["LATERAL"]["human_plan"] == RM.HUMAN_SRC_KNOTS
+
+
+KNOTS = np.array([0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0])
+
+
+def _probe_written(speed=10.0, curve=0.0, seed=15):
+    """dumps AS THE PROBE WRITES THEM (no `plan_times_s`): the plan at the model's knots 0.5 .. 6 s, the logged human future at 0.5 .. 4 s, one and the same motion."""
+    base, rl, _ = _stage2_like(seed=seed)
+    at = lambda s: np.stack([speed * s, curve * s ** 2], -1)                     # noqa: E731
+    for r in (base, rl):
+        r.pop("plan_times_s")
+        r["feat_plan"] = np.tile(at(KNOTS).reshape(-1), (60, 1)).astype(np.float32)
+        r["gt_future"] = np.zeros((60, 8, 3), np.float32)
+        r["gt_future"][:, :, :2] = at(np.arange(1, 9) * 0.5)
+    return base, rl
+
+
+def test_a_plan_equal_to_the_human_reads_zero_error_on_the_dump_the_probe_writes():
+    """D-R10RL-PLANGRID-1 (MM 2026-12-23): the reader took the model's knots (last at 6 s) for 0.5 s steps, so a plan IDENTICAL to the human's motion read a 10 m/s speed error
+    and a 20 m end-point error.  RED on the reader of 01ea14c6."""
+    base, rl = _probe_written(curve=0.3)
+    f = RM.read_cell(base, rl, NB, TEV)["families"]
+    assert f["LONGITUDINAL"]["metrics"]["target_speed_error"]["base_mean_error"] < 1e-4
+    lat = f["LATERAL"]["metrics"]
+    assert lat["cross_track_error"]["base_mean_error"] < 1e-4 and lat["heading_error"]["base_mean_error"] < 1e-3 and lat["yaw_rate_error"]["base_mean_error"] < 1e-4
+    assert f["TACTICAL"]["metrics"]["lateral_decision"]["base_accuracy"] == 100.0
+
+
+def test_a_slower_plan_reads_its_true_speed_error_on_the_model_knots():
+    base, rl = _probe_written()
+    slow = np.stack([9.0 * KNOTS, 0.0 * KNOTS], -1)
+    f = RM.read_cell(base, dict(rl, feat_plan=np.tile(slow.reshape(-1), (60, 1)).astype(np.float32)), NB, TEV)["families"]
+    v = f["LONGITUDINAL"]["metrics"]["target_speed_error"]
+    assert v["rl_mean_error"] == pytest.approx(1.0, abs=1e-4) and v["delta"] == pytest.approx(-1.0, abs=1e-4) and v["separated_worse"]
 
 
 # ------------------------------------------------------------------------------------------------ the CLI, end to end on parts

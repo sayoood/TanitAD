@@ -1,5 +1,33 @@
 # nt-r10rl-veto-s0, stage 2 (the offline read): OFFLINE-PASS, by a margin of 0.014 (2026-12-23, MM 4a3d05)
 
+> **CORRECTION 2026-12-23 (`D-R10RL-PLANGRID-1`, `../plan_grid_fix/README.md`).** Every family row below (LONGITUDINAL, LATERAL, TACTICAL, STRATEGIC, distance keeping) was computed on the wrong time grid: the plan's knots at 0.5, 1, 1.5, 2, 3, 4, 5, 6 s were read as 0.5 .. 4.0 s. **Those rows are withdrawn; the table in this block replaces them.** The scores, the five clauses, the outcome and every PDMS / fan row are unaffected (the labeller knows the knot times).
+
+### The four families, corrected (delta > 0 = this arm better; B / W = separated better / worse, ns = not separated)
+
+| family, metric (base level, hold seed 0) | sample 0 | sample 1 | hold 0 | hold 1 |
+|---|---|---|---|---|
+| LONGITUDINAL target_speed_error (0.702 m/s) | -0.011 [-0.034, +0.010] ns | -0.012 [-0.035, +0.007] ns | +0.000 [-0.012, +0.013] ns | -0.003 [-0.017, +0.011] ns |
+| LATERAL cross_track_error (0.522 m) | +0.003 [-0.012, +0.015] ns | +0.002 [-0.012, +0.014] ns | +0.004 [-0.004, +0.012] ns | +0.000 [-0.010, +0.010] ns |
+| LATERAL heading_error (12.00 deg) | -0.31 [-1.95, +1.19] ns | -0.11 [-1.33, +1.07] ns | -0.06 [-0.90, +0.82] ns | +0.05 [-0.73, +0.93] ns |
+| LATERAL yaw_rate_error (0.0306 rad/s) | -0.0001 [-0.0004, +0.0001] ns | +0.0000 [-0.0002, +0.0002] ns | +0.0000 [-0.0001, +0.0002] ns | -0.0000 [-0.0002, +0.0002] ns |
+| LATERAL curvature_error (0.01211 1/m) | -0.00012 [-0.00023, -0.00002] **W** | +0.00000 [-0.00010, +0.00010] ns | -0.00005 [-0.00009, -0.00000] **W** | +0.00000 [-0.00010, +0.00010] ns |
+| TACTICAL lateral_decision (93.50 % correct) | +0.00 [-0.48, +0.42] ns | -0.24 [-0.76, +0.32] ns | -0.30 [-0.75, +0.11] ns | +0.10 [-0.21, +0.42] ns |
+| TACTICAL longitudinal_decision (99.12 % correct) | +0.05 [-0.22, +0.28] ns | +0.05 [-0.19, +0.22] ns | +0.15 [-0.02, +0.33] ns | +0.20 [+0.00, +0.42] ns |
+| STRATEGIC s_goal_endpoint_error_m (1.629 m) | -0.039 [-0.072, -0.005] **W** | -0.047 [-0.086, -0.012] **W** | -0.006 [-0.026, +0.012] ns | -0.009 [-0.031, +0.011] ns |
+| STRATEGIC s_dec_adherent_turn_active (0.9140 share) | -0.0031 [-0.0137, +0.0073] ns | +0.0000 [-0.0146, +0.0142] ns | -0.0035 [-0.0085, +0.0020] ns | -0.0049 [-0.0108, +0.0007] ns |
+| LONGITUDINAL distance keeping headway_min_m (13.37 m, human 14.01) | +0.31 [+0.28, +0.35] larger | +0.30 [+0.26, +0.34] larger | +0.30 [+0.27, +0.33] larger | +0.28 [+0.25, +0.31] larger |
+| LONGITUDINAL distance keeping time_gap_min_s (4.112 s, human 4.385) | +0.085 [+0.071, +0.098] larger | +0.082 [+0.067, +0.096] larger | +0.083 [+0.072, +0.095] larger | +0.071 [+0.060, +0.083] larger |
+| LONGITUDINAL distance keeping min_ttc_s (14.06 s, human 14.34) | +0.37 [+0.24, +0.52] larger | +0.37 [+0.25, +0.48] larger | +0.37 [+0.27, +0.47] larger | +0.42 [+0.30, +0.55] larger |
+| LONGITUDINAL distance keeping tg2_s (5.26 s, human 5.40) | +0.29 [+0.24, +0.34] larger | +0.31 [+0.27, +0.34] larger | +0.32 [+0.27, +0.37] larger | +0.27 [+0.23, +0.30] larger |
+| path length over 4 s, plan / human (descriptive) | 1.032 -> 0.991 | 1.033 -> 0.992 | 1.033 -> 1.000 | 1.033 -> 0.999 |
+
+Separated-worse family rows, corrected (4; they replace the family rows of the list below, the 16 PDMS / fan rows there stand):
+
+* sample / 0: LATERAL curvature_error -0.00012 [-0.00023, -0.00002]
+* hold / 0: LATERAL curvature_error -0.00005 [-0.00009, -0.00000]
+* sample / 0: STRATEGIC s_goal_endpoint_error_m -0.03890 [-0.07200, -0.00470]
+* sample / 1: STRATEGIC s_goal_endpoint_error_m -0.04740 [-0.08560, -0.01230]
+
 Card: `PREREG_R10RL_VETO.md` (blob 7545740826d6). PI go 2026-12-22, verbatim "Yes, run it", to "Run the veto-only RL arm, a quarter epoch, on Thor (about 4 GPU-hours)?". Navtest is not covered by that go and was not run.
 
 **Arm:** the NC / DAC / TTC veto alone, no positive reward, on A1X-C's plan generator: 356 updates, final EMA `probe_356/ckpt_ema_356.pt`. Commit b941030d, launch gate 8 of 8 PASS. No halt; zero-gradient gate PASS.

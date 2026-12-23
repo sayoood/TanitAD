@@ -1,5 +1,46 @@
 # R10-RL stage 2 (the offline read) — outcome ADVERSE (2026-12-21, MM 4a3d05)
 
+> **CORRECTION 2026-12-23 (`D-R10RL-PLANGRID-1`, `../plan_grid_fix/README.md`).** Every family row below (LONGITUDINAL, LATERAL, TACTICAL, STRATEGIC, distance keeping) was computed on the wrong time grid: the plan's knots at 0.5, 1, 1.5, 2, 3, 4, 5, 6 s were read as 0.5 .. 4.0 s. **Those rows are withdrawn; the table in this block replaces them.** The scores, the five clauses, the outcome and every PDMS / fan row are unaffected (the labeller knows the knot times).
+
+### The four families, corrected (delta > 0 = this arm better; B / W = separated better / worse, ns = not separated)
+
+| family, metric (base level, hold seed 0) | sample 0 | sample 1 | hold 0 | hold 1 |
+|---|---|---|---|---|
+| LONGITUDINAL target_speed_error (0.702 m/s) | -0.054 [-0.095, -0.013] **W** | -0.047 [-0.087, -0.008] **W** | -0.020 [-0.039, +0.001] ns | -0.019 [-0.040, +0.002] ns |
+| LATERAL cross_track_error (0.522 m) | -0.005 [-0.029, +0.017] ns | -0.006 [-0.030, +0.015] ns | -0.011 [-0.025, +0.004] ns | -0.012 [-0.026, +0.003] ns |
+| LATERAL heading_error (12.00 deg) | -3.13 [-4.49, -1.75] **W** | -1.73 [-3.77, +0.12] ns | -1.53 [-2.63, -0.52] **W** | -1.07 [-2.22, +0.15] ns |
+| LATERAL yaw_rate_error (0.0305 rad/s) | -0.0007 [-0.0011, -0.0003] **W** | -0.0008 [-0.0012, -0.0004] **W** | -0.0006 [-0.0009, -0.0003] **W** | -0.0007 [-0.0010, -0.0004] **W** |
+| LATERAL curvature_error (0.01179 1/m) | -0.00030 [-0.00050, -0.00020] **W** | -0.00040 [-0.00050, -0.00020] **W** | -0.00020 [-0.00020, -0.00010] **W** | -0.00020 [-0.00030, -0.00010] **W** |
+| TACTICAL lateral_decision (93.50 % correct) | -0.19 [-0.98, +0.59] ns | -0.14 [-0.81, +0.62] ns | -0.38 [-0.84, +0.08] ns | +0.05 [-0.37, +0.47] ns |
+| TACTICAL longitudinal_decision (99.12 % correct) | +0.38 [+0.05, +0.73] B | +0.29 [+0.00, +0.55] ns | +0.08 [-0.15, +0.29] ns | +0.13 [-0.12, +0.39] ns |
+| STRATEGIC s_goal_endpoint_error_m (1.629 m) | -0.121 [-0.186, -0.056] **W** | -0.111 [-0.177, -0.044] **W** | -0.045 [-0.078, -0.015] **W** | -0.048 [-0.081, -0.015] **W** |
+| STRATEGIC s_dec_adherent_turn_active (0.9140 share) | -0.0155 [-0.0329, +0.0000] ns | -0.0109 [-0.0304, +0.0065] ns | +0.0000 [-0.0062, +0.0061] ns | -0.0127 [-0.0190, -0.0064] **W** |
+| LONGITUDINAL distance keeping headway_min_m (13.37 m, human 14.01) | +0.55 [+0.49, +0.61] larger | +0.55 [+0.49, +0.61] larger | +0.53 [+0.48, +0.57] larger | +0.49 [+0.43, +0.54] larger |
+| LONGITUDINAL distance keeping time_gap_min_s (4.112 s, human 4.385) | +0.151 [+0.130, +0.172] larger | +0.151 [+0.135, +0.168] larger | +0.145 [+0.127, +0.165] larger | +0.120 [+0.101, +0.140] larger |
+| LONGITUDINAL distance keeping min_ttc_s (14.06 s, human 14.34) | +0.65 [+0.50, +0.81] larger | +0.68 [+0.54, +0.84] larger | +0.61 [+0.44, +0.78] larger | +0.58 [+0.41, +0.75] larger |
+| LONGITUDINAL distance keeping tg2_s (5.26 s, human 5.40) | +0.60 [+0.54, +0.66] larger | +0.61 [+0.53, +0.68] larger | +0.54 [+0.48, +0.60] larger | +0.56 [+0.49, +0.63] larger |
+| path length over 4 s, plan / human (descriptive) | 1.032 -> 0.960 | 1.033 -> 0.962 | 1.033 -> 0.981 | 1.033 -> 0.980 |
+
+Separated-worse family rows, corrected (17; they replace the family rows of the list below, the 14 PDMS / fan rows there stand):
+
+* sample / 0: LONGITUDINAL target_speed_error -0.05410 [-0.09480, -0.01350]
+* sample / 1: LONGITUDINAL target_speed_error -0.04730 [-0.08710, -0.00840]
+* sample / 0: LATERAL heading_error -3.13030 [-4.49320, -1.74630]
+* hold / 0: LATERAL heading_error -1.52810 [-2.63030, -0.51660]
+* sample / 0: LATERAL yaw_rate_error -0.00070 [-0.00110, -0.00030]
+* sample / 1: LATERAL yaw_rate_error -0.00080 [-0.00120, -0.00040]
+* hold / 0: LATERAL yaw_rate_error -0.00060 [-0.00090, -0.00030]
+* hold / 1: LATERAL yaw_rate_error -0.00070 [-0.00100, -0.00040]
+* sample / 0: LATERAL curvature_error -0.00030 [-0.00050, -0.00020]
+* sample / 1: LATERAL curvature_error -0.00040 [-0.00050, -0.00020]
+* hold / 0: LATERAL curvature_error -0.00020 [-0.00020, -0.00010]
+* hold / 1: LATERAL curvature_error -0.00020 [-0.00030, -0.00010]
+* sample / 0: STRATEGIC s_goal_endpoint_error_m -0.12060 [-0.18570, -0.05620]
+* sample / 1: STRATEGIC s_goal_endpoint_error_m -0.11100 [-0.17700, -0.04430]
+* hold / 0: STRATEGIC s_goal_endpoint_error_m -0.04550 [-0.07780, -0.01470]
+* hold / 1: STRATEGIC s_goal_endpoint_error_m -0.04750 [-0.08090, -0.01470]
+* hold / 1: STRATEGIC s_dec_adherent_turn_active -0.01270 [-0.01900, -0.00640]
+
 PI go 2026-12-21 ~14:10Z, verbatim *"Run the reads"* (stage 2, and stage 3 only on OFFLINE-PASS). The outcome is **ADVERSE**, so **stage 3 (navtest) was not run**.
 
 **Arm:** `nt-r10rl-s0`, reinforcement fine-tuning of A1X-C's plan generator (base A1X-C EMA 21,837), 1,422 updates, final EMA `probe_1422/ckpt_ema_1422.pt`

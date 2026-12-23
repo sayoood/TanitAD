@@ -19414,3 +19414,12 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Damage:** the PI approved lever 2 ("Do 1 and 2", ~11:40Z) on this premise. No GPU or training was spent on it: the premise was checked against the register before any lever-2 build, and lever 2 is put back to the PI.
 **Root-cause class:** a causal claim (detector quality limits driving) written from a correlational reading (the planner reads the weaker head) without first searching the register for an existing intervention on the same question. Before naming a lever as the limit of a downstream metric, search GOALS for an oracle or knockout result on that path (here "oracle agent").
 **What found it:** the MM's own lever-2 design pass (searching the register for prior detector levers before writing a training card).
+
+## RETR-2026-12-23-PLANGRID (MM 4a3d05)
+
+**Retracted:** every LONGITUDINAL, LATERAL, TACTICAL, STRATEGIC and distance-keeping number of the two R10-RL offline reads: `D-R10RL-S2-READ-1` (2026-12-21), `D-R10RL-VETO-READ-1` (2026-12-23), registry sections 26 and 27, both stage-2 READMEs, and the two chat reports to the PI (for example "target-speed error 4.82 to 4.00 m/s", "goal end-point error 1.1 to 1.2 m smaller", "0.84 m more headway").
+**What is true:** `D-R10RL-PLANGRID-1`. With the plan on the right time grid the veto arm shows no separated change in speed, lateral tracking or decisions, a goal end point 4 to 5 cm worse on the sample, and about 0.3 m more headway. PDMS, the sub-scores and both outcomes stand.
+**Damage:** no compute and no decision rested on these rows (no clause reads them). The PI was told of family improvements that do not exist.
+**Root-cause class:** C15, a tensor's semantics taken from its name and not from its construction site: `feat_plan` was documented as "knots every 0.5 s" in the reader while the probe writes the model's knots (last at 6 s). Two signs were visible and not followed: a 4.8 m/s speed error and a 9.6 m end-point error are impossible for a plan that scores 87 to 90 PDMS.
+**Why the tests were green:** the synthetic dumps were built on the reader's own assumption (0.5 s steps), so reader and fixture shared the error. A test of a reader needs at least one input exactly as the real writer writes it.
+**What found it:** the MM comparing the navtest seam's two plan columns before using one of them.

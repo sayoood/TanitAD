@@ -81,11 +81,65 @@ FAMILY_COLS = ("drive_cmd", "gt_future", "gt_future_present", "ego_speed0", "lea
 ESTIMATOR = ("the reader's paired log-cluster bootstrap (`taniteval/adapters/navsim_ci.py`, B 2000, seed 0, alpha 0.05): 'would another draw of LOGS say this?' only; "
              "training variance (RL-s1) and inference variance (the two seeds) are not measured by it; REPORT-ONLY, no clause of the card reads these cells")
 
+# THE PLAN'S TIME GRID (MM 2026-12-23, `D-R10RL-PLANGRID-1`).  The probe writes `feat_plan` (and `gt_plan`) as the model emits it: 8 knots at KNOT_T, the last one at 6 s.  Every
+# instrument below, and `r10rl_read.families`, is defined on 8 poses at 0.5 .. 4.0 s.  The two stage-2 reads of 2026-12-21 and 2026-12-23 fed the knots straight in, so the plan's
+# 6 s point was compared with the human's 4 s point.  `half_second_plans` is the conversion, and `r10rl_read.families` is its caller.
+KNOT_T = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0)      # = tanitad.rl.ddv2_refcv10.KNOT_T (pinned by a test)
+HALF_T = tuple(DT_S * (i + 1) for i in range(K))       # 0.5 .. 4.0 s, the NAVSIM pose times
+PLAN_TIMES_COL = "plan_times_s"                        # optional [n, 8] column: the times of the plan columns; ABSENT = KNOT_T, what the probe has always written
+PLAN_COLS = ("feat_plan", "gt_plan")
+
 _TE = {"lm": None, "dir": None}
 
 
 class PlanFormatError(ValueError):
     """the plan is not [N, 8, >= 2] finite (command_adherence.py:PlanFormatError)"""
+
+
+def spline_operator(knot_t=KNOT_T, out_t=HALF_T) -> np.ndarray:
+    """W [len(out_t), len(knot_t)] with poses_xy = W @ knots_xy: the bridge's own knots -> poses conversion (`tanitad_navsim_bridge.knots_to_navsim`: scipy's not-a-knot
+    cubic spline in time through the origin and every knot), written as a linear map so that it needs no scipy (Thor's venv has none).  MEASURED 2026-12-23: equal to the
+    scorer's poses to 2e-6 m on 2 x 12,146 navtest plans."""
+    t = np.concatenate([[0.0], np.asarray(knot_t, float)])
+    n = len(t)
+    h = np.diff(t)
+    A, R = np.zeros((n, n)), np.zeros((n, n))                                   # A m = R y, m = the second derivatives at the knots
+    for i in range(1, n - 1):
+        A[i, i - 1], A[i, i], A[i, i + 1] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        R[i, i - 1], R[i, i], R[i, i + 1] = 6 / h[i - 1], -6 / h[i - 1] - 6 / h[i], 6 / h[i]
+    A[0, 0], A[0, 1], A[0, 2] = h[1], -(h[0] + h[1]), h[0]                      # not-a-knot: the third derivative is continuous at the second ...
+    A[-1, -3], A[-1, -2], A[-1, -1] = h[-1], -(h[-2] + h[-1]), h[-2]            # ... and at the last but one knot
+    M = np.linalg.solve(A, R)
+    W = np.zeros((len(out_t), n))
+    for k, x in enumerate(out_t):
+        i = min(max(int(np.searchsorted(t, x, side="right")) - 1, 0), n - 2)
+        u, v = t[i + 1] - x, x - t[i]
+        W[k] += M[i] * (u ** 3 / (6 * h[i]) - u * h[i] / 6) + M[i + 1] * (v ** 3 / (6 * h[i]) - v * h[i] / 6)
+        W[k, i] += u / h[i]
+        W[k, i + 1] += v / h[i]
+    return W[:, 1:]                                                             # the origin is (0, 0): its column contributes nothing
+
+
+def half_second_plans(rows: dict) -> dict:
+    """rows with every plan column on the 0.5 .. 4.0 s grid (a new dict; the input is not touched).  The grid is `plan_times_s` where the rows carry it, else KNOT_T.
+    Idempotent: the result carries `plan_times_s` = HALF_T.  A grid that is neither is refused, never guessed.  A plan without 8 points is left for the cells to refuse."""
+    cols = [c for c in PLAN_COLS if rows.get(c) is not None and np.asarray(rows[c]).size == len(rows[c]) * 2 * K and len(rows[c])]
+    if not cols:
+        return rows
+    n = len(rows[cols[0]])
+    t = rows.get(PLAN_TIMES_COL)
+    t = np.tile(KNOT_T, (n, 1)) if t is None else np.asarray(t, float).reshape(n, -1)
+    if t.shape[1] == K and np.allclose(t, np.asarray(HALF_T)[None], atol=1e-6):
+        return rows
+    if t.shape[1] != K or not np.allclose(t, np.asarray(KNOT_T)[None], atol=1e-6):
+        raise PlanFormatError(f"`{PLAN_TIMES_COL}` is neither the model's knot times {KNOT_T} nor {HALF_T}")
+    W = spline_operator()
+    out = dict(rows)
+    for c in cols:
+        p = np.asarray(rows[c], np.float64).reshape(n, K, 2)
+        out[c] = np.einsum("kj,njc->nkc", W, p).reshape(np.asarray(rows[c]).shape)
+    out[PLAN_TIMES_COL] = np.tile(HALF_T, (n, 1))
+    return out
 
 
 def _taniteval_path(taniteval_dir=None) -> None:

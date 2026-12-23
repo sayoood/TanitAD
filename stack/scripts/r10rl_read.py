@@ -19,7 +19,8 @@ columns `token`, `log_name`, `pick` (index into the fan, the arm's own deployed 
 Stage 0 scored only the pick and 20 candidates, which cannot give "the RL arm's plan at base's pick k0"; a fully scored fan does, and it also
 gives the fan mean, the 10th best and the best of fan.  The pick's own score is `fan_terms[pick]` (cross-checked against `lab_moves[:, 0]` when
 that column is also there).  Optional columns, used only by the metric families: `feat_plan` (the pick's plan, [8,2] flattened, ego frame,
-x forward / y lateral, knots every 0.5 s from the origin), `gt_plan` (the human plan, same shape; stage 0's `human` map) and `human_present`.
+x forward / y lateral, at the MODEL'S knot times 0.5, 1, 1.5, 2, 3, 4, 5, 6 s as the probe writes it; `families` converts it to 0.5 .. 4.0 s with
+`r10rl_families.half_second_plans`; a [n, 8] `plan_times_s` column names another grid), `gt_plan` (the human plan, same shape and times; stage 0's `human` map) and `human_present`.
 
 DEFINITIONS (each is a reading of the card; the open ones are named):
   scores    reported in POINTS (x100): NC, DAC, TTC, EP, COMFORT, PDMS; PDMS = NC x DAC x (5 TTC + 5 EP + 2 C) / 12.
@@ -254,6 +255,7 @@ def _family_cell(fn, base: dict, rl: dict, clusters, pf, taniteval_dir) -> dict:
 def families(base: dict, rl: dict, clusters, n_boot: int, taniteval_dir=None) -> dict:
     """The four binding families for one cell.  Each is COMPUTED or UNAVAILABLE with its reason and n; none is dropped."""
     n = int(len(clusters))
+    base, rl = RF.half_second_plans(base), RF.half_second_plans(rl)      # the dump's plans are the model's knots (last one at 6 s); every cell below is defined on 0.5 .. 4.0 s
     pf = lambda a, b, c: paired(a, b, c, n_boot=n_boot, taniteval_dir=taniteval_dir)      # noqa: E731  (the reader's own estimator, injected into the ported instruments)
     strat = _family_cell(RF.strategic_cell, base, rl, clusters, pf, taniteval_dir)
     dk = _family_cell(RF.distance_keeping_cell, base, rl, clusters, pf, taniteval_dir)
