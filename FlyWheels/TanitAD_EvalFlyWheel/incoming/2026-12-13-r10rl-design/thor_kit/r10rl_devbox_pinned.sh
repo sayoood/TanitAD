@@ -12,7 +12,7 @@
 set -u
 say() { echo "$*"; }; refuse() { echo "ZZR10RLDEV-REFUSED $*"; exit 3; }
 C="${1:?commit}"; ARM="${2:?arm}"; ARGV="${3:?filled argv}"; c12="${C:0:12}"
-case "$ARM" in nt-r10rl-s0) PROFILE=r10rl;; nt-r10rl-veto-s0) PROFILE=r10rl-veto;; *) refuse "arm $ARM has no R10-RL profile here";; esac
+case "$ARM" in nt-r10rl-s0) PROFILE=r10rl;; nt-r10rl-veto-s[01]) PROFILE=r10rl-veto;; *) refuse "arm $ARM has no R10-RL profile here";; esac
 MIR="${R10RLDEV_MIR:-C:/Users/Admin/tanitad-push}"; PY="${R10RLDEV_PY:-C:/Users/Admin/venvs/tanitad/Scripts/python.exe}"
 NTG="${R10RLDEV_NTG:-F:/ntgate}"; TMPR="${R10RLDEV_TMP:-C:/Users/Admin}"; HOST="${R10RLDEV_HOST:-tanitad-thor-wifi}"; NT="${R10RLDEV_THOR_NT:-/home/nvidia/r8ns/nt}"
 MINV="${R10RLDEV_MIN_COMMIT_GB:-8}"; GUARD="${R10RLDEV_GUARD_GB:-2}"; KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; CAPPED="${R10RLDEV_CAPPED:-$KIT/../../2026-12-14-r10s3-gate-suites/capped2.py}"; [ -f "$CAPPED" ] || refuse "no guard $CAPPED (set R10RLDEV_CAPPED)"; MINF="${R10RLDEV_MIN_F_GB:-22}"; MINC="${R10RLDEV_MIN_C_GB:-10}"; POLL="${R10RLDEV_POLL_S:-60}"; MAXP="${R10RLDEV_MAX_POLLS:-720}"

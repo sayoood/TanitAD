@@ -8,8 +8,11 @@ set -u
 MODE="${1:?prep|chain}"; C="${2:?commit}"; C12="${C:0:12}"
 [ "${#C}" = 40 ] || { echo "give 40 hex"; exit 2; }
 NTD=/home/nvidia/r8ns/nt; K=$NTD/r10rl_kit; S=$K/a5da9bdec533; W=$K/$C12; ST=$W/STATUS.txt
-export TREE_LAUNCH=$NTD/launch_tree_r10rl_$C12 R10RL_ARM=nt-r10rl-veto-s0 KITDIR=$K
-GO=$NTD/GO_R10RL_VETO_20261222.txt; COST=$NTD/pi_cost_approval_nt-r10rl-veto-s0_20261222.json
+# seed 0 is the default; the replicate: R10RLV_ARM=nt-r10rl-veto-s1 R10RLV_GO=<its go file> R10RLV_COST=<its cost record>
+VARM="${R10RLV_ARM:-nt-r10rl-veto-s0}"; VGO="${R10RLV_GO:-$NTD/GO_R10RL_VETO_20261222.txt}"; VCOST="${R10RLV_COST:-$NTD/pi_cost_approval_nt-r10rl-veto-s0_20261222.json}"
+case "$VARM" in nt-r10rl-veto-s[01]) ;; *) echo "unknown arm $VARM"; exit 2;; esac
+export TREE_LAUNCH=$NTD/launch_tree_r10rl_$C12 R10RL_ARM=$VARM KITDIR=$K
+GO=$VGO; COST=$VCOST
 SUITE=$NTD/suite_$C12; EV=$NTD/devbox_evidence_${C12}_$R10RL_ARM
 TK=$TREE_LAUNCH/stack/scripts
 mkdir -p "$W"
@@ -19,9 +22,9 @@ stop() { stamp "ZZR10RLV-STOPZZ $*"; exit 3; }
 [ -s "$GO" ] && [ -s "$COST" ] || stop "no go file or cost record"
 set +u; . "$K/thor_r10rl_pilot_env.sh"; rc=$?; set -u; [ "$rc" = 0 ] || stop "pilot env rc $rc"
 # the env chain assigns C (a code dir) and GO (the STAGE-0 go file): both are set again here (MEASURED 2026-12-22, the first prep refused on it)
-C="$2"; GO=$NTD/GO_R10RL_VETO_20261222.txt
+C="$2"; GO=$VGO; COST=$VCOST; export R10RL_ARM=$VARM
 [ "$(cat "$TREE_LAUNCH/COMMIT.txt")" = "$C" ] && [ "$W" = "$K/$C12" ] && [ "$C12" = "${C:0:12}" ] || stop "the env file changed a variable of this script"
-grep -q "nt-r10rl-veto-s0" "$GO" || stop "$GO does not name the arm"
+grep -q "Scope: $R10RL_ARM " "$GO" || grep -q "Scope: $R10RL_ARM only" "$GO" || stop "$GO does not name the arm in its Scope line"
 
 if [ "$MODE" = prep ]; then
   [ ! -e "$W/final" ] || stop "$W/final exists"
@@ -41,7 +44,7 @@ t0=$(date +%s)
 while :; do
   if grep -qs "ZZA1XSUITE-DONE-FAILZZ" "$SUITE/steps.log"; then stop "the Thor suite FAILED (read $SUITE/steps.log)"; fi
   if grep -qs "ZZA1XSUITE-DONE-PASSZZ" "$SUITE/steps.log" && [ -s "$SUITE/suite_bound.json" ] && compgen -G "$EV/evidence/G-SUITE-PINNED.json" > /dev/null; then break; fi
-  [ $(( $(date +%s) - t0 )) -gt 14400 ] && stop "waited 4 h for the suite and the dev-box evidence"
+  [ $(( $(date +%s) - t0 )) -gt "${R10RLV_WAIT_S:-14400}" ] && stop "waited ${R10RLV_WAIT_S:-14400} s for the suite and the dev-box evidence"
   sleep 60
 done
 stamp "suite PASS and dev-box evidence present; gate starts"

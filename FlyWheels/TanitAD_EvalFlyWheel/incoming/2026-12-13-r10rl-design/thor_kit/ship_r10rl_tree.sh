@@ -21,7 +21,7 @@ L=$(sha256sum < $TAR | cut -d' ' -f1); scp -q -o BatchMode=yes $TAR $H:$NT/ || r
 want=$(git -C $MIR ls-tree -r --name-only "$C" -- "${PATHS[@]}" | wc -l)
 o=$(rsh "cd $NT && mkdir $LT && tar -xf $TAR -C $LT && echo files=\$(find $LT -type f | wc -l) && echo $C > $LT/COMMIT.txt && rm $NT/$TAR && echo TAR-GONE")
 echo "$o"; case "$(echo $o)" in "files=$want TAR-GONE") ;; *) refuse "Thor unpack: want files=$want and TAR-GONE";; esac
-for f in stack/scripts/r10rl_prelaunch.sh stack/scripts/launch_gate.py stack/scripts/probe_bridge.json stack/ops/runs.d/nt-r10rl-s0.argv.json stack/ops/runs.d/nt-r10rl-veto-s0.argv.json; do
+for f in stack/scripts/r10rl_prelaunch.sh stack/scripts/launch_gate.py stack/scripts/probe_bridge.json stack/ops/runs.d/nt-r10rl-s0.argv.json stack/ops/runs.d/nt-r10rl-veto-s0.argv.json stack/ops/runs.d/nt-r10rl-veto-s1.argv.json; do
   a=$(git -C $MIR show "$C:$f" | sha256sum | cut -c1-64); [ "$a" = "$(rsh "sha256sum < $NT/$LT/$f" | cut -c1-64)" ] || refuse "$f differs from the commit"; echo "SHA-SAME $f"; done
 rm "$D/$TAR"; echo "$(date -u +%FT%TZ) DELETED $D/$TAR and Thor $NT/$TAR: shipping tarballs, sha256 verified, source is git $C" >> C:/Users/Admin/r10scr_gate/delete_log_20261208.txt
 echo "ZZR10RLSHIP-OK $C -> $NT/$LT"

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import subprocess
 import sys
@@ -28,6 +29,7 @@ import test_refcv10_rl_train as TT  # noqa: E402
 
 S0 = STACK / "ops/runs.d/nt-r10rl-s0.argv.json"
 VETO = STACK / "ops/runs.d/nt-r10rl-veto-s0.argv.json"
+VETO1 = STACK / "ops/runs.d/nt-r10rl-veto-s1.argv.json"
 PROF = LG.PROFILES["r10rl-veto"]
 FLAG = "--r10-rl-veto-only"
 
@@ -36,9 +38,9 @@ def argv_of(p) -> list:
     return list(json.loads(p.read_text(encoding="utf-8"))["argv"])
 
 
-def filled_veto() -> list:
+def filled_veto(path=VETO) -> list:
     """The committed veto argv with s0's stand-ins at the same markers."""
-    a, s = argv_of(VETO), TG.filled()
+    a, s = argv_of(path), TG.filled()
     for i, t in enumerate(a):
         if "@@FILL" in t:
             a[i] = s[s.index(a[i - 1]) + 1]
@@ -188,6 +190,32 @@ def test_the_veto_profile_accepts_its_argv_and_each_profile_refuses_the_other_ar
     assert TG.has_reason(TG.rules(filled_veto()), "--out")                                     # the veto argv under r10rl
 
 
+def test_the_seed_1_replicate_is_accepted_and_the_seed_must_match_the_run_directory():
+    s0, s1 = filled_veto(), filled_veto(VETO1)
+    assert TG.rules(s1, PROF) == [] and TG.rules(s0, PROF) == []                                 # both registered seeds, each under its own name
+    assert TG.has_reason(TG.rules(TG.setv(s1, "--seed", "0"), PROF), "different training seeds")  # seed 0 trained under seed 1's name
+    assert TG.has_reason(TG.rules(TG.setv(s0, "--seed", "1"), PROF), "different training seeds")
+    for bad in ("2", "01", "-1"):
+        assert TG.has_reason(TG.rules(TG.setv(s1, "--seed", bad), PROF), "--seed", "registered training seeds"), bad
+    assert TG.has_reason(TG.rules(TG.setv(TG.setv(s1, "--seed", "2"), "--out", "/x/nt-r10rl-veto-s2"), PROF), "registered training seeds")   # an unregistered seed, well named
+    assert TG.has_reason(TG.rules(TG.drop(s1, "--seed"), PROF), "--seed")                          # never the trainer's default
+    assert TG.has_reason(TG.rules(s1), "--seed") and "seeds" not in LG.PROFILES["r10rl"]["r10rl"]    # control: the pilot profile still pins seed 0
+    assert LG.PROFILES["r10rl"]["required_values"]["--seed"] == "0" and "--seed" not in PROF["required_values"]
+
+
+def test_the_seed_reaches_the_clip_order_the_candidates_and_the_noise():
+    """The replicate differs from seed 0 in what the trainer DRAWS; the run hash (latch and checkpoint) moves with it, so one seed never resumes the other."""
+    from tanitad.refs import refcv10_rl_train as TR
+    T = TG.trainer()
+    n0, n1 = (T.build_parser().parse_args(filled_veto(p)) for p in (VETO, VETO1))
+    c0, c1 = TR.RlTrainConfig.from_args(n0), TR.RlTrainConfig.from_args(n1)
+    assert (c0.seed, c1.seed) == (0, 1) and dataclasses.replace(c1, seed=0) == c0                 # nothing else in the config differs
+    assert TR.run_hash(n0) != TR.run_hash(n1)
+    assert TR._tok_hash("t", "r10rl-cand", 0) != TR._tok_hash("t", "r10rl-cand", 1) and TR._tok_hash("r10rl-explore", 0, 5) != TR._tok_hash("r10rl-explore", 1, 5)
+    src = (STACK / "tanitad/refs/refcv10_rl_data.py").read_text(encoding="utf-8")
+    assert src.count("seed=int(args.seed), epoch=0") == 1 and "manual_seed(self.seed * 1_000_003 + self.epoch)" in src
+
+
 def test_the_probe_grid_of_the_profile_is_the_trainers():
     from tanitad.refs import refcv10_rl_train as TR
     assert ",".join(str(u) for u in TR.probe_updates(int(LG.R10RLV_VALUES["--steps"]))) == LG.R10RLV_VALUES["--snapshot-steps"]
@@ -245,6 +273,14 @@ def test_the_committed_argv_is_s0s_with_exactly_its_four_listed_edits():
     assert len(a) == len(s) and [x[0] for x in diff] == ["--steps", "--snapshot-steps", "--out"] or sorted(x[0] for x in diff) == ["--out", "--snapshot-steps", "--steps"]
     assert sorted(e["flag"] for e in d["edits"]) == sorted(["--out", "--snapshot-steps", "--steps", FLAG])
     assert a[a.index("--out") + 1].endswith("/nt-r10rl-veto-s0") and d["run"] == "nt-r10rl-veto-s0"
+
+
+def test_the_seed_1_argv_is_seed_0s_with_exactly_two_edits():
+    d, a, s = json.loads(VETO1.read_text(encoding="utf-8")), argv_of(VETO1), argv_of(VETO)
+    assert len(a) == len(s) and sorted((a[i - 1], s[i], a[i]) for i in range(len(s)) if a[i] != s[i]) == [
+        ("--out", "/home/nvidia/r8ns/nt/runs/nt-r10rl-veto-s0", "/home/nvidia/r8ns/nt/runs/nt-r10rl-veto-s1"), ("--seed", "0", "1")]
+    assert sorted(e["flag"] for e in d["edits"]) == ["--out", "--seed"] and d["run"] == "nt-r10rl-veto-s1"
+    assert d["base"] == {"path": "stack/ops/runs.d/nt-r10rl-veto-s0.argv.json", "argv_sha256": LG.argv_sha256(s)}
 
 
 def test_the_kit_picks_the_argv_and_the_profile_together():

@@ -1955,6 +1955,8 @@ R10RL_OUT_RE = r"nt-r10rl-s\d+$"
 R10RLV_SWITCH = "--r10-rl-veto-only"
 R10RLV_OUT_RE = r"nt-r10rl-veto-s\d+$"
 R10RLV_VALUES = {"--steps": "356", "--snapshot-steps": "71,142,214,285,356"}
+#: the training seeds this arm is registered at (seed 0: PREREG_R10RL_VETO; seed 1: PREREG_R10RL_VETO_S1, its replicate); the run directory must carry the same number
+R10RLV_SEEDS = ("0", "1")
 R10RLV_VALUES_WHY = {"--steps": "PREREG_R10RL_VETO sec. 2: a quarter epoch, 1,422 / 4 rounded up to 356 UPDATES",
                      "--snapshot-steps": "PREREG_R10RL_VETO sec. 2: the probe updates 20 / 40 / 60 / 80 / 100 % of 356"}
 _R10RLV_PREREG_BLOB: str | None = "7545740826d6f8438a4ad9c2308425d980e49f4a"         # git blob of the arm's card (PREREG_R10RL_VETO.md)
@@ -2033,10 +2035,11 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
     if veto_only:
         vals.update(R10RLV_VALUES)
         why.update(R10RLV_VALUES_WHY)
+        vals.pop("--seed"), why.pop("--seed")                 # one of R10RLV_SEEDS, equal to the run directory's number: `r10rl_argv_reasons`
     switches = R10RL_SWITCHES + ((R10RLV_SWITCH,) if veto_only else ())
     drop = {"--init-from"} | set(R10RL_INERT_FLAGS)
     flags = tuple(f for f in base["required_flags"] if f not in drop) + switches + tuple(f for p in R10RL_FILE_PAIRS for f in p[:2]) + ("--r10-rl-probe-code", "--halt-k1", "--halt-k2",
-             "--save-every", "--lr-schedule", "--conflict-detector") + R10RL_LABELLER_FLAGS
+             "--save-every", "--lr-schedule", "--conflict-detector") + R10RL_LABELLER_FLAGS + (("--seed",) if veto_only else ())
     flags = tuple(dict.fromkeys(flags))
     fwhy = {k: v for k, v in (base.get("required_flags_why") or {}).items() if k not in drop}
     fwhy.update({f: "R10-RL (WPB_TRAINER_PLAN sec. 4): the mode's own flag, named in the argv (its default disables it)" for f in switches})
@@ -2082,7 +2085,8 @@ def _r10rl_profile(base: dict | None = None, *, prereg_blob: str | None = None, 
                 required_positive=positive, forbidden_values=fvals, forbidden_values_why=fvwhy, forbidden_levers=forb, refuse_fill_placeholders=True,
                 required_checks=tuple(c for c in base["required_checks"] if c not in ("G-MAP-OVERFIT", "G-BOX-OVERFIT")), stages=stages, smoke_steps=3, resume_extra_steps=1,
                 lever_attach_needles=needles,
-                r10rl={"out_re": R10RLV_OUT_RE if veto_only else R10RL_OUT_RE, "veto_only": veto_only, "accum": 4, "cost_cap": cost_cap, "prereg_blob": prereg_blob, "ktrl_sha256": ktrl, "halt": tuple(halt)})
+                r10rl={"out_re": R10RLV_OUT_RE if veto_only else R10RL_OUT_RE, "veto_only": veto_only, "accum": 4, "cost_cap": cost_cap, "prereg_blob": prereg_blob, "ktrl_sha256": ktrl, "halt": tuple(halt),
+                       **({"seeds": R10RLV_SEEDS} if veto_only else {})})
 
 
 PROFILES["r10rl"] = _r10rl_profile(prereg_blob=_R10RL_PREREG_BLOB, cost_cap=_R10RL_COST_CAP, halt=_R10RL_HALT, ktrl=_R10RL_KTRL_SHA256)
@@ -2100,6 +2104,12 @@ def r10rl_argv_reasons(prof: dict, argv: list[str]) -> tuple[list[str], dict]:
     o = flag_values(argv, "--out")
     if o and not re.search(rl["out_re"], re.split(r"[\\/]", str(o[0]).rstrip("/\\"))[-1]):
         out.append(f"--out {o[0]!r} must end in a run directory matching {rl['out_re']} (the arm's name)")
+    if rl.get("seeds"):                                       # the replicate rule: a registered seed, and the run is named by the seed it trains
+        sd = [str(x) for x in (flag_values(argv, "--seed") or [])]
+        if len(sd) != 1 or sd[0] not in rl["seeds"]:
+            out.append(f"--seed {sd} must be exactly one of the registered training seeds {list(rl['seeds'])}")
+        elif o and not re.split(r"[\\/]", str(o[0]).rstrip("/\\"))[-1].endswith(f"-s{sd[0]}"):
+            out.append(f"--seed {sd[0]} and --out {o[0]!r} name different training seeds")
     for _p, h, n in R10RL_FILE_PAIRS:
         v = flag_values(argv, h)
         if v and "@@FILL" not in str(v[0]) and not re.fullmatch(r"[0-9a-f]{%d}" % n, str(v[0])):
