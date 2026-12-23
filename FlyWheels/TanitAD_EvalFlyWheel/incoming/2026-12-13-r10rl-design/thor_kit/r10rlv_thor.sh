@@ -18,6 +18,10 @@ stop() { stamp "ZZR10RLV-STOPZZ $*"; exit 3; }
 [ "$(cat "$TREE_LAUNCH/COMMIT.txt" 2>/dev/null)" = "$C" ] || stop "no shipped tree of $C"
 [ -s "$GO" ] && [ -s "$COST" ] || stop "no go file or cost record"
 set +u; . "$K/thor_r10rl_pilot_env.sh"; rc=$?; set -u; [ "$rc" = 0 ] || stop "pilot env rc $rc"
+# the env chain assigns C (a code dir) and GO (the STAGE-0 go file): both are set again here (MEASURED 2026-12-22, the first prep refused on it)
+C="$2"; GO=$NTD/GO_R10RL_VETO_20261222.txt
+[ "$(cat "$TREE_LAUNCH/COMMIT.txt")" = "$C" ] && [ "$W" = "$K/$C12" ] && [ "$C12" = "${C:0:12}" ] || stop "the env file changed a variable of this script"
+grep -q "nt-r10rl-veto-s0" "$GO" || stop "$GO does not name the arm"
 
 if [ "$MODE" = prep ]; then
   [ ! -e "$W/final" ] || stop "$W/final exists"
