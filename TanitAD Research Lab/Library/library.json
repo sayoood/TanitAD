@@ -22857,6 +22857,153 @@
    "cited_by": [
     "TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/2026-11-29-selector-lit/SELECTOR_LIT.md"
    ]
+  },
+  "2607.29031": {
+   "key": "2607.29031",
+   "kind": "arxiv",
+   "title": "Auto-JEPA: A Latent World Model of Continuous Intent for End-to-End Autonomous Driving",
+   "authors": [
+    "Jiwei Yang",
+    "Zhengxian Chen",
+    "Chaosheng Huang",
+    "Jun Li"
+   ],
+   "published": "2026-07-31",
+   "abstract": "Existing autonomous-driving world models typically perform dense prediction of future videos, occupancy states, BEV representations, or agent motion. We argue that planning need not reconstruct the complete future world, but only focus on scene features that affect future ego action. Based on this perspective, we propose Auto-JEPA, an action-oriented latent world model that learns continuous future driving intent through joint-embedding prediction. Given visual observations, egomotion history, and navigation commands, Auto-JEPA predicts an intent embedding aligned with the latent representation of the future ego trajectory. The predicted intent retrieves executable trajectories from a fixed trajectory memory, which are then ranked by a scene-conditioned candidate selection module. Auto-JEPA keeps the visual encoder frozen, requires no explicit perception annotations, and uses no learned ",
+   "url": "https://arxiv.org/abs/2607.29031",
+   "path": "TanitAD Research Lab/Library/papers/2607.29031_Auto-JEPA-A-Latent-World-Model-of-Continuous-Intent-for-End.pdf",
+   "bytes": 6833537,
+   "sha256": "961ec1e0009319aa3e5b5839a1857d520a2dddaf0ce4bbd5bd3a1a734a2aae58",
+   "banked": "2026-12-23",
+   "tags": [
+    "jepa-driving"
+   ],
+   "note": "Auto-JEPA driving planner on frozen V-JEPA 2",
+   "cited_by": [
+    "TanitAD Research Lab/Architecture & Inference/Research/2026-12-23-v8f-deep-review/REVIEW.md"
+   ]
+  },
+  "2611.16579": {
+   "key": "2611.16579",
+   "kind": "arxiv",
+   "title": "ActWorld-JEPA: Action-Conditioned JEPA World Models Meet Latent Planning for End-to-End Autonomous Driving",
+   "authors": [
+    "Ziying Song",
+    "Shengkai Zhang",
+    "Caiyan Jia",
+    "Lei Yang",
+    "Lin Liu",
+    "Yuchen Liu",
+    "Ziyang Liu",
+    "Zirui Li",
+    "Gang Wang",
+    "Peiliang Wu",
+    "Li Wang",
+    "Yadan Luo"
+   ],
+   "published": "2026-11-12",
+   "abstract": "Joint-Embedding Predictive Architectures (JEPAs) enable future prediction in latent space without pixel reconstruction. However, latent predictive consistency alone does not establish the relative driving quality of candidate plans. We present ActWorld-JEPA, a joint-embedding formulation for candidate-based driving. Where Plan-Conditioned JEPA (PC-JEPA) uses global and step-wise trajectory intentions to guide recurrent latent prediction, then combines the predicted future with the current scene through gated cross-attention; Relational Residual Reranking ($R^3$) models agreement and discrepancy between plan and future representations under planning supervision, yielding bounded, gated residual corrections to the base planning scores. This formulation connects latent prediction to candidate selection using only observed context and proposed trajectories at inference. Benchmark-specific im",
+   "url": "https://arxiv.org/abs/2611.16579",
+   "path": "TanitAD Research Lab/Library/papers/2611.16579_ActWorld-JEPA-Action-Conditioned-JEPA-World-Models-Meet-Late.pdf",
+   "bytes": 27126664,
+   "sha256": "38a4ae82d53c426d007f2c49f95d437eb800d1a0842e39cf7f00fb490e31a907",
+   "banked": "2026-12-23",
+   "tags": [
+    "jepa-driving"
+   ],
+   "note": "ActWorld-JEPA reranker on navtest",
+   "cited_by": [
+    "TanitAD Research Lab/Architecture & Inference/Research/2026-12-23-v8f-deep-review/REVIEW.md"
+   ]
+  },
+  "2611.10806": {
+   "key": "2611.10806",
+   "kind": "arxiv",
+   "title": "WARP-JEPA: World-Model-in-the-Loop Amortized Rollout Planning for Frozen Hierarchical Joint-Embedding Predictive Architectures",
+   "authors": [
+    "Junjie Li",
+    "Zhaojiacheng Zhou",
+    "Kaixiang Wang",
+    "Zihan Wang",
+    "QingSong Zhao",
+    "Jiong Lou",
+    "Jie Li"
+   ],
+   "published": "2026-11-07",
+   "abstract": "Hierarchical Joint-Embedding Predictive Architectures (H-JEPA) enable long-horizon visual control but rely on costly test-time gradient descent for planning. Our analysis reveals that iterative optimization consumes up to 97.7% of episode runtime and that low predicted rollout costs do not necessarily translate into successful control. We further identify a planning-horizon asymmetry between long-horizon top-level composition and short two-step subordinate planning. To address these challenges, we propose WARP-JEPA, a hierarchical amortized planning framework that replaces online gradient optimization with learned multi-candidate trajectory proposers while keeping the world models frozen. WARP-JEPA combines a lightweight world-model-in-the-loop causal Transformer at the top level with parallel residual MLPs at subordinate levels. The proposers are trained using model-based rollout costs ",
+   "url": "https://arxiv.org/abs/2611.10806",
+   "path": "TanitAD Research Lab/Library/papers/2611.10806_WARP-JEPA-World-Model-in-the-Loop-Amortized-Rollout-Planning.pdf",
+   "bytes": 1006329,
+   "sha256": "5b57f28e5d77077cac032c5f038a3d4d3eba90c85ebd12c3994dcadbc3683ead",
+   "banked": "2026-12-23",
+   "tags": [
+    "hier-wm"
+   ],
+   "note": "WARP-JEPA hierarchy",
+   "cited_by": [
+    "TanitAD Research Lab/Architecture & Inference/Research/2026-12-23-v8f-deep-review/REVIEW.md"
+   ]
+  },
+  "2612.19224": {
+   "key": "2612.19224",
+   "kind": "arxiv",
+   "title": "Forward Proposals, Backward Anchors: Bidirectional Planning in Hierarchical World Models",
+   "authors": [
+    "Yican Zhao",
+    "Haoyu Liu",
+    "Ruizhe Wang",
+    "Bolin Yang",
+    "Miao Xu",
+    "Fuji Yang",
+    "Bingo Wing-Kuen Ling",
+    "Zelin Zang"
+   ],
+   "published": "2026-12-11",
+   "abstract": "Hierarchical world models plan from pixels by searching for action sequences whose predicted outcome matches a goal. Every plan grows forward from the current state, so when the direct route is blocked the most promising candidates all lead into the obstacle. We introduce FoBA, a planner for frozen hierarchical JEPA models that pairs learned forward proposals with a backward module. The module generates backward anchors, candidate plan endings conditioned on the goal that are spliced onto forward prefixes, and a reachability head that rejects splices moving away from the goal and ranks all candidates with a penalty calibrated to its held-out error. Without fine-tuning the world model, FoBA beats every released LeWM, H-JEPA and HWM model with its official planner on all seven standard and hard tasks of Push-T, Cube, AntMaze and FourRoom. On the same frozen model it lifts the official plan",
+   "url": "https://arxiv.org/abs/2612.19224",
+   "path": "TanitAD Research Lab/Library/papers/2612.19224_Forward-Proposals-Backward-Anchors-Bidirectional-Planning-in.pdf",
+   "bytes": 954069,
+   "sha256": "7b0e0ac5f45dce0a918878c7be7b4933826c6646364827331e515270afd69c4a",
+   "banked": "2026-12-23",
+   "tags": [
+    "hier-wm"
+   ],
+   "note": "FoBA flat vs hierarchical LeWM latent planning",
+   "cited_by": [
+    "TanitAD Research Lab/Architecture & Inference/Research/2026-12-23-v8f-deep-review/REVIEW.md"
+   ]
+  },
+  "2612.04158": {
+   "key": "2612.04158",
+   "kind": "arxiv",
+   "title": "Plan Where You Land: Closed-Loop Adaptation for Hierarchical World Models",
+   "authors": [
+    "Jinhao Li",
+    "Xinche Zhang",
+    "Shanghong Xie",
+    "Annan Wang",
+    "Zirong Ma",
+    "Zhiyuan Ma",
+    "Yixuan Liu",
+    "Zhongye Xia",
+    "Tianlin Huo",
+    "Sen Song",
+    "Xueqiao Han"
+   ],
+   "published": "2026-12-02",
+   "abstract": "Hierarchical latent world models plan long-horizon behaviour by letting a high level propose subgoals that a low-level planner pursues. Because the high level is trained offline, it learns where the demonstrator goes, not where the agent's own low-level planner lands. We call this mismatch the competence gap, prove that offline data cannot identify it once the agent leaves the demonstrations' support, and find it in both HWM-style hierarchies and H-JEPA, where subgoals miss the agent's actual landing by 2-210x the high level's error on held-out demonstrations. We introduce Landing-Aware Planning and Adaptation (LAPA), which closes the gap with the agent in the loop: a landing model of \"world plus my own controller\", learned from a few hundred practice episodes, lets the high level plan by where the agent will actually land, and failure attribution, computed from the low-level planner's o",
+   "url": "https://arxiv.org/abs/2612.04158",
+   "path": "TanitAD Research Lab/Library/papers/2612.04158_Plan-Where-You-Land-Closed-Loop-Adaptation-for-Hierarchical.pdf",
+   "bytes": 11682631,
+   "sha256": "c947cd2c33a4772729b31ad9ea76be905b3409ccaf50805163d5be1022933cbb",
+   "banked": "2026-12-23",
+   "tags": [
+    "hier-wm"
+   ],
+   "note": "Plan Where You Land hierarchical latent planning",
+   "cited_by": [
+    "TanitAD Research Lab/Architecture & Inference/Research/2026-12-23-v8f-deep-review/REVIEW.md"
+   ]
   }
  }
 }

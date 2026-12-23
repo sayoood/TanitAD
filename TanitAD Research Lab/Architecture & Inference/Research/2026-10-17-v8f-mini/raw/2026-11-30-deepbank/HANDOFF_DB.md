@@ -784,3 +784,14 @@
 - Relaunched run_bsmr_tests.cmd 09:42Z (WMI pid 29584), watcher bdq9jzz2u. Free commit 6.5 GiB at launch (the v8proof fork's pytest holds about 2 GB), so it waits at its own 8 GiB gate first.
 - PI card next_recov/PI_CARD_CODE_AFTER.md: appended the H-ST-RH-4 section (RE and its fit-seed replicate, both UNRESOLVED; RW stays the floor; option 1 stays first). Backup PI_CARD_CODE_AFTER.md.before_re_note.
 - Next: on bdq9jzz2u RC 0, land hold_deepbank_cl (roots next_recov/bsmr + the PI card + this handoff; skip in-progress files), verify ls-remote == local. On RC 1, read MUTANTS_RESULT_BSM.txt (line 1 is the control).
+
+### 2026-12-20T12:29Z MM: hold_deepbank_cl landed
+- run_bsmr_tests DONE_ALL_GREEN 12:25Z (control 112 passed, 129 of 129 mutants red). Landed hold_deepbank_cl as a5470104 (29 files), ls-remote == local.
+- Deleted (logged): bsmr/test_bsm_read.py.before_nrpath, next_recov/PI_CARD_CODE_AFTER.md.before_re_note.
+- The mask arm (mm_sequence step 2, kit14 g_suite_run) still waits at its 14 GiB gate; free commit 12.1 GiB at 2026-12-20T12:29Z. Watcher buqnngqp2 stays on mm_sequence.rc.
+
+### 2026-12-23T23:01Z MM: deep review of the v8F flagship written (PI request of 2026-12-23)
+- Review: Research/2026-12-23-v8f-deep-review/ (REVIEW.md, index.html, build_page.py, build.sh); private page v8F flagship review. Register rows D-V8F-DEEP-REVIEW-1 and H-V8F-WMSCORE-1 (proposed).
+- Five JEPA primaries banked in the Library (807 entries; 802 existing entries unchanged).
+- State after the dev-box restart of 2026-12-21: no deepbank job runs. The BSM mask arm (kit14) is parked under the PI's power pause and the dev-box ruling of 2026-12-22; it needs a new go and would run on Thor.
+- Next: the PI's answer on the timing trial for H-V8F-WMSCORE-1. Without a go: write its card only (zero GPU).
