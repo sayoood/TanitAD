@@ -795,3 +795,9 @@
 - Five JEPA primaries banked in the Library (807 entries; 802 existing entries unchanged).
 - State after the dev-box restart of 2026-12-21: no deepbank job runs. The BSM mask arm (kit14) is parked under the PI's power pause and the dev-box ruling of 2026-12-22; it needs a new go and would run on Thor.
 - Next: the PI's answer on the timing trial for H-V8F-WMSCORE-1. Without a go: write its card only (zero GPU).
+
+### 2026-12-24T00:11Z MM: HAct built, tested, timed; card sealed (PI request of 2026-12-24)
+- Research/2026-12-24-hact/: SPEC_HACT.md, PREREG_HACT.md (sealed), V8F_KEEP.md, trial/. Code stack/tanitad/models/hact.py + stack/tests/test_hact.py (24 tests, run on Thor CPU).
+- Thor folder /home/nvidia/hact (test tree, trial script): no job left running. The other approved training chain on Thor was not touched.
+- Not written yet: data scripts (features, fans, scores, lead tracks), trainer, launch gate entry.
+- Next: the PI's go for the first test (about 8.5 h on Thor). With it: write the data scripts and trainer, pass the launch gate, run arms A, B, X by the card.
