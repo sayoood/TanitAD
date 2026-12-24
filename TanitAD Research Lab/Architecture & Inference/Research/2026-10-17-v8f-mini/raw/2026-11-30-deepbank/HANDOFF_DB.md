@@ -808,3 +808,8 @@
 - Thor folder /home/nvidia/hact: build.sh (plans, true scores, image features; log work/build.out), pack_all.sh, run.sh (gate, training, inference, read; log run.out), watch.sh (creates YIELD when the approved veto-RL seed-1 chain needs the machine; every job then stops at its next save).
 - Read before training: K2 equal to the banked dump on both inference seeds; K3 room 8.29 points.
 - After the read: delete the features (3.4 GB), tree_* and dry* folders on Thor and log it.
+
+### 2026-12-24T10:24Z MM: Thor clean-up part A done; HAct build running
+- PI request of 2026-12-24: free Thor space, list everything unused. Part A removed 38.2 GB of exact copies (GitHub). Record: Project Steering/Ops/thor_cleanup_2026-12-24/THOR_CLEANUP.md. Log on Thor: nt/DELETIONS_MM_2026-12-08.log.
+- Part B (46.3 GB, no copy) is prepared as thor_clean_B.sh and needs the PI's go.
+- HAct: code commit fe18671e, suite check PASS (own 49 tests; 31 repo-wide files, no new failure). chain.sh on Thor packs, gates, trains and reads once the build ends.
