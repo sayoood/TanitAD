@@ -3,6 +3,7 @@
 
     hact_data.py split   --out DIR                                      the card's draw (PREREG_HACT sec. 3): train / R2 = whole logs at random (seed 0), R1 = the held-out sample
     hact_data.py feats   --work DIR --weights DINOV3_DIR --grid 4x10 --out DIR [--limit N]    DINOv3-L tokens, averaged to the named cells, one row per camera frame (GPU, resumable)
+                         [--patches 96]    in the same pass: every one of the 26 x 64 patches in 96 numbers (pfeats.npy, basis.npz) and the camera of every frame (rig.npy)
     hact_data.py pack    --work DIR --set train|r2|r1s0|r1s1            plans, key, true scores, driven path, ego, nav, lead track, frame rows -> pack_<set>.npz (CPU)
     hact_data.py check   --work DIR --dump DIR --set r1s0               plans and scores against the banked stage-2 dump of the same planner
 
@@ -184,13 +185,50 @@ def grid_of(name: str) -> tuple:
     return r, c
 
 
+def cells_of(y, grid, src=(26, 64)):
+    """[B, src rows * src cols, d] averaged to ``grid`` cells, row by row."""
+    import torch.nn.functional as F
+    return F.adaptive_avg_pool2d(y.transpose(1, 2).reshape(len(y), -1, *src), grid).flatten(2).transpose(1, 2)
+
+
 def pooled(m, x, grid):
     """[B, 3, H, W] normalised -> [B, rows * cols, 1024]: the patch tokens on their H/16 x W/16 grid, averaged to ``grid`` cells, row by row."""
-    import torch.nn.functional as F
     y = m.forward_features(x)
     h, w = x.shape[-2] // 16, x.shape[-1] // 16
-    y = y[:, y.shape[1] - h * w:].float().transpose(1, 2).reshape(len(x), -1, h, w)
-    return F.adaptive_avg_pool2d(y, grid).flatten(2).transpose(1, 2)
+    y = y[:, y.shape[1] - h * w:].float()
+    return y if grid == (h, w) else cells_of(y, grid, (h, w))
+
+
+PATCH_GRID = (26, 64)                                      # DINOv3's own patches of a 416 x 1024 frame
+
+
+def rig_rows(items: list) -> np.ndarray:
+    """[n, 12]: the camera of every frame: rotation camera -> vehicle (9 numbers, row by row) and position in the vehicle (3), from the planner's own rig records."""
+    rigs = json.load(open(NT + "RIGS_A1.json", encoding="utf-8"))
+    key = {}
+    for line in open(NT + "MANIFEST_A1.jsonl", encoding="utf-8"):
+        r = json.loads(line)
+        key[r["token"]] = r["rig_key"]
+    bank = json.load(open(NTR + "frame_bank/index.json", encoding="utf-8"))["tokens"]
+    out = np.zeros((len(items), 12), np.float32)
+    for i, (_, (kind, tok, _)) in enumerate(items):
+        r = rigs[bank[tok]["rig_key"] if kind == "bank" else key[tok]]
+        out[i] = [*np.ravel(r["virtual_R_cam_to_lidar"]), *r["f0_sensor2lidar_translation"]]
+    return out
+
+
+def basis_of(x, k: int):
+    """The ``k`` main directions of the patches ``x`` [n, d]: mean, directions [d, k], spread along each, share of the variance they hold."""
+    import torch
+    mu = x.mean(0)
+    ev, v = torch.linalg.eigh(((x - mu).T @ (x - mu) / len(x)).double())
+    ev, v = ev.flip(0), v.flip(1)
+    v = v * torch.where(v.gather(0, v.abs().argmax(0, keepdim=True)) < 0, -1.0, 1.0)              # a direction and its mirror are the same: the largest entry is made positive
+    return mu, v[:, :k].float(), ev[:k].sqrt().float(), float(ev[:k].sum() / ev.sum())
+
+
+def reduced(y, mu, v, sd):
+    return ((y - mu) @ v) / sd
 
 
 def cmd_feats(a):
@@ -203,8 +241,9 @@ def cmd_feats(a):
     n, fp, sp = len(items), os.path.join(a.out, "feats.npy"), os.path.join(a.out, "feats_state.json")
     keys = [[k[0], k[1]] for k, _ in items]
     sha = hashlib.sha256(json.dumps(keys).encode()).hexdigest()
-    st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {"n": n, "sha": sha, "grid": a.grid, "done": 0}
-    if st["sha"] != sha or st["n"] != n or st["grid"] != a.grid:
+    new = {"n": n, "sha": sha, "grid": a.grid, "done": 0, **({"patches": a.patches, "patch_grid": "%dx%d" % PATCH_GRID} if a.patches else {})}
+    st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else new
+    if {k: v for k, v in st.items() if k != "done"} != {k: v for k, v in new.items() if k != "done"}:
         raise SystemExit("ZZREFUSE_feats: another frame list or grid is in this folder")
     arr = np.lib.format.open_memmap(fp, mode="r+" if st["done"] else "w+", dtype=np.float16, shape=(n, grid[0] * grid[1], D_IN))
     tp = os.path.join(a.out, "feats_ts.npy")
@@ -212,21 +251,47 @@ def cmd_feats(a):
     json.dump({"keys": keys}, open(os.path.join(a.out, "feats_keys.json"), "w", encoding="utf-8"))
     m = dinov3_l(a.weights).cuda().to(torch.bfloat16)
     mean, std = torch.tensor(MEAN).view(1, 3, 1, 1).cuda(), torch.tensor(STD).view(1, 3, 1, 1).cuda()
+    if a.patches:
+        pp, bp = os.path.join(a.out, "pfeats.npy"), os.path.join(a.out, "basis.npz")
+        par = np.lib.format.open_memmap(pp, mode="r+" if st["done"] else "w+", dtype=np.float16, shape=(n, PATCH_GRID[0] * PATCH_GRID[1], a.patches))
+        np.save(os.path.join(a.out, "rig.npy"), rig_rows(items))
+        if not st["done"]:                                                  # the directions come from training frames only: 400 frames, 200 patches of each
+            tr = set(json.load(open(os.path.join(a.work, "tokens_train.json"), encoding="utf-8"))["tokens"])
+            rows = [i for i, (_, (kind, tok, w)) in enumerate(items) if kind == "v2ep" and w == 0 and tok in tr]
+            rows = sorted(np.random.default_rng(20261224).choice(rows, min(400, len(rows)), replace=False).tolist())
+            g, xs = torch.Generator().manual_seed(20261224), []
+            with torch.inference_mode():
+                for _, im, _ in torch.utils.data.DataLoader(torch.utils.data.Subset(Frames(items), rows), batch_size=a.batch, num_workers=a.workers):
+                    y = pooled(m, ((im.permute(0, 3, 1, 2).cuda().float() / 255 - mean) / std).to(torch.bfloat16), PATCH_GRID)
+                    xs.append(torch.stack([q[torch.randperm(q.shape[0], generator=g)[:200].cuda()] for q in y]).flatten(0, 1))
+                mu, v, sd, share = basis_of(torch.cat(xs), a.patches)
+            np.savez(bp, mu=mu.cpu().numpy(), v=v.cpu().numpy(), sd=sd.cpu().numpy(), share=share, frames=np.array(rows))
+            print(f"ZZHACT_BASIS {a.patches} directions of {len(rows)} training frames hold {share:.4f} of the variance", flush=True)
+        q = np.load(bp)
+        mu, v, sd = (torch.from_numpy(q[k]).cuda() for k in ("mu", "v", "sd"))
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Frames(items), range(st["done"], n)), batch_size=a.batch, num_workers=a.workers, prefetch_factor=4)
     t0, c = time.time(), 0
 
     def bank(done):
         arr.flush()
+        if a.patches:
+            par.flush()
         np.save(tp, ts)
-        json.dump({"n": n, "sha": sha, "grid": a.grid, "done": done}, open(sp + ".tmp", "w", encoding="utf-8"))
+        json.dump({**new, "done": done}, open(sp + ".tmp", "w", encoding="utf-8"))
         os.replace(sp + ".tmp", sp)
     with torch.inference_mode():
         for i, im, t in dl:
             x = ((im.permute(0, 3, 1, 2).cuda(non_blocking=True).float() / 255 - mean) / std).to(torch.bfloat16)
-            y = pooled(m, x, grid).cpu().numpy()
+            full = pooled(m, x, PATCH_GRID)
+            y = cells_of(full, grid).cpu().numpy()
             if not np.isfinite(y).all() or np.abs(y).max() > 6e4:
                 raise SystemExit("ZZREFUSE_feats: a value does not fit half precision")
             arr[int(i[0]):int(i[-1]) + 1] = y.astype(np.float16)
+            if a.patches:
+                y = reduced(full, mu, v, sd).cpu().numpy()
+                if not np.isfinite(y).all() or np.abs(y).max() > 6e4:
+                    raise SystemExit("ZZREFUSE_feats: a patch value does not fit half precision")
+                par[int(i[0]):int(i[-1]) + 1] = y.astype(np.float16)
             ts[i.numpy()] = t.numpy()
             c += len(i)
             if c % (a.batch * 40) == 0:
@@ -423,6 +488,7 @@ def main(argv=None):
     p.add_argument("--weights", required=True)
     p.add_argument("--grid", required=True, help="rows x columns, e.g. 8x20")
     p.add_argument("--out", required=True, help="folder of feats.npy, feats_ts.npy, feats_keys.json, feats_state.json")
+    p.add_argument("--patches", type=int, default=0, help="numbers kept per patch in pfeats.npy; 0 = no such file")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--workers", type=int, default=6)

@@ -20,6 +20,8 @@ frame, no situation classifier. Future frames enter ``loss`` only, as stop-gradi
 
 STEP-0 IDENTITY: the residual head's last layer is zero-initialised, so an untrained HAct returns the base score bit for bit.
 
+PATH READING (``HActConfig.path``, arms P and PL of ``PREREG_HACT_PATH.md``): each level also reads the encoder's own patches where its stretch of the plan will put the front bumper.
+
 DEFAULT-OFF: imported by nothing in ``tanitad``; wiring it into a trainer is a separate, gated step.
 """
 from __future__ import annotations
@@ -73,6 +75,8 @@ class HActConfig:
     down_detach: bool = True         # v8F: a lower level's loss does not rewrite the upper level's goal (reproduced 0-2 s gain); upward stays end to end (H-JEPA)
     sig_proj: int = 256
     sig_max: int = 2048
+    path: tuple = (0, 0)             # rows, columns of the image cells every plan reads ALONG ITS OWN PATH, each level its own stretch; (0, 0) = no such reading (H-HACT-PATH-1)
+    d_path: int = 96                 # numbers per such cell
 
     def __post_init__(self):
         if self.future not in FUTURE_MODES:
@@ -83,6 +87,8 @@ class HActConfig:
             raise ValueError("h_o exceeds the plan")
         if self.grid[0] % 4:
             raise ValueError("grid rows must be a multiple of 4 (O 4 rows, T 2, S 1)")
+        if (self.path[0] > 0) != (self.path[1] > 0) or min(self.path) < 0:
+            raise ValueError("path: rows and columns, or (0, 0)")
 
 
 #: refcv10's knot times (``refcv10_labeller``: a candidate is [8, 2] metres at these times)
@@ -157,6 +163,34 @@ def plan_actions(xy: Tensor, v0: Tensor) -> Tensor:
     vp = torch.cat([v0.reshape(*v.shape[:-1], 1).to(v), v[..., :-1]], -1)
     a = torch.stack([dx, dy, dpsi, vp, v, v - vp], -1)
     return a / a.new_tensor(ACT_SCALE)
+
+
+# ---- where a plan lies in the image: the canonical cylindrical frame of the planner (416 x 1024, column linear in azimuth), vehicle frame = rear axle, x ahead, y left, z up
+F_REF, IMG_H, IMG_W = 488.92398517830253, 416, 1024
+ROAD_Z = -0.31                       # the road below the rear axle (median over the NAVSIM logs, ``road_plane``)
+FRONT, HALF = 4.05, 1.15             # front bumper ahead of the rear axle, half width (nuPlan's Pacifica)
+#: the plan steps (0.5 s each, 0 = 0.5 s) a level reads: O the first 2 s, T all 6 s, S the end of the plan (4.5 to 6 s)
+PATH_STEPS = (tuple(range(4)), tuple(range(12)), tuple(range(8, 12)))
+
+
+def front_edge(xy: Tensor) -> Tensor:
+    """Plan [..., H, 2] -> [..., H, 3, 2]: left corner, middle and right corner of the front bumper at every step."""
+    psi = _heading(torch.diff(xy, dim=-2, prepend=torch.zeros_like(xy[..., :1, :])))
+    c, s = torch.cos(psi), torch.sin(psi)
+    return torch.stack([torch.stack([xy[..., 0] + FRONT * c - w * s, xy[..., 1] + FRONT * s + w * c], -1) for w in (HALF, 0.0, -HALF)], -2)
+
+
+def to_image(p: Tensor, rig: Tensor) -> tuple[Tensor, Tensor]:
+    """Road points ``p`` [B, ..., 2] (metres) through the camera ``rig`` [B, 12] (rotation camera -> vehicle row by row, position) -> places [B, ..., 2] (column, row in -1 .. 1 over the
+    whole image, as ``grid_sample`` reads them with align_corners=False) and whether the image shows them [B, ...]."""
+    b, sh = len(p), p.shape[1:-1]
+    q = torch.cat([p.reshape(b, -1, 2), p.new_full((b, p[0].numel() // 2, 1), ROAD_Z)], -1) - rig[:, None, 9:]
+    c = q @ rig[:, :9].reshape(b, 3, 3)                                    # R^T (p - t): x right, y down, z ahead
+    rho = c[..., [0, 2]].norm(dim=-1).clamp_min(1e-3)
+    u, v = (IMG_W - 1) / 2 + F_REF * torch.atan2(c[..., 0], c[..., 2]), (IMG_H - 1) / 2 + F_REF * c[..., 1] / rho
+    vis = (c[..., 2] > 0) & (u >= 0) & (u <= IMG_W - 1) & (v >= 0) & (v <= IMG_H - 1)
+    g = torch.stack([(u + 0.5) / IMG_W * 2 - 1, (v + 0.5) / IMG_H * 2 - 1], -1).clamp(-1, 1)
+    return g.reshape(b, *sh, 2), vis.reshape(b, *sh)
 
 
 def _mlp(i, h, o, zero=False):
@@ -276,6 +310,31 @@ class LeadHead(nn.Module):
         return torch.cat([o[..., :2] * 10.0, o[..., 2:]], -1)
 
 
+class PathRead(nn.Module):
+    """What the present image shows where one stretch of the plan will put the front bumper: the encoder's cells at those places, read point by point, then the strongest and the mean
+    answer over the stretch. Inputs: image cells, the plan, the camera, the measured ego motion."""
+
+    def __init__(self, c: HActConfig, steps: tuple):
+        super().__init__()
+        self.steps = tuple(steps)
+        self.p = nn.Sequential(nn.Linear(c.d_path + 7 + c.n_ego, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU())
+        self.o = nn.Linear(256, c.d)
+
+    def forward(self, cells: Tensor, rig: Tensor, xy: Tensor, ego: Tensor) -> Tensor:     # cells [B,C,h,w], rig [B,12], xy [B,K,12,2] -> [B,K,d]
+        b, k = xy.shape[:2]
+        with torch.autocast(xy.device.type, enabled=False):                # places need full precision: half a patch is 8 pixels of 1024
+            pts = front_edge(xy.float())[:, :, list(self.steps)]           # [B,K,S,3,2]
+            g, vis = to_image(pts, rig.float())
+            n = len(self.steps) * 3
+            f = F.grid_sample(cells.float(), g.reshape(b, k, n, 2), mode="bilinear", padding_mode="border", align_corners=False).permute(0, 2, 3, 1)
+            vis = vis.reshape(b, k, n, 1).to(f)
+            t = (torch.tensor(self.steps, device=f.device, dtype=f.dtype) + 1).view(1, 1, -1, 1, 1).expand(b, k, -1, 3, 1).reshape(b, k, n, 1) / 12
+            side = torch.eye(3, device=f.device, dtype=f.dtype).repeat(len(self.steps), 1).expand(b, k, n, 3)
+            h = torch.cat([f * vis, (pts / 20.0).reshape(b, k, n, 2), t, side, vis, ego.float()[:, None, None].expand(b, k, n, ego.shape[-1])], -1)
+        h = self.p(h)
+        return self.o(torch.cat([h.amax(2), h.mean(2)], -1))
+
+
 class LevelScore(nn.Module):
     """ActWorld Eqs. (4)-(10) at one level, plus the relation to the level's own top-down intent."""
 
@@ -306,9 +365,10 @@ class LevelScore(nn.Module):
         y = F.scaled_dot_product_attention(mh(self.pq(plan)[:, None]), mh(self.pk(x)), mh(self.pv(x)))
         return self.f(y.transpose(1, 2).reshape(b * k, d)).reshape(b, k, d)
 
-    def forward(self, plan: Tensor, f: Tensor, g: Tensor):                # plan, f [B,K,d], g [B,d]
+    def forward(self, plan: Tensor, f: Tensor, g: Tensor, along: Tensor | None = None):   # plan, f [B,K,d], g [B,d], along [B,K,d] = what the plan saw along its path
         p, g = self.p(plan), g[:, None].expand_as(f)
-        r = self.rel(torch.cat([p, f, p * f, f - p, g * f, g - f], -1))
+        r = torch.cat([p, f, p * f, f - p, g * f, g - f], -1)
+        r = self.rel(r) if along is None else self.rel[2](self.rel[1](self.rel[0](r)) + along)
         ds, rho = self.res(r).unbind(-1)
         return torch.sigmoid(rho) * torch.tanh(ds), self.sub(r)
 
@@ -334,6 +394,7 @@ class HAct(nn.Module):
         self.route = nn.Linear(d, c.d_act * max(c.h_s_route, 1))          # S: its own macro-actions beyond the plan
         self.sc = nn.ModuleList(LevelScore(c, len(s)) for s in LEVEL_SUB)
         self.lead = LeadHead(c, 1 + c.k_knots // 2)
+        self.path = nn.ModuleList(PathRead(c, s) for s in PATH_STEPS) if c.path[0] else None      # built last: with the same seed every other part starts as in the arm without it
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def states(self, x: Tensor, x_prev: Tensor, has_prev: Tensor) -> list:
@@ -395,14 +456,17 @@ class HAct(nn.Module):
         z = (x - m) / sd
         return torch.where(ok, z, z.masked_fill(~ok, float("inf")).amin(-1, keepdim=True))
 
-    def score(self, x, x_prev, has_prev, nav, ego, cand, base, *, swap: Tensor | None = None, off: tuple = (), _z=None) -> dict:
+    def score(self, x, x_prev, has_prev, nav, ego, cand, base, *, swap: Tensor | None = None, off: tuple = (), _z=None, cells: Tensor | None = None, rig: Tensor | None = None) -> dict:
         """``cand`` [B,K,12,2] metres on the 0.5 s grid, ``base`` [B,K] the planner's own key AFTER :meth:`standardise` over ALL plans of the scene -> ``score`` [B,K].
         It is not rescaled here: training sees 32 plans of a scene and inference 149, and a spread taken over the given plans would differ between the two. ``ego`` = (v0 / 10, a0 / 3, yaw rate / 0.3).
 
         ``swap`` [B,K]: each candidate is judged on ANOTHER candidate's imagined future (the zero-training attribution control).
         ``off``: levels ("O", "T", "S") whose residual is removed.
+        ``cells`` [B, d_path, rows, cols] of the present image and its camera ``rig`` [B, 12]: read along every plan's path when the model is built with ``path``.
         """
         c = self.cfg
+        if (self.path is None) != (cells is None):
+            raise ValueError("cells are given to a model that reads none, or missing for one that reads them")
         b, k = base.shape
         z = self.states(x, x_prev, has_prev) if _z is None else _z
         g, xy = self.intents(z, nav, ego)
@@ -421,7 +485,7 @@ class HAct(nn.Module):
         s = out["base"]
         for lv, name in enumerate(LEVELS):
             f = self.sc[lv].fuse(z[lv] + self.pos[lv], fut[lv] + self.pos[lv], plan, k)
-            r, sub = self.sc[lv](plan.reshape(b, k, -1), f, g[lv])
+            r, sub = self.sc[lv](plan.reshape(b, k, -1), f, g[lv], self.path[lv](cells, rig, cand, ego) if self.path is not None else None)
             out["res"][name] = r
             out["sub"].update({m: sub[..., i] for i, m in enumerate(LEVEL_SUB[lv])})
             if name not in off:
@@ -463,7 +527,7 @@ class HAct(nn.Module):
         base = b["base"]
         if c.base_drop > 0:
             base = base * (torch.rand(bs, 1, device=base.device) >= c.base_drop).to(base)
-        out = self.score(None, None, None, b["nav"], b["ego"], b["cand"], base, _z=z0)
+        out = self.score(None, None, None, b["nav"], b["ego"], b["cand"], base, _z=z0, cells=b.get("cells"), rig=b.get("rig"))
         lo = {}
         # selection: expected true score under the softmax over candidates (full information, every candidate's true score is known)
         m = b["cand_ok"].bool()
@@ -547,6 +611,6 @@ class HAct(nn.Module):
         c = self.cfg
         return {"future": c.future, "plan_init": c.plan_init, "grid": tuple(c.grid), "d": self.pos[0].shape[-1], "depth": len(self.wm[0].blocks),
                 "h_o": c.h_o, "h_s_route": self.route.out_features // c.d_act if c.h_s_route else 0, "w_fut": tuple(c.w_fut), "beta": tuple(c.beta),
-                "gamma": tuple(c.gamma), "lam": tuple(c.lam), "tau": c.tau, "w_sub": c.w_sub, "w_intent": c.w_intent,
+                "gamma": tuple(c.gamma), "act_sigreg": c.act_sigreg, "path": tuple(c.path), "path_steps": [list(q.steps) for q in self.path] if self.path is not None else [], "lam": tuple(c.lam), "tau": c.tau, "w_sub": c.w_sub, "w_intent": c.w_intent,
                 "w_lead": c.w_lead, "base_drop": c.base_drop, "down_detach": c.down_detach, "lead_query_has_plan": self.lead.plan is not None,
                 "params": sum(p.numel() for p in self.parameters())}

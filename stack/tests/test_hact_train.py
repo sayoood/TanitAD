@@ -22,7 +22,7 @@ N, M = 24, 30
 
 def fit(**k):
     d = dict(future="imagined", w_fut=1.0, w_lead=0.3, base_drop=0.5, shuffle_scores=0, seed=0, passes=2, batch=4, k_top=3, k_rand=3, lr=2e-4, wd=0.01, warmup=2, clip=1.0, ema=0.999,
-             precision="fp32", grid="4x10")
+             precision="fp32", grid="4x10", path="off", w_reg=1.0)
     return T.FitConfig.from_dict({**d, **k})
 
 
@@ -36,7 +36,15 @@ def fine(tmp_path_factory):
     return make_pack(tmp_path_factory.mktemp("hactv"), grid="8x20")
 
 
-def make_pack(d, N=N, M=M, grid="4x10"):
+@pytest.fixture(scope="module")
+def along(tmp_path_factory):
+    return make_pack(tmp_path_factory.mktemp("hactp"), path=True)
+
+
+RIG = [0, 0, 1, -1, 0, 0, 0, -1, 0, 1.65, 0, 1.52]                         # a level camera that looks straight ahead: columns right = -y, down = -z, ahead = +x; 1.65 m ahead, 1.52 m up
+
+
+def make_pack(d, N=N, M=M, grid="4x10", path=False):
     """Scenes of one log, 0.5 s apart; the car drives 5 m/s straight on; the lead drives 4 m/s, 20 m ahead; 9 of 149 plans are dropped by the planner."""
     g = np.random.default_rng(0)
     kn = np.array(H.KNOT_T)
@@ -68,16 +76,29 @@ def make_pack(d, N=N, M=M, grid="4x10"):
              lead_truncated=np.zeros(N, bool), row=np.arange(N), t_us=t0 + np.arange(N) * 500_000, frames=fr)
     r, c = T.grid_of(grid)
     np.save(d / "feats.npy", g.normal(size=(M, r * c, 1024)).astype(np.float16))
+    pf = "none"
+    if path:                                                                # patches with 40 hidden directions, their cells, their reduction to 96 numbers, a camera per frame; two drives
+        y = torch.from_numpy((g.normal(size=(M, 1664, 40)) @ g.normal(size=(40, 1024))).astype(np.float32)) + 0.5 * torch.randn(M, 1664, 1024)
+        mu, v, sd, _ = D.basis_of(y[:4].flatten(0, 1), 96)
+        np.save(d / "feats.npy", D.cells_of(y, (r, c)).numpy().astype(np.float16))
+        np.savez(d / "basis.npz", mu=mu.numpy(), v=v.numpy(), sd=sd.numpy())
+        np.save(d / "pfeats.npy", D.reduced(y, mu, v, sd).clamp(-50, 50).numpy().astype(np.float16))
+        np.save(d / "rig.npy", np.tile(np.array(RIG, np.float32), (M, 1)))
+        (d / "feats_state.json").write_text(json.dumps({"n": M, "done": M, "grid": grid, "patches": 96, "patch_grid": "26x64"}), encoding="utf-8")
+        q = dict(np.load(p))
+        q["log"] = np.array(["a_veh-1"] * (N // 2) + ["b_veh-2"] * (N - N // 2))
+        np.savez(p, **q)
+        pf = str(d / "pfeats.npy")
     if grid != "4x10":                                                      # files from before the record existed hold 4 x 10 and have none
         with open(d / "feats_state.json", "w", encoding="utf-8") as fh:
             json.dump({"n": M, "done": M, "grid": grid}, fh)
     np.save(d / "feats_ts.npy", t0 + (np.arange(M) - 1) * 500_000)
-    return SimpleNamespace(p=p, f=str(d / "feats.npy"), ts=np.load(d / "feats_ts.npy"), z=dict(np.load(p)), d=str(d))
+    return SimpleNamespace(p=p, f=str(d / "feats.npy"), pf=pf, ts=np.load(d / "feats_ts.npy"), z=dict(np.load(p)), d=str(d))
 
 
-def argv(profile="hact-A0", pack="P", feats="F", out="O"):
+def argv(profile="hact-A0", pack="P", feats="F", out="O", pfeats="none"):
     e = G.PROFILES[profile]["expect"]
-    a = ["--pack", pack, "--feats", feats, "--out", out, "--yield-file", "Y"]
+    a = ["--pack", pack, "--feats", feats, "--pfeats", pfeats, "--out", out, "--yield-file", "Y"]
     for k, v in e.items():
         a += ["--" + k, v]
     return a
@@ -96,19 +117,25 @@ def test_gate_refuses_every_departure_from_the_card():
     for name, prof in G.PROFILES.items():
         good = argv(name)
         assert G.argv_refusals(prof, good) == []
-        for i in range(8, len(good), 2):
+        for i in range(10, len(good), 2):
             assert any(good[i] in w for w in G.argv_refusals(prof, good[: i + 1] + ["7"] + good[i + 2:]))
         assert G.argv_refusals(prof, good + ["--probe-steps", "5"]) and G.argv_refusals(prof, good[:-2])
 
 
 def test_card_arms_are_what_the_profiles_say():
     e = {k: v["expect"] for k, v in G.PROFILES.items()}
-    assert {k: (v["future"], v["shuffle-scores"], v["seed"], v["grid"]) for k, v in e.items()} == {
+    assert {k: (v["path"], v["w-reg"]) for k, v in e.items() if (v["path"], v["w-reg"]) != ("off", "1.0")} == {
+        "hact-P0": ("26x64", "1.0"), "hact-P1": ("26x64", "1.0"), "hact-PL0": ("26x64", G.W_REG_PL), "hact-PL1": ("26x64", G.W_REG_PL)}
+    for t in "01":
+        assert {k for k in e["hact-P" + t] if e["hact-P" + t][k] != e["hact-B" + t][k]} == {"path"}                      # P is B plus the reading along the path
+        assert {k for k in e["hact-PL" + t] if e["hact-PL" + t][k] != e["hact-P" + t][k]} == {"w-reg"}                   # PL is P with other weights of the world-model terms
+    assert {k: (v["future"], v["shuffle-scores"], v["seed"], v["grid"]) for k, v in e.items() if not k.startswith("hact-P")} == {
         "hact-A0": ("imagined", "0", "0", "4x10"), "hact-A1": ("imagined", "0", "1", "4x10"), "hact-B0": ("copy", "0", "0", "4x10"), "hact-B1": ("copy", "0", "1", "4x10"),
         "hact-X0": ("copy", "1", "0", "4x10"), "hact-V0": ("copy", "0", "0", "8x20"), "hact-V1": ("copy", "0", "1", "8x20")}
     for t in "01":
         assert {k for k in e["hact-V" + t] if e["hact-V" + t][k] != e["hact-B" + t][k]} == {"grid"}                      # V is B with one value changed
-    assert dataclasses.asdict(T.model_config(T.fit_config(T.parser().parse_args(argv())))) == {**G.MODEL, "grid": (4, 10), "future": "imagined", "w_fut": (1.0,) * 3, "w_lead": 0.3, "base_drop": 0.5}
+    assert dataclasses.asdict(T.model_config(T.fit_config(T.parser().parse_args(argv())))) == {**G.MODEL, "grid": (4, 10), "future": "imagined", "w_fut": (1.0,) * 3, "w_lead": 0.3, "base_drop": 0.5,
+                                                                                                            "path": (0, 0), "beta": (0.08,) * 3, "gamma": (100.0,) * 3, "act_sigreg": 0.005}
 
 
 def test_hygiene_check_and_its_planted_fault():
@@ -120,7 +147,7 @@ def test_compare_names_the_lever_that_differs():
     c = fit(precision="bf16", passes=10, batch=32, k_top=16, k_rand=16, warmup=200)
     got = {**dataclasses.asdict(c), "_model": dataclasses.asdict(T.model_config(c))}
     assert G.compare(c, got) == []
-    for k, v in {**G.ALT, "future": "copy", "shuffle_scores": 1, "passes": 9, "batch": 16, "grid": "8x5"}.items():
+    for k, v in {**G.ALT, "future": "copy", "shuffle_scores": 1, "passes": 9, "batch": 16, "grid": "8x5", "path": "26x64", "w_reg": 0.5}.items():
         assert [w for w in G.compare(c, {**got, k: v}) if w.startswith(k + ":")], k
     assert any("tau" in w for w in G.compare(c, {**got, "_model": {**got["_model"], "tau": 0.5}}))
     assert any("model value grid" in w for w in G.compare(c, {**got, "_model": {**got["_model"], "grid": (8, 5)}}))
@@ -199,6 +226,196 @@ def test_a_model_is_never_read_on_features_of_another_grid(pack, fine, tmp_path)
     T.run(argparse_ns(pack, str(tmp_path / "b"), fit(future="copy", passes=1)))
     with pytest.raises(SystemExit, match="ZZREFUSE_infer"):
         R.main(["infer", "--ckpt", str(tmp_path / "b" / "final.pt"), "--pack", fine.p, "--feats", fine.f, "--out", str(tmp_path / "x.npz"), "--device", "cpu", "--limit", "5", "--fp32"])
+
+
+# ------------------------------------------------------------------------------------------------ reading along the path
+def test_road_points_land_where_the_camera_shows_them():
+    """Known geometry: a level camera 1.83 m above the road. Straight ahead stays in the middle column, the row follows f * height / distance; the column is linear in the angle."""
+    rig = torch.tensor([RIG], dtype=torch.float32)
+    f, up = 488.92398517830253, 1.52 + 0.31
+    p = torch.tensor([[[11.65, 0.0], [41.65, 0.0], [11.65, 10.0], [11.65, -10.0], [-5.0, 0.0], [2.65, 0.0]]])
+    g, vis = H.to_image(p, rig)
+    col, row = (g[0, :, 0] + 1) / 2 * 1024 - 0.5, (g[0, :, 1] + 1) / 2 * 416 - 0.5
+    assert torch.allclose(col[:4], torch.tensor([511.5, 511.5, 511.5 - f * np.pi / 4, 511.5 + f * np.pi / 4], dtype=torch.float32), atol=0.02)
+    assert torch.allclose(row[:4], torch.tensor([207.5 + f * up / 10, 207.5 + f * up / 40] + [207.5 + f * up / 200 ** 0.5] * 2, dtype=torch.float32), atol=0.02)
+    assert vis[0].tolist() == [True, True, True, True, False, False]                            # behind the camera; under the bonnet, below the lower edge
+    a = np.deg2rad(2.0)                                                                         # the camera looks 2 degrees down: the far road rises towards the upper edge
+    down = torch.tensor([[0, -np.sin(a), np.cos(a), -1, 0, 0, 0, -np.cos(a), -np.sin(a), 1.65, 0, 1.52]], dtype=torch.float32)
+    far = (H.to_image(torch.tensor([[[2001.65, 0.0]]]), down)[0][0, 0, 1] + 1) / 2 * 416 - 0.5
+    assert abs(float(far) - (207.5 - f * np.tan(a - up / 2000))) < 0.1
+
+
+def test_front_bumper_follows_the_heading():
+    t = torch.arange(1, 13) * 2.0
+    e = H.front_edge(torch.stack([torch.stack([t, 0 * t], -1), torch.stack([0 * t, t], -1)]))     # straight ahead; straight to the left (heading 90 degrees)
+    assert e.shape == (2, 12, 3, 2)
+    assert torch.allclose(e[0, 0], torch.tensor([[6.05, 1.15], [6.05, 0.0], [6.05, -1.15]]), atol=1e-5) and torch.allclose(e[1, 0], torch.tensor([[-1.15, 6.05], [0.0, 6.05], [1.15, 6.05]]), atol=1e-5)
+
+
+def path_batch(b=2, k=5):
+    t = torch.arange(1, 13) * 0.5
+    v = torch.linspace(3, 11, k)
+    xy = torch.stack([v[:, None] * t, torch.linspace(-0.2, 0.2, k)[:, None] * v[:, None] * t], -1)
+    return torch.randn(b, 96, 26, 64), torch.tensor([RIG] * b, dtype=torch.float32), xy.expand(b, k, 12, 2).contiguous(), torch.zeros(b, 3)
+
+
+def test_every_level_sees_its_own_stretch_and_nothing_else():
+    """The gradient of what a level says about ONE plan, taken on the image cells: it lies on the cells around that level's points of that plan, in the plan's own scene, and nowhere else."""
+    torch.manual_seed(0)
+    c = H.HActConfig(future="copy", path=(26, 64))
+    m = H.HAct(c)
+    assert [list(q.steps) for q in m.path] == G.PATH_STEPS
+    cells, rig, xy, ego = path_batch()
+    for lv, steps in enumerate(G.PATH_STEPS):
+        x = cells.clone().requires_grad_(True)
+        m.path[lv](x, rig, xy, ego)[1, 3].pow(2).sum().backward()
+        hit = x.grad.abs().sum(1) > 0
+        assert not hit[0].any() and hit[1].any()
+        g, vis = H.to_image(H.front_edge(xy[1:, 3:4])[:, :, steps], rig[1:])
+        want = torch.zeros(26, 64, dtype=torch.bool)
+        for (u, v), ok in zip(g.reshape(-1, 2).tolist(), vis.reshape(-1).tolist()):
+            a, b = (v + 1) / 2 * 26 - 0.5, (u + 1) / 2 * 64 - 0.5
+            for i in {int(np.floor(a)), int(np.floor(a)) + 1}:
+                for j in {int(np.floor(b)), int(np.floor(b)) + 1}:
+                    if ok:
+                        want[min(max(i, 0), 25), min(max(j, 0), 63)] = True
+        assert not (hit[1] & ~want).any() and int(hit[1].sum()) >= len(steps)
+    far, near = (H.to_image(H.front_edge(xy)[:, :, list(s)], rig)[0][..., 1].mean() for s in (m.path[2].steps, m.path[0].steps))
+    assert far < near                                                       # the end of the plan lies higher in the image than its first two seconds
+
+
+def test_the_path_arm_starts_as_the_arm_without_it_and_changes_no_score(along):
+    c = fit(future="copy", path="26x64")
+    a, b = T.build(c, "cpu")[0], T.build(fit(future="copy"), "cpu")[0]
+    q = dict(a.named_parameters())
+    assert all(torch.equal(p, q[n]) for n, p in b.named_parameters()) and {n.split(".")[0] for n in q if n not in dict(b.named_parameters())} == {"path"}
+    d = T.Scenes(along.p, along.f, "cpu", limit=4, pfeats=along.pf)
+    x = d.batch(torch.arange(4))
+    o = a.score(x["x"][:, 1], x["x"][:, 0], x["x_ok"][:, 0].bool(), x["nav"], x["ego"], x["cand"], x["base"], cells=x["cells"], rig=x["rig"])
+    assert torch.equal(o["score"], x["base"])
+    for m, more in ((a, {}), (b, dict(cells=x["cells"], rig=x["rig"]))):    # cells without a reader, a reader without cells
+        with pytest.raises(ValueError):
+            m.score(x["x"][:, 1], x["x"][:, 0], x["x_ok"][:, 0].bool(), x["nav"], x["ego"], x["cand"], x["base"], **more)
+
+
+def test_every_plan_is_judged_on_its_own_path(along):
+    """Another order of the plans gives the same answers in that order."""
+    m = T.build(fit(future="copy", path="26x64"), "cpu")[0].eval()
+    b = T.Scenes(along.p, along.f, "cpu", limit=3, pfeats=along.pf).batch(torch.arange(3), torch.arange(7).expand(3, 7))
+    o = torch.tensor([3, 0, 6, 1, 5, 2, 4])
+    say = lambda cand, base: m.score(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool(), b["nav"], b["ego"], cand, base, cells=b["cells"], rig=b["rig"])["sub"]
+    with torch.no_grad():
+        x, y = say(b["cand"], b["base"]), say(b["cand"][:, o], b["base"][:, o])
+    for k in ("DAC", "NC", "EP"):
+        assert torch.allclose(x[k][:, o], y[k], atol=1e-4) and float(x[k].std(1).min()) > 1e-3
+
+
+def test_cells_and_camera_belong_to_the_present_frame_of_the_scene(along):
+    raw, now = np.load(along.pf), along.z["frames"][:, 1]
+    for d in (T.Scenes(along.p, along.f, "cpu", pfeats=along.pf), T.Scenes(along.p, along.f, "cpu", limit=9, pfeats=along.pf)):
+        b = d.batch(torch.tensor([7, 2]))
+        for i, r in enumerate((7, 2)):
+            assert np.array_equal(b["cells"][i].numpy(), raw[now[r]].astype(np.float32).reshape(26, 64, 96).transpose(2, 0, 1))
+        assert np.allclose(b["rig"].numpy(), [RIG] * 2)
+    assert "cells" not in T.Scenes(along.p, along.f, "cpu", limit=9).batch(torch.tensor([1]))
+
+
+def test_patch_file_and_declaration_must_agree(along, pack, tmp_path):
+    assert T.path_grid("none") == "off" and T.path_grid(along.pf) == "26x64"
+    for c, a in ((fit(future="copy", path="26x64"), pack), (fit(future="copy", path="13x128"), along)):
+        ns = argparse_ns(a, str(tmp_path / "r"), c)
+        with pytest.raises(SystemExit, match="ZZREFUSE_path"):
+            T.run(ns)
+    ns = argparse_ns(along, str(tmp_path / "r"), fit(future="copy"))
+    ns.pfeats = along.pf                                                    # a patch file for an arm that declares none
+    with pytest.raises(SystemExit, match="ZZREFUSE_path"):
+        T.run(ns)
+    with pytest.raises(ValueError):
+        T.model_config(fit(w_reg=0.0))
+
+
+def test_the_path_arm_trains_restarts_and_is_read(along, tmp_path):
+    c = fit(future="copy", passes=1, path="26x64", w_reg=0.004)
+    assert G.check_ckpt(c, along.p, along.f, pfeats=along.pf)["status"] == "PASS" and G.check_ckpt(c, along.p, along.f, True, along.pf)["status"] == "FAIL"
+    T.run(argparse_ns(along, str(tmp_path / "p"), c))
+    ck, out = str(tmp_path / "p" / "final.pt"), str(tmp_path / "x.npz")
+    m, _ = T.load_model(ck, "cpu")
+    assert m.cfg.path == (26, 64) and m.cfg.gamma == (100.0 * 0.004,) * 3 and m.cfg.beta == (0.08 * 0.004,) * 3 and m.cfg.act_sigreg == 0.005 * 0.004
+    ns = SimpleNamespace(args=SimpleNamespace(pack=along.p, feats=along.f, pfeats=along.pf, device="cpu"))
+    assert G.check_eval(ck, ns)["status"] == "PASS" and G.check_eval(ck, ns, True)["status"] == "FAIL"
+    q = ["--pack", along.p, "--feats", along.f, "--device", "cpu", "--fp32", "--out", out]
+    R.main(["infer", "--ckpt", ck, "--pfeats", along.pf, "--path-controls", *q])
+    z = np.load(out)
+    assert z["res"].shape == z["res_detail"].shape == z["res_elsewhere"].shape == (N, 149, 3)
+    assert min(np.abs(z["res_detail"] - z["res"]).max(), np.abs(z["res_elsewhere"] - z["res"]).max()) > 0
+    with pytest.raises(SystemExit, match="ZZREFUSE_infer"):
+        R.main(["infer", "--ckpt", ck, *q])
+    R.main(["infer", "--ckpt", "untrained", "--untrained-future", "copy", "--pfeats", along.pf, *q])
+    assert np.abs(np.load(out)["res"]).max() == 0
+
+
+def test_a_step_reaches_every_part_of_the_path_reading(along):
+    c = fit(future="copy", path="26x64")
+    m, opt, ema = T.build(c, "cpu")
+    d, g = T.Scenes(along.p, along.f, "cpu", pfeats=along.pf), {}
+    T.train_step(m, opt, ema, d, c, 0, lambda mm, lo, s: g.update({n: float(p.grad.abs().sum()) for n, p in mm.named_parameters() if n.startswith("path.")}))
+    assert len(g) == 18 and min(g.values()) > 0
+
+
+def test_the_gate_measures_what_is_read_along_the_path(along):
+    d = T.Scenes(along.p, along.f, "cpu", pfeats=along.pf)
+    m = T.build(fit(future="copy", path="26x64"), "cpu")[0]
+    assert G.built_path(m, d) == "26x64" and G.built_path(T.build(fit(future="copy"), "cpu")[0], T.Scenes(along.p, along.f, "cpu")) == "off"
+    old = m.path[1].forward
+    m.path[1].forward = lambda c, r, x, e: old(c * 0, r, x, e)               # one level goes blind, the others still see
+    assert G.built_path(m, d) == "a level that reads no cells"
+    m.path[1].forward = old
+    m.path[2].steps = (9, 10, 11)
+    assert G.built_path(m, d) == "other stretches of the plan"
+
+
+def test_the_gate_reads_the_new_levers_off_a_real_step(along, monkeypatch):
+    """A run whose declared weight never reaches the loss, and one that declares a path reading it does not build, are both named."""
+    c = fit(future="copy", path="26x64", w_reg=0.004, precision="bf16")
+    got = G.measure(c, along.p, along.f, "cpu", along.pf)
+    assert got["path"] == "26x64" and abs(got["w_reg"] - 0.004) < 1e-5 and abs(got["w_lead"] - 0.3) < 0.02
+    assert got["clip"] == 1.0                                               # seen although this arm's own gradient may stay below it
+    with monkeypatch.context() as q:
+        q.setattr(H, "PATH_STEPS", ((0, 1), tuple(range(12)), (8, 9, 10, 11)))
+        assert G.measure(c, along.p, along.f, "cpu", along.pf)["path"] == "other stretches of the plan"
+    real = T.model_config
+    monkeypatch.setattr(T, "model_config", lambda q: dataclasses.replace(real(q), gamma=(100.0,) * 3, beta=(0.08,) * 3, act_sigreg=0.005))
+    got = G.measure(c, along.p, along.f, "cpu", along.pf)
+    assert abs(got["w_reg"] - 1.0) < 0.01 and any(w.startswith("w_reg: declared 0.004") for w in G.compare(c, got))
+
+
+def test_places_check_sees_every_planted_fault(along):
+    kw = dict(frames=np.arange(20), feats=np.load(along.f), pfeats=np.load(along.pf), basis=dict(np.load(os.path.join(along.d, "basis.npz"))), rig=np.load(os.path.join(along.d, "rig.npy")),
+              now=along.z["frames"][:, 1])
+    assert G.check_places(**kw) == []
+    got = {k: G.check_places(**v) for k, v in G.places_faults(kw).items()}
+    assert "different frames" in got["patches of the next frame"][0] and "look ahead" in got["camera rotation the wrong way round"][0]
+
+
+def test_another_drive_is_always_another_drive():
+    log = np.array(["a"] * 30 + ["b"] * 25 + ["c"] * 15)
+    p = R.elsewhere(log)
+    assert (log[p] != log).all() and sorted(p) == list(range(70)) and np.array_equal(p, R.elsewhere(log))
+    with pytest.raises(SystemExit):
+        R.elsewhere(np.array(["a"] * 4))
+
+
+def test_decision_table_of_the_path_reading():
+    c = dict(K1=True, K2=True, K3=True, detail=True, place=True, PL_spread=True)
+    b = lambda d, lo: {"delta": d, "lo": lo}
+    use, gain = b(1.0, 0.1), b(0.5, 0.1)
+    assert R.decide_path(use, gain, [], c) == "PATH-PASS" == R.decide_path(use, gain, [], {**c, "PL_spread": False})
+    assert {R.decide_path(b(0.99, 0.5), gain, [], c), R.decide_path(b(1.3, -0.01), gain, [], c), R.decide_path(use, gain, ["TTC"], c)} == {"PATH-HELPS"}
+    assert {R.decide_path(use, b(0.49, 0.2), [], c), R.decide_path(use, b(0.7, 0.0), [], c)} == {"PATH-WEAK"}
+    for k in ("detail", "place"):
+        assert R.decide_path(use, gain, [], {**c, k: False}) == "PATH-UNEXPLAINED" and R.decide_path(use, b(0.1, -0.1), [], {**c, k: False}) == "PATH-UNUSED"
+    assert all(R.decide_path(use, gain, [], {**c, k: False}) == "PATH-NO-VERDICT" for k in ("K1", "K2", "K3"))
+    assert set(R.PATH_NEXT) == {"PATH-PASS", "PATH-HELPS", "PATH-WEAK", "PATH-UNUSED", "PATH-UNEXPLAINED", "PATH-NO-VERDICT"}
 
 
 def test_decision_table_of_the_finer_view():
@@ -341,7 +558,7 @@ def test_run_writes_a_model_that_the_reader_loads(pack, tmp_path):
 
 
 def argparse_ns(pack, out, c, probe=0):
-    return SimpleNamespace(pack=pack.p, feats=pack.f, out=out, yield_file=os.path.join(pack.d, "YIELD"), device="cpu", probe_steps=probe, **dataclasses.asdict(c))
+    return SimpleNamespace(pack=pack.p, feats=pack.f, pfeats=pack.pf if c.path != "off" else "none", out=out, yield_file=os.path.join(pack.d, "YIELD"), device="cpu", probe_steps=probe, **dataclasses.asdict(c))
 
 
 def test_run_gives_the_machine_back(pack, tmp_path):
@@ -382,6 +599,11 @@ def test_pass_file_binds_argv_tree_and_data(pack, tmp_path, monkeypatch):
     assert G.token_refusals(p, argv("hact-B0", pack.p, pack.f)) and put({**t, "verdict": "FAIL"})
     assert any("tree" in w for w in put({**t, "binding": {**t["binding"], "tree_sha256": "1" * 64}}))
     assert any("data" in w for w in put({**t, "binding": {**t["binding"], "data": {}}}))
+    f = tmp_path / "pf"
+    f.mkdir()
+    for n in ("pfeats.npy", "rig.npy"):
+        (f / n).write_bytes(b"x")
+    assert set(G.data_print(T.parser().parse_args(argv("hact-P0", pack.p, pack.f, pfeats=str(f / "pfeats.npy"))))) == {"pack", "feats", "pfeats", "rig"}
     json.dump({**json.load(open(p, encoding="utf-8")), "binding": t["binding"]}, open(p, "w", encoding="utf-8"))
     assert any("signature" in w for w in G.token_refusals(p, av))
 

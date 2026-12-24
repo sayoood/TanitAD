@@ -835,3 +835,7 @@
 - Diagnosis (CPU heads, R2): encoder patches 26 x 64 read along each plan's path add +0.66 [+0.27, +1.09] to V; a better head on V's state adds nothing; planning gives 0.2 to 0.6 % of the shared gradient.
 - Next: H-HACT-PATH-1 (DRAFT_CARD_HACT_PATH.md, about 4.5 h on Thor), needs the PI go. With it: the path reading per level and a lever for the term weights in hact.py / hact_train.py / hact_gate.py (projection: diag6_fit.py; rigs RIGS_A1.json, MANIFEST_A1.jsonl; R1 rigs still to find), one-pass feature builder (4 x 10 at 1,024 numbers, 26 x 64 at 96), tests with planted faults, seal, gate, train P and PL, read.
 - Thor /home/nvidia/hact: runs/, work/infer, work/patch26 (2.7 GB, 8,583 scenes at 26 x 64 x 96, for building arm P) kept. Deleted: work/v8x20 (14 GB, rebuild 35 min). Watcher stopped.
+
+### 2026-12-24T22:46Z MM: H-HACT-PATH-1 card sealed, code landed
+- PI go "Yes, build and run" (22:17Z). Thor /home/nvidia/hact: feats_path.sh (4 x 10 cells and all patches at 96 numbers in work/p26x64, 17 GB), suite.sh, then run_path.sh: gate, P0, P1, PL0, PL1, inference, read -> read/READ_PATH.json. Logs: feats_path.out, suite_path.out, run_path.out. Resumable; watch.sh gives the machine back.
+- After the read: indep_path.py, four families, land, delete work/p26x64 (17 GB) and work/patch26 (2.7 GB), stop watch.sh.

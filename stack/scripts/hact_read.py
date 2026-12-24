@@ -4,6 +4,7 @@
     hact_read.py infer --ckpt F|untrained --pack P --feats F --out X.npz --device cuda      residual of every plan at every level, the same on foreign futures, world-model reads
     hact_read.py read  --work DIR --taniteval DIR --out DIR                                   bars, controls, hierarchy, four families, outcome
     hact_read.py view  --work DIR --taniteval DIR --out DIR                                   the finer view (``PREREG_HACT_VIEW.md``): arm V against arm B and the planner
+    hact_read.py path  --work DIR --taniteval DIR --out DIR                                   reading along the path (``PREREG_HACT_PATH.md``): arms P and PL against arm B and the planner
 
 A pick is the best kept plan by ``key (standardised over the kept plans, double precision) + sum of the level residuals``: with zero residuals that is the planner's own pick exactly.
 Tier of every score: NAVSIM v1.1 PDMS, open loop, other traffic does not react."""
@@ -145,27 +146,49 @@ def coarsen(x: torch.Tensor, grid: tuple) -> torch.Tensor:
     return y.expand(*x.shape[:-2], grid[0] // 2, 2, grid[1] // 2, 2, x.shape[-1]).reshape(x.shape)
 
 
+def elsewhere(log: np.ndarray, seed: int = 20261224) -> np.ndarray:
+    """For every scene another scene of a different log (a fixed random exchange)."""
+    r, log = np.random.default_rng(seed), log.astype(str)
+    p = r.permutation(len(log))
+    for _ in range(1000):
+        bad = np.flatnonzero(log[p] == log)
+        if not len(bad):
+            return p
+        o = r.choice(len(log), len(bad))
+        for i, j in zip(bad, o):                                           # one exchange at a time, so the order stays a permutation
+            p[i], p[j] = p[j], p[i]
+    raise SystemExit("ZZREFUSE_infer: no exchange between logs exists")
+
+
 def cmd_infer(a):
-    data = TR.Scenes(a.pack, a.feats, a.device, limit=a.limit)
+    data = TR.Scenes(a.pack, a.feats, a.device, limit=a.limit, pfeats=a.pfeats)
     if a.ckpt == "untrained":
-        c = TR.FitConfig(a.untrained_future, 1.0, 0.3, 0.5, 0, 0, 10, 32, 16, 16, 2e-4, 0.01, 200, 1.0, 0.999, "bf16", TR.feats_grid(a.feats))
+        c = TR.FitConfig(future=a.untrained_future, w_fut=1.0, w_lead=0.3, base_drop=0.5, shuffle_scores=0, seed=0, passes=10, batch=32, k_top=16, k_rand=16, lr=2e-4, wd=0.01, warmup=200,
+                         clip=1.0, ema=0.999, precision="bf16", grid=TR.feats_grid(a.feats), path=TR.path_grid(a.pfeats), w_reg=1.0)
         m, step = TR.build(c, a.device)[0].eval(), 0
     else:
         m, k = TR.load_model(a.ckpt, a.device)
         step = k["step"]
     if tuple(m.cfg.grid) != TR.grid_of(TR.feats_grid(a.feats)):
         raise SystemExit(f"ZZREFUSE_infer: the model sees {tuple(m.cfg.grid)} cells, the features hold {TR.feats_grid(a.feats)}")
-    wm, res, sw, sub, co = WMRead(), [], [], [], []
+    if ("%dx%d" % tuple(m.cfg.path) if m.cfg.path[0] else "off") != TR.path_grid(a.pfeats):
+        raise SystemExit(f"ZZREFUSE_infer: the model reads {tuple(m.cfg.path)} cells along the path, the patch file holds {TR.path_grid(a.pfeats)}")
+    wm, res, sw, sub, co, pc = WMRead(), [], [], [], [], {}
+    other = torch.from_numpy(elsewhere(data.log)).to(a.device) if a.path_controls else None
     with torch.inference_mode():
         for i in range(0, data.n, a.batch):
             b = data.batch(torch.arange(i, min(i + a.batch, data.n), device=a.device))
+            see = {k: b.get(k) for k in ("cells", "rig")}
             with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=not a.fp32):
                 z = m.states(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool())
-                o = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z)
-                f = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z, swap=foreign(b["cand_ok"], i)) if m.cfg.future == "imagined" else None
+                o = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z, **see)
+                f = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z, swap=foreign(b["cand_ok"], i), **see) if m.cfg.future == "imagined" else None
                 wm.step(m, b, z, o, f["lead"] if f else None)
                 q = coarsen(b["x"][:, :2], m.cfg.grid) if a.coarse else None
-                g = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=m.states(q[:, 1], q[:, 0], b["x_ok"][:, 0].bool())) if a.coarse else None
+                g = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=m.states(q[:, 1], q[:, 0], b["x_ok"][:, 0].bool()), **see) if a.coarse else None
+                if a.path_controls:                                        # the same scene seen along the path (1) at 8 x 20 cells, (2) in the image of another drive
+                    for name, cells in (("res_detail", torch.nn.functional.adaptive_avg_pool2d(b["cells"], (8, 20))), ("res_elsewhere", data.batch(other[i:i + a.batch])["cells"])):
+                        pc.setdefault(name, []).append(m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z, cells=cells, rig=b["rig"]))
             st = lambda q: torch.stack([m.cfg.lam[j] * q["res"][n].float() for j, n in enumerate(H.LEVELS)], -1).cpu().numpy()
             res.append(st(o))
             sub.append(torch.stack([torch.sigmoid(o["sub"][n].float()) for n in TR.TERMS], -1).cpu().numpy().astype(np.float16))
@@ -173,11 +196,14 @@ def cmd_infer(a):
                 sw.append(st(f))
             if g:
                 co.append(st(g))
+            for v in pc.values():
+                v[-1] = st(v[-1])
     r = {"token": data.token, "res": np.concatenate(res), "sub": np.concatenate(sub), "wm": np.asarray(json.dumps(wm.result())), "step": np.asarray(step)}
     if sw:
         r["res_foreign"] = np.concatenate(sw)
     if co:
         r["res_coarse"] = np.concatenate(co)
+    r.update({k: np.concatenate(v) for k, v in pc.items()})
     np.savez(a.out + ".tmp.npz", **r)
     os.replace(a.out + ".tmp.npz", a.out)
     print("ZZHACT_INFER", os.path.basename(a.out), json.dumps(wm.result())[:1500], flush=True)
@@ -392,6 +418,98 @@ def cmd_view(a):
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ reading along the path (PREREG_HACT_PATH.md)
+PATH_NEXT = {
+    "PATH-NO-VERDICT": "a control failed; find out why",
+    "PATH-UNEXPLAINED": "better than B, but not because of what is seen along the path; no claim, find the cause",
+    "PATH-PASS": "one read on drives never read before, then the arm with imagination on top",
+    "PATH-HELPS": "the size is short: train on all navtrain scenes",
+    "PATH-WEAK": "the detail is used but not enough: train the encoder's top layers with the planning loss",
+    "PATH-UNUSED": "the training does not reach the detail: find the fault before any further run",
+}
+
+
+def decide_path(use: dict, gain: dict, worse: list, controls: dict) -> str:
+    """``use`` P - planner on R1, ``gain`` P - B on R2; detail and place: the two controls that say whether the reading along the path carries the gain."""
+    if not all(controls[k] for k in ("K1", "K2", "K3")):
+        return "PATH-NO-VERDICT"
+    seen = controls["detail"] and controls["place"]
+    if gain["delta"] >= 0.5 and gain["lo"] > 0:
+        if not seen:
+            return "PATH-UNEXPLAINED"
+        return "PATH-PASS" if use["delta"] >= 1.0 and use["lo"] > 0 and not worse else "PATH-HELPS"
+    return "PATH-WEAK" if seen else "PATH-UNUSED"
+
+
+def cmd_path(a):
+    import r10rl_read as RR
+    W, seeds, r1, arms = a.work, (0, 1), ("r1s0", "r1s1"), ("P", "PL", "B")
+    pair = lambda x, y, cl: {k: v for k, v in RR.paired(x, y, cl, taniteval_dir=a.taniteval).items() if k in ("status", "reason", "delta", "lo", "hi", "n_clusters", "n_units", "separated_better", "separated_worse")}
+    P = {s: dict(np.load(os.path.join(W, f"pack_{s}.npz"))) for s in (*r1, "r2", "train")}
+
+    def load(r, s):
+        z = dict(np.load(os.path.join(W, "infer", f"{r}_{s}.npz")))
+        if not np.array_equal(z["token"], P["train" if s.startswith("train") else s]["token"][: len(z["token"])]) or (s in ("r2", *r1) and len(z["token"]) != len(P[s]["token"])):
+            raise SystemExit(f"ZZREFUSE_read: {r}_{s} token order")
+        return z
+    runs = [f"{n}{t}" for n in arms for t in seeds]
+    I = {(r, s): load(r, s) for r in runs for s in (*r1, "r2")}
+    both = lambda f: np.mean([f(s) for s in r1], 0)
+    sc = lambda r, s, w="res", **k: scores(P[s]["terms"], pick(P[s]["key"], I[r, s][w] if r else None, **k))
+    log1, log2 = P["r1s0"]["log"].astype(str), P["r2"]["log"].astype(str)
+    base1, base2 = both(lambda s: sc(None, s)), sc(None, "r2")
+    one1, one2 = {r: both(lambda s, r=r: sc(r, s)) for r in runs}, {r: sc(r, "r2") for r in runs}
+    m1, m2 = ({n: (d[n + "0"] + d[n + "1"]) / 2 for n in arms} for d in (one1, one2))
+    allsub = lambda x, y, cl: {n: pair(x[:, i], y[:, i], cl) for i, n in enumerate(SCORES)}
+    use, gain = allsub(m1["P"], base1, log1), allsub(m2["P"], m2["B"], log2)
+    R = {"card": "PREREG_HACT_PATH.md", "tier": "NAVSIM v1.1 PDMS, open loop, other traffic does not react",
+         "estimator": "paired bootstrap over logs, B 2000, seed 0, 95 %; the two training seeds share one draw of logs; it answers: another draw of logs",
+         "n": {"R1": len(log1), "R1_logs": len(set(log1)), "R2": len(log2), "R2_logs": len(set(log2))},
+         "level": {"columns": SCORES, "R1": {"base": base1.mean(0).round(3).tolist(), **{r: v.mean(0).round(3).tolist() for r, v in one1.items()}},
+                   "R2": {"base": base2.mean(0).round(3).tolist(), **{r: v.mean(0).round(3).tolist() for r, v in one2.items()}}},
+         "bar1_P_minus_base_R1": use, "bar2_P_minus_B_R2": gain,
+         "bar4_PL_minus_P_R2": allsub(m2["PL"], m2["P"], log2),
+         "beside": {"P_minus_B_R1": allsub(m1["P"], m1["B"], log1), "P_minus_base_R2": allsub(m2["P"], base2, log2), "PL_minus_base_R1": allsub(m1["PL"], base1, log1),
+                    "PL_minus_B_R2": allsub(m2["PL"], m2["B"], log2), "PL_minus_P_R1": allsub(m1["PL"], m1["P"], log1), "PL_minus_B_R1": allsub(m1["PL"], m1["B"], log1),
+                    "per_seed_minus_base_R1": {r: pair(one1[r][:, 5], base1[:, 5], log1) for r in runs}, "per_seed_minus_B_R2": {f"{n}{t}": pair(one2[f"{n}{t}"][:, 5], one2[f"B{t}"][:, 5], log2) for n in ("P", "PL") for t in seeds}}}
+    tr = {}
+    for r in ("P0", "P1", "PL0", "PL1", "B0"):
+        z = load(r, "train6000")
+        n = len(z["token"])
+        t, k = P["train"]["terms"][:n], P["train"]["key"][:n]
+        b, best = scores(t, P["train"]["pick"][:n])[:, 5], scores(t, np.where(np.isfinite(k), TR_pdms(t), -1).argmax(1))[:, 5]
+        g = scores(t, pick(k, z["res"]))[:, 5] - b
+        tr[r] = {"scenes": n, "gain": float(g.mean()), "room": float((best - b).mean()), "share": float(g.mean() / (best - b).mean())}
+    R["training_scenes"] = tr
+    un = {s: load("untrainedP", s) for s in r1}
+    k1 = {s: float(np.abs(scores(P[s]["terms"], pick(P[s]["key"], un[s]["res"])) - scores(P[s]["terms"], P[s]["pick"])).max()) for s in r1}
+    k2 = {s: json.load(open(os.path.join(W, f"check_{s}.json"), encoding="utf-8")) for s in r1}
+    best = both(lambda s: scores(P[s]["terms"], np.where(np.isfinite(P[s]["key"]), TR_pdms(P[s]["terms"]), -1).argmax(1)))
+    ctl = {f"{n}_{w}": pair(np.mean([sc(f"{n}{t}", "r2", "res_" + w) for t in seeds], 0)[:, 5], m2[n][:, 5], log2) for n in ("P", "PL") for w in ("detail", "elsewhere")}
+    spread = {r: json.loads(str(I[r, "r2"]["wm"]))["spread"] for r in runs}
+    C = {"K1": max(k1.values()) == 0.0, "K2": all(v["pass"] and v["terms_max_abs"] <= 1e-6 for v in k2.values()), "K3": float((best - base1)[:, 5].mean()) >= K3_MIN,
+         "detail": ctl["P_detail"]["hi"] < 0, "place": ctl["P_elsewhere"]["hi"] < 0, "PL_spread": all(min(spread[r].values()) >= K5_SPREAD for r in ("PL0", "PL1"))}
+    R["controls"] = {"pass": C, "K1_max_difference": k1, "K3_best_minus_base": float((best - base1)[:, 5].mean()), "cells_changed_minus_own_R2": ctl, "spread": spread}
+    R["hierarchy_R2"] = {n: {q: pair(np.mean([sc(f"{n}{t}", "r2", levels=tuple(j for j in range(3) if j != i)) for t in seeds], 0)[:, 5], m2[n][:, 5], log2) for i, q in enumerate(H.LEVELS)} for n in ("P", "PL")}
+    worse = [n for n in ("NC", "DAC", "TTC", "EP") if use[n]["separated_worse"]]
+    R["bar3_separated_worse"] = worse
+    R["PL_separated_worse_R1"] = [n for n in ("NC", "DAC", "TTC", "EP") if R["beside"]["PL_minus_base_R1"][n]["separated_worse"]]
+    R["outcome"] = decide_path(use["PDMS"], gain["PDMS"], worse, C)
+    R["next"] = PATH_NEXT[R["outcome"]]
+    R["arm_carried_on"] = "PL" if R["bar4_PL_minus_P_R2"]["PDMS"]["lo"] > 0 and C["PL_spread"] else "P"
+
+    def dump(s, p):
+        q, n = P[s], len(p)
+        return {"feat_plan": q["fan"][np.arange(n), p].reshape(n, -1), "gt_future": q["human"], "gt_future_present": np.isfinite(q["human"]).all((1, 2)), "drive_cmd": q["cmd"], "ego_speed0": q["v0"],
+                "lead_grid": q["lead_grid"], "lead_len": q["lead_len"], "lead_n": q["lead_n"], "lead_truncated": q["lead_truncated"], "log_name": q["log"], "token": q["token"]}
+    R["families_R1"] = {f"{r}_vs_base_{s}": RR.families(dump(s, P[s]["pick"]), dump(s, pick(P[s]["key"], I[r, s]["res"])), P[s]["log"].astype(str), RR.N_BOOT, a.taniteval)
+                        for r in ("P0", "P1", "PL0", "PL1") for s in r1}
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(R, open(os.path.join(a.out, "READ_PATH.json"), "w", encoding="utf-8"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    print("ZZHACT_PATH_READ", R["outcome"], json.dumps({"bar1": use["PDMS"], "bar2": gain["PDMS"], "PL_minus_P": R["bar4_PL_minus_P_R2"]["PDMS"], "worse": worse, "carried": R["arm_carried_on"], "controls": C}))
+    return 0
+
+
 def TR_pdms(t):
     t = np.asarray(t, np.float64)
     return t[..., 0] * t[..., 1] * (5 * t[..., 4] + 5 * t[..., 2] + 2 * t[..., 3]) / 12
@@ -409,6 +527,11 @@ def main(argv=None):
     p.add_argument("--fp32", action="store_true")
     p.add_argument("--coarse", action="store_true", help="also score with every 2 x 2 block of cells averaged")
     p.add_argument("--untrained-future", default="imagined", choices=H.FUTURE_MODES)
+    p.add_argument("--pfeats", default="none", help="the patch file, for a model that reads along the path")
+    p.add_argument("--path-controls", action="store_true", help="also score with the path's cells averaged to 8 x 20, and with the cells of another drive")
+    p = sp.add_parser("path", help="the read of PREREG_HACT_PATH.md: arms P and PL against arm B")
+    for f in ("work", "taniteval", "out"):
+        p.add_argument("--" + f, required=True)
     p = sp.add_parser("view", help="the read of PREREG_HACT_VIEW.md: arm V against arm B")
     for f in ("work", "taniteval", "out"):
         p.add_argument("--" + f, required=True)
@@ -417,7 +540,7 @@ def main(argv=None):
         p.add_argument("--" + f, required=True)
     p.add_argument("--runs", default="A0,A1,B0,B1,X0")
     a = ap.parse_args(argv)
-    return {"infer": cmd_infer, "read": cmd_read, "view": cmd_view}[a.cmd](a)
+    return {"infer": cmd_infer, "read": cmd_read, "view": cmd_view, "path": cmd_path}[a.cmd](a)
 
 
 if __name__ == "__main__":

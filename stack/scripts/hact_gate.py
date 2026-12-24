@@ -38,12 +38,20 @@ RECIPE = {"w-fut": "1.0", "w-lead": "0.3", "base-drop": "0.5", "passes": "10", "
           "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: arm + training seed -> the literals the argv must carry, and the hours one run may take (card sec. 8: A 1.7 h, B and X 0.4 h, with room for a slower machine)
 #: V = B with a finer view of the same frames (PREREG_HACT_VIEW.md); its cap keeps two runs inside the hours the PI approved
-PROFILES = {f"hact-{n}{s}": {"expect": dict(RECIPE, future=fut, seed=str(s), grid=grid, **{"shuffle-scores": sh}), "max_hours": hrs}
-            for n, s, fut, sh, hrs, grid in (("A", 0, "imagined", "0", 2.6, "4x10"), ("A", 1, "imagined", "0", 2.6, "4x10"), ("B", 0, "copy", "0", 1.0, "4x10"), ("B", 1, "copy", "0", 1.0, "4x10"),
-                                             ("X", 0, "copy", "1", 1.0, "4x10"), ("V", 0, "copy", "0", 2.0, "8x20"), ("V", 1, "copy", "0", 2.0, "8x20"))}
+#: P = B plus the encoder's 26 x 64 cells along every plan's path; PL = P with the world-model terms weighted down (PREREG_HACT_PATH.md). Its weight: the pull of these terms on the shared layers
+#: equals the pull of planning there, measured on the finished runs of arm B before the card was sealed (ratio 778, 12 batches, 2 seeds: read/WREG.json)
+W_REG_PL = "0.0013"
+PROFILES = {f"hact-{n}{s}": {"expect": dict(RECIPE, future=fut, seed=str(s), grid=grid, path=path, **{"shuffle-scores": sh, "w-reg": reg}), "max_hours": hrs}
+            for n, seeds, fut, sh, hrs, grid, path, reg in (("A", (0, 1), "imagined", "0", 2.6, "4x10", "off", "1.0"), ("B", (0, 1), "copy", "0", 1.0, "4x10", "off", "1.0"),
+                                                            ("X", (0,), "copy", "1", 1.0, "4x10", "off", "1.0"), ("V", (0, 1), "copy", "0", 2.0, "8x20", "off", "1.0"),
+                                                            ("P", (0, 1), "copy", "0", 2.0, "4x10", "26x64", "1.0"), ("PL", (0, 1), "copy", "0", 2.0, "4x10", "26x64", W_REG_PL)) for s in seeds}
+#: which steps of the plan (0 = 0.5 s) the operative, tactical and strategic level read along the path: the card's 0 to 2 s, 0 to 6 s, 4.5 to 6 s
+PATH_STEPS = [[0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [8, 9, 10, 11]]
 #: the card: "all other values as the defaults of HActConfig" -- as literals, so that a changed default is seen (the grid is a lever: its literal is in the profile)
 MODEL = dict(d_in=1024, d=256, d_act=64, depth=2, heads=4, ff=512, k_knots=12, h_o=4, h_s_route=1, h_train=(6, 6, 3), n_nav=4, n_ego=3, lam=(1.0, 1.0, 1.0), tau=0.25,
-             plan_init=True, w_sel=1.0, w_sub=0.2, beta=(0.08, 0.08, 0.08), gamma=(100.0, 100.0, 100.0), act_sigreg=0.005, w_intent=0.1, down_detach=True, sig_proj=256, sig_max=2048)
+             plan_init=True, w_sel=1.0, w_sub=0.2, w_intent=0.1, down_detach=True, sig_proj=256, sig_max=2048, d_path=96)
+#: weights of the world-model terms before the lever --w-reg
+REG = dict(beta=0.08, gamma=100.0, act_sigreg=0.005)
 LOSS_TERMS = {"copy": ("sel", "sub", "lead", "sig_O", "sig_T", "sig_S", "idm_O", "idm_T", "idm_S", "asig_T", "asig_S", "int_O", "int_T", "int_S")}
 LOSS_TERMS["imagined"] = LOSS_TERMS["copy"] + ("fut_O", "fut_T", "fut_S", "fut_route")
 LIVE_STEPS = 60
@@ -112,9 +120,24 @@ def built_grid(m) -> str:
     return f"{len(p) // cols}x{cols}" if ok else "?"
 
 
-def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -> dict:
+def built_path(m, d) -> str:
+    """Rows x columns of the cells the model reads along the plans: "off" when it has no such reading; the cells count only if changing them changes what every level says."""
+    b = d.batch(torch.arange(2, device=d.device), torch.arange(4, device=d.device).expand(2, 4))
+    if "cells" not in b:
+        return "off"
+    say = lambda cells: m.score(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool(), b["nav"], b["ego"], b["cand"], b["base"], cells=cells, rig=b["rig"])["sub"]
+    with torch.no_grad():
+        x, y = say(b["cells"]), say(b["cells"].flip(0))
+    if any(torch.equal(x[k], y[k]) for k in ("DAC", "NC", "EP")):           # one sub-score of each level
+        return "a level that reads no cells"
+    if m.built_levers()["path_steps"] != PATH_STEPS:
+        return "other stretches of the plan"
+    return "%dx%d" % tuple(b["cells"].shape[-2:])
+
+
+def measure(c: TR.FitConfig, pack: str, feats: str, device: str, pfeats: str = "none", n: int = 600) -> dict:
     """What a run with this configuration really does, read off built objects and one real step -- never off the configuration."""
-    d = TR.Scenes(pack, feats, device, c.shuffle_scores, limit=max(n, 2 * c.batch))
+    d = TR.Scenes(pack, feats, device, c.shuffle_scores, limit=max(n, 2 * c.batch), pfeats="none" if c.path == "off" else pfeats)
     raw = np.load(pack)["terms"][: d.n]
     m, opt, ema = TR.build(c, device)
     v = {}
@@ -126,6 +149,7 @@ def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -
     v["grid"] = built_grid(m)
     if TR.feats_grid(feats) != v["grid"]:
         v["grid"] += f" on features of {TR.feats_grid(feats)}"
+    v["path"] = built_path(m, d)
     v["passes"] = TR.steps_total(d.n, c) // (d.n // c.batch)
     v["warmup"] = round(TR.lr_at(10 ** 9, c) / TR.lr_at(0, c))
     seen, types = {}, set()
@@ -140,12 +164,11 @@ def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -
     lo = seen["lo"]
     v["precision"] = {torch.bfloat16: "bf16", torch.float32: "fp32"}.get(next(iter(types)) if len(types) == 1 else None)
     v["batch"] = int(lo["out"]["score"].shape[0])
-    v["clip"] = round(seen["g"], 3) if float(out["grad_norm"]) > seen["g"] + 1e-3 else None
     v["lr"], v["wd"] = opt.param_groups[0]["lr"], opt.param_groups[0]["weight_decay"]
     k = "act_in.weight"
     p = m.state_dict()[k]
     v["ema"] = round(1 - ((ema[k] - before[k]).double().abs().sum() / (p - before[k]).double().abs().sum()).item(), 4)
-    rows = torch.arange(64, device=device)
+    rows = torch.arange(min(64, d.n), device=device)
     cols = d.choose(rows, c.k_top, c.k_rand, torch.Generator(device=device).manual_seed(0))
     srt = d.key[rows].argsort(-1, descending=True)
     lead = 0
@@ -157,9 +180,11 @@ def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -
     # what the loss weighs: the total minus everything the card fixes, divided by the raw term
     s = lambda q: float(lo[q].detach().double()) if q in lo else 0.0
     cfg = m.cfg
-    rest = s("sel") + 0.2 * s("sub") + sum(0.1 * s(f"int_{q}") + 0.08 * s(f"sig_{q}") + 100.0 * s(f"idm_{q}") for q in "OTS") + 0.005 * (s("asig_T") + s("asig_S"))
+    reg = sum(REG["beta"] * s(f"sig_{q}") + REG["gamma"] * s(f"idm_{q}") for q in "OTS") + REG["act_sigreg"] * (s("asig_T") + s("asig_S"))
     fut = s("fut_O") + s("fut_T") + s("fut_S") + s("fut_route")
-    total = s("total") - rest
+    total = s("total") - s("sel") - 0.2 * s("sub") - sum(0.1 * s(f"int_{q}") for q in "OTS")
+    v["w_reg"] = round((total - c.w_lead * s("lead") - c.w_fut * fut) / reg, 6)
+    total -= c.w_reg * reg
     v["w_lead"] = round((total - c.w_fut * fut) / s("lead"), 2) if s("lead") else 0.0
     v["w_fut"] = round((total - c.w_lead * s("lead")) / fut, 1) if fut else cfg.w_fut[0]
     b = d.batch(torch.arange(1, device=device), torch.arange(2, device=device)[None])
@@ -176,6 +201,12 @@ def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -
         with torch.autocast(device.split(":")[0], torch.bfloat16):
             hid = (m.loss(x)["out"]["base"].abs().amax(-1) == 0).float().mean().item()
     v["base_drop"] = c.base_drop if abs(hid - c.base_drop) < 0.12 and (c.base_drop > 0 or hid == 0) else round(hid, 3)
+    # the clip shows only on a gradient above it, and an arm with light world-model terms may stay below: one more step with the loss multiplied
+    whole = m.loss
+    m.loss = lambda q: (lambda r: {**r, "total": r["total"] * 1e4})(whole(q))
+    out = TR.train_step(m, opt, ema, d, c, big, look)
+    del m.loss
+    v["clip"] = round(seen["g"], 3) if float(out["grad_norm"]) > seen["g"] + 1e-3 else None
     v["_model"] = {q: (tuple(w) if isinstance(w, list) else w) for q, w in dataclasses.asdict(cfg).items()}
     return v
 
@@ -196,20 +227,27 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
             ok = abs(have - want) <= 0.02 * abs(want)
         if not ok:
             why.append(f"{f.name}: declared {want}, built {have}")
-    levers = {**MODEL, "grid": TR.grid_of(declared.grid), "future": declared.future, "w_fut": (declared.w_fut,) * 3, "w_lead": declared.w_lead, "base_drop": declared.base_drop}
+    levers = {**MODEL, "grid": TR.grid_of(declared.grid), "future": declared.future, "w_fut": (declared.w_fut,) * 3, "w_lead": declared.w_lead, "base_drop": declared.base_drop,
+              "path": (0, 0) if declared.path == "off" else TR.grid_of(declared.path), "beta": (REG["beta"] * declared.w_reg,) * 3, "gamma": (REG["gamma"] * declared.w_reg,) * 3,
+              "act_sigreg": REG["act_sigreg"] * declared.w_reg}
     return why + [f"model value {k}: {v} is not the card's {levers.get(k, 'NO LITERAL')}" for k, v in got["_model"].items() if v != levers.get(k, "NO LITERAL")]
 
 
-def check_dvb(c: TR.FitConfig, pack: str, feats: str, device: str) -> tuple[dict, dict]:
-    got = measure(c, pack, feats, device)
+def check_dvb(c: TR.FitConfig, pack: str, feats: str, device: str, pfeats: str = "none") -> tuple[dict, dict]:
+    got = measure(c, pack, feats, device, pfeats)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     r, q = TR.grid_of(c.grid)
     alt = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "shuffle_scores": 1 - c.shuffle_scores, "grid": f"{4 if r == 8 else 8}x{r * q // (4 if r == 8 else 8)}"}      # as many cells in another shape: nothing would crash
+    alt.update({"path": "off" if c.path != "off" else "26x64", "w_reg": 1.0 if c.w_reg != 1.0 else 0.5})
     if c.future == "copy":
         alt["w_fut"] = 0.5
     miss = []
     for f in dataclasses.fields(TR.FitConfig):
-        if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: alt[f.name]}), pack, feats, device))):
+        try:
+            bad = compare(c, measure(dataclasses.replace(c, **{f.name: alt[f.name]}), pack, feats, device, pfeats))
+        except ValueError:                                                  # an arm without patch file: a model that reads cells cannot run a step at all
+            bad = ["path: the model asks for cells"] if f.name == "path" and pfeats == "none" else []
+        if not any(w.startswith(f.name + ":") for w in bad):
             miss.append(f"{f.name} built as {alt[f.name]} was not seen")
     return ev, {"planted": "each lever built with another value than declared", "caught": not miss, "missed": miss}
 
@@ -293,6 +331,40 @@ def check_clock(P: dict, ts: np.ndarray, relabel) -> dict:
                                    "rescored_max_difference": dy})
 
 
+def check_places(frames: np.ndarray, feats, pfeats, basis: dict, rig: np.ndarray, now: np.ndarray) -> list:
+    """The patch file and the camera file belong to the frames the cell file holds: averaging a frame's patches gives its cells (the reduction is linear), and every camera looks ahead."""
+    import hact_data as D
+    cells = D.reduced(torch.from_numpy(np.stack([np.array(feats[i]) for i in frames])).float(), *(torch.from_numpy(np.asarray(basis[k])) for k in ("mu", "v", "sd")))
+    patch = D.cells_of(torch.from_numpy(np.stack([np.array(pfeats[i]) for i in frames])).float(), {40: (4, 10), 160: (8, 20)}[cells.shape[1]])
+    why, e = [], float((cells - patch).abs().max())
+    if e > 0.02:
+        why.append(f"patches and cells of one row are different frames (off by up to {e:.2f})")
+    R, t = rig[now, :9].reshape(-1, 3, 3), rig[now, 9:]                    # columns: right = -y, down = -z, ahead = +x of the vehicle
+    if not (len(rig) == len(feats) == len(pfeats) and np.abs(R @ R.transpose(0, 2, 1) - np.eye(3)).max() < 1e-4 and R[:, 0, 2].min() > 0.98 and R[:, 1, 0].max() < -0.98
+            and R[:, 2, 1].max() < -0.98 and 1.0 < t[:, 0].min() and t[:, 0].max() < 2.5 and np.abs(t[:, 1]).max() < 0.3 and 1.0 < t[:, 2].min() and t[:, 2].max() < 2.5):
+        why.append("a camera record does not look ahead from the windscreen")
+    return why
+
+
+def places_faults(kw: dict) -> dict:
+    r = kw["rig"].copy()
+    r[:, :9] = kw["rig"][:, :9].reshape(-1, 3, 3).transpose(0, 2, 1).reshape(-1, 9)
+    return {"patches of the next frame": {**kw, "pfeats": Shifted(kw["pfeats"])}, "camera rotation the wrong way round": {**kw, "rig": r}}
+
+
+class Shifted:
+    """A file read one row too late."""
+
+    def __init__(self, a):
+        self.a = a
+
+    def __len__(self):
+        return len(self.a)
+
+    def __getitem__(self, i):
+        return self.a[(i + 1) % len(self.a)]
+
+
 def clock_faults(P: dict) -> dict:
     r = np.roll(np.arange(len(P["token"])), 1)
     sh = P["frames"].copy()
@@ -330,12 +402,12 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     if perturb:
         with torch.no_grad():
             m.sc[1].res.weight.add_(1e-3)
-    d = TR.Scenes(a.args.pack, a.args.feats, a.args.device, limit=8)
+    d = TR.Scenes(a.args.pack, a.args.feats, a.args.device, limit=8, pfeats=getattr(a.args, "pfeats", "none"))
     b = d.batch(torch.arange(d.n, device=a.args.device))
     s = []
     with torch.inference_mode(), torch.autocast(a.args.device.split(":")[0], torch.bfloat16):
         for q in (ref, m):
-            s.append(q.score(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool(), b["nav"], b["ego"], b["cand"], b["base"]))
+            s.append(q.score(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool(), b["nav"], b["ego"], b["cand"], b["base"], cells=b.get("cells"), rig=b.get("rig")))
     res = [torch.stack([q["res"][n].float() for n in H.LEVELS], -1).cpu().numpy() for q in s]
     key = d.key.cpu().numpy()
     why = [] if torch.equal(s[0]["score"], s[1]["score"]) and np.array_equal(RD.pick(key, res[0]), RD.pick(key, res[1])) else ["the reader's model does not give the trainer's scores"]
@@ -348,10 +420,10 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     return result("G-EVAL", why, {"largest_residual": float(np.abs(res[0]).max())})
 
 
-def check_ckpt(c: TR.FitConfig, pack: str, feats: str, forget_opt: bool = False) -> dict:
+def check_ckpt(c: TR.FitConfig, pack: str, feats: str, forget_opt: bool = False, pfeats: str = "none") -> dict:
     """Six steps in one go against three, save, load, three: the same weights bit for bit (CPU, full precision, four scenes per step)."""
     c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=3)
-    d = TR.Scenes(pack, feats, "cpu", c.shuffle_scores, limit=10)
+    d = TR.Scenes(pack, feats, "cpu", c.shuffle_scores, limit=10, pfeats=pfeats)
     end = []
     with tempfile.TemporaryDirectory() as td:
         for split in (False, True):
@@ -433,7 +505,10 @@ def cmd_suite(a) -> int:
 
 # ------------------------------------------------------------------------------------------------ the pass file
 def data_print(args) -> dict:
-    return {k: {"path": getattr(args, k), "bytes": os.path.getsize(getattr(args, k)), "sha256": L.sha256_file(getattr(args, k))} for k in ("pack", "feats")}
+    files = {"pack": args.pack, "feats": args.feats}
+    if args.pfeats != "none":
+        files.update({"pfeats": args.pfeats, "rig": os.path.join(os.path.dirname(args.pfeats), "rig.npy")})
+    return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
 
 
 def cmd_run(a) -> int:
@@ -448,7 +523,7 @@ def cmd_run(a) -> int:
         print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
         return 3
     a.args = TR.parser().parse_args(argv)
-    c, pk, ft, dev = TR.fit_config(a.args), a.args.pack, a.args.feats, a.args.device
+    c, pk, ft, dev, pf = TR.fit_config(a.args), a.args.pack, a.args.feats, a.args.device, a.args.pfeats
     E, F, t0, probe = {}, {}, time.time(), {}
 
     def do(name, fn):
@@ -476,15 +551,23 @@ def cmd_run(a) -> int:
         P, rl = dict(np.load(pk)), relabeller()
         ts = np.load(os.path.join(os.path.dirname(ft), "feats_ts.npy"))
         got = {k: check_clock(q, ts, rl)["reasons"] for k, q in clock_faults(P).items()}
-        return check_clock(P, ts, rl), {"planted": list(got), "caught": all(got.values()), "reasons": got}
+        ev = check_clock(P, ts, rl)
+        if pf != "none":
+            q = os.path.dirname(pf)
+            now = np.random.default_rng(1).choice(P["frames"][:, 1], min(48, len(P["frames"])), replace=False)
+            kw = dict(frames=now, feats=np.load(ft, mmap_mode="r"), pfeats=np.load(pf, mmap_mode="r"), basis=dict(np.load(os.path.join(q, "basis.npz"))), rig=np.load(os.path.join(q, "rig.npy")),
+                      now=P["frames"][:, 1])
+            ev = result("G-CLOCK", ev["reasons"] + check_places(**kw), {**ev["details"], "patch_frames_checked": len(now)})
+            got.update({k: check_places(**v) for k, v in places_faults(kw).items()})
+        return ev, {"planted": list(got), "caught": all(got.values()), "reasons": got}
     do("G-HYG", g_hyg)
-    do("G-DVB", lambda: check_dvb(c, pk, ft, dev))
+    do("G-DVB", lambda: check_dvb(c, pk, ft, dev, pf))
     do("G-LIVE", g_live)
     do("G-CLOCK", g_clock)
     do("G-EVAL", lambda: (check_eval(probe["p"], a), {"planted": "one changed weight", "caught": check_eval(probe["p"], a, True)["status"] == "FAIL"}))
     if "p" in probe:
         os.remove(probe["p"])                                              # the smoke's model (0.2 GB) has served
-    do("G-CKPT", lambda: (check_ckpt(c, pk, ft), {"planted": "a restart that forgets the optimiser", "caught": check_ckpt(c, pk, ft, True)["status"] == "FAIL"}))
+    do("G-CKPT", lambda: (check_ckpt(c, pk, ft, pfeats=pf), {"planted": "a restart that forgets the optimiser", "caught": check_ckpt(c, pk, ft, True, pf)["status"] == "FAIL"}))
     s = L.read_json(a.suite)
     if s.get("commit") != a.commit or s.get("tree_sha256") != tsha:
         s = result("G-SUITE", ["the suite record belongs to another commit or tree"])

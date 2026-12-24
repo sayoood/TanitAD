@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Trains one arm of the HAct test (card ``PREREG_HACT.md``, sha256 cf32b149...; choices the card leaves open: ``IMPL_CHOICES_HACT.md``).
+"""Trains one arm of the HAct tests (cards ``PREREG_HACT.md``, ``PREREG_HACT_VIEW.md``, ``PREREG_HACT_PATH.md``; choices the first card leaves open: ``IMPL_CHOICES_HACT.md``).
 
 Every option must be named in the argv: no option has a default, so nothing can be on or off by silence. A real run starts only through ``hact_gate.py exec`` (a launch-gate
 PASS for this commit, argv and data); ``--probe-steps`` runs are the gate's own smoke and are refused by the gate as a launch argv.
 
-Data: ``pack_train.npz`` (plans, key, true scores, driven path, ego, nav, lead) and ``feats.npy`` (DINOv3-L tokens on ``--grid`` cells per frame), both from ``hact_data.py``."""
+Data: ``pack_train.npz`` (plans, key, true scores, driven path, ego, nav, lead), ``feats.npy`` (DINOv3-L tokens on ``--grid`` cells per frame) and, for ``--path``, ``pfeats.npy`` (all
+patches of a frame, reduced) with ``rig.npy`` beside it (the camera of every frame); all from ``hact_data.py``. ``--pfeats none`` for an arm without ``--path``."""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,7 @@ if os.path.dirname(HERE) not in sys.path:
     sys.path.insert(0, os.path.dirname(HERE))
 from tanitad.models import hact as H  # noqa: E402
 
-PATHS = ("pack", "feats", "out", "yield-file")
+PATHS = ("pack", "feats", "pfeats", "out", "yield-file")
 TERMS = ("NC", "DAC", "TTC", "C", "EP")                    # the labeller's column order
 
 
@@ -49,6 +50,8 @@ class FitConfig:
     ema: float
     precision: str             # bf16 | fp32
     grid: str                  # rows x columns of image cells the model sees, e.g. 4x10; must be what the feature file holds
+    path: str                  # off | rows x columns of the cells every plan reads along its own path; must be what the patch file holds
+    w_reg: float               # the world-model terms (inverse dynamics, spread of states and of actions) as a share of v8F's weights
 
     @classmethod
     def from_dict(cls, d: dict) -> "FitConfig":
@@ -89,17 +92,29 @@ def feats_grid(feats: str) -> str:
     return g
 
 
+def path_grid(pfeats: str) -> str:
+    """The cells the patch file holds ("off" without one), by the record its builder left beside it. An unfinished file is refused."""
+    if pfeats == "none":
+        return "off"
+    n, st = np.load(pfeats, mmap_mode="r").shape[1], json.load(open(os.path.join(os.path.dirname(pfeats), "feats_state.json"), encoding="utf-8"))
+    g = st.get("patch_grid", "?")
+    if g == "?" or grid_of(g)[0] * grid_of(g)[1] != n or st.get("done", 0) != st.get("n", 0):
+        raise SystemExit(f"ZZREFUSE_pfeats: {n} cells per frame, record {st}")
+    return g
+
+
 def model_config(c: FitConfig) -> H.HActConfig:
-    if c.future not in H.FUTURE_MODES or c.precision not in ("bf16", "fp32") or c.shuffle_scores not in (0, 1):
+    if c.future not in H.FUTURE_MODES or c.precision not in ("bf16", "fp32") or c.shuffle_scores not in (0, 1) or not c.w_reg > 0:
         raise ValueError(f"bad value in {c}")
-    return H.HActConfig(grid=grid_of(c.grid), future=c.future, w_fut=(c.w_fut,) * 3, w_lead=c.w_lead, base_drop=c.base_drop)
+    return H.HActConfig(grid=grid_of(c.grid), future=c.future, w_fut=(c.w_fut,) * 3, w_lead=c.w_lead, base_drop=c.base_drop, path=(0, 0) if c.path == "off" else grid_of(c.path),
+                        beta=(0.08 * c.w_reg,) * 3, gamma=(100.0 * c.w_reg,) * 3, act_sigreg=0.005 * c.w_reg)
 
 
 # ------------------------------------------------------------------------------------------------ data
 class Scenes:
     """One packed set on the device. ``batch(rows, cols)`` gives what ``HAct.loss`` reads; ``cols`` [B, K] = which plans."""
 
-    def __init__(self, pack: str, feats: str, device: str, shuffle_scores: int = 0, limit: int = 0):
+    def __init__(self, pack: str, feats: str, device: str, shuffle_scores: int = 0, limit: int = 0, pfeats: str = "none"):
         z = np.load(pack)
         n = len(z["token"]) if not limit else min(limit, len(z["token"]))
         self.n, self.device = n, device
@@ -130,6 +145,17 @@ class Scenes:
             self.slot = torch.from_numpy(inv.reshape(n, -1)).to(device)
         else:
             self.feat, self.slot = torch.from_numpy(np.array(f)).to(device), self.frames.clamp_min(0)
+        self.pgrid, now = path_grid(pfeats), z["frames"][:n, 1]              # column 1 = the frame at t0
+        if self.pgrid != "off":
+            if (now < 0).any():
+                raise SystemExit("ZZREFUSE_pfeats: a scene without its present frame")
+            p = np.load(pfeats, mmap_mode="r")
+            if len(p) != len(f):
+                raise SystemExit("ZZREFUSE_pfeats: the patch file and the cell file hold different frames")
+            u, inv = np.unique(now, return_inverse=True)                   # sorted: the file is read front to back
+            self.pfeat = torch.from_numpy(np.asarray(p[u])).to(device)
+            self.pslot = torch.from_numpy(inv.reshape(-1)).to(device)
+            self.rig = to(np.load(os.path.join(os.path.dirname(pfeats), "rig.npy"))[now])
 
     def choose(self, rows: torch.Tensor, k_top: int, k_rand: int, g: torch.Generator) -> torch.Tensor:
         """The ``k_top`` best plans by the planner's own key plus ``k_rand`` drawn from the rest it keeps."""
@@ -144,7 +170,8 @@ class Scenes:
         x = self.feat[self.slot[rows]].float()
         x = x * (fr >= 0)[..., None, None]
         t = take(self.terms)
-        return dict(x=x, x_ok=(fr >= 0).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand),
+        more = {} if self.pgrid == "off" else dict(cells=self.pfeat[self.pslot[rows]].float().transpose(1, 2).reshape(len(rows), -1, *grid_of(self.pgrid)), rig=self.rig[rows])
+        return dict(more, x=x, x_ok=(fr >= 0).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand),
                     base=take(self.base), pdms=take(self.pdms), sub={n: t[..., i] for i, n in enumerate(TERMS)}, cand_ok=take(self.ok).float(),
                     lead=self.lead[rows], lead_ok=self.lead_ok[rows])
 
@@ -228,10 +255,12 @@ def run(a, observe=None) -> dict:
     c = fit_config(a)
     if feats_grid(a.feats) != c.grid:
         raise SystemExit(f"ZZREFUSE_grid: the features hold {feats_grid(a.feats)}, the run declares {c.grid}")
+    if path_grid(a.pfeats) != c.path:
+        raise SystemExit(f"ZZREFUSE_path: the patch file holds {path_grid(a.pfeats)}, the run declares {c.path}")
     os.makedirs(a.out, exist_ok=True)
     if a.device.startswith("cuda"):
         torch.backends.cuda.matmul.allow_tf32 = True
-    data = Scenes(a.pack, a.feats, a.device, c.shuffle_scores)
+    data = Scenes(a.pack, a.feats, a.device, c.shuffle_scores, pfeats=a.pfeats)
     m, opt, ema = build(c, a.device)
     total, step = steps_total(data.n, c), 0
     ck = os.path.join(a.out, "ckpt.pt")
