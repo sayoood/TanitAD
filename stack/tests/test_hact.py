@@ -131,7 +131,7 @@ def test_level_knockout_is_exactly_that_levels_residual():
 def test_hidden_base_ranking_only_in_training():
     m, b = kick(model(base_drop=1.0)), batch(cfg())
     assert m.loss(b)["out"]["base"].abs().max() == 0
-    assert torch.equal(infer(m, b)["base"], H.HAct.standardise(b["base"]))
+    assert torch.equal(infer(m, b)["base"], b["base"])
     torch.manual_seed(0)
     half = kick(model(base_drop=0.5)).loss(batch(cfg(), b=64))["out"]["base"].abs().amax(-1) == 0
     assert 0.25 < float(half.float().mean()) < 0.75

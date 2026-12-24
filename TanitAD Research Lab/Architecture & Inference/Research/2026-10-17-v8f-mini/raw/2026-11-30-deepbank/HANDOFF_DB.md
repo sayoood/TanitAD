@@ -801,3 +801,10 @@
 - Thor folder /home/nvidia/hact (test tree, trial script): no job left running. The other approved training chain on Thor was not touched.
 - Not written yet: data scripts (features, fans, scores, lead tracks), trainer, launch gate entry.
 - Next: the PI's go for the first test (about 8.5 h on Thor). With it: write the data scripts and trainer, pass the launch gate, run arms A, B, X by the card.
+
+### 2026-12-24T09:56Z MM: HAct first test under way on Thor (PI go of 2026-12-24: "Yes, build and run")
+- Covers arms A (seeds 0, 1), B (seeds 0, 1), X (seed 0) of the sealed card, then the held-out read. Not covered: arm C before a pass, the full data run, navtest.
+- Code: stack/scripts/hact_{fan,data,train,gate,read}.py, tests stack/tests/test_hact.py and test_hact_train.py. Values the card leaves open: Research/2026-12-24-hact/IMPL_CHOICES_HACT.md.
+- Thor folder /home/nvidia/hact: build.sh (plans, true scores, image features; log work/build.out), pack_all.sh, run.sh (gate, training, inference, read; log run.out), watch.sh (creates YIELD when the approved veto-RL seed-1 chain needs the machine; every job then stops at its next save).
+- Read before training: K2 equal to the banked dump on both inference seeds; K3 room 8.29 points.
+- After the read: delete the features (3.4 GB), tree_* and dry* folders on Thor and log it.

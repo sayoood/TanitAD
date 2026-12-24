@@ -42,7 +42,7 @@ N_ACT = 6
 ACT_SCALE = (5.0, 0.5, 0.1, 10.0, 10.0, 2.0)
 
 
-@dataclass
+@dataclass(slots=True)                                                    # an undeclared attribute is refused (launch gate G-HYG)
 class HActConfig:
     d_in: int = 1024                 # DINOv3-L token width
     grid: tuple = (4, 10)            # token rows, columns of the pooled frame
@@ -382,11 +382,22 @@ class HAct(nn.Module):
 
     # -- inference ------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
-    def standardise(b: Tensor) -> Tensor:
-        return (b - b.mean(-1, keepdim=True)) / b.std(-1, keepdim=True).clamp_min(1e-6)
+    def standardise(b: Tensor, ok: Tensor | None = None) -> Tensor:
+        """The planner's key per scene -> zero mean, unit spread over the plans it keeps. A dropped plan (``ok`` 0, key -inf) reads the lowest kept value and must stay
+        masked in the choice."""
+        if ok is None:
+            return (b - b.mean(-1, keepdim=True)) / b.std(-1, keepdim=True).clamp_min(1e-6)
+        ok = ok.bool()
+        x, w = b.masked_fill(~ok, 0.0), ok.to(b)
+        n = w.sum(-1, keepdim=True)
+        m = x.sum(-1, keepdim=True) / n
+        sd = (((x - m) * w).pow(2).sum(-1, keepdim=True) / (n - 1).clamp_min(1)).sqrt().clamp_min(1e-6)
+        z = (x - m) / sd
+        return torch.where(ok, z, z.masked_fill(~ok, float("inf")).amin(-1, keepdim=True))
 
     def score(self, x, x_prev, has_prev, nav, ego, cand, base, *, swap: Tensor | None = None, off: tuple = (), _z=None) -> dict:
-        """``cand`` [B,K,12,2] metres on the 0.5 s grid, ``base`` [B,K] the planner's own key -> ``score`` [B,K]. ``ego`` = (v0 / 10, a0 / 3, yaw rate / 0.3).
+        """``cand`` [B,K,12,2] metres on the 0.5 s grid, ``base`` [B,K] the planner's own key AFTER :meth:`standardise` over ALL plans of the scene -> ``score`` [B,K].
+        It is not rescaled here: training sees 32 plans of a scene and inference 149, and a spread taken over the given plans would differ between the two. ``ego`` = (v0 / 10, a0 / 3, yaw rate / 0.3).
 
         ``swap`` [B,K]: each candidate is judged on ANOTHER candidate's imagined future (the zero-training attribution control).
         ``off``: levels ("O", "T", "S") whose residual is removed.
@@ -403,7 +414,7 @@ class HAct(nn.Module):
         if swap is not None:                                               # exchanged BEFORE the plan reads them: only the imagined future is foreign
             row = (torch.arange(b, device=swap.device)[:, None] * k + swap).reshape(-1)
             fut = [t[row] for t in fut]
-        out = {"base": self.standardise(base), "res": {}, "sub": {}, "goal": xy}
+        out = {"base": base, "res": {}, "sub": {}, "goal": xy}
         if c.w_lead > 0:
             st = torch.cat([rep(z[T])[:, None], fut[T]], 1) + self.pos[T]
             out["lead"] = self.lead(st, plan).reshape(b, k, st.shape[1], 3)

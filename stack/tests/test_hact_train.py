@@ -1,0 +1,362 @@
+"""HAct trainer, reader, data and gate on a small synthetic pack (CPU)."""
+import dataclasses
+import json
+import os
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(os.path.dirname(HERE), "scripts"), os.path.dirname(HERE)]
+import hact_data as D  # noqa: E402
+import hact_gate as G  # noqa: E402
+import hact_read as R  # noqa: E402
+import hact_train as T  # noqa: E402
+from tanitad.models import hact as H  # noqa: E402
+
+N, M = 24, 30
+
+
+def fit(**k):
+    d = dict(future="imagined", w_fut=1.0, w_lead=0.3, base_drop=0.5, shuffle_scores=0, seed=0, passes=2, batch=4, k_top=3, k_rand=3, lr=2e-4, wd=0.01, warmup=2, clip=1.0, ema=0.999,
+             precision="fp32")
+    return T.FitConfig.from_dict({**d, **k})
+
+
+@pytest.fixture(scope="module")
+def pack(tmp_path_factory):
+    return make_pack(tmp_path_factory.mktemp("hact"))
+
+
+def make_pack(d, N=N, M=M):
+    """Scenes of one log, 0.5 s apart; the car drives 5 m/s straight on; the lead drives 4 m/s, 20 m ahead; 9 of 149 plans are dropped by the planner."""
+    g = np.random.default_rng(0)
+    kn = np.array(H.KNOT_T)
+    fan = np.zeros((N, 149, 8, 2), np.float32)
+    fan[..., 0] = g.uniform(0, 12, (N, 149, 1)) * kn
+    fan[..., 1] = g.uniform(-0.3, 0.3, (N, 149, 1)) * kn
+    key = g.normal(size=(N, 149))
+    key[:, 140:] = -np.inf
+    terms = g.uniform(size=(N, 149, 5)).astype(np.float32)
+    t = np.arange(1, 17) * 0.5
+    log_xy = np.stack([np.tile(5 * t, (N, 1)), np.zeros((N, 16))], -1).astype(np.float32)
+    human = np.concatenate([log_xy[:, :8], np.zeros((N, 8, 1), np.float32)], -1)
+    x0 = 20 + np.arange(N, dtype=np.float32) * 0.1
+    lead = np.zeros((N, 7, 2), np.float32)
+    lead[..., 0] = x0[:, None] + 4 * np.arange(7)
+    lead_ok = np.ones((N, 7), bool)
+    lead_ok[:, 6] = False
+    lead[:, 6] = 0
+    grid = np.full((N, 48, 9, 2), np.nan, np.float32)
+    grid[:, 0, :, 0], grid[:, 0, :, 1] = x0[:, None] + 4 * np.arange(9) * 0.5, 0
+    fr = np.arange(N)[:, None] + np.arange(18)
+    fr[fr >= M] = -1
+    fr[5::6, 0] = -1                                                        # some scenes have no previous frame
+    t0 = 1_600_000_000_000_000
+    p = str(d / "pack_train.npz")
+    np.savez(p, token=np.array([f"t{i:03d}" for i in range(N)]), log=np.array(["2021.01.01.00.00.00_veh-1_0_1"] * N), fan=fan, key=key, pick=key.argmax(1), terms=terms, log_xy=log_xy,
+             log_yaw=np.zeros((N, 16), np.float32), log_ok=np.ones((N, 16), bool), human=human, v0=np.full(N, 5, np.float32), a0=np.zeros(N, np.float32), yr=np.zeros(N, np.float32),
+             cmd=np.ones(N, np.int8), lead=lead, lead_ok=lead_ok, lead_length=np.full(N, 4.5, np.float32), lead_grid=grid, lead_len=np.full((N, 48), 4.5, np.float32), lead_n=np.ones(N, np.int16),
+             lead_truncated=np.zeros(N, bool), row=np.arange(N), t_us=t0 + np.arange(N) * 500_000, frames=fr)
+    np.save(d / "feats.npy", g.normal(size=(M, 40, 1024)).astype(np.float16))
+    np.save(d / "feats_ts.npy", t0 + (np.arange(M) - 1) * 500_000)
+    return SimpleNamespace(p=p, f=str(d / "feats.npy"), ts=np.load(d / "feats_ts.npy"), z=dict(np.load(p)), d=str(d))
+
+
+def argv(profile="hact-A0", pack="P", feats="F", out="O"):
+    e = G.PROFILES[profile]["expect"]
+    a = ["--pack", pack, "--feats", feats, "--out", out, "--yield-file", "Y"]
+    for k, v in e.items():
+        a += ["--" + k, v]
+    return a
+
+
+# ------------------------------------------------------------------------------------------------ options and configuration
+def test_no_option_has_a_default():
+    full = argv()
+    T.parser().parse_args(full)
+    for i in range(0, len(full), 2):
+        with pytest.raises(SystemExit):
+            T.parser().parse_args(full[:i] + full[i + 2:])
+
+
+def test_gate_refuses_every_departure_from_the_card():
+    for name, prof in G.PROFILES.items():
+        good = argv(name)
+        assert G.argv_refusals(prof, good) == []
+        for i in range(8, len(good), 2):
+            assert any(good[i] in w for w in G.argv_refusals(prof, good[: i + 1] + ["7"] + good[i + 2:]))
+        assert G.argv_refusals(prof, good + ["--probe-steps", "5"]) and G.argv_refusals(prof, good[:-2])
+
+
+def test_card_arms_are_what_the_profiles_say():
+    e = {k: v["expect"] for k, v in G.PROFILES.items()}
+    assert {k: (v["future"], v["shuffle-scores"], v["seed"]) for k, v in e.items()} == {
+        "hact-A0": ("imagined", "0", "0"), "hact-A1": ("imagined", "0", "1"), "hact-B0": ("copy", "0", "0"), "hact-B1": ("copy", "0", "1"), "hact-X0": ("copy", "1", "0")}
+    assert dataclasses.asdict(T.model_config(T.fit_config(T.parser().parse_args(argv())))) == {**G.MODEL, "future": "imagined", "w_fut": (1.0,) * 3, "w_lead": 0.3, "base_drop": 0.5}
+
+
+def test_hygiene_check_and_its_planted_fault():
+    assert G.check_hyg()["status"] == "PASS"
+    assert G.check_hyg(G.LaxFit)["status"] == "FAIL"
+
+
+def test_compare_names_the_lever_that_differs():
+    c = fit(precision="bf16", passes=10, batch=32, k_top=16, k_rand=16, warmup=200)
+    got = {**dataclasses.asdict(c), "_model": dataclasses.asdict(T.model_config(c))}
+    assert G.compare(c, got) == []
+    for k, v in {**G.ALT, "future": "copy", "shuffle_scores": 1, "passes": 9, "batch": 16}.items():
+        assert [w for w in G.compare(c, {**got, k: v}) if w.startswith(k + ":")], k
+    assert any("tau" in w for w in G.compare(c, {**got, "_model": {**got["_model"], "tau": 0.5}}))
+    assert any("NOT MEASURED" in w for w in G.compare(c, {k: v for k, v in got.items() if k != "clip"}))
+
+
+# ------------------------------------------------------------------------------------------------ data
+def test_the_base_score_is_scaled_over_all_kept_plans_and_never_by_the_sample(pack):
+    s = T.Scenes(pack.p, pack.f, "cpu")
+    rows = torch.arange(N)
+    cols = s.choose(rows, 16, 16, torch.Generator().manual_seed(0))
+    b = s.batch(rows, cols)
+    want = R.std64(pack.z["key"])
+    assert np.allclose(b["base"].numpy(), np.take_along_axis(want, cols.numpy(), 1), atol=1e-6)
+    ok = np.isfinite(want)
+    assert np.allclose([want[i, ok[i]].std(ddof=1) for i in range(N)], 1) and torch.isfinite(s.base).all()
+
+
+def test_every_pass_and_seed_has_its_own_order_and_no_scene_twice():
+    o = [T.order(101, fit(seed=s), e).tolist() for s in (0, 1) for e in range(10)]
+    assert all(len(set(x)) == 100 for x in o) and len({tuple(x) for x in o}) == 20
+    assert o[3] == T.order(101, fit(seed=0), 3).tolist() and T.steps_total(101, fit()) == 50
+    assert T.lr_at(0, fit(warmup=200)) == pytest.approx(1e-6) and T.lr_at(199, fit(warmup=200)) == T.lr_at(9999, fit(warmup=200)) == 2e-4
+
+
+def test_sampled_plans(pack):
+    s = T.Scenes(pack.p, pack.f, "cpu")
+    rows = torch.arange(N)
+    a, b = (s.choose(rows, 16, 16, torch.Generator().manual_seed(k)) for k in (0, 1))
+    top = np.argsort(-pack.z["key"], 1)[:, :16]
+    assert np.array_equal(a[:, :16].numpy(), top) and np.array_equal(b[:, :16].numpy(), top)
+    assert not torch.equal(a[:, 16:], b[:, 16:]) and int(a.max()) < 140
+    assert all(len(set(r.tolist())) == 32 for r in a)
+
+
+def test_batch_columns_belong_to_the_same_plan(pack):
+    s = T.Scenes(pack.p, pack.f, "cpu")
+    cols = torch.tensor([[5, 139], [7, 0]])
+    b = s.batch(torch.tensor([3, 4]), cols)
+    z = pack.z
+    for i, r in enumerate((3, 4)):
+        for j in range(2):
+            c = int(cols[i, j])
+            assert np.allclose(b["cand"][i, j, 1::2].numpy()[:3], z["fan"][r, c][[1, 3, 4]], atol=1e-4)
+            assert np.allclose([float(b["sub"][n][i, j]) for n in T.TERMS], z["terms"][r, c])
+            t = z["terms"][r, c]
+            assert float(b["pdms"][i, j]) == pytest.approx(t[0] * t[1] * (5 * t[2] + 5 * t[4] + 2 * t[3]) / 12, abs=1e-6)
+    assert np.array_equal(b["x_ok"].numpy()[0] > 0, z["frames"][3] >= 0) and float(s.batch(torch.tensor([N - 1]))["x"][0, -1].abs().max()) == 0
+    assert np.allclose(b["x"][0, 2].numpy(), np.load(pack.f)[z["frames"][3, 2]])
+    w = T.Scenes(pack.p, pack.f, "cpu")                                                      # as on the GPU: all frames in memory, a missing one points at row 0
+    w.feat, w.slot = torch.from_numpy(np.load(pack.f)), w.frames.clamp_min(0)
+    r = torch.arange(N)
+    assert torch.equal(w.batch(r)["x"], s.batch(r)["x"]) and int((w.frames < 0).sum()) > 0
+
+
+def test_shuffled_scores_stay_in_their_scene_and_in_one_piece(pack):
+    a, x, y = T.Scenes(pack.p, pack.f, "cpu"), T.Scenes(pack.p, pack.f, "cpu", 1), T.Scenes(pack.p, pack.f, "cpu", 1)
+    assert torch.equal(x.terms, y.terms) and torch.equal(a.base, x.base)
+    assert torch.equal(a.terms[:, 140:], x.terms[:, 140:])
+    for i in range(N):
+        rows = {tuple(r) for r in a.terms[i, :140].tolist()}
+        assert rows == {tuple(r) for r in x.terms[i, :140].tolist()}
+        assert float((a.terms[i, :140] == x.terms[i, :140]).all(-1).float().mean()) < 0.1
+
+
+def test_whole_logs_are_drawn_and_held_out_logs_never():
+    ix = {f"{l}_{i}": {"log": f"log{l:02d}"} for l in range(40) for i in range(10)}
+    a, b, bl = D.draw(ix, {"log03", "log07"}, 100, 50)
+    assert (a, b) == D.draw(ix, {"log03", "log07"}, 100, 50)[:2] and len(a) == 10 and len(b) == 5
+    assert not set(a) & set(b) and not {"log03", "log07"} & (set(a) | set(b))
+
+
+def test_shards_are_joined_only_when_complete_and_of_one_source(tmp_path):
+    w = str(tmp_path)
+    json.dump({"tokens": ["a", "b", "c", "d", "e"]}, open(os.path.join(w, "tokens_r2.json"), "w", encoding="utf-8"))
+
+    def shard(i, toks, lost=(), ck="x"):
+        d = os.path.join(w, "fan_sh", f"r2.{i}")
+        os.makedirs(d, exist_ok=True)
+        json.dump({"schema": "s", "arm": "A", "ckpt": ck, "ckpt_bytes": 1, "config": "c", "no_metric_cache": list(lost)}, open(os.path.join(d, "meta_A.json"), "w", encoding="utf-8"))
+        n = len(toks)
+        np.savez(os.path.join(d, "part_A_0000.npz"), token=np.array(toks), log=np.array(["l"] * n), fan=np.zeros((n, 149, 8, 2)), key=np.zeros((n, 149)), pick=np.array([ord(t) for t in toks]),
+                 terms=np.zeros((n, 149, 5)))
+    shard(0, ["d", "a"])
+    shard(1, ["c", "b"], ["e"])
+    f, lost = D.read_fans(w, "r2")
+    assert f["token"].tolist() == list("abcd") and f["pick"].tolist() == [ord(c) for c in "abcd"] and lost == 1
+    for bad in (dict(toks=["c", "b", "z"], lost=["e"]), dict(toks=["c"], lost=["e"]), dict(toks=["c", "b", "a"], lost=["e"]), dict(toks=["c", "b"]), dict(toks=["c", "b"], lost=["e"], ck="y")):
+        shard(1, **bad)
+        with pytest.raises(SystemExit):
+            D.read_fans(w, "r2")
+
+
+def test_driven_path_turns_into_the_frame_of_t0_and_stops_at_a_gap():
+    n, psi = 20, 0.7
+    s = np.arange(n) * 3.0
+    tab = {"row": {"a": 2}, "xy": np.stack([100 + s * np.cos(psi), 50 + s * np.sin(psi)], -1), "yaw": np.full(n, psi), "t": np.arange(n, dtype=np.int64) * 500_000}
+    xy, yaw, ok = D.driven(tab, "a")
+    assert ok.all() and np.allclose(xy[:, 0], 3.0 * np.arange(1, 17), atol=1e-4) and np.allclose(xy[:, 1], 0, atol=1e-4) and np.allclose(yaw, 0)
+    tab["t"][9:] += 400_000
+    ok = D.driven(tab, "a")[2]
+    assert ok.tolist() == [True] * 6 + [False] * 10
+
+
+# ------------------------------------------------------------------------------------------------ training
+def test_frozen_parts(pack):
+    for fut in H.FUTURE_MODES:
+        m, opt, _ = T.build(fit(future=fut), "cpu")
+        frozen = {n.split(".")[0] for n, p in m.named_parameters() if not p.requires_grad}
+        assert frozen == ({"wm", "route"} if fut == "copy" else set())
+        assert sum(len(g["params"]) for g in opt.param_groups) == sum(p.requires_grad for p in m.parameters())
+
+
+def test_restart_continues_bit_for_bit_and_a_forgotten_optimiser_is_seen(pack):
+    c = fit(future="copy")
+    assert G.check_ckpt(c, pack.p, pack.f)["status"] == "PASS"
+    assert G.check_ckpt(c, pack.p, pack.f, True)["status"] == "FAIL"
+
+
+def test_run_writes_a_model_that_the_reader_loads(pack, tmp_path):
+    a = argparse_ns(pack, str(tmp_path / "run"), fit(future="copy", passes=1))
+    r = T.run(a)
+    assert r["step"] == N // 4 and json.load(open(tmp_path / "run" / "summary.json", encoding="utf-8"))["done"]
+    m, k = T.load_model(str(tmp_path / "run" / "final.pt"), "cpu")
+    assert k["step"] == N // 4 and k["opt"] is None and m.cfg.future == "copy" and not m.training
+    for fault, st in ((False, "PASS"), (True, "FAIL")):
+        assert G.check_eval(str(tmp_path / "run" / "final.pt"), SimpleNamespace(args=SimpleNamespace(pack=pack.p, feats=pack.f, device="cpu")), fault)["status"] == st
+    out = str(tmp_path / "x.npz")
+    R.main(["infer", "--ckpt", str(tmp_path / "run" / "final.pt"), "--pack", pack.p, "--feats", pack.f, "--out", out, "--device", "cpu", "--limit", "5", "--fp32"])
+    z = np.load(out)
+    assert z["res"].shape == (5, 149, 3) and "res_foreign" not in z.files and np.abs(z["res"]).max() > 0
+
+
+def argparse_ns(pack, out, c, probe=0):
+    return SimpleNamespace(pack=pack.p, feats=pack.f, out=out, yield_file=os.path.join(pack.d, "YIELD"), device="cpu", probe_steps=probe, **dataclasses.asdict(c))
+
+
+def test_run_gives_the_machine_back(pack, tmp_path):
+    a = argparse_ns(pack, str(tmp_path / "run"), fit(future="copy", passes=1))
+    a.yield_file = str(tmp_path / "Y")
+    open(a.yield_file, "w", encoding="utf-8").close()
+    assert T.run(a) == {"step": 1, "yield": True} and not os.path.exists(tmp_path / "run" / "final.pt")
+    os.remove(a.yield_file)
+    assert T.run(a)["step"] == N // 4 and os.path.exists(tmp_path / "run" / "final.pt")
+    b = argparse_ns(pack, str(tmp_path / "whole"), fit(future="copy", passes=1))
+    T.run(b)
+    x, y = (torch.load(tmp_path / d / "final.pt", weights_only=False) for d in ("run", "whole"))
+    assert all(torch.equal(x[k][n], y[k][n]) for k in ("model", "ema") for n in x[k])         # the interrupted run ends on the same weights
+
+
+def test_a_real_run_needs_a_pass_file(pack, tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("HACT_GATE_TOKEN", raising=False)
+    assert T.main(argv(pack=pack.p, feats=pack.f, out=str(tmp_path / "r"))) == 5
+    assert "no pass file" in capsys.readouterr().out and not os.path.exists(tmp_path / "r")
+
+
+def test_pass_file_binds_argv_tree_and_data(pack, tmp_path, monkeypatch):
+    monkeypatch.setenv("TANITAD_GATE_KEY_FILE", str(tmp_path / "k.key"))
+    monkeypatch.setattr(G.L, "tree_manifest", lambda t: {"a": "0" * 64})
+    key = G.L.load_key(None, create=True)
+    av = argv(pack=pack.p, feats=pack.f)
+    t = {"kind": "launch-gate-token", "runner": "hact_gate", "verdict": "PASS",
+         "binding": {"argv": av, "argv_sha256": G.L.argv_sha256(av), "tree_sha256": G.L.tree_digest({"a": "0" * 64}), "data": G.data_print(T.parser().parse_args(av))}}
+    p = str(tmp_path / "PASS.json")
+
+    def put(d, sign=True):
+        d = json.loads(json.dumps(d))
+        if sign:
+            d["hmac_sha256"] = G.L.sign(d, key)
+        json.dump(d, open(p, "w", encoding="utf-8"))
+        return G.token_refusals(p, av)
+    assert put(t) == []
+    assert G.token_refusals(p, argv("hact-B0", pack.p, pack.f)) and put({**t, "verdict": "FAIL"})
+    assert any("tree" in w for w in put({**t, "binding": {**t["binding"], "tree_sha256": "1" * 64}}))
+    assert any("data" in w for w in put({**t, "binding": {**t["binding"], "data": {}}}))
+    json.dump({**json.load(open(p, encoding="utf-8")), "binding": t["binding"]}, open(p, "w", encoding="utf-8"))
+    assert any("signature" in w for w in G.token_refusals(p, av))
+
+
+# ------------------------------------------------------------------------------------------------ gate checks
+def test_clock_check_sees_every_planted_fault(pack):
+    P, truth = pack.z, pack.z["terms"].copy()
+    rl = lambda q, i: truth[i]
+    assert G.check_clock(P, pack.ts, rl)["reasons"] == []
+    for name, q in G.clock_faults(P).items():
+        if "driven" in name:
+            q = {**q, "human": q["human"] + np.array([1.0, 0, 0], np.float32)}      # the toy car drives the same way in every scene
+        assert G.check_clock(q, pack.ts, rl)["reasons"], name
+
+
+def test_suite_judge():
+    ok, old = {"rc": 0, "red": [], "last": "3 passed in 1 s"}, {"rc": 1, "red": ["FAILED a::b"], "last": "1 failed"}
+    assert G.judge_suite({"o": ok}, {"f": ok, "g": old}, {"f": ok, "g": old}) == []
+    assert G.judge_suite({"o": old}, {}, {}) and G.judge_suite({"o": {**ok, "last": "no tests ran"}}, {}, {})
+    assert G.judge_suite({"o": ok}, {"f": old}, {"f": ok}) and G.judge_suite({"o": ok}, {"f": {"rc": 2, "red": [], "last": "error"}}, {"f": ok})
+
+
+# ------------------------------------------------------------------------------------------------ the reader
+def test_without_a_residual_the_pick_is_the_planners(pack):
+    z = pack.z
+    assert np.array_equal(R.pick(z["key"], None), z["pick"]) and np.array_equal(R.pick(z["key"], np.zeros((N, 149, 3), np.float32)), z["pick"])
+    r = np.zeros((N, 149, 3), np.float32)
+    r[:, 145, 0], r[:, 11, 1] = 50, 9
+    assert (R.pick(z["key"], r) == 11).all() and np.array_equal(R.pick(z["key"], r, (0, 2)), z["pick"])      # a dropped plan can never be picked
+
+
+def test_foreign_futures_come_from_another_kept_plan():
+    ok = torch.ones(3, 20)
+    ok[:, 15:] = 0
+    s = R.foreign(ok, 1)
+    assert (s[:, :15] < 15).all() and (s[:, :15] != torch.arange(15)).all() and all(sorted(r[:15].tolist()) == list(range(15)) for r in s)
+
+
+def test_decision_table():
+    c = dict(K1=True, K2=True, K3=True, K4=True, K5=True)
+    b = lambda d, lo: {"delta": d, "lo": lo}
+    good1, good2, no = b(1.2, 0.1), b(0.6, 0.1), b(0.2, -0.3)
+    assert R.decide(good1, good2, [], c) == "HACT-PASS"
+    assert R.decide(good1, no, [], c) == "HACT-SCORER-ONLY" == R.decide(good1, b(0.4, 0.1), [], c)
+    assert R.decide(no, good2, [], c) == "HACT-NO-TRANSFER" == R.decide(b(0.9, 0.2), good2, [], c)
+    assert R.decide(no, no, [], c) == "HACT-FAIL" == R.decide(no, no, ["EP"], c)
+    assert R.decide(good1, good2, ["EP"], c) == "HACT-TRADE"
+    assert R.decide(b(1.1, -0.1), good2, [], c) == "HACT-OPEN"
+    for k in ("K1", "K2", "K3", "K4"):
+        assert R.decide(good1, good2, [], {**c, k: False}) == "NO-VERDICT"
+    dead = {**c, "K5": False}
+    assert R.decide(good1, good2, [], dead) == "HACT-SCORER-HELPS-IMAGINATION-UNREAD" == R.decide(good1, no, [], dead)
+    assert R.decide(no, good2, [], dead) == "HACT-NO-GAIN-IMAGINATION-UNREAD" == R.decide(no, no, [], dead)
+    assert R.decide(good1, good2, ["NC"], dead) == "HACT-TRADE" and R.decide(b(1.1, -0.1), good2, [], dead) == "HACT-OPEN"
+    assert len(R.OUTCOMES) == 9 and {R.decide(x, y, w, {**c, "K1": k1, "K5": k5}) for x in (good1, no, b(1.1, -0.1)) for y in (good2, no) for w in ([], ["EP"]) for k1 in (True, False)
+                                     for k5 in (True, False)} == set(R.OUTCOMES)
+
+
+def test_world_model_read_scores_a_known_model(pack):
+    """A model whose dynamics are cut to "nothing changes" must read skill 0 at every horizon, and its lead must not depend on the plan."""
+    torch.manual_seed(0)
+    m = H.HAct(H.HActConfig()).eval()
+    with torch.no_grad():
+        for w in m.wm:
+            w.out[1].weight.zero_()
+            w.out[1].bias.zero_()
+    s = T.Scenes(pack.p, pack.f, "cpu")
+    b = s.batch(torch.arange(4), torch.arange(6).expand(4, 6))
+    wm = R.WMRead()
+    with torch.inference_mode():
+        z = m.states(b["x"][:, 1], b["x"][:, 0], b["x_ok"][:, 0].bool())
+        o = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z)
+        wm.step(m, b, z, o, o["lead"])
+    r = wm.result()
+    assert all(abs(v) < 1e-6 for v in r["skill"].values()) and abs(r["response"]["own"]) < 1e-6
+    assert set(r["skill"]) == set(H.LEVELS) and r["frames_by_horizon"]["O@0.5s"] == 4 and min(r["spread"].values()) > 0
+    assert r["lead"]["ahead_error_m_at_2s_if_lead_stood_still"] == pytest.approx(8.0, abs=0.5)
