@@ -826,3 +826,6 @@
 ### 2026-12-24T16:58Z MM: draft card for the finer view, Thor cleaned
 - DRAFT_CARD_HACT_VIEW.md (H-HACT-VIEW-1): not sealed, needs the PI go; then code (grid option in hact_data.py and hact_train.py, gate entry), seal, gate, train V s0/s1.
 - Deleted on Thor: work/feats.npy 3.5 GB (rebuild 35 min). Watcher stopped. Left: tree_base 457 MB, tree_dev, stack (small, re-creatable).
+
+### 2026-12-24T17:56Z MM: H-HACT-VIEW-1 card sealed, code landed
+- PI go "Yes, run it" (17:38Z). Thor: feats_view.sh (features at 8 x 20 in work/v8x20), then run_view.sh: gate, V0, V1, inference, read -> read/READ_VIEW.json. Logs: feats_view.out, suite_view.out, run_view.out.

@@ -37,10 +37,12 @@ CHECKS = ("G-HYG", "G-DVB", "G-LIVE", "G-CLOCK", "G-EVAL", "G-CKPT", "G-SUITE")
 RECIPE = {"w-fut": "1.0", "w-lead": "0.3", "base-drop": "0.5", "passes": "10", "batch": "32", "k-top": "16", "k-rand": "16", "lr": "0.0002", "wd": "0.01", "warmup": "200",
           "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: arm + training seed -> the literals the argv must carry, and the hours one run may take (card sec. 8: A 1.7 h, B and X 0.4 h, with room for a slower machine)
-PROFILES = {f"hact-{n}{s}": {"expect": dict(RECIPE, future=fut, seed=str(s), **{"shuffle-scores": sh}), "max_hours": hrs}
-            for n, s, fut, sh, hrs in (("A", 0, "imagined", "0", 2.6), ("A", 1, "imagined", "0", 2.6), ("B", 0, "copy", "0", 1.0), ("B", 1, "copy", "0", 1.0), ("X", 0, "copy", "1", 1.0))}
-#: the card: "all other values as the defaults of HActConfig" -- as literals, so that a changed default is seen
-MODEL = dict(d_in=1024, grid=(4, 10), d=256, d_act=64, depth=2, heads=4, ff=512, k_knots=12, h_o=4, h_s_route=1, h_train=(6, 6, 3), n_nav=4, n_ego=3, lam=(1.0, 1.0, 1.0), tau=0.25,
+#: V = B with a finer view of the same frames (PREREG_HACT_VIEW.md); its cap keeps two runs inside the hours the PI approved
+PROFILES = {f"hact-{n}{s}": {"expect": dict(RECIPE, future=fut, seed=str(s), grid=grid, **{"shuffle-scores": sh}), "max_hours": hrs}
+            for n, s, fut, sh, hrs, grid in (("A", 0, "imagined", "0", 2.6, "4x10"), ("A", 1, "imagined", "0", 2.6, "4x10"), ("B", 0, "copy", "0", 1.0, "4x10"), ("B", 1, "copy", "0", 1.0, "4x10"),
+                                             ("X", 0, "copy", "1", 1.0, "4x10"), ("V", 0, "copy", "0", 2.0, "8x20"), ("V", 1, "copy", "0", 2.0, "8x20"))}
+#: the card: "all other values as the defaults of HActConfig" -- as literals, so that a changed default is seen (the grid is a lever: its literal is in the profile)
+MODEL = dict(d_in=1024, d=256, d_act=64, depth=2, heads=4, ff=512, k_knots=12, h_o=4, h_s_route=1, h_train=(6, 6, 3), n_nav=4, n_ego=3, lam=(1.0, 1.0, 1.0), tau=0.25,
              plan_init=True, w_sel=1.0, w_sub=0.2, beta=(0.08, 0.08, 0.08), gamma=(100.0, 100.0, 100.0), act_sigreg=0.005, w_intent=0.1, down_detach=True, sig_proj=256, sig_max=2048)
 LOSS_TERMS = {"copy": ("sel", "sub", "lead", "sig_O", "sig_T", "sig_S", "idm_O", "idm_T", "idm_S", "asig_T", "asig_S", "int_O", "int_T", "int_S")}
 LOSS_TERMS["imagined"] = LOSS_TERMS["copy"] + ("fut_O", "fut_T", "fut_S", "fut_route")
@@ -101,6 +103,15 @@ class LaxFit:
 
 
 # ------------------------------------------------------------------------------------------------ G-DVB
+def built_grid(m) -> str:
+    """Rows x columns as the fresh model holds them: the first half of its position code is the row's, so it is constant along one row and changes at the next."""
+    p = m.pos[0].detach()
+    same = (p[:, : p.shape[1] // 2] == p[0, : p.shape[1] // 2]).all(-1)
+    cols = int(same.sum())
+    ok = bool(same[:cols].all()) and len(p) % cols == 0 and m.n_tok == (len(p), len(p) // 2, len(p) // 4) and [len(q) for q in m.pos] == list(m.n_tok)
+    return f"{len(p) // cols}x{cols}" if ok else "?"
+
+
 def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -> dict:
     """What a run with this configuration really does, read off built objects and one real step -- never off the configuration."""
     d = TR.Scenes(pack, feats, device, c.shuffle_scores, limit=max(n, 2 * c.batch))
@@ -112,6 +123,9 @@ def measure(c: TR.FitConfig, pack: str, feats: str, device: str, n: int = 600) -
     v["seed"] = same[0] if len(same) == 1 and torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=same[0]), 0)) else None
     t = d.terms.cpu().numpy()
     v["shuffle_scores"] = 0 if np.array_equal(t, raw) else (1 if np.array_equal(np.sort(t[..., 4], 1), np.sort(raw[..., 4], 1)) else None)
+    v["grid"] = built_grid(m)
+    if TR.feats_grid(feats) != v["grid"]:
+        v["grid"] += f" on features of {TR.feats_grid(feats)}"
     v["passes"] = TR.steps_total(d.n, c) // (d.n // c.batch)
     v["warmup"] = round(TR.lr_at(10 ** 9, c) / TR.lr_at(0, c))
     seen, types = {}, set()
@@ -182,14 +196,15 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
             ok = abs(have - want) <= 0.02 * abs(want)
         if not ok:
             why.append(f"{f.name}: declared {want}, built {have}")
-    levers = {**MODEL, "future": declared.future, "w_fut": (declared.w_fut,) * 3, "w_lead": declared.w_lead, "base_drop": declared.base_drop}
+    levers = {**MODEL, "grid": TR.grid_of(declared.grid), "future": declared.future, "w_fut": (declared.w_fut,) * 3, "w_lead": declared.w_lead, "base_drop": declared.base_drop}
     return why + [f"model value {k}: {v} is not the card's {levers.get(k, 'NO LITERAL')}" for k, v in got["_model"].items() if v != levers.get(k, "NO LITERAL")]
 
 
 def check_dvb(c: TR.FitConfig, pack: str, feats: str, device: str) -> tuple[dict, dict]:
     got = measure(c, pack, feats, device)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
-    alt = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "shuffle_scores": 1 - c.shuffle_scores}
+    r, q = TR.grid_of(c.grid)
+    alt = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "shuffle_scores": 1 - c.shuffle_scores, "grid": f"{4 if r == 8 else 8}x{r * q // (4 if r == 8 else 8)}"}      # as many cells in another shape: nothing would crash
     if c.future == "copy":
         alt["w_fut"] = 0.5
     miss = []

@@ -2,7 +2,7 @@
 """HAct data, steps 0, 2 and 3 (Thor): which scenes, the image features, and one packed file per set.
 
     hact_data.py split   --out DIR                                      the card's draw (PREREG_HACT sec. 3): train / R2 = whole logs at random (seed 0), R1 = the held-out sample
-    hact_data.py feats   --work DIR --weights DINOV3_DIR [--limit N]    DINOv3-L tokens, averaged to 4 x 10, one row per camera frame (GPU, resumable)
+    hact_data.py feats   --work DIR --weights DINOV3_DIR --grid 4x10 --out DIR [--limit N]    DINOv3-L tokens, averaged to the named cells, one row per camera frame (GPU, resumable)
     hact_data.py pack    --work DIR --set train|r2|r1s0|r1s1            plans, key, true scores, driven path, ego, nav, lead track, frame rows -> pack_<set>.npz (CPU)
     hact_data.py check   --work DIR --dump DIR --set r1s0               plans and scores against the banked stage-2 dump of the same planner
 
@@ -27,7 +27,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 NT = "/home/nvidia/r8ns/nt/"
 NTR = "/home/nvidia/r8ns/navtrain/"
-D_IN, GRID, N_FUT = 1024, (4, 10), 16                      # token width, pooled grid, future steps at 0.5 s (8 s)
+D_IN, N_FUT = 1024, 16                                     # token width, future steps at 0.5 s (8 s)
 NO_FRAME = -2
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)   # the DINOv3 LVD-1689M normalisation (its preprocessor_config.json)
 
@@ -178,13 +178,19 @@ def dinov3_l(weights: str):
     return m.eval()
 
 
-def pooled(m, x):
-    """[B, 3, H, W] normalised -> [B, 40, 1024]: the patch tokens on their H/16 x W/16 grid, averaged to 4 x 10 cells."""
+def grid_of(name: str) -> tuple:
+    """'4x10' -> (4, 10): rows, columns of the cells a frame is averaged to."""
+    r, c = (int(v) for v in name.split("x"))
+    return r, c
+
+
+def pooled(m, x, grid):
+    """[B, 3, H, W] normalised -> [B, rows * cols, 1024]: the patch tokens on their H/16 x W/16 grid, averaged to ``grid`` cells, row by row."""
     import torch.nn.functional as F
     y = m.forward_features(x)
     h, w = x.shape[-2] // 16, x.shape[-1] // 16
     y = y[:, y.shape[1] - h * w:].float().transpose(1, 2).reshape(len(x), -1, h, w)
-    return F.adaptive_avg_pool2d(y, GRID).flatten(2).transpose(1, 2)
+    return F.adaptive_avg_pool2d(y, grid).flatten(2).transpose(1, 2)
 
 
 def cmd_feats(a):
@@ -192,16 +198,18 @@ def cmd_feats(a):
     items = frame_list(a.work)
     if a.limit:
         items = items[:: max(len(items) // a.limit, 1)][:a.limit]
-    n, fp, sp = len(items), os.path.join(a.work, "feats.npy"), os.path.join(a.work, "feats_state.json")
+    os.makedirs(a.out, exist_ok=True)
+    grid = grid_of(a.grid)
+    n, fp, sp = len(items), os.path.join(a.out, "feats.npy"), os.path.join(a.out, "feats_state.json")
     keys = [[k[0], k[1]] for k, _ in items]
     sha = hashlib.sha256(json.dumps(keys).encode()).hexdigest()
-    st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {"n": n, "sha": sha, "done": 0}
-    if st["sha"] != sha or st["n"] != n:
-        raise SystemExit("ZZREFUSE_feats: another frame list is in this folder")
-    arr = np.lib.format.open_memmap(fp, mode="r+" if st["done"] else "w+", dtype=np.float16, shape=(n, GRID[0] * GRID[1], D_IN))
-    tp = os.path.join(a.work, "feats_ts.npy")
+    st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {"n": n, "sha": sha, "grid": a.grid, "done": 0}
+    if st["sha"] != sha or st["n"] != n or st["grid"] != a.grid:
+        raise SystemExit("ZZREFUSE_feats: another frame list or grid is in this folder")
+    arr = np.lib.format.open_memmap(fp, mode="r+" if st["done"] else "w+", dtype=np.float16, shape=(n, grid[0] * grid[1], D_IN))
+    tp = os.path.join(a.out, "feats_ts.npy")
     ts = np.load(tp) if st["done"] else np.full(n, -1, np.int64)
-    json.dump({"keys": keys}, open(os.path.join(a.work, "feats_keys.json"), "w", encoding="utf-8"))
+    json.dump({"keys": keys}, open(os.path.join(a.out, "feats_keys.json"), "w", encoding="utf-8"))
     m = dinov3_l(a.weights).cuda().to(torch.bfloat16)
     mean, std = torch.tensor(MEAN).view(1, 3, 1, 1).cuda(), torch.tensor(STD).view(1, 3, 1, 1).cuda()
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Frames(items), range(st["done"], n)), batch_size=a.batch, num_workers=a.workers, prefetch_factor=4)
@@ -210,12 +218,12 @@ def cmd_feats(a):
     def bank(done):
         arr.flush()
         np.save(tp, ts)
-        json.dump({"n": n, "sha": sha, "done": done}, open(sp + ".tmp", "w", encoding="utf-8"))
+        json.dump({"n": n, "sha": sha, "grid": a.grid, "done": done}, open(sp + ".tmp", "w", encoding="utf-8"))
         os.replace(sp + ".tmp", sp)
     with torch.inference_mode():
         for i, im, t in dl:
             x = ((im.permute(0, 3, 1, 2).cuda(non_blocking=True).float() / 255 - mean) / std).to(torch.bfloat16)
-            y = pooled(m, x).cpu().numpy()
+            y = pooled(m, x, grid).cpu().numpy()
             if not np.isfinite(y).all() or np.abs(y).max() > 6e4:
                 raise SystemExit("ZZREFUSE_feats: a value does not fit half precision")
             arr[int(i[0]):int(i[-1]) + 1] = y.astype(np.float16)
@@ -413,6 +421,8 @@ def main(argv=None):
     p = sp.add_parser("feats")
     p.add_argument("--work", required=True)
     p.add_argument("--weights", required=True)
+    p.add_argument("--grid", required=True, help="rows x columns, e.g. 8x20")
+    p.add_argument("--out", required=True, help="folder of feats.npy, feats_ts.npy, feats_keys.json, feats_state.json")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--workers", type=int, default=6)

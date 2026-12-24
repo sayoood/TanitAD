@@ -4,7 +4,7 @@
 Every option must be named in the argv: no option has a default, so nothing can be on or off by silence. A real run starts only through ``hact_gate.py exec`` (a launch-gate
 PASS for this commit, argv and data); ``--probe-steps`` runs are the gate's own smoke and are refused by the gate as a launch argv.
 
-Data: ``pack_train.npz`` (plans, key, true scores, driven path, ego, nav, lead) and ``feats.npy`` (DINOv3-L tokens, 4 x 10 per frame), both from ``hact_data.py``."""
+Data: ``pack_train.npz`` (plans, key, true scores, driven path, ego, nav, lead) and ``feats.npy`` (DINOv3-L tokens on ``--grid`` cells per frame), both from ``hact_data.py``."""
 from __future__ import annotations
 
 import argparse
@@ -48,6 +48,7 @@ class FitConfig:
     clip: float
     ema: float
     precision: str             # bf16 | fp32
+    grid: str                  # rows x columns of image cells the model sees, e.g. 4x10; must be what the feature file holds
 
     @classmethod
     def from_dict(cls, d: dict) -> "FitConfig":
@@ -73,10 +74,25 @@ def fit_config(a) -> FitConfig:
     return FitConfig.from_dict({f.name: getattr(a, f.name) for f in dataclasses.fields(FitConfig)})
 
 
+def grid_of(name: str) -> tuple:
+    r, c = (int(v) for v in name.split("x"))
+    return r, c
+
+
+def feats_grid(feats: str) -> str:
+    """The cells a feature file holds, by the record its builder left beside it. Files from before that record existed hold 4 x 10. An unfinished file is refused."""
+    p, n = os.path.join(os.path.dirname(feats), "feats_state.json"), np.load(feats, mmap_mode="r").shape[1]
+    st = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    g = st.get("grid") or ("4x10" if n == 40 else "?")
+    if g == "?" or grid_of(g)[0] * grid_of(g)[1] != n or st.get("done", 0) != st.get("n", 0):
+        raise SystemExit(f"ZZREFUSE_feats: {n} cells per frame, record {st}")
+    return g
+
+
 def model_config(c: FitConfig) -> H.HActConfig:
     if c.future not in H.FUTURE_MODES or c.precision not in ("bf16", "fp32") or c.shuffle_scores not in (0, 1):
         raise ValueError(f"bad value in {c}")
-    return H.HActConfig(future=c.future, w_fut=(c.w_fut,) * 3, w_lead=c.w_lead, base_drop=c.base_drop)
+    return H.HActConfig(grid=grid_of(c.grid), future=c.future, w_fut=(c.w_fut,) * 3, w_lead=c.w_lead, base_drop=c.base_drop)
 
 
 # ------------------------------------------------------------------------------------------------ data
@@ -210,6 +226,8 @@ def load_model(path: str, device: str, which: str = "ema"):
 
 def run(a, observe=None) -> dict:
     c = fit_config(a)
+    if feats_grid(a.feats) != c.grid:
+        raise SystemExit(f"ZZREFUSE_grid: the features hold {feats_grid(a.feats)}, the run declares {c.grid}")
     os.makedirs(a.out, exist_ok=True)
     if a.device.startswith("cuda"):
         torch.backends.cuda.matmul.allow_tf32 = True

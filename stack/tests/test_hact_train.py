@@ -22,7 +22,7 @@ N, M = 24, 30
 
 def fit(**k):
     d = dict(future="imagined", w_fut=1.0, w_lead=0.3, base_drop=0.5, shuffle_scores=0, seed=0, passes=2, batch=4, k_top=3, k_rand=3, lr=2e-4, wd=0.01, warmup=2, clip=1.0, ema=0.999,
-             precision="fp32")
+             precision="fp32", grid="4x10")
     return T.FitConfig.from_dict({**d, **k})
 
 
@@ -31,7 +31,12 @@ def pack(tmp_path_factory):
     return make_pack(tmp_path_factory.mktemp("hact"))
 
 
-def make_pack(d, N=N, M=M):
+@pytest.fixture(scope="module")
+def fine(tmp_path_factory):
+    return make_pack(tmp_path_factory.mktemp("hactv"), grid="8x20")
+
+
+def make_pack(d, N=N, M=M, grid="4x10"):
     """Scenes of one log, 0.5 s apart; the car drives 5 m/s straight on; the lead drives 4 m/s, 20 m ahead; 9 of 149 plans are dropped by the planner."""
     g = np.random.default_rng(0)
     kn = np.array(H.KNOT_T)
@@ -50,8 +55,8 @@ def make_pack(d, N=N, M=M):
     lead_ok = np.ones((N, 7), bool)
     lead_ok[:, 6] = False
     lead[:, 6] = 0
-    grid = np.full((N, 48, 9, 2), np.nan, np.float32)
-    grid[:, 0, :, 0], grid[:, 0, :, 1] = x0[:, None] + 4 * np.arange(9) * 0.5, 0
+    boxes = np.full((N, 48, 9, 2), np.nan, np.float32)
+    boxes[:, 0, :, 0], boxes[:, 0, :, 1] = x0[:, None] + 4 * np.arange(9) * 0.5, 0
     fr = np.arange(N)[:, None] + np.arange(18)
     fr[fr >= M] = -1
     fr[5::6, 0] = -1                                                        # some scenes have no previous frame
@@ -59,9 +64,13 @@ def make_pack(d, N=N, M=M):
     p = str(d / "pack_train.npz")
     np.savez(p, token=np.array([f"t{i:03d}" for i in range(N)]), log=np.array(["2021.01.01.00.00.00_veh-1_0_1"] * N), fan=fan, key=key, pick=key.argmax(1), terms=terms, log_xy=log_xy,
              log_yaw=np.zeros((N, 16), np.float32), log_ok=np.ones((N, 16), bool), human=human, v0=np.full(N, 5, np.float32), a0=np.zeros(N, np.float32), yr=np.zeros(N, np.float32),
-             cmd=np.ones(N, np.int8), lead=lead, lead_ok=lead_ok, lead_length=np.full(N, 4.5, np.float32), lead_grid=grid, lead_len=np.full((N, 48), 4.5, np.float32), lead_n=np.ones(N, np.int16),
+             cmd=np.ones(N, np.int8), lead=lead, lead_ok=lead_ok, lead_length=np.full(N, 4.5, np.float32), lead_grid=boxes, lead_len=np.full((N, 48), 4.5, np.float32), lead_n=np.ones(N, np.int16),
              lead_truncated=np.zeros(N, bool), row=np.arange(N), t_us=t0 + np.arange(N) * 500_000, frames=fr)
-    np.save(d / "feats.npy", g.normal(size=(M, 40, 1024)).astype(np.float16))
+    r, c = T.grid_of(grid)
+    np.save(d / "feats.npy", g.normal(size=(M, r * c, 1024)).astype(np.float16))
+    if grid != "4x10":                                                      # files from before the record existed hold 4 x 10 and have none
+        with open(d / "feats_state.json", "w", encoding="utf-8") as fh:
+            json.dump({"n": M, "done": M, "grid": grid}, fh)
     np.save(d / "feats_ts.npy", t0 + (np.arange(M) - 1) * 500_000)
     return SimpleNamespace(p=p, f=str(d / "feats.npy"), ts=np.load(d / "feats_ts.npy"), z=dict(np.load(p)), d=str(d))
 
@@ -94,9 +103,12 @@ def test_gate_refuses_every_departure_from_the_card():
 
 def test_card_arms_are_what_the_profiles_say():
     e = {k: v["expect"] for k, v in G.PROFILES.items()}
-    assert {k: (v["future"], v["shuffle-scores"], v["seed"]) for k, v in e.items()} == {
-        "hact-A0": ("imagined", "0", "0"), "hact-A1": ("imagined", "0", "1"), "hact-B0": ("copy", "0", "0"), "hact-B1": ("copy", "0", "1"), "hact-X0": ("copy", "1", "0")}
-    assert dataclasses.asdict(T.model_config(T.fit_config(T.parser().parse_args(argv())))) == {**G.MODEL, "future": "imagined", "w_fut": (1.0,) * 3, "w_lead": 0.3, "base_drop": 0.5}
+    assert {k: (v["future"], v["shuffle-scores"], v["seed"], v["grid"]) for k, v in e.items()} == {
+        "hact-A0": ("imagined", "0", "0", "4x10"), "hact-A1": ("imagined", "0", "1", "4x10"), "hact-B0": ("copy", "0", "0", "4x10"), "hact-B1": ("copy", "0", "1", "4x10"),
+        "hact-X0": ("copy", "1", "0", "4x10"), "hact-V0": ("copy", "0", "0", "8x20"), "hact-V1": ("copy", "0", "1", "8x20")}
+    for t in "01":
+        assert {k for k in e["hact-V" + t] if e["hact-V" + t][k] != e["hact-B" + t][k]} == {"grid"}                      # V is B with one value changed
+    assert dataclasses.asdict(T.model_config(T.fit_config(T.parser().parse_args(argv())))) == {**G.MODEL, "grid": (4, 10), "future": "imagined", "w_fut": (1.0,) * 3, "w_lead": 0.3, "base_drop": 0.5}
 
 
 def test_hygiene_check_and_its_planted_fault():
@@ -108,10 +120,97 @@ def test_compare_names_the_lever_that_differs():
     c = fit(precision="bf16", passes=10, batch=32, k_top=16, k_rand=16, warmup=200)
     got = {**dataclasses.asdict(c), "_model": dataclasses.asdict(T.model_config(c))}
     assert G.compare(c, got) == []
-    for k, v in {**G.ALT, "future": "copy", "shuffle_scores": 1, "passes": 9, "batch": 16}.items():
+    for k, v in {**G.ALT, "future": "copy", "shuffle_scores": 1, "passes": 9, "batch": 16, "grid": "8x5"}.items():
         assert [w for w in G.compare(c, {**got, k: v}) if w.startswith(k + ":")], k
     assert any("tau" in w for w in G.compare(c, {**got, "_model": {**got["_model"], "tau": 0.5}}))
+    assert any("model value grid" in w for w in G.compare(c, {**got, "_model": {**got["_model"], "grid": (8, 5)}}))
     assert any("NOT MEASURED" in w for w in G.compare(c, {k: v for k, v in got.items() if k != "clip"}))
+
+
+# ------------------------------------------------------------------------------------------------ the grid
+def test_the_grid_is_read_off_the_built_model():
+    for g in ("4x10", "8x20", "8x5", "4x40"):
+        assert G.built_grid(T.build(fit(future="copy", grid=g), "cpu")[0]) == g
+    m = T.build(fit(future="copy", grid="4x10"), "cpu")[0]
+    m.cfg = dataclasses.replace(m.cfg, grid=(8, 5))                         # the configuration says one thing, the built parts another: the parts count
+    assert G.built_grid(m) == "4x10"
+
+
+def test_features_say_which_grid_they_hold(pack, fine, tmp_path):
+    assert T.feats_grid(pack.f) == "4x10" and T.feats_grid(fine.f) == "8x20"
+    f = tmp_path / "feats.npy"
+    np.save(f, np.zeros((3, 160, 8), np.float16))
+    for st in (None, {"n": 3, "done": 3}, {"n": 3, "done": 3, "grid": "4x10"}, {"n": 3, "done": 2, "grid": "8x20"}):                    # no record, no grid in it, the wrong one, an unfinished file
+        if st is not None:
+            (tmp_path / "feats_state.json").write_text(json.dumps(st), encoding="utf-8")
+        with pytest.raises(SystemExit):
+            T.feats_grid(str(f))
+    (tmp_path / "feats_state.json").write_text(json.dumps({"n": 3, "done": 3, "grid": "8x20"}), encoding="utf-8")
+    assert T.feats_grid(str(f)) == "8x20"
+
+
+def test_a_run_on_features_of_another_grid_is_refused(fine, tmp_path):
+    for g in ("4x10", "4x40"):                                              # 4 x 40 has as many cells: without the check it would train on scrambled places
+        with pytest.raises(SystemExit, match="ZZREFUSE_grid"):
+            T.run(argparse_ns(fine, str(tmp_path / g), fit(future="copy", passes=1, grid=g)))
+        assert not os.path.exists(tmp_path / g)
+
+
+def test_feature_cells_keep_their_place():
+    """The builder's cells in the model's order: a mark in the image's lower right corner lands in the last cell, and pairs of rows are joined by the model, never pairs of columns."""
+    class M:
+        def forward_features(self, x):
+            h, w = x.shape[-2] // 16, x.shape[-1] // 16
+            r, c = torch.meshgrid(torch.arange(h), torch.arange(w), indexing="ij")
+            return torch.cat([torch.full((1, 5, 2), -9.0), torch.stack([r, c], -1).reshape(1, h * w, 2).float()], 1)     # 5 leading tokens (class, registers)
+    y = D.pooled(M(), torch.zeros(1, 3, 416, 1024), (8, 20))[0].reshape(8, 20, 2)
+    assert (y[:, :, 0].diff(dim=0) > 0).all() and (y[:, :, 1].diff(dim=1) > 0).all() and torch.allclose(y[:, 0, 0], y[:, 19, 0]) and float(y.min()) >= 0
+    assert D.pooled(M(), torch.zeros(1, 3, 416, 1024), (4, 10)).shape == (1, 40, 2) and D.grid_of("8x20") == (8, 20)
+    m = H.HAct(H.HActConfig(grid=(8, 20)))
+    m.enc[1] = torch.nn.Identity()
+    z = y.reshape(1, 160, 2).repeat(1, 1, 128)
+    t = m.lift(1, z).reshape(4, 20, 256)
+    assert torch.allclose(t[..., 1], y[:4, :, 1]) and torch.allclose(t[..., 0], (y[0::2, :, 0] + y[1::2, :, 0]) / 2)
+
+
+def test_coarsen_averages_neighbouring_cells_only():
+    x = torch.arange(160.0).reshape(1, 160, 1).repeat(2, 1, 3)
+    y = R.coarsen(x, (8, 20))
+    assert y.shape == x.shape and float(y[0, 0, 0]) == float(x[0, [0, 1, 20, 21], 0].mean()) and float(y[0, 159, 0]) == float(x[0, [138, 139, 158, 159], 0].mean())
+    assert torch.equal(R.coarsen(y, (8, 20)), y) and not torch.equal(y, x) and torch.allclose(y.mean(1), x.mean(1))
+
+
+def test_the_finer_arm_trains_restarts_and_is_read(fine, tmp_path):
+    c = fit(future="copy", passes=1, grid="8x20")
+    assert G.check_ckpt(c, fine.p, fine.f)["status"] == "PASS"
+    T.run(argparse_ns(fine, str(tmp_path / "v"), c))
+    ck, out = str(tmp_path / "v" / "final.pt"), str(tmp_path / "x.npz")
+    m, _ = T.load_model(ck, "cpu")
+    assert m.cfg.grid == (8, 20) and m.n_tok == (160, 80, 40)
+    q = ["--pack", fine.p, "--device", "cpu", "--limit", "5", "--fp32", "--out", out]
+    R.main(["infer", "--ckpt", ck, "--feats", fine.f, "--coarse", *q])
+    z = np.load(out)
+    assert z["res_coarse"].shape == (5, 149, 3) == z["res"].shape and np.abs(z["res_coarse"] - z["res"]).max() > 0
+    R.main(["infer", "--ckpt", "untrained", "--untrained-future", "copy", "--feats", fine.f, *q])
+    assert np.abs(np.load(out)["res"]).max() == 0
+
+
+def test_a_model_is_never_read_on_features_of_another_grid(pack, fine, tmp_path):
+    T.run(argparse_ns(pack, str(tmp_path / "b"), fit(future="copy", passes=1)))
+    with pytest.raises(SystemExit, match="ZZREFUSE_infer"):
+        R.main(["infer", "--ckpt", str(tmp_path / "b" / "final.pt"), "--pack", fine.p, "--feats", fine.f, "--out", str(tmp_path / "x.npz"), "--device", "cpu", "--limit", "5", "--fp32"])
+
+
+def test_decision_table_of_the_finer_view():
+    c = dict(K1=True, K2=True, K3=True, K7=True)
+    b = lambda d, lo: {"delta": d, "lo": lo}
+    up, use, no = b(0.6, 0.1), b(1.2, 0.1), b(0.4, -0.1)
+    assert R.decide_view(up, use, [], c, 0.2) == "VIEW-PASS"
+    assert R.decide_view(up, no, [], c, 0.5) == "VIEW-HELPS" == R.decide_view(up, use, ["EP"], c, 0.5) == R.decide_view(up, b(1.1, -0.1), [], c, 0.5)
+    assert R.decide_view(no, use, [], c, 0.336) == "VIEW-DATA" and R.decide_view(no, use, [], c, 0.335) == "VIEW-FAIL" == R.decide_view(b(0.45, 0.2), use, [], c, 0.1)
+    assert R.decide_view(up, use, [], {**c, "K7": False}, 0.5) == "VIEW-UNEXPLAINED" and R.decide_view(no, use, [], {**c, "K7": False}, 0.1) == "VIEW-FAIL"
+    assert all(R.decide_view(up, use, [], {**c, k: False}, 0.5) == "VIEW-NO-VERDICT" for k in ("K1", "K2", "K3"))
+    assert set(R.VIEW_NEXT) == {"VIEW-PASS", "VIEW-HELPS", "VIEW-DATA", "VIEW-FAIL", "VIEW-UNEXPLAINED", "VIEW-NO-VERDICT"}
 
 
 # ------------------------------------------------------------------------------------------------ data

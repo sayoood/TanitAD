@@ -16,6 +16,6 @@ for s in r1s0 r1s1 train r2; do
   n=0; for i in 0 1 2; do grep -q ZZHACT_FAN_DONE $W/log/fan_$s.$i.log && n=$((n+1)); done
   if [ $n = 3 ]; then touch $W/fan/$s.done; say "ZZHACT_FANSET $s done"; else [ -e $YF ] && { say ZZHACT_BUILD_YIELD; exit 7; }; say "ZZHACT_BUILD_FAIL $s ($n of 3)"; tail -n 3 $W/log/fan_$s.*.log; exit 1; fi
 done
-$PY $H/stack/scripts/hact_data.py feats --work $W --weights /home/nvidia/tanit-astra-research/models/dinov3_l --yield-file $YF >> $W/log/feats.log 2>&1 9>&-
+$PY $H/stack/scripts/hact_data.py feats --work $W --out $W --grid 4x10 --weights /home/nvidia/tanit-astra-research/models/dinov3_l --yield-file $YF >> $W/log/feats.log 2>&1 9>&-
 grep -q ZZHACT_FEATS_DONE $W/log/feats.log || { [ -e $YF ] && { say ZZHACT_BUILD_YIELD; exit 7; }; say "ZZHACT_BUILD_FAIL feats"; tail -n 3 $W/log/feats.log; exit 1; }
 say "ZZHACT_BUILD_DONE"

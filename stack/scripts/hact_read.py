@@ -3,6 +3,7 @@
 
     hact_read.py infer --ckpt F|untrained --pack P --feats F --out X.npz --device cuda      residual of every plan at every level, the same on foreign futures, world-model reads
     hact_read.py read  --work DIR --taniteval DIR --out DIR                                   bars, controls, hierarchy, four families, outcome
+    hact_read.py view  --work DIR --taniteval DIR --out DIR                                   the finer view (``PREREG_HACT_VIEW.md``): arm V against arm B and the planner
 
 A pick is the best kept plan by ``key (standardised over the kept plans, double precision) + sum of the level residuals``: with zero residuals that is the planner's own pick exactly.
 Tier of every score: NAVSIM v1.1 PDMS, open loop, other traffic does not react."""
@@ -138,15 +139,23 @@ def foreign(ok: torch.Tensor, seed: int) -> torch.Tensor:
     return torch.from_numpy(out).to(ok.device)
 
 
+def coarsen(x: torch.Tensor, grid: tuple) -> torch.Tensor:
+    """[..., rows * cols, d]: every 2 x 2 block of cells replaced by its mean. The shape stays, the finer detail goes."""
+    y = x.reshape(*x.shape[:-2], grid[0] // 2, 2, grid[1] // 2, 2, x.shape[-1]).mean((-4, -2), keepdim=True)
+    return y.expand(*x.shape[:-2], grid[0] // 2, 2, grid[1] // 2, 2, x.shape[-1]).reshape(x.shape)
+
+
 def cmd_infer(a):
     data = TR.Scenes(a.pack, a.feats, a.device, limit=a.limit)
     if a.ckpt == "untrained":
-        c = TR.FitConfig("imagined", 1.0, 0.3, 0.5, 0, 0, 10, 32, 16, 16, 2e-4, 0.01, 200, 1.0, 0.999, "bf16")
+        c = TR.FitConfig(a.untrained_future, 1.0, 0.3, 0.5, 0, 0, 10, 32, 16, 16, 2e-4, 0.01, 200, 1.0, 0.999, "bf16", TR.feats_grid(a.feats))
         m, step = TR.build(c, a.device)[0].eval(), 0
     else:
         m, k = TR.load_model(a.ckpt, a.device)
         step = k["step"]
-    wm, res, sw, sub = WMRead(), [], [], []
+    if tuple(m.cfg.grid) != TR.grid_of(TR.feats_grid(a.feats)):
+        raise SystemExit(f"ZZREFUSE_infer: the model sees {tuple(m.cfg.grid)} cells, the features hold {TR.feats_grid(a.feats)}")
+    wm, res, sw, sub, co = WMRead(), [], [], [], []
     with torch.inference_mode():
         for i in range(0, data.n, a.batch):
             b = data.batch(torch.arange(i, min(i + a.batch, data.n), device=a.device))
@@ -155,14 +164,20 @@ def cmd_infer(a):
                 o = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z)
                 f = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=z, swap=foreign(b["cand_ok"], i)) if m.cfg.future == "imagined" else None
                 wm.step(m, b, z, o, f["lead"] if f else None)
+                q = coarsen(b["x"][:, :2], m.cfg.grid) if a.coarse else None
+                g = m.score(None, None, None, b["nav"], b["ego"], b["cand"], b["base"], _z=m.states(q[:, 1], q[:, 0], b["x_ok"][:, 0].bool())) if a.coarse else None
             st = lambda q: torch.stack([m.cfg.lam[j] * q["res"][n].float() for j, n in enumerate(H.LEVELS)], -1).cpu().numpy()
             res.append(st(o))
             sub.append(torch.stack([torch.sigmoid(o["sub"][n].float()) for n in TR.TERMS], -1).cpu().numpy().astype(np.float16))
             if f:
                 sw.append(st(f))
+            if g:
+                co.append(st(g))
     r = {"token": data.token, "res": np.concatenate(res), "sub": np.concatenate(sub), "wm": np.asarray(json.dumps(wm.result())), "step": np.asarray(step)}
     if sw:
         r["res_foreign"] = np.concatenate(sw)
+    if co:
+        r["res_coarse"] = np.concatenate(co)
     np.savez(a.out + ".tmp.npz", **r)
     os.replace(a.out + ".tmp.npz", a.out)
     print("ZZHACT_INFER", os.path.basename(a.out), json.dumps(wm.result())[:1500], flush=True)
@@ -285,6 +300,98 @@ def cmd_read(a):
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ the finer view (PREREG_HACT_VIEW.md)
+VIEW_BAR_B, VIEW_BAR_BASE, VIEW_SHARE = 0.5, 1.0, 0.336     # V - B on R2; V - planner on R1; share of the room gained on its own training scenes that counts as a rise (B seed 0: 0.269, times 1.25)
+VIEW_NEXT = {
+    "VIEW-NO-VERDICT": "a control failed; find out why",
+    "VIEW-UNEXPLAINED": "better than B, but not because of the finer detail; no claim, find the cause",
+    "VIEW-PASS": "one read on drives never read before, then the arm with imagination at the finer view",
+    "VIEW-HELPS": "the encoder step starts from the finer view",
+    "VIEW-DATA": "it learns more but does not carry over: the larger data step comes first",
+    "VIEW-FAIL": "the frozen features or the way a plan reads them are the limit: train the encoder's top layers with the planning loss and let each plan read the cells along its own path",
+}
+
+
+def decide_view(b1: dict, b2: dict, worse: list, controls: dict, share: float) -> str:
+    if not all(controls[k] for k in ("K1", "K2", "K3")):
+        return "VIEW-NO-VERDICT"
+    if b1["delta"] >= VIEW_BAR_B and b1["lo"] > 0:
+        if not controls["K7"]:
+            return "VIEW-UNEXPLAINED"
+        return "VIEW-PASS" if b2["delta"] >= VIEW_BAR_BASE and b2["lo"] > 0 and not worse else "VIEW-HELPS"
+    return "VIEW-DATA" if share >= VIEW_SHARE else "VIEW-FAIL"
+
+
+def cmd_view(a):
+    import r10rl_read as RR
+    W, seeds, r1 = a.work, (0, 1), ("r1s0", "r1s1")
+    pair = lambda x, y, cl: {k: v for k, v in RR.paired(x, y, cl, taniteval_dir=a.taniteval).items() if k in ("status", "reason", "delta", "lo", "hi", "n_clusters", "n_units", "separated_better", "separated_worse")}
+    P = {s: dict(np.load(os.path.join(W, f"pack_{s}.npz"))) for s in (*r1, "r2", "train")}
+
+    def load(r, s):
+        z = dict(np.load(os.path.join(W, "infer", f"{r}_{s}.npz")))
+        if not np.array_equal(z["token"], P["train" if s.startswith("train") else s]["token"][: len(z["token"])]) or (s in ("r2", *r1) and len(z["token"]) != len(P[s]["token"])):
+            raise SystemExit(f"ZZREFUSE_read: {r}_{s} token order")
+        return z
+    I = {(f"{n}{t}", s): load(f"{n}{t}", s) for n in "VB" for t in seeds for s in (*r1, "r2")}
+    both = lambda f: np.mean([f(s) for s in r1], 0)
+    sc = lambda r, s, w="res", **k: scores(P[s]["terms"], pick(P[s]["key"], I[r, s][w] if r else None, **k))
+    log1, log2 = P["r1s0"]["log"].astype(str), P["r2"]["log"].astype(str)
+    base1, base2 = both(lambda s: sc(None, s)), sc(None, "r2")
+    one1 = {r: both(lambda s, r=r: sc(r, s)) for r in ("V0", "V1", "B0", "B1")}
+    one2 = {r: sc(r, "r2") for r in ("V0", "V1", "B0", "B1")}
+    m1, m2 = ({n: (d[n + "0"] + d[n + "1"]) / 2 for n in "VB"} for d in (one1, one2))
+    allsub = lambda x, y, cl: {n: pair(x[:, i], y[:, i], cl) for i, n in enumerate(SCORES)}
+    R = {"card": "PREREG_HACT_VIEW.md", "tier": "NAVSIM v1.1 PDMS, open loop, other traffic does not react",
+         "estimator": "paired bootstrap over logs, B 2000, seed 0, 95 %; the two training seeds share one draw of logs; it answers: another draw of logs",
+         "n": {"R1": len(log1), "R1_logs": len(set(log1)), "R2": len(log2), "R2_logs": len(set(log2))},
+         "level": {"columns": SCORES, "R1": {"base": base1.mean(0).round(3).tolist(), **{r: v.mean(0).round(3).tolist() for r, v in one1.items()}},
+                   "R2": {"base": base2.mean(0).round(3).tolist(), **{r: v.mean(0).round(3).tolist() for r, v in one2.items()}}},
+         "bar1_V_minus_B_R2": allsub(m2["V"], m2["B"], log2), "bar2_V_minus_base_R1": allsub(m1["V"], base1, log1),
+         "beside": {"V_minus_B_R1": allsub(m1["V"], m1["B"], log1), "V_minus_base_R2": allsub(m2["V"], base2, log2),
+                    "per_seed_V_minus_B_R2": {str(t): pair(one2[f"V{t}"][:, 5], one2[f"B{t}"][:, 5], log2) for t in seeds},
+                    "per_seed_V_minus_base_R1": {str(t): pair(one1[f"V{t}"][:, 5], base1[:, 5], log1) for t in seeds},
+                    "B1_minus_B0_R2 (same arm, other seed)": pair(one2["B1"][:, 5], one2["B0"][:, 5], log2)}}
+    # gain on its own training scenes
+    tr = {}
+    for r in ("V0", "V1", "B0"):
+        z = load(r, "train6000")
+        n = len(z["token"])
+        t, k = P["train"]["terms"][:n], P["train"]["key"][:n]
+        b, best = scores(t, P["train"]["pick"][:n])[:, 5], scores(t, np.where(np.isfinite(k), TR_pdms(t), -1).argmax(1))[:, 5]
+        g = scores(t, pick(k, z["res"]))[:, 5] - b
+        tr[r] = {"scenes": n, "gain": float(g.mean()), "room": float((best - b).mean()), "share": float(g.mean() / (best - b).mean())}
+    share = (tr["V0"]["share"] + tr["V1"]["share"]) / 2
+    R["training_scenes"] = {**tr, "V_share": share, "counts_as_a_rise_from": VIEW_SHARE}
+    # controls
+    un = {s: load("untrainedV", s) for s in r1}
+    k1 = {s: float(np.abs(scores(P[s]["terms"], pick(P[s]["key"], un[s]["res"])) - scores(P[s]["terms"], P[s]["pick"])).max()) for s in r1}
+    k2 = {s: json.load(open(os.path.join(W, f"check_{s}.json"), encoding="utf-8")) for s in r1}
+    best = both(lambda s: scores(P[s]["terms"], np.where(np.isfinite(P[s]["key"]), TR_pdms(P[s]["terms"]), -1).argmax(1)))
+    co = np.mean([sc(f"V{t}", "r2", "res_coarse") for t in seeds], 0)
+    k7 = pair(co[:, 5], m2["V"][:, 5], log2)
+    C = {"K1": max(k1.values()) == 0.0, "K2": all(v["pass"] and v["terms_max_abs"] <= 1e-6 for v in k2.values()), "K3": float((best - base1)[:, 5].mean()) >= K3_MIN, "K7": k7["hi"] < 0}
+    R["controls"] = {"pass": C, "K1_max_difference": k1, "K3_best_minus_base": float((best - base1)[:, 5].mean()), "K7_detail_removed_minus_V_R2": k7}
+    R["hierarchy_R2"] = {}
+    for i, n in enumerate(H.LEVELS):
+        off = np.mean([sc(f"V{t}", "r2", levels=tuple(j for j in range(3) if j != i)) for t in seeds], 0)
+        R["hierarchy_R2"][n] = pair(off[:, 5], m2["V"][:, 5], log2)
+    worse = [n for n in ("NC", "DAC", "TTC", "EP") if R["bar2_V_minus_base_R1"][n]["separated_worse"]]
+    R["bar3_separated_worse"] = worse
+    R["outcome"] = decide_view(R["bar1_V_minus_B_R2"]["PDMS"], R["bar2_V_minus_base_R1"]["PDMS"], worse, C, share)
+    R["next"] = VIEW_NEXT[R["outcome"]]
+
+    def dump(s, p):
+        q, n = P[s], len(p)
+        return {"feat_plan": q["fan"][np.arange(n), p].reshape(n, -1), "gt_future": q["human"], "gt_future_present": np.isfinite(q["human"]).all((1, 2)), "drive_cmd": q["cmd"], "ego_speed0": q["v0"],
+                "lead_grid": q["lead_grid"], "lead_len": q["lead_len"], "lead_n": q["lead_n"], "lead_truncated": q["lead_truncated"], "log_name": q["log"], "token": q["token"]}
+    R["families_R1"] = {f"V{t}_vs_base_{s}": RR.families(dump(s, P[s]["pick"]), dump(s, pick(P[s]["key"], I[f"V{t}", s]["res"])), P[s]["log"].astype(str), RR.N_BOOT, a.taniteval) for t in seeds for s in r1}
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(R, open(os.path.join(a.out, "READ_VIEW.json"), "w", encoding="utf-8"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    print("ZZHACT_VIEW_READ", R["outcome"], json.dumps({"bar1": R["bar1_V_minus_B_R2"]["PDMS"], "bar2": R["bar2_V_minus_base_R1"]["PDMS"], "worse": worse, "train_share": share, "controls": C}))
+    return 0
+
+
 def TR_pdms(t):
     t = np.asarray(t, np.float64)
     return t[..., 0] * t[..., 1] * (5 * t[..., 4] + 5 * t[..., 2] + 2 * t[..., 3]) / 12
@@ -300,12 +407,17 @@ def main(argv=None):
     p.add_argument("--batch", type=int, default=8)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--fp32", action="store_true")
+    p.add_argument("--coarse", action="store_true", help="also score with every 2 x 2 block of cells averaged")
+    p.add_argument("--untrained-future", default="imagined", choices=H.FUTURE_MODES)
+    p = sp.add_parser("view", help="the read of PREREG_HACT_VIEW.md: arm V against arm B")
+    for f in ("work", "taniteval", "out"):
+        p.add_argument("--" + f, required=True)
     p = sp.add_parser("read")
     for f in ("work", "taniteval", "out"):
         p.add_argument("--" + f, required=True)
     p.add_argument("--runs", default="A0,A1,B0,B1,X0")
     a = ap.parse_args(argv)
-    return {"infer": cmd_infer, "read": cmd_read}[a.cmd](a)
+    return {"infer": cmd_infer, "read": cmd_read, "view": cmd_view}[a.cmd](a)
 
 
 if __name__ == "__main__":
