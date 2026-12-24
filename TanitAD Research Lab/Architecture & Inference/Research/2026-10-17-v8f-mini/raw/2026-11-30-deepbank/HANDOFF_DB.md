@@ -829,3 +829,9 @@
 
 ### 2026-12-24T17:56Z MM: H-HACT-VIEW-1 card sealed, code landed
 - PI go "Yes, run it" (17:38Z). Thor: feats_view.sh (features at 8 x 20 in work/v8x20), then run_view.sh: gate, V0, V1, inference, read -> read/READ_VIEW.json. Logs: feats_view.out, suite_view.out, run_view.out.
+
+### 2026-12-24T22:14Z MM: finer view read: VIEW-FAIL; the gain sits in full detail along the path
+- V minus B +0.13 [-0.13, +0.40] on R2 (needed +0.5); V minus planner +0.69 [-0.05, +1.65] on R1 (needed +1.0). RESULTS_HACT_VIEW.md.
+- Diagnosis (CPU heads, R2): encoder patches 26 x 64 read along each plan's path add +0.66 [+0.27, +1.09] to V; a better head on V's state adds nothing; planning gives 0.2 to 0.6 % of the shared gradient.
+- Next: H-HACT-PATH-1 (DRAFT_CARD_HACT_PATH.md, about 4.5 h on Thor), needs the PI go. With it: the path reading per level and a lever for the term weights in hact.py / hact_train.py / hact_gate.py (projection: diag6_fit.py; rigs RIGS_A1.json, MANIFEST_A1.jsonl; R1 rigs still to find), one-pass feature builder (4 x 10 at 1,024 numbers, 26 x 64 at 96), tests with planted faults, seal, gate, train P and PL, read.
+- Thor /home/nvidia/hact: runs/, work/infer, work/patch26 (2.7 GB, 8,583 scenes at 26 x 64 x 96, for building arm P) kept. Deleted: work/v8x20 (14 GB, rebuild 35 min). Watcher stopped.

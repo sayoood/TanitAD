@@ -1,0 +1,14 @@
+Written 2026-12-24 before any number of diagnosis 5 (foreign image) or 6 (reader along the path) was seen. Exploratory: decides which test card is written next, claims nothing about driving.
+
+Known when this was written: VIEW-FAIL; the finer cells averaged back to 4 x 10 cost nothing (-0.08 [-0.25, +0.10]).
+Geometry: horizon near row 195 of 416, camera 1.83 m above the road. Road 10 m ahead is near row 302, 20 m near row 243, 40 m near row 218. Cells of the 4 x 10 view are 104 rows high, of the 8 x 20 view
+52 rows, of the encoder itself 16 rows. So the finer view still puts all road beyond about 15 m into one row of cells.
+
+Diagnosis 5. Gain with a foreign image near the gain with the own image -> HAct hardly uses the image; its gain is a correction of the plan ranking from plan shape, speed and command.
+Diagnosis 6. Same small reader, read along the plan's path, scenes HAct never saw (3,000 of R2). Measure: within-scene ranking (AUC) of leaving the road (DAC), the main one; collision (NC) and time to
+collision (TTC) beside it. Rule:
+  26 x 64 beats HAct's own estimate (mean of V0, V1) on DAC by 0.02 or more with an interval above 0 -> the frozen encoder knows more than HAct reads: next arm = reading the full-detail cells along the path, encoder frozen
+  26 x 64 beats it by less than 0.005 -> the frozen features are the limit: next arm = train the encoder's top layers
+  between -> both in one card, the reading first
+Controls: the reader on a foreign image must be no better than the reader without an image (difference under 0.01); the reader without an image shows what the plan's shape alone gives.
+The reader sees 5,000 scenes, HAct saw 25,163: the comparison favours HAct.

@@ -19423,3 +19423,12 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Root-cause class:** C15, a tensor's semantics taken from its name and not from its construction site: `feat_plan` was documented as "knots every 0.5 s" in the reader while the probe writes the model's knots (last at 6 s). Two signs were visible and not followed: a 4.8 m/s speed error and a 9.6 m end-point error are impossible for a plan that scores 87 to 90 PDMS.
 **Why the tests were green:** the synthetic dumps were built on the reader's own assumption (0.5 s steps), so reader and fixture shared the error. A test of a reader needs at least one input exactly as the real writer writes it.
 **What found it:** the MM comparing the navtest seam's two plan columns before using one of them.
+
+## RETR-2026-12-24-HACTVIEW (MM)
+
+**Claim taken back:** "8 x 20 cells in place of 4 x 10 tests whether the scorer sees too little" (draft and card of H-HACT-VIEW-1, the chat report of 2026-12-24 that asked for the go).
+**What is true:** `D-HACT-DIAG-2`. The horizon sits at mid-height of the image, so at 8 x 20 cells all road beyond about 15 m still falls into one row of cells. The detail that pays (+0.66 points on R2) is the encoder's own 26 x 64 patches, read along each plan's path; at 8 x 20 the same reading gives +0.18.
+**Damage:** about 3 h of Thor for two runs whose change could hardly show. The test itself is valid, and its control K7 (blurred cells cost nothing) pointed at the fault.
+**Root-cause class:** a dose chosen without checking that it reaches the mechanism. Before a test that gives a model more of something, compute from geometry or units whether the new amount resolves what the task needs (here: a road edge at 20 to 40 m), and fit a small head on the SAME inputs on the CPU first: ten minutes would have shown it.
+**Second lesson, caught before it was reported:** ranking quality over all 149 plans (AUC) pointed at the scoring head; in points that head is worth nothing. Rank levers in the units of the bar.
+**What found it:** the MM's checks after VIEW-FAIL (`read/DIAG6_PATH.txt`, `DIAG12_GAIN.txt`).

@@ -6391,3 +6391,17 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Families (R1)** | LONGITUDINAL target-speed error 0.68 m/s, worse by 0.14 to 0.17 (A); headway to the lead +0.17 to +0.18 m. LATERAL cross-track, yaw rate, curvature separated worse in all cells. TACTICAL lateral manoeuvre agreement worse by 1.3 to 1.8 points (A). STRATEGIC end-point error 1.55 m, worse by 0.29 to 0.34 (A); turn command not separated. |
 | **Location** | Thor `/home/nvidia/hact/runs/{A0,A1,B0,B1,X0}/final.pt` (sha256 5640ff74…, 3c5c31b0…, 71cd7568…, 9700320b…, 351a86b3…), about 109 MB each. Not on HF. |
 | **Next** | `H-HACT-VIEW-1`; needs the PI's go. |
+
+## 29. HAct V0, V1 — plan scorer without imagination, 8 x 20 image cells, on the refcv10 planner (H-HACT-VIEW-1) [NAVSIM navtrain · 2 seeds · TRAINED 7,860 steps · READ 2026-12-24: VIEW-FAIL]
+
+### HAct V — ■ TRAINED (launch-gate PASS for each run, commit 371d0f15); held-out read 2026-12-24: VIEW-FAIL; navtest not read
+
+| | |
+|---|---|
+| **Status** | ■ TRAINED, 7,860 of 7,860 steps each (`summary.json` done true). 7,285,344 trainable parameters. Optimiser census: 211 tensors, every one moved. Not adopted. |
+| **Design** | Arm B of section 28 with one value changed: `--grid 8x20`. `PREREG_HACT_VIEW.md` (sealed ee8629bc…). Same 25,163 training scenes, 10 passes, batch 32. |
+| **Pace (MEASURED, Thor)** | 0.50 s per step, 66 min per run. |
+| **Result (MEASURED, NAVSIM v1.1 PDMS, open loop, non-reactive; paired log bootstrap, B 2,000)** | R1 (2,089 scenes, 30 logs): planner 91.37; V 91.84 / 92.26; V minus planner **+0.69 [-0.05, +1.65]** (bar +1.0). R2 (7,999 scenes, 90 logs): planner 87.73; V 89.80 / 89.64; V minus B **+0.13 [-0.13, +0.40]** (bar +0.5). |
+| **Families (R1)** | LONGITUDINAL target-speed error worse by 0.14 to 0.17 m/s; headway to the lead +0.08 to +0.15 m. LATERAL cross-track, yaw rate, curvature separated worse in all cells, heading in 1 of 4. TACTICAL lateral manoeuvre agreement worse by 1.9 to 2.2 points. STRATEGIC end-point error worse by 0.28 to 0.35 m; turn command not separated. |
+| **Location** | Thor `/home/nvidia/hact/runs/{V0,V1}/final.pt` (sha256 dba52c46…, 25aa3922…). Not on HF. |
+| **Next** | `H-HACT-PATH-1`; needs the PI's go. |

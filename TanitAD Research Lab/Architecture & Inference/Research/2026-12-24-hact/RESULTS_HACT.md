@@ -82,6 +82,8 @@ HYPOTHESIS, not tested: the other vehicles replay their log, so the future does 
 
 **Reading:** the scorer sees too little. The image encoder is frozen, and its 26 x 64 patches are averaged to 4 x 10 cells, about 100 x 100 pixels each. The edge of the road cannot be placed precisely with that.
 
+*Added after the finer-view test the same day: the direction holds, but 8 x 20 cells were not enough; the detail that pays is the encoder's own 26 x 64 patches along each plan's path (`RESULTS_HACT_VIEW.md`, sections 3 and 4).*
+
 ## 6. What follows
 
 The card's row for HACT-FAIL: *"one more lever only: train the top layers of the image encoder and the world model together with the planning loss. If that also fails, the claim waits for the larger data step."* That needs a new card and the PI's go.
