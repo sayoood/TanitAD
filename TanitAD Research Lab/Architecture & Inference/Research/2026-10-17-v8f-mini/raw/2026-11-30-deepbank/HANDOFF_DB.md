@@ -822,3 +822,7 @@
 - A minus planner +0.83 [+0.10, +1.75] on R1 (needed +1.0), A minus B +0.16 [-0.13, +0.48] on R2 (needed +0.5); no safety term worse. RESULTS_HACT.md.
 - Diagnosis: sees too little (frozen encoder at 4 x 10 cells), not memorising, not mixing. Next: H-HACT-VIEW-1 (finer view, arm B, 2 seeds, 2 to 4.5 h on Thor), needs the PI go and a card.
 - Thor /home/nvidia/hact: runs/*/final.pt, work/pack_*.npz, work/infer, read/ kept. Features, trees and optimiser states are deleted after landing.
+
+### 2026-12-24T16:58Z MM: draft card for the finer view, Thor cleaned
+- DRAFT_CARD_HACT_VIEW.md (H-HACT-VIEW-1): not sealed, needs the PI go; then code (grid option in hact_data.py and hact_train.py, gate entry), seal, gate, train V s0/s1.
+- Deleted on Thor: work/feats.npy 3.5 GB (rebuild 35 min). Watcher stopped. Left: tree_base 457 MB, tree_dev, stack (small, re-creatable).
