@@ -817,3 +817,8 @@
 ### 2026-12-24T10:44Z MM: Thor clean-up part B done (PI go "Delete 46 GB")
 - 44 items, 46.3 GB, no copy elsewhere: start-test weights and October feature caches. Thor has 100 GB free.
 - HAct: training plans done 10:39Z; R2 plans, image features, packing, gate and training follow in chain.sh.
+
+### 2026-12-24T16:56Z MM: HAct first test read: HACT-FAIL
+- A minus planner +0.83 [+0.10, +1.75] on R1 (needed +1.0), A minus B +0.16 [-0.13, +0.48] on R2 (needed +0.5); no safety term worse. RESULTS_HACT.md.
+- Diagnosis: sees too little (frozen encoder at 4 x 10 cells), not memorising, not mixing. Next: H-HACT-VIEW-1 (finer view, arm B, 2 seeds, 2 to 4.5 h on Thor), needs the PI go and a card.
+- Thor /home/nvidia/hact: runs/*/final.pt, work/pack_*.npz, work/infer, read/ kept. Features, trees and optimiser states are deleted after landing.

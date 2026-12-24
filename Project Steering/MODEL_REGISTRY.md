@@ -6377,3 +6377,17 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Families (navtest, seeds 0 / 1)** | LONGITUDINAL target-speed error 0.768 -> 0.779 / 0.765 -> 0.776 m/s (worse); min headway +0.27 / +0.27 m, min time gap +0.074 / +0.076 s. LATERAL cross-track 0.629 -> 0.627 m, heading, yaw rate, curvature ns. TACTICAL lateral decision 90.7 %, longitudinal 98.9 %, ns. STRATEGIC goal end-point error 1.781 -> 1.805 m at both seeds (worse); turn-command adherence 0.894 -> 0.891 (ns) / 0.896 -> 0.889 (worse). |
 | **Next** | Card section 6, OFFLINE-PASS: navtest at both inference seeds, then the same arm at training seed 1. Both need the PI's go (power pause 2026-12-21). |
 | **Next (2026-12-23, after navtest)** | The same arm at training seed 1, then the shuffled-label arm. Both need the PI's go. |
+
+## 28. HAct A0, A1, B0, B1, X0 — plan scorer with (A) and without (B) an imagined future on the refcv10 planner (H-V8F-WMSCORE-1) [NAVSIM navtrain · 2 + 2 + 1 seeds · TRAINED 7,860 steps · READ 2026-12-24: HACT-FAIL]
+
+### HAct — ■ TRAINED (launch-gate PASS for each run, commit fe18671e); held-out read 2026-12-24: HACT-FAIL; navtest not read
+
+| | |
+|---|---|
+| **Status** | ■ TRAINED, 7,860 of 7,860 steps each (`summary.json` done true). 13,568,416 trainable parameters (A), 7,231,584 (B, X). Optimiser census: every tensor moved. Not adopted. |
+| **Design** | `SPEC_HACT.md`, `PREREG_HACT.md` (sealed cf32b149…), `IMPL_CHOICES_HACT.md`. Base planner: section 27, `ckpt_ema_356.pt`, frozen. Image encoder DINOv3-L, frozen, 4 x 10 cells. 25,163 training scenes of 305 logs, 10 passes, batch 32. |
+| **Pace (MEASURED, Thor)** | A 0.697 s per step, 91 min per run; B and X 0.190 s per step, 25 min per run. |
+| **Result (MEASURED, NAVSIM v1.1 PDMS, open loop, non-reactive; paired log bootstrap, B 2,000)** | R1 (2,089 scenes, 30 logs): planner 91.37; A 92.21 / 92.18; B 92.07 / 92.02; X 90.18. A minus planner **+0.83 [+0.10, +1.75]** (bar +1.0). R2 (7,999 scenes, 90 logs): planner 87.73; A 89.66 / 89.83; B 89.66 / 89.51. A minus B **+0.16 [-0.13, +0.48]** (bar +0.5). |
+| **Families (R1)** | LONGITUDINAL target-speed error 0.68 m/s, worse by 0.14 to 0.17 (A); headway to the lead +0.17 to +0.18 m. LATERAL cross-track, yaw rate, curvature separated worse in all cells. TACTICAL lateral manoeuvre agreement worse by 1.3 to 1.8 points (A). STRATEGIC end-point error 1.55 m, worse by 0.29 to 0.34 (A); turn command not separated. |
+| **Location** | Thor `/home/nvidia/hact/runs/{A0,A1,B0,B1,X0}/final.pt` (sha256 5640ff74…, 3c5c31b0…, 71cd7568…, 9700320b…, 351a86b3…), about 109 MB each. Not on HF. |
+| **Next** | `H-HACT-VIEW-1`; needs the PI's go. |
