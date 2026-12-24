@@ -813,3 +813,7 @@
 - PI request of 2026-12-24: free Thor space, list everything unused. Part A removed 38.2 GB of exact copies (GitHub). Record: Project Steering/Ops/thor_cleanup_2026-12-24/THOR_CLEANUP.md. Log on Thor: nt/DELETIONS_MM_2026-12-08.log.
 - Part B (46.3 GB, no copy) is prepared as thor_clean_B.sh and needs the PI's go.
 - HAct: code commit fe18671e, suite check PASS (own 49 tests; 31 repo-wide files, no new failure). chain.sh on Thor packs, gates, trains and reads once the build ends.
+
+### 2026-12-24T10:44Z MM: Thor clean-up part B done (PI go "Delete 46 GB")
+- 44 items, 46.3 GB, no copy elsewhere: start-test weights and October feature caches. Thor has 100 GB free.
+- HAct: training plans done 10:39Z; R2 plans, image features, packing, gate and training follow in chain.sh.

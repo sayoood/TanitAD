@@ -1,6 +1,6 @@
 # Thor clean-up, 2026-12-24
 
-PI request: "Free space o the thor to have more room, identfiy ol unused stuff". Free space went from 21 GB to 57 GB (`df -h`).
+PI request: "Free space o the thor to have more room, identfiy ol unused stuff". Free space went from 21 GB to 57 GB (part A) and then to 100 GB (part B, `df -h`).
 
 **Method (MEASURED).** 834,373 files (725 GB) were hashed on Thor and compared with every object on the pushed branch (git blob id) and with all files of our Hugging Face account (sha256). Last read and last write times were taken before the hashing. Not scanned: the image frames and score cache in use (`nt/v2ep_a1`, `navtrain_full`), the Python environments, `hact`, and the sibling project `tanit-astra-research`.
 
@@ -14,7 +14,9 @@ PI request: "Free space o the thor to have more room, identfiy ol unused stuff".
 
 Script `thor_clean_A.sh`, output and file list on Thor in `/home/nvidia/thor_cleanup_2026-12-24/` (`MANIFEST_A.tsv.gz`: path and blob id of 182,874 files, sha256 05a6d32c2c29f5a61e08e9a4964a0527f2d1ab78c1b21f1caa88798c514695dd). Restore with `git archive <commit> stack taniteval`. Verdicts, results and logs beside the trees were kept.
 
-## Prepared, waits for the PI: part B, 46.3 GB. No copy elsewhere
+## Done on the PI's go: part B, 46.3 GB. No copy elsewhere, cannot be undone
+
+PI, 2026-12-24T10:44Z: "Delete 46 GB". 44 of 44 items deleted, output in `B.out` on Thor.
 
 | what | GB | note |
 |---|---:|---|
@@ -22,7 +24,7 @@ Script `thor_clean_A.sh`, output and file list on Thor in `/home/nvidia/thor_cle
 | B2: `refcv8_r1/cache`, `refcv8_wpd/cache` | 20.8 | intermediate features of experiments finished in October; results are in `out` |
 | B2: `bx_0252/*/shards` | 7.1 | intermediate files of the visibility labels; the finished label files are kept |
 
-`thor_clean_B.sh` refuses to run without the PI's go in `GO_THOR_CLEAN_B.txt`.
+`thor_clean_B.sh` refuses to run without the PI's go in `GO_THOR_CLEAN_B.txt`; the go names the sha256 of the script.
 
 ## Unused, not proposed yet
 
