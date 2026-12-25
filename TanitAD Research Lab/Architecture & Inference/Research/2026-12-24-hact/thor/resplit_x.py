@@ -2,7 +2,7 @@
 import glob, json, os, subprocess, sys
 import numpy as np
 W, n = "/home/nvidia/hact/work2/", int(sys.argv[1])
-assert not subprocess.run(["pgrep", "-f", "hact_fan.py"], capture_output=True).stdout, "processes are running"
+assert not subprocess.run(["pgrep", "-f", "scripts/[h]act_fan.py --probe"], capture_output=True).stdout, "processes are running"
 want = json.load(open(W + "tokens_x.json"))["tokens"]; slots = sorted(glob.glob(W + "tokens_x.[0-9]*.json")); done, meta = {}, {}
 for p in slots:
     i = int(p.split(".")[-2]); done[i] = []

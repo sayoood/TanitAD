@@ -18,7 +18,8 @@ for a in [x for x in sys.argv[1:] if ":" not in x]:
     if "sub" not in q.files: val[a] = R2.values(P, R1.pick(P["key"], q["res"])); continue
     val[a + "/free"] = R2.values(P, R1.pick(P["key"], q["res"])); val[a + "/rule"] = R2.values(P, rule(q["sub"]).argmax(1))
 val["planner"] = R2.values(P, R1.pick(P["key"], None))
-if "PL0" in val and "PL1" in val: val["PL"] = {k: (val["PL0"][k] + val["PL1"][k]) / 2 for k in KS}
+p = [val.get(f"PL{i}", val.get(f"PL{i}/free")) for i in (0, 1)]
+if all(p): val["PL"] = {k: (p[0][k] + p[1][k]) / 2 for k in KS}
 for n, v in val.items(): print("%-22s" % n, " ".join("%s %.2f" % (k, np.nanmean(v[k])) for k in KS))
 for c in [x for x in sys.argv[1:] if ":" in x]:
     a, b = c.split(":"); d = {k: R2.boot(val[a][k] - val[b][k], log) for k in KS}

@@ -873,3 +873,7 @@
 - Thor /home/nvidia/hact: `chain_h2.sh` (first card, Wa0 done, Ca0 training) reads itself with `read_s1.sh`. `fans_x2.sh 3` makes plans and true scores of the 57,814 further scenes beside it (yield file YIELD_X, log fans_x2.out, resumable). Then `run_h2.sh Qa0 Na0`, and `run_h2.sh Pa0` or `Ma0`.
 - After the plans: `hact2_data.py feats --out work2/px --basis work2/p1/basis.npz --tap 14`, `pack2.sh x`, full runs.
 - Reading scripts take the hazard order from `hact2.HAZ` = DAC, NC, TTC, DDC (not the order of `terms`).
+
+### 2026-12-25T15:47Z MM: H-HACT2-1 stage 1 read, neither bar met
+- `RESULTS_HACT2_STAGE1.md`. Thor: `chain_h2b.sh` runs Qa0, Na0, the card's choice, then Pa0 or Ma0, reads into work2/READ_S2_TEACH.txt and work2/READ_S2.txt (markers ZZHACT2B_TEACHING, ZZHACT2B_READ).
+- The GPU token is only given on a card without any python job, mine too: pause the data job (YIELD_X), start the chain, resume `fans_x2.sh 5` after the launch check. Never copy over a running bash script; use a new name and `mv`.

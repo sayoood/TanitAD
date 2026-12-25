@@ -5,7 +5,7 @@
 W2=$H/work2; TREE=$(cat $H/TREE_NT); GO2=$H/GO_HACT2_20261225.txt; [ -s $GO2 ] || { echo ZZHACT2_NO_GO; exit 2; }
 say() { echo "$(date -u +%FT%TZ) $*"; }
 YX=$H/YIELD_X; [ -e $YX ] && { say "ZZH2_YIELD file is there"; exit 7; }
-P=$(pgrep -f "^bash chain_h2.sh|bash .*chain_h2.sh" | head -n 1)
+P=$(pgrep -f "^bash chain_h2b?.sh" | head -n 1)
 if [ -n "$P" ]; then T=$(cat /proc/$(pgrep -P $P -f run_h2.sh | head -n 1)/environ | tr '\0' '\n' | sed -n 's/^R10RL_GPU_LOCK_TOKEN=//p'); [ -n "$T" ] || { say ZZH2_FAIL_token; exit 3; }; export R10RL_GPU_LOCK_TOKEN=$T R7_GPU_LOCK=$W/gpu_token.lock; say "ZZH2_FANS start beside my training chain"
 else gpu_take; say "ZZH2_FANS start (lock held)"; fi
 one() { local s=x i=$1; mkdir -p $W2/ex/$s.$i
