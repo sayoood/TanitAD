@@ -1,0 +1,125 @@
+"""The gate and the reader of HAct 2: what they refuse, and what their numbers mean. The checks on real data carry their own planted faults (``hact2_gate.py``)."""
+import dataclasses
+import json
+import os
+import re
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+import hact2_gate as G  # noqa: E402
+import hact2_read as RD  # noqa: E402
+import hact2_train as TR  # noqa: E402
+
+
+def argv(name="h2-Wa0", tap="14", **change):
+    e = {**{p: "x" for p in TR.PATHS}, **G.PROFILES[name]["expect"], "tap": tap, **change}
+    return [q for k, v in e.items() if v is not None for q in ("--" + k, v)]
+
+
+def test_every_lever_has_a_literal_and_every_other_value_is_refused():
+    for n, p in G.PROFILES.items():
+        assert G.argv_refusals(p, argv(n), "14") == []
+    assert set(G.RECIPE) | {"future", "seed", "passes", "tap", "device"} == {f.name.replace("_", "-") for f in dataclasses.fields(TR.FitConfig)} | {"device"}
+    p = G.PROFILES["h2-Wa0"]
+    for f in dataclasses.fields(TR.FitConfig):
+        k = f.name.replace("_", "-")
+        assert any(k in w for w in G.argv_refusals(p, argv(**{k: "7"}), "14")), k
+        assert any(k in w for w in G.argv_refusals(p, argv(**{k: None}), "14")), k
+    assert G.argv_refusals(p, argv() + ["--probe-steps", "5"], "14") and G.argv_refusals(p, argv(), "end") and G.argv_refusals(p, argv() + ["--lr", "0.0003"], "14")
+
+
+def test_a_lever_built_otherwise_or_not_measured_is_named():
+    c = TR.fit_config(TR.parser().parse_args(argv()))
+    got = {**dataclasses.asdict(c), "_model": dict(G.MODEL), "_steps": [4, 6, 4]}
+    assert G.compare(c, got) == []
+    for f in dataclasses.fields(TR.FitConfig):
+        for bad in ("other", None):
+            assert [w.split(":")[0] for w in G.compare(c, {**got, f.name: bad})] == [f.name]
+        assert G.compare(c, {k: v for k, v in got.items() if k != f.name})
+    assert G.compare(c, {**got, "w_sig": 1.2e-4}) and G.compare(c, {**got, "ema": 0.998}) and G.compare(c, {**got, "_model": {**G.MODEL, "dp": 128}}) and G.compare(c, {**got, "_steps": [4, 6, 3]})
+
+
+def test_a_configuration_takes_nothing_undeclared():
+    assert G.check_hyg()["status"] == "PASS" and G.check_hyg(G.G.LaxFit)["status"] == "FAIL"
+
+
+def test_a_collision_needs_a_road_user_at_the_car():
+    t = np.array([0.5, 1, 1.5, 2, 3, 4, 5, 6])
+    fan = np.stack([10 * t, 0 * t], -1)[None, None].repeat(3, 0)              # 10 m/s straight on
+    box = np.zeros((3, 2, 11, 5))
+    box[:, 0, :, 0], box[:, 0, :, 3:] = 22, (4, 2)                          # stands 22 m ahead: reached after about 2 s
+    box[:, 1, :, 0], box[:, 1, :, 3:] = -30, (4, 2)
+    P = dict(token=np.arange(3), fan=fan, box=box, box_ok=np.ones((3, 2, 11), bool), t_fail=np.full((3, 1, 4), 20))
+    assert G.contact(P) == {"n": 3, "share": 1.0} and G.contact({**P, "box": box + [40, 0, 0, 0, 0]})["share"] == 0 and G.contact({**P, "t_fail": np.full((3, 1, 4), 5)})["share"] == 0
+    assert G.contact({**P, "t_fail": np.full((3, 1, 4), 255)}) == {"n": 0, "share": 0.0}
+
+
+def test_no_run_without_a_pass_file(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("HACT_GATE_TOKEN", raising=False)
+    assert TR.main(argv()) == 5 and "ZZREFUSE_no_gate_pass" in capsys.readouterr().out
+    f = tmp_path / "PASS_x.json"
+    f.write_text(json.dumps({"runner": "hact_gate", "kind": "launch-gate-token", "verdict": "PASS", "binding": {}}))
+    why = " ".join(G.token_refusals(str(f), argv()))
+    assert "not a pass file of this gate" in why and "signature" in why and "argv" in why and "tree" in why
+
+
+# ---- reader
+@pytest.fixture()
+def pack(tmp_path):
+    n, rg = 40, np.random.default_rng(0)
+    t = np.ones((n, 149, 5))
+    t[:, 1, 1] = 0                                                         # plan 1 leaves the road
+    t[:, 2, 4] = 0.4                                                       # plan 2 is slow
+    key = np.tile(-np.arange(149.0), (n, 1))
+    key[:, 140:] = -np.inf
+    P = dict(token=np.array([f"t{i}" for i in range(n)]), log=np.array([f"l{i // 4}" for i in range(n)]), key=key, terms=t, ddc=np.ones((n, 149)), off_cmd=np.zeros((n, 149), int), cmd=np.array([0, 1] * (n // 2)),
+             fan=np.zeros((n, 149, 8, 2)), log_xy=np.zeros((n, 16, 2)), log_ok=np.ones((n, 16), bool), city=np.array(["a", "b"] * (n // 2)))
+    P["off_cmd"][:, 3], P["ddc"][:, 3], P["fan"][:, 3, 5, 1] = 1, 0, 2.0
+    np.savez(tmp_path / "p.npz", **P)
+
+    def arm(name, plan):
+        r = np.zeros((n, 149, 3))
+        r[:, plan, 0] = 100
+        np.savez(tmp_path / name, token=P["token"], res=r)
+        return str(tmp_path / name)
+    return P, str(tmp_path / "p.npz"), arm
+
+
+def test_table_says_what_each_pick_costs(pack, tmp_path):
+    P, f, arm = pack
+    o = RD.table(P, {"road": [arm("a.npz", 1)], "slow": [arm("b.npz", 2), arm("c.npz", 0)], "rules": [arm("d.npz", 3)]}, ["planner", "slow"])
+    assert o["level"]["planner"]["PDMS"] == [100] and o["level"]["road"]["PDMS"] == [0] and o["level"]["road"]["zero"] == [100] and o["level"]["slow"]["PDMS"] == [75, 100] and o["level"]["best plan"]["PDMS"] == [100]
+    assert o["difference"]["slow - planner"]["PDMS"][0] == -12.5 and o["difference"]["road - planner"]["DAC"][0] == -100 and o["difference"]["rules - planner"]["PDMS"] == [0, 0, 0]
+    assert o["level"]["rules"]["command"] == [0] and o["level"]["rules"]["direction"] == [0] and o["level"]["rules"]["human_m"] == [2] and o["level"]["planner"]["command"] == [100]
+    assert RD.main(["table", "--pack", f, "--arms", "slow=" + "+".join(str(tmp_path / x) for x in ("b.npz", "c.npz")), "--by-city", "--out", str(tmp_path / "o.json")]) == 0
+    c = json.load(open(tmp_path / "o.json", encoding="utf-8"))["city"]
+    assert c["a"]["scenes"] == 20 and c["a"]["slow"][0] == -12.5
+
+
+def test_the_interval_draws_logs_not_scenes():
+    log = np.repeat(["a", "b"], 50)
+    d = np.where(log == "a", 1.0, -1.0)
+    assert RD.boot(d, log) == [0.0, -1.0, 1.0]                              # two logs that disagree say nothing, however many scenes they hold
+    m, lo, hi = RD.boot(np.r_[np.ones(50), np.full(50, np.nan)], log)
+    assert m == 1.0 and hi == 1.0
+
+
+def test_picks_of_other_scenes_are_refused(pack):
+    P, f, arm = pack
+    q = arm("a.npz", 1)
+    with pytest.raises(SystemExit):
+        RD.picks({**P, "token": P["token"][::-1]}, q)
+
+
+def test_runner_and_gate_name_the_same_options():
+    """The launch script's own literals against the gate's."""
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    p = os.path.join(here, "TanitAD Research Lab/Architecture & Inference/Research/2026-12-24-hact/thor/run_h2.sh")
+    if not os.path.exists(p):
+        pytest.skip("run script not in this tree")
+    s = open(p, encoding="utf-8").read()
+    got = dict(re.findall(r'"--([a-z-]+)", "([^"]+)"', s))
+    assert {k: got.get(k) for k in G.RECIPE} == G.RECIPE

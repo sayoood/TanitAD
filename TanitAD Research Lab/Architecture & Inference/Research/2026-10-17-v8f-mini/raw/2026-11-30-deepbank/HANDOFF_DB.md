@@ -863,3 +863,7 @@
 - Weak point: turn command followed less often (minus 2.9 to 3.3 points), driving direction compliance -0.94. Needs a term in what HAct learns (PI decision).
 - Next, needs the PI's go: `DRAFT_CARD_HACT_IMAGINE.md` (arm A on top of PL, about 4.5 h). Then all navtrain scenes with the arm that is ahead.
 - Thor /home/nvidia/hact: work_nt keeps packs, picks, devkit rows; its features are deleted (re-creatable in 20 min). work/p26x64 (17 GB) kept for arm A.
+### 2026-12-25T1203Z MM: H-HACT2-1 sealed
+- PI go "Analyze all weaknisses, improve them then retrain ... 95 + score". Diagnosis `DIAGNOSIS_HACT_WEAKNESS.md`, card `PREREG_HACT2.md`, code `stack/tanitad/models/hact2.py`, `stack/scripts/hact2_{data,train,gate,read}.py`, tests `test_hact2.py`, `test_hact2_gate.py`.
+- Thor /home/nvidia/hact: `stage2.sh TAP` makes image cells and packs of the first comparison, `ship_commit.sh` + `suite_h2.sh` + `run_h2.sh Wa0 Ca0` run it, `read_s1.sh` reads it on D. Then `fans_x.sh` for the other 57,814 training scenes (remove the stand-in work2/x.done first), their cells (work2/px, `--basis p1/basis.npz`), pack x, and `run_h2.sh Wf0 Wf1` or `Cf0 Cf1`.
+- navtest is read only if the card's bar 3 passes.

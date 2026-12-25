@@ -1,0 +1,532 @@
+#!/usr/bin/env python3
+"""The launch gate of the HAct 2 trainer. Suite check, pass file and argv rules are ``hact_gate.py``'s (and through it ``launch_gate.py``'s); this file adds the profiles and the checks of the second version.
+
+    hact2_gate.py suite  --tree T --baseline B --commit C --want-tree SHA --out DIR                 G-SUITE, CPU only, shared by all arms of one commit
+    hact2_gate.py run    --profile h2-W0 --argv-file F --tree T --commit C --want-tree SHA --suite DIR/G-SUITE.json --out DIR
+    hact2_gate.py exec   --pass-file F --argv-file F            verify, then the trainer on exactly that argv
+
+Seven checks, each also with a fault planted on purpose; a fault that is not caught FAILS the gate."""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import sys
+import tempfile
+import time
+
+import numpy as np
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STACK = os.path.dirname(HERE)
+for _p in (HERE, STACK):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import hact2_train as TR  # noqa: E402
+import hact_gate as G  # noqa: E402
+import launch_gate as L  # noqa: E402
+from tanitad.models import hact2 as H  # noqa: E402
+
+result, CHECKS = G.result, G.CHECKS
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0",
+          "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
+#: W = the world model at three clocks; C = the matched control that reads the present map at every future place; a = the 25,163 scenes of the first version, f = all training scenes
+PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, seed=str(s), passes=p), "max_hours": h, "scenes": sc}
+            for n, fut in (("W", "imagined"), ("C", "copy")) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+#: what no lever sets, as literals, so that a changed default is seen
+MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25, w_sel=1.0)
+CLOCKS = {"CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)}
+WEIGHTS = {"w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",)}
+FIXED = {"sel": 1.0, "com": 0.05, "prog": 0.1}
+TERMS = {"imagined": tuple(FIXED) + sum(WEIGHTS.values(), ())}
+TERMS["copy"] = tuple(t for t in TERMS["imagined"] if t not in ("occ_O", "occ_T") and not t.startswith("see_"))
+LIVE_STEPS = 60
+
+
+def argv_refusals(prof: dict, argv: list, tap: str) -> list:
+    """The first version's rules on this trainer's options. The encoder block is the card's, given to the gate by its own argument."""
+    old = G.TR
+    try:
+        G.TR = TR
+        return G.argv_refusals({"expect": {**prof["expect"], "tap": tap}}, argv)
+    finally:
+        G.TR = old
+
+
+def check_hyg(fit_cls=TR.FitConfig, model_cls=H.HAct2Config) -> dict:
+    old = G.TR
+    try:
+        G.TR = TR
+        return G.check_hyg(fit_cls, model_cls)
+    finally:
+        G.TR = old
+
+
+# ------------------------------------------------------------------------------------------------ G-DVB
+def price(m, b: dict, what: str) -> float:
+    """What one broken wish costs, read off the loss: two plans of equal true score, the pick (its key is far ahead) breaks the wish, the other does not."""
+    q = {k: v[:1] for k, v in b.items()}
+    for k in ("cand", "base", "off_cmd", "pdms", "ddc", "t_fail", "prog", "com", "cand_ok"):
+        q[k] = q[k][:, :1].repeat(1, 2, *[1] * (q[k].dim() - 2)).clone()
+    q["base"], q["cand_ok"] = q["base"].new_tensor([[300.0, -300.0]]), torch.ones_like(q["cand_ok"])
+    q["off_cmd"], q["ddc"], q["log_ok"] = torch.zeros_like(q["off_cmd"]), torch.ones_like(q["ddc"]), torch.ones_like(q["log_ok"])
+    q["log_xy"] = q["log_xy"].clone()
+    q["log_xy"][:, 7] = q["cand"][:, 0, 7]
+    if what == "p_cmd":
+        q["off_cmd"][:, 0] = 1
+    elif what == "p_dir":
+        q["ddc"][:, 0] = 0
+    else:
+        q["cand"][:, 0, 7, 1] += 4.0
+    keep, m.cfg.base_drop = m.cfg.base_drop, 0.0                           # the pick must stay put; hidden rankings are measured on their own
+    v = float(m.loss(q)["sel"])
+    m.cfg.base_drop = keep
+    return round(v / (4.0 if what == "p_hum" else 1.0), 5)
+
+
+def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) -> dict:
+    """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
+    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch))
+    m, opt, ema = TR.build(c, device)
+    v, total = {}, TR.steps_total(d.n, c)
+    init = [p.detach().cpu() for p in m.parameters()]
+    same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(TR.build(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
+    v["seed"] = same[0] if len(same) == 1 and torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=same[0]), 0)) else None
+    v["d"], v["enc_depth"], v["wm_depth"] = m.pos.shape[0], len(m.enc), len(m.wm[0].blocks) if len({len(w.blocks) for w in m.wm}) == 1 else None
+    v["tap"] = d.rec["tap"]
+    v["passes"] = total // (d.n // c.batch)
+    peak = max(range(0, 2000), key=lambda s: TR.lr_at(s, 10 ** 6, c))
+    v["warmup"] = peak if TR.lr_at(peak, 10 ** 6, c) == TR.lr_at(peak - 1, 10 ** 6, c) or peak else None
+    v["warmup"] = next(s for s in range(2000) if TR.lr_at(s, 10 ** 6, c) >= TR.lr_at(peak, 10 ** 6, c)) + 1
+    seen, types = {}, set()
+    hook = m.fuse.register_forward_hook(lambda mod, i, o: types.add(o.dtype))
+    before = {k: p.clone() for k, p in ema.items()}
+
+    def look(mm, lo, step):
+        seen["lo"], seen["g"] = lo, float(torch.sqrt(sum(p.grad.float().pow(2).sum() for p in mm.parameters() if p.grad is not None)))
+    big = 10 ** 6 // (d.n // c.batch) * (d.n // c.batch)                    # far beyond the averaging's ramp; the learning rate is read from its rule below
+    TR.train_step(m, opt, ema, d, c, big, look)
+    hook.remove()
+    v["precision"] = {torch.bfloat16: "bf16", torch.float32: "fp32"}.get(next(iter(types)) if len(types) == 1 else None)
+    v["batch"] = int(seen["lo"]["out"]["score"].shape[0])
+    v["lr"], v["wd"] = max(TR.lr_at(s, 10 ** 6, c) for s in range(2000)), opt.param_groups[0]["weight_decay"]
+    k = "fuse.weight"
+    p = m.state_dict()[k]
+    v["ema"] = round(1 - ((ema[k] - before[k]).double().abs().sum() / (p - before[k]).double().abs().sum()).item(), 4)
+    rows = torch.arange(min(64, d.n), device=device)
+    cols = d.choose(rows, c.k_top, c.k_rand, torch.Generator(device=device).manual_seed(0))
+    srt, lead = d.key[rows].argsort(-1, descending=True), 0
+    while lead < cols.shape[1] and torch.equal(cols[:, lead], srt[:, lead]):
+        lead += 1
+    v["k_top"], v["k_rand"] = lead, cols.shape[1] - lead
+    if bool((cols.sort(-1).values.diff(dim=-1) == 0).any()) or not bool(d.ok[rows].gather(1, cols).all()):
+        v["k_rand"] = None                                                 # a plan twice, or one the planner had dropped
+    m, opt, ema = TR.build(c, device)
+    nf = 2 if c.future == "copy" else len(H.FRAME_T)
+    with torch.no_grad():
+        X, y, hid = [], [], []
+        for i in range(20):                                                # the weight of every term: total against the terms on 20 small batches
+            torch.manual_seed(i)
+            q = d.batch(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, d.choose(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, 2, 4, torch.Generator(device=device).manual_seed(i)), nf)
+            q["pdms"], q["prog"] = q["pdms"] * (0.2 + 0.05 * i), q["prog"] * (1 + 0.1 * i)
+            lo = m.loss(q)
+            hid += (lo["out"]["base"].abs().amax(-1) == 0).tolist()
+            f = {t: float(lo[t].double()) for t in lo if t != "out"}
+            X.append([sum(f.get(t, 0.0) for t in ts) for ts in WEIGHTS.values()])
+            y.append(f["total"] - sum(w * f[t] for t, w in FIXED.items()))
+        X, y = np.array(X), np.array(y)
+        live = np.abs(X).max(0) > 0
+        w = np.zeros(len(WEIGHTS))
+        s = np.abs(X[:, live]).max(0)
+        w[live] = np.linalg.lstsq(X[:, live] / s, y, rcond=None)[0] / s
+        v.update({k: float(np.round(x, 7)) if ok else getattr(c, k) for k, x, ok in zip(WEIGHTS, w, live)})
+        v["base_drop"] = c.base_drop if abs(np.mean(hid) - c.base_drop) < 0.15 and (c.base_drop > 0 or not any(hid)) else round(float(np.mean(hid)), 3)      # 120 scenes
+        for what in ("p_cmd", "p_dir", "p_hum"):
+            v[what] = price(m, q, what)
+        o = m.score(**TR.score_inputs(q))
+        v["future"] = "copy" if all(torch.equal(f[:, h], z) for f, z in zip(o["fut"], o["z"]) for h in range(f.shape[1])) else "imagined"
+        frozen = {n for n, p in m.named_parameters() if not p.requires_grad}
+        if frozen != ({n for n, _ in m.named_parameters() if n.startswith(("wm.", "see."))} if v["future"] == "copy" else set()):
+            v["future"] = f"{v['future']} with the wrong frozen parts"
+        v["_steps"] = [f.shape[1] for f in o["fut"]]
+    whole = m.loss
+    m.loss = lambda q: (lambda r: {**r, "total": r["total"] * 1e4})(whole(q))     # the clip shows only on a gradient above it
+    out = TR.train_step(m, opt, ema, d, c, 1, look)
+    v["clip"] = round(seen["g"], 3) if float(out["grad_norm"]) > seen["g"] + 1e-3 else None
+    v["_model"] = {k: getattr(m.cfg, k) for k in MODEL}
+    return v
+
+
+ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.0, base_drop=0.0, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+           clip=0.5, ema=0.99, precision="fp32")
+
+
+def compare(declared: TR.FitConfig, got: dict) -> list:
+    why = []
+    for f in dataclasses.fields(TR.FitConfig):
+        want, have = getattr(declared, f.name), got.get(f.name, "NOT MEASURED")
+        ok = have == want
+        if f.name == "ema":
+            ok = isinstance(have, float) and abs(have - want) <= 0.1 * (1 - want) + 1e-4
+        elif f.type == "float" and isinstance(have, (int, float)):
+            ok = abs(have - want) <= 0.03 * abs(want) + 1e-6
+        if not ok:
+            why.append(f"{f.name}: declared {want}, built {have}")
+    why += [f"model value {k}: {v} is not the card's {MODEL[k]}" for k, v in got["_model"].items() if v != MODEL[k]]
+    why += [f"{k} is {getattr(H, k)}, the card says {v}" for k, v in CLOCKS.items() if getattr(H, k) != v]
+    return why + ([] if got["_steps"] == list(CLOCKS["ROLL"]) else [f"steps rolled {got['_steps']}"])
+
+
+def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str) -> tuple[dict, dict]:
+    got = measure(c, packs, cells, device)
+    ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
+    miss = []
+    for f in dataclasses.fields(TR.FitConfig):
+        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined"}[f.name]
+        if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
+            continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
+        if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}), packs, cells, device, 100))):
+            miss.append(f"{f.name} built as {a} was not seen")
+    if not any(w.startswith("tap:") for w in compare(dataclasses.replace(c, tap="x"), got)):
+        miss.append("another encoder block was not seen")
+    return ev, {"planted": "each lever built with another value than declared", "caught": not miss, "missed": miss}
+
+
+# ------------------------------------------------------------------------------------------------ G-LIVE
+def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None) -> tuple[dict, str]:
+    """A real-data smoke of the real loop: every loss term present and finite, every trained parameter reached by a gradient, frozen ones by none."""
+    out = tempfile.mkdtemp(prefix="live_", dir=a.out)
+    b = argparse.Namespace(**{**vars(a.args), "out": out, "probe_steps": steps})
+    g, terms, frozen = {}, {}, {}
+
+    def look(m, lo, step):
+        for k, v in lo.items():
+            if k != "out":
+                terms.setdefault(k, []).append(float(v.detach()))
+        for n, p in m.named_parameters():
+            d = g if p.requires_grad else frozen
+            d[n] = d.get(n, 0.0) + (float(p.grad.abs().sum()) if p.grad is not None else 0.0)
+    old = H.HAct2.loss, TR.build
+    try:
+        if mutate == "term":                                               # the failure times leave the loss, and nothing says so
+            def loss(self, q):
+                lo = old[0](self, q)
+                lo["total"] = lo["total"] - self.cfg.w_haz * lo.pop("haz")
+                return lo
+            H.HAct2.loss = loss
+        if mutate == "dead":                                               # a trained part that no loss reaches
+            def bld(cc, dev):
+                m, opt, ema = old[1](cc, dev)
+                f = m.idm.forward
+                m.idm.forward = lambda *x: f(*x).detach()
+                return m, opt, ema
+            TR.build = bld
+        r = TR.run(b, look)
+    finally:
+        H.HAct2.loss, TR.build = old
+    why = [f"loss term {k} is absent" for k in TERMS[c.future] if k not in terms]
+    why += [f"undeclared loss term {k}" for k in terms if k not in TERMS[c.future] + ("total",) and not k.startswith("m_")]
+    why += [f"{k} is not finite" for k, v in terms.items() if not np.isfinite(v).all()]
+    why += [f"loss term {k} is 0 on every step" for k in TERMS[c.future] if k in terms and not np.any(terms[k])]
+    why += [f"no gradient reaches {n}" for n, v in g.items() if not v > 0]
+    why += [f"a frozen part took a gradient: {n}" for n, v in frozen.items() if v != 0.0]
+    if c.future == "copy" and not frozen:
+        why.append("the arm without imagination has no frozen part")
+    n_sc = sum(len(np.load(p)["token"]) for p in a.args.packs.split(","))
+    n_steps = TR.steps_total(n_sc, c)
+    if not a.prof["scenes"][0] <= n_sc <= a.prof["scenes"][1]:
+        why.append(f"{n_sc} scenes are not the profile's {a.prof['scenes']}")
+    det = {"terms_first_last": {k: [round(v[0], 5), round(v[-1], 5)] for k, v in terms.items()}, "trained_tensors": len(g), "frozen_tensors": len(frozen), "s_per_step": round(r["s_per_step"], 4), "scenes": n_sc,
+           "steps": n_steps, "projected_hours": round(r["s_per_step"] * n_steps / 3600, 2), "smallest_gradient_sum": min(g.values())}
+    if mutate is None and det["projected_hours"] > a.prof["max_hours"]:
+        why.append(f"projected {det['projected_hours']} h is above the {a.prof['max_hours']} h this run may take")
+    p = os.path.join(out, "probe.pt")
+    if mutate is not None:
+        os.remove(p)
+    return result("G-LIVE", why, det), p
+
+
+# ------------------------------------------------------------------------------------------------ G-CLOCK
+def check_clock(P: dict, relabel, keys: list, index: dict) -> dict:
+    """Paths, places, boxes, failure times and true scores belong to the scene and to the time they claim."""
+    why, n = [], len(P["token"])
+    ok = P["log_ok"][:, :8].astype(bool)
+    d = np.linalg.norm(P["log_xy"][:, :8] - P["human"][:, :, :2], axis=-1)[ok]
+    if not float(np.nanquantile(d, 0.999)) < 0.1:
+        why.append(f"the driven path is {np.nanquantile(d, 0.999):.2f} m from the devkit's human path (99.9 %)")
+    for h, j in ((2, 1), (3, 3), (4, 7), (5, 11)):                          # the car's place at 1, 2, 4, 6 s, from the log's poses, against the driven path
+        w = P["pose_ok"][:, h] & P["log_ok"][:, j].astype(bool)
+        e = float(np.abs(P["pose"][w, h, :2] - P["log_xy"][w, j]).max())
+        if e > 0.01:
+            why.append(f"the place of frame {h} is {e:.2f} m off")
+    bad = 0
+    for i in np.random.default_rng(2).choice(n, min(4000, n), replace=False):
+        r = index[str(P["token"][i])]
+        bad += sum(P["frames"][i, h] >= 0 and tuple(keys[P["frames"][i, h]]) != (r["log"], r["pos"] + j) for h, j in enumerate((-1, 0, 2, 4, 8, 12)))
+    if bad:
+        why.append(f"{bad} frames are another log or time")
+    t, f = P["terms"], P["t_fail"]
+    if ((f[..., 0] < 255) != (t[..., 1] < 1)).any() or ((f[..., 1] < 255) != (t[..., 0] < 1)).any() or ((f[..., 2] < 255) != (t[..., 2] < 1)).any():
+        why.append("failure times and true scores disagree")
+    m = (t[..., 0] * t[..., 1]).astype(np.float64)
+    q, r = P["prog"] * m, P["ref"][:, None].astype(np.float64)
+    ep = np.where(np.maximum(q, r) > 5, q / np.maximum(np.maximum(q, r), 1e-9), (m != 0) * 1.0)
+    if np.abs(ep - t[..., 4]).max() > 2e-3:
+        why.append(f"progress and reference distance do not give the true progress score (off by {np.abs(ep - t[..., 4]).max():.3f})")
+    # a road user that moves in the boxes and hits a plan: the first time a plan's collision is recorded, some box must be close to the car
+    i = np.random.default_rng(0).choice(n, min(40, n), replace=False)
+    dy = float(np.nan_to_num(np.abs(relabel(P, i) - t[i]), nan=9.0).max())
+    if dy > 1e-6:
+        why.append(f"scoring {len(i)} scenes again gives other scores (up to {dy:.3f})")
+    near = contact(P)
+    if not near["share"] > 0.9:                                             # 0.974 (R2) and 0.985 (R1) measured; with the next scene's road users 0.49 and 0.68
+        why.append(f"only {near['share']:.3f} of the recorded collisions have a road user at the car at that time")
+    return result("G-CLOCK", why, {"driven_vs_devkit_q999_m": float(np.nanquantile(d, 0.999)), "rescored_scenes": len(i), "rescored_max_difference": dy, "collisions": near})
+
+
+def contact(P: dict, k: int = 1500) -> dict:
+    """At the half second nearest to a plan's first recorded collision: distance from the car's middle to the nearest road user's box, against the reach of the car."""
+    from tanitad.models.hact import resample_matrix
+    R = resample_matrix().double().numpy()
+    s, j = np.nonzero(P["t_fail"][..., 1] < 41)
+    if not len(s):
+        return {"n": 0, "share": 0.0}
+    o = np.random.default_rng(1).choice(len(s), min(k, len(s)), replace=False)
+    hit = 0
+    for a, b in zip(s[o], j[o]):
+        h = int(np.clip(round(P["t_fail"][a, b, 1] / 5), 0, 8))
+        xy = np.concatenate([np.zeros((1, 2)), R @ P["fan"][a, b].astype(np.float64)])
+        d = np.diff(xy, axis=0)[max(h - 1, 0)]
+        u = d / max(np.linalg.norm(d), 1e-6) if np.linalg.norm(d) > 0.1 else np.array([1.0, 0.0])
+        mid = xy[h] + 1.46 * u                                              # middle of the car, 5.2 m x 2.3 m
+        B, w = P["box"][a, :, h].astype(np.float64), P["box_ok"][a, :, h]
+        if w.any():
+            c, si, e = np.cos(B[w, 2]), np.sin(B[w, 2]), mid - B[w, :2]
+            q = np.hypot(np.maximum(np.abs(c * e[:, 0] + si * e[:, 1]) - B[w, 3] / 2, 0), np.maximum(np.abs(-si * e[:, 0] + c * e[:, 1]) - B[w, 4] / 2, 0))
+            hit += q.min() < 2.85 + 1.0 + 0.25 * np.linalg.norm(d) * 2 * 0.5
+    return {"n": len(o), "share": round(hit / len(o), 4)}
+
+
+def clock_faults(P: dict) -> dict:
+    r = np.roll(np.arange(len(P["token"])), 1)
+    f = P["frames"].copy()
+    f[:, 2] = P["frames"][:, 3]
+    return {"the 2 s frame in the 1 s slot": {**P, "frames": f}, "driven path of the next scene": {**P, "human": P["human"][r]}, "scores of the next scene": {**P, "terms": P["terms"][r]},
+            "road users of the next scene": {**P, "box": P["box"][r], "box_ok": P["box_ok"][r], "box_t": P["box_t"][r]}, "reference distance of the next scene": {**P, "ref": P["ref"][r]}}
+
+
+def check_cells(cells: str, weights: str, items: list, rows: np.ndarray, shift: int = 0) -> list:
+    """The cell file holds the pictures it claims: some frames are read and encoded again."""
+    import hact_data as D
+    import hact2_data as D2
+    st = TR.cells_record(cells)
+    f, q = np.load(cells, mmap_mode="r"), np.load(os.path.join(os.path.dirname(cells), "basis.npz"))
+    m = D2.encoder(weights, st["tap"]).cuda().to(torch.bfloat16)
+    mean, std = torch.tensor(D.MEAN).view(1, 3, 1, 1).cuda(), torch.tensor(D.STD).view(1, 3, 1, 1).cuda()
+    fr, e = D.Frames([(tuple(k), tuple(v)) for k, v in items]), []
+    with torch.inference_mode():
+        for i in rows:
+            im = fr[int(i)][1][None]
+            y = m.forward_features(((im.permute(0, 3, 1, 2).cuda().float() / 255 - mean) / std).to(torch.bfloat16))[:, -26 * 64:].float()
+            y = D.reduced(y, *(torch.from_numpy(q[k]).cuda() for k in ("mu", "v", "sd")))[0].cpu().numpy()
+            e.append(np.corrcoef(y.ravel(), f[int(i) + shift].astype(np.float32).ravel())[0, 1])
+    return [] if min(e) > 0.995 else [f"a frame encoded again does not match its row (correlation {min(e):.3f})"]
+
+
+def relabeller():
+    f = G.relabeller()
+    return f
+
+
+# ------------------------------------------------------------------------------------------------ G-EVAL, G-CKPT
+def check_eval(probe: str, a, perturb: bool = False) -> dict:
+    """The reader's loader rebuilds the trained model: same configuration, same scores bit for bit; without HAct the planner's own pick comes out."""
+    k = torch.load(probe, map_location="cpu", weights_only=False)
+    ref = H.HAct2(TR.model_config(TR.FitConfig(**k["fit"])))
+    ref.load_state_dict(k["ema"], strict=True)
+    ref = ref.to(a.args.device).eval()
+    m, _ = TR.load_model(probe, a.args.device)
+    if perturb:
+        with torch.no_grad():
+            m.read[1].haz.weight.add_(1e-2)
+    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8)
+    s = [TR.infer(q, d) for q in (ref, m)]
+    why = [] if all(np.array_equal(s[0][q], s[1][q]) for q in s[0]) else ["the reader's model does not give the trainer's scores"]
+    if m.built_levers() != ref.built_levers():
+        why.append("the reader builds another model")
+    b = torch.where(d.ok, d.base.double(), float("-inf")).cpu().numpy()
+    if not np.array_equal(b.argmax(1), np.load(a.args.packs.split(",")[0])["pick"][: d.n]):
+        why.append("the pick without HAct is not the planner's pick")
+    if np.array_equal(np.where(np.isfinite(b), s[0]["score"], 0), np.where(np.isfinite(b), b, 0)):
+        why.append("the smoke's model changes no score, so this check saw nothing")
+    return result("G-EVAL", why)
+
+
+def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False) -> dict:
+    """Two steps in one go against one, save, load, one: the same weights bit for bit (CPU, full precision, four scenes per step)."""
+    c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2)
+    d, end = TR.Scenes(packs, cells, "cpu", limit=10), []
+    with tempfile.TemporaryDirectory() as td:
+        for split in (False, True):
+            m, opt, ema = TR.build(c, "cpu")
+            for s in range(2):
+                if split and s == 1:
+                    p = os.path.join(td, "c.pt")
+                    TR.save(p, m, opt, ema, c, s, d.rec)
+                    k = torch.load(p, weights_only=False)
+                    m, opt, ema = TR.build(dataclasses.replace(c, seed=c.seed + 5), "cpu")
+                    m.load_state_dict(k["model"])
+                    if not forget_opt:
+                        opt.load_state_dict(k["opt"])
+                    ema = k["ema"]
+                TR.train_step(m, opt, ema, d, c, s)
+            end.append({**{"m." + n: v.clone() for n, v in m.state_dict().items()}, **{"e." + n: v.clone() for n, v in ema.items()}})
+    bad = [n for n in end[0] if not torch.equal(end[0][n], end[1][n])]
+    return result("G-CKPT", [f"{len(bad)} tensors differ after a restart, e.g. {bad[0]}"] if bad else [], {"tensors": len(end[0])})
+
+
+# ------------------------------------------------------------------------------------------------ the pass file
+def data_print(args) -> dict:
+    files = {f"pack{i}": p for i, p in enumerate(args.packs.split(","))}
+    for i, c in enumerate(args.cells.split(",")):
+        files.update({f"cells{i}": c, **{f"{k.split('.')[0]}{i}": os.path.join(os.path.dirname(c), k) for k in ("rig.npy", "state.json", "basis.npz")}})
+    return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
+
+
+def cmd_run(a) -> int:
+    a.prof, argv = PROFILES[a.profile], L.load_argv_file(a.argv_file)
+    os.makedirs(a.out, exist_ok=True)
+    why0 = argv_refusals(a.prof, argv, a.tap)
+    if why0:
+        print("ZZHACTGATE-REFUSED " + " | ".join(why0))
+        return 3
+    tsha = L.tree_digest(L.tree_manifest(os.path.dirname(STACK)))
+    if tsha != a.want_tree or os.path.realpath(a.tree) != os.path.realpath(os.path.dirname(STACK)):
+        print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
+        return 3
+    a.args = TR.parser().parse_args(argv)
+    c, pk, ce, dev = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device
+    E, F, t0, probe = {}, {}, time.time(), {}
+
+    def do(name, fn):
+        t = time.time()
+        try:
+            E[name], F[name] = fn()
+        except (Exception, SystemExit) as e:  # noqa: BLE001 -- a check that could not run is not a pass
+            E[name], F[name] = result(name, [f"did not run: {type(e).__name__}: {str(e)[:300]}"]), {"caught": False}
+        E[name]["wall_s"] = round(time.time() - t, 1)
+        print(f"[hact2 gate] {name} {E[name]['status']} | planted fault caught: {F[name].get('caught')} | {E[name]['reasons'][:3]} {F[name].get('missed') or ''}", flush=True)
+
+    def g_hyg():
+        ev = check_hyg()
+        if os.path.exists(os.path.join(a.args.out, "final.pt")):
+            ev = result("G-HYG", ev["reasons"] + ["the run folder already holds a finished model"])
+        return ev, {"planted": "a configuration that takes anything", "caught": check_hyg(G.LaxFit)["status"] == "FAIL"}
+
+    def g_live():
+        ev, probe["p"] = live(a, c)
+        red = {k: live(a, c, s, k)[0]["reasons"] for k, s in (("term", 6), ("dead", 12))}
+        return ev, {"planted": "the failure times dropped; a head that no loss reaches", "reasons": {k: v[:3] for k, v in red.items()},
+                    "caught": any("term haz" in x for x in red["term"]) and any("idm" in x for x in red["dead"])}
+
+    def g_clock():
+        import hact_data as D
+        rl, idx = relabeller(), D.token_index()
+        why, det, got = [], {}, {}
+        packs, cf = pk.split(","), ce.split(",")
+        for i, p in enumerate(packs):
+            q = cf[min(i, len(cf) - 1)]
+            items = json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"]
+            P, keys = dict(np.load(p)), [k for k, _ in items]
+            ev = check_clock(P, rl, keys, idx)
+            why, det[os.path.basename(p)] = why + ev["reasons"], ev["details"]
+            rows = np.random.default_rng(1).choice(P["frames"][P["frames"] >= 0], 12, replace=False)
+            why += check_cells(q, a.weights, items, rows)
+            if i == 0:
+                got = {k: check_clock(x, rl, keys, idx)["reasons"] for k, x in clock_faults(P).items()}
+                got["pictures one row off"] = check_cells(q, a.weights, items, np.minimum(rows, len(items) - 2), 1)
+        return result("G-CLOCK", why, det), {"planted": list(got), "caught": all(got.values()), "reasons": got}
+    do("G-HYG", g_hyg)
+    do("G-DVB", lambda: check_dvb(c, pk, ce, dev))
+    do("G-LIVE", g_live)
+    do("G-CLOCK", g_clock)
+    do("G-EVAL", lambda: (check_eval(probe["p"], a), {"planted": "one changed weight", "caught": check_eval(probe["p"], a, True)["status"] == "FAIL"}))
+    if "p" in probe:
+        os.remove(probe["p"])
+    do("G-CKPT", lambda: (check_ckpt(c, pk, ce), {"planted": "a restart that forgets the optimiser", "caught": check_ckpt(c, pk, ce, True)["status"] == "FAIL"}))
+    s = L.read_json(a.suite)
+    if s.get("commit") != a.commit or s.get("tree_sha256") != tsha:
+        s = result("G-SUITE", ["the suite record belongs to another commit or tree"])
+    E["G-SUITE"], F["G-SUITE"] = {k: s.get(k) for k in ("check", "status", "reasons", "utc")}, s.get("planted", {"caught": False})
+    reasons = [f"{k}: {r}" for k in CHECKS for r in E[k]["reasons"]] + [f"{k}: the planted fault was not caught" for k in CHECKS if not F[k].get("caught")]
+    verdict = "PASS" if not reasons and all(E[k]["status"] == "PASS" for k in CHECKS) else "FAIL"
+    key = L.load_key(None, create=True, forbid_under=[a.tree])
+    tok = {"schema": L.GATE_SCHEMA, "kind": "launch-gate-token", "runner": "hact2_gate", "verdict": verdict, "checks": L.scrub(E), "planted_faults": L.scrub(F), "reasons": reasons,
+           "binding": {"profile": a.profile, "commit": a.commit, "tree": os.path.realpath(a.tree), "tree_sha256": tsha, "argv": argv, "argv_sha256": L.argv_sha256(argv), "data": data_print(a.args)},
+           "host": L._host(), "created_utc": L.utc_now(), "wall_s": round(time.time() - t0), "key_id": L.key_id(key)}
+    tok = json.loads(json.dumps(tok, default=str))
+    tok["hmac_sha256"] = L.sign(tok, key)
+    p = L.write_json(os.path.join(a.out, f"{verdict}_{a.commit[:12]}_{a.profile}.json"), tok)
+    print(f"ZZHACTGATE-{verdict}-{a.profile} {p} " + " | ".join(reasons[:6]))
+    return 0 if verdict == "PASS" else 1
+
+
+def token_refusals(path: str, argv: list) -> list:
+    """Why this argv may not start from this pass file (empty = it may). Everything the file binds is measured again."""
+    if not path or not os.path.isfile(path):
+        return ["no pass file"]
+    t, key = L.read_json(path), L.load_key(None, create=False)
+    why, b = [], t.get("binding") or {}
+    if t.get("runner") != "hact2_gate" or t.get("kind") != "launch-gate-token":
+        why.append("not a pass file of this gate")
+    if not L.signature_ok(t, key):
+        why.append("the signature does not verify")
+    if t.get("verdict") != "PASS":
+        why.append(f"verdict {t.get('verdict')}")
+    if b.get("argv") != argv or b.get("argv_sha256") != L.argv_sha256(argv):
+        why.append("another argv")
+    if L.tree_digest(L.tree_manifest(os.path.dirname(STACK))) != b.get("tree_sha256"):
+        why.append("another code tree")
+    if not why:
+        got = data_print(TR.parser().parse_args(argv))
+        why += [f"the data file {k} changed" for k in got if got[k] != (b.get("data") or {}).get(k)]
+    return why
+
+
+def cmd_exec(a) -> int:
+    argv = L.load_argv_file(a.argv_file)
+    why = token_refusals(a.pass_file, argv)
+    if why:
+        print("ZZHACTGATE-REFUSED " + " | ".join(why))
+        return 5
+    print("ZZHACTGATE-MATCH", flush=True)
+    os.environ["HACT_GATE_TOKEN"] = os.path.realpath(a.pass_file)
+    os.execv(sys.executable, [sys.executable, os.path.join(HERE, "hact2_train.py"), *argv])
+    return 99
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    p = sp.add_parser("suite")
+    for f in ("tree", "baseline", "commit", "want-tree", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--workers", type=int, default=5)
+    p = sp.add_parser("run")
+    p.add_argument("--profile", required=True, choices=sorted(PROFILES))
+    for f in ("argv-file", "tree", "commit", "want-tree", "suite", "out", "weights", "tap"):
+        p.add_argument("--" + f, required=True)
+    p = sp.add_parser("exec")
+    p.add_argument("--pass-file", required=True)
+    p.add_argument("--argv-file", required=True)
+    a = ap.parse_args(argv)
+    if a.cmd == "suite":
+        G.OWN = ("test_hact2", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
+        return G.cmd_suite(a)
+    return {"run": cmd_run, "exec": cmd_exec}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
