@@ -147,6 +147,55 @@ def test_levels_that_speak_through_what_they_predict():
         M.HAct2Config(say="loud")
 
 
+def test_room_is_the_metres_between_the_car_carried_on_and_the_nearest_road_user():
+    pose = torch.zeros(1, 2, 8, 4)
+    pose[0, 0, :, 0], pose[0, 0, :, 3] = torch.arange(1, 9) * 5.0, 10.0      # 10 m/s straight on; the second plan stands at the start
+    def one(x, y, th=0.0, L=4.0, W=2.0, to=None, seen=slice(None)):
+        b, o = torch.zeros(1, 1, 11, 5), torch.zeros(1, 1, 11, dtype=torch.bool)
+        b[0, 0] = torch.tensor([x, y, th, L, W])
+        if to is not None:
+            b[0, 0, :, 0] = x + torch.tensor(M.T_BOX) * to
+        o[0, 0, seen] = True
+        return M.room(pose, b, o)[0]
+    r = one(60.0, 0.0)                                                       # a standing car, its rear at 58 m: the front reaches 4.05 + 9 ahead of the axle within the check
+    assert torch.allclose(r[0], (58 - 4.05 - 9 - pose[0, 0, :, 0]).clamp(0, 3)) and (r[1] == 3).all()
+    assert torch.allclose(one(20.0, 1.15 + 1.0 + 0.7)[0, 2:4], torch.tensor([0.7, 0.7]), atol=1e-5)       # beside: only the gap between the sides counts
+    assert torch.allclose(one(20.0, 1.15 + 2.0 + 0.4, th=np.pi / 2)[0, 2:4], torch.tensor([0.4, 0.4]), atol=1e-5)      # turned across: its length counts
+    assert torch.allclose(one(4.05 + 2 + 2.0, 0.0, to=10.0)[0, :7], torch.tensor(2.0), atol=1e-4)         # 2 m ahead and as fast: the room stays; it moves while the car is carried on
+    assert (one(20.0, 0.0, seen=slice(0, 0))[0] == 3).all()                  # nobody recorded there
+    a, b = one(20.0, 2.5, th=0.3), M.rect_gap(torch.tensor([15.0 + (M.FRONT + M.REAR) / 2, 0.0]), torch.tensor(0.0), torch.tensor([(M.FRONT - M.REAR) / 2, M.HALF]), torch.tensor([20.0, 2.5]), torch.tensor(0.3), torch.tensor([2.0, 1.0]))
+    assert a[0, 2] <= b + 1e-5
+
+
+def test_a_plan_looks_where_the_cars_sides_will_be(monkeypatch):
+    seen, old = [], M.ground_uv
+    monkeypatch.setattr(M, "ground_uv", lambda p, *r: (seen.append(p.detach()), old(p, *r))[1])
+    b = batch()
+    b["cand"] = torch.stack([torch.arange(1, 13) * 4.0, torch.zeros(12)], -1).expand(3, 5, 12, 2).clone()     # 8 m/s straight on
+    for ahead, want in (("middle", {(8.05, 0.0), (12.05, 0.0)}), ("corners", {(x, y) for x in (8.05, 12.05) for y in (-1.15, 0.0, 1.15)})):
+        seen.clear()
+        model(ahead=ahead).score(**TR.score_inputs(b))
+        q = seen[0][0, 0, 0] - torch.tensor([4.0, 0.0])                      # first step of O, from the rear axle
+        assert {(round(float(x), 2), round(float(y), 2) + 0.0) for x, y in q if x > 4.5} == want
+
+
+def test_the_arm_with_room_learns_it_and_the_others_do_not_change():
+    b = batch()
+    m, g = model(say="factors", w_sel=0.0), model(say="factors", w_sel=0.0, ahead="corners", w_gap=0.2)
+    lo = g.loss(b)
+    assert "gap" not in m.loss(b) and torch.isfinite(lo["gap"]) and lo["out"]["gap"].shape == (3, 5, 8) and g.read[0].n_pt == 12 and m.read[0].n_pt == 8
+    assert all(float(torch.autograd.grad(lo["gap"], r.p[0].weight, retain_graph=True)[0].abs().sum()) > 0 for r in g.read[:2]) and (lo["out"]["gap"].std(-1) > 0).all()      # it teaches what is read at every step
+    lo["total"].backward()
+    assert all(float(r.room.weight.grad.abs().sum()) > 0 for r in g.read[:2]) and g.read[2].room is None and all(r.room is None for r in m.read)
+    assert not any(".room." in n for n, _ in m.named_parameters())
+    with torch.no_grad():
+        q = {**b, "box": b["box"] + 50, "box_ok": torch.zeros_like(b["box_ok"])}
+        x, y = (g.score(**TR.score_inputs(v))["score"] for v in (b, q))
+        assert torch.equal(x, y)                                             # recorded road users teach, they are never read
+    with pytest.raises(ValueError):
+        M.HAct2Config(ahead="sideways")
+
+
 def test_inference_ignores_later_frames_and_labels():
     m, b = model(base_drop=0.0).eval(), batch()
     with torch.no_grad():
@@ -269,6 +318,28 @@ def test_goal_is_not_rewritten_from_below():
     assert m.goal[0].g[0].weight.grad.abs().sum() > 0 and (m.goal[1].g[0].weight.grad is None or m.goal[1].g[0].weight.grad.abs().sum() == 0) and (m.goal[2].g[0].weight.grad is None or m.goal[2].g[0].weight.grad.abs().sum() == 0)
 
 
+def test_side_data_go_to_the_scene_whose_plans_they_judge(tmp_path):
+    """Two cars at the same microsecond: each scene gets its own record; none fits, or two different ones fit -> refused, never taken."""
+    import pickle
+    import hact2_data as D2
+    g = np.random.default_rng(0)
+    def rec(ref):
+        return {"t_us": 7, "nc2": g.integers(0, 3, 149).astype(np.uint8), "t_dac": np.where(g.random(149) < .5, 255, 4).astype(np.uint8), "t_ttc": np.where(g.random(149) < .5, 255, 9).astype(np.uint8), "prog_ref": np.float32(ref)}
+    terms = lambda x: np.stack([x["nc2"] / 2, x["t_dac"] == 255, x["t_ttc"] == 255, np.ones(149), np.ones(149)], -1).astype(np.float32)
+    a, b, c = rec(33.6), rec(15.1), rec(5.0)
+    for i, r in enumerate((a, b)):
+        with open(tmp_path / f"{i}.pkl", "wb") as h:
+            pickle.dump(r, h)
+            h.write(b"cut")
+    x = D2.extras_of([str(tmp_path)])
+    assert list(x) == [7] and len(x[7]) == 2
+    for r in (a, b):
+        got, why = D2.extras_for(x[7], terms(r))
+        assert why == "" and got["prog_ref"] == r["prog_ref"]
+    assert D2.extras_for(x[7], terms(c)) == (None, "extras of other plans") and D2.extras_for(None, terms(a)) == (None, "no extras")
+    assert D2.extras_for([a, dict(a)], terms(a))[1] == "" and D2.extras_for([a, dict(a, prog_ref=np.float32(20))], terms(a)) == (None, "extras of two scenes")
+
+
 def test_the_packs_spline_is_the_models():
     import hact2_data as D2
     from tanitad.models.hact import resample_matrix
@@ -276,7 +347,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(ahead="middle", w_gap=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -354,19 +425,25 @@ def test_restart_gives_the_same_weights(files, tmp_path):
     assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
 
 
-def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path):
+@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}))
+def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path, more):
+    args = {**ARGS, **more}
     with pytest.raises(ValueError):
-        TR.FitConfig.from_dict({k: v for k, v in ARGS.items() if k != "p_dir"})
+        TR.FitConfig.from_dict({k: v for k, v in args.items() if k != "p_dir"})
     with pytest.raises(SystemExit):
         TR.parser().parse_args(["--packs", "x"])
-    c = TR.FitConfig.from_dict(ARGS)
+    c = TR.FitConfig.from_dict(args)
     m, opt, ema = TR.build(c, "cpu")
     d = TR.Scenes(files[0], files[1], "cpu", limit=3)
     TR.train_step(m, opt, ema, TR.Scenes(files[0], files[1], "cpu"), c, 0)
     TR.save(str(tmp_path / "f.pt"), m, None, ema, c, 1, d.rec)
     r, k = TR.load_model(str(tmp_path / "f.pt"), "cpu")
-    assert r.built_levers() == m.built_levers() and k["fit"] == ARGS
+    assert r.built_levers() == m.built_levers() and k["fit"] == args
+    if not more:                                                             # a run made before the two options existed is read as what it is
+        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap")}}, tmp_path / "old.pt")
+        assert TR.load_model(str(tmp_path / "old.pt"), "cpu")[0].built_levers() == m.built_levers()
     o = TR.infer(r, d, precision="fp32", batch=2)
+    assert ("gap" in o) == bool(more) and (not more or o["gap"].shape == (3, 149, 8))
     assert o["score"].shape == (3, 149) and np.isneginf(o["score"][:, 100:]).all() and np.isfinite(o["score"][:, :100]).all()
     q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4, swap=True)
     assert np.allclose(q["score"][:3, :100], o["score"][:, :100], atol=1e-5) and all((np.abs(q["ok"][i] - f["ok"][i]).max() > 1e-6) for i in range(9)) and np.allclose(q["prog"], f["prog"], atol=5)

@@ -877,3 +877,7 @@
 ### 2026-12-25T15:47Z MM: H-HACT2-1 stage 1 read, neither bar met
 - `RESULTS_HACT2_STAGE1.md`. Thor: `chain_h2b.sh` runs Qa0, Na0, the card's choice, then Pa0 or Ma0, reads into work2/READ_S2_TEACH.txt and work2/READ_S2.txt (markers ZZHACT2B_TEACHING, ZZHACT2B_READ).
 - The GPU token is only given on a card without any python job, mine too: pause the data job (YIELD_X), start the chain, resume `fans_x2.sh 5` after the launch check. Never copy over a running bash script; use a new name and `mv`.
+
+### 2026-12-25T19:53:31Z MM: H-HACT2-2 teaching read, card H-HACT2-3
+- Thor: Ma0 trains (`chain_h2c.out`, marker ZZHACT2B_READ). The full training set is packed: `work2/pack2_x.npz` (57,814 scenes, 684 logs), cells `work2/px`. `chain_full.sh ARM...` makes the full runs and their read.
+- Next, before the full run: `Ga0` or `Ha0` of `PREREG_HACT2C.md` (`run_h2.sh`), then its bars; the full run takes the options over if both hold.

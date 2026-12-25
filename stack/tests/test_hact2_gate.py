@@ -51,6 +51,15 @@ def test_the_pair_without_free_correction_differs_only_there():
             assert m == {**p, "w-sel": "0.0"} and n == {**q, "w-sel": "0.0"} and p["w-sel"] == "1.0"
 
 
+def test_the_arms_with_room_differ_only_there():
+    for sz in "af":
+        for s in "01":
+            m, n, g, h = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MNGH")
+            assert g == {**m, "ahead": "corners", "w-gap": "0.2"} and h == {**g, "future": "copy"} and m["ahead"] == n["ahead"] == "middle" and m["w-gap"] == n["w-gap"] == "0.0"
+    c = lambda n: TR.fit_config(TR.parser().parse_args(argv(n)))
+    assert "gap" in G.terms_of(c("h2-Ga0")) and "gap" in G.terms_of(c("h2-Hf1")) and "gap" not in G.terms_of(c("h2-Ma0")) and G.terms_of(c("h2-Ma0")) + ("gap",) == G.terms_of(c("h2-Ga0"))
+
+
 def test_a_configuration_takes_nothing_undeclared():
     assert G.check_hyg()["status"] == "PASS" and G.check_hyg(G.G.LaxFit)["status"] == "FAIL"
 

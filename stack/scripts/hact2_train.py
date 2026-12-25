@@ -25,7 +25,7 @@ from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "say", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm")
+MODEL = ("future", "say", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -33,6 +33,7 @@ class FitConfig:
     """Every lever of a run. No defaults: a missing or unknown key is refused."""
     future: str                # imagined | copy
     say: str                   # free | factors: how the levels speak
+    ahead: str                 # middle | corners: where a plan looks ahead of the car
     d: int                     # width of the ground state
     wm_depth: int
     enc_depth: int
@@ -48,6 +49,7 @@ class FitConfig:
     w_ref: float               # belief over the reference driver's distance
     w_sig: float
     w_idm: float
+    w_gap: float               # metres a plan leaves to the nearest road user, per step
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
     passes: int
@@ -279,8 +281,8 @@ def infer(m, data: Scenes, *, precision: str = "bf16", batch: int = 16, off: tup
         with torch.autocast(data.device.split(":")[0], torch.bfloat16, enabled=precision == "bf16"):
             o = m.score(**score_inputs(data.batch(rows, None, 2)), off=off, swap=torch.arange(len(rows), device=data.device).roll(1) if swap else None)
         out["score"].append(o["score"].double().masked_fill(~data.ok[rows], float("-inf")).cpu())
-        for k in ("ok", "ep", "prog", "p_ref"):
-            out[k].append(o[k].float().cpu())
+        for k in ("ok", "ep", "prog", "p_ref") + (("gap",) if o["gap"] is not None else ()):
+            out.setdefault(k, []).append(o[k].float().cpu())
     return {k: torch.cat(v)[o_.argsort()].numpy() for k, v in out.items()}
 
 

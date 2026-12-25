@@ -30,20 +30,28 @@ import launch_gate as L  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "ahead": "middle", "w-gap": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); a = the 25,163 scenes of the first version, f = all training scenes
 PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=str(s), passes=p, **more), "max_hours": h, "scenes": sc}
             for n, fut, say, more in (("W", "imagined", "free", {}), ("C", "copy", "free", {}), ("P", "imagined", "factors", {"p-hum": "0.0"}), ("Q", "copy", "factors", {"p-hum": "0.0"}),
-                                     ("M", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0"}), ("N", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+                                     ("M", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0"}), ("N", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0"}),
+                                     ("G", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}), ("H", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)}
-WEIGHTS = {"w_sel": ("sel",), "w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",)}
+WEIGHTS = {"w_sel": ("sel",), "w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",), "w_gap": ("gap",)}
 FIXED = {"com": 0.05, "prog": 0.1}
 TERMS = {"imagined": tuple(FIXED) + sum(WEIGHTS.values(), ())}
 TERMS["copy"] = tuple(t for t in TERMS["imagined"] if t not in ("occ_O", "occ_T") and not t.startswith("see_"))
 LIVE_STEPS = 60
+
+
+def terms_of(c: TR.FitConfig) -> tuple:
+    """The loss terms an arm must show; the room around a plan exists only in the arms that teach it."""
+    return tuple(t for t in TERMS[c.future] if t != "gap" or c.w_gap > 0)
+
+
 SAY_PARTS = ("res.", "w_cmd.", "mix")
 
 
@@ -159,6 +167,19 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
             if n in keep:
                 p.copy_(keep[n])
         v["say"] = "factors" if torch.equal(x, o["score"]) else "free"
+        pts = []                                                           # the places a plan really looks at, caught on their way into the map; three lines ahead of the car or one
+        old_uv = H.ground_uv
+        H.ground_uv = lambda p, *r: (pts.append(p.detach()), old_uv(p, *r))[1]
+        try:
+            m.score(**TR.score_inputs(q))
+        finally:
+            H.ground_uv = old_uv
+        i = int(o["pose"][:, :, 0, 3].argmax())                            # the fastest plan, first step of O
+        at, pz = pts[0].flatten(0, 1)[i, 0], o["pose"].flatten(0, 1)[i, 0].float()
+        lead = (at - pz[:2]) @ torch.stack([torch.cos(pz[2]), torch.sin(pz[2])])
+        side = (at - pz[:2]) @ torch.stack([-torch.sin(pz[2]), torch.cos(pz[2])])
+        far = lead > H.FRONT + 0.25 * float(pz[3])
+        v["ahead"] = {(2, 1): "middle", (6, 3): "corners"}.get((int(far.sum()), len(set(np.round(side[far].cpu().numpy(), 2) + 0.0)))) if float(pz[3]) > 0.5 else "the car stands, not measured"
         dead = (("wm.", "see.") if v["future"] == "copy" else ()) + (SAY_PARTS if v["say"] == "factors" else ())
         if frozen != {n for n, _ in m.named_parameters() if dead and n.startswith(dead)}:
             v["future"] = f"{v['future']} with the wrong frozen parts"
@@ -171,7 +192,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     return v
 
 
-ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 
@@ -196,7 +217,7 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str) -> tuple[dic
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
     for f in dataclasses.fields(TR.FitConfig):
-        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors"}[f.name]
+        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
         if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}), packs, cells, device, 100))):
@@ -238,10 +259,10 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
         r = TR.run(b, look)
     finally:
         H.HAct2.loss, TR.build = old
-    why = [f"loss term {k} is absent" for k in TERMS[c.future] if k not in terms]
-    why += [f"undeclared loss term {k}" for k in terms if k not in TERMS[c.future] + ("total",) and not k.startswith("m_")]
+    why = [f"loss term {k} is absent" for k in terms_of(c) if k not in terms]
+    why += [f"undeclared loss term {k}" for k in terms if k not in terms_of(c) + ("total",) and not k.startswith("m_")]
     why += [f"{k} is not finite" for k, v in terms.items() if not np.isfinite(v).all()]
-    why += [f"loss term {k} is 0 on every step" for k in TERMS[c.future] if k in terms and not np.any(terms[k])]
+    why += [f"loss term {k} is 0 on every step" for k in terms_of(c) if k in terms and not np.any(terms[k])]
     why += [f"no gradient reaches {n}" for n, v in g.items() if not v > 0]
     why += [f"a frozen part took a gradient: {n}" for n, v in frozen.items() if v != 0.0]
     if c.future == "copy" and not frozen:

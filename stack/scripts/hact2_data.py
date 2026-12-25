@@ -150,7 +150,7 @@ def cmd_feats(a):
 
 # ------------------------------------------------------------------------------------------------ pack
 def extras_of(folders: list) -> dict:
-    """{(t_us, sha of the plans): record} of the tap's files. A record cut off by a stop of the writer ends its file."""
+    """{t_us: [records]} of the tap's files: two cars can have a scene at the same microsecond (it happened once in 57,814). A record cut off by a stop of the writer ends its file."""
     out = {}
     for f in (p for d in folders for p in glob.glob(os.path.join(d, "*.pkl"))):
         with open(f, "rb") as h:
@@ -159,8 +159,20 @@ def extras_of(folders: list) -> dict:
                     r = pickle.load(h)
                 except (EOFError, pickle.UnpicklingError):
                     break
-                out[r["t_us"]] = r
+                out.setdefault(int(r["t_us"]), []).append(r)
     return out
+
+
+def extras_for(recs: list, t: np.ndarray) -> tuple:
+    """(record, why not) of the scene whose plans have the scores ``t`` [149, 5]: the record with the same verdicts on collision, road and distance for every plan. Records of one scene made twice are one record."""
+    if not recs:
+        return None, "no extras"
+    same = [x for x in recs if len(x["nc2"]) == len(t) and not (np.abs(x["nc2"] / 2 - t[:, 0]).max() > 1e-6 or ((x["t_dac"] < 255) != (t[:, 1] < 1)).any() or ((x["t_ttc"] < 255) != (t[:, 2] < 1)).any())]
+    if not same:
+        return None, "extras of other plans"
+    if any(abs(float(x["prog_ref"]) - float(same[-1]["prog_ref"])) > 0.01 for x in same):
+        return None, "extras of two scenes"
+    return same[-1], ""
 
 
 _L = {}
@@ -238,15 +250,12 @@ def _two(job):
     import torch
     torch.set_num_threads(1)
     r = D._one((tok, log, path)) if one else {}
-    x = D._W["x"].get(int(r["t_us"]) if one else int(fan[1]))
+    x, why = extras_for(D._W["x"].get(int(r["t_us"]) if one else int(fan[1])), terms)
     f = fan if one else fan[0]
     cmd = int(r["cmd"]) if one else int(fan[2])
     r = {k: v for k, v in r.items() if not k.startswith("lead_") or k in ("lead_ok", "lead_length")} if one else {}
     if x is None:
-        return {"token": tok, "why": "no extras"}
-    t = terms
-    if np.abs(x["nc2"] / 2 - t[:, 0]).max() > 1e-6 or ((x["t_dac"] < 255) != (t[:, 1] < 1)).any() or ((x["t_ttc"] < 255) != (t[:, 2] < 1)).any():
-        return {"token": tok, "why": "extras of other plans"}
+        return {"token": tok, "why": why}
     r.update(boxes(log, tok, D._W["logs"]), token=tok, off_cmd=off_command(D._W["RF"], f, cmd), ddc=(x["ddc2"] / 2).astype(np.float32),
              t_fail=np.stack([x["t_dac"], x["t_nc"], x["t_ttc"], np.where(x["ddc2"] < 2, x["t_onc"], 255)], -1).astype(np.uint8), prog=x["prog"], ref=np.float32(x["prog_ref"] * x["mult_ref"]),
              ref_xyhv=x["ref"].astype(np.float32), line=np.zeros((25, 2), np.float32) if isinstance(x["line"], str) else x["line"])

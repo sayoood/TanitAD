@@ -38,7 +38,7 @@ def cmd_infer(a) -> int:
     res = np.zeros((*z.shape, 3), np.float64)
     ok = np.isfinite(o["score"])
     res[..., 0][ok] = (o["score"] - np.where(np.isfinite(z), z, 0))[ok]
-    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"])
+    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
     print("ZZH2_INFER", a.out, len(res), "scenes, largest change of a score", float(np.abs(res).max()))
     return 0
 

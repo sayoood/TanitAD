@@ -27,6 +27,7 @@ from tanitad.models.hjepa import SIGReg
 LEVELS = ("O", "T", "S")
 FUTURE_MODES = ("imagined", "copy")
 SAY_MODES = ("free", "factors")
+AHEAD_MODES = ("middle", "corners")
 SAY_SCALE, SAY_KEY = 4.5, 0.05                                                 # "factors": sharpness as the first run learned it; weight of the planner's standardised ranking
 CLOCK = (0.5, 1.0, 2.0)                                  # seconds per step of O, T, S
 ROLL = (4, 6, 4)                                         # steps rolled: O to 2 s, T to 6 s, S to 8 s
@@ -35,9 +36,12 @@ HAZ = ("DAC", "NC", "TTC", "DDC")                        # what can go wrong at 
 HEIGHTS = (0.0, 0.9, 1.8)                                # metres above the road at which a ground cell looks into the image
 FRAME_T = (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)                # the frames a training scene brings; inference has the first two
 BINS, BIN_M = 40, 2.0                                    # belief over the reference driver's distance: 0 .. 80 m
-#: points of the car a plan looks at, in its own frame (ahead of the rear axle, left): front corners and middle, sides, rear; the last two lie ahead by 0.5 s and 1 s of its speed
+#: points of the car a plan looks at, in its own frame (ahead of the rear axle, left): front corners and middle, sides, rear; the others lie ahead by 0.5 s and 1 s of its speed
 CAR = ((FRONT, HALF), (FRONT, 0.0), (FRONT, -HALF), (1.5, HALF), (1.5, -HALF), (-1.1, 0.0))
-N_PT = len(CAR) + 2
+AHEAD = {"middle": ((0.5, 0.0), (1.0, 0.0)), "corners": ((0.5, 0.0), (1.0, 0.0), (0.5, HALF), (0.5, -HALF), (1.0, HALF), (1.0, -HALF))}      # seconds, metres left
+#: the room around a plan (``w_gap``): NAVSIM's distance check carries the car straight on for 0, 0.3, 0.6 and 0.9 s and asks whether it meets a road user there
+REAR, SWEEP, ROOM_M = -1.13, (0.0, 0.3, 0.6, 0.9), 3.0
+T_BOX = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)               # when road users are recorded
 
 
 @dataclass(slots=True)
@@ -52,6 +56,7 @@ class HAct2Config:
     n_nav: int = 4
     n_ego: int = 3
     future: str = "imagined"         # "copy" = the matched control: every imagined map is the present map
+    ahead: str = "middle"            # where a plan looks ahead of the car: along its middle line, or also where its two sides will be
     say: str = "free"                # how the levels speak: "free" = learned weights and a free correction per level on top of the predicted score; "factors" = only through what they predict (O, T: what goes wrong when; S: progress), at the target's own prices
     tau: float = 0.25                # selection temperature
     p_cmd: float = 0.05              # price of a pick that does not follow the turn command, in points of the score / 100
@@ -66,12 +71,15 @@ class HAct2Config:
     w_ref: float = 0.05
     w_sig: float = 0.0005            # the spread term is a sum over 2048 samples; with these two weights both pull on the shared layers with a few percent of planning's pull (measured before the first run)
     w_idm: float = 1.0
+    w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
     def __post_init__(self):
         if self.future not in FUTURE_MODES:
             raise ValueError(f"future {self.future!r}, expected one of {FUTURE_MODES}")
         if self.say not in SAY_MODES:
             raise ValueError(f"say {self.say!r}, expected one of {SAY_MODES}")
+        if self.ahead not in AHEAD_MODES:
+            raise ValueError(f"ahead {self.ahead!r}, expected one of {AHEAD_MODES}")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -136,6 +144,39 @@ def occupancy(box: Tensor, ok: Tensor, kind: Tensor, cells: Tensor, grow: float 
     hit = (lon.abs() <= box[..., 3:4] / 2 + slack) & (lat.abs() <= box[..., 4:5] / 2 + slack) & ok[..., None].bool()
     k = F.one_hot(kind.long().clamp(0, 2), 3).to(torch.bool)                 # [B, A, 3]
     return torch.stack([(hit & k[:, :, None, None, i, None].reshape(b, a, 1, 1)).any(1) for i in range(3)], 2).reshape(b, h, 3, nx, ny)
+
+
+def rect_gap(ca: Tensor, ha: Tensor, sa: Tensor, cb: Tensor, hb: Tensor, sb: Tensor) -> Tensor:
+    """Metres between two rectangles (centres [..., 2], headings [...], half length and half width [..., 2]; shapes broadcast); 0 when a corner or a side's middle of one lies in the other."""
+    unit = ca.new_tensor([[1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]])
+
+    def one(c1, h1, s1, c2, h2, s2):
+        dc, p = c1 - c2, unit * s1[..., None, :]
+        c, s, c0, s0 = torch.cos(h1 - h2)[..., None], torch.sin(h1 - h2)[..., None], torch.cos(h2), torch.sin(h2)
+        x = (c0 * dc[..., 0] + s0 * dc[..., 1])[..., None] + c * p[..., 0] - s * p[..., 1]
+        y = (-s0 * dc[..., 0] + c0 * dc[..., 1])[..., None] + s * p[..., 0] + c * p[..., 1]
+        return torch.hypot((x.abs() - s2[..., 0:1]).clamp_min(0), (y.abs() - s2[..., 1:2]).clamp_min(0)).amin(-1)
+    return torch.minimum(one(ca, ha, sa, cb, hb, sb), one(cb, hb, sb, ca, ha, sa))
+
+
+@torch.no_grad()
+def room(pose: Tensor, box: Tensor, ok: Tensor) -> Tensor:
+    """``pose`` [B, K, S, 4] x, y, heading, speed of a plan every 0.5 s from 0.5 s; ``box`` [B, A, 11, 5], ``ok`` [B, A, 11] at :data:`T_BOX` -> [B, K, S] metres to the nearest road user, at most :data:`ROOM_M`,
+    while the car is carried straight on for :data:`SWEEP` and the others are where they really were at that moment."""
+    grid, st = pose.new_tensor(T_BOX), (torch.arange(pose.shape[2], device=pose.device) + 1) * 0.5
+    size = pose.new_tensor([(FRONT - REAR) / 2, HALF])
+    e, out = torch.stack([torch.cos(pose[..., 2]), torch.sin(pose[..., 2])], -1), torch.full_like(pose[..., 0], ROOM_M)
+    for q in SWEEP:
+        t = st + q
+        hi = torch.searchsorted(grid, t - 1e-4).clamp(1, len(T_BOX) - 1)
+        w = ((t - grid[hi - 1]) / (grid[hi] - grid[hi - 1])).expand(*ok.shape[:2], -1)
+        a, b, oa, ob = box[:, :, hi - 1], box[:, :, hi], ok[:, :, hi - 1], ok[:, :, hi]
+        w = torch.where(oa & ob, w, ob.to(w))                                # seen at one end only: taken from there
+        xy, near = (1 - w[..., None]) * a[..., :2] + w[..., None] * b[..., :2], torch.where((w > 0.5)[..., None], b, a)
+        c = pose[..., :2] + e * ((FRONT + REAR) / 2 + pose[..., 3] * q)[..., None]
+        d = rect_gap(c[:, :, None], pose[:, :, None, :, 2], size, xy[:, None], near[:, None, ..., 2], near[:, None, ..., 3:5] / 2)
+        out = torch.minimum(out, d.masked_fill(~(oa | ob)[:, None], ROOM_M).amin(2))
+    return out
 
 
 def ref_belief_ep(p_ref: Tensor, prog: Tensor) -> Tensor:
@@ -227,7 +268,9 @@ class PlanRead(nn.Module):
     def __init__(self, c: HAct2Config, lv: int):
         super().__init__()
         self.t = READ_T[lv]
-        d_pt = c.d + c.d_cell + N_PT + 2 + 2 + 1 + 6 + c.n_ego
+        self.ahead = AHEAD[c.ahead]
+        self.n_pt = len(CAR) + len(self.ahead)
+        d_pt = c.d + c.d_cell + self.n_pt + 2 + 2 + 1 + 6 + c.n_ego
         self.p = nn.Sequential(nn.Linear(d_pt, 192), nn.GELU(), nn.Linear(192, 192), nn.GELU())
         self.s = nn.Linear(2 * 192, c.dp)
         self.q = nn.Linear(c.dp + 8 + (c.dp if lv else 0), c.dp)             # goal, plan against typed goal, summary of the level below
@@ -235,14 +278,20 @@ class PlanRead(nn.Module):
         self.haz = nn.Linear(c.dp, len(HAZ)) if lv < 2 else None              # NAVSIM scores 4 s: O and T answer for what goes wrong, S for progress and route
         if lv < 2:
             nn.init.constant_(self.haz.bias, -4.0)
+        self.room = nn.Linear(c.dp, 1) if lv < 2 and c.w_gap > 0 else None   # metres to the nearest road user at every step
+        if self.room is not None:
+            nn.init.constant_(self.room.bias, 2.0)
 
     def forward(self, maps: Tensor, cells: Tensor, rig: Tensor, pose: Tensor, act: Tensor, ego: Tensor, g: Tensor, rel: Tensor, below: Tensor | None) -> tuple:
-        """maps [B, S, d, h, w] at this level's times; cells [B, d_cell, 26, 64]; pose [B, K, S, 4] x, y, heading, speed; act [B, K, S, 6]; g [B, dp]; rel [B, K, 8]; below [B, K, dp] or None."""
+        """maps [B, S, d, h, w] at this level's times; cells [B, d_cell, 26, 64]; pose [B, K, S, 4] x, y, heading, speed; act [B, K, S, 6]; g [B, dp]; rel [B, K, 8]; below [B, K, dp] or None.
+        -> what goes wrong per step, the room per step (or None), one summary per plan"""
         b, k, s, _ = pose.shape
+        N_PT = self.n_pt
         with torch.autocast(pose.device.type, enabled=False):
             pose = pose.float()
             car = pose.new_tensor(CAR)
-            ahead = torch.stack([FRONT + pose[..., 3:4] * pose.new_tensor([0.5, 1.0]), torch.zeros(b, k, s, 2, device=pose.device)], -1)
+            sec, left = pose.new_tensor(self.ahead).unbind(-1)
+            ahead = torch.stack([FRONT + pose[..., 3:4] * sec, left.expand(b, k, s, -1)], -1)
             loc = torch.cat([car.expand(b, k, s, len(CAR), 2), ahead], -2)   # [B, K, S, P, 2] in the car's frame
             co, si = torch.cos(pose[..., 2])[..., None], torch.sin(pose[..., 2])[..., None]
             pt = torch.stack([pose[..., 0:1] + co * loc[..., 0] - si * loc[..., 1], pose[..., 1:2] + si * loc[..., 0] + co * loc[..., 1]], -1)
@@ -259,7 +308,7 @@ class PlanRead(nn.Module):
         h = self.s(torch.cat([h.amax(3), h.mean(3)], -1))
         q = self.q(torch.cat([g[:, None].expand(b, k, -1), rel] + ([below] if below is not None else []), -1))
         y = self.tf(torch.cat([q[:, :, None], h], 2).reshape(b * k, s + 1, -1)).reshape(b, k, s + 1, -1)
-        return self.haz(y[:, :, 1:]).float() if self.haz is not None else None, y[:, :, 0]
+        return self.haz(y[:, :, 1:]).float() if self.haz is not None else None, self.room(y[:, :, 1:]).float()[..., 0] if self.room is not None else None, y[:, :, 0]
 
 
 def at_times(maps: Tensor, z0: Tensor, clock: float, times: tuple) -> Tensor:
@@ -365,15 +414,16 @@ class HAct2(nn.Module):
         act = plan_actions(cand.reshape(b * k, -1, 2), (ego[:, :1] * 10.0).expand(b, k).reshape(-1)).reshape(b, k, -1, 6)
         pose = torch.cat([cand, psi[..., None], v[..., None]], -1)
         length = d.norm(dim=-1)[:, :, :8].sum(-1)                            # metres in 4 s
-        haz, tok, below, s_res = [], [], None, 0.0
+        haz, gap, tok, below, s_res = [], [], [], None, 0.0
         for lv in range(3):
             i = [round(t * 2) - 1 for t in READ_T[lv]]
             at = {0: 3, 1: 7, 2: 11}[lv]                                     # the level's own horizon: 2, 4, 6 s
             t = typed[lv].detach()
             dg = into(torch.cat([t[:, :2], t.new_zeros(b, 1)], 1), cand[:, :, at]) / 10
             rel = torch.cat([dg, dg.norm(dim=-1, keepdim=True), (v[:, :, at:at + 1] - t[:, None, 2:3]) / 10, base[..., None].clamp(-4, 4), length[..., None] / 40, off_cmd[..., None], (cand[:, :, 7, 1:2] / 10)], -1)
-            h, below = self.read[lv](maps[lv], cells[:, 1], rig[:, 1], pose[:, :, i], act[:, :, i], ego, g[lv], rel, below)
+            h, r, below = self.read[lv](maps[lv], cells[:, 1], rig[:, 1], pose[:, :, i], act[:, :, i], ego, g[lv], rel, below)
             haz.append(h)
+            gap += [r] if r is not None else []
             tok.append(below)
             a, r = self.res[lv](below).float().unbind(-1)
             if LEVELS[lv] not in off:
@@ -396,7 +446,7 @@ class HAct2(nn.Module):
             else:
                 m = F.softplus(self.mix.float() + 0.0)
                 s = m[0] * base.float() + m[1] * u - m[2] * (1 - ok[..., 3]) - F.softplus(self.w_cmd(g[2].float())) * off_cmd.float() - m[3] * dist + s_res
-        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond}
+        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "gap": torch.cat([gap[0], gap[1][:, :, :4]], 2) if gap else None, "pose": pose, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond}
 
     # -- training -------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -439,6 +489,15 @@ class HAct2(nn.Module):
         with torch.no_grad():
             lo["m_pdms_miss"] = (b["pdms"].masked_fill(m == 0, -9).amax(-1) - (pi * b["pdms"]).sum(-1)).mean()
         lo["haz"] = self.hazard_loss(o["haz"], b["t_fail"], m)
+        if c.w_gap > 0:
+            with torch.autocast(m.device.type, enabled=False):
+                t = room(o["pose"][:, :, :8].float(), b["box"].float(), b["box_ok"].bool())
+                w = m[:, :, None] * b["box_t"][:, [3, 4, 5, 6, 7, 8, 9, 9]].float()[:, None]     # the recording still runs one second later
+                x = o["gap"].float()
+                lo["gap"] = (F.smooth_l1_loss(x, t, reduction="none", beta=0.5) * w).sum() / w.sum().clamp_min(1)
+                with torch.no_grad():
+                    w = w * (t < 1)
+                    lo["m_gap_err_m"] = ((x - t).abs() * w).sum() / w.sum().clamp_min(1)          # where it is tight
         lo["com"] = (F.binary_cross_entropy_with_logits(o["com"], b["com"], reduction="none") * m).sum() / m.sum().clamp_min(1)
         lo["prog"] = (F.smooth_l1_loss(o["prog"] / 10, b["prog"] / 10, reduction="none") * m).sum() / m.sum().clamp_min(1)
         r = (b["ref"].clamp(0, BINS * BIN_M - 1e-3) / BIN_M - 0.5).clamp(0, BINS - 1)
@@ -494,12 +553,12 @@ class HAct2(nn.Module):
         x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()
         lo["idm"] = ((x - t).pow(2).mean(-1) * w).sum() / w.sum().clamp_min(1)
         lo["total"] = c.w_sel * lo["sel"] + c.w_haz * lo["haz"] + 0.05 * lo["com"] + 0.1 * lo["prog"] + c.w_ref * lo["ref"] + c.w_goal * sum(lo[f"goal_{q}"] for q in LEVELS) \
-            + c.w_occ * (lo["occ_now"] + lo.get("occ_O", 0.0) + lo.get("occ_T", 0.0)) + c.w_jepa * sum(lo.get(f"see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["sig"] + c.w_idm * lo["idm"]
+            + c.w_occ * (lo["occ_now"] + lo.get("occ_O", 0.0) + lo.get("occ_T", 0.0)) + c.w_jepa * sum(lo.get(f"see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["sig"] + c.w_idm * lo["idm"] + c.w_gap * lo.get("gap", 0.0)
         lo["out"] = o
         return lo
 
     def built_levers(self) -> dict:
         c = self.cfg
-        return {"future": c.future, "say": c.say, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
+        return {"future": c.future, "say": c.say, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm")}, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")}, "params": sum(p.numel() for p in self.parameters())}
