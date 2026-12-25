@@ -6420,3 +6420,17 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Limits** | R1 is all Las Vegas, median 0.4 m to a training scene of HAct. R1 and R2 read before. |
 | **Location** | Thor `/home/nvidia/hact/runs/{P0,P1,PL0,PL1}/final.pt` (sha256 eb9d5193…, 18ce0e43…, 4c5a0c93…, a46b5780…). Not on HF. |
 | **Next** | `H-HACT-NAVTEST-1`; needs the PI's go. |
+
+## 31. HAct PL0, PL1 on navtest — adopted plan scorer on the refcv10 planner (H-HACT-NAVTEST-1) [NAVSIM navtest · 2 training x 2 inference seeds · READ 2026-12-25: NAVTEST-PASS]
+
+### HAct PL — ■ ADOPTED as plan scorer (weights of section 30, no further training)
+
+| | |
+|---|---|
+| **Status** | ■ Read once on navtest, 2026-12-25, code 87d50c66, card `PREREG_HACT_NAVTEST.md` (sealed 951102bf…). Adopted. |
+| **Result (MEASURED, NAVSIM v1.1 PDMS, official devkit, open loop, non-reactive; 12,146 scenes, 136 logs)** | Planner alone (section 27) 85.19 / 85.04; with PL **89.79 / 89.75** (PL0, inference seeds 0 / 1), **89.70 / 89.75** (PL1), mean **89.74**. PL minus planner **+4.63 [+3.87, +5.48]** (paired log bootstrap, B 2,000). NC 98.49, DAC 97.42, TTC 95.44, EP 83.94, C 99.99. P 89.57, B 86.70. |
+| **Families** | LONGITUDINAL target-speed error worse by 0.29 to 0.32 m/s; time gap after 2 s shorter by 0.34 to 0.43 s; smallest headway and time to collision larger. LATERAL cross-track (0.20 to 0.21 m), heading (1.2 to 1.6 degrees), yaw rate, curvature separated worse in all cells. TACTICAL lateral manoeuvre agreement worse by 1.4 to 1.7 points. STRATEGIC turn command followed less often by 2.9 to 3.3 points (planner 89.1 %), end-point error worse by 0.67 to 0.71 m. |
+| **Limits** | Driving direction compliance 97.46 to 96.51 (not in the score). One planner training run. No imagination. |
+| **Size** | 414 M weights: planner 103.8 M, DINOv3-L 303.1 M frozen, HAct 7.5 M trainable. Above the 300 M aim. |
+| **Location** | Thor `/home/nvidia/hact/runs/{PL0,PL1}/final.pt` (sha256 4c5a0c93…, a46b5780…). Devkit rows: Thor `/home/nvidia/hact/work_nt/official/`. Not on HF. |
+| **Next** | `H-HACT-IMAGINE-1`; needs the PI's go. |

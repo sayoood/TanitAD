@@ -1,0 +1,32 @@
+pack seed 0: columns equal 23 of 23 []
+frames checked 53 | cells largest difference 0.0 of spread 0.211 | patches 0.0 | camera 0.0
+   PL0 seed 0 largest difference of a residual 0.00048828125
+   PL1 seed 0 largest difference of a residual 0.001953125
+   P0 seed 0 largest difference of a residual 0.00390625
+   P1 seed 0 largest difference of a residual 0.00390625
+   B0 seed 0 largest difference of a residual 0.0
+   B1 seed 0 largest difference of a residual 0.0
+pack seed 1: columns equal 23 of 23 []
+   PL0 seed 1 largest difference of a residual 0.0009765625
+   PL1 seed 1 largest difference of a residual 0.001953125
+   P0 seed 1 largest difference of a residual 0.0
+   P1 seed 1 largest difference of a residual 0.0
+   B0 seed 1 largest difference of a residual 0.0
+   B1 seed 1 largest difference of a residual 0.0
+PDMS PL - planner: landed [2.6366, 1.8689, 3.654] navtest reader [2.6366, 1.8689, 3.654]
+NC PL - planner: landed [0.8676, 0.3554, 1.6022] navtest reader [0.8676, 0.3554, 1.6022]
+DAC PL - planner: landed [0.8976, 0.3627, 1.4307] navtest reader [0.8976, 0.3627, 1.4307]
+TTC PL - planner: landed [1.831, 0.5472, 3.5673] navtest reader [1.831, 0.5472, 3.5673]
+EP PL - planner: landed [3.0894, 2.2817, 4.0916] navtest reader [3.0894, 2.2817, 4.0916]
+P - planner landed [2.6974, 1.8009, 3.7438] now [2.6974, 1.8009, 3.7438]
+outcome NAVTEST-NO-VERDICT {'K1': True, 'K2': False, 'K3': True, 'K4': True, 'K5': True, 'K6': True}
+shared with training, R2, R1 (scenes, logs, recordings) {'train': [0, 0, 0], 'r2': [0, 0, 0], 'r1': [2089, 30, 7]}
+families equal [True, True, True, True]
+fault: one banked score 0.1 points off -> NAVTEST-NO-VERDICT {'K1': False, 'K2': False} [2.6366, 1.8689, 3.654]
+fault: one devkit score of PL1 0.1 points off -> NAVTEST-NO-VERDICT {'K2': False, 'K6': False} [2.6366, 1.8689, 3.654]
+fault: a scene missing in the devkit rows -> ZZREFUSE_official /home/nvidia/hact/work_ntr_bad/official/PL0_nts0.csv: 2088 scenes, 2089 wanted
+fault: untrained model moves one pick -> NAVTEST-NO-VERDICT {'K2': False, 'K3': False} [2.6366, 1.8689, 3.654]
+fault: scenes of PL0 in another order -> ZZREFUSE_read: PL0_nts0 token order
+fault: cells of another drive change nothing -> NAVTEST-NO-VERDICT {'K2': False, 'K5': False} [2.6366, 1.8689, 3.654]
+fault: images dated late -> NAVTEST-NO-VERDICT {'K2': False, 'K4': False} [2.6366, 1.8689, 3.654]
+ZZREHCHECK_END

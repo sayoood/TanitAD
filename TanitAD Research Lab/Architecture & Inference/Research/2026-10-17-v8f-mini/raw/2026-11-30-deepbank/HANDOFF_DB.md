@@ -857,3 +857,9 @@
 
 ### 2026-12-25T08:36Z MM: navtest packing reads Windows file names
 - First start of `nt_read.sh` stopped at the packing (08:34Z): navtest's metric cache carries its own file name as a WindowsPath. `hact_data.read_windows_records`, tested. The packed planner picks score 85.1862, as the devkit's. Features were done and are kept; HAct had not chosen any plan.
+
+### 2026-12-25T09:41Z MM: H-HACT-NAVTEST-1 read: NAVTEST-PASS
+- PL minus planner **+4.63 [+3.87, +5.48]**, devkit 89.74 against 85.12; all six controls, second program and the scrambled-future test pass. PL is adopted as plan scorer. `RESULTS_HACT_NAVTEST.md`.
+- Weak point: turn command followed less often (minus 2.9 to 3.3 points), driving direction compliance -0.94. Needs a term in what HAct learns (PI decision).
+- Next, needs the PI's go: `DRAFT_CARD_HACT_IMAGINE.md` (arm A on top of PL, about 4.5 h). Then all navtrain scenes with the arm that is ahead.
+- Thor /home/nvidia/hact: work_nt keeps packs, picks, devkit rows; its features are deleted (re-creatable in 20 min). work/p26x64 (17 GB) kept for arm A.

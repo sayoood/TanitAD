@@ -34,7 +34,7 @@ done
 have untrainedPL PL0 PL1
 say "ZZNT_READ PL chose"
 # the same picks through the official scorer (CPU, beside the rest)
-seam() { [ -s $O/$1_$2.seam.npz ] || $PY $S/hact_read.py seam --work $WN --set $2 --run $1 --like $3 --taniteval $TREE/taniteval --out $O/$1_$2.seam.npz 9>&- || stop "ZZNT_FAIL_seam $1 $2"; }
+seam() { [ -s $O/$1_$2.seam.npz ] || PYTHONPATH=$TREE/stack:/home/nvidia/r8ns/overlay_scipy $PY $S/hact_read.py seam --work $WN --set $2 --run $1 --like $3 --taniteval $TREE/taniteval --out $O/$1_$2.seam.npz 9>&- || stop "ZZNT_FAIL_seam $1 $2"; }
 mkdir -p $O
 if [ $REH = 0 ]; then
   BR=/home/nvidia/r8ns/nt/thor_read/r10rlv_s0/navtest/rrv; BANKED="$BR/scores_navtest/r8nt_rrv_R8_LEGAL/r8nt_rrv_R8_LEGAL.csv $BR/scores_navtest/r8nt_rrv_R8_LEGAL_s1/r8nt_rrv_R8_LEGAL_s1.csv"; EXP=12146
