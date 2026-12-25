@@ -881,3 +881,8 @@
 ### 2026-12-25T19:53:31Z MM: H-HACT2-2 teaching read, card H-HACT2-3
 - Thor: Ma0 trains (`chain_h2c.out`, marker ZZHACT2B_READ). The full training set is packed: `work2/pack2_x.npz` (57,814 scenes, 684 logs), cells `work2/px`. `chain_full.sh ARM...` makes the full runs and their read.
 - Next, before the full run: `Ga0` or `Ha0` of `PREREG_HACT2C.md` (`run_h2.sh`), then its bars; the full run takes the options over if both hold.
+
+### 2026-12-25T21:26Z MM: H-HACT2-2 read, Ga0 trains
+- `RESULTS_HACT2B.md`: Ma0 92.86 on D, +1.06 over PL (bar met); imagined minus control +0.34 (bar not met).
+- Thor: `chain_h2d.sh` trains Ga0 (gate PASS 21:23Z), reads `work2/READ_S3.txt` (marker ZZHACT2D_READ), then `chain_full.sh` makes one full run and reads `work2/READ_FULL_d.txt`, `READ_FULL_r1s0.txt` (ZZHACT2F_READ).
+- Open after that: full seed 1; Ma1 and Na1 for imagination; navtest only if bar 3 of the first card holds.
