@@ -844,3 +844,8 @@
 - P minus planner R1 +2.70 [+1.80, +3.74]; P minus B R2 +2.74 [+2.09, +3.54]; PL minus P R2 +0.43 [+0.19, +0.66]. All controls pass, second program agrees. Arm carried on: PL. `RESULTS_HACT_PATH.md`.
 - Limit: R1 is all Las Vegas, median 0.4 m to a training scene. Next: navtest read (draft card, about 2 h, PI go needed), then arm A on top of PL (PI go needed).
 - Thor /home/nvidia/hact: work/p26x64 (17 GB) kept until the PI decides on arm A, which trains on it; re-creatable in 36 min. Weights in runs/. Watcher stopped.
+
+### 2026-12-25T06:51Z MM: H-HACT-NAVTEST-1 card sealed, navtest build started on Thor
+- PI go 2026-12-25 "Yes, run navtest" (about 2 h, no training). Card `PREREG_HACT_NAVTEST.md`, sha256 951102bf. navtest shares no scene, log or recording with any HAct set or the planner's pool.
+- Thor /home/nvidia/hact/work_nt: plans and true scores of the planner for both inference seeds, then features, HAct's picks, read (`hact_read.py navtest`), official scorer on PL's picks. GO file GO_HACT_NAVTEST_20261225.txt.
+- Not covered by this go: arm A (imagination), encoder training, more data.
