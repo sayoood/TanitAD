@@ -1,9 +1,9 @@
-"""The read of bar 4 (PREREG_HACT2.md): the full arm on navtest against PL and the planner. nt2_table.py WORK SCRIPTS OFFICIAL SCENES J|S F0 F1 FJ   (F = the final arm: the joint pick J, or the mean of the two seeds S; the other is shown as beside)
+"""The read of bar 4 (PREREG_HACT2.md): the full arm on navtest against PL and the planner. nt2_table.py WORK SCRIPTS OFFICIAL SCENES J|S careful|built-in F0 F1 FJ F0c F1c FJc   (F = the final arm: the joint pick J, or the mean of the two seeds S, under the rule named; beside = the other of J and S under the same rule; other rule = the same form under the other rule)
 Two sets of plans (the planner's inference seeds) and all training seeds are averaged per scene; paired bootstrap over logs, B 2000: it answers another draw of drives. Writes WORK/READ_NT2.json and prints it."""
 import csv, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-WN, S, O, EXP, FINAL, *ARMS = sys.argv[1:]; H = "/home/nvidia/hact"; TL, SC = os.environ["TREE_LAUNCH"], os.environ["SC"]
+WN, S, O, EXP, FINAL, RULE, *ARMS = sys.argv[1:]; assert FINAL in "JS" and RULE in ("careful", "built-in") and len(ARMS) == 6; H = "/home/nvidia/hact"; TL, SC = os.environ["TREE_LAUNCH"], os.environ["SC"]
 sys.path[:0] = [S + "/..", S, SC]
 import hact_read as R1, hact2_read as R2, r10rl_read as RR
 SETS, KS = ("nts0", "nts1"), ("PDMS", "NC", "DAC", "TTC", "C", "EP", "zero", "direction", "command", "human_m"); SMALLER = ("zero", "human_m")
@@ -37,13 +37,14 @@ def verdict(FP, FB):
     return ("PASS" if FP["PDMS"][0] >= 1.0 and FP["PDMS"][1] > 0 and not w else "NOT MET"), w
 if __name__ == "__main__":
     assert np.array_equal(tok, P["nts1"]["token"]) and len(tok) == int(EXP), "scenes"
-    G = {"planner": ["planner"], "PL": ["PL0", "PL1"], "F": ARMS[2:] if FINAL == "J" else ARMS[:2], "beside": ARMS[:2] if FINAL == "J" else ARMS[2:]}; have = lambda a: a == "planner" or all(os.path.exists(f"{WN}/infer/{a}_{s}.npz") for s in SETS); G = {k: v for k, v in G.items() if all(map(have, v))}
+    form = lambda f, r: ARMS[3 * (r == "careful"):][:3][slice(2, 3) if f == "J" else slice(0, 2)]; other = {"J": "S", "S": "J", "careful": "built-in", "built-in": "careful"}
+    G = {"planner": ["planner"], "PL": ["PL0", "PL1"], "F": form(FINAL, RULE), "beside": form(other[FINAL], RULE), "other rule": form(FINAL, other[RULE])}; have = lambda a: a == "planner" or all(os.path.exists(f"{WN}/infer/{a}_{s}.npz") for s in SETS); G = {k: v for k, v in G.items() if all(map(have, v))}
     V = {(a, s): {**R2.values(P[s], pick(a, s)), "direction": direction(a, s)} for g in G.values() for a in g for s in SETS}; M = {g: {k: np.mean([V[a, s][k] for a in v for s in SETS], 0) for k in KS} for g, v in G.items()}
     B = lambda d, w=slice(None): [round(float(x), 3) for x in R2.boot(d[w], log[w])]; D = lambda x, y, w=slice(None): {k: B(M[x][k] - M[y][k], w) for k in KS}
-    J = {"final": FINAL, "arms": ARMS, "scenes": len(tok), "logs": len(set(log)), "tier": "NAVSIM v1.1 PDMS, open loop, other traffic does not react", "level": {g: {k: round(float(np.nanmean(v[k])), 3) for k in KS} for g, v in M.items()}, "each": {f"{a} {s}": round(float(v["PDMS"].mean()), 3) for (a, s), v in V.items()}}
+    J = {"final": FINAL, "rule": RULE, "arms": ARMS, "groups": G, "scenes": len(tok), "logs": len(set(log)), "tier": "NAVSIM v1.1 PDMS, open loop, other traffic does not react", "level": {g: {k: round(float(np.nanmean(v[k])), 3) for k in KS} for g, v in M.items()}, "each": {f"{a} {s}": round(float(v["PDMS"].mean()), 3) for (a, s), v in V.items()}}
     J["official"] = {}
     for a, s in V: J["official"][f"{a} {s}"] = R1.largest_gap(R1.scores(P[s]["terms"], pick(a, s)), R1.official(rows(a, s), tok))
-    same = all(v["scenes_off"] == 0 for v in J["official"].values()); J["F - planner"], J["F - beside"] = D("F", "planner"), D("F", "beside")
+    same = all(v["scenes_off"] == 0 for v in J["official"].values()); J["F - planner"], J["F - beside"], J["F - other rule"] = D("F", "planner"), D("F", "beside"), D("F", "other rule")
     if "PL" in G: J["F - PL"], J["PL - planner"] = D("F", "PL"), D("PL", "planner"); J["bar 4"], J["what is separated worse in bar 4"] = verdict(J["F - PL"], J["F - planner"]) if same else ("NO VERDICT: official rows differ", [])
     tr = {}                                                                        # nothing HAct trained on may be here
     for n, f in (("first set", "work/tokens_train.json"), ("further scenes", "work2/tokens_x.json"), ("D", "work2/tokens_d.json"), ("R2", "work/tokens_r2.json"), ("R1", "work/tokens_r1.json")): tr[n] = len(set(json.load(open(f"{H}/{f}"))["tokens"]) & set(tok.tolist()))
@@ -56,9 +57,9 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(4) as ex: J["families"] = dict(ex.map(fam, [(b, a, s) for b in (["PL0"] if "PL" in G else []) + ["planner"] for a in G["F"] for s in SETS]))
     json.dump(J, open(f"{WN}/READ_NT2.json", "w", encoding="utf-8"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     f = lambda d: " | ".join("%s %+.2f [%+.2f, %+.2f]%s" % (k, *q, "" if q[1] <= 0 <= q[2] else " WORSE" if worse(k, q) else " better") for k, q in d.items())
-    print("AGAINST THE GOAL OF 95: %.2f, %.2f points to go" % (J["level"]["F"]["PDMS"], 95 - J["level"]["F"]["PDMS"])); print("final arm:", {"J": "the two seeds together", "S": "mean of the two seeds alone"}[FINAL], G["F"]); print("bar 4:", J.get("bar 4", "needs PL"), J.get("what is separated worse in bar 4", ""))
+    print("AGAINST THE GOAL OF 95: %.2f, %.2f points to go" % (J["level"]["F"]["PDMS"], 95 - J["level"]["F"]["PDMS"])); print("final arm:", {"J": "the two seeds together", "S": "mean of the two seeds alone"}[FINAL], RULE, "rule", G["F"]); print("bar 4:", J.get("bar 4", "needs PL"), J.get("what is separated worse in bar 4", ""))
     for g, v in J["level"].items(): print("%-8s" % g, " ".join("%s %.2f" % q for q in v.items()))
-    for k in ("F - PL", "F - planner", "F - beside", "PL - planner"): print(k, f(J[k])) if k in J else None
+    for k in ("F - PL", "F - planner", "F - beside", "F - other rule", "PL - planner"): print(k, f(J[k])) if k in J else None
     for k in ("each", "official", "shared with training", "best plan offered"): print(k, json.dumps(J[k]))
     for t in ("city", "distance to training", "command"): [print(t, k, json.dumps(v)) for k, v in J[t].items()]
     for n, F in J["families"].items():

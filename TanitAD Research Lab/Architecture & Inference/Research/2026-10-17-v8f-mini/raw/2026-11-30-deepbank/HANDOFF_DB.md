@@ -891,3 +891,8 @@
 - `thor/nt2_*`: cells, answer-free input files, picks, official scorer, read; rehearsed on R1 (`read/H2_REHEARSAL_NAVTEST.txt`): identical picks to the usual path. `nt2_read.sh` refuses unless bar 3 holds (`nt2_bar3.py`).
 - Thor: `chain_h2e.sh` waits for the first full run, trains full seed 1, decides the final arm (`PREREG_HACT2D.md`), reads navtest only if bar 3 holds, then trains Ma1 and Na1 (`work2/READ_S4.txt`).
 - Not run: the rescoring of navtest's stored plans (`relabel.py`), blocked by auto mode; not needed, direction comes from the official rows.
+
+### 2026-12-25T23:26Z MM: distance fix read, careful rule sealed
+- Ga0 missed its bar (`RESULTS_HACT2C.md`); `chain_h2d.sh` started the full run Mf0 (gate PASS 23:22Z); `chain_h2e.sh` follows with Mf1, the choice of the final arm, navtest only if bar 3 holds, then Ma1 and Na1.
+- `nt2_bar3.py` now decides J or S (`PREREG_HACT2D.md`), then careful or built-in (`PREREG_HACT2E.md`), then bar 3; `nt2_read.sh` scores all six forms, `nt2_table.py` shows the other rule beside. 31 checks (`t_nt2.py`) and a rehearsal on R1 pass (`read/H2_REHEARSAL_CAREFUL.txt`).
+- Stored scores of `--say factors` heads are 4.5 times the rule (SAY_SCALE); `nt2_careful.py` refuses other heads.
