@@ -384,7 +384,15 @@ def lead_track(RF, path: str, human: np.ndarray):
 _W = {}
 
 
+def read_windows_records():
+    """navtest's metric cache was written on Windows and carries its own file name as a WindowsPath, which Linux refuses to build. The name is read as a pure path; nothing uses it."""
+    if os.name != "nt":
+        import pathlib
+        pathlib.WindowsPath = pathlib.PureWindowsPath
+
+
 def _init(probe, taniteval, docs, logs):
+    read_windows_records()
     sys.path[:0] = [os.path.dirname(probe), probe, taniteval]
     from tanitad.eval import r10rl_families as RF
     RF._taniteval_path(taniteval)

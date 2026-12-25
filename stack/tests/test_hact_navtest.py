@@ -90,6 +90,19 @@ def test_packing_needs_the_places_exactly_for_the_new_set(tmp_path):
             D.main(["pack", "--work", s.w, "--set", name, "--probe-dir", "x", "--taniteval", "x", "--metric-cache", "x", "--site", f])
 
 
+def test_a_file_name_written_on_windows_is_read(monkeypatch):
+    import pathlib
+    import pickle
+    raw = b"\x80\x04cpathlib\nWindowsPath\n(X\x01\x00\x00\x00aX\x05\x00\x00\x00b.pkltR."
+    monkeypatch.setattr(pathlib, "WindowsPath", pathlib.WindowsPath)       # put back afterwards
+    if os.name != "nt":
+        with pytest.raises(Exception):
+            pickle.loads(raw)
+    D.read_windows_records()
+    p = pickle.loads(raw)
+    assert (p.name, p.parts) == ("b.pkl", ("a", "b.pkl"))
+
+
 def test_a_place_is_near_only_within_its_city():
     xy, c = np.array([[0.0, 0], [10, 0], [0, 0], [5, 5]]), np.array(["A", "A", "B", "C"])
     d = D.nearest(xy, c, np.array([[3.0, 4], [10, 1], [0, 0]]), np.array(["A", "A", "C"]))

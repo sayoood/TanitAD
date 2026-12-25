@@ -854,3 +854,6 @@
 - `hact_data.py` (feats/pack --site, near, dating), `hact_read.py` (seam, navtest), `stack/tests/test_hact_navtest.py`; Thor scripts env_nt.sh, nt_fans.sh, nt_read.sh, rehearse_nt.sh, nt_rigs.py, label_py_nt.sh, indep_navtest.py.
 - Rehearsal: R1 laid out as if it were navtest repeats READ_PATH.json (PL minus planner +2.6366 [1.8689, 3.654]). The planner's plans on navtest equal the banked run bit for bit (first 900 scenes, all scores equal).
 - navtest's metric cache was written on Windows; label_py_nt.sh reads its file-name record as a pure path. No score changes.
+
+### 2026-12-25T08:36Z MM: navtest packing reads Windows file names
+- First start of `nt_read.sh` stopped at the packing (08:34Z): navtest's metric cache carries its own file name as a WindowsPath. `hact_data.read_windows_records`, tested. The packed planner picks score 85.1862, as the devkit's. Features were done and are kept; HAct had not chosen any plan.
