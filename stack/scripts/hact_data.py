@@ -6,6 +6,11 @@
                          [--patches 96]    in the same pass: every one of the 26 x 64 patches in 96 numbers (pfeats.npy, basis.npz) and the camera of every frame (rig.npy)
     hact_data.py pack    --work DIR --set train|r2|r1s0|r1s1            plans, key, true scores, driven path, ego, nav, lead track, frame rows -> pack_<set>.npz (CPU)
     hact_data.py check   --work DIR --dump DIR --set r1s0               plans and scores against the banked stage-2 dump of the same planner
+    hact_data.py near    --work DIR --site F --train-work DIR           distance of every scene to HAct's nearest training scene in the same city -> near.npz (CPU)
+    hact_data.py dating  --work DIR --site F                            which logged half second the last two images of a scene match, from the car's own turning -> dating.json (CPU)
+
+A set nobody trains on (navtest; ``PREREG_HACT_NAVTEST.md``) is named by ``--site F``: a json with "inputs", "bank", "logs", "rigs" (paths). Its sets are nts0 / nts1 (the planner's two
+inference seeds), its scenes ``tokens_nt.json``. ``feats --site`` never computes patch directions: it takes those of the training frames (``--basis``).
 
 Frames: a scene's future frames ARE the present frames of later scenes of the same log (2 Hz). A frame that does not exist is row -1 and never enters a loss.
 """
@@ -35,6 +40,21 @@ MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)   # the DINOv3 LVD-1689
 
 def v2ep(tok):
     return NT + f"v2ep_a1/navtrain-{tok}.v2ep.pt"
+
+
+def site_of(path: str) -> dict | None:
+    """The four places of a set that lies outside navtrain; None = the training sets."""
+    if not path:
+        return None
+    d = json.load(open(path, encoding="utf-8"))
+    if set(d) != {"inputs", "bank", "logs", "rigs"} or not all(os.path.exists(v) for v in d.values()):
+        raise SystemExit(f"ZZREFUSE_site {path}: {sorted(d)}")
+    return d
+
+
+def token_set(name: str) -> str:
+    """r1s0, r1s1 -> r1; nts0, nts1 -> nt: two inference seeds of the planner on the same scenes."""
+    return name[:2] if name in ("r1s0", "r1s1", "nts0", "nts1") else name
 
 
 def token_index():
@@ -95,8 +115,12 @@ def cmd_split(a):
 
 
 # ------------------------------------------------------------------------------------------------ frames
-def frame_list(work: str) -> list:
-    """Every camera frame the three sets need, as keys 'log|pos' -> (source, token, which). A1 files hold the frame at t0 and, 0.5 s later, one more."""
+def frame_list(work: str, site: dict | None = None) -> list:
+    """Every camera frame the three sets need, as keys 'log|pos' -> (source, token, which). A1 files hold the frame at t0 and, 0.5 s later, one more. With ``site``: the last two
+    frames of every scene of that set, nothing else."""
+    if site:
+        toks = json.load(open(os.path.join(work, "tokens_nt.json"), encoding="utf-8"))["tokens"]
+        return sorted((("nt:" + t, j - 3), ("bank", t, j)) for t in toks for j in (2, 3))
     ix = token_index()
     need, src = {}, {}
     want = [t for s in ("train", "r2") for t in json.load(open(os.path.join(work, f"tokens_{s}.json"), encoding="utf-8"))["tokens"]]
@@ -117,9 +141,9 @@ def frame_list(work: str) -> list:
 class Frames:
     """A torch dataset over ``frame_list``: decoded uint8 [H, W, 3] plus the frame's time stamp (microseconds; -1 = not carried by the file)."""
 
-    def __init__(self, items):
-        self.items = items
-        self.bank = json.load(open(NTR + "frame_bank/index.json", encoding="utf-8"))["tokens"]
+    def __init__(self, items, bank_dir: str = NTR + "frame_bank"):
+        self.items, self.dir = items, bank_dir
+        self.bank = json.load(open(os.path.join(bank_dir, "index.json"), encoding="utf-8"))["tokens"]
         self.arr = {}
 
     def __len__(self):
@@ -131,7 +155,7 @@ class Frames:
         if kind == "bank":
             r = self.bank[tok]
             if r["file"] not in self.arr:
-                self.arr[r["file"]] = np.load(NTR + "frame_bank/" + r["file"], mmap_mode="r")
+                self.arr[r["file"]] = np.load(os.path.join(self.dir, r["file"]), mmap_mode="r")
             return i, torch.from_numpy(np.array(self.arr[r["file"]][r["rows"][w]])), -1
         from torchvision.io import decode_png
         d = torch.load(v2ep(tok), map_location="cpu", weights_only=True)
@@ -202,14 +226,14 @@ def pooled(m, x, grid):
 PATCH_GRID = (26, 64)                                      # DINOv3's own patches of a 416 x 1024 frame
 
 
-def rig_rows(items: list) -> np.ndarray:
+def rig_rows(items: list, site: dict | None = None) -> np.ndarray:
     """[n, 12]: the camera of every frame: rotation camera -> vehicle (9 numbers, row by row) and position in the vehicle (3), from the planner's own rig records."""
-    rigs = json.load(open(NT + "RIGS_A1.json", encoding="utf-8"))
+    rigs = json.load(open(site["rigs"] if site else NT + "RIGS_A1.json", encoding="utf-8"))
     key = {}
-    for line in open(NT + "MANIFEST_A1.jsonl", encoding="utf-8"):
+    for line in () if site else open(NT + "MANIFEST_A1.jsonl", encoding="utf-8"):
         r = json.loads(line)
         key[r["token"]] = r["rig_key"]
-    bank = json.load(open(NTR + "frame_bank/index.json", encoding="utf-8"))["tokens"]
+    bank = json.load(open(os.path.join(site["bank"] if site else NTR + "frame_bank", "index.json"), encoding="utf-8"))["tokens"]
     out = np.zeros((len(items), 12), np.float32)
     for i, (_, (kind, tok, _)) in enumerate(items):
         r = rigs[bank[tok]["rig_key"] if kind == "bank" else key[tok]]
@@ -233,7 +257,10 @@ def reduced(y, mu, v, sd):
 
 def cmd_feats(a):
     import torch
-    items = frame_list(a.work)
+    site = site_of(a.site)
+    if bool(site) != bool(a.basis) or (a.basis and np.load(a.basis)["v"].shape[1] != a.patches):
+        raise SystemExit("ZZREFUSE_feats: --site and --basis go together, and the directions must be as many as --patches")
+    items, bank_dir = frame_list(a.work, site), site["bank"] if site else NTR + "frame_bank"
     if a.limit:
         items = items[:: max(len(items) // a.limit, 1)][:a.limit]
     os.makedirs(a.out, exist_ok=True)
@@ -254,8 +281,10 @@ def cmd_feats(a):
     if a.patches:
         pp, bp = os.path.join(a.out, "pfeats.npy"), os.path.join(a.out, "basis.npz")
         par = np.lib.format.open_memmap(pp, mode="r+" if st["done"] else "w+", dtype=np.float16, shape=(n, PATCH_GRID[0] * PATCH_GRID[1], a.patches))
-        np.save(os.path.join(a.out, "rig.npy"), rig_rows(items))
-        if not st["done"]:                                                  # the directions come from training frames only: 400 frames, 200 patches of each
+        np.save(os.path.join(a.out, "rig.npy"), rig_rows(items, site))
+        if a.basis:
+            np.savez(bp, **np.load(a.basis))
+        elif not st["done"]:                                                  # the directions come from training frames only: 400 frames, 200 patches of each
             tr = set(json.load(open(os.path.join(a.work, "tokens_train.json"), encoding="utf-8"))["tokens"])
             rows = [i for i, (_, (kind, tok, w)) in enumerate(items) if kind == "v2ep" and w == 0 and tok in tr]
             rows = sorted(np.random.default_rng(20261224).choice(rows, min(400, len(rows)), replace=False).tolist())
@@ -269,7 +298,7 @@ def cmd_feats(a):
             print(f"ZZHACT_BASIS {a.patches} directions of {len(rows)} training frames hold {share:.4f} of the variance", flush=True)
         q = np.load(bp)
         mu, v, sd = (torch.from_numpy(q[k]).cuda() for k in ("mu", "v", "sd"))
-    dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Frames(items), range(st["done"], n)), batch_size=a.batch, num_workers=a.workers, prefetch_factor=4)
+    dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Frames(items, bank_dir), range(st["done"], n)), batch_size=a.batch, num_workers=a.workers, prefetch_factor=4)
     t0, c = time.time(), 0
 
     def bank(done):
@@ -313,14 +342,13 @@ def se2_rel(p0, yaw0, xy):
     return np.stack([c * d[..., 0] + s * d[..., 1], -s * d[..., 0] + c * d[..., 1]], -1)
 
 
-def log_table(log: str) -> dict:
-    """One OpenScene log at 2 Hz: token -> row, ego position and yaw (rear axle, global), time stamps."""
-    p = NTR + f"navsim_logs/trainval/{log}.pkl"
-    fr = pickle.load(open(p, "rb"))
+def log_table(log: str, logs: str = NTR + "navsim_logs/trainval") -> dict:
+    """One OpenScene log at 2 Hz: token -> row, ego position and yaw (rear axle, global), time stamps, city."""
+    fr = pickle.load(open(os.path.join(logs, log + ".pkl"), "rb"))
     q = np.array([f["ego2global_rotation"] for f in fr], np.float64)
     yaw = np.arctan2(2 * (q[:, 0] * q[:, 3] + q[:, 1] * q[:, 2]), 1 - 2 * (q[:, 2] ** 2 + q[:, 3] ** 2))
     return {"row": {f["token"]: i for i, f in enumerate(fr)}, "xy": np.array([f["ego2global_translation"][:2] for f in fr], np.float64), "yaw": yaw,
-            "t": np.array([f["timestamp"] for f in fr], np.int64)}
+            "t": np.array([f["timestamp"] for f in fr], np.int64), "city": str(fr[0].get("map_location"))}
 
 
 def driven(tab: dict, tok: str, n: int = N_FUT, tol: float = 0.06):
@@ -356,11 +384,11 @@ def lead_track(RF, path: str, human: np.ndarray):
 _W = {}
 
 
-def _init(probe, taniteval, docs):
+def _init(probe, taniteval, docs, logs):
     sys.path[:0] = [os.path.dirname(probe), probe, taniteval]
     from tanitad.eval import r10rl_families as RF
     RF._taniteval_path(taniteval)
-    _W["RF"], _W["tab"], _W["doc"] = RF, {}, {}
+    _W["RF"], _W["tab"], _W["doc"], _W["logs"] = RF, {}, {}, logs
     for d in docs:
         _W["doc"].update(json.load(gzip.open(d, "rt", encoding="utf-8"))["tokens"])
 
@@ -369,7 +397,7 @@ def _one(job):
     tok, log, path = job
     RF, doc = _W["RF"], _W["doc"][tok]
     if log not in _W["tab"]:
-        _W["tab"] = {log: log_table(log)}
+        _W["tab"] = {log: log_table(log, _W["logs"])}
     tab = _W["tab"][log]
     xy, yw, ok = driven(tab, tok)
     st = doc["ego_statuses"]
@@ -397,7 +425,7 @@ def read_fans(work: str, name: str) -> tuple[dict, int]:
     F = {k: np.concatenate([q[k] for q in z]) for k in ("token", "log", "fan", "key", "pick", "terms")}
     o = np.argsort(F["token"])
     F = {k: v[o] for k, v in F.items()}
-    want = json.load(open(os.path.join(work, f"tokens_{'r1' if name.startswith('r1') else name}.json"), encoding="utf-8"))["tokens"]
+    want = json.load(open(os.path.join(work, f"tokens_{token_set(name)}.json"), encoding="utf-8"))["tokens"]
     have = F["token"].tolist()
     lost = sorted(set(want) - set(have))
     if lost != sorted(t for m in metas for t in m["no_metric_cache"]) or len(set(have)) != len(have) or set(have) - set(want):
@@ -407,16 +435,18 @@ def read_fans(work: str, name: str) -> tuple[dict, int]:
 
 def cmd_pack(a):
     import multiprocessing as mp
-    s = "r1" if a.set.startswith("r1") else a.set
+    s, site = token_set(a.set), site_of(a.site)
+    if (s == "nt") != bool(site):
+        raise SystemExit("ZZREFUSE_pack: nts0 / nts1 need --site, the other sets have none")
     F, lost = read_fans(a.work, a.set)
     want = json.load(open(os.path.join(a.work, f"tokens_{s}.json"), encoding="utf-8"))["tokens"]
     sys.path.insert(0, a.probe_dir)
     import r10rl_probe as P
     mc = P.index_metric_cache(a.metric_cache, set(want))
     jobs = sorted(((str(t), str(l), mc[str(t)][1]) for t, l in zip(F["token"], F["log"])), key=lambda j: j[1])
-    doc = NTR + "inputs/navtrain_sample_inputs.json.gz" if s == "r1" else NT + "inputs/a1_inputs.json.gz"
+    doc = site["inputs"] if site else NTR + "inputs/navtrain_sample_inputs.json.gz" if s == "r1" else NT + "inputs/a1_inputs.json.gz"
     t0 = time.time()
-    with mp.get_context("fork").Pool(a.workers, _init, (a.probe_dir, a.taniteval, [doc])) as pool:
+    with mp.get_context("fork").Pool(a.workers, _init, (a.probe_dir, a.taniteval, [doc], site["logs"] if site else NTR + "navsim_logs/trainval")) as pool:
         rows = {r["token"]: r for r in pool.imap_unordered(_one, jobs, chunksize=32)}
     G = {k: np.stack([rows[str(t)][k] for t in F["token"]]) for k in next(iter(rows.values())) if k != "token"}
     if not np.array_equal(G["log"], F["log"]) or (G["cmd"] < 0).any():
@@ -424,16 +454,17 @@ def cmd_pack(a):
     # frame rows: t0 - 0.5 s, t0, + 0.5 s ... + 8 s
     keys = {tuple(k): i for i, k in enumerate(json.load(open(os.path.join(a.work, "feats_keys.json"), encoding="utf-8"))["keys"])}
     ts = np.load(os.path.join(a.work, "feats_ts.npy"))
-    ix = token_index() if s != "r1" else None
+    own = s in ("r1", "nt")                                                # sets read from a frame bank: the frames belong to their scene, not to a log
+    ix = None if own else token_index()
     fr = np.full((len(F["token"]), N_FUT + 2), -1, np.int64)
     bad = 0
     for i, t in enumerate(F["token"].tolist()):
         for j in range(-1, N_FUT + 1):
-            k = ("r1:" + t, j) if s == "r1" else (ix[t]["log"], ix[t]["pos"] + j)
+            k = (f"{s}:{t}", j) if own else (ix[t]["log"], ix[t]["pos"] + j)
             r = keys.get(k, -1)
             if r >= 0 and ts[r] == NO_FRAME:
                 r = -1
-            if r >= 0 and s != "r1" and j and (j > 0 and not G["log_ok"][i, j - 1] or ts[r] >= 0 and abs((ts[r] - G["t_us"][i]) / 1e6 - 0.5 * j) > 0.06):
+            if r >= 0 and not own and j and (j > 0 and not G["log_ok"][i, j - 1] or ts[r] >= 0 and abs((ts[r] - G["t_us"][i]) / 1e6 - 0.5 * j) > 0.06):
                 r, bad = -1, bad + 1                                       # same position in the log, but not at that time
             fr[i, j + 1] = r
     if (fr[:, 1] < 0).any():
@@ -478,6 +509,76 @@ def cmd_check(a):
     return 0 if r["pass"] else 1
 
 
+# ------------------------------------------------------------------------------------------------ what a new set is like
+def _places(job):
+    log, logs = job
+    t = log_table(log, logs)
+    return {k: (t["xy"][i], t["city"]) for k, i in t["row"].items()}
+
+
+def nearest(xy: np.ndarray, city: np.ndarray, xy0: np.ndarray, city0: np.ndarray) -> np.ndarray:
+    """Metres from every place to the nearest of ``xy0`` in the same city; inf where the city has none."""
+    d = np.full(len(xy), np.inf)
+    for c in np.unique(city):
+        q = xy0[city0 == c]
+        for i in np.flatnonzero(city == c) if len(q) else ():
+            d[i] = np.sqrt(((q - xy[i]) ** 2).sum(1).min())
+    return d
+
+
+def cmd_near(a):
+    import multiprocessing as mp
+    site = site_of(a.site)
+    N, T = np.load(os.path.join(a.work, "pack_nts0.npz")), np.load(os.path.join(a.train_work, "pack_train.npz"))
+    with mp.get_context("fork").Pool(a.workers) as pool:
+        at = lambda z, logs: (lambda d: (np.array([d[t][0] for t in z["token"].tolist()]), np.array([d[t][1] for t in z["token"].tolist()])))(
+            {k: v for q in pool.imap_unordered(_places, [(l, logs) for l in sorted(set(z["log"].tolist()))]) for k, v in q.items()})
+        (x, c), (x0, c0) = at(N, site["logs"]), at(T, NTR + "navsim_logs/trainval")
+    d = nearest(x, c, x0, c0)
+    np.savez(os.path.join(a.work, "near.npz"), token=N["token"], city=c, metres=d)
+    print("ZZHACT_NEAR", json.dumps({"scenes": len(d), "cities": dict(zip(*[v.tolist() for v in np.unique(c, return_counts=True)])), "quantiles_10_50_90": np.quantile(d, [.1, .5, .9]).round(2).tolist(),
+                                     "beyond_60_m": float((d >= 60).mean())}))
+
+
+def turn_shift(x0: np.ndarray, x1: np.ndarray, reach: int = 260) -> int:
+    """Columns by which the far scene moved from image x0 to image x1 (rows near the horizon, phase correlation); in the cylindrical image a turn by a moves it F * a columns."""
+    def f(x):
+        x = x.astype(np.float32).mean(-1)
+        x = x - x.mean(1, keepdims=True)
+        return np.fft.rfft(x[:, 64:-64] * np.hanning(x.shape[1] - 128), 1792, axis=1)
+    p = f(x1) * np.conj(f(x0))
+    c = np.fft.irfft((p / (np.abs(p) + 1e-3)).sum(0), 1792)
+    s = int(np.argmax(np.concatenate([c[:reach], c[-reach:]])))
+    return s if s < reach else s - 2 * reach
+
+
+F_COLUMNS = 488.92398517830253                             # columns per radian of the 416 x 1024 cylindrical frame
+
+
+def cmd_dating(a):
+    site = site_of(a.site)
+    doc = json.load(gzip.open(site["inputs"], "rt", encoding="utf-8"))["tokens"]
+    N, bank, arr = np.load(os.path.join(a.work, "pack_nts0.npz")), json.load(open(os.path.join(site["bank"], "index.json"), encoding="utf-8"))["tokens"], {}
+    tok = N["token"].tolist()
+    past = np.array([[e["ego_pose"][2] for e in doc[t]["ego_statuses"]] for t in tok], np.float64)
+    d = np.diff(np.unwrap(np.concatenate([past, N["log_yaw"][:, :3]], 1), axis=1), axis=1)       # turn in [-1.5,-1] [-1,-.5] [-.5,0] [0,.5] [.5,1] [1,1.5] s
+    use = np.flatnonzero((np.abs(d).max(1) > 0.06) & N["log_ok"][:, :3].all(1))
+    use = use[np.linspace(0, len(use) - 1, min(a.n, len(use))).astype(int)]
+
+    def im(t, j):
+        r = bank[t]
+        if r["file"] not in arr:
+            arr[r["file"]] = np.load(os.path.join(site["bank"], r["file"]), mmap_mode="r")
+        return np.array(arr[r["file"]][r["rows"][j]][110:200])
+    m = np.array([turn_shift(im(tok[i], 2), im(tok[i], 3)) / F_COLUMNS for i in use])
+    names = ("-1.5..-1", "-1..-0.5", "-0.5..0", "0..0.5", "0.5..1", "1..1.5")
+    e = {n: float(np.median(np.abs(m - d[use, k]))) for k, n in enumerate(names)}
+    e["-0.5..0.5"] = float(np.median(np.abs(m - d[use, 2] - d[use, 3])))    # only the last image half a second late
+    rec = {"scenes": len(use), "last_two_images_median_error_rad": e, "pass": e["-0.5..0"] < min(e["0..0.5"], e["-0.5..0.5"])}
+    json.dump(rec, open(os.path.join(a.work, "dating.json"), "w", encoding="utf-8"), indent=1)
+    print("ZZHACT_DATING", json.dumps(rec))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -493,9 +594,12 @@ def main(argv=None):
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--yield-file", default="")
+    p.add_argument("--site", default="")
+    p.add_argument("--basis", default="", help="basis.npz of the training frames; only with --site")
     p = sp.add_parser("pack")
     p.add_argument("--work", required=True)
-    p.add_argument("--set", required=True, choices=("train", "r2", "r1s0", "r1s1"))
+    p.add_argument("--set", required=True, choices=("train", "r2", "r1s0", "r1s1", "nts0", "nts1"))
+    p.add_argument("--site", default="")
     p.add_argument("--probe-dir", required=True)
     p.add_argument("--taniteval", required=True)
     p.add_argument("--metric-cache", required=True)
@@ -505,8 +609,16 @@ def main(argv=None):
     p.add_argument("--set", required=True)
     p.add_argument("--dump", required=True)
     p.add_argument("--from-fans", action="store_true", help="check the planner dumps before they are packed")
+    p = sp.add_parser("near")
+    for f in ("work", "site", "train-work"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--workers", type=int, default=6)
+    p = sp.add_parser("dating")
+    for f in ("work", "site"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--n", type=int, default=160)
     a = ap.parse_args(argv)
-    return {"split": cmd_split, "feats": cmd_feats, "pack": cmd_pack, "check": cmd_check}[a.cmd](a)
+    return {"split": cmd_split, "feats": cmd_feats, "pack": cmd_pack, "check": cmd_check, "near": cmd_near, "dating": cmd_dating}[a.cmd](a)
 
 
 if __name__ == "__main__":

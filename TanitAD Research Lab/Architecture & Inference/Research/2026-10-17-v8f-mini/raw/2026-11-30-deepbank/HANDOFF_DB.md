@@ -849,3 +849,8 @@
 - PI go 2026-12-25 "Yes, run navtest" (about 2 h, no training). Card `PREREG_HACT_NAVTEST.md`, sha256 951102bf. navtest shares no scene, log or recording with any HAct set or the planner's pool.
 - Thor /home/nvidia/hact/work_nt: plans and true scores of the planner for both inference seeds, then features, HAct's picks, read (`hact_read.py navtest`), official scorer on PL's picks. GO file GO_HACT_NAVTEST_20261225.txt.
 - Not covered by this go: arm A (imagination), encoder training, more data.
+
+### 2026-12-25T07:41Z MM: navtest reader landed, rehearsed on R1
+- `hact_data.py` (feats/pack --site, near, dating), `hact_read.py` (seam, navtest), `stack/tests/test_hact_navtest.py`; Thor scripts env_nt.sh, nt_fans.sh, nt_read.sh, rehearse_nt.sh, nt_rigs.py, label_py_nt.sh, indep_navtest.py.
+- Rehearsal: R1 laid out as if it were navtest repeats READ_PATH.json (PL minus planner +2.6366 [1.8689, 3.654]). The planner's plans on navtest equal the banked run bit for bit (first 900 scenes, all scores equal).
+- navtest's metric cache was written on Windows; label_py_nt.sh reads its file-name record as a pure path. No score changes.

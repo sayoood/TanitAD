@@ -5,6 +5,8 @@
     hact_read.py read  --work DIR --taniteval DIR --out DIR                                   bars, controls, hierarchy, four families, outcome
     hact_read.py view  --work DIR --taniteval DIR --out DIR                                   the finer view (``PREREG_HACT_VIEW.md``): arm V against arm B and the planner
     hact_read.py path  --work DIR --taniteval DIR --out DIR                                   reading along the path (``PREREG_HACT_PATH.md``): arms P and PL against arm B and the planner
+    hact_read.py seam  --work DIR --set nts0 --run PL0|planner --like SEAM --out F.npz         the picked plans as the official scorer reads them
+    hact_read.py navtest --work DIR --train-work DIR --taniteval DIR --banked CSV CSV --official DIR --out DIR      navtest (``PREREG_HACT_NAVTEST.md``): arm PL against the planner
 
 A pick is the best kept plan by ``key (standardised over the kept plans, double precision) + sum of the level residuals``: with zero residuals that is the planner's own pick exactly.
 Tier of every score: NAVSIM v1.1 PDMS, open loop, other traffic does not react."""
@@ -164,7 +166,7 @@ def cmd_infer(a):
     data = TR.Scenes(a.pack, a.feats, a.device, limit=a.limit, pfeats=a.pfeats)
     if a.ckpt == "untrained":
         c = TR.FitConfig(future=a.untrained_future, w_fut=1.0, w_lead=0.3, base_drop=0.5, shuffle_scores=0, seed=0, passes=10, batch=32, k_top=16, k_rand=16, lr=2e-4, wd=0.01, warmup=200,
-                         clip=1.0, ema=0.999, precision="bf16", grid=TR.feats_grid(a.feats), path=TR.path_grid(a.pfeats), w_reg=1.0)
+                         clip=1.0, ema=0.999, precision="bf16", grid=TR.feats_grid(a.feats), path=TR.path_grid(a.pfeats), w_reg=a.untrained_reg)
         m, step = TR.build(c, a.device)[0].eval(), 0
     else:
         m, k = TR.load_model(a.ckpt, a.device)
@@ -510,6 +512,146 @@ def cmd_path(a):
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ navtest (PREREG_HACT_NAVTEST.md)
+NAV_BAR, NAV_TOL = 1.0, 0.01                               # points: PL - planner; largest difference of one scene against the official scorer
+NAV_NEXT = {
+    "NAVTEST-NO-VERDICT": "a control failed; find out why",
+    "NAVTEST-PASS": "PL becomes the programme's plan scorer; then the arm with imagination on top of PL",
+    "NAVTEST-TRADE": "not adopted; the term that fell gets its own arm",
+    "NAVTEST-SHORT": "the gain is real but short: train on all navtrain scenes",
+    "NAVTEST-NO-CARRY": "the gain does not carry to new streets; the table by distance says whether familiarity made it",
+}
+OFFICIAL = {"NC": "no_at_fault_collisions", "DAC": "drivable_area_compliance", "TTC": "time_to_collision_within_bound", "C": "comfort", "EP": "ego_progress", "PDMS": "score"}
+DISTANCES = (("under 2 m", 0.0, 2.0), ("2 to 10 m", 2.0, 10.0), ("10 to 60 m", 10.0, 60.0), ("over 60 m", 60.0, np.inf))
+
+
+def decide_navtest(gain: dict, worse: list, controls: dict) -> str:
+    if not all(controls[k] for k in ("K1", "K2", "K3", "K4", "K5", "K6")):
+        return "NAVTEST-NO-VERDICT"
+    if not gain["lo"] > 0:
+        return "NAVTEST-NO-CARRY"
+    if gain["delta"] < NAV_BAR:
+        return "NAVTEST-SHORT"
+    return "NAVTEST-TRADE" if worse else "NAVTEST-PASS"
+
+
+def official(path: str, token: np.ndarray) -> np.ndarray:
+    """[n, 6] in points, in the order of ``token``: the devkit's own per-scene rows (NC, DAC, TTC, C, EP, PDMS). Every scene must be there once and be valid."""
+    import csv
+    rows = {}
+    for q in csv.DictReader(open(path, encoding="utf-8")):
+        if q["token"] == "average":                                        # the devkit's own closing row
+            continue
+        if q["token"] in rows or q["valid"] != "True":
+            raise SystemExit(f"ZZREFUSE_official {path}: a scene twice or not valid")
+        rows[q["token"]] = [100 * float(q[OFFICIAL[k]]) for k in SCORES]
+    if set(rows) != set(token.tolist()):
+        raise SystemExit(f"ZZREFUSE_official {path}: {len(rows)} scenes, {len(token)} wanted")
+    return np.array([rows[t] for t in token.tolist()])
+
+
+def largest_gap(ours: np.ndarray, theirs: np.ndarray) -> dict:
+    d = np.abs(ours - theirs)
+    return {"largest": float(d.max()), "scenes_off": int((d.max(1) > NAV_TOL).sum()), "pdms_ours": float(ours[:, 5].mean()), "pdms_official": float(theirs[:, 5].mean())}
+
+
+def cmd_seam(a):
+    """The picked plans in the file format of the official run: same scenes, same order, same conversion of knots to poses as the planner's own (checked by ``--run planner``)."""
+    sys.path.insert(0, a.taniteval)
+    from taniteval.bench.navsim.bridge import knots_to_navsim
+    P, L = np.load(os.path.join(a.work, f"pack_{a.set}.npz")), np.load(a.like)
+    res = None if a.run == "planner" else np.load(os.path.join(a.work, "infer", f"{a.run}_{a.set}.npz"))
+    if res is not None and not np.array_equal(res["token"], P["token"]):
+        raise SystemExit("ZZREFUSE_seam: token order")
+    pk, at = pick(P["key"], None if res is None else res["res"]), {t: i for i, t in enumerate(P["token"].tolist())}
+    if set(at) != set(L["token"].tolist()) or len(L["token"]) != len(at) or set(L["source"].tolist()) != {"precomputed"}:
+        raise SystemExit("ZZREFUSE_seam: other scenes than the official run")
+    i = np.array([at[t] for t in L["token"].tolist()])
+    knots = P["fan"][i, pk[i]].astype(np.float32)
+    poses = np.stack([knots_to_navsim(np.asarray(k, np.float64)) for k in knots]).astype(np.float32)
+    np.savez(a.out, token=L["token"], fingerprint=L["fingerprint"], source=L["source"], poses=poses, knots=knots, sampling=L["sampling"], arm=np.asarray(f"HACT_{a.run}_{a.set}"))
+    print("ZZHACT_SEAM", a.run, a.set, json.dumps({"scenes": len(i), "changed_against_planner": float((pk != P["pick"]).mean()), "poses_max_abs_against_like": float(np.abs(poses - L["poses"]).max())}))
+    return 0
+
+
+def cmd_navtest(a):
+    import r10rl_read as RR
+    W, seeds, sets, arms = a.work, (0, 1), ("nts0", "nts1"), ("PL", "P", "B")
+    pair = lambda x, y, cl: {k: v for k, v in RR.paired(x, y, cl, taniteval_dir=a.taniteval).items() if k in ("status", "reason", "delta", "lo", "hi", "n_clusters", "n_units", "separated_better", "separated_worse")}
+    P = {s: dict(np.load(os.path.join(W, f"pack_{s}.npz"))) for s in sets}
+    tok, log = P["nts0"]["token"], P["nts0"]["log"].astype(str)
+    if not np.array_equal(tok, P["nts1"]["token"]) or a.expect and len(tok) != a.expect:
+        raise SystemExit(f"ZZREFUSE_read: {len(tok)} scenes, or two different sets")
+
+    def load(r, s):
+        z = dict(np.load(os.path.join(W, "infer", f"{r}_{s}.npz")))
+        if not np.array_equal(z["token"], tok):
+            raise SystemExit(f"ZZREFUSE_read: {r}_{s} token order")
+        return z
+    I = {(f"{n}{t}", s): load(f"{n}{t}", s) for n in arms for t in seeds for s in sets}
+    pk = lambda r, s, w="res", **k: pick(P[s]["key"], I[r, s][w] if r else None, **k)
+    sc = lambda r, s, w="res", **k: scores(P[s]["terms"], pk(r, s, w, **k))
+    base1 = {s: sc(None, s) for s in sets}
+    base, one = (base1["nts0"] + base1["nts1"]) / 2, {(r, s): sc(r, s) for r, s in I}
+    M = {n: np.mean([one[f"{n}{t}", s] for t in seeds for s in sets], 0) for n in arms}
+    allsub = lambda x, y, w=slice(None): {n: pair(x[w][:, i], y[w][:, i], log[w]) for i, n in enumerate(SCORES)}
+    gain = allsub(M["PL"], base)
+    lv = lambda v: dict(zip(SCORES, v.mean(0).round(3).tolist()))
+    R = {"card": "PREREG_HACT_NAVTEST.md", "tier": "NAVSIM v1.1 PDMS, navtest, open loop, other traffic does not react",
+         "estimator": "paired bootstrap over logs, B 2000, seed 0, 95 %; two training and two inference seeds on one draw of logs; it answers: another draw of logs",
+         "n": {"scenes": len(tok), "logs": len(set(log))}, "level": {"planner": {s: lv(v) for s, v in base1.items()}, **{f"{r}_{s}": lv(v) for (r, s), v in one.items()}, **{n: lv(v) for n, v in M.items()}},
+         "bar1_PL_minus_planner": gain,
+         "beside": {"P_minus_planner": allsub(M["P"], base), "B_minus_planner": allsub(M["B"], base), "PL_minus_P": allsub(M["PL"], M["P"]), "PL_minus_B": allsub(M["PL"], M["B"]),
+                    "every_seed_minus_planner": {f"{r}_{s}": pair(v[:, 5], base1[s][:, 5], log) for (r, s), v in one.items()},
+                    "picks_changed": {f"{r}_{s}": float((pk(r, s) != P[s]["pick"]).mean()) for r, s in I},
+                    "scenes_with_score_0": {"planner": float(np.mean([(base1[s][:, 5] < 1e-6).mean() for s in sets])), **{n: float(np.mean([(one[f"{n}{t}", s][:, 5] < 1e-6).mean() for t in seeds for s in sets])) for n in arms}},
+                    "best_plan_minus_planner": float(np.mean([scores(P[s]["terms"], np.where(np.isfinite(P[s]["key"]), TR_pdms(P[s]["terms"]), -1).argmax(1))[:, 5].mean() - base1[s][:, 5].mean() for s in sets]))}}
+    R["beside"]["levels_removed_PL"] = {q: pair(np.mean([sc(f"PL{t}", s, levels=tuple(j for j in range(3) if j != i)) for t in seeds for s in sets], 0)[:, 5], M["PL"][:, 5], log) for i, q in enumerate(H.LEVELS)}
+    near = np.load(os.path.join(W, "near.npz"))
+    if not np.array_equal(near["token"], tok):
+        raise SystemExit("ZZREFUSE_read: near.npz holds other scenes")
+
+    def part(w):
+        few = len(set(log[w])) < 5
+        g = {"status": "UNAVAILABLE", "reason": "under 5 logs"} if few else pair(M["PL"][w, 5], base[w, 5], log[w])
+        return {"scenes": int(w.sum()), "logs": len(set(log[w])), "planner": float(base[w, 5].mean()) if w.any() else None, "PL_minus_planner": g}
+    R["by_city"] = {c: part(near["city"] == c) for c in np.unique(near["city"]).tolist()}
+    R["by_distance_to_training"] = {n: part((near["metres"] >= lo) & (near["metres"] < hi)) for n, lo, hi in DISTANCES}
+    # controls
+    sp = json.load(open(os.path.join(a.train_work, "SPLIT.json"), encoding="utf-8"))["logs"]
+    drive = lambda l: "_".join(l.split("_")[:2])
+    share = {}
+    for s in ("train", "r2", "r1"):
+        t = json.load(open(os.path.join(a.train_work, f"tokens_{s}.json"), encoding="utf-8"))["tokens"]
+        share[s] = [len(set(t) & set(tok.tolist())), len(set(sp[s]) & set(log)), len({drive(l) for l in sp[s]} & {drive(l) for l in log})]
+    k1 = {s: largest_gap(scores(P[s]["terms"], P[s]["pick"]), official(f, tok)) for s, f in zip(sets, a.banked)}
+    k3 = {s: float((pick(P[s]["key"], load("untrainedPL", s)["res"]) != P[s]["pick"]).mean()) for s in sets}
+    dat = json.load(open(os.path.join(W, "dating.json"), encoding="utf-8"))
+    ctl = {w: pair(np.mean([sc(f"PL{t}", s, "res_" + w) for t in seeds for s in sets], 0)[:, 5], M["PL"][:, 5], log) for w in ("elsewhere", "detail")}
+    dev = {f"PL{t}_{s}": official(os.path.join(a.official, f"PL{t}_{s}.csv"), tok) for t in seeds for s in sets}
+    k6 = {k: largest_gap(one[k[:3], k[4:]], v) for k, v in dev.items()}
+    ok = lambda k: all(v["scenes_off"] == 0 for v in k.values())
+    C = {"K1": ok(k1), "K2": not any(sum(v) for v in share.values()), "K3": max(k3.values()) == 0.0, "K4": bool(dat["pass"]),
+         "K5": ctl["elsewhere"]["hi"] < 0, "K6": ok(k6)}
+    R["controls"] = {"pass": C, "K1_planner_against_banked": k1, "K2_shared_scenes_logs_recordings": share, "K3_picks_changed_by_untrained": k3, "K4_dating": dat, "K5_cells_of_another_drive_minus_own": ctl["elsewhere"],
+                     "cells_at_8x20_minus_own": ctl["detail"], "K6_looked_up_against_devkit": k6}
+    D = np.mean(list(dev.values()), 0)
+    R["devkit"] = {"PL": lv(D), "planner": lv(np.mean([official(f, tok) for f in a.banked], 0)), "each": {k: float(v[:, 5].mean()) for k, v in dev.items()}}
+    R["bar2_separated_worse"] = worse = [n for n in ("NC", "DAC", "TTC", "EP") if gain[n]["separated_worse"]]
+    R["outcome"] = decide_navtest(gain["PDMS"], worse, C)
+    R["next"] = NAV_NEXT[R["outcome"]]
+
+    def dump(s, p):
+        q, n = P[s], len(p)
+        return {"feat_plan": q["fan"][np.arange(n), p].reshape(n, -1), "gt_future": q["human"], "gt_future_present": np.isfinite(q["human"]).all((1, 2)), "drive_cmd": q["cmd"], "ego_speed0": q["v0"],
+                "lead_grid": q["lead_grid"], "lead_len": q["lead_len"], "lead_n": q["lead_n"], "lead_truncated": q["lead_truncated"], "log_name": q["log"], "token": q["token"]}
+    R["families"] = {f"PL{t}_vs_planner_{s}": RR.families(dump(s, P[s]["pick"]), dump(s, pk(f"PL{t}", s)), log, RR.N_BOOT, a.taniteval) for t in seeds for s in sets}
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(R, open(os.path.join(a.out, "READ_NAVTEST.json"), "w", encoding="utf-8"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    print("ZZHACT_NAVTEST_READ", R["outcome"], json.dumps({"gain": gain["PDMS"], "worse": worse, "devkit": R["devkit"]["each"], "controls": C}))
+    return 0
+
+
 def TR_pdms(t):
     t = np.asarray(t, np.float64)
     return t[..., 0] * t[..., 1] * (5 * t[..., 4] + 5 * t[..., 2] + 2 * t[..., 3]) / 12
@@ -528,10 +670,19 @@ def main(argv=None):
     p.add_argument("--coarse", action="store_true", help="also score with every 2 x 2 block of cells averaged")
     p.add_argument("--untrained-future", default="imagined", choices=H.FUTURE_MODES)
     p.add_argument("--pfeats", default="none", help="the patch file, for a model that reads along the path")
+    p.add_argument("--untrained-reg", type=float, default=1.0)
     p.add_argument("--path-controls", action="store_true", help="also score with the path's cells averaged to 8 x 20, and with the cells of another drive")
     p = sp.add_parser("path", help="the read of PREREG_HACT_PATH.md: arms P and PL against arm B")
     for f in ("work", "taniteval", "out"):
         p.add_argument("--" + f, required=True)
+    p = sp.add_parser("seam", help="picked plans in the official scorer's file format")
+    for f in ("work", "set", "run", "like", "taniteval", "out"):
+        p.add_argument("--" + f, required=True)
+    p = sp.add_parser("navtest", help="the read of PREREG_HACT_NAVTEST.md: arm PL against the planner")
+    for f in ("work", "train-work", "taniteval", "official", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--banked", nargs=2, required=True, help="the devkit's rows of the planner's own picks, inference seeds 0 and 1")
+    p.add_argument("--expect", type=int, required=True, help="number of scenes; 0 = any")
     p = sp.add_parser("view", help="the read of PREREG_HACT_VIEW.md: arm V against arm B")
     for f in ("work", "taniteval", "out"):
         p.add_argument("--" + f, required=True)
@@ -540,7 +691,7 @@ def main(argv=None):
         p.add_argument("--" + f, required=True)
     p.add_argument("--runs", default="A0,A1,B0,B1,X0")
     a = ap.parse_args(argv)
-    return {"infer": cmd_infer, "read": cmd_read, "view": cmd_view, "path": cmd_path}[a.cmd](a)
+    return {"infer": cmd_infer, "read": cmd_read, "view": cmd_view, "path": cmd_path, "seam": cmd_seam, "navtest": cmd_navtest}[a.cmd](a)
 
 
 if __name__ == "__main__":
