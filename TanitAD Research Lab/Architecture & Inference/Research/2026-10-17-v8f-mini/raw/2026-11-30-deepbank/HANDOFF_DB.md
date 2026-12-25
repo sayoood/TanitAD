@@ -839,3 +839,8 @@
 ### 2026-12-24T22:46Z MM: H-HACT-PATH-1 card sealed, code landed
 - PI go "Yes, build and run" (22:17Z). Thor /home/nvidia/hact: feats_path.sh (4 x 10 cells and all patches at 96 numbers in work/p26x64, 17 GB), suite.sh, then run_path.sh: gate, P0, P1, PL0, PL1, inference, read -> read/READ_PATH.json. Logs: feats_path.out, suite_path.out, run_path.out. Resumable; watch.sh gives the machine back.
 - After the read: indep_path.py, four families, land, delete work/p26x64 (17 GB) and work/patch26 (2.7 GB), stop watch.sh.
+
+### 2026-12-25T01:20Z MM: H-HACT-PATH-1 read: PATH-PASS
+- P minus planner R1 +2.70 [+1.80, +3.74]; P minus B R2 +2.74 [+2.09, +3.54]; PL minus P R2 +0.43 [+0.19, +0.66]. All controls pass, second program agrees. Arm carried on: PL. `RESULTS_HACT_PATH.md`.
+- Limit: R1 is all Las Vegas, median 0.4 m to a training scene. Next: navtest read (draft card, about 2 h, PI go needed), then arm A on top of PL (PI go needed).
+- Thor /home/nvidia/hact: work/p26x64 (17 GB) kept until the PI decides on arm A, which trains on it; re-creatable in 36 min. Weights in runs/. Watcher stopped.

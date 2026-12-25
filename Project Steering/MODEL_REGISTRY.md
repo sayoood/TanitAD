@@ -6405,3 +6405,18 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Families (R1)** | LONGITUDINAL target-speed error worse by 0.14 to 0.17 m/s; headway to the lead +0.08 to +0.15 m. LATERAL cross-track, yaw rate, curvature separated worse in all cells, heading in 1 of 4. TACTICAL lateral manoeuvre agreement worse by 1.9 to 2.2 points. STRATEGIC end-point error worse by 0.28 to 0.35 m; turn command not separated. |
 | **Location** | Thor `/home/nvidia/hact/runs/{V0,V1}/final.pt` (sha256 dba52c46…, 25aa3922…). Not on HF. |
 | **Next** | `H-HACT-PATH-1`; needs the PI's go. |
+
+## 30. HAct P0, P1, PL0, PL1 — plan scorer that reads the image along each plan's path, on the refcv10 planner (H-HACT-PATH-1) [NAVSIM navtrain · 2 + 2 seeds · TRAINED 7,860 steps · READ 2026-12-25: PATH-PASS]
+
+### HAct P and PL — ■ TRAINED (launch-gate PASS for each run, commit 35faff51); held-out read 2026-12-25: PATH-PASS; navtest not read
+
+| | |
+|---|---|
+| **Status** | ■ TRAINED, 7,860 of 7,860 steps each. 7,519,584 trainable parameters, encoder (DINOv3-L) frozen. Optimiser census: 229 tensors, every one moved. PL is the arm carried on; not adopted before a read on new drives. |
+| **Design** | P: arm B of section 28 plus `--path 26x64` (encoder patches, 96 numbers each, read at the plan's front bumper; operative 0.5 to 2 s, tactical 0.5 to 6 s, strategic 4.5 to 6 s). PL: P plus `--w-reg 0.0013` (inverse dynamics, state spread, action spread). `PREREG_HACT_PATH.md` (sealed d36bc781…). 25,163 training scenes, 10 passes, batch 32. No imagination. |
+| **Pace (MEASURED, Thor)** | 0.20 s per step, 27 min per run. Image features 36 min once. |
+| **Result (MEASURED, NAVSIM v1.1 PDMS, open loop, non-reactive; paired log bootstrap, B 2,000)** | R1 (2,089 scenes, 30 logs): planner 91.37; P 94.21 / 93.92, PL 93.81 / 94.20; P minus planner **+2.70 [+1.80, +3.74]**, PL minus planner **+2.64 [+1.87, +3.65]** (bar +1.0). R2 (7,999 scenes, 90 logs; the planner was trained on it): planner 87.73; P 92.35 / 92.30, PL 92.70 / 92.80; P minus B **+2.74 [+2.09, +3.54]** (bar +0.5); PL minus P +0.43 [+0.19, +0.66]. |
+| **Families (R1, PL)** | LONGITUDINAL target-speed error worse by 0.14 to 0.18 m/s; time gap after 2 s shorter by 0.29 to 0.41 s; smallest headway, time gap and time to collision not separated. LATERAL cross-track (0.09 to 0.12 m), yaw rate, curvature separated worse in all cells, heading not. TACTICAL lateral manoeuvre agreement worse by 2.3 to 2.8 points. STRATEGIC end-point error worse by 0.35 to 0.40 m; turn command not separated. |
+| **Limits** | R1 is all Las Vegas, median 0.4 m to a training scene of HAct. R1 and R2 read before. |
+| **Location** | Thor `/home/nvidia/hact/runs/{P0,P1,PL0,PL1}/final.pt` (sha256 eb9d5193…, 18ce0e43…, 4c5a0c93…, a46b5780…). Not on HF. |
+| **Next** | `H-HACT-NAVTEST-1`; needs the PI's go. |
