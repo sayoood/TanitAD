@@ -60,6 +60,14 @@ def test_the_arms_with_room_differ_only_there():
     assert "gap" in G.terms_of(c("h2-Ga0")) and "gap" in G.terms_of(c("h2-Hf1")) and "gap" not in G.terms_of(c("h2-Ma0")) and G.terms_of(c("h2-Ma0")) + ("gap",) == G.terms_of(c("h2-Ga0"))
 
 
+def test_the_arms_on_the_real_drive_differ_only_there():
+    for sz in "af":
+        for s in "01":
+            m, n, g, d, k, e = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MNGDKE")
+            assert d == {**m, "path": "driven"} and k == {**n, "path": "driven"} == {**d, "future": "copy"} and e == {**g, "path": "driven"}
+            assert all(G.PROFILES[f"h2-{q}{sz}{s}"]["expect"]["path"] == "drawn" for q in "WCPQMNGH")
+
+
 def test_a_configuration_takes_nothing_undeclared():
     assert G.check_hyg()["status"] == "PASS" and G.check_hyg(G.G.LaxFit)["status"] == "FAIL"
 

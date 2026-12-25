@@ -196,6 +196,24 @@ def test_the_arm_with_room_learns_it_and_the_others_do_not_change():
         M.HAct2Config(ahead="sideways")
 
 
+def test_a_plan_can_be_the_drive_the_car_makes_of_it():
+    from tanitad.models import vehicle as V
+    b = batch()
+    m, d = model(say="factors", w_sel=0.0), model(say="factors", w_sel=0.0, path="driven")
+    assert all(torch.equal(p, q) for p, q in zip(m.parameters(), d.parameters())) and len(list(m.parameters())) == len(list(d.parameters()))      # nothing to learn is added
+    with torch.no_grad():
+        x, y = (q.score(**TR.score_inputs(b)) for q in (m, d))
+        w = V.driven(b["cand"], b["ego"][:, 0] * 10, b["ego"][:, 1] * 3)
+        assert torch.equal(x["pose"][..., :2], b["cand"]) and torch.equal(y["pose"], w) and not torch.equal(x["score"], y["score"])
+        assert torch.allclose(y["length"], torch.diff(w[:, :, :8, :2], dim=2, prepend=torch.zeros(3, 5, 1, 2)).norm(dim=-1).sum(-1))
+        v = d.score(**TR.score_inputs({**b, "ego": b["ego"] * torch.tensor([1.3, 1, 1])}))["pose"]
+        assert not torch.equal(v, w)                                         # a faster car makes another drive of the same plan
+    d.loss(b)["total"].backward()
+    assert all(float(r.p[0].weight.grad.abs().sum()) > 0 for r in d.read)
+    with pytest.raises(ValueError):
+        M.HAct2Config(path="dreamt")
+
+
 def test_inference_ignores_later_frames_and_labels():
     m, b = model(base_drop=0.0).eval(), batch()
     with torch.no_grad():
@@ -347,7 +365,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(ahead="middle", w_gap=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -425,7 +443,7 @@ def test_restart_gives_the_same_weights(files, tmp_path):
     assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
 
 
-@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}))
+@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}))
 def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path, more):
     args = {**ARGS, **more}
     with pytest.raises(ValueError):
@@ -439,11 +457,11 @@ def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, 
     TR.save(str(tmp_path / "f.pt"), m, None, ema, c, 1, d.rec)
     r, k = TR.load_model(str(tmp_path / "f.pt"), "cpu")
     assert r.built_levers() == m.built_levers() and k["fit"] == args
-    if not more:                                                             # a run made before the two options existed is read as what it is
-        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap")}}, tmp_path / "old.pt")
+    if not more:                                                             # a run made before the three options existed is read as what it is
+        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path")}}, tmp_path / "old.pt")
         assert TR.load_model(str(tmp_path / "old.pt"), "cpu")[0].built_levers() == m.built_levers()
     o = TR.infer(r, d, precision="fp32", batch=2)
-    assert ("gap" in o) == bool(more) and (not more or o["gap"].shape == (3, 149, 8))
+    assert ("gap" in o) == ("w_gap" in more) and ("gap" not in o or o["gap"].shape == (3, 149, 8))
     assert o["score"].shape == (3, 149) and np.isneginf(o["score"][:, 100:]).all() and np.isfinite(o["score"][:, :100]).all()
     q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4, swap=True)
     assert np.allclose(q["score"][:3, :100], o["score"][:, :100], atol=1e-5) and all((np.abs(q["ok"][i] - f["ok"][i]).max() > 1e-6) for i in range(9)) and np.allclose(q["prog"], f["prog"], atol=5)

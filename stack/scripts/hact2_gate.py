@@ -28,15 +28,18 @@ import hact2_train as TR  # noqa: E402
 import hact_gate as G  # noqa: E402
 import launch_gate as L  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
+from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "ahead": "middle", "w-gap": "0.0",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
-#: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); a = the 25,163 scenes of the first version, f = all training scenes
+#: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=str(s), passes=p, **more), "max_hours": h, "scenes": sc}
             for n, fut, say, more in (("W", "imagined", "free", {}), ("C", "copy", "free", {}), ("P", "imagined", "factors", {"p-hum": "0.0"}), ("Q", "copy", "factors", {"p-hum": "0.0"}),
                                      ("M", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0"}), ("N", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0"}),
-                                     ("G", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}), ("H", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+                                     ("G", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}), ("H", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}),
+                                     ("D", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}), ("K", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}),
+                                     ("E", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven", "ahead": "corners", "w-gap": "0.2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)}
@@ -156,6 +159,8 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
         for what in ("p_cmd", "p_dir", "p_hum"):
             v[what] = price(m, q, what)
         o = m.score(**TR.score_inputs(q))
+        own = V.driven(q["cand"].float(), q["ego"][:, 0].float() * 10, q["ego"][:, 1].float() * 3)      # the reader's own spelling of the two inputs; ``test_vehicle`` holds the drive against NAVSIM's simulator
+        v["path"] = "drawn" if torch.equal(o["pose"][..., :2], q["cand"].to(o["pose"])) else "driven" if torch.equal(o["pose"], own.to(o["pose"])) else "neither"
         v["future"] = "copy" if all(torch.equal(f[:, h], z) for f, z in zip(o["fut"], o["z"]) for h in range(f.shape[1])) else "imagined"
         frozen = {n for n, p in m.named_parameters() if not p.requires_grad}
         keep = {n: p.detach().clone() for n, p in m.named_parameters() if n.startswith(SAY_PARTS)}
@@ -217,7 +222,7 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str) -> tuple[dic
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
     for f in dataclasses.fields(TR.FitConfig):
-        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
+        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
         if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}), packs, cells, device, 100))):

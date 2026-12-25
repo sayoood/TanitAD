@@ -25,7 +25,7 @@ from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "say", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -33,6 +33,7 @@ class FitConfig:
     """Every lever of a run. No defaults: a missing or unknown key is refused."""
     future: str                # imagined | copy
     say: str                   # free | factors: how the levels speak
+    path: str                  # drawn | driven: a plan as its points, or as the drive the car makes of it
     ahead: str                 # middle | corners: where a plan looks ahead of the car
     d: int                     # width of the ground state
     wm_depth: int

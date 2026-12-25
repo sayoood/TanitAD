@@ -23,11 +23,13 @@ from torch import Tensor, nn
 
 from tanitad.models.hact import F_REF, FRONT, HALF, IMG_H, IMG_W, ROAD_Z, HAct, _heading, _mlp, plan_actions
 from tanitad.models.hjepa import SIGReg
+from tanitad.models.vehicle import driven
 
 LEVELS = ("O", "T", "S")
 FUTURE_MODES = ("imagined", "copy")
 SAY_MODES = ("free", "factors")
 AHEAD_MODES = ("middle", "corners")
+PATH_MODES = ("drawn", "driven")
 SAY_SCALE, SAY_KEY = 4.5, 0.05                                                 # "factors": sharpness as the first run learned it; weight of the planner's standardised ranking
 CLOCK = (0.5, 1.0, 2.0)                                  # seconds per step of O, T, S
 ROLL = (4, 6, 4)                                         # steps rolled: O to 2 s, T to 6 s, S to 8 s
@@ -57,6 +59,7 @@ class HAct2Config:
     n_ego: int = 3
     future: str = "imagined"         # "copy" = the matched control: every imagined map is the present map
     ahead: str = "middle"            # where a plan looks ahead of the car: along its middle line, or also where its two sides will be
+    path: str = "drawn"              # where a plan takes the car: along its own points, or where the car really goes when it follows them (``vehicle.py``; that drive is what NAVSIM scores)
     say: str = "free"                # how the levels speak: "free" = learned weights and a free correction per level on top of the predicted score; "factors" = only through what they predict (O, T: what goes wrong when; S: progress), at the target's own prices
     tau: float = 0.25                # selection temperature
     p_cmd: float = 0.05              # price of a pick that does not follow the turn command, in points of the score / 100
@@ -78,6 +81,8 @@ class HAct2Config:
             raise ValueError(f"future {self.future!r}, expected one of {FUTURE_MODES}")
         if self.say not in SAY_MODES:
             raise ValueError(f"say {self.say!r}, expected one of {SAY_MODES}")
+        if self.path not in PATH_MODES:
+            raise ValueError(f"path {self.path!r}, expected one of {PATH_MODES}")
         if self.ahead not in AHEAD_MODES:
             raise ValueError(f"ahead {self.ahead!r}, expected one of {AHEAD_MODES}")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
@@ -409,8 +414,13 @@ class HAct2(nn.Module):
         z = self.states(_e, has_prev, cond)
         fut, g, typed = self.imagine(z, cells[:, 1], cond)
         maps = [at_times(fut[lv] if swap is None else fut[lv][swap], z[lv] if swap is None else z[lv][swap], CLOCK[lv], READ_T[lv]) for lv in range(3)]
+        q = None
+        if c.path == "driven":                                               # from here on a plan IS the drive it leads to; the plan, the measured speed and acceleration are all that goes in
+            with torch.autocast(cand.device.type, enabled=False):
+                q = driven(cand.float(), ego[:, 0].float() * 10, ego[:, 1].float() * 3)
+            cand = q[..., :2]
         d = torch.diff(cand, dim=-2, prepend=torch.zeros_like(cand[..., :1, :]))
-        psi, v = _heading(d), d.norm(dim=-1) / 0.5
+        psi, v = (_heading(d), d.norm(dim=-1) / 0.5) if q is None else (q[..., 2], q[..., 3])
         act = plan_actions(cand.reshape(b * k, -1, 2), (ego[:, :1] * 10.0).expand(b, k).reshape(-1)).reshape(b, k, -1, 6)
         pose = torch.cat([cand, psi[..., None], v[..., None]], -1)
         length = d.norm(dim=-1)[:, :, :8].sum(-1)                            # metres in 4 s
@@ -559,6 +569,6 @@ class HAct2(nn.Module):
 
     def built_levers(self) -> dict:
         c = self.cfg
-        return {"future": c.future, "say": c.say, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
+        return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
                 **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")}, "params": sum(p.numel() for p in self.parameters())}
