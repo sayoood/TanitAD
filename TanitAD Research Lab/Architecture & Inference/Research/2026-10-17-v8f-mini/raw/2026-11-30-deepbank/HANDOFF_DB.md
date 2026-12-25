@@ -886,3 +886,8 @@
 - `RESULTS_HACT2B.md`: Ma0 92.86 on D, +1.06 over PL (bar met); imagined minus control +0.34 (bar not met).
 - Thor: `chain_h2d.sh` trains Ga0 (gate PASS 21:23Z), reads `work2/READ_S3.txt` (marker ZZHACT2D_READ), then `chain_full.sh` makes one full run and reads `work2/READ_FULL_d.txt`, `READ_FULL_r1s0.txt` (ZZHACT2F_READ).
 - Open after that: full seed 1; Ma1 and Na1 for imagination; navtest only if bar 3 of the first card holds.
+
+### 2026-12-25T21:47Z MM: navtest read of HAct 2 rehearsed, card H-HACT2-4
+- `thor/nt2_*`: cells, answer-free input files, picks, official scorer, read; rehearsed on R1 (`read/H2_REHEARSAL_NAVTEST.txt`): identical picks to the usual path. `nt2_read.sh` refuses unless bar 3 holds (`nt2_bar3.py`).
+- Thor: `chain_h2e.sh` waits for the first full run, trains full seed 1, decides the final arm (`PREREG_HACT2D.md`), reads navtest only if bar 3 holds, then trains Ma1 and Na1 (`work2/READ_S4.txt`).
+- Not run: the rescoring of navtest's stored plans (`relabel.py`), blocked by auto mode; not needed, direction comes from the official rows.
