@@ -25,13 +25,14 @@ from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm")
+MODEL = ("future", "say", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class FitConfig:
     """Every lever of a run. No defaults: a missing or unknown key is refused."""
     future: str                # imagined | copy
+    say: str                   # free | factors: how the levels speak
     d: int                     # width of the ground state
     wm_depth: int
     enc_depth: int
@@ -39,6 +40,7 @@ class FitConfig:
     p_dir: float               # price of driving against the traffic direction
     p_hum: float               # price per metre from the human's place after 4 s
     base_drop: float           # share of training scenes whose planner ranking is hidden
+    w_sel: float               # choosing the plan: points left on the table by the pick
     w_haz: float               # when and how a plan fails
     w_occ: float               # where road users are, now and imagined
     w_jepa: float              # imagined map against what the later frame shows
@@ -186,8 +188,8 @@ def score_inputs(b: dict) -> dict:
 
 # ------------------------------------------------------------------------------------------------ building
 def dead_by_design(name: str, c: FitConfig) -> bool:
-    """Parameters an arm does not use at all: without imagination there are no dynamics and nothing to compare with later frames. They are frozen, not trained on nothing."""
-    return c.future == "copy" and name.startswith(("wm.", "see."))
+    """Parameters an arm does not use at all: without imagination there are no dynamics and nothing to compare with later frames; without the free say its weights have no use. They are frozen, not trained on nothing."""
+    return (c.future == "copy" and name.startswith(("wm.", "see."))) or (c.say == "factors" and name.startswith(("res.", "w_cmd.", "mix")))
 
 
 def build(c: FitConfig, device: str):

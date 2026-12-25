@@ -1,5 +1,5 @@
 #!/bin/bash
-# H-HACT2-1 on Thor, detached. run_h2.sh ARM [ARM ...]: per arm gate -> training -> picks on D and R1. Arms: Wa0 Ca0 Wf0 Wf1 Cf0 Cf1. Resumable; gives the machine back when YIELD appears. Shares the GPU with my own data job only.
+# H-HACT2-1 on Thor, detached. run_h2.sh ARM [ARM ...]: per arm gate -> training -> picks on D and R1. Arms: W/C (with / without imagination), P/Q (the same pair without the levels' free correction), M/N (P/Q without the planning loss); a = small, f = all scenes; seed 0 or 1. Resumable; gives the machine back when YIELD appears. Shares the GPU with my own data job only.
 . /home/nvidia/hact/env.sh
 C=$(cat $H/COMMIT); C12=${C:0:12}; TREE=$H/tree_$C12; WT=$(cat $H/WANT_$C12); S=$TREE/stack/scripts; G=$H/gate; W2=$H/work2; R=$H/runs2; I=$W2/infer; TAP=$(cat $H/TAP_H2); CE=$W2/p1/cells.npy; CX=$W2/px/cells.npy
 export PYTHONPATH=$TREE/stack HACT_LABEL_PYTHON=$LPY HACT_LABEL_CODE=$R10RL_IN_PDM_CODE_DIR HACT_METRIC_CACHE=$MC OMP_NUM_THREADS=3 PYTHONDONTWRITEBYTECODE=1
@@ -11,8 +11,8 @@ grep -q '"status": "PASS"' $G/G-SUITE_$C12.json || stop "ZZHACT2_FAIL suite reco
 mkdir -p $G $R $I; say "ZZHACT2_RUN start commit $C12 arms $*"
 argv() { $PY - "$@" <<PY
 import json, sys
-n = sys.argv[1]; fut = {"W": "imagined", "C": "copy"}[n[0]]; full = n[1] == "f"; packs = "$W2/pack2_train.npz" + (",$W2/pack2_x.npz" if full else "")
-json.dump(["--packs", packs, "--cells", "$CE" + (",$CX" if full else ""), "--out", "$R/" + n, "--yield-file", "$YF", "--future", fut, "--d", "160", "--wm-depth", "2", "--enc-depth", "4", "--p-cmd", "0.05", "--p-dir", "0.05", "--p-hum", "0.01", "--base-drop", "0.5", "--w-haz", "0.2",
+n = sys.argv[1]; fut, say, hum, sel = {"W": ("imagined", "free", "0.01", "1.0"), "C": ("copy", "free", "0.01", "1.0"), "P": ("imagined", "factors", "0.0", "1.0"), "Q": ("copy", "factors", "0.0", "1.0"), "M": ("imagined", "factors", "0.0", "0.0"), "N": ("copy", "factors", "0.0", "0.0")}[n[0]]; full = n[1] == "f"; packs = "$W2/pack2_train.npz" + (",$W2/pack2_x.npz" if full else "")
+json.dump(["--packs", packs, "--cells", "$CE" + (",$CX" if full else ""), "--out", "$R/" + n, "--yield-file", "$YF", "--future", fut, "--say", say, "--d", "160", "--wm-depth", "2", "--enc-depth", "4", "--p-cmd", "0.05", "--p-dir", "0.05", "--p-hum", hum, "--base-drop", "0.5", "--w-sel", sel, "--w-haz", "0.2",
   "--w-occ", "0.5", "--w-jepa", "0.1", "--w-goal", "0.1", "--w-ref", "0.05", "--w-sig", "0.0005", "--w-idm", "1.0", "--tap", "$TAP", "--seed", n[2], "--passes", "8" if full else "10", "--batch", "32", "--k-top", "16", "--k-rand", "32",
   "--lr", "0.0003", "--wd", "0.02", "--warmup", "300", "--clip", "1.0", "--ema", "0.999", "--precision", "bf16", "--device", "cuda"], open("$G/argv_h2-" + n + ".json", "w"))
 PY
@@ -31,7 +31,7 @@ for n in "$@"; do f="$G/PASS_${C12}_h2-$n.json"
     say "ZZHACT2_ARM $n $(tail -n 1 $R/$n/train.log | cut -c1-300)"
   fi
   inf $n d d; inf $n r1s0 r1s0
-  for l in O T S; do inf $n d d_off$l --off $l; done; [ ${n:0:1} = W ] && { inf $n d d_copy --future copy; inf $n d d_swap --future swap
+  for l in O T S; do inf $n d d_off$l --off $l; done; [[ ${n:0:1} = [WPM] ]] && { inf $n d d_copy --future copy; inf $n d d_swap --future swap
     [ -s $W2/wm_$n.json ] || $PY $S/hact2_read.py wm --run $R/$n --pack $W2/pack2_d.npz --cells $CE --out $W2/wm_$n.json >> $W2/log/infer_h2.log 2>&1 || stop "ZZHACT2_FAIL wm $n"; }
   say "ZZHACT2_PICKS $n"
 done

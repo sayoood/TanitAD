@@ -26,6 +26,8 @@ from tanitad.models.hjepa import SIGReg
 
 LEVELS = ("O", "T", "S")
 FUTURE_MODES = ("imagined", "copy")
+SAY_MODES = ("free", "factors")
+SAY_SCALE, SAY_KEY = 4.5, 0.05                                                 # "factors": sharpness as the first run learned it; weight of the planner's standardised ranking
 CLOCK = (0.5, 1.0, 2.0)                                  # seconds per step of O, T, S
 ROLL = (4, 6, 4)                                         # steps rolled: O to 2 s, T to 6 s, S to 8 s
 READ_T = ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0))      # when each level reads a plan; NAVSIM scores up to 4 s
@@ -50,6 +52,7 @@ class HAct2Config:
     n_nav: int = 4
     n_ego: int = 3
     future: str = "imagined"         # "copy" = the matched control: every imagined map is the present map
+    say: str = "free"                # how the levels speak: "free" = learned weights and a free correction per level on top of the predicted score; "factors" = only through what they predict (O, T: what goes wrong when; S: progress), at the target's own prices
     tau: float = 0.25                # selection temperature
     p_cmd: float = 0.05              # price of a pick that does not follow the turn command, in points of the score / 100
     p_dir: float = 0.05              # price of driving against the traffic direction
@@ -67,6 +70,8 @@ class HAct2Config:
     def __post_init__(self):
         if self.future not in FUTURE_MODES:
             raise ValueError(f"future {self.future!r}, expected one of {FUTURE_MODES}")
+        if self.say not in SAY_MODES:
+            raise ValueError(f"say {self.say!r}, expected one of {SAY_MODES}")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -385,9 +390,12 @@ class HAct2(nn.Module):
             ep = ref_belief_ep(p_ref, prog) if "S" not in off else torch.ones_like(prog)
             com = self.comfort(tok[0].float())[..., 0] + 4.0
             u = ok[..., 1] * ok[..., 0] * (5 * ep + 5 * ok[..., 2] + 2 * torch.sigmoid(com)) / 12
-            m = F.softplus(self.mix.float() + 0.0)
             dist = (cand[:, :, 7].float() - typed[1].detach()[:, None, :2].float()).norm(dim=-1).clamp_max(10)
-            s = m[0] * base.float() + m[1] * u - m[2] * (1 - ok[..., 3]) - F.softplus(self.w_cmd(g[2].float())) * off_cmd.float() - m[3] * dist + s_res
+            if c.say == "factors":                                           # the loss's own prices, on the model's own beliefs; the planner's ranking decides between near equals
+                s = SAY_SCALE * (u - c.p_cmd * off_cmd.float() - c.p_dir * (1 - ok[..., 3]) - c.p_hum * dist + SAY_KEY * base.float())
+            else:
+                m = F.softplus(self.mix.float() + 0.0)
+                s = m[0] * base.float() + m[1] * u - m[2] * (1 - ok[..., 3]) - F.softplus(self.w_cmd(g[2].float())) * off_cmd.float() - m[3] * dist + s_res
         return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond}
 
     # -- training -------------------------------------------------------------------------------------------------------------------------------------
@@ -492,6 +500,6 @@ class HAct2(nn.Module):
 
     def built_levers(self) -> dict:
         c = self.cfg
-        return {"future": c.future, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
+        return {"future": c.future, "say": c.say, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
                 **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm")}, "params": sum(p.numel() for p in self.parameters())}

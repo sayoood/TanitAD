@@ -867,3 +867,9 @@
 - PI go "Analyze all weaknisses, improve them then retrain ... 95 + score". Diagnosis `DIAGNOSIS_HACT_WEAKNESS.md`, card `PREREG_HACT2.md`, code `stack/tanitad/models/hact2.py`, `stack/scripts/hact2_{data,train,gate,read}.py`, tests `test_hact2.py`, `test_hact2_gate.py`.
 - Thor /home/nvidia/hact: `stage2.sh TAP` makes image cells and packs of the first comparison, `ship_commit.sh` + `suite_h2.sh` + `run_h2.sh Wa0 Ca0` run it, `read_s1.sh` reads it on D. Then `fans_x.sh` for the other 57,814 training scenes (remove the stand-in work2/x.done first), their cells (work2/px, `--basis p1/basis.npz`), pack x, and `run_h2.sh Wf0 Wf1` or `Cf0 Cf1`.
 - navtest is read only if the card's bar 3 passes.
+
+### 2026-12-25T14:54Z MM: H-HACT2-2 sealed, X data started
+- Wa0 read on D: level with PL as trained, +1.16 when its own predictions are put together by a fixed rule. New levers `--say free|factors`, `--w-sel`; profiles P, Q (planning loss) and M, N (without). Card `PREREG_HACT2B.md`.
+- Thor /home/nvidia/hact: `chain_h2.sh` (first card, Wa0 done, Ca0 training) reads itself with `read_s1.sh`. `fans_x2.sh 3` makes plans and true scores of the 57,814 further scenes beside it (yield file YIELD_X, log fans_x2.out, resumable). Then `run_h2.sh Qa0 Na0`, and `run_h2.sh Pa0` or `Ma0`.
+- After the plans: `hact2_data.py feats --out work2/px --basis work2/p1/basis.npz --tap 14`, `pack2.sh x`, full runs.
+- Reading scripts take the hazard order from `hact2.HAZ` = DAC, NC, TTC, DDC (not the order of `terms`).

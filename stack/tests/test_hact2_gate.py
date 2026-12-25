@@ -2,7 +2,7 @@
 import dataclasses
 import json
 import os
-import re
+import subprocess
 import sys
 
 import numpy as np
@@ -22,7 +22,7 @@ def argv(name="h2-Wa0", tap="14", **change):
 def test_every_lever_has_a_literal_and_every_other_value_is_refused():
     for n, p in G.PROFILES.items():
         assert G.argv_refusals(p, argv(n), "14") == []
-    assert set(G.RECIPE) | {"future", "seed", "passes", "tap", "device"} == {f.name.replace("_", "-") for f in dataclasses.fields(TR.FitConfig)} | {"device"}
+    assert set(G.RECIPE) | {"future", "say", "seed", "passes", "tap", "device"} == {f.name.replace("_", "-") for f in dataclasses.fields(TR.FitConfig)} | {"device"}
     p = G.PROFILES["h2-Wa0"]
     for f in dataclasses.fields(TR.FitConfig):
         k = f.name.replace("_", "-")
@@ -40,6 +40,15 @@ def test_a_lever_built_otherwise_or_not_measured_is_named():
             assert [w.split(":")[0] for w in G.compare(c, {**got, f.name: bad})] == [f.name]
         assert G.compare(c, {k: v for k, v in got.items() if k != f.name})
     assert G.compare(c, {**got, "w_sig": 1.2e-4}) and G.compare(c, {**got, "ema": 0.998}) and G.compare(c, {**got, "_model": {**G.MODEL, "dp": 128}}) and G.compare(c, {**got, "_steps": [4, 6, 3]})
+
+
+def test_the_pair_without_free_correction_differs_only_there():
+    for sz in "af":
+        for s in "01":
+            w, c, p, q = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "WCPQ")
+            assert p == {**w, "say": "factors", "p-hum": "0.0"} and q == {**c, "say": "factors", "p-hum": "0.0"} and w["say"] == c["say"] == "free" and q == {**p, "future": "copy"}
+            m, n = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MN")
+            assert m == {**p, "w-sel": "0.0"} and n == {**q, "w-sel": "0.0"} and p["w-sel"] == "1.0"
 
 
 def test_a_configuration_takes_nothing_undeclared():
@@ -114,12 +123,15 @@ def test_picks_of_other_scenes_are_refused(pack):
         RD.picks({**P, "token": P["token"][::-1]}, q)
 
 
-def test_runner_and_gate_name_the_same_options():
+def test_runner_and_gate_name_the_same_options(tmp_path):
     """The launch script's own literals against the gate's."""
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     p = os.path.join(here, "TanitAD Research Lab/Architecture & Inference/Research/2026-12-24-hact/thor/run_h2.sh")
     if not os.path.exists(p):
         pytest.skip("run script not in this tree")
     s = open(p, encoding="utf-8").read()
-    got = dict(re.findall(r'"--([a-z-]+)", "([^"]+)"', s))
-    assert {k: got.get(k) for k in G.RECIPE} == G.RECIPE
+    code = s.split("<<PY\n", 1)[1].split("\nPY\n", 1)[0].replace("$G/", str(tmp_path).replace("\\", "/") + "/").replace("$TAP", "14")
+    for n, prof in G.PROFILES.items():                                      # the script's own code writes the options of every arm the gate knows
+        subprocess.run([sys.executable, "-c", code, n[3:]], check=True, timeout=60)
+        v = json.load(open(tmp_path / f"argv_{n}.json", encoding="utf-8"))
+        assert G.argv_refusals(prof, v, "14") == [], n

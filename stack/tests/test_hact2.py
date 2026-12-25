@@ -123,6 +123,30 @@ def test_every_part_learns_and_the_control_has_frozen_parts():
         assert dead == (set() if fut == "imagined" else {"wm", "see"}) and all(torch.isfinite(v).all() for k, v in lo.items() if k != "out")
 
 
+def test_levels_that_speak_through_what_they_predict():
+    """say = factors: the score is the predicted true score at the loss's own prices, nothing else; what the free correction holds is frozen and has no say; each level still counts."""
+    m, b = model(say="factors", base_drop=0.0).eval(), batch()
+    i = TR.score_inputs(b)
+    with torch.no_grad():
+        for r in m.read[:2]:
+            r.haz.weight.normal_()
+        o = m.score(**i)
+        d = (b["cand"][:, :, 7] - o["goal"][1][:, None, :2]).norm(dim=-1).clamp_max(10)
+        assert torch.allclose(o["score"], 4.5 * (o["u"] - 0.05 * b["off_cmd"] - 0.05 * (1 - o["ok"][..., 3]) - 0.01 * d + 0.05 * b["base"]), atol=1e-5)
+        for lv in M.LEVELS:
+            assert not torch.allclose(o["score"], m.score(**i, off=(lv,))["score"], atol=1e-4)
+        for p in (*m.res.parameters(), *m.w_cmd.parameters(), m.mix):
+            p.add_(1.0)
+        assert torch.equal(m.score(**i)["score"], o["score"])
+    c = TR.FitConfig.from_dict({**ARGS, "say": "factors"})
+    m = TR.build(c, "cpu")[0]
+    m.loss(batch())["total"].backward()
+    quiet = {n.split(".")[0] for n, p in m.named_parameters() if not p.requires_grad}
+    assert quiet == {"res", "w_cmd", "mix"} and all(p.grad is None for p in m.parameters() if not p.requires_grad) and all(p.grad.abs().sum() > 0 for n, p in m.named_parameters() if p.requires_grad and n != "no_prev")
+    with pytest.raises(ValueError):
+        M.HAct2Config(say="loud")
+
+
 def test_inference_ignores_later_frames_and_labels():
     m, b = model(base_drop=0.0).eval(), batch()
     with torch.no_grad():
@@ -252,7 +276,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(future="imagined", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
