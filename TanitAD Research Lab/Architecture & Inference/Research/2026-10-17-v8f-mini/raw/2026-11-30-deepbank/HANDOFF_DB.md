@@ -924,3 +924,7 @@
 - New card `PREREG_HACT2I.md`: Tf0 and Bf0 start from `runs2/young_Mf0_7779.pt` (Mf0 after 3 passes). Trainer options `--eye-rank --eye-blocks --eye-lr --start --start-file --weights`; `hact2_data.py feats --eyes RUN/final.pt` makes the numbers per patch of a taught encoder, and `hact2_read.py` refuses those of any other encoder.
 - `thor/switch_h2i.sh COMMIT` waits for Mf0 to finish and be read, holds Mf1 back and starts `thor/chain_h2i.sh` (lines in `switch_h2i.out`, prefix ZZHACT2J_): Tf0, Bf0, `eyes_read.py`, form, bar 3, navtest only if it holds.
 - Deleted on Thor, all re-creatable from `thor/`: `work2/pack2_*_o.npz`, `work2/p_r1b` (`older_data.sh`), `pack2_dnop.npz`, `pack2_dnold.npz`, `infer/VIEWS_Ma0_d.npz`, `infer/La0_dnold.npz`, `infer/Ma0_dnop.npz`, `work2/trial` and a rehearsal stand-in: about 6.7 GB.
+
+### 2026-12-26T12:40Z MM: first full run of HAct 2 read, 93.73 on D; the encoder run trains
+- Mf0 (82,977 scenes) is done, `runs2/Mf0/final.pt` sha256 b61d8b2437c57e6b...: `RESULTS_HACT2_FULL0.md`, reads made by `thor/freads.sh` and `thor/limits.py` from stored picks.
+- Tf0 got its launch pass at 12:36Z and trains; lines in `switch_h2i.out`. Mf1 is held back on purpose (the ZZHACT2I_FAIL line in `switch_h2h.out` is that).
