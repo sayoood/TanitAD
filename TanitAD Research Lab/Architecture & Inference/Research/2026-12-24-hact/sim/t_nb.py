@@ -12,7 +12,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(s, *a): pass
 hits = []; v = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=v.serve_forever, daemon=True).start()
 assert src[1].startswith("%%writefile /content/sim_cut.py\n"); open(f"{d}/sim_cut.py", "w").write(src[1].split("\n", 1)[1]); OUT = f"{d}/drive"; os.makedirs(OUT)
-g = {}; exec(src[2], g); assert len(g["LIST"]) == 122 and len({x[0] for x in g["LIST"]}) == 122
+g = {}; exec(src[2], g); N = [x[0] for x in g["LIST"]]; assert N == [f"pdm0_{i:03d}" for i in range(65, 23, -1)] + [f"pdm1_{i:03d}" for i in range(56)] and len(N) == 122 - 24, N
 class drive:
     @staticmethod
     def flush_and_unmount(): print("flushed")
