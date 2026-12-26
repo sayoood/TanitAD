@@ -901,3 +901,8 @@
 - Half of the too-close picks had no conflict on the plan as drawn: NAVSIM scores its own car's drive. `tanitad/models/vehicle.py` copies that car exactly (with its quirk: the jerk matrix of `batch_lqr_utils.py` penalises acceleration, not its change). New option `--path driven`, arms D, K (control), E.
 - Order now (`thor/chain_h2f.sh`, log `chain_h2f.out`): Mf0 paused by YIELD, Da0, Ea0, choice (`decide.py s5`), full seeds 0 and 1, `nt2_bar3.py`, navtest only if bar 3 holds. Ma1 and Na1 are not in the chain any more.
 - If M is chosen, `COMMIT` goes back to d6e325d1 and Mf0 resumes from `runs2/Mf0/ckpt.pt`.
+
+### 2026-12-26T03:03Z MM: training against learning scenes by heart
+- Da0 (real drive) gave nothing: -0.04 [-0.30, +0.24] over Ma0. The cause of the lost points is new drives: 3.1 points left on training scenes, 6.3 on D (`thor/gapgen.py`, `read/H2_BY_HEART.txt`).
+- New options `--mirror --turn --shift --drop` (training only) and `hact2_read.py infer --views` (several layouts, one set of weights); arms R (all), U (its control), S (without dropout), V (dropout only). Checked on real scenes with planted faults (`read/H2_LAYOUT_CHECK.txt`).
+- Order now: Ea0 ends and is read as sealed; `thor/switch_h2g.sh` holds back the full run at `ZZHACT2G_READ` and starts `thor/chain_h2g.sh` (log `chain_h2g.out`): Ra0, choice (`decide.py s6`), full seeds 0 and 1, `nt2_bar3.py`, navtest only if bar 3 holds. If Ra0 misses, `COMMIT` goes back to d6e325d1 and Mf0 resumes.

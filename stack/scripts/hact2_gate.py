@@ -31,15 +31,18 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
+MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
 PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=str(s), passes=p, **more), "max_hours": h, "scenes": sc}
             for n, fut, say, more in (("W", "imagined", "free", {}), ("C", "copy", "free", {}), ("P", "imagined", "factors", {"p-hum": "0.0"}), ("Q", "copy", "factors", {"p-hum": "0.0"}),
                                      ("M", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0"}), ("N", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0"}),
                                      ("G", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}), ("H", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "ahead": "corners", "w-gap": "0.2"}),
                                      ("D", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}), ("K", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}),
-                                     ("E", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven", "ahead": "corners", "w-gap": "0.2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+                                     ("E", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven", "ahead": "corners", "w-gap": "0.2"}),
+                                     ("R", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}), ("U", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}),
+                                     ("S", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP}), ("V", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **LEFT_OUT})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)}
@@ -99,6 +102,24 @@ def price(m, b: dict, what: str) -> float:
     return round(v / (4.0 if what == "p_hum" else 1.0), 5)
 
 
+def laid_out(q: dict, pose: torch.Tensor, path: str) -> list:
+    """For every scene in which the plans spread: was it mirrored, how far was its map turned (degrees) and moved (metres)? Read off the places where the model followed the plans, against the plans it was given."""
+    p = q["cand"].float() if path == "drawn" else V.driven(q["cand"].float(), q["ego"][:, 0].float() * 10, q["ego"][:, 1].float() * 3)[..., :2]
+    out = []
+    for a, b in zip(p.flatten(1, 2).double(), pose[..., :2].flatten(1, 2).double()):
+        if float(a[:, 0].std()) < 3 or float(a[:, 1].std()) < 0.5:
+            continue                                                       # the car stands, or all plans go straight on: a mirror changes nothing there
+        fits = []
+        for flip in (1.0, -1.0):
+            x = a * a.new_tensor([1.0, flip])
+            u, v = x - x.mean(0), b - b.mean(0)
+            t = torch.atan2((u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum(), (u * v).sum())
+            rot = lambda z: torch.stack([torch.cos(t) * z[..., 0] - torch.sin(t) * z[..., 1], torch.sin(t) * z[..., 0] + torch.cos(t) * z[..., 1]], -1)
+            fits.append((float((rot(u) - v).norm(dim=-1).mean()), flip < 0, abs(float(torch.rad2deg(t))), float((b.mean(0) - rot(x.mean(0))).abs().max())))
+        out.append(min(fits)[1:])
+    return out
+
+
 def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) -> dict:
     """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
     d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch))
@@ -139,13 +160,15 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     m, opt, ema = TR.build(c, device)
     nf = 2 if c.future == "copy" else len(H.FRAME_T)
     with torch.no_grad():
-        X, y, hid = [], [], []
+        X, y, hid, laid, left = [], [], [], [], []
+        hooks = [w.register_forward_hook(lambda mod, i, o: left.append((int(((o == 0) & (i[0] != 0)).sum()), int((i[0] != 0).sum())))) for w in m.modules() if isinstance(w, torch.nn.Dropout)]
         for i in range(20):                                                # the weight of every term: total against the terms on 20 small batches
             torch.manual_seed(i)
             q = d.batch(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, d.choose(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, 2, 4, torch.Generator(device=device).manual_seed(i)), nf)
             q["pdms"], q["prog"] = q["pdms"] * (0.2 + 0.05 * i), q["prog"] * (1 + 0.1 * i)
             lo = m.loss(q)
             hid += (lo["out"]["base"].abs().amax(-1) == 0).tolist()
+            laid += laid_out(q, lo["out"]["pose"], c.path)
             f = {t: float(lo[t].double()) for t in lo if t != "out"}
             X.append([sum(f.get(t, 0.0) for t in ts) for ts in WEIGHTS.values()])
             y.append(f["total"] - sum(w * f[t] for t, w in FIXED.items()))
@@ -156,8 +179,18 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
         w[live] = np.linalg.lstsq(X[:, live] / s, y, rcond=None)[0] / s
         v.update({k: float(np.round(x, 7)) if ok else getattr(c, k) for k, x, ok in zip(WEIGHTS, w, live)})
         v["base_drop"] = c.base_drop if abs(np.mean(hid) - c.base_drop) < 0.15 and (c.base_drop > 0 or not any(hid)) else round(float(np.mean(hid)), 3)      # 120 scenes
+        for h in hooks:
+            h.remove()
+        near = lambda want, have, tol: want if abs(have - want) <= tol and (want > 0 or have < 1e-6) else round(float(have), 4)
+        v["mirror"] = near(c.mirror, np.mean([q[0] for q in laid]), 0.2 if 0 < c.mirror < 1 else 0.0) if len(laid) >= 40 else None
+        v["drop"] = near(c.drop, sum(q[0] for q in left) / max(sum(q[1] for q in left), 1), 0.01) if left else None
+        for k, i in (("turn", 1), ("shift", 2)):                           # drawn evenly up to the declared size: the largest of so many draws lies just below it
+            top = max((q[i] for q in laid), default=-1.0)
+            want = getattr(c, k)
+            v[k] = want if (0.85 * want <= top <= 1.001 * want + 1e-3 if want else 0 <= top < 1e-3) else round(top, 4)
         for what in ("p_cmd", "p_dir", "p_hum"):
             v[what] = price(m, q, what)
+        m.eval()                                                           # from here on the model as it is read: nothing left out
         o = m.score(**TR.score_inputs(q))
         own = V.driven(q["cand"].float(), q["ego"][:, 0].float() * 10, q["ego"][:, 1].float() * 3)      # the reader's own spelling of the two inputs; ``test_vehicle`` holds the drive against NAVSIM's simulator
         v["path"] = "drawn" if torch.equal(o["pose"][..., :2], q["cand"].to(o["pose"])) else "driven" if torch.equal(o["pose"], own.to(o["pose"])) else "neither"
@@ -189,6 +222,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
         if frozen != {n for n, _ in m.named_parameters() if dead and n.startswith(dead)}:
             v["future"] = f"{v['future']} with the wrong frozen parts"
         v["_steps"] = [f.shape[1] for f in o["fut"]]
+    m.train()
     whole = m.loss
     m.loss = lambda q: (lambda r: {**r, "total": r["total"] * 1e4})(whole(q))     # the clip shows only on a gradient above it
     out = TR.train_step(m, opt, ema, d, c, 1, look)
@@ -197,7 +231,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     return v
 
 
-ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 

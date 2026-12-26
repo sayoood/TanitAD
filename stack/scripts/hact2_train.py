@@ -25,7 +25,7 @@ from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap")
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "w_gap")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -50,6 +50,10 @@ class FitConfig:
     w_ref: float               # belief over the reference driver's distance
     w_sig: float
     w_idm: float
+    mirror: float              # share of training scenes seen in a mirror
+    turn: float                # degrees by which the ground map of a training scene may lie turned
+    shift: float               # metres by which it may lie moved
+    drop: float                # share of values left out while training
     w_gap: float               # metres a plan leaves to the nearest road user, per step
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
@@ -270,17 +274,33 @@ def load_model(path: str, device: str, which: str = "ema"):
     return m.to(device).eval(), k
 
 
+#: layouts in which the reader may look at one scene: seen in a mirror or not, metres the ground map is moved ahead and left, degrees it is turned
+VIEWS = {"o": (0, 0.0, 0.0, 0.0), "m": (1, 0.0, 0.0, 0.0), "a": (0, 1.5, 0.7, 0.0), "b": (0, -1.0, -0.7, 0.0), "l": (0, 0.0, 0.0, 4.0), "r": (0, 0.0, 0.0, -4.0), "ma": (1, 1.5, 0.7, 0.0), "mb": (1, -1.0, -0.7, 0.0)}
+
+
+def seen_as(b: dict, view: str) -> tuple[dict, torch.Tensor | None]:
+    """A batch laid out as ``view`` says -> (what inference may see of it, where the ground map lies or None)."""
+    mirror, *f = VIEWS[view]
+    n, dev = len(b["base"]), b["base"].device
+    if mirror:
+        b = H.mirrored(b, torch.ones(n, dtype=torch.bool, device=dev))
+    return score_inputs(b), torch.tensor([f[0], f[1], math.radians(f[2])], device=dev).expand(n, 3) if any(f) else None
+
+
 @torch.inference_mode()
-def infer(m, data: Scenes, *, precision: str = "bf16", batch: int = 16, off: tuple = (), swap: bool = False) -> dict:
+def infer(m, data: Scenes, *, precision: str = "bf16", batch: int = 16, off: tuple = (), swap: bool = False, views: tuple = ("o",)) -> dict:
     """Every scene with all 149 plans -> score [n, 149] (dropped plans -inf) and the model's own beliefs. ``swap``: a control, every scene reads the imagined future of a scene drawn at random (not of its neighbour in the
-    file, which may be the same drive half a second later), its own present."""
+    file, which may be the same drive half a second later), its own present. ``views``: the scene is judged in each of these layouts (:data:`VIEWS`) and scores and beliefs are averaged."""
     o_ = torch.randperm(data.n, generator=torch.Generator().manual_seed(0)) if swap else torch.arange(data.n)
     n = data.n - 1 if swap and data.n % batch == 1 else data.n               # a batch of one has nobody to swap with: it joins the one before
     out = {k: [] for k in ("score", "ok", "ep", "prog", "p_ref")}
     for i in range(0, n, batch):
         rows = o_[i:data.n if i + batch >= n else i + batch].to(data.device)
         with torch.autocast(data.device.split(":")[0], torch.bfloat16, enabled=precision == "bf16"):
-            o = m.score(**score_inputs(data.batch(rows, None, 2)), off=off, swap=torch.arange(len(rows), device=data.device).roll(1) if swap else None)
+            every = []
+            for x, f in (seen_as(data.batch(rows, None, 2), v) for v in views):
+                every.append(m.score(**x, off=off, swap=torch.arange(len(rows), device=data.device).roll(1) if swap else None, _f=f))
+            o = every[0] if len(every) == 1 else {k: torch.stack([q[k].float() for q in every]).mean(0) if every[0][k] is not None else None for k in ("score", "ok", "ep", "prog", "p_ref", "gap")}
         out["score"].append(o["score"].double().masked_fill(~data.ok[rows], float("-inf")).cpu())
         for k in ("ok", "ep", "prog", "p_ref") + (("gap",) if o["gap"] is not None else ()):
             out.setdefault(k, []).append(o[k].float().cpu())

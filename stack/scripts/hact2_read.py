@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads HAct 2.
 
-    hact2_read.py infer  --run DIR --pack F --cells F --out F [--off L] [--future copy|swap]      scores of all 149 plans -> res [n, 149, 3] in the form of ``hact_read.py`` (its picks, families and official check then apply)
+    hact2_read.py infer  --run DIR --pack F --cells F --out F [--off L] [--future copy|swap] [--views o,m,...]      scores of all 149 plans -> res [n, 149, 3] in the form of ``hact_read.py`` (its picks, families and official check then apply)
     hact2_read.py wm     --run DIR --pack F --cells F --out F.json                                 where road users will be: imagined maps against the model's own present map left as it is
     hact2_read.py table  --pack F --arms NAME=F[+F2] ... [--against NAME ...] --out F.json         points, sub-scores, command, direction and distance to the human per arm; paired differences over logs
 
@@ -33,12 +33,12 @@ def cmd_infer(a) -> int:
         raise SystemExit("ZZREFUSE_infer: cells of another encoder block")
     if a.future == "copy":
         m.cfg.future = "copy"
-    o = TR.infer(m, d, off=tuple(a.off), swap=a.future == "swap")
+    o = TR.infer(m, d, off=tuple(a.off), swap=a.future == "swap", views=tuple(a.views.split(",")))
     z = R1.std64(np.load(a.pack)["key"])
     res = np.zeros((*z.shape, 3), np.float64)
     ok = np.isfinite(o["score"])
     res[..., 0][ok] = (o["score"] - np.where(np.isfinite(z), z, 0))[ok]
-    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
+    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], views=np.array(a.views), **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
     print("ZZH2_INFER", a.out, len(res), "scenes, largest change of a score", float(np.abs(res).max()))
     return 0
 
@@ -164,6 +164,7 @@ def main(argv=None) -> int:
         p.add_argument("--" + f, required=True)
     p.add_argument("--off", nargs="*", default=[], choices=("O", "T", "S"))
     p.add_argument("--future", default="own", choices=("own", "copy", "swap"))
+    p.add_argument("--views", default="o", help="layouts of the scene whose judgements are averaged, comma separated (hact2_train.VIEWS)")
     p = sp.add_parser("wm")
     for f in ("run", "pack", "cells", "out"):
         p.add_argument("--" + f, required=True)

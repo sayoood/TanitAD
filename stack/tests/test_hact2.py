@@ -214,6 +214,101 @@ def test_a_plan_can_be_the_drive_the_car_makes_of_it():
         M.HAct2Config(path="dreamt")
 
 
+def test_a_mirrored_scene_is_the_same_scene_with_left_and_right_exchanged():
+    b, w = batch(), torch.tensor([True, False, True])
+    q, twice = M.mirrored(b, w), M.mirrored(M.mirrored(b, w), w)
+    assert all(torch.equal(b[k], twice[k]) for k in b) and all(torch.equal(b[k][1], q[k][1]) for k in b) and q["nav"][0].tolist() == [0, 0, 1, 0] and q["nav"][2].tolist() == [1, 0, 0, 0]
+    turned = torch.tensor(RIG).clone()                                     # a camera that looks 3 degrees aside and stands 0.2 m beside the middle
+    c, s = float(np.cos(0.05)), float(np.sin(0.05))
+    turned[:9] = (torch.tensor([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ torch.tensor(RIG[:9]).reshape(3, 3)).reshape(-1)
+    turned[10] = 0.2
+    b["rig"][:] = turned
+    q = M.mirrored(b, w)
+    p, z = torch.rand(3, 50, 2) * torch.tensor([40.0, 20.0]) + torch.tensor([6.0, -10.0]), torch.rand(50) * 2
+    (g, a), (h, d) = M.project(p, z, b["rig"][:, 1]), M.project(p * torch.tensor([1.0, -1.0]), z, q["rig"][:, 1])
+    assert torch.equal(a[0], d[0]) and a[0].any() and torch.allclose(h[0][a[0]], g[0][a[0]] * torch.tensor([-1.0, 1.0]), atol=1e-5) and torch.linalg.det(q["rig"][0, 1, :9].reshape(3, 3)) == pytest.approx(1.0, abs=1e-5)
+    m = model()                                                            # the whole look at the ground: the mirrored scene's map is the mirror image of the map
+    (x, v), (y, u) = (m.look(e["cells"][:, 0], e["rig"][:, 0], M.past_pose(e["ego"])) for e in (b, q))
+    assert torch.allclose(y[0], x[0].flip(-1), atol=2e-4) and torch.equal(u[0], v[0].flip(-1)) and torch.equal(x[1], y[1]) and not torch.allclose(y[0], x[0], atol=1e-2)
+    o = [M.occupancy(e["box"], e["box_ok"], e["kind"], m.cell_xy) for e in (b, q)]
+    assert torch.equal(o[1][0], o[0][0].flip(-1)) and o[0].any()
+
+
+def test_a_moved_map_shows_the_same_world_at_other_places(monkeypatch):
+    f, p = torch.tensor([[1.5, -0.7, 0.15], [0.0, 0.0, 0.0], [-2.0, 1.0, -0.1]]), torch.rand(3, 4, 5, 2) * 30
+    assert torch.allclose(M.into(f, M.placed(f, p).flatten(1, 2)), p.flatten(1, 2), atol=1e-4) and torch.equal(M.placed(f, p)[1], p[1])
+    m, b = model(), batch()
+    thing = torch.tensor([20.0, 3.0])                                      # a picture that is 1 where the thing's foot is seen
+    g, vis = M.project(thing.expand(3, 1, 2), torch.zeros(1), b["rig"][:, 0])
+    u, v = (g[0, 0, 0] + 1) / 2 * 64 - 0.5, (g[0, 0, 1] + 1) / 2 * 26 - 0.5
+    r, c = torch.meshgrid(torch.arange(26.0), torch.arange(64.0), indexing="ij")
+    b["cells"][:, 0] = torch.exp(-((r - v) ** 2 + (c - u) ** 2) / 0.5)
+    m.emb = torch.nn.Identity()
+    x, _ = m.look(b["cells"][:, 0], b["rig"][:, 0], torch.zeros(3, 3), f)
+    for i in range(3):
+        at = m.cell_xy[x[i, 0] > 0.5 * x[i, 0].max()].mean(0)
+        assert (at - M.placed(f[i:i + 1], thing[None, None])[0, 0]).norm() < 3.0      # a cell is up to 3 m long there; turned the wrong way it would be 5 m off
+    box = torch.tensor([20.0, 3.0, 0.3, 5.0, 2.0]).expand(3, 1, 1, 5)       # the road user's box moves with the map
+    moved = torch.cat([M.placed(f, box[..., :2]), box[..., 2:3] + f[:, None, None, 2:], box[..., 3:]], -1)
+    big = torch.cat([box[..., :3], box[..., 3:] + 4.0], -1)
+    for i in range(3):
+        hit = m.cell_xy[M.occupancy(moved, torch.ones(3, 1, 1), torch.zeros(3, 1), m.cell_xy)[i, 0, 0]]
+        d = M.into(big[i, 0, 0, :3][None], M.into(f[i:i + 1], hit))[0].abs()
+        assert len(hit) and (d <= big[i, 0, 0, 3:] / 2).all()
+    m, seen, old = model(turn=10.0, shift=2.0), [], M.project               # a plan on the moved map still looks into the picture where it did
+    monkeypatch.setattr(M, "project", lambda q, *a: (seen.append(q.detach()), old(q, *a))[1])
+    args, e = TR.score_inputs(batch()), torch.randn(3, 2, 64, 40, 24)
+    a, o = m.score(**args, _e=e), m.score(**args, _e=e, _f=f)
+    assert len(seen) == 6 and all(torch.allclose(x, y, atol=2e-3) for x, y in zip(seen[:3], seen[3:])) and torch.allclose(o["pose"][..., :2], M.placed(f, a["pose"][..., :2]), atol=1e-4)
+    assert torch.equal(o["length"], a["length"]) and torch.allclose(o["pose"][0, ..., 2], a["pose"][0, ..., 2] + 0.15) and torch.equal(o["pose"][..., 3], a["pose"][..., 3]) and not torch.equal(o["score"][0], a["score"][0]) and torch.allclose(o["score"][1], a["score"][1], atol=1e-4)
+
+
+def test_one_scene_judged_in_several_layouts(files):
+    d, m = TR.Scenes(files[0], files[1], "cpu"), model(say="factors").eval()
+    run = lambda *v: TR.infer(m, d, precision="fp32", batch=4, views=v)
+    one, two = run("o"), run("m")
+    both, same = run("o", "m"), TR.infer(m, d, precision="fp32", batch=4)
+    f = np.isfinite(one["score"])
+    assert all(np.array_equal(one[k], same[k]) for k in one) and set(both) == set(one) and not np.allclose(one["ep"], two["ep"], atol=1e-6)
+    assert np.allclose(both["score"][f], (one["score"][f] + two["score"][f]) / 2, atol=1e-5) and np.allclose(both["ok"], (one["ok"] + two["ok"]) / 2, atol=1e-6) and np.array_equal(np.isfinite(both["score"]), f)
+    b = d.batch(torch.arange(3), None, 2)                                    # a view is what training calls the same layout
+    x, g = TR.seen_as(b, "ma")
+    q = M.mirrored(b, torch.ones(3, dtype=torch.bool))
+    assert torch.equal(x["cand"], q["cand"]) and torch.equal(x["cells"], q["cells"][:, :2]) and g[0].tolist() == pytest.approx([1.5, 0.7, 0.0]) and TR.seen_as(b, "o")[1] is None and torch.equal(TR.seen_as(b, "o")[0]["cells"], b["cells"][:, :2])
+    pose = torch.stack([M.past_pose(x["ego"]), torch.zeros(3, 3)], 1)
+    with torch.no_grad():
+        e = torch.stack([m.look(x["cells"][:, i], x["rig"][:, i], pose[:, i], g)[0] for i in (0, 1)], 1)
+        assert torch.allclose(m.score(**x, _f=g)["score"], m.score(**x, _e=e, _f=g)["score"], atol=1e-5) and not torch.allclose(m.score(**x, _f=g)["score"], m.score(**x)["score"], atol=1e-4)
+    with pytest.raises(KeyError):
+        run("upside down")
+
+
+def test_scenes_are_laid_out_anew_only_while_training():
+    on = dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1, say="factors", w_gap=0.2)
+    m, plain = model(**on), model(say="factors", w_gap=0.2)
+    assert [n for n, _ in m.named_parameters()] == [n for n, _ in plain.named_parameters()] and all(torch.equal(p, q) for p, q in zip(m.parameters(), plain.parameters()))
+    m.eval(), plain.eval()
+    with torch.no_grad():
+        assert torch.equal(m.score(**TR.score_inputs(batch()))["score"], plain.score(**TR.score_inputs(batch()))["score"])
+    m.train()
+    los = []
+    for s in (0, 0, 1):
+        torch.manual_seed(s)
+        los.append(m.loss(batch()))
+    assert los[0]["total"].item() == los[1]["total"].item() != los[2]["total"].item()       # a function of the step's seed, so a restarted run goes on alike
+    los[2]["total"].backward()
+    dead = [n for n, p in m.named_parameters() if (p.grad is None or not p.grad.abs().sum() > 0) and not n.startswith(("res.", "w_cmd.", "mix", "no_prev"))]      # every scene here has its earlier picture
+    assert not dead and torch.isfinite(los[2]["total"]), dead
+    still = {**batch(), "pose": torch.zeros(3, 6, 3)}                      # a car that did not move: the motion between the two maps is none, however they lie
+    for k in ("mirror", "turn", "shift", "drop"):
+        with pytest.raises(ValueError):
+            M.HAct2Config(**{k: -1.0})
+    m = model(turn=10.0, shift=2.0)
+    m.idm.forward = lambda x: torch.zeros(len(x), 4)
+    torch.manual_seed(0)
+    assert float(m.loss(still)["idm"]) < 1e-9 < float(m.loss(batch())["idm"])
+
+
 def test_inference_ignores_later_frames_and_labels():
     m, b = model(base_drop=0.0).eval(), batch()
     with torch.no_grad():
@@ -365,7 +460,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -425,8 +520,9 @@ def test_two_packs_with_their_own_cell_files_give_the_same_scenes(files, tmp_pat
             TR.Scenes(f"{tmp_path / 'p1.npz'},{tmp_path / 'p2.npz'}", f"{files[1]},{o / 'cells.npy'}", "cpu")
 
 
-def test_restart_gives_the_same_weights(files, tmp_path):
-    c, end = TR.FitConfig.from_dict(ARGS), []
+@pytest.mark.parametrize("more", ({}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1)))
+def test_restart_gives_the_same_weights(files, tmp_path, more):
+    c, end = TR.FitConfig.from_dict({**ARGS, **more}), []
     d = TR.Scenes(files[0], files[1], "cpu")
     for split in (False, True):
         m, opt, ema = TR.build(c, "cpu")
@@ -443,7 +539,7 @@ def test_restart_gives_the_same_weights(files, tmp_path):
     assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
 
 
-@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}))
+@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1)))
 def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path, more):
     args = {**ARGS, **more}
     with pytest.raises(ValueError):
@@ -457,8 +553,8 @@ def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, 
     TR.save(str(tmp_path / "f.pt"), m, None, ema, c, 1, d.rec)
     r, k = TR.load_model(str(tmp_path / "f.pt"), "cpu")
     assert r.built_levers() == m.built_levers() and k["fit"] == args
-    if not more:                                                             # a run made before the three options existed is read as what it is
-        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path")}}, tmp_path / "old.pt")
+    if not more:                                                             # a run made before these options existed is read as what it is
+        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path", "mirror", "turn", "shift", "drop")}}, tmp_path / "old.pt")
         assert TR.load_model(str(tmp_path / "old.pt"), "cpu")[0].built_levers() == m.built_levers()
     o = TR.infer(r, d, precision="fp32", batch=2)
     assert ("gap" in o) == ("w_gap" in more) and ("gap" not in o or o["gap"].shape == (3, 149, 8))

@@ -68,6 +68,26 @@ def test_the_arms_on_the_real_drive_differ_only_there():
             assert all(G.PROFILES[f"h2-{q}{sz}{s}"]["expect"]["path"] == "drawn" for q in "WCPQMNGH")
 
 
+def test_the_arms_against_learning_by_heart_differ_only_there():
+    lay, out = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}
+    for sz in "af":
+        for s in "01":
+            m, r, u, a, v = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MRUSV")
+            assert r == {**m, **lay, **out} and u == {**r, "future": "copy"} and a == {**m, **lay} and v == {**m, **out}
+            assert all(float(G.PROFILES[f"h2-{q}{sz}{s}"]["expect"][k]) == 0 for q in "WCPQMNGHDKE" for k in (*lay, *out))
+
+
+def test_how_a_scene_was_laid_out_is_read_off_the_places():
+    import torch
+    from tanitad.models import hact2 as M
+    g = torch.Generator().manual_seed(0)
+    x = torch.rand(8, 6, 1, generator=g) * 10 * torch.arange(1, 13) * 0.5
+    q = {"cand": torch.stack([x, (torch.rand(8, 6, 1, generator=g) - 0.4) * 0.02 * x ** 2], -1), "ego": torch.ones(8, 3)}
+    f = torch.tensor([1.5, -0.5, np.radians(7.0)]).float().expand(8, 3)
+    same, moved = G.laid_out(q, q["cand"], "drawn"), G.laid_out(q, M.placed(f, q["cand"] * torch.tensor([1.0, -1.0])), "drawn")
+    assert len(same) >= 6 and all(not a and t < 1e-3 and d < 1e-3 for a, t, d in same) and all(a and abs(t - 7) < 1e-2 and abs(d - 1.5) < 1e-2 for a, t, d in moved) and len(moved) == len(same)
+
+
 def test_a_configuration_takes_nothing_undeclared():
     assert G.check_hyg()["status"] == "PASS" and G.check_hyg(G.G.LaxFit)["status"] == "FAIL"
 
