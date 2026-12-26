@@ -38,6 +38,7 @@ across 0.66 / 0.53 / 0.70 / 0.37 m. Weights were chosen on a, b and c; **d is th
 * Speed-only clips cannot correct heading drift. Section c drifted by about 26 deg in 20 s on
   a bridge at dusk (little scenery besides sky, railing and windscreen reflections; cause not pinned down).
   With positions the same section stays within 2 m rms of the stamped path.
+* **Optimistic:** the imitated stamp comes from the same phone GPS that the reference path uses, so errors they share do not show.
 * Camera, windscreen and GPS are ours. A truck, other cameras and YouTube's own encoding are untested.
 
 `WORK` stands for the session's work folder. No video, stamp text or coordinates are stored here.
