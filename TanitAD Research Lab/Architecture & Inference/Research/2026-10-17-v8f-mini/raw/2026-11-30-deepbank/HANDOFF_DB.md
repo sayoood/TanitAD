@@ -906,3 +906,7 @@
 - Da0 (real drive) gave nothing: -0.04 [-0.30, +0.24] over Ma0. The cause of the lost points is new drives: 3.1 points left on training scenes, 6.3 on D (`thor/gapgen.py`, `read/H2_BY_HEART.txt`).
 - New options `--mirror --turn --shift --drop` (training only) and `hact2_read.py infer --views` (several layouts, one set of weights); arms R (all), U (its control), S (without dropout), V (dropout only). Checked on real scenes with planted faults (`read/H2_LAYOUT_CHECK.txt`).
 - Order now: Ea0 ends and is read as sealed; `thor/switch_h2g.sh` holds back the full run at `ZZHACT2G_READ` and starts `thor/chain_h2g.sh` (log `chain_h2g.out`): Ra0, choice (`decide.py s6`), full seeds 0 and 1, `nt2_bar3.py`, navtest only if bar 3 holds. If Ra0 misses, `COMMIT` goes back to d6e325d1 and Mf0 resumes.
+
+### 2026-12-26T04:11Z MM: the real drive read, no gain
+- Da0 and Ea0 read (`RESULTS_HACT2F.md`): -0.04 and -0.12 over Ma0, neither adopted. Mf0 was started again for one step by the old chain and saved itself at step 2,878; it goes on only if Ra0 misses.
+- Ra0 runs since 04:10Z under `thor/chain_h2g.sh` (log `chain_h2g.out`).
