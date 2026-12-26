@@ -1,0 +1,7 @@
+"""PDMS of the picks on simulated scenes: planner, Mf0, best plan; bootstrap over real drives. zero_read.py PACK PICKS.npz"""
+import sys
+import numpy as np
+z, o = np.load(sys.argv[1]), np.load(sys.argv[2]); t = z["terms"].astype(float); q = 100 * t[..., 0] * t[..., 1] * (5 * t[..., 4] + 5 * t[..., 2] + 2 * t[..., 3]) / 12; n = len(q); r = np.arange(n); print({k: o[k].shape for k in o.files})
+k = np.where(np.isfinite(z["key"]), z["key"].astype(float), np.nan); assert (o["token"] == z["token"]).all(); s = np.nan_to_num((k - np.nanmean(k, 1, keepdims=True)) / np.nanstd(k, 1, ddof=1, keepdims=True) + o["res"].astype(float).sum(-1), nan=-np.inf); a = {"planner": z["pick"], "Mf0": s.argmax(1), "best plan": q.argmax(1)}; g = np.array(["_".join(x.split("_")[:2]) for x in z["log"].tolist()]); u, gi = np.unique(g, return_inverse=True); rg = np.random.default_rng(0)
+for k, p in a.items(): print(f"{k:10s} {q[r, p].mean():6.2f} | collision-free {100 * t[r, p, 0].mean():5.1f} road {100 * t[r, p, 1].mean():5.1f} distance {100 * t[r, p, 2].mean():5.1f} comfort {100 * t[r, p, 3].mean():5.1f} progress {100 * t[r, p, 4].mean():5.1f}")
+d = q[r, a["Mf0"]] - q[r, a["planner"]]; S, N = np.bincount(gi, d), np.bincount(gi); b = [S[i].sum() / N[i].sum() for i in (rg.integers(0, len(u), len(u)) for _ in range(4000))]; print("Mf0 - planner %+.2f [%+.2f, %+.2f] over %d drives (date + car), %d scenes" % (d.mean(), *np.percentile(b, [2.5, 97.5]), len(u), n))

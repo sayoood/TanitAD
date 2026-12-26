@@ -110,7 +110,7 @@ def cells_record(cells: str) -> dict:
     out = []
     for q in cells.split(","):
         st, b = json.load(open(os.path.join(os.path.dirname(q), "state.json"), encoding="utf-8")), os.path.join(os.path.dirname(q), "basis.npz")
-        if st["done"] != st["n"] or st["patch_grid"] != "26x64" or len(np.load(q, mmap_mode="r")) != st["n"]:
+        if st["done"] != st["n"] or st["patch_grid"] != "26x64" or not st.get("only_pictures") and len(np.load(q, mmap_mode="r")) != st["n"] or st.get("only_pictures") and os.path.exists(q):
             raise SystemExit(f"ZZREFUSE_cells: {st}")
         h = hashlib.sha256()
         if os.path.exists(b):
@@ -181,6 +181,10 @@ class Scenes:
         self.where = np.where(self.frames.cpu().numpy() >= 0, slot[:, :self.frames.shape[1]], -1)      # the picture of a scene's frame in ``items``
         self.cell, at = torch.empty((at if stored else 0, 26 * 64, H.HAct2Config().d_cell), dtype=torch.float16, device=device), 0
         for q, u in use if stored else []:
+            if not len(u):
+                continue
+            if not os.path.exists(q):
+                raise SystemExit(f"ZZREFUSE_cells: {os.path.dirname(q)} holds pictures only, and this run does not look at pictures")
             f = np.load(q, mmap_mode="r")
             for i in range(0, len(u), 2048):
                 x = torch.from_numpy(np.asarray(f[u[i:i + 2048]]))
@@ -309,9 +313,9 @@ class Steps:
     """The pictures of step ``k``, decoded: (k, uint8 [P, 416, 1024, 3], [P, 2] scene of the batch and frame). A function of (seed, step) alone, so that a resumed run looks at the same ones."""
 
     def __init__(self, data: Scenes, c: FitConfig):
-        import hact_data as D
+        import hact2_data as D2
         self.where, self.n, self.c, self.o = data.where, data.n, c, (None, None)
-        self.fr = D.Frames(data.items)
+        self.fr = D2.frames(data.items)
 
     def __getitem__(self, k: int):
         ep, i = divmod(k, self.n // self.c.batch)

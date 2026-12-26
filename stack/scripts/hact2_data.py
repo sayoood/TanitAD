@@ -82,6 +82,92 @@ def items_of(a) -> tuple[list, dict | None]:
     return [((k[0], k[1]), tuple(v)) for k, v in json.load(open(os.path.join(a.out, "frames.json"), encoding="utf-8"))["items"]], None
 
 
+class Mixed:
+    """Pictures of the training files and of files that hold many JPEGs one after the other (simulated scenes, source ("file", path without ending, which one))."""
+
+    def __init__(self, rest, items):
+        self.rest, self.items, self.open = rest, items, {}
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, i):
+        kind, p, n = self.items[i][1]
+        if kind != "file":
+            return self.rest[i]
+        import torch
+        from torchvision.io import decode_jpeg
+        if p not in self.open:
+            with np.load(p + ".npz") as z:
+                self.open[p] = (np.memmap(p + ".bin", np.uint8, "r"), z["at"])
+        raw, at = self.open[p]
+        return i, decode_jpeg(torch.from_numpy(np.array(raw[at[n]:at[n + 1]]))).permute(1, 2, 0), -1
+
+
+def frames(items, *bank):
+    fr = D.Frames(items, *bank)
+    return Mixed(fr, items) if any(v[0] == "file" for _, v in items) else fr
+
+
+def rig_rows(items, site=None) -> np.ndarray:
+    """``hact_data.rig_rows``; a picture of a simulated scene has its camera beside it."""
+    own = [i for i, (_, v) in enumerate(items) if v[0] == "file"]
+    if not own:
+        return D.rig_rows(items, site)
+    out, rest, rigs = np.zeros((len(items), 12), np.float32), sorted(set(range(len(items))) - set(own)), {}
+    if rest:
+        out[rest] = D.rig_rows([items[i] for i in rest], site)
+    for i in own:
+        _, p, n = items[i][1]
+        if p not in rigs:
+            rigs[p] = np.load(p + ".npz")["rig"]
+        out[i] = rigs[p][n]
+    return out
+
+
+def cmd_join(a):
+    """The archives of simulated scenes as one more training set: OUT.npz and, in ``--cells``, its list of pictures (no numbers per patch: only an encoder that learns can read it, or ``feats`` makes them in a folder of its own).
+    The records end 4 s after t0; what the scorer's two added frames (constant speed) say after that is taken out again: the car's own path and the road users later than 4 s count as not recorded."""
+    names = sorted(os.path.basename(p)[:-5] for q in a.parts.split(",") for p in glob.glob(q + "/*.done"))
+    if not names:
+        raise SystemExit("ZZREFUSE_join: no finished archive")
+    where, F, items = {n: q for q in a.parts.split(",") for n in names if os.path.exists(f"{q}/{n}.done")}, [], []
+    for n in names:
+        p = f"{where[n]}/{n}"
+        with np.load(p + ".pack.npz") as z, np.load(p + ".pics.npz") as c:
+            f = {k: z[k] for k in z.files if k != "frames_sha"}
+            key = [(str(s), int(m)) for s, m in zip(c["scene"], c["moment"])]
+        r = f["frames"]
+        if not all(r[i, h] >= 0 and key[r[i, h]] == (f"sim:{t}", h - 1) for i, t in enumerate(f["token"].tolist()) for h in (0, 1)) or (r[:, 2:] >= 0).any():
+            raise SystemExit(f"ZZREFUSE_join {n}: a scene and its pictures do not belong together")
+        f["frames"] = np.where(r >= 0, r + len(items), -1)
+        f["token"] = np.array([f"{n.split('_')[0]}-{t}" for t in f["token"].tolist()])     # a simulated scene carries the name of the real moment it starts from; so do the other rounds and our own training scene
+        items += [((f"sim:{n.split('_')[0]}-{s[4:]}", m), ("file", p + ".pics", i)) for i, (s, m) in enumerate(key)]
+        F.append(f)
+    A = {k: np.concatenate([f[k] for f in F]) for k in F[0]}
+    late = np.array(T_BOX) > 8
+    A["log_ok"][:, 8:], A["box_t"][:, late], A["box_ok"][:, :, late] = False, False, False
+    if a.limit:
+        A = {k: v[: a.limit] for k, v in A.items()}
+    drive = lambda log: "_".join(str(log).split("_")[:2])
+    held = {drive(g) for s in a.keep_out.split(",") for g in np.load(s)["log"].tolist()}
+    old = {str(t) for s in a.beside.split(",") for t in np.load(s)["token"].tolist()}
+    if len(set(A["token"].tolist())) != len(A["token"]) or old & set(A["token"].tolist()) or len({k for k, _ in items}) != len(items):
+        raise SystemExit("ZZREFUSE_join: a scene is there twice")
+    if any(drive(g) in held for g in A["log"].tolist()):
+        raise SystemExit("ZZREFUSE_join: a scene of a held-out drive")
+    sha = hashlib.sha256(json.dumps([[*k] for k, _ in items]).encode()).hexdigest()
+    os.makedirs(a.cells, exist_ok=True)
+    rd = lambda f: os.path.join(os.path.dirname(a.like), f)
+    json.dump({"items": [[list(k), list(v)] for k, v in items]}, open(os.path.join(a.cells, "frames.json"), "w", encoding="utf-8"))
+    np.save(os.path.join(a.cells, "rig.npy"), rig_rows(items))
+    np.savez(os.path.join(a.cells, "basis.npz"), **np.load(rd("basis.npz")))
+    like = json.load(open(rd("state.json"), encoding="utf-8"))
+    json.dump({"n": len(items), "sha": sha, **{k: like[k] for k in ("tap", "d", "patch_grid") if k in like}, "done": len(items), "only_pictures": True}, open(os.path.join(a.cells, "state.json"), "w", encoding="utf-8"))
+    np.savez(a.out, **A, frames_sha=sha)
+    print("ZZH2_JOIN", json.dumps({"archives": len(names), "scenes": len(A["token"]), "pictures": len(items), "held_out_drives": len(held), "best_plan": round(float(D.pdms(A["terms"]).max(1).mean()), 4)}))
+
+
 def encoder(weights: str, tap: str):
     """DINOv3 ViT-L cut after block ``tap`` (the rest is thrown away, so its weights are not part of the model), or whole."""
     import torch
@@ -107,11 +193,11 @@ def cmd_feats(a):
         raise SystemExit("ZZREFUSE_feats: another frame list or encoder is in this folder")
     json.dump({"keys": [[*k] for k, _ in items]}, open(os.path.join(a.out, "keys.json"), "w", encoding="utf-8"))
     bank_dir = site["bank"] if site else D.NTR + "frame_bank"
-    np.save(os.path.join(a.out, "rig.npy"), D.rig_rows(items, site))
+    np.save(os.path.join(a.out, "rig.npy"), rig_rows(items, site))
     m = encoder(a.weights, a.tap).cuda().to(torch.bfloat16)
     mean, std = torch.tensor(D.MEAN).view(1, 3, 1, 1).cuda(), torch.tensor(D.STD).view(1, 3, 1, 1).cuda()
     fwd = lambda im: m.forward_features(((im.permute(0, 3, 1, 2).cuda(non_blocking=True).float() / 255 - mean) / std).to(torch.bfloat16))[:, -26 * 64:].float()
-    load = lambda idx: torch.utils.data.DataLoader(torch.utils.data.Subset(D.Frames(items, bank_dir), idx), batch_size=16, num_workers=a.workers, prefetch_factor=4)
+    load = lambda idx: torch.utils.data.DataLoader(torch.utils.data.Subset(frames(items, bank_dir), idx), batch_size=16, num_workers=a.workers, prefetch_factor=4)
     bp = os.path.join(a.out, "basis.npz")
     with torch.inference_mode():
         if a.eyes:
@@ -400,8 +486,12 @@ def main(argv=None) -> int:
     p.add_argument("--into", default="")
     p.add_argument("--logs", default=D.NTR + "navsim_logs/trainval")
     p.add_argument("--workers", type=int, default=5)
+    p = sp.add_parser("join")
+    for f, h in (("parts", "folders of finished archives"), ("out", "the pack"), ("cells", "the folder of its list of pictures"), ("like", "a cell file of the other sets"), ("keep-out", "packs whose drives must not be in it"), ("beside", "packs it is used with")):
+        p.add_argument("--" + f, required=True, help=h)
+    p.add_argument("--limit", type=int, default=0)
     a = ap.parse_args(argv)
-    return {"older": cmd_older, "frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
+    return {"join": cmd_join, "older": cmd_older, "frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":

@@ -935,3 +935,9 @@
 - Open with the PI: one run of `SimScale_to_Drive.ipynb` (Drive folder `TanitAD_SimScale`) and a read permission for Thor.
 - Next: merge the archives' packs into one training set, a loader for its pictures, the card of the training arm after H-HACT2-9 is read.
 - Deleted on Thor (own, re-creatable): `sim/meta/pdm0.tar.gz` 3.2 GB, `sim/t24/front.tar` 1.4 GB, `tree_dev6` 0.46 GB, `smoke2_imagined` 0.17 GB.
+- 14:35Z: deleted Thor `/home/nvidia/hact/work/p26x64` (17 GB, patch features of the first scorer, rebuilt by `feats_path.sh` in 36 min) so that tonight's picture features of Tf0 (13 GB) and the simulated scenes fit.
+
+### 2026-12-26T15:15Z MM: simulated scenes can be trained on; first look at Mf0 there
+- Code: `hact2_data.py join` (archives -> one pack + list of pictures), picture source `file`, cell folders with pictures only; gate checks follow. Own tests 75 pass (`tree_dev8` on Thor). COMMIT on Thor stays 1b5ed2857ee7 until `chain_h2i.sh` has ended.
+- Join on Thor: see `sim/sim_zero.sh` and `sim/sim_try.py` for the call; before a gate run `sim/sim_rescore.sh PACK WORK ROOT` and `HACT_METRIC_CACHE=ROOT`.
+- Next: card of the arm with simulated scenes (after H-HACT2-9), gate profile with its scene count, suite, launch.

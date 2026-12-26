@@ -858,3 +858,83 @@ def test_an_encoder_learns_only_with_all_its_settings():
     for bad in (dict(eye_rank=4), dict(eye_rank=4, eye_blocks=2), dict(eye_blocks=2), dict(eye_lr=1e-4)):
         with pytest.raises(ValueError):
             TR.model_config(TR.FitConfig(**dict(ARGS, **bad)))
+
+
+# ------------------------------------------------------------------------------------------------ simulated scenes
+def _archive(folder, name, P, toks, logs, swap=False):
+    """One finished archive as the Thor chain leaves it: a pack, its JPEGs in one file, the mark of completion. Picture ``n`` has a grey level of its own."""
+    import io
+    from PIL import Image
+    key = [(f"sim:{t}", j) for t in toks for j in (-1, 0)]
+    at, k = [0], len(toks)
+    with open(folder / f"{name}.pics.bin", "wb") as f:
+        for n in range(len(key)):
+            b = io.BytesIO()
+            Image.fromarray(np.full((416, 1024, 3), grey(name, n), np.uint8)).save(b, "JPEG", quality=95)
+            f.write(b.getvalue())
+            at.append(at[-1] + len(b.getvalue()))
+    np.savez(folder / f"{name}.pics.npz", at=np.array(at), scene=np.array([q[0] for q in key]), moment=np.array([q[1] for q in key], np.int8), rig=np.tile(np.float32(RIG), (len(key), 1)) + np.arange(len(key))[:, None])
+    fr = np.full((k, 6), -1, np.int64)
+    fr[:, 0], fr[:, 1] = 2 * np.arange(k) + swap, 2 * np.arange(k) + 1 - swap
+    np.savez(folder / f"{name}.pack.npz", **{**{a: (v[:k] if np.ndim(v) else v) for a, v in P.items()}, "token": np.array(toks), "log": np.array(logs), "frames": fr, "frames_sha": "own"})
+    open(folder / f"{name}.done", "w").close()
+
+
+def grey(name, n):
+    return 20 + 9 * n + 90 * int(name[-1])
+
+
+@pytest.fixture()
+def simulated(looking, files, tmp_path):
+    P = {k: v for k, v in files[2].items() if k not in ("older", "older_pose")}
+    q = tmp_path / "keep"
+    q.mkdir()
+    _archive(q, "sim_0", P, ["s0", "s1", "s2"], ["2021.05.12.19.36.12_veh-35_00005_00204-r0-000"] * 3)
+    _archive(q, "sim_1", P, ["s3", "s4"], ["2021.05.13.19.36.12_veh-35_00005_00204-r3-000"] * 2)
+    np.savez(tmp_path / "held.npz", token=np.array(["h"]), log=np.array(["2021.05.14.01.01.01_veh-35_1_2"]))
+    np.savez(tmp_path / "real.npz", **{k: v for k, v in np.load(looking[0]).items() if k not in ("older", "older_pose")})
+    return q, P, ["join", "--parts", str(q), "--out", str(tmp_path / "s.npz"), "--cells", str(tmp_path / "ps"), "--like", looking[1], "--keep-out", str(tmp_path / "held.npz"), "--beside", str(tmp_path / "real.npz")]
+
+
+def test_simulated_scenes_come_as_one_more_pack_with_their_own_pictures(simulated, looking, tmp_path, monkeypatch):
+    import hact2_data as D2
+    q, P, argv = simulated
+    assert D2.main(argv) == 0
+    z = np.load(tmp_path / "s.npz")
+    assert z["token"].tolist() == ["sim-s0", "sim-s1", "sim-s2", "sim-s3", "sim-s4"] and z["frames"][:, :2].tolist() == [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]] and (z["frames"][:, 2:] == -1).all()
+    late = np.array(D2.T_BOX) > 8
+    assert z["log_ok"][:, :8].all() and not z["log_ok"][:, 8:].any() and z["box_t"][:, ~late].all() and not z["box_t"][:, late].any() and z["box_ok"][:, :, ~late].all() and not z["box_ok"][:, :, late].any()
+    assert np.load(tmp_path / "ps" / "rig.npy")[:, 0].tolist() == [0, 1, 2, 3, 4, 5, 0, 1, 2, 3]
+    pk, ce = f"{tmp_path / 'real.npz'},{tmp_path / 's.npz'}", f"{looking[1]},{tmp_path / 'ps' / 'cells.npy'}"
+    d = TR.Scenes(pk, ce, "cpu", pictures="there", stored=False)
+    assert d.n == 14 and TR.cells_record(ce)["n"] == [20, 10]
+    c = TR.FitConfig(**dict(EYE, batch=4))
+    st, seen = TR.Steps(d, c), set()
+    for k in range(TR.steps_total(d.n, c)):
+        _, im, at = st[k]
+        ep, i = divmod(k, d.n // c.batch)
+        rows = TR.order(d.n, c, ep)[i * c.batch:(i + 1) * c.batch].tolist()
+        for x, (s, f) in zip(im, at.tolist()):
+            n = rows[s] - 9
+            if n >= 0:
+                name, m = ("sim_0", n) if n < 3 else ("sim_1", n - 3)
+                assert abs(float(x.float().mean()) - grey(name, 2 * m + f)) < 2 and f < 2                     # the picture of this scene at this moment, and never a later one
+                seen.add((n, f))
+    assert len(seen) >= 6
+    m, opt, ema = TR.build(c, "cpu", basis=looking[3])
+    assert all(torch.isfinite(v).all() for v in TR.train_step(m, opt, ema, d, c, 0).values())
+    with pytest.raises(SystemExit, match="pictures only"):                                                        # a run that reads stored numbers has none here
+        TR.Scenes(pk, ce, "cpu")
+    assert TR.Scenes(pk, ce, "cpu", limit=9).n == 9
+
+
+def test_a_wrong_simulated_scene_is_refused(simulated, tmp_path):
+    import hact2_data as D2
+    q, P, argv = simulated
+    _archive(q, "sin_2", P, ["s1"], ["2021.05.12.19.36.12_veh-35_00005_00204-r1-000"])                             # the same moment from another round is another scene
+    assert D2.main(argv) == 0 and np.load(tmp_path / "s.npz")["token"].tolist()[-1] == "sin-s1"
+    for name, toks, logs, swap, why in (("sim_2", ["s1"], ["2021.05.12.19.36.12_veh-35_00005_00204-r1-000"], False, "twice"),
+                                        ("sim_2", ["s9"], ["2021.05.14.01.01.01_veh-35_00005_00204-r1-000"], False, "held-out"), ("sim_2", ["s9"], ["2021.05.12.19.36.12_veh-35_00005_00204-r1-000"], True, "belong together")):
+        _archive(q, name, P, toks, logs, swap)
+        with pytest.raises(SystemExit, match=why):
+            D2.main(argv)

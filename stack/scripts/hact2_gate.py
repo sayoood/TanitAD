@@ -377,6 +377,10 @@ def check_clock(P: dict, relabel, keys: list, index: dict) -> dict:
         why.append(f"the driven path is {np.nanquantile(d, 0.999):.2f} m from the devkit's human path (99.9 %)")
     for h, j in ((2, 1), (3, 3), (4, 7), (5, 11)):                          # the car's place at 1, 2, 4, 6 s, from the log's poses, against the driven path
         w = P["pose_ok"][:, h] & P["log_ok"][:, j].astype(bool)
+        if not w.any():                                                     # a simulated record ends 4 s after t0
+            if j < 8 or not str(index[str(P["token"][0])]["log"]).startswith("sim:"):
+                why.append(f"no scene has a place for frame {h}")
+            continue
         e = float(np.abs(P["pose"][w, h, :2] - P["log_xy"][w, j]).max())
         if e > 0.01:
             why.append(f"the place of frame {h} is {e:.2f} m off")
@@ -463,10 +467,14 @@ def check_cells(cells: str, weights: str, items: list, rows: np.ndarray, shift: 
     import hact_data as D
     import hact2_data as D2
     st = TR.cells_record(cells)
+    fr = D2.frames([(tuple(k), tuple(v)) for k, v in items])
+    if st.get("only_pictures"):                                             # nothing stored to compare with: the pictures are there, whole, and not all alike (whose they are is check_pictures' matter)
+        im = [fr[int(i) + shift][1].float() for i in rows]
+        return [] if all(x.shape == (416, 1024, 3) and float(x.std()) > 5 for x in im) and len({float(x.mean()) for x in im}) > len(im) // 2 else ["a picture is missing, empty or always the same"]
     f, q = np.load(cells, mmap_mode="r"), np.load(os.path.join(os.path.dirname(cells), "basis.npz"))
     m = D2.encoder(weights, st["tap"]).cuda().to(torch.bfloat16)
     mean, std = torch.tensor(D.MEAN).view(1, 3, 1, 1).cuda(), torch.tensor(D.STD).view(1, 3, 1, 1).cuda()
-    fr, e = D.Frames([(tuple(k), tuple(v)) for k, v in items]), []
+    e = []
     with torch.inference_mode():
         for i in rows:
             im = fr[int(i)][1][None]
@@ -483,8 +491,8 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
     if slip:
         d.where = np.where((d.where >= 0) & (np.roll(d.where, 1, 1) >= 0), np.roll(d.where, 1, 1), d.where)
     m, st, why = TR.build(c, args.device, args.start_file, d.basis)[0], TR.Steps(d, c), []
-    files = [(np.load(q, mmap_mode="r"), {tuple(k): i for i, (k, _) in enumerate(json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"])}) for q in args.cells.split(",")]
-    n, bad, like, kinds = TR.steps_total(d.n, c), 0, [], set()
+    files = [(np.load(q, mmap_mode="r") if os.path.exists(q) else None, {tuple(k): i for i, (k, _) in enumerate(json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"])}) for q in args.cells.split(",")]
+    n, bad, like, kinds, real = TR.steps_total(d.n, c), 0, [], set(), 0
     for k in (0, n // 2, n - 1):
         k_, im, at = st[k]
         ep, i = divmod(k, d.n // c.batch)
@@ -496,10 +504,11 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
         with torch.no_grad():
             y = TR.look(m.eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
         for j, q in zip(t, y):
-            like += [np.corrcoef(q.ravel(), f[ix[want[j]]].astype(np.float32).ravel())[0, 1] for f, ix in files if want[j] in ix][:1]
+            like += [np.corrcoef(q.ravel(), f[ix[want[j]]].astype(np.float32).ravel())[0, 1] if f is not None else 1.0 for f, ix in files if want[j] in ix][:1]
+            real += any(f is not None and want[j] in ix for f, ix in files)
     if bad:
         why.append(f"{bad} pictures are another log or time than their place in the batch")
-    if len(like) != 12 or min(like) < 0.995:
+    if len(like) != 12 or min(like) < 0.995 or real < 4:
         why.append(f"the encoder at its start does not give the stored numbers ({len(like)} compared, likeness down to {min(like, default=0):.3f})")
     if kinds != set(range(len(D2.STEPS))):
         why.append(f"only the frames {sorted(kinds)} are looked at")
@@ -623,6 +632,7 @@ def cmd_run(a) -> int:
     def g_clock():
         import hact_data as D
         rl, idx = relabeller(), D.token_index()
+        idx.update({t: {"log": "sim:" + t, "pos": 0} for p, q in zip(pk.split(","), ce.split(",")) if TR.cells_record(q).get("only_pictures") for t in map(str, np.load(p)["token"])})       # simulated scenes have no place in a recorded drive: their pictures carry the scene's own name
         why, det, got = [], {}, {}
         packs, cf = pk.split(","), ce.split(",")
         for i, p in enumerate(packs):
