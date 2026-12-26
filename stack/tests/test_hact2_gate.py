@@ -77,6 +77,21 @@ def test_the_arms_against_learning_by_heart_differ_only_there():
             assert all(float(G.PROFILES[f"h2-{q}{sz}{s}"]["expect"][k]) == 0 for q in "WCPQMNGHDKE" for k in (*lay, *out))
 
 
+def test_the_arm_with_older_pictures_differs_only_there_and_its_clock_is_checked():
+    for sz in "af":
+        for s in "01":
+            m, a, y = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MLY")
+            assert a == {**m, "older": "2"} and y == {**a, "future": "copy"}
+    assert all(G.PROFILES[f"h2-{q}a0"]["expect"]["older"] == "0" for q in "WCPQMNGHDKERUSV")
+    n = 60
+    v = np.linspace(4, 12, n).astype(np.float32)
+    keys = [("L", i) for i in range(n + 3)]
+    P = dict(token=np.array([f"t{i}" for i in range(n)]), older=np.stack([np.arange(n) + 1, np.arange(n)], -1), v0=v, a0=np.zeros(n, np.float32), yr=np.zeros(n, np.float32), older_pose=np.stack([np.stack([-v * t, 0 * v, 0 * v], -1) for t in (1.0, 1.5)], 1))
+    ix = {f"t{i}": {"log": "L", "pos": i + 3} for i in range(n)}
+    assert G.check_older(P, keys, ix) == [] and G.check_older({k: w for k, w in P.items() if k != "older"}, keys, ix) == []
+    assert G.check_older({**P, "older": P["older"][:, ::-1]}, keys, ix) and G.check_older({**P, "older_pose": P["older_pose"][:, ::-1]}, keys, ix) and G.check_older({**P, "older": np.where(np.arange(n)[:, None] < 45, -1, P["older"])}, keys, ix)
+
+
 def test_how_a_scene_was_laid_out_is_read_off_the_places():
     import torch
     from tanitad.models import hact2 as M

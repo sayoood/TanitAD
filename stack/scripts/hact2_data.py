@@ -10,6 +10,7 @@ the turn command, the plans and the planner's key."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
@@ -25,6 +26,7 @@ import hact_data as D  # noqa: E402
 
 W1, W2 = "/home/nvidia/hact/work/", "/home/nvidia/hact/work2/"
 STEPS = (-1, 0, 2, 4, 8, 12)                               # frames of a scene, in half seconds from t0 (hact2.FRAME_T)
+OLDER = (-2, -3)                                           # the two pictures before those, for an arm that reads them (hact2.OLDER_T)
 T_BOX = (0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12)                # half seconds at which road users are recorded
 A_MAX = 96
 KIND = {"vehicle": 0, "pedestrian": 1, "bicycle": 1}       # every other name: 2 (cones, barriers, signs, generic objects)
@@ -74,9 +76,9 @@ def items_of(a) -> tuple[list, dict | None]:
     site = D.site_of(a.site) if a.site else None
     if site:
         toks = json.load(open(os.path.join(a.work, "tokens_nt.json"), encoding="utf-8"))["tokens"]
-        return sorted((("nt:" + t, j - 3), ("bank", t, j)) for t in toks for j in (2, 3)), site
+        return sorted((("nt:" + t, j - 3), ("bank", t, j)) for t in toks for j in range(4 - a.back, 4)), site
     if a.r1:
-        return sorted((("r1:" + t, j - 3), ("bank", t, j)) for t in json.load(open(W1 + "tokens_r1.json", encoding="utf-8"))["tokens"] for j in (2, 3)), None
+        return sorted((("r1:" + t, j - 3), ("bank", t, j)) for t in json.load(open(W1 + "tokens_r1.json", encoding="utf-8"))["tokens"] for j in range(4 - a.back, 4)), None
     return [((k[0], k[1]), tuple(v)) for k, v in json.load(open(os.path.join(a.out, "frames.json"), encoding="utf-8"))["items"]], None
 
 
@@ -319,6 +321,51 @@ def cmd_pack(a):
     return 0
 
 
+def _places(job) -> list:
+    """For scenes of one log: where the car stood at :data:`OLDER`, by the recording, in the frame of t0; None = the recording does not reach back that far."""
+    log, toks, logs = job
+    row, tab, out = {f["token"]: i for i, f in enumerate(pickle.load(open(os.path.join(logs, log + ".pkl"), "rb")))}, D.log_table(log, logs), []
+    for t in toks:
+        i, p = row[t], []
+        for j in OLDER:
+            k = i + j
+            if k < 0 or abs((tab["t"][k] - tab["t"][i]) / 1e6 - 0.5 * j) > 0.06:
+                p.append(None)
+                continue
+            d = tab["yaw"][k] - tab["yaw"][i]
+            p.append([*D.se2_rel(tab["xy"][i], tab["yaw"][i], tab["xy"][k]), float(np.arctan2(np.sin(d), np.cos(d)))])
+        out.append(p)
+    return out
+
+
+def cmd_older(a):
+    """A pack with two more columns: the rows of the pictures 1.0 and 1.5 s before t0 (``older``, -1 = not stored) and where the car stood then (``older_pose``). ``--into``: the cell folder the new pack counts in,
+    when it is another one than the old pack's (``--frames``)."""
+    import multiprocessing as mp
+    rd = lambda d, f: json.load(open(os.path.join(d, f), encoding="utf-8"))
+    z, into = dict(np.load(a.pack)), a.into or a.frames
+    if str(z["frames_sha"]) != rd(a.frames, "state.json")["sha"] or "older" in z:
+        raise SystemExit("ZZREFUSE_older: the pack counts in another folder, or has them already")
+    was = [(k[0], k[1]) for k in rd(a.frames, "keys.json")["keys"]]
+    now = {(k[0], k[1]): i for i, k in enumerate(rd(into, "keys.json")["keys"])}
+    f = z["frames"]
+    z["frames"] = np.array([[now[was[q]] if q >= 0 else -1 for q in r] for r in f.tolist()], np.int64).reshape(f.shape)
+    logs = {}
+    for i, g in enumerate(z["log"].tolist()):
+        logs.setdefault(g, []).append(i)
+    order = sorted(logs)
+    old, pose = np.full((len(f), len(OLDER)), -1, np.int64), np.zeros((len(f), len(OLDER), 3), np.float32)
+    with mp.get_context("fork" if os.name != "nt" else "spawn").Pool(a.workers) if a.workers else contextlib.nullcontext() as pool:
+        for g, ps in zip(order, (pool.imap if pool else map)(_places, [(g, [str(z["token"][i]) for i in logs[g]], a.logs) for g in order])):
+            for i, p in zip(logs[g], ps):
+                n, at = was[f[i, 1]]
+                for h, j in enumerate(OLDER):
+                    if p[h] is not None:
+                        pose[i, h], old[i, h] = p[h], now.get((n, at + j), -1)
+    np.savez(a.out, **{**z, "older": old, "older_pose": pose, "frames_sha": rd(into, "state.json")["sha"]})
+    print("ZZH2_OLDER", json.dumps({"out": a.out, "scenes": len(f), "there": (old >= 0).mean(0).round(4).tolist()}))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -331,6 +378,7 @@ def main(argv=None) -> int:
     for f in ("basis", "site", "work", "yield-file"):
         p.add_argument("--" + f, default="")
     p.add_argument("--r1", action="store_true")
+    p.add_argument("--back", type=int, default=2, choices=(2, 4), help="pictures per scene of a set that keeps its own (R1, navtest): the last two, or all four")
     p.add_argument("--workers", type=int, default=6)
     p = sp.add_parser("pack")
     for f in ("set", "work", "frames", "extras", "out", "probe-dir", "taniteval", "metric-cache"):
@@ -340,8 +388,14 @@ def main(argv=None) -> int:
     p.add_argument("--allow-missing", action="store_true")
     p.add_argument("--workers", type=int, default=5)
     p.add_argument("--limit", type=int, default=0)
+    p = sp.add_parser("older")
+    for f in ("pack", "frames", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--into", default="")
+    p.add_argument("--logs", default=D.NTR + "navsim_logs/trainval")
+    p.add_argument("--workers", type=int, default=5)
     a = ap.parse_args(argv)
-    return {"frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
+    return {"older": cmd_older, "frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":

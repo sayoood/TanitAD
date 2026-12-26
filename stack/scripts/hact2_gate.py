@@ -31,7 +31,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
@@ -42,10 +42,11 @@ PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=
                                      ("D", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}), ("K", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven"}),
                                      ("E", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "path": "driven", "ahead": "corners", "w-gap": "0.2"}),
                                      ("R", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}), ("U", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}),
-                                     ("S", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP}), ("V", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **LEFT_OUT})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+                                     ("S", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP}), ("V", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **LEFT_OUT}),
+                                     ("L", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "older": "2"}), ("Y", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "older": "2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
-CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)}
+CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
 WEIGHTS = {"w_sel": ("sel",), "w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",), "w_gap": ("gap",)}
 FIXED = {"com": 0.05, "prog": 0.1}
 TERMS = {"imagined": tuple(FIXED) + sum(WEIGHTS.values(), ())}
@@ -122,7 +123,7 @@ def laid_out(q: dict, pose: torch.Tensor, path: str) -> list:
 
 def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) -> dict:
     """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
-    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch))
+    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older)
     m, opt, ema = TR.build(c, device)
     v, total = {}, TR.steps_total(d.n, c)
     init = [p.detach().cpu() for p in m.parameters()]
@@ -192,6 +193,11 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
             v[what] = price(m, q, what)
         m.eval()                                                           # from here on the model as it is read: nothing left out
         o = m.score(**TR.score_inputs(q))
+        v["older"] = 0                                                     # how many older pictures, taken away one by one, change what the model thinks of the plans
+        for j in range(q["has_old"].shape[1] if "has_old" in q else 0):
+            less = q["has_old"].clone()
+            less[:, j] = False
+            v["older"] += int(not torch.equal(m.score(**TR.score_inputs({**q, "has_old": less}))["score"], o["score"]))
         own = V.driven(q["cand"].float(), q["ego"][:, 0].float() * 10, q["ego"][:, 1].float() * 3)      # the reader's own spelling of the two inputs; ``test_vehicle`` holds the drive against NAVSIM's simulator
         v["path"] = "drawn" if torch.equal(o["pose"][..., :2], q["cand"].to(o["pose"])) else "driven" if torch.equal(o["pose"], own.to(o["pose"])) else "neither"
         v["future"] = "copy" if all(torch.equal(f[:, h], z) for f, z in zip(o["fut"], o["z"]) for h in range(f.shape[1])) else "imagined"
@@ -255,8 +261,11 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str) -> tuple[dic
     got = measure(c, packs, cells, device)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
+    named = all("older" in np.load(p).files for p in packs.split(","))
     for f in dataclasses.fields(TR.FitConfig):
-        a = {**ALT, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
+        if f.name == "older" and not named:
+            continue                                                       # this pack names no older pictures: a model that wants them cannot be built on it (the loader refuses)
+        a = {**ALT, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
         if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}), packs, cells, device, 100))):
@@ -358,6 +367,28 @@ def check_clock(P: dict, relabel, keys: list, index: dict) -> dict:
     return result("G-CLOCK", why, {"driven_vs_devkit_q999_m": float(np.nanquantile(d, 0.999)), "rescored_scenes": len(i), "rescored_max_difference": dy, "collisions": near})
 
 
+def check_older(P: dict, keys: list, index: dict) -> list:
+    """The two older pictures are this drive's, 1.0 and 1.5 s before t0, and the car's place then fits its measured motion."""
+    if "older" not in P:
+        return []
+    why, there = [], P["older"] >= 0
+    bad = 0
+    for i in np.random.default_rng(3).choice(len(there), min(4000, len(there)), replace=False):
+        r = index[str(P["token"][i])]
+        bad += sum(there[i, h] and tuple(keys[P["older"][i, h]]) != (r["log"], r["pos"] + j) for h, j in enumerate((-2, -3)))
+    if bad:
+        why.append(f"{bad} older frames are another log or time")
+    ego = torch.from_numpy(np.stack([P["v0"] / 10, P["a0"] / 3, P["yr"] / 0.3], -1).astype(np.float32))
+    for h, t in enumerate((1.0, 1.5)):
+        w = there[:, h] & (P["v0"] > 3)
+        e = np.linalg.norm(H.past_pose(ego, t).numpy()[w, :2] - P["older_pose"][w, h, :2], axis=-1) if w.any() else np.array([9.0])
+        if np.median(e) > 0.35 * t:                                        # 0.14 to 0.30 m measured; the other picture's place is metres away
+            why.append(f"the car's place {t} s ago is {np.median(e):.2f} m from where its motion puts it")
+    if there.mean() < 0.3:
+        why.append(f"only {there.mean():.2f} of the older pictures are there")
+    return why
+
+
 def contact(P: dict, k: int = 1500) -> dict:
     """At the half second nearest to a plan's first recorded collision: distance from the car's middle to the nearest road user's box, against the reach of the car."""
     from tanitad.models.hact import resample_matrix
@@ -423,7 +454,7 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     if perturb:
         with torch.no_grad():
             m.read[1].haz.weight.add_(1e-2)
-    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8)
+    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older)
     s = [TR.infer(q, d) for q in (ref, m)]
     why = [] if all(np.array_equal(s[0][q], s[1][q]) for q in s[0]) else ["the reader's model does not give the trainer's scores"]
     if m.built_levers() != ref.built_levers():
@@ -439,7 +470,7 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
 def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False) -> dict:
     """Two steps in one go against one, save, load, one: the same weights bit for bit (CPU, full precision, four scenes per step)."""
     c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2)
-    d, end = TR.Scenes(packs, cells, "cpu", limit=10), []
+    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older), []
     with tempfile.TemporaryDirectory() as td:
         for split in (False, True):
             m, opt, ema = TR.build(c, "cpu")
@@ -513,11 +544,14 @@ def cmd_run(a) -> int:
             items = json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"]
             P, keys = dict(np.load(p)), [k for k, _ in items]
             ev = check_clock(P, rl, keys, idx)
-            why, det[os.path.basename(p)] = why + ev["reasons"], ev["details"]
+            why, det[os.path.basename(p)] = why + ev["reasons"] + (check_older(P, keys, idx) if c.older else []), ev["details"]
             rows = np.random.default_rng(1).choice(P["frames"][P["frames"] >= 0], 12, replace=False)
             why += check_cells(q, a.weights, items, rows)
             if i == 0:
                 got = {k: check_clock(x, rl, keys, idx)["reasons"] for k, x in clock_faults(P).items()}
+                if c.older:
+                    got["the two older pictures exchanged"] = check_older({**P, "older": P["older"][:, ::-1]}, keys, idx)
+                    got["the places of the two exchanged"] = check_older({**P, "older_pose": P["older_pose"][:, ::-1]}, keys, idx)
                 got["pictures one row off"] = check_cells(q, a.weights, items, np.minimum(rows, len(items) - 2), 1)
         return result("G-CLOCK", why, det), {"planted": list(got), "caught": all(got.values()), "reasons": got}
     do("G-HYG", g_hyg)

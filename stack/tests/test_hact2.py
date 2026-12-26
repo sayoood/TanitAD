@@ -1,6 +1,7 @@
 """HAct 2: the ground map, the reading along plans, what inference may see, the labels' arithmetic, restart. CPU only, small widths."""
 import dataclasses
 import json
+import pickle
 import os
 import sys
 
@@ -309,6 +310,103 @@ def test_scenes_are_laid_out_anew_only_while_training():
     assert float(m.loss(still)["idm"]) < 1e-9 < float(m.loss(batch())["idm"])
 
 
+def with_older(b, seed=5):
+    g, n = torch.Generator().manual_seed(seed), len(b["base"])
+    return {**b, "cells_old": torch.randn(n, 2, 96, 26, 64, generator=g), "rig_old": b["rig"][:, :2].clone(), "pose_old": torch.tensor([[-5.0, 0.2, 0.02], [-7.5, 0.4, 0.05]]).expand(n, 2, 3).clone(), "has_old": torch.tensor([[1, 1], [1, 0], [0, 0]]).bool()}
+
+
+def test_two_older_pictures_are_read_where_the_car_stood_and_only_if_there(monkeypatch):
+    m, plain, b = model(older=2).eval(), model().eval(), with_older(batch())
+    a, p = dict(m.named_parameters()), dict(plain.named_parameters())
+    assert set(a) - set(p) == {"no_older", "fuse_older.weight", "fuse_older.bias"} and all(torch.equal(a[k], p[k]) for k in p)       # nothing else differs, not even the first draw
+    assert m.built_levers()["older"] == 2 and plain.built_levers()["older"] == 0
+    q = TR.score_inputs(b)
+    assert set(q) - set(TR.score_inputs(batch())) == {"older"} and torch.equal(q["older"][2], b["pose_old"])
+    for net, x in ((plain, q), (m, TR.score_inputs(batch()))):
+        with pytest.raises(ValueError):
+            net.score(**x)
+    with pytest.raises(ValueError):
+        M.HAct2Config(older=1)
+    with torch.no_grad():
+        o = m.score(**q)["score"]
+        for j, hit in ((0, [True, True, False]), (1, [True, False, False])):       # a picture counts in the scenes that have it, and in no other
+            c = b["cells_old"].clone()
+            c[:, j] += 1.0
+            d = (m.score(**TR.score_inputs({**b, "cells_old": c}))["score"] - o).abs().amax(1)
+            assert [float(v) > 1e-6 for v in d] == hit
+        calls, old = [], m.look
+        monkeypatch.setattr(m, "look", lambda cells, rig, pose, f=None: (calls.append((pose, f)), old(cells, rig, pose, f))[1])
+        f = torch.tensor([[1.0, 0.5, 0.1]]).expand(3, 3)
+        m.score(**q, _f=f)
+    assert len(calls) == 2 and torch.equal(calls[1][0], b["pose_old"].flatten(0, 1)) and torch.equal(calls[1][1], f.repeat_interleave(2, 0))
+    w = torch.tensor([True, False, True])
+    x, y = M.mirrored(b, w), M.mirrored(M.mirrored(b, w), w)
+    assert all(torch.equal(b[k], y[k]) for k in b) and torch.equal(x["cells_old"][0], b["cells_old"][0].flip(-1)) and x["pose_old"][0, 0].tolist() == pytest.approx([-5.0, -0.2, -0.02]) and torch.equal(x["cells_old"][1], b["cells_old"][1])
+
+
+def test_a_standing_thing_lies_at_one_place_in_all_pictures():
+    m, b = model(older=2), with_older(batch())
+    thing, m.emb, m.fuse_older = torch.tensor([[13.0, 2.0]]), torch.nn.Identity(), torch.nn.Identity()
+    m.no_older = torch.nn.Parameter(torch.zeros(2, 291))
+    r, c = torch.meshgrid(torch.arange(26.0), torch.arange(64.0), indexing="ij")
+    for j in range(2):                                                     # drawn into each picture where a camera at that place saw it
+        g, _ = M.project(M.into(b["pose_old"][:1, j], thing), torch.zeros(1), b["rig_old"][:1, j])
+        b["cells_old"][:, j] = torch.exp(-((r - ((g[0, 0, 1] + 1) / 2 * 26 - 0.5)) ** 2 + (c - ((g[0, 0, 0] + 1) / 2 * 64 - 0.5)) ** 2) / 0.5)
+    with torch.no_grad():
+        x = m.before(*(b[k] for k in M.OLDER))
+    for j in range(2):
+        e = x[0, j * 291]
+        assert (m.cell_xy[e > 0.5 * e.max()].mean(0) - thing[0]).norm() < 2.0
+
+
+def test_the_older_pictures_teach_their_own_weights():
+    m = model(older=2, say="factors")
+    torch.manual_seed(0)
+    m.loss(with_older(batch()))["total"].backward()
+    assert m.no_older.grad.abs().sum((1,)).min() > 0 and m.fuse_older.weight.grad.abs().sum() > 0
+    m = model(older=2, say="factors", mirror=0.5, turn=10.0, shift=2.0, drop=0.1, future="copy")
+    assert torch.isfinite(m.loss(with_older(batch()))["total"])
+
+
+def test_the_loader_brings_the_older_rows(files, tmp_path):
+    z, f = files[2], np.load(files[1])
+    b = TR.Scenes(files[0], files[1], "cpu", older=2).batch(torch.arange(9))
+    a = TR.Scenes(files[0], files[1], "cpu").batch(torch.arange(9))
+    assert all(torch.equal(a[k], b[k]) for k in a) and set(b) - set(a) == set(M.OLDER) and np.array_equal(b["has_old"].numpy(), z["older"] >= 0) and 0 < (z["older"] < 0).sum() < 9
+    for i, j in np.ndindex(9, 2):
+        assert np.array_equal(b["cells_old"][i, j].numpy(), f[z["older"][i, j]].T.reshape(96, 26, 64).astype(np.float32) if z["older"][i, j] >= 0 else np.zeros((96, 26, 64)))
+    np.savez(tmp_path / "q.npz", **{k: v for k, v in z.items() if not k.startswith("older")})
+    with pytest.raises(SystemExit):
+        TR.Scenes(str(tmp_path / "q.npz"), files[1], "cpu", older=2)
+
+
+def test_older_rows_and_places_are_found_in_the_logs(tmp_path, monkeypatch):
+    import hact2_data as D2
+    t = 1_000_000 + np.arange(8) * 500_000
+    t[7] += 200_000                                                        # a gap in the recording: 7 has no neighbours at the right distance
+    yaw = 0.1 * np.arange(8)
+    tab = {"t": t, "yaw": yaw, "xy": np.stack([np.arange(8) * 2.0, np.zeros(8)], -1)}
+    monkeypatch.setattr(D2.D, "log_table", lambda log, logs: tab)
+    pickle.dump([{"token": f"{i}"} for i in range(8)], open(tmp_path / "L.pkl", "wb"))
+    for d, keys, sha in (("a", [["L", i] for i in range(8) if i != 2], "a"), ("b", [["L", i] for i in reversed(range(8)) if i != 2], "b")):
+        (tmp_path / d).mkdir()
+        json.dump({"keys": keys}, open(tmp_path / d / "keys.json", "w", encoding="utf-8"))
+        json.dump({"sha": sha}, open(tmp_path / d / "state.json", "w", encoding="utf-8"))
+    at = lambda i: -1 if i in (2, 8) or i < 0 else i - (i > 2)
+    toks = [5, 3, 1, 7, 4]
+    np.savez(tmp_path / "p.npz", token=np.array([str(i) for i in toks]), log=np.array(["L"] * 5), frames=np.array([[at(i - 1), at(i)] for i in toks]), frames_sha="a", v0=np.ones(5))
+    D2.main(["older", "--pack", str(tmp_path / "p.npz"), "--frames", str(tmp_path / "a"), "--into", str(tmp_path / "b"), "--logs", str(tmp_path), "--out", str(tmp_path / "q.npz"), "--workers", "0"])
+    z = np.load(tmp_path / "q.npz")
+    k = json.load(open(tmp_path / "b" / "keys.json", encoding="utf-8"))["keys"]
+    name = lambda q: k[q][1] if q >= 0 else None
+    assert str(z["frames_sha"]) == "b" and [[name(q) for q in r] for r in z["frames"]] == [[4, 5], [None, 3], [0, 1], [6, 7], [3, 4]]
+    assert [[name(q) for q in r] for r in z["older"]] == [[3, None], [1, 0], [None, None], [None, None], [None, 1]]
+    c, si = np.cos(0.3), np.sin(0.3)                                       # scene 3, 1.5 s back: 6 m behind along the old x axis, seen from a car turned by 0.3
+    assert z["older_pose"][1, 1] == pytest.approx([-6 * c, 6 * si, -0.3], abs=1e-5)
+    with pytest.raises(SystemExit):
+        D2.main(["older", "--pack", str(tmp_path / "q.npz"), "--frames", str(tmp_path / "b"), "--logs", str(tmp_path), "--out", str(tmp_path / "r.npz"), "--workers", "0"])
+
+
 def test_inference_ignores_later_frames_and_labels():
     m, b = model(base_drop=0.0).eval(), batch()
     with torch.no_grad():
@@ -460,7 +558,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, older=0, mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -478,7 +576,7 @@ def files(tmp_path):
     fr[0, 0] = fr[1, 3] = -1
     P = dict(token=np.array([f"t{i}" for i in range(n)]), log=np.array(["a"] * n), fan=np.stack([x, 0.01 * x ** 2 * rg.normal(size=(n, 149, 1))], -1).astype(np.float32), key=key, terms=rg.uniform(size=(n, 149, 5)).astype(np.float32),
              log_xy=np.stack([np.arange(1, 17) * 2.0, np.zeros(16)], -1)[None].repeat(n, 0).astype(np.float32), log_ok=np.ones((n, 16), bool), v0=np.full(n, 4, np.float32), a0=np.zeros(n, np.float32), yr=np.zeros(n, np.float32),
-             cmd=np.arange(n) % 3, box=rg.uniform(1, 20, (n, 64, 11, 5)).astype(np.float16), box_t=np.ones((n, 11), bool), frames_sha="list", box_ok=np.ones((n, 64, 11), bool), kind=np.zeros((n, 64), np.int8), pose=np.zeros((n, 6, 3), np.float32), off_cmd=np.zeros((n, 149), np.uint8),
+             cmd=np.arange(n) % 3, box=rg.uniform(1, 20, (n, 64, 11, 5)).astype(np.float16), box_t=np.ones((n, 11), bool), frames_sha="list", box_ok=np.ones((n, 64, 11), bool), kind=np.zeros((n, 64), np.int8), older=rg.integers(0, 20, (n, 2)) * np.where(np.arange(2 * n).reshape(n, 2) % 7 == 3, -1, 1) - (np.arange(2 * n).reshape(n, 2) % 7 == 3), older_pose=np.tile(np.float32([[-4, 0, 0], [-6, 0, 0]]), (n, 1, 1)), pose=np.zeros((n, 6, 3), np.float32), off_cmd=np.zeros((n, 149), np.uint8),
              ddc=np.ones((n, 149), np.float32), t_fail=np.full((n, 149, 4), 255, np.uint8), prog=x[:, :, 5, 0].astype(np.float32) if x.ndim == 4 else x[:, :, 5].astype(np.float32), ref=np.full(n, 20, np.float32), frames=fr)
     np.savez(tmp_path / "p.npz", **P)
     return str(tmp_path / "p.npz"), str(tmp_path / "cells.npy"), P
@@ -520,10 +618,10 @@ def test_two_packs_with_their_own_cell_files_give_the_same_scenes(files, tmp_pat
             TR.Scenes(f"{tmp_path / 'p1.npz'},{tmp_path / 'p2.npz'}", f"{files[1]},{o / 'cells.npy'}", "cpu")
 
 
-@pytest.mark.parametrize("more", ({}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1)))
+@pytest.mark.parametrize("more", ({}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2)))
 def test_restart_gives_the_same_weights(files, tmp_path, more):
     c, end = TR.FitConfig.from_dict({**ARGS, **more}), []
-    d = TR.Scenes(files[0], files[1], "cpu")
+    d = TR.Scenes(files[0], files[1], "cpu", older=c.older)
     for split in (False, True):
         m, opt, ema = TR.build(c, "cpu")
         for s in range(4):
@@ -539,7 +637,7 @@ def test_restart_gives_the_same_weights(files, tmp_path, more):
     assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
 
 
-@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1)))
+@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2)))
 def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path, more):
     args = {**ARGS, **more}
     with pytest.raises(ValueError):
@@ -548,18 +646,18 @@ def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, 
         TR.parser().parse_args(["--packs", "x"])
     c = TR.FitConfig.from_dict(args)
     m, opt, ema = TR.build(c, "cpu")
-    d = TR.Scenes(files[0], files[1], "cpu", limit=3)
-    TR.train_step(m, opt, ema, TR.Scenes(files[0], files[1], "cpu"), c, 0)
+    d = TR.Scenes(files[0], files[1], "cpu", limit=3, older=c.older)
+    TR.train_step(m, opt, ema, TR.Scenes(files[0], files[1], "cpu", older=c.older), c, 0)
     TR.save(str(tmp_path / "f.pt"), m, None, ema, c, 1, d.rec)
     r, k = TR.load_model(str(tmp_path / "f.pt"), "cpu")
     assert r.built_levers() == m.built_levers() and k["fit"] == args
     if not more:                                                             # a run made before these options existed is read as what it is
-        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path", "mirror", "turn", "shift", "drop")}}, tmp_path / "old.pt")
+        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path", "mirror", "turn", "shift", "drop", "older")}}, tmp_path / "old.pt")
         assert TR.load_model(str(tmp_path / "old.pt"), "cpu")[0].built_levers() == m.built_levers()
     o = TR.infer(r, d, precision="fp32", batch=2)
     assert ("gap" in o) == ("w_gap" in more) and ("gap" not in o or o["gap"].shape == (3, 149, 8))
     assert o["score"].shape == (3, 149) and np.isneginf(o["score"][:, 100:]).all() and np.isfinite(o["score"][:, :100]).all()
-    q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu"), precision="fp32", batch=4, swap=True)
+    q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older), precision="fp32", batch=4, swap=True)
     assert np.allclose(q["score"][:3, :100], o["score"][:, :100], atol=1e-5) and all((np.abs(q["ok"][i] - f["ok"][i]).max() > 1e-6) for i in range(9)) and np.allclose(q["prog"], f["prog"], atol=5)
     m.load_state_dict(ema)
     assert np.allclose(TR.infer(m.eval(), d, precision="fp32", batch=3)["score"][:, :100], o["score"][:, :100], atol=1e-5)

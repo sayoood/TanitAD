@@ -25,7 +25,7 @@ from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "w_gap")
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "w_gap")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -54,6 +54,7 @@ class FitConfig:
     turn: float                # degrees by which the ground map of a training scene may lie turned
     shift: float               # metres by which it may lie moved
     drop: float                # share of values left out while training
+    older: int                 # 0 | 2: pictures of 1.0 and 1.5 s ago beside those of now and 0.5 s ago
     w_gap: float               # metres a plan leaves to the nearest road user, per step
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
@@ -119,8 +120,10 @@ def cells_record(cells: str) -> dict:
 class Scenes:
     """Packed sets on the device; ``cells`` = one cell file for all packs, or one per pack. ``batch(rows, cols)`` gives what ``HAct2.loss`` reads; ``cols`` [B, K] = which plans, None = all 149."""
 
-    def __init__(self, packs: str, cells: str, device: str, limit: int = 0):
+    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0):
         zs = [np.load(p) for p in packs.split(",")]
+        if older and not all("older" in z.files and z["older"].shape[1] == older for z in zs):
+            raise SystemExit(f"ZZREFUSE_older: {older} older pictures are asked for, a pack does not name them (hact2_data.py older)")
         cut = lambda v: v[:limit] if limit else v
         A = {k: cut(np.concatenate([z[k] for z in zs])) for k in ("token", "log", "fan", "key", "terms", "log_xy", "log_ok", "v0", "a0", "yr", "cmd", "box", "box_t", "box_ok", "kind", "pose", "off_cmd", "ddc", "t_fail", "prog", "ref", "frames")}
         n = len(A["token"])
@@ -139,7 +142,11 @@ class Scenes:
         self.box, self.box_t, self.box_ok, self.kind = to(A["box"], torch.float16), to(A["box_t"], torch.bool), to(A["box_ok"], torch.bool), to(A["kind"], torch.int8)
         self.pose, self.off_cmd, self.ddc = to(A["pose"]), to(A["off_cmd"]), to(A["ddc"])
         self.t_fail, self.prog, self.ref = to(A["t_fail"], torch.int16), to(A["prog"]), to(A["ref"])
-        self.frames = to(A["frames"], torch.long)
+        self.frames, self.older = to(A["frames"], torch.long), older
+        rows = A["frames"]
+        if older:                                                          # their rows stand behind the scene's own
+            O = {k: cut(np.concatenate([z[k] for z in zs])) for k in ("older", "older_pose")}
+            rows, self.older_pose = np.concatenate([rows, O["older"]], 1), to(O["older_pose"])
         self.rec, cf = cells_record(cells), cells.split(",")
         cf = cf * len(zs) if len(cf) == 1 else cf
         if len(cf) != len(zs):
@@ -148,10 +155,10 @@ class Scenes:
             if str(z["frames_sha"]) != json.load(open(os.path.join(os.path.dirname(q), "state.json"), encoding="utf-8"))["sha"]:
                 raise SystemExit(f"ZZREFUSE_cells: a pack counts its frames in another list than {q}")
         pack = cut(np.repeat(np.arange(len(zs)), [len(z["token"]) for z in zs]))
-        slot, rig, use, at = np.full(A["frames"].shape, -1, np.int64), [], [], 0
+        slot, rig, use, at = np.full(rows.shape, -1, np.int64), [], [], 0
         for q in sorted(set(cf)):                                          # only the rows these scenes need, read front to back
             w = np.isin(pack, [i for i, x in enumerate(cf) if x == q])
-            fr = A["frames"][w]
+            fr = rows[w]
             u = np.unique(fr[fr >= 0])
             slot[w] = np.where(fr >= 0, at + np.searchsorted(u, fr), -1)
             use.append((q, u))
@@ -180,7 +187,13 @@ class Scenes:
         c = self.cell[sl].float().transpose(-1, -2).reshape(len(rows), frames, -1, 26, 64) * has[..., None, None, None]
         rig = torch.where(has[..., None], self.rig[sl], self.rig[sl[:, 1:2]])
         t = take(self.terms)
-        return dict(cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc),
+        old = {}
+        if self.older:
+            so = self.slot[rows][:, self.frames.shape[1]:]
+            there, so = so >= 0, so.clamp_min(0)
+            old = dict(cells_old=self.cell[so].float().transpose(-1, -2).reshape(len(rows), self.older, -1, 26, 64) * there[..., None, None, None], has_old=there,
+                       rig_old=torch.where(there[..., None], self.rig[so], self.rig[sl[:, 1:2]]), pose_old=self.older_pose[rows])
+        return dict(**old, cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc),
                     t_fail=take(self.t_fail), prog=take(self.prog), ref=self.ref[rows], com=t[..., 3], cand_ok=take(self.ok).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows],
                     box=self.box[rows], box_t=self.box_t[rows], box_ok=self.box_ok[rows], kind=self.kind[rows], terms=t)
 
@@ -189,8 +202,8 @@ INPUTS = ("cells", "rig", "nav", "ego", "cand", "base", "off_cmd")
 
 
 def score_inputs(b: dict) -> dict:
-    """What inference may see of a batch: two frames, camera, command, measured motion, plans, key, and the command rule on the plans."""
-    return dict(cells=b["cells"][:, :2], rig=b["rig"][:, :2], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]})
+    """What inference may see of a batch: two frames (with ``older`` two more, and where the car stood then), camera, command, measured motion, plans, key, and the command rule on the plans."""
+    return dict(cells=b["cells"][:, :2], rig=b["rig"][:, :2], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]}, **({"older": tuple(b[k] for k in H.OLDER)} if "cells_old" in b else {}))
 
 
 # ------------------------------------------------------------------------------------------------ building
@@ -316,7 +329,7 @@ def run(a, observe=None) -> dict:
     if a.device.startswith("cuda"):
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.benchmark = True
-    data = Scenes(a.packs, a.cells, a.device)
+    data = Scenes(a.packs, a.cells, a.device, older=c.older)
     m, opt, ema = build(c, a.device)
     total, step = steps_total(data.n, c), 0
     ck = os.path.join(a.out, "ckpt.pt")

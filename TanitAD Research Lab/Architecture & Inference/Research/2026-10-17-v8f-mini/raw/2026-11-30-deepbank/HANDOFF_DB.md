@@ -914,3 +914,7 @@
 ### 2026-12-26T06:16Z MM: training against learning by heart read, no gain
 - Ra0 read (`RESULTS_HACT2G.md`): -0.15 over Ma0, not adopted. The chain chose recipe M with one layout; Mf0 goes on from step 2,878 since 06:02Z (0.72 s a step, done about 09:50Z), then Mf1, then bar 3 and navtest only if it holds. Log `chain_h2g.out`.
 - No-training reads of what still costs points are in section 4: more scenes and several heads are the levers left; neighbour averaging and refitting the beliefs are ruled out. The navtest reader was run again on R1 with its new option empty: same bytes as before.
+
+### 2026-12-26T06:45Z MM: two older pictures, card and code
+- The picture of 0.5 s ago is worth 1.42 points on D, so La0 (`PREREG_HACT2H.md`) also reads those of 1.0 and 1.5 s ago (NAVSIM's own input, stored for 57 % of the training scenes, for all of R1 and navtest). New option `--older` (0 or 2) in `hact2.py`, trainer, reader and gate; `hact2_data.py older` names the pictures and the car's recorded places in a pack; `feats --back 4` for R1 and navtest. Older arms are the same bit for bit.
+- `thor/switch_h2h.sh COMMIT` stops Mf0 (it saves itself) and starts `thor/chain_h2h.sh` (log `chain_h2h.out`): La0, its read, recipe L or M, full seeds 0 and 1, bar 3, navtest only if it holds.

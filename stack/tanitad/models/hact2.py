@@ -40,6 +40,8 @@ READ_T = ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0))     
 HAZ = ("DAC", "NC", "TTC", "DDC")                        # what can go wrong at a step
 HEIGHTS = (0.0, 0.9, 1.8)                                # metres above the road at which a ground cell looks into the image
 FRAME_T = (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0)                # the frames a training scene brings; inference has the first two
+OLDER_T = (-1.0, -1.5)                                   # the pictures before those (``older``); inference has them, too
+OLDER = ("cells_old", "rig_old", "pose_old", "has_old")  # how a batch calls them
 BINS, BIN_M = 40, 2.0                                    # belief over the reference driver's distance: 0 .. 80 m
 #: points of the car a plan looks at, in its own frame (ahead of the rear axle, left): front corners and middle, sides, rear; the others lie ahead by 0.5 s and 1 s of its speed
 CAR = ((FRONT, HALF), (FRONT, 0.0), (FRONT, -HALF), (1.5, HALF), (1.5, -HALF), (-1.1, 0.0))
@@ -81,6 +83,7 @@ class HAct2Config:
     turn: float = 0.0                # degrees, metres: TRAINING scenes are laid on a ground map turned and moved by up to this much; picture and scores stay, places move with the map
     shift: float = 0.0
     drop: float = 0.0                # share of values left out inside the attention blocks, the goals and the plan reading; TRAINING only
+    older: int = 0                   # how many pictures before the one of 0.5 s ago are read: none, or those of 1.0 and 1.5 s ago
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
     def __post_init__(self):
@@ -94,6 +97,8 @@ class HAct2Config:
             raise ValueError(f"ahead {self.ahead!r}, expected one of {AHEAD_MODES}")
         if not (0 <= self.mirror <= 1 and 0 <= self.turn <= 45 and 0 <= self.shift <= 10 and 0 <= self.drop < 1):
             raise ValueError("mirror is a share, turn in degrees (at most 45), shift in metres (at most 10), drop a share below 1")
+        if self.older not in (0, len(OLDER_T)):
+            raise ValueError(f"older {self.older}: none, or the {len(OLDER_T)} pictures of {OLDER_T} s")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -154,7 +159,8 @@ def mirrored(b: dict, w: Tensor) -> dict:
         v[list(i)] = -1
         return pick(x, x * v)
     return {**b, "cells": pick(b["cells"], b["cells"].flip(-1)), "rig": neg(b["rig"], 0, 4, 5, 6, 10), "pose": neg(b["pose"], 1, 2), "ego": neg(b["ego"], 2), "nav": pick(b["nav"], b["nav"][:, [2, 1, 0, 3]]),
-            "cand": neg(b["cand"], 1), "log_xy": neg(b["log_xy"], 1), "box": neg(b["box"], 1, 2)}
+            "cand": neg(b["cand"], 1), "log_xy": neg(b["log_xy"], 1), "box": neg(b["box"], 1, 2),
+            **({"cells_old": pick(b["cells_old"], b["cells_old"].flip(-1)), "rig_old": neg(b["rig_old"], 0, 4, 5, 6, 10), "pose_old": neg(b["pose_old"], 1, 2)} if "cells_old" in b else {})}
 
 
 def past_pose(ego: Tensor, dt: float = 0.5) -> Tensor:
@@ -396,6 +402,9 @@ class HAct2(nn.Module):
         nn.init.zeros_(self.w_cmd.weight)
         nn.init.constant_(self.w_cmd.bias, 0.0)
         self.mix = nn.Parameter(torch.tensor([1.0, 4.0, 0.5, 0.1]))          # weight of the planner's key, of the predicted score, of the traffic direction, of the distance to the typed goal
+        if c.older:                                                          # drawn last: every other weight starts as it does without them
+            self.no_older = nn.Parameter(torch.zeros(c.older, d))
+            self.fuse_older = nn.Conv2d(c.older * d, d, 1)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -411,11 +420,20 @@ class HAct2(nn.Module):
             x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.nx, c.ny)
         return self.emb(x), vis.reshape(m, len(HEIGHTS), c.nx, c.ny)[:, :1]
 
-    def states(self, e: Tensor, has_prev: Tensor, cond: Tensor) -> list:
+    def before(self, cells: Tensor, rig: Tensor, pose: Tensor, has: Tensor, f: Tensor | None = None) -> Tensor:
+        """The older pictures ``cells`` [B, n, d_cell, 26, 64] at :data:`OLDER_T`, laid on the ground map of t0 by the places ``pose`` [B, n, 3] the car recorded -> what they add to the fused map [B, d, nx, ny].
+        One that is not there (``has`` [B, n]) is replaced by learned numbers."""
+        b, n = has.shape
+        e, _ = self.look(cells.flatten(0, 1), rig.flatten(0, 1), pose.flatten(0, 1), None if f is None else f.repeat_interleave(n, 0))
+        e = e.reshape(b, n, *e.shape[1:])
+        return self.fuse_older(torch.where(has.view(b, n, 1, 1, 1).bool(), e, self.no_older[None, :, :, None, None].to(e)).flatten(1, 2))
+
+    def states(self, e: Tensor, has_prev: Tensor, cond: Tensor, more: Tensor | None = None) -> list:
         """Embedded frames ``e`` [B, 2, d, nx, ny] (0.5 s ago, now), both on the ground map of t0: what stands still coincides, what moves does not. -> maps of O, T, S"""
         a, b = e[:, 1], torch.where(has_prev[:, None, None, None].bool(), e[:, 0], self.no_prev[None, :, None, None].to(e))
         flat, hw = (lambda x: x.flatten(2).transpose(1, 2)), (self.cfg.nx, self.cfg.ny)
-        z = flat(self.fuse(torch.cat([a, b, a - b], 1)) + self.pos)
+        z = self.fuse(torch.cat([a, b, a - b], 1)) + self.pos
+        z = flat(z if more is None else z + more)
         for k in self.enc:
             z = k(z, cond, self.code)
         t = self.lift_t(z, cond, self.code).transpose(1, 2).unflatten(-1, hw)
@@ -433,9 +451,9 @@ class HAct2(nn.Module):
         return fut, g, typed
 
     # -- plans ----------------------------------------------------------------------------------------------------------------------------------------
-    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
+    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
         """cells [B, 2, d_cell, 26, 64] (0.5 s ago, now), rig [B, 2, 12], cand [B, K, 12, 2] metres every 0.5 s, base [B, K] the planner's key standardised over all plans of the scene,
-        off_cmd [B, K] 1 = the plan's own shape does not follow the turn command (a rule on plan and command, no label). ``off``: levels whose say is removed. ``swap`` [B]: scenes whose imagined future is read instead.
+        off_cmd [B, K] 1 = the plan's own shape does not follow the turn command (a rule on plan and command, no label). ``off``: levels whose say is removed. ``swap`` [B]: scenes whose imagined future is read instead. ``older``: pictures, camera, car's places and what is there, as :meth:`before` takes them.
         ``_f`` [B, 3]: the ground map lies there (metres ahead, left, turn) instead of in the car's frame; training lays scenes out anew with it, the reader looks at one scene in several layouts."""
         c = self.cfg
         b, k = base.shape
@@ -444,7 +462,9 @@ class HAct2(nn.Module):
             pose = torch.stack([past_pose(ego), torch.zeros_like(ego)], 1)
             _e, _ = self.look(cells.flatten(0, 1), rig.flatten(0, 1), pose.flatten(0, 1), None if _f is None else _f.repeat_interleave(2, 0))
             _e = _e.reshape(b, 2, *_e.shape[1:])
-        z = self.states(_e, has_prev, cond)
+        if (older is None) != (c.older == 0):
+            raise ValueError(f"the model reads {c.older} older pictures, the scene brings {'none' if older is None else older[3].shape[1]}")
+        z = self.states(_e, has_prev, cond, None if older is None else self.before(*older, _f))
         fut, g, typed = self.imagine(z, cells[:, 1], cond)
         maps = [at_times(fut[lv] if swap is None else fut[lv][swap], z[lv] if swap is None else z[lv][swap], CLOCK[lv], READ_T[lv]) for lv in range(3)]
         q = None
@@ -530,7 +550,7 @@ class HAct2(nn.Module):
         put = lambda k: sum(q[k].new_zeros(n * nf, *q[k].shape[1:]).index_copy(0, q[2], q[k]) for q in parts if q is not None).reshape(n, nf, *parts[0][k].shape[1:])
         e, vis = put(0), put(1)
         base = b["base"] * (torch.rand(n, 1, device=b["base"].device) >= c.base_drop).to(b["base"])
-        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], _e=e[:, :2], _f=f_)
+        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, _e=e[:, :2], _f=f_)
         o["base"] = base
         m = b["cand_ok"].float()
         d4 = (b["cand"][:, :, 7] - b["log_xy"][:, None, 7]).norm(dim=-1).clamp_max(10) * b["log_ok"][:, 7:8].float()
@@ -621,4 +641,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift")}, "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift")}, "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "params": sum(p.numel() for p in self.parameters())}
