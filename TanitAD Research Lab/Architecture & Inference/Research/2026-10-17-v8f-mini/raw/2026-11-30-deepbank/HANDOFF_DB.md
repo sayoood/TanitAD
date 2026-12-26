@@ -928,3 +928,10 @@
 ### 2026-12-26T12:40Z MM: first full run of HAct 2 read, 93.73 on D; the encoder run trains
 - Mf0 (82,977 scenes) is done, `runs2/Mf0/final.pt` sha256 b61d8b2437c57e6b...: `RESULTS_HACT2_FULL0.md`, reads made by `thor/freads.sh` and `thor/limits.py` from stored picks.
 - Tf0 got its launch pass at 12:36Z and trains; lines in `switch_h2i.out`. Mf1 is held back on purpose (the ZZHACT2I_FAIL line in `switch_h2h.out` is that).
+
+### 2026-12-26T14:29Z MM: simulated scenes (SimScale) on their way to HAct 2
+- PI go for the data: the PI's Google Drive as the store, Thor chunk by chunk. `SIMSCALE_DATA.md` has the rules and checks.
+- Thor runs `sim/sim_chain.sh 0 95` (log `/home/nvidia/hact/sim/chain0.out`, prefix ZZSIM_; resumable; `YIELD_SIM` in `/home/nvidia/hact` keeps it off the GPU). Packed scenes land in `sim/keep`. It fetches from Hugging Face until Thor can read the Drive (rclone remote `sim`).
+- Open with the PI: one run of `SimScale_to_Drive.ipynb` (Drive folder `TanitAD_SimScale`) and a read permission for Thor.
+- Next: merge the archives' packs into one training set, a loader for its pictures, the card of the training arm after H-HACT2-9 is read.
+- Deleted on Thor (own, re-creatable): `sim/meta/pdm0.tar.gz` 3.2 GB, `sim/t24/front.tar` 1.4 GB, `tree_dev6` 0.46 GB, `smoke2_imagined` 0.17 GB.
