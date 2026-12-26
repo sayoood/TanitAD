@@ -1,0 +1,190 @@
+{
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU",
+ "prereg": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/PREREG_STATEPART.md",
+ "bar_m": 1.0,
+ "estimator": "episode-cluster bootstrap over episodes (clip_index), B 2000, rng seed 0, 95 % percentile, seeds pooled, same resampling of episodes for both seeds",
+ "definition": "S = mean_w(REL_w(aged) - ADE_w(fresh)); REL = ADE(cl, ref) over steps 10:30 (tactical band, as ade_tac_m = hierrep_read.comps e[:,10:30].mean); ref = human g carried by offset_probe.targets/pose_only_ade arithmetic; all-30-step REL beside",
+ "evidence_class": "MEASURED, this script",
+ "controls": {
+  "C1": {
+   "recomputed": [
+    17.289052792592567,
+    16.56991101358893
+   ],
+   "read": [
+    17.28905279259257,
+    16.56991101358893
+   ],
+   "abs_diff": [
+    3.552713678800501e-15,
+    0.0
+   ],
+   "tol": 1e-06,
+   "pass": true
+  },
+  "C1_extra_fresh_levels_vs_read": {
+   "recomputed": [
+    3.6956932587499627,
+    3.5641748926346963
+   ],
+   "read": [
+    3.6956932587499627,
+    3.5641748926346963
+   ],
+   "abs_diff": [
+    0.0,
+    0.0
+   ]
+  },
+  "C2": {
+   "rows": {
+    "T6": {
+     "recomputed": 8.251285236668952,
+     "banked": 8.251285236668952,
+     "abs_diff": 0.0
+    },
+    "T7": {
+     "recomputed": 8.296837685950331,
+     "banked": 8.296837685950331,
+     "abs_diff": 0.0
+    }
+   },
+   "tol": 1e-06,
+   "pass": true,
+   "T7_beside_pass": true
+  },
+  "C3": {
+   "max_abs_REL_ref_ref": 0.0,
+   "max_abs_dev_from_1m_lateral_shift": 4.440892098500626e-16,
+   "tol": 1e-09,
+   "pass": true
+  },
+  "C4": {
+   "n_aged": 2542,
+   "n_paired": 2542,
+   "share": 1.0,
+   "pass": true
+  },
+  "extra_g_equals_record_gt": {
+   "T6_s0": 0.0,
+   "T6_s1": 0.0,
+   "T7_s0": 0.0,
+   "T7_s1": 0.0
+  }
+ },
+ "controls_all_pass": true,
+ "name": "STATE-PART",
+ "name_if_all30_band_were_used_SENSITIVITY_ONLY": "STATE-PART",
+ "T6_primary": {
+  "n_windows_aged": 2542,
+  "n_paired": 2542,
+  "n_episodes": 141,
+  "per_seed_notes": {
+   "T6_s0": {
+    "n_aged": 1271,
+    "n_fresh_rows": 2399,
+    "n_paired": 1271,
+    "max_abs_g_minus_rec_gt": 0.0,
+    "aged_level_all_windows": 17.289052792592567,
+    "fresh_level_matched": 3.6956932587499627,
+    "pose_only_all30_level": 8.52499441011299
+   },
+   "T6_s1": {
+    "n_aged": 1271,
+    "n_fresh_rows": 2399,
+    "n_paired": 1271,
+    "max_abs_g_minus_rec_gt": 0.0,
+    "aged_level_all_windows": 16.56991101358893,
+    "fresh_level_matched": 3.5641748926346963,
+    "pose_only_all30_level": 7.977576063224916
+   }
+  },
+  "band_10_30_PRIMARY": {
+   "S": 6.5601636379821775,
+   "ci95": [
+    5.616994725156098,
+    7.575277408083353
+   ],
+   "per_seed_S": [
+    6.705379871272236,
+    6.414947404692119
+   ],
+   "mean_REL_aged": 10.19009771367451,
+   "mean_ADE_fresh": 3.62993407569233,
+   "mean_ADE_aged": 16.92948190309075
+  },
+  "all30_sensitivity": {
+   "S": 3.927641942951811,
+   "ci95": [
+    3.2700192446327234,
+    4.626066375377461
+   ],
+   "per_seed_S": [
+    4.010125132160218,
+    3.8451587537434038
+   ],
+   "mean_REL_aged": 7.5575760186441405,
+   "mean_ADE_fresh": 3.62993407569233,
+   "mean_ADE_aged": 16.92948190309075
+  },
+  "mean_pose_only_ade_all30": 8.251285236668952,
+  "mean_pose_only_ade_band_10_30": 8.87558514541426
+ },
+ "T7_beside_names_nothing": {
+  "n_windows_aged": 2542,
+  "n_paired": 2542,
+  "n_episodes": 141,
+  "per_seed_notes": {
+   "T7_s0": {
+    "n_aged": 1271,
+    "n_fresh_rows": 2399,
+    "n_paired": 1271,
+    "max_abs_g_minus_rec_gt": 0.0,
+    "aged_level_all_windows": 17.41863868540871,
+    "fresh_level_matched": 3.712491263344642,
+    "pose_only_all30_level": 8.614328893176578
+   },
+   "T7_s1": {
+    "n_aged": 1271,
+    "n_fresh_rows": 2399,
+    "n_paired": 1271,
+    "max_abs_g_minus_rec_gt": 0.0,
+    "aged_level_all_windows": 16.565061700419708,
+    "fresh_level_matched": 3.554634257375046,
+    "pose_only_all30_level": 7.979346478724082
+   }
+  },
+  "band_10_30_PRIMARY": {
+   "S": 6.582319694328199,
+   "ci95": [
+    5.647584359478993,
+    7.5837040600526056
+   ],
+   "per_seed_S": [
+    6.738615496722615,
+    6.426023891933782
+   ],
+   "mean_REL_aged": 10.215882454688042,
+   "mean_ADE_fresh": 3.6335627603598435,
+   "mean_ADE_aged": 16.991850192914207
+  },
+  "all30_sensitivity": {
+   "S": 3.9433762629900264,
+   "ci95": [
+    3.2860081083477226,
+    4.643078313108323
+   ],
+   "per_seed_S": [
+    4.0276507452260315,
+    3.8591017807540196
+   ],
+   "mean_REL_aged": 7.57693902334987,
+   "mean_ADE_fresh": 3.6335627603598435,
+   "mean_ADE_aged": 16.991850192914207
+  },
+  "mean_pose_only_ade_all30": 8.296837685950331,
+  "mean_pose_only_ade_band_10_30": 8.937226159461646
+ },
+ "T7_beside_would_read": "STATE-PART",
+ "wall_s": 0.8
+}

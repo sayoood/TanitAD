@@ -1,0 +1,148 @@
+{
+  "gate": "zerograd_gate",
+  "gate_version": "1",
+  "verdict": "PASS",
+  "model_key": "model",
+  "optimizer_key": "opt",
+  "optimizer": {
+    "n_groups": 2,
+    "n_registered": 858,
+    "n_with_state_entry": 855,
+    "n_trained": 855,
+    "n_case_a_no_state": 3,
+    "n_case_b_zero_state": 0,
+    "step_max": 36000,
+    "ckpt_step": 36000
+  },
+  "alignment": {
+    "mode": "param_names",
+    "unique": true,
+    "n_alignments": 1.0,
+    "param_names_source": "ckpt",
+    "param_names_rejected": null,
+    "n_model_float_entries": 889,
+    "n_entries_excluded": 208,
+    "exclude_entries": [
+      "(.*\\.)?(running_mean|running_var|num_batches_tracked)"
+    ],
+    "note": "",
+    "n_ids_name_ambiguous": 0,
+    "n_ids_unnamed": 0
+  },
+  "offenders": [],
+  "allowed": [
+    {
+      "id": 328,
+      "case": "a_no_state",
+      "names": [
+        "core.decoder.r8_rc_gate"
+      ],
+      "ambiguous": false,
+      "state_shape": null,
+      "numel_lo": 1,
+      "numel_hi": 1,
+      "allowed_by": [
+        "core\\.decoder\\.r8_rc_gate(\\..+)?"
+      ]
+    },
+    {
+      "id": 502,
+      "case": "a_no_state",
+      "names": [
+        "core.decoder.r8_rc_to_cond.weight"
+      ],
+      "ambiguous": false,
+      "state_shape": null,
+      "numel_lo": 1536,
+      "numel_hi": 1536,
+      "allowed_by": [
+        "core\\.decoder\\.r8_rc_to_cond(\\..+)?"
+      ]
+    },
+    {
+      "id": 503,
+      "case": "a_no_state",
+      "names": [
+        "core.decoder.r8_rc_to_cond.bias"
+      ],
+      "ambiguous": false,
+      "state_shape": null,
+      "numel_lo": 384,
+      "numel_hi": 384,
+      "allowed_by": [
+        "core\\.decoder\\.r8_rc_to_cond(\\..+)?"
+      ]
+    }
+  ],
+  "unused_allow": [
+    "core\\.strategic\\.gru(\\..+)?",
+    "core\\.strategic\\.proj(\\..+)?",
+    "nav_to_str(\\..+)?",
+    "str_goal_head(\\..+)?",
+    "gstr_embed(\\..+)?",
+    "gstr_film(\\..+)?",
+    "core\\.decoder\\.ctx_to_cond(\\..+)?",
+    "core\\.route_head(\\..+)?",
+    "core\\.decoder\\.lat_to_anchor(\\..+)?",
+    "core\\.decoder\\.lon_to_anchor(\\..+)?"
+  ],
+  "untrained_numel": {
+    "offending_lo": 0,
+    "offending_hi": 0,
+    "allowed_lo": 1921,
+    "allowed_hi": 1921
+  },
+  "controls": [
+    {
+      "pattern": "core\\.encoder\\..*",
+      "trained_matches": 316,
+      "example": [
+        "core.encoder.net.conv1.weight",
+        "core.encoder.net.bn1.weight",
+        "core.encoder.net.bn1.bias"
+      ],
+      "ok": true
+    },
+    {
+      "pattern": "core\\.agent_head\\..*",
+      "trained_matches": 62,
+      "example": [
+        "core.agent_head.mem_pos",
+        "core.agent_head.queries",
+        "core.agent_head.mem_proj.weight"
+      ],
+      "ok": true
+    },
+    {
+      "pattern": "_perception\\.box_dec\\..*",
+      "trained_matches": 62,
+      "example": [
+        "_perception.box_dec.mem_pos",
+        "_perception.box_dec.queries",
+        "_perception.box_dec.mem_proj.weight"
+      ],
+      "ok": true
+    },
+    {
+      "pattern": "_map_hires\\..*",
+      "trained_matches": 70,
+      "example": [
+        "_map_hires.lift.unobserved",
+        "_map_hires.lift.proj.weight",
+        "_map_hires.lift.proj.bias"
+      ],
+      "ok": true
+    }
+  ],
+  "info": {
+    "partial_grad": []
+  },
+  "ckpt": "/home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02-d1/ckpt.pt",
+  "ckpt_size_bytes": 1563834809,
+  "load": {
+    "weights_only": true,
+    "mmap": true,
+    "earlier_load_failures": []
+  },
+  "ckpt_sha256": "2419f0b8313a72056829a229fe5c682a265d493bbef742dacc5085250674aaab"
+}

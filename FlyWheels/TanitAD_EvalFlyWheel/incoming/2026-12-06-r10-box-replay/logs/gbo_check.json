@@ -1,0 +1,161 @@
+{
+ "tool": "g_box_overfit.py",
+ "binding": false,
+ "commit": "NON-BINDING candidate: boxfix smoke",
+ "candidate": "boxfix smoke",
+ "started_utc": "2026-12-06T17:51:51Z",
+ "prereg_md5": "594c71196cc5bbd527fee40b2cb0e3f1",
+ "prereg_md5_ok": true,
+ "frameset_md5": "bb60278ce8d763cc5151cbcc1cb32735",
+ "frameset_profile": "refcv8-nt",
+ "frameset_file": "gbo_frameset_nt.json",
+ "addendum_md5": "a9515574d356a359e08fc39dbac46d71",
+ "steps": 2000,
+ "device": "cpu",
+ "literals": {
+  "optimizer": "A13 (SPEC_REFCV7 \u00a718): the trainer's build_optimizer(model, launch args) -- --opt dd: AdamW, DD's two groups (core.encoder.* at --encoder-lr-mult x lr, the rest at --lr), --weight-decay -- at those PEAK lrs, no warm-up; clip_grad_norm_(model.parameters(), 10.0) every step; A17 (\u00a722): the peaks held through step 1,799, then a cosine decay to 0 over steps 1,800-2,000",
+  "clip": 10.0,
+  "lr_schedule": {
+   "rule": "A17",
+   "hold_peak_through_step": 1799,
+   "decay": "cosine",
+   "decay_from_step": 1800,
+   "decay_to_step": 2000,
+   "final_factor": 0.0
+  },
+  "batch": 4,
+  "seed": 0,
+  "bars": {
+   "ap2m": 0.9,
+   "prec": 0.9,
+   "rec": 0.9,
+   "count_rel": 0.1,
+   "centre_p50_m": 0.3,
+   "size_p50_m": 0.3,
+   "z_p50_m": 0.15,
+   "cls_acc": 0.9,
+   "presence_ratio": 0.25
+  },
+  "n_pos": 122,
+  "n_ign": 108
+ },
+ "launch_argv_file": "/home/nvidia/r8ns/nt/r10bev_filled/295195b6510c/nt-r10bev-s0.argv.json",
+ "launch_argv_file_sha256": "5fff8f9b6fb84ce8d416619a9e433dfee558c701148c3dd11508e5f602a3e9bb",
+ "launch_argv_shape": "object['argv']",
+ "launch_argv_sha256_form": "sha256(json.dumps(argv, separators=(\",\", \":\")))",
+ "launch_argv_sha256": "1f3bf32e6da39f22f0170d82b02d2656c1742b4278da1cd583acf800a88be7f0",
+ "r10_heads_not_certified": [
+  "--r10-bev-sem"
+ ],
+ "r10_heads_not_certified_why": "training-only R10 head(s) (BEV semantic / waypoint-score): never called at inference and not built by this harness (they refuse a batch without R10 labels, which frozen frames do not carry); this record certifies the INFERENCE heads in isolation -- the R10 head's liveness is G-LIVE's and the post-run zero-gradient gate's",
+ "trunk_compile": false,
+ "trunk_compile_in_launch_argv": true,
+ "trunk_compile_why": "harness: the launch argv's --trunk-compile (torch.compile of the backbone call only) is dropped for G-BOX-OVERFIT -- eager numerics, no compile warm-up; the binding run decides whether the launch path needs it (Master Mind 2026-09-27)",
+ "r10_flags_not_built": [
+  "--r10-bev-sem"
+ ],
+ "loader": {
+  "module": "tanitad.eval.refcv6_loader",
+  "file": "/home/nvidia/r8ns/nt/boxfix_work/tree/stack/tanitad/eval/refcv6_loader.py",
+  "file_sha256": "81c46ef18ac2cfff5fab7ddcf6c0abae7efa348ed1bb29e34a6c9fbab075742d",
+  "audit_blob": "4e823c7373d1c31aa6240306196fefcc23d7860e"
+ },
+ "sidecar": {
+  "path": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+  "sha256": "49cd78daf69f14473332261a32722a79a946697a3014ad08962798c55bab153c",
+  "content_sha256": "11f29bd271681a7fde57295924e4531198ba4c1cc97409791ba58edaa7be3c99",
+  "schema": "tanitad.vis1_sidecar/1",
+  "n_clips": 99963,
+  "n_frames": 126074,
+  "n_rows": 1143754,
+  "splits": {
+   "eval139": 139,
+   "nt": 99824
+  },
+  "sources": {
+   "eval139_from": [
+    "/home/nvidia/data/refcv8/vis1_sidecar_refcv8b1_train4572_eval139.npz",
+    "b50ab62ff7a49335cdc664a56fbfbb64c983bca6bd0563d0d7ab11e2f6e10c04"
+   ],
+   "navsim_parts": [
+    "/home/nvidia/r8ns/nt/labels/a1_joins/gathered/nt_vis1_parts.npz",
+    "dfe50a3b6802131a8c7f1bfe46f0a991"
+   ]
+  },
+  "zbuffer": {
+   "audit_source": {
+    "lines": "39-144",
+    "md5": "3721a83f6bf8b1072c7b1f987c908c0f",
+    "path": "TanitAD Research Lab/Architecture & Inference/Research/2026-09-26-box-head-audit/code/vis_zbuf.py"
+   },
+   "function_sha256": "0f6b41fbb32320d6",
+   "module_md5": "c6dec1a480febc53b741fef3045c71ed"
+  },
+  "store_scope": {
+   "half_angle_deg": 61.0,
+   "x_max_m": 61.0,
+   "x_min_m": -1.0,
+   "y_half_m": 17.0
+  },
+  "window": 8,
+  "n_stack": 3
+ },
+ "C3": {
+  "per_frame_equal": true,
+  "totals": [
+   122,
+   108
+  ],
+  "want_totals": [
+   122,
+   108
+  ],
+  "frameset_md5": "bb60278ce8d763cc5151cbcc1cb32735",
+  "frameset_md5_ok": true,
+  "mismatch": [],
+  "pass": true
+ },
+ "check_build_optimizer": {
+  "class": "AdamW",
+  "groups": [
+   {
+    "name": "encoder",
+    "lr": 5e-05,
+    "weight_decay": 0.0001,
+    "betas": [
+     0.9,
+     0.999
+    ],
+    "eps": 1e-08,
+    "n_tensors": 316
+   },
+   {
+    "name": "head",
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "betas": [
+     0.9,
+     0.999
+    ],
+    "eps": 1e-08,
+    "n_tensors": 532
+   }
+  ],
+  "clip": 10.0
+ },
+ "check_build_optimizer_vs_trainer_clip": {
+  "harness": 10.0,
+  "trainer": 10.0
+ },
+ "check_build": {
+  "dvb_mismatches": [],
+  "box_decoder_params": 3858199,
+  "box_memory_params": 287744,
+  "box_n_queries": 300,
+  "box_deep_supervision": true,
+  "box_presence_prior": 0.01,
+  "box_presence_loss": "focal",
+  "box_vis1": true,
+  "agent_n_queries": 300
+ }
+}

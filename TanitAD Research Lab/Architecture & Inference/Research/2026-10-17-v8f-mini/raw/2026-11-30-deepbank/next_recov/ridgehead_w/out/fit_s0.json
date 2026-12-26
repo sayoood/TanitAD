@@ -1,0 +1,90 @@
+{
+ "prereg": "PREREG_RIDGEHEAD_W.md (Fit)",
+ "seed_K": 0,
+ "lambda": 10000.0,
+ "lambdas": [
+  0.01,
+  0.1,
+  1.0,
+  10.0,
+  100.0,
+  1000.0,
+  10000.0
+ ],
+ "oof_skill_by_lambda": [
+  -0.8851709034644231,
+  -0.6673668746300525,
+  -0.4981189830295354,
+  -0.33472613621373637,
+  -0.16437151012497675,
+  -0.0685553164694448,
+  -0.025465681387452976
+ ],
+ "fold_skills_at_chosen_lambda": [
+  -0.13873870938488952,
+  0.05371412317221225,
+  -0.08465135530712642,
+  0.015076438838119155,
+  -0.0069931426541467445
+ ],
+ "oof_skill_chosen": -0.025465681387452976,
+ "b": 0.2621847178020619,
+ "n_rows": 3670,
+ "n_rows_by_form": {
+  "aged": 1271,
+  "fresh": 2399
+ },
+ "n_rows_expected": {
+  "aged": 1271,
+  "fresh": 2399
+ },
+ "n_rows_dropped_nonfinite": 0,
+ "n_episodes": 141,
+ "n_folds": 5,
+ "fold_rng": 0,
+ "in_sample_by_form": {
+  "aged": {
+   "n": 1271,
+   "in_sample_skill": 0.15360577053512103,
+   "mean_y": 0.7570557941255445,
+   "mean_pred": 0.3548462152967381
+  },
+  "fresh": {
+   "n": 2399,
+   "in_sample_skill": null,
+   "mean_y": 0.0,
+   "mean_pred": 0.213092277903882
+  }
+ },
+ "inputs": {
+  "h_file_aged": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead/out/rec/BS_s0_h.npz",
+  "h_file_fresh": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_w/out/t1/I10RGW_RR50E1TR_s0/rw_first_call.npz",
+  "code_file_aged": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead/out/rec/BS_s0_code.npz",
+  "sha256": {
+   "h_aged": "a9fd47c6a0e80834544248a1c705d281259439add384e05b441844ea0b432a14",
+   "code_aged": "d8eb554c8ea4bcfc54faa7b7df9b2a831b1758380629cbbd9e056aaad8f48da6",
+   "h_fresh": "fc55fa7c9306c9ec63e3cb515e41a0a384213c9adff7601fe49630049e50391f"
+  },
+  "selection_json": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/trainclip/SELECTION.json",
+  "fit_rows_json": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_w/FIT_ROWS.json"
+ },
+ "eval_files_read_by_the_fit": [],
+ "C3": {
+  "n_train_clips_selection": 141,
+  "shared_clip_ids_with_eval": {
+   "eval_grid_0": 0,
+   "eval_grid_1": 0
+  },
+  "disjoint": true,
+  "sign_max_abs_y_minus_logged_minus_own": 0.0,
+  "sign_ok": true,
+  "sign_tol": 1e-05,
+  "fresh_recording_mode": "identity",
+  "fresh_recording_n_bad": 0,
+  "fresh_recording_used_BS_own_head": true,
+  "both_forms_of_a_clip_share_a_fold": true
+ },
+ "out": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_w/out/readout_s0.npz",
+ "readout_sha256": "3b4e9fa989e5156d682b8614d4a0b9b05a56849a11c8d7950c06e5e9a3ec3650",
+ "note": "eval grids are read ONLY for the clip-id disjointness count of C3 (ids, no window, no h); the fit reads only the two training records"
+}

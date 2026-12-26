@@ -1,0 +1,21 @@
+profiles: 69 [('refe_vagt_f0', False, '3'), ('refe_vagt_f8', True, '3'), ('refe_vagt_f8_s1', True, '3'), ('refe_vagt_f8_shuf', True, '3'), ('refe_vagt_hf8', True, '1'), ('refe_vagt_hf8_rep', True, '1'), ('refe_vagt_hf8_s1', True, '1')]
+== test_div_gate rc=0 :: V8 ok (bash -n x3; div_pod.sh vs launch_gate vs scorer1p6_pod.sh; chain + pause structure; pod-script and launch_gate mutations RED)|ZZTEST_PASS|
+== test_dose_gate rc=0 :: D5 ok (bash -n x3; dose_pod.sh vs launch_gate vs s1z_pod.sh, both DOSE_EPOCHS 2.0; no calibrate mode; S1Z's lambda only; mutations RED incl. DOSE_EPOCHS None / pod DOSE_EPOCHS dropped)|ZZTEST_PASS|
+== test_field_p7_profile rc=0 ::   mutation RED as required: launch_gate.py [out.append(f"{name}: --out {ow} already holds ckpt_last.] -> fresh_out|ZZFIELDP7PROF_PASS 542|
+== test_rep_gate rc=0 :: R5 ok|ZZTEST_PASS|
+== test_s1zsm_gate rc=0 :: G7 ok|ZZTEST_PASS|
+== test_safehead_ds rc=0 :: ok 21 [ds_ep] end to end: the gate mints PASS, verify MATCHes the argv and REFUSES a cv5 swap, the trainer refuses a mismatched token and trains (2,000 steps, cv5m) on a matching one|ZZSHDS_PASS 21|
+== test_scorer1p6_gate rc=0 :: T7 ok|ZZTEST_PASS|
+== test_scorerft_profile rc=0 ::   mutation RED as required: gate_checks.py [live = (d_ < 0.0) if role[m] == 1 else (d_ > 0.0)] -> route_real|ZZSCORERFTPROF_PASS 526|
+== test_vdac_gate rc=0 :: V11 ok (G19: head grad None/0.0 vs ego and command, control non-zero, the ego-into-head regression RED; G20: >= 64 frames, real >= the bar (0.99, A4), the pod's 0.957/0.958 mutants refused, y-flip and one-frame-shift mutants RED; launch gate + chain wiring)|ZZ
+== test_launch_gate rc=0 ::   G-CLOCK   FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o|ZZLG_STATIC_PASS 1180|
+== tests/test_vagt_gate rc=3 :: |no tests ran in 0.22s|
+== tests/test_agent_head rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html|14 passed, 1 warning in 5.61s|
+== tests/test_forecast_head rc=0 :: ............                                                             [100%]|12 passed in 2.34s|
+== tests/test_forecast_train rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html|29 passed, 1 warning in 5.87s|
+== tests/test_zg_forecast rc=0 :: ...........                                                              [100%]|11 passed in 4.49s|
+== tests/test_vagt_gate_forecast rc=0 :: s..............                                                          [100%]|14 passed, 1 skipped in 76.02s (0:01:16)|
+== test_l2_data rc=0 :: 12 passed in 3.14s|ZZL2DATA_PASS|
+== test_l2_gate rc=0 :: 22 passed in 9.11s|ZZL2GATE_PASS|
+== test_l2_oof rc=0 :: ...                                                                      [100%]|3 passed in 7.48s|
+== test_l2_train rc=0 :: 12 passed in 8.02s|ZZL2TRAIN_PASS|

@@ -1,0 +1,32 @@
+cgate: free commit 6014 MB, floor 3500 MB, ok 1/3
+cgate: free commit 4812 MB, floor 3500 MB, ok 2/3
+cgate: free commit 3889 MB, floor 3500 MB, ok 3/3
+C1 loaded: 12146 tokens, 136 logs, mean ship PDMS x100 92.5548 (4s)
+PASS C1 table: 12,146 tokens / 136 logs / mean 92.5548
+oracle in-process done (23s); its own controls: {'1-3': True, '4': True, '5': True, 'ALL': True}
+PASS oracle (ttc_analyse_f2.py in-process) own controls ALL PASS
+PASS CTRL-J-ORACLE agg32|d0m: dPDMS +3.825187998 vs in-process +3.825187998 (|d| 0.00e+00), per-token max 0.00e+00, switched 708 (703/3) counts_equal=True sec0_literal_ok=True
+PASS CTRL-J-ORACLE prog|d0m: dPDMS +4.398135652 vs in-process +4.398135652 (|d| 0.00e+00), per-token max 0.00e+00, switched 5021 (3249/104) counts_equal=True sec0_literal_ok=True
+PASS CTRL-J-ORACLE agg32|a0m: dPDMS +2.348577721 vs in-process +2.348577721 (|d| 0.00e+00), per-token max 0.00e+00, switched 1334 (574/214) counts_equal=True sec0_literal_ok=True
+PASS CTRL-J-ORACLE prog|a0m: dPDMS +2.805558357 vs in-process +2.805558357 (|d| 0.00e+00), per-token max 0.00e+00, switched 5328 (3041/341) counts_equal=True sec0_literal_ok=True
+PASS CTRL-J-ORACLE (all four cells)
+PASS RED CTRL-J-ORACLE with compose=OR must FAIL (and does: pass=False)  {'agg32|d0m': 0.006, 'prog|d0m': -0.334, 'agg32|a0m': 0.102, 'prog|a0m': -0.232}
+PASS RED CTRL-J-ORACLE with compose=VA_only must FAIL (and does: pass=False)  {'agg32|d0m': 2.263, 'prog|d0m': 2.119, 'agg32|a0m': 0.656, 'prog|a0m': 0.406}
+PASS RED CTRL-J-ORACLE with compose=VT_only must FAIL (and does: pass=False)  {'agg32|d0m': 1.532, 'prog|d0m': 1.889, 'agg32|a0m': 1.532, 'prog|a0m': 1.889}
+PASS RED CTRL-J-ORACLE with compose=NAND must FAIL (and does: pass=False)  {'agg32|d0m': -56.241, 'prog|d0m': -57.265, 'agg32|a0m': -45.302, 'prog|a0m': -46.429}
+PASS CTRL-J-REG agg32: permuted-VT gain +1.6574 < J-ORACLE +3.8252 (change -2.1677; DAC +1.622 -> -0.445)
+PASS CTRL-J-REG prog: permuted-VT gain +1.5591 < J-ORACLE +4.3981 (change -2.8390; DAC +1.622 -> -1.144)
+PASS CTRL-J-REG (both rankings) and the reader reports the change
+PASS RED CTRL-J-REG with a reader that ignores VT's bits must FAIL (pass=False, changes [0.0, 0.0])
+PASS CTRL-J-REG under a second seed is also lower (not a lucky permutation)  {'agg32': -2.1116, 'prog': -2.7765}
+PASS CTRL-J-C1 R_A (agg32): all-pass => C1's pick on 12146 / 12146
+PASS CTRL-J-C1-NONE both rankings: no survivor => C1's pick on 12146 / 12146 (agg32), 12146 / 12146 (prog)
+PASS CTRL-J-C1 verdict (R_A all-pass + zero-survivor limit)
+FLAG (not a pass or a fail): under R_G=prog the all-pass joint differs from C1's pick on 4734 / 12146 tokens
+PASS RED CTRL-J-C1 with a checker that does not pass everything must FAIL (pass=False, equal 6085 / 12146)
+PASS RED CTRL-J-C1 with compose=NAND must FAIL (pass=False)
+PASS CTRL-J-T with no CSV reads PENDING (pass is None, never True)
+PASS read_joint plumbing (oracle bits as J): dPDMS +3.825, share vs d0m 1.000000 (must be 1), goal 96.3800
+
+23 / 23 PASS, 0 FAIL, 27s -> E:\Projects\TanitAD-artifacts\vagt\joint\logs\CONTROLS_real.json
+rc 0

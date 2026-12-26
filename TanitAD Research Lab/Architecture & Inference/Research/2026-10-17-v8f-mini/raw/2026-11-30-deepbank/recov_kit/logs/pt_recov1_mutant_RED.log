@@ -1,0 +1,60 @@
+tests\test_v8f_recov_v1.py:288: AssertionError
+_ test_d_mutation_deleting_the_install_line_turns_the_reachability_check_red __
+
+pack = <test_v8f_dagger_train.Pack object at 0x0000025529A7EA50>
+
+    def test_d_mutation_deleting_the_install_line_turns_the_reachability_check_red(pack):
+>       out = reach_check(pack)                                                              # the real code: green
+              ^^^^^^^^^^^^^^^^^
+
+tests\test_v8f_recov_v1.py:342: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+pack = <test_v8f_dagger_train.Pack object at 0x0000025529A7EA50>
+mut = <module 'v8f_dagger_mutant' from 'F:\\TanitAD-scratch\\rollhist\\recov\\tree_recov\\stack\\tanitad\\data\\v8f_dagger.py'>
+
+    def reach_check(pack, mut=None):
+        """flag -> argparse -> labeller (or cache) -> bank.rl / rl_has -> swap -> gt -> loss -> gradient. Raises AssertionError at the first hop that does not hold."""
+        r = gate_parts_rl(pack, [*DAG(pack, 1.0, 3), "--dagger-label", "recov_v1"])
+        h = gate_parts_rl(pack, DAG(pack, 1.0, 3))
+        a, cfg, _, _, info, dag_r, J, wins, clips, store = r
+        dag_h = h[5]
+        assert a.dagger_label == "recov_v1", "argparse"
+        assert dag_r.bank.label_kind == "recov_v1" and dag_r.built_levers()["dagger_label"] == "recov_v1", "built lever"
+        assert dvb(r[:9]) == [] and dvb(h[:9]) == [], "G-DVB"
+        ctl = info["dagger"]["speed_label"]
+        assert ctl["label"] == "recov_v1" and ctl["n_emitted"] > 0 and int(dag_r.bank.rl["has"].sum()) == ctl["n_emitted"], "labels attached"
+        assert ctl["n_eligible_after"] == len(dag_r.bank._ok_idx) and ctl["n_eligible_after"] >= ctl["n_eligible"], "eligible index reported after the widening"
+        if os.environ.get("RECOV_MUTATE_INSTALL") == "1":
+            mut = _mutant_module(INSTALL_MARK)
+        sw = _as_mutant(dag_r, mut) if mut is not None else dag_r
+        ds = D.V8FMiniWindows(store, J, wins, hmax=16)
+        el = [w for w in wins if dag_r.bank.candidates([w[0]], [w[1]])[0][0] > 0][:24]
+        b = D.collate([ds.item(w[0], w[1], 1, 3) for w in el])
+        cfg16 = M.V8FMiniConfig(**{**TINY, "hmax": 16, "wm": "b"})
+        mu, sd = M.cons_stats(J)
+        model = _woken(M.V8FMini(cfg16, M.P10Prior.synthetic(0), mu, sd))
+        named = [(n, q) for n, q in model.named_parameters() if q.requires_grad]
+        out_r, out_h = sw.apply(b, 1), dag_h.apply(b, 1)
+        n_r = int((out_r["gt"] != b["gt"]).reshape(len(el), -1).any(1).sum())
+        n_h = int((out_h["gt"] != b["gt"]).reshape(len(el), -1).any(1).sum())
+        # control: --dagger-label human replaces EXACTLY 0 labels and returns the very same gt object
+        assert n_h == 0 and dag_h.last["n_label_replaced"] == 0 and out_h["gt"] is b["gt"] and out_h["s_h"] is b["s_h"], "control human: exactly 0"
+        assert sw.last["n_label_replaced"] > 0, "swap counted label replacements"
+        n_replaced = int(sw.last["n_label_replaced"])
+>       assert n_r > 0, "gt of the swapped rows differs from the human label: the label reached the batch (install line)"
+E       AssertionError: gt of the swapped rows differs from the human label: the label reached the batch (install line)
+E       assert 0 > 0
+
+tests\test_v8f_recov_v1.py:288: AssertionError
+============================== warnings summary ===============================
+tests/test_v8f_recov_v1.py::test_e_default_run_builds_a_human_swap_and_the_cache_flag_is_refused_with_human
+  F:\TanitAD-scratch\rollhist\recov\tree_recov\stack\scripts\v8f_mini_train.py:3907: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    "sec": time.time() - t0, **{k: float(v) for k, v in T.items()}}
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_v8f_recov_v1.py::test_c_reachability_flag_to_gradient_and_human_control_reads_exactly_zero
+FAILED tests/test_v8f_recov_v1.py::test_d_mutation_deleting_the_install_line_turns_the_reachability_check_red
+2 failed, 14 passed, 1 warning in 37.81s

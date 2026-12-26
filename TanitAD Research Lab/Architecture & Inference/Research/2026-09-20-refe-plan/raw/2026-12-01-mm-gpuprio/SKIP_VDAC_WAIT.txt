@@ -1,0 +1,1 @@
+MM 2026-12-01T05:45Z: PI ruling "ENS1 can get the gpu ahead of the training arms". mm/gpuprio/ens_prio.py stops this chain before its shuf arm, hands the GPU lock to ENS1, and relaunches it. On relaunch VAGT shuf queues on the lock first come, first served with VDAC-TRK s1 (both behind ENS1) instead of waiting for the whole VDAC-TRK chain.

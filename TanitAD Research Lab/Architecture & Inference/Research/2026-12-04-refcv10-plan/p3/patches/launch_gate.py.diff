@@ -1,0 +1,41 @@
+--- base/stack/scripts/launch_gate.py	2026-12-06 10:53:56.000000000 +0100
++++ repo/stack/scripts/launch_gate.py	2026-12-06 11:08:22.785887200 +0100
+@@ -1392,6 +1392,38 @@
+ 
+ 
+ # --------------------------------------------------------------------------------------------- #
++# p3wpi: refcv10 P3 part 1 = A1X-C's argv + EXACTLY ONE lever, the waypoint-indexed agent access  #
++# --------------------------------------------------------------------------------------------- #
++#: PREP (2026-12-06, dev box, CPU). `p3wpi` is `refcv8-nt-x4c` (same required literals, same suites, same warm-restart resume of A1's ckpt.pt) plus `--wp-index on`. NO NEW TRAINER FLAG: `--wp-index*`
++#: was built in refcv5 WP-B and is already a G-DVB lever (`declared_vs_built._c_wp_index`); what P3 adds is the warm-restart exemption (`refcv10_wpi_resume`, wired in `refc_v3_train.py`)
++#: and this profile. The part-2 lever (the t-0.5 s frame for agent velocity) is NOT in this profile: the cached NAVSIM episodes carry ONE image per window (P3_DESIGN.md sec. 2).
++#: Open item: P3W-PREREG (the MM seals PREREG_P3.md and writes its git blob into `_P3W_PREREG_BLOB`) keeps every token from PASS until closed.
++_P3W_PREREG_BLOB: str | None = None
++_P3W_OPEN = ({"id": "P3W-PREREG",
++              "what": "the MM seals PREREG_P3.md (the TTC bar at both inference seeds, the controls, both outcomes, the named next lever); closing it = writing that file's git blob into _P3W_PREREG_BLOB",
++              "owner": "the Master Mind"},)
++_P3W_LEVER_FLAGS = ("--wp-index",)
++
++
++def _p3wpi_profile() -> dict:
++    base = PROFILES["refcv8-nt-x4c"]
++    vals = dict(base["required_values"], **{"--wp-index": "on"})
++    why = dict(base["required_values_why"], **{
++        "--wp-index": "P3: THE lever -- waypoint-indexed cross-attention into the sparse agent tokens (soft bias, mode geom by default; the pre-registered controls shuffle/const/detach are separate arms and set their own --wp-index-mode / --wp-index-detach)"})
++    fwhy = dict(base.get("required_flags_why") or {}, **{"--wp-index": "P3: THE lever (default off: A1X-C's argv is unchanged without it)"})
++    return dict(base, name="p3wpi",
++                open_items=tuple(base.get("open_items") or ()) + (_P3W_OPEN if _P3W_PREREG_BLOB is None else ()),
++                required_flags=tuple(base["required_flags"]) + _P3W_LEVER_FLAGS, required_flags_why=fwhy,
++                required_values=vals, required_values_why=why,
++                forbidden_levers=tuple(base.get("forbidden_levers") or ()) + ((
++                    ("--r10-bev-sem", "--online-pdm-scorer", "--r10-dose-terms", "--r10-wps", "--r9-plan-box-tokens"),
++                    "one lever per arm: P3 is not stacked on R10-BEV / R10-SCR / R10-WPS (the warm restart admits ONE head set), and the W-BOX box-token mix is refused with --wp-index on (plan_wires_flag.py)"),))
++
++
++PROFILES["p3wpi"] = _p3wpi_profile()
++
++
++# --------------------------------------------------------------------------------------------- #
+ # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
+ # --------------------------------------------------------------------------------------------- #
+ #: The PI, 2026-10-26 (option (a), cap 6 Thor-hours): "fine-tune ONLY the map-only modules (refine + near +

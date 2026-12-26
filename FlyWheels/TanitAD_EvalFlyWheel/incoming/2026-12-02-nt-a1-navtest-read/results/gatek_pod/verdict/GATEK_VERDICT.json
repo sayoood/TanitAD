@@ -1,0 +1,592 @@
+{
+ "id": "E-GATE-K",
+ "prereg": "PREREG_A1_GATE_SCALE.md sha256 d449a8fb7ce923ad4a7ed6b954107131bfc6de0a6452b7c96c48489b619be01a",
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, B_POD (pod GPU roll through the unedited bridge + gate wrapper; pod CPU harness scorer)",
+ "estimator": {
+  "name": "paired_navsim_log_cluster_bootstrap",
+  "B": 2000,
+  "seed": 0,
+  "cluster": "log_name",
+  "sensitivity": "nuplan_drive",
+  "n_tokens": 2089,
+  "n_logs": 30,
+  "answers": "another draw of LOGS; inference = F (two seeds); training = NOT answered (one training seed)"
+ },
+ "controls": {
+  "G3_count_guards": {
+   "pass": true,
+   "guards": {
+    "k1_s0": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_ema12478_R8_LEGAL/r8sel_ema12478_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "k1_s1": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_ema12478_R8_LEGAL_s1/r8sel_ema12478_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "k0p5_s0": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk0p5_R8_LEGAL/r8sel_gk0p5_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "k0p5_s1": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk0p5_R8_LEGAL_s1/r8sel_gk0p5_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "k2_s0": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk2_R8_LEGAL/r8sel_gk2_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "k2_s1": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk2_R8_LEGAL_s1/r8sel_gk2_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "k4_s0": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk4_R8_LEGAL/r8sel_gk4_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "k4_s1": {
+     "counts_json": "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_gk4_R8_LEGAL_s1/r8sel_gk4_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    }
+   },
+   "refusal": null,
+   "n_tokens": 2089,
+   "token_set": "the sample (every CSV's token set == the sample file's, 0 invalid rows, counts.json PASS)"
+  },
+  "G1_record_k0p5": {
+   "pass": true,
+   "violations": [],
+   "k": 0.5,
+   "rc": 0,
+   "n_loads": 1,
+   "gates_before": [
+    0.07417785376310349,
+    -0.05071702226996422,
+    -0.023780524730682373,
+    0.05606488883495331
+   ],
+   "gates_after": [
+    0.03708892688155174,
+    -0.02535851113498211,
+    -0.011890262365341187,
+    0.028032444417476654
+   ],
+   "gates_at_end": [
+    0.03708892688155174,
+    -0.02535851113498211,
+    -0.011890262365341187,
+    0.028032444417476654
+   ],
+   "ckpt": "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+   "ckpt_md5": "0dcb5056cde01233cb43185d52cb0118"
+  },
+  "G1-MUT_k0p5": {
+   "pass": true,
+   "mutant_is_different_from_the_real_record": true,
+   "mutant_violations": [
+    "gates_after != k x gates_before exactly (float32): after {'core.decoder.layers.0.bev_wp.gate': [0.03708892688155174], 'core.decoder.layers.1.bev_wp.gate': [-0.02535851113498211], 'core.decoder.layers.2.bev_wp.gate': [-0.011890262365341187], 'core.decoder.layers.3.bev_wp.gate': [0.05606488883495331]} expected {'core.decoder.layers.0.bev_wp.gate': [0.03708892688155174], 'core.decoder.layers.1.bev_wp.gate': [-0.02535851113498211], 'core.decoder.layers.2.bev_wp.gate': [-0.011890262365341187], 'core.decoder.layers.3.bev_wp.gate': [0.028032444417476654]}"
+   ]
+  },
+  "G1_record_k2": {
+   "pass": true,
+   "violations": [],
+   "k": 2.0,
+   "rc": 0,
+   "n_loads": 1,
+   "gates_before": [
+    0.07417785376310349,
+    -0.05071702226996422,
+    -0.023780524730682373,
+    0.05606488883495331
+   ],
+   "gates_after": [
+    0.14835570752620697,
+    -0.10143404453992844,
+    -0.047561049461364746,
+    0.11212977766990662
+   ],
+   "gates_at_end": [
+    0.14835570752620697,
+    -0.10143404453992844,
+    -0.047561049461364746,
+    0.11212977766990662
+   ],
+   "ckpt": "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+   "ckpt_md5": "0dcb5056cde01233cb43185d52cb0118"
+  },
+  "G1-MUT_k2": {
+   "pass": true,
+   "mutant_is_different_from_the_real_record": true,
+   "mutant_violations": [
+    "gates_after != k x gates_before exactly (float32): after {'core.decoder.layers.0.bev_wp.gate': [0.14835570752620697], 'core.decoder.layers.1.bev_wp.gate': [-0.10143404453992844], 'core.decoder.layers.2.bev_wp.gate': [-0.047561049461364746], 'core.decoder.layers.3.bev_wp.gate': [0.05606488883495331]} expected {'core.decoder.layers.0.bev_wp.gate': [0.14835570752620697], 'core.decoder.layers.1.bev_wp.gate': [-0.10143404453992844], 'core.decoder.layers.2.bev_wp.gate': [-0.047561049461364746], 'core.decoder.layers.3.bev_wp.gate': [0.11212977766990662]}"
+   ]
+  },
+  "G1_record_k4": {
+   "pass": true,
+   "violations": [],
+   "k": 4.0,
+   "rc": 0,
+   "n_loads": 1,
+   "gates_before": [
+    0.07417785376310349,
+    -0.05071702226996422,
+    -0.023780524730682373,
+    0.05606488883495331
+   ],
+   "gates_after": [
+    0.29671141505241394,
+    -0.20286808907985687,
+    -0.09512209892272949,
+    0.22425955533981323
+   ],
+   "gates_at_end": [
+    0.29671141505241394,
+    -0.20286808907985687,
+    -0.09512209892272949,
+    0.22425955533981323
+   ],
+   "ckpt": "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+   "ckpt_md5": "0dcb5056cde01233cb43185d52cb0118"
+  },
+  "G1-MUT_k4": {
+   "pass": true,
+   "mutant_is_different_from_the_real_record": true,
+   "mutant_violations": [
+    "gates_after != k x gates_before exactly (float32): after {'core.decoder.layers.0.bev_wp.gate': [0.29671141505241394], 'core.decoder.layers.1.bev_wp.gate': [-0.20286808907985687], 'core.decoder.layers.2.bev_wp.gate': [-0.09512209892272949], 'core.decoder.layers.3.bev_wp.gate': [0.05606488883495331]} expected {'core.decoder.layers.0.bev_wp.gate': [0.29671141505241394], 'core.decoder.layers.1.bev_wp.gate': [-0.20286808907985687], 'core.decoder.layers.2.bev_wp.gate': [-0.09512209892272949], 'core.decoder.layers.3.bev_wp.gate': [0.22425955533981323]}"
+   ]
+  },
+  "G1_same_checkpoint_gates_before": {
+   "pass": true,
+   "gates_before": [
+    0.07417785376310349,
+    -0.05071702226996422,
+    -0.023780524730682373,
+    0.05606488883495331
+   ],
+   "beside_vs_prereg_text_4dp": true
+  },
+  "G2_identity_k1_vs_plain_smoke20": {
+   "pass": true,
+   "identity": {
+    "PASS": true,
+    "tol": 0.0,
+    "n_new": 20,
+    "max_abs_delta": 0.0,
+    "n_bit_identical": 20
+   },
+   "mutate_arm_reads_FAIL": true
+  },
+  "G2b_k2_smoke_differs_from_plain": {
+   "pass": true,
+   "max_abs_delta": 11.014507293701172,
+   "note": "the probe can see the gate edit (beside; counted when provided)"
+  },
+  "G4_self_pair_k1_s0": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k1_s1": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k0p5_s0": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k0p5_s1": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k2_s0": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k2_s1": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k4_s0": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "G4_self_pair_k4_s1": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "controls_all_pass": true,
+ "PDMS": {
+  "1": {
+   "s0": 89.6729,
+   "s1": 89.4606
+  },
+  "0p5": {
+   "s0": 86.7386,
+   "s1": 86.8401
+  },
+  "2": {
+   "s0": 88.2029,
+   "s1": 87.925
+  },
+  "4": {
+   "s0": 72.5002,
+   "s1": 71.9971
+  }
+ },
+ "PDMS_seed_mean": {
+  "1": 89.5667,
+  "0p5": 86.7894,
+  "2": 88.064,
+  "4": 72.2486
+ },
+ "F": 0.2123,
+ "T": 0.5,
+ "status": "OK",
+ "per_k": {
+  "k=0.5": {
+   "k": 0.5,
+   "D_x100": -2.7773,
+   "D_per_seed": {
+    "s0": -2.9343,
+    "s1": -2.6205
+   },
+   "paired_k_minus_1": {
+    "s0": {
+     "delta_x100": -2.9342,
+     "wins": 548,
+     "ties": 890,
+     "losses": 651,
+     "n": 2089,
+     "log_name": {
+      "lo": -4.792,
+      "hi": -1.2997,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    },
+    "s1": {
+     "delta_x100": -2.6205,
+     "wins": 520,
+     "ties": 902,
+     "losses": 667,
+     "n": 2089,
+     "log_name": {
+      "lo": -4.2175,
+      "hi": -1.0547,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    }
+   },
+   "separated_above_0_both_seeds": false,
+   "separated_below_0_both_seeds": false,
+   "D_ge_T": false,
+   "D_le_minus_T": true,
+   "sub_scores_x100_beside": {
+    "NC": {
+     "0p5": {
+      "s0": 97.3911,
+      "s1": 97.6783
+     },
+     "1": {
+      "s0": 97.3193,
+      "s1": 97.4868
+     }
+    },
+    "DAC": {
+     "0p5": {
+      "s0": 95.1173,
+      "s1": 95.0694
+     },
+     "1": {
+      "s0": 97.9895,
+      "s1": 97.6065
+     }
+    },
+    "TTC": {
+     "0p5": {
+      "s0": 91.4792,
+      "s1": 91.91
+     },
+     "1": {
+      "s0": 91.4313,
+      "s1": 91.4792
+     }
+    },
+    "EP": {
+     "0p5": {
+      "s0": 83.7879,
+      "s1": 83.7825
+     },
+     "1": {
+      "s0": 87.1345,
+      "s1": 86.8643
+     }
+    },
+    "C": {
+     "0p5": {
+      "s0": 100.0,
+      "s1": 100.0
+     },
+     "1": {
+      "s0": 100.0,
+      "s1": 100.0
+     }
+    }
+   }
+  },
+  "k=2.0": {
+   "k": 2.0,
+   "D_x100": -1.5027,
+   "D_per_seed": {
+    "s0": -1.47,
+    "s1": -1.5356
+   },
+   "paired_k_minus_1": {
+    "s0": {
+     "delta_x100": -1.47,
+     "wins": 585,
+     "ties": 899,
+     "losses": 605,
+     "n": 2089,
+     "log_name": {
+      "lo": -2.5962,
+      "hi": -0.1851,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    },
+    "s1": {
+     "delta_x100": -1.5355,
+     "wins": 588,
+     "ties": 902,
+     "losses": 599,
+     "n": 2089,
+     "log_name": {
+      "lo": -2.8986,
+      "hi": -0.0105,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    }
+   },
+   "separated_above_0_both_seeds": false,
+   "separated_below_0_both_seeds": false,
+   "D_ge_T": false,
+   "D_le_minus_T": true,
+   "sub_scores_x100_beside": {
+    "NC": {
+     "2": {
+      "s0": 96.2422,
+      "s1": 95.7875
+     },
+     "1": {
+      "s0": 97.3193,
+      "s1": 97.4868
+     }
+    },
+    "DAC": {
+     "2": {
+      "s0": 97.8459,
+      "s1": 97.8937
+     },
+     "1": {
+      "s0": 97.9895,
+      "s1": 97.6065
+     }
+    },
+    "TTC": {
+     "2": {
+      "s0": 88.4634,
+      "s1": 88.0804
+     },
+     "1": {
+      "s0": 91.4313,
+      "s1": 91.4792
+     }
+    },
+    "EP": {
+     "2": {
+      "s0": 86.8472,
+      "s1": 86.4246
+     },
+     "1": {
+      "s0": 87.1345,
+      "s1": 86.8643
+     }
+    },
+    "C": {
+     "2": {
+      "s0": 99.9521,
+      "s1": 99.9521
+     },
+     "1": {
+      "s0": 100.0,
+      "s1": 100.0
+     }
+    }
+   }
+  },
+  "k=4.0": {
+   "k": 4.0,
+   "D_x100": -17.3181,
+   "D_per_seed": {
+    "s0": -17.1727,
+    "s1": -17.4635
+   },
+   "paired_k_minus_1": {
+    "s0": {
+     "delta_x100": -17.1727,
+     "wins": 443,
+     "ties": 610,
+     "losses": 1036,
+     "n": 2089,
+     "log_name": {
+      "lo": -20.5683,
+      "hi": -13.9372,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    },
+    "s1": {
+     "delta_x100": -17.4634,
+     "wins": 448,
+     "ties": 632,
+     "losses": 1009,
+     "n": 2089,
+     "log_name": {
+      "lo": -20.5411,
+      "hi": -14.394,
+      "n_clusters": 30
+     },
+     "nuplan_drive": {
+      "status": "CANNOT-RULE",
+      "reason": "7 drives < floor 8"
+     },
+     "excludes_0_above": false,
+     "excludes_0_below": false
+    }
+   },
+   "separated_above_0_both_seeds": false,
+   "separated_below_0_both_seeds": false,
+   "D_ge_T": false,
+   "D_le_minus_T": true,
+   "sub_scores_x100_beside": {
+    "NC": {
+     "4": {
+      "s0": 88.7267,
+      "s1": 89.0618
+     },
+     "1": {
+      "s0": 97.3193,
+      "s1": 97.4868
+     }
+    },
+    "DAC": {
+     "4": {
+      "s0": 88.5112,
+      "s1": 87.6496
+     },
+     "1": {
+      "s0": 97.9895,
+      "s1": 97.6065
+     }
+    },
+    "TTC": {
+     "4": {
+      "s0": 74.629,
+      "s1": 74.7247
+     },
+     "1": {
+      "s0": 91.4313,
+      "s1": 91.4792
+     }
+    },
+    "EP": {
+     "4": {
+      "s0": 72.459,
+      "s1": 72.1571
+     },
+     "1": {
+      "s0": 87.1345,
+      "s1": 86.8643
+     }
+    },
+    "C": {
+     "4": {
+      "s0": 99.4734,
+      "s1": 99.5692
+     },
+     "1": {
+      "s0": 100.0,
+      "s1": 100.0
+     }
+    }
+   }
+  }
+ },
+ "outcome": "INCONCLUSIVE",
+ "best_k": null,
+ "qualifying_k": [],
+ "hurts_k_gt_1": [],
+ "half_hurts": false,
+ "next": "report every arm as measured; no gate-edit claim",
+ "claim_scope": "a gate edit changes no input (vision-only inference untouched; no situation-classifier output enters); one training seed; A1 was CHOSEN on this sample, equally for every arm: a k chosen here is confirmed on navtest before any claim; navtest is not read by this prereg"
+}

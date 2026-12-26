@@ -1,0 +1,38 @@
+{
+ "schema": "r10_reach_selfix-1",
+ "arm": "r10scr",
+ "mode": "veto",
+ "env_rank_at_start": "veto",
+ "ckpt": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/ckpt_ema_21837.pt",
+ "config": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/config.json",
+ "expect_tree": "/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_selfix",
+ "part": "eval_rank_veto",
+ "checks": [
+  {
+   "name": "env_is_veto",
+   "ok": true,
+   "detail": "TANITAD_R10_EVAL_RANK='veto'; scorer.eval_rank_mode()='veto'"
+  },
+  {
+   "name": "model_eval",
+   "ok": true,
+   "detail": "model.training=False"
+  },
+  {
+   "name": "scorer_is_selfix_tree",
+   "ok": true,
+   "detail": "the model's `_r10s` is '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_selfix/stack/tanitad/refs/refcv10_scorer.py', want under '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_selfix/stack/' with EVAL_RANKS carrying ('veto', 'ep_geom'), VETO_P 0.5 and EP_GEOM_FLOOR_M"
+  },
+  {
+   "name": "stamp_says_veto",
+   "ok": true,
+   "detail": "loader rec['r10_scorer']['eval_rank']='veto'"
+  },
+  {
+   "name": "ranks_by_veto",
+   "ok": true,
+   "detail": "seed 0: chosen==independent veto argmax on 8/8 rows, r10_sel_score exported=True, rows where the choice differs from blended's=7"
+  }
+ ],
+ "verdict": "PASS"
+}

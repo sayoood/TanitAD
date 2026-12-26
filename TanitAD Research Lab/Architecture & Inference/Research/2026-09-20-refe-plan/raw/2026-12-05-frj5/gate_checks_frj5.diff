@@ -1,0 +1,41 @@
+--- src/gate_checks.py	2026-12-05 09:47:34.000000000 +0100
++++ work/gate_checks_frj5.py	2026-12-05 09:53:16.000000000 +0100
+@@ -2913,16 +2913,19 @@
+     item[3] and nothing else.  C0 / C0r: the live bank must carry NO table (the flag-off loader).  Returns (reasons, details)."""
+     import p5c_gate as PG
+     reasons, det = [], {}
+-    path = getattr(cap.args, "init_from", None) if cap is not None and cap.args is not None else None
+-    try:
+-        base = PG.base_facts(path) if path else None
+-    except Exception as e:                                                        # noqa: BLE001
+-        base = None
+-        reasons.append(f"(f) the base checkpoint could not be read: {type(e).__name__}: {e}")
+-    step0 = getattr(build_cap, "step0", None)
+-    if base is not None or not reasons:
+-        reasons += PG.judge_warm_identity(step0, base, profile.get("init_from_sha256"))
+-    det["warm"] = {"tensors": len(step0["tensors"]) if step0 else None, "opt_state_entries": step0.get("opt_state_entries") if step0 else None, "base_sha256": base.get("file_sha256") if base else None}
++    if profile.get("frj5_rules"):                      # F-RJ5 trains from scratch: no base, so (f) warm-start identity does not apply; (h) below still does
++        det["warm"] = "n/a (from scratch)"
++    else:
++        path = getattr(cap.args, "init_from", None) if cap is not None and cap.args is not None else None
++        try:
++            base = PG.base_facts(path) if path else None
++        except Exception as e:                                                        # noqa: BLE001
++            base = None
++            reasons.append(f"(f) the base checkpoint could not be read: {type(e).__name__}: {e}")
++        step0 = getattr(build_cap, "step0", None)
++        if base is not None or not reasons:
++            reasons += PG.judge_warm_identity(step0, base, profile.get("init_from_sha256"))
++        det["warm"] = {"tensors": len(step0["tensors"]) if step0 else None, "opt_state_entries": step0.get("opt_state_entries") if step0 else None, "base_sha256": base.get("file_sha256") if base else None}
+     banks = list(getattr(cap, "bank_objs", []) or [])
+     if not banks:
+         return reasons + ["(h) the smoke run built no train bank to probe"], det
+@@ -3045,7 +3048,7 @@
+             det["aux_reach"] = {k: (v if k in ("ran", "labelled", "tap", "score_to_head_grads_all_none") else {"loss": v["loss"], "groups": v["groups"]}) for k, v in ar.items()}
+             if not reasons:
+                 reasons += judge_aux_reach(ar, cap.args.w_aux_drv, cap.args.aux_drv_tap)
+-    if profile.get("p5c_rules") or profile.get("p7field_rules"):        # P5-C arms AND the P7 field arms F/C (P7 grafts: the same (f) warm-start identity; (h) a non-C1 arm carries no table)
++    if profile.get("p5c_rules") or profile.get("p7field_rules") or profile.get("frj5_rules"):        # P5-C arms AND the P7 field arms F/C (P7 grafts: the same (f) warm-start identity; (h) a non-C1 arm carries no table)
+         rs_, dt_ = p5c_live_rows(cap, build_cap, profile)         # PREREG_P5C 10.2 (f) warm-start identity and (h) lever isolation on the real model
+         reasons += rs_
+         det["p5c"] = dt_

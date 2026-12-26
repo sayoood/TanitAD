@@ -1,0 +1,101 @@
+diff --git a/F:/TanitAD-scratch/v8proof/a184/act_cons_lvl.py.a180orig b/../tanitad/models/act_cons_lvl.py
+index 1dc3e1a..f5a577d 100644
+--- a/F:/TanitAD-scratch/v8proof/a184/act_cons_lvl.py.a180orig
++++ b/../tanitad/models/act_cons_lvl.py
+@@ -15,18 +15,25 @@ import torch
+ from torch import Tensor
+ 
+ from tanitad.models import act_cons_rh as ACR
++from tanitad.models import act_cons_vec as ACV
+ from tanitad.models import v8f_mini as M
+ 
+ LEVELS = (1, 2)
+ LEVEL_DEFAULT = 2                           # = the ADD157 / ADD179 term
++TARGETS = ACV.TARGETS                       # PREREG_V8F_PROOF_ADD184: --act-cons-target {scalar, vector}; scalar = the ADD157 / ADD182 term bit for bit
++TARGET_DEFAULT = ACV.TARGET_DEFAULT
+ L1_K = ACR.L1_SPAN                          # 10 level-1 steps (2.0 s at 0.2 s)
+ L1_STEP_S = 0.2
+ #: (1-based level-1 step, horizon T [s]) the level-1 probe reads: the same two horizons as level 2
+ T_READS_L1 = ((6, 1.2), (10, 2.0))
+ 
+ 
+-def check_buildable(cfg, model, level: int) -> list:
++def check_buildable(cfg, model, level: int, target: str = TARGET_DEFAULT) -> list:
+     """Level 2: exactly :func:`act_cons_rh.check_buildable`. Level 1: a world model, level-1 action width 2, a window the rollout fits, no level-1 predictor dropout."""
++    if target not in TARGETS:
++        return [f"act_cons_target {target!r} is not one of {TARGETS}"]
++    if target == "vector" and level != 2:
++        return [f"act_cons_target vector is built for level 2 only (declared level {level!r}): the level-1 probe is a forward-ridge form"]
+     if level == 2:
+         return ACR.check_buildable(cfg, model)
+     if level != 1:
+@@ -59,8 +66,15 @@ def check_probe_level(probe: dict, level: int) -> list:
+     return []
+ 
+ 
+-def build_record(w: float, max_off: float, cfg, model, probe: dict, level: int) -> dict:
+-    """Level 2: exactly :func:`act_cons_rh.build_record`. Level 1: what the level-1 term was BUILT as (the G-DVB 'built' side; ``info["act_cons"]``)."""
++def check_probe_target(probe: dict, target: str) -> list:
++    """PREREG_V8F_PROOF_ADD184: scalar = no condition (the ADD157 / ADD180 / ADD182 probes load as before); vector = a u-response-direction probe with b == 0."""
++    return [] if target == "scalar" else ACV.check_probe_vec(probe)
++
++
++def build_record(w: float, max_off: float, cfg, model, probe: dict, level: int, target: str = TARGET_DEFAULT) -> dict:
++    """Level 2: exactly :func:`act_cons_rh.build_record` (scalar) or :func:`act_cons_vec.build_record_vec` (vector). Level 1: what the level-1 term was BUILT as (the G-DVB 'built' side; ``info["act_cons"]``)."""
++    if level == 2 and target == "vector":
++        return ACV.build_record_vec(w, max_off, cfg, model, probe)
+     if level == 2:
+         return ACR.build_record(w, max_off, cfg, model, probe)
+     return {"w_act_cons": float(w), "act_cons_max": float(max_off), "level": 1, "l1_k": L1_K, "l1_span": ACR.L1_SPAN, "context": ACR.CONTEXT,
+@@ -70,8 +84,12 @@ def build_record(w: float, max_off: float, cfg, model, probe: dict, level: int)
+             "probe_meta": {k: v for k, v in probe["meta"].items() if k != "clips"}, "start_state_detached": True, "probe_is_parameter": False}
+ 
+ 
+-def check_record(rec: dict, cfg, level: int) -> list:
+-    """The declared level against the BUILT record. Level 2: the ADD157 trainer's own condition and message, verbatim. Level 1: level 1, k 10, the start set, a level-1 probe."""
++def check_record(rec: dict, cfg, level: int, target: str = TARGET_DEFAULT) -> list:
++    """The declared level (and target) against the BUILT record. Level 2: the ADD157 trainer's own condition and message, verbatim. Level 1: level 1, k 10, the start set, a level-1 probe."""
++    if (rec.get("target") or "scalar") != target:
++        return [f"act_cons: built target {rec.get('target') or 'scalar'!r}, declared {target!r}"]
++    if target == "vector" and not (rec.get("probe_form") == ACV.PROBE_FORM and rec.get("eps_m") == ACV.EPS_M):
++        return [f"act_cons: the vector record carries probe_form {rec.get('probe_form')!r} eps_m {rec.get('eps_m')!r}"]
+     if level == 2:
+         if rec.get("starts") != ACR.valid_starts(cfg.hmax) or not rec.get("starts") or rec.get("l2_k") != ACR.L2_K or rec.get("level") != 2:
+             return [f"act_cons: built level {rec.get('level')} k {rec.get('l2_k')} from starts {rec.get('starts')}, expected level 2 k {ACR.L2_K} from {ACR.valid_starts(cfg.hmax)}"]
+@@ -128,7 +146,13 @@ def act_cons_term_l1(model, adapt: Tensor, batch: dict, d: Tensor, max_off: floa
+     return {"term": term, "n_valid": n_valid, "n_rows": rows.sum().to(torch.float32)}
+ 
+ 
+-def act_cons_term(model, adapt: Tensor, batch: dict, d: Tensor, max_off: float, probe: dict, level: int) -> dict:
++def act_cons_term(model, adapt: Tensor, batch: dict, d: Tensor, max_off: float, probe: dict, level: int, target: str = TARGET_DEFAULT) -> dict:
++    if target == "vector":
++        if level != 2:
++            raise ValueError(f"act_cons_target vector is built for level 2 only (level {level!r})")
++        return ACV.act_cons_term_vec(model, adapt, batch, d, max_off, probe)
++    if target != "scalar":
++        raise ValueError(f"act_cons_target {target!r} is not one of {TARGETS}")
+     if level == 2:
+         return ACR.act_cons_term(model, adapt, batch, d, max_off, probe)
+     if level != 1:
+@@ -136,15 +160,17 @@ def act_cons_term(model, adapt: Tensor, batch: dict, d: Tensor, max_off: float,
+     return act_cons_term_l1(model, adapt, batch, d, max_off, probe)
+ 
+ 
+-def apply_act_cons(T: dict, model, out: dict, batch: dict, w: float, d: Tensor, max_off: float, probe: dict, level: int) -> dict:
++def apply_act_cons(T: dict, model, out: dict, batch: dict, w: float, d: Tensor, max_off: float, probe: dict, level: int, target: str = TARGET_DEFAULT) -> dict:
+     """THE one place the term enters the loss (the loop and the G-LIVE probe both call it). Level 2: :func:`act_cons_rh.apply_act_cons`, unchanged. Level 1: adds ``w * term`` to ``T["total"]``,
+     logs ``act_cons`` / ``act_cons_n``, and raises ``ZZACT-CONS-NOT-APPLIEDZZ`` when valid pairs exist but the total did not change object or the term carries no graph."""
+-    if level == 2:
++    if level == 2 and target == "scalar":
+         return ACR.apply_act_cons(T, model, out, batch, w, d, max_off, probe)
+-    r = act_cons_term(model, out["adapt"], batch, d, max_off, probe, level)
++    r = act_cons_term(model, out["adapt"], batch, d, max_off, probe, level, target)
+     before = T["total"]
+     T["total"] = before + w * r["term"]                                              # <- the level-1 line the mutation test deletes
+     T["act_cons"], T["act_cons_n"] = r["term"].detach(), r["n_valid"].detach()
++    if target == "vector":                                                           # PREREG_V8F_PROOF_ADD184: the along-beta / orthogonal split, logged by the vector arm only
++        T["act_cons_par"], T["act_cons_perp"] = r["par"].detach(), r["perp"].detach()
+     if float(r["n_valid"]) > 0.0 and (T["total"] is before or not r["term"].requires_grad):
+-        raise RuntimeError(f"ZZACT-CONS-NOT-APPLIEDZZ: --w-act-cons {w} level {level} with {float(r['n_valid'])} valid pairs but the term did not reach the total with a graph")
++        raise RuntimeError(f"ZZACT-CONS-NOT-APPLIEDZZ: --w-act-cons {w} level {level} target {target} with {float(r['n_valid'])} valid pairs but the term did not reach the total with a graph")
+     return r

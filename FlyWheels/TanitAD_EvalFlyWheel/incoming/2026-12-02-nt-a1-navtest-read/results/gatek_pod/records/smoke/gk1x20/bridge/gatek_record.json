@@ -1,0 +1,98 @@
+{
+ "mode": "scale",
+ "k": 1.0,
+ "n_gates": 4,
+ "gates_before": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.07417785376310349
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   -0.05071702226996422
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   -0.023780524730682373
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.05606488883495331
+  ]
+ },
+ "gates_after": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.07417785376310349
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   -0.05071702226996422
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   -0.023780524730682373
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.05606488883495331
+  ]
+ },
+ "gates_at_end": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.07417785376310349
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   -0.05071702226996422
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   -0.023780524730682373
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.05606488883495331
+  ]
+ },
+ "dtypes": {
+  "core.decoder.layers.0.bev_wp.gate": "torch.float32",
+  "core.decoder.layers.1.bev_wp.gate": "torch.float32",
+  "core.decoder.layers.2.bev_wp.gate": "torch.float32",
+  "core.decoder.layers.3.bev_wp.gate": "torch.float32"
+ },
+ "ckpt": "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+ "n_loads": 1,
+ "all_loads_identical": true,
+ "expect_layers": 4,
+ "rc": 0,
+ "wall_s": 13.65,
+ "bridge_argv": [
+  "--split",
+  "navtrain",
+  "--arms",
+  "R8_LEGAL",
+  "--inputs",
+  "/home/nvidia/r8ns/navtrain/inputs/navtrain_sample_inputs.json.gz",
+  "--bank1",
+  "/home/nvidia/r8ns/navtrain/frame_bank",
+  "--bank1-kind",
+  "navtest",
+  "--logs-root",
+  "/home/nvidia/r8ns/navtrain/navsim_logs/trainval",
+  "--road-plane",
+  "/home/nvidia/r8ns/code/tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json",
+  "--ckpt",
+  "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+  "--config",
+  "/home/nvidia/r8ns/ckpt/config.json",
+  "--ckpt-md5",
+  "0dcb5056cde01233cb43185d52cb0118",
+  "--label",
+  "E-GATE-K roll, gk1x20, k=1 (navtrain sample; never a navtest number)",
+  "--device",
+  "cuda",
+  "--precision",
+  "auto",
+  "--threads",
+  "6",
+  "--out",
+  "/home/nvidia/r8ns/nt/x2x3/sample/gk1x20/bridge",
+  "--tokens-file",
+  "/home/nvidia/r8ns/nt/x2x3/gatek/smoke20_tokens.json",
+  "--gpu-lock-token",
+  "gatek-gk1x20:1409521:0e6286931066"
+ ],
+ "tool": "gate_scale.py",
+ "g1_violations": [],
+ "g1_pass": true
+}

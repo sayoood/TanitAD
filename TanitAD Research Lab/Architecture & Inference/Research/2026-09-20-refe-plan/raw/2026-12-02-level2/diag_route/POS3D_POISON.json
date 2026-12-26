@@ -1,0 +1,135 @@
+{
+ "tool": "pos3d_poison/1",
+ "evidence": "MEASURED (real C1, real frames, cuda)",
+ "cuda": "NVIDIA GeForce RTX 4060",
+ "torch": "2.7.1+cu128",
+ "tree": "F:/l2_run/tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe",
+ "n_tokens": 300,
+ "token_range": [
+  "01b8b657b4c05277",
+  "3e52f0449bb556b4"
+ ],
+ "cache_attrs_found": [
+  "<root>._pos3d_cache",
+  "backbone._rope_cache"
+ ],
+ "arms": {
+  "A_fp32_fresh": {
+   "n_tokens": 300,
+   "argmax_agg32_agreement": 1.0,
+   "median_max_abs_dlogit": 8.493661880493164e-06,
+   "p95_max_abs_dlogit": 1.3840198516845706e-05,
+   "max_max_abs_dlogit": 2.0503997802734375e-05,
+   "bar_agreement": 0.99,
+   "bar_median_max_abs": 0.01,
+   "pass": true,
+   "trunk_precision": "fp32",
+   "scorer_precision": "fp32",
+   "tf32": {
+    "cudnn_allow_tf32": true,
+    "matmul_allow_tf32": false
+   },
+   "batch": 4,
+   "note": "fresh instance, no autocast has run",
+   "cache_entries_after": {
+    "<root>._pos3d_cache": 2,
+    "backbone._rope_cache": 1
+   },
+   "t_s": 497.9
+  },
+  "B_bf16_on_empty_cache": {
+   "n_tokens": 300,
+   "argmax_agg32_agreement": 0.97,
+   "median_max_abs_dlogit": 0.05514121055603027,
+   "p95_max_abs_dlogit": 0.10501482784748083,
+   "max_max_abs_dlogit": 0.2282400131225586,
+   "bar_agreement": 0.99,
+   "bar_median_max_abs": 0.01,
+   "pass": false,
+   "trunk_precision": "bf16",
+   "scorer_precision": "fp32",
+   "tf32": {
+    "cudnn_allow_tf32": true,
+    "matmul_allow_tf32": false
+   },
+   "batch": 4,
+   "note": "setting (a) on an empty cache, as l2_repro ran it",
+   "cache_entries_after": {
+    "<root>._pos3d_cache": 2,
+    "backbone._rope_cache": 1
+   },
+   "t_s": 634.8
+  },
+  "C_fp32_after_bf16_no_clear": {
+   "n_tokens": 300,
+   "argmax_agg32_agreement": 0.9933333333333333,
+   "median_max_abs_dlogit": 0.012231409549713135,
+   "p95_max_abs_dlogit": 0.02596618533134461,
+   "max_max_abs_dlogit": 0.03934884071350098,
+   "bar_agreement": 0.99,
+   "bar_median_max_abs": 0.01,
+   "pass": false,
+   "trunk_precision": "fp32",
+   "scorer_precision": "fp32",
+   "tf32": {
+    "cudnn_allow_tf32": true,
+    "matmul_allow_tf32": false
+   },
+   "batch": 4,
+   "note": "setting (b) as l2_repro ran it (cache filled under autocast)",
+   "cache_entries_after": {
+    "<root>._pos3d_cache": 2,
+    "backbone._rope_cache": 1
+   },
+   "t_s": 1006.5
+  },
+  "D_fp32_after_clear": {
+   "n_tokens": 300,
+   "argmax_agg32_agreement": 1.0,
+   "median_max_abs_dlogit": 8.493661880493164e-06,
+   "p95_max_abs_dlogit": 1.3840198516845706e-05,
+   "max_max_abs_dlogit": 2.0503997802734375e-05,
+   "bar_agreement": 0.99,
+   "bar_median_max_abs": 0.01,
+   "pass": true,
+   "trunk_precision": "fp32",
+   "scorer_precision": "fp32",
+   "tf32": {
+    "cudnn_allow_tf32": true,
+    "matmul_allow_tf32": false
+   },
+   "batch": 4,
+   "note": "the repair: caches cleared",
+   "cache_entries_after": {
+    "<root>._pos3d_cache": 2,
+    "backbone._rope_cache": 1
+   },
+   "t_s": 1377.0
+  }
+ },
+ "order": [
+  "A_fp32_fresh",
+  "B_bf16_on_empty_cache",
+  "C_fp32_after_bf16_no_clear",
+  "D_fp32_after_clear"
+ ],
+ "cleared_before_B": 3,
+ "cleared_before_D": 3,
+ "frustum_B_vs_A": {
+  "n_rigs_compared": 2,
+  "max_abs_normalised": 0.006565093994140625,
+  "median_abs_normalised": 0.006565093994140625,
+  "max_abs_m": 0.3939056396484375,
+  "pos3d_far_m": 60.0
+ },
+ "predictions": {
+  "P0_B_reproduces_l2repro_a": true,
+  "P1_C_reproduces_l2repro_b": true,
+  "P2_D_bit_equal_A": true,
+  "P3_A_passes_bar": true,
+  "A_below_C_by_1e-4": true
+ },
+ "verdict": "H-POISON CONFIRMED; clean fp32 PASSES the registered bar",
+ "trunk_unchanged": true,
+ "elapsed_s": 1378.1
+}

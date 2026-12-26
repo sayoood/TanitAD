@@ -1,0 +1,66 @@
+{
+ "item": "resume",
+ "pass": true,
+ "problems": [],
+ "record": {
+  "smoke": "BS_s0 argv (--along-head on) without the DAgger flags (a bank needs the full clip set), --max-clips 200 --steps 40 --ckpt-every 20 --device cpu, crash at step 30",
+  "crash_rc": 1,
+  "crash_hook_in_log": true,
+  "ckpt_step_at_crash": 20,
+  "resume_rc": 0,
+  "resume_final_step": 40,
+  "resume_logged": true,
+  "ckpt_has_along_head_after_resume": true,
+  "straight_rc": 0,
+  "straight_final_step": 40,
+  "n_tensors_differ_resumed_vs_straight": 0,
+  "resumed_equals_straight_bitwise": true,
+  "regression_compare_one_element_changed_n_differ": 1,
+  "wall_s": 419.7
+ },
+ "regression": [
+  {
+   "arm": "not_bitwise_equal",
+   "red": true,
+   "problems": [
+    "the resumed run is not bit-identical to the uninterrupted run"
+   ]
+  },
+  {
+   "arm": "no_along_head_in_ckpt",
+   "red": true,
+   "problems": [
+    "the resumed run's checkpoint carries no along_head keys"
+   ]
+  },
+  {
+   "arm": "no_resume_final_step_20",
+   "red": true,
+   "problems": [
+    "the resumed run's final checkpoint is at step 20, expected 40"
+   ]
+  },
+  {
+   "arm": "no_checkpoint_at_crash",
+   "red": true,
+   "problems": [
+    "the checkpoint left at the crash is at step None, expected 20"
+   ]
+  },
+  {
+   "arm": "no_hook_in_log",
+   "red": true,
+   "problems": [
+    "the crash run did not die at the V8F_TRAIN_CRASH_AT hook"
+   ]
+  },
+  {
+   "arm": "one_element_changed_in_compared_state",
+   "red": true,
+   "problems": []
+  }
+ ],
+ "tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_bs",
+ "tree_manifest_sha256": "b9ea204628c3ad5717d477239295115efafc8c1cecb9c52138400e7aae72f525",
+ "at": "2026-12-10T19:51:19Z"
+}

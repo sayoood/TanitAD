@@ -1,0 +1,43 @@
+{
+ "schema": "headfit-v1",
+ "arm": "BS_s0",
+ "argv": "C:/Users/Admin/lever3/runs/BS_s0/argv.json",
+ "ckpt": "C:/Users/Admin/lever3/runs/BS_s0/train/ckpt_last.pt",
+ "ckpt_sha256": "f69f784e91f3070910eea6732a94855ddb8ce3581008049bc3b58836aa5ce365",
+ "tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_bs",
+ "device": "cpu",
+ "mode": "eval, no_grad, no optimiser step",
+ "step0": 2000000,
+ "n_applies": 23,
+ "min_rows": 1000,
+ "n_base_windows": 45,
+ "base_batch_rows": 64,
+ "strict_load_ok": true,
+ "n": 1035,
+ "g_fit": 0.6570349199775173,
+ "pearson": 0.7341687942048019,
+ "skill": 0.4881834174247406,
+ "mean_abs_dv_tgt": 1.3939122422233872,
+ "median_abs_dv_tgt": 0.5736876726150513,
+ "median_abs_dv_hat": 0.47226807475090027,
+ "mean_dv_tgt": 0.9749092854235484,
+ "mean_dv_hat": 1.146132655731506,
+ "controls": {
+  "zero": {
+   "skill": 0.0,
+   "g_fit": 0.0
+  },
+  "tgt": {
+   "skill": 1.0,
+   "g_fit": 1.0
+  },
+  "pass": true
+ },
+ "rows_sha256": "389ccac542e95e269563f96e26b9fb689e4085b0f0d35e6d5292d912bbd9f272",
+ "ckpt_step": 3000,
+ "g_fit_definition": "slope through the origin of dv_hat on dv_tgt = sum(dv_hat*dv_tgt)/sum(dv_tgt^2)",
+ "skill_definition": "1 - mean smooth_l1(dv_hat, dv_tgt) / mean smooth_l1(0, dv_tgt), beta 1, over the swapped rows with a finite label",
+ "evidence_class": "MEASURED, headfit.py (CPU, the arm's own loader batch, every row swapped at p 1.0); training rows, not the aged evaluation windows",
+ "wall_s": 383.7,
+ "pass": true
+}

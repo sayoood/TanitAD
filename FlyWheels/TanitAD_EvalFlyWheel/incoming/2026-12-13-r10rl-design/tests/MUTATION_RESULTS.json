@@ -1,0 +1,393 @@
+{
+ "n_mutants": 64,
+ "killed": 64,
+ "survived": [],
+ "errors": [],
+ "results": [
+  {
+   "name": "scan_finds_itself",
+   "result": "KILLED",
+   "tests": "test_the_scan_does_not_find_itself",
+   "pytest_last_line": "1 failed, 100 deselected in 0.49s"
+  },
+  {
+   "name": "hold_ignored",
+   "result": "KILLED",
+   "tests": "test_refuse_when_the_hold_file_exists or test_a_hold_file_written",
+   "pytest_last_line": "1 failed, 97 deselected in 18.51s"
+  },
+  {
+   "name": "tree_sha_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_changed_or_unlisted_tree",
+   "pytest_last_line": "1 failed, 98 deselected in 18.51s"
+  },
+  {
+   "name": "tree_sums_missing_ignored",
+   "result": "KILLED",
+   "tests": "test_refuse_tree_without_sums",
+   "pytest_last_line": "1 failed, 98 deselected in 18.64s"
+  },
+  {
+   "name": "bridge_tree_not_set",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 23.28s"
+  },
+  {
+   "name": "battery_not_set",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 24.16s"
+  },
+  {
+   "name": "scipy_overlay_first",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 23.26s"
+  },
+  {
+   "name": "workers_get_the_overlay",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 21.93s"
+  },
+  {
+   "name": "inherited_remap_leaks",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 22.01s"
+  },
+  {
+   "name": "run_config_instead_of_bridge_config",
+   "result": "KILLED",
+   "tests": "test_env_defaults_of_the_bridge",
+   "pytest_last_line": "1 failed, 99 deselected in 0.48s"
+  },
+  {
+   "name": "go_file_not_required",
+   "result": "KILLED",
+   "tests": "test_refuse_no_go_file or test_refuse_empty_go_file",
+   "pytest_last_line": "1 failed, 97 deselected in 5.58s"
+  },
+  {
+   "name": "inputs_sha_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_inputs_sha_mismatch",
+   "pytest_last_line": "1 failed, 98 deselected in 19.20s"
+  },
+  {
+   "name": "sums_file_missing_ignored",
+   "result": "KILLED",
+   "tests": "test_refuse_inputs_sums_missing",
+   "pytest_last_line": "1 failed, 98 deselected in 21.66s"
+  },
+  {
+   "name": "commit_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_commit_mismatch or test_refuse_commit_file_missing",
+   "pytest_last_line": "1 failed, 97 deselected in 1.94s"
+  },
+  {
+   "name": "ckpt_sha_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_checkpoint_sha",
+   "pytest_last_line": "1 failed, 98 deselected in 21.40s"
+  },
+  {
+   "name": "config_sha_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_config_sha",
+   "pytest_last_line": "1 failed, 98 deselected in 23.06s"
+  },
+  {
+   "name": "disk_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_low_disk",
+   "pytest_last_line": "1 failed, 98 deselected in 24.86s"
+  },
+  {
+   "name": "disk_off_by_one",
+   "result": "KILLED",
+   "tests": "test_disk_exactly_at_floor_is_enough",
+   "pytest_last_line": "1 failed, 98 deselected in 3.84s"
+  },
+  {
+   "name": "missing_input_not_enforced",
+   "result": "KILLED",
+   "tests": "test_refuse_missing_input",
+   "pytest_last_line": "1 failed, 90 deselected in 25.29s"
+  },
+  {
+   "name": "s3_never_detected",
+   "result": "KILLED",
+   "tests": "test_s3_running_or_armed_exits_with_a_marker or test_s3_manifest_in_runs_d_means_armed or test_s3_appearing",
+   "pytest_last_line": "1 failed, 94 deselected in 240.45s (0:04:00)"
+  },
+  {
+   "name": "s3_manifest_ignored",
+   "result": "KILLED",
+   "tests": "test_s3_manifest_in_runs_d_means_armed",
+   "pytest_last_line": "1 failed, 98 deselected in 26.16s"
+  },
+  {
+   "name": "finished_s3_still_blocks",
+   "result": "KILLED",
+   "tests": "test_finished_s3_run_does_not_block",
+   "pytest_last_line": "1 failed, 98 deselected in 3.39s"
+  },
+  {
+   "name": "never_waits",
+   "result": "KILLED",
+   "tests": "test_waits_for_each_armed_process_then_goes or test_wait_names_the_pids or test_wait_times_out",
+   "pytest_last_line": "1 failed, 82 deselected in 40.46s"
+  },
+  {
+   "name": "substring_match",
+   "result": "KILLED",
+   "tests": "test_substring_of_a_path",
+   "pytest_last_line": "1 failed, 94 deselected in 121.43s (0:02:01)"
+  },
+  {
+   "name": "queue2_not_watched",
+   "result": "KILLED",
+   "tests": "test_waits_for_each_armed_process_then_goes",
+   "pytest_last_line": "1 failed, 11 passed, 84 deselected in 209.43s (0:03:29)"
+  },
+  {
+   "name": "chains_not_watched",
+   "result": "KILLED",
+   "tests": "test_waits_for_each_armed_process_then_goes",
+   "pytest_last_line": "1 failed, 2 passed, 84 deselected in 71.41s (0:01:11)"
+  },
+  {
+   "name": "settle_pause_removed",
+   "result": "KILLED",
+   "tests": "test_idle_must_hold_after_the_settle_pause",
+   "pytest_last_line": "1 failed, 98 deselected in 4.50s"
+  },
+  {
+   "name": "second_instance_allowed",
+   "result": "KILLED",
+   "tests": "test_refuse_second_instance",
+   "pytest_last_line": "1 failed, 98 deselected in 16.27s"
+  },
+  {
+   "name": "lock_assertion_removed",
+   "result": "KILLED",
+   "tests": "test_lock_not_held_when_run_inside_without_the_outer",
+   "pytest_last_line": "1 failed, 98 deselected in 5.51s"
+  },
+  {
+   "name": "gpu_query_not_retried",
+   "result": "KILLED",
+   "tests": "test_one_failed_gpu_query",
+   "pytest_last_line": "1 failed, 98 deselected in 2.60s"
+  },
+  {
+   "name": "gpu_busy_not_checked",
+   "result": "KILLED",
+   "tests": "test_gpu_busy_refuses_and_frees_the_lock",
+   "pytest_last_line": "1 failed, 98 deselected in 15.28s"
+  },
+  {
+   "name": "nvidia_smi_rc_ignored",
+   "result": "KILLED",
+   "tests": "test_nvidia_smi_failure_is_not_a_free_gpu",
+   "pytest_last_line": "1 failed, 98 deselected in 14.72s"
+  },
+  {
+   "name": "busy_after_lock_ignored",
+   "result": "KILLED",
+   "tests": "test_busy_after_the_lock_never_waits",
+   "pytest_last_line": "1 failed, 98 deselected in 14.45s"
+  },
+  {
+   "name": "s3_after_lock_ignored",
+   "result": "KILLED",
+   "tests": "test_s3_found_after_the_lock_exits",
+   "pytest_last_line": "1 failed, 98 deselected in 15.11s"
+  },
+  {
+   "name": "lock_timeout_code_changed",
+   "result": "KILLED",
+   "tests": "test_lock_held_by_another_job_times_out",
+   "pytest_last_line": "1 failed, 98 deselected in 3.63s"
+  },
+  {
+   "name": "token_not_released",
+   "result": "KILLED",
+   "tests": "test_bank_check_slow_stops_before_any_probe or test_every_exit_path_releases",
+   "pytest_last_line": "1 failed, 97 deselected in 3.61s"
+  },
+  {
+   "name": "exit_trap_removed",
+   "result": "KILLED",
+   "tests": "test_bank_check_slow_stops_before_any_probe or test_every_exit_path_releases",
+   "pytest_last_line": "1 failed, 97 deselected in 3.21s"
+  },
+  {
+   "name": "term_trap_removed",
+   "result": "KILLED",
+   "tests": "test_resume_after_a_kill_signal",
+   "pytest_last_line": "1 failed, 98 deselected in 4.99s"
+  },
+  {
+   "name": "child_not_killed_on_exit",
+   "result": "KILLED",
+   "tests": "test_resume_after_a_kill_signal",
+   "pytest_last_line": "1 failed, 98 deselected in 7.66s"
+  },
+  {
+   "name": "bank_check_slow_ignored",
+   "result": "KILLED",
+   "tests": "test_bank_check_slow_stops_before_any_probe",
+   "pytest_last_line": "1 failed, 98 deselected in 19.44s"
+  },
+  {
+   "name": "bank_check_marker_not_needed",
+   "result": "KILLED",
+   "tests": "test_bank_check_without_a_good_marker_stops",
+   "pytest_last_line": "1 failed, 1 passed, 96 deselected in 23.47s"
+  },
+  {
+   "name": "pace_guard_off",
+   "result": "KILLED",
+   "tests": "test_pace_guard_stops_run_a or test_pool_pace_guard",
+   "pytest_last_line": "1 failed, 97 deselected in 206.80s (0:03:26)"
+  },
+  {
+   "name": "pace_min_clips_ignored",
+   "result": "KILLED",
+   "tests": "test_pace_guard_waits_for_100_clips",
+   "pytest_last_line": "1 failed, 98 deselected in 7.50s"
+  },
+  {
+   "name": "pace_limit_sample_loosened",
+   "result": "KILLED",
+   "tests": "test_pace_guard_stops_run_a or test_env_defaults",
+   "pytest_last_line": "1 failed, 97 deselected in 201.41s (0:03:21)"
+  },
+  {
+   "name": "pace_limit_pool_loosened",
+   "result": "KILLED",
+   "tests": "test_pool_pace_guard or test_env_defaults",
+   "pytest_last_line": "1 failed, 97 deselected in 286.35s (0:04:46)"
+  },
+  {
+   "name": "c1_not_a_stop",
+   "result": "KILLED",
+   "tests": "test_c1_seed0_not_pass or test_c1_no_verdict or test_c1_with_no_marker or test_c1_seed1",
+   "pytest_last_line": "1 failed, 95 deselected in 13.17s"
+  },
+  {
+   "name": "c3_becomes_a_stop",
+   "result": "KILLED",
+   "tests": "test_c3_not_pass_goes_on",
+   "pytest_last_line": "1 failed, 98 deselected in 5.59s"
+  },
+  {
+   "name": "c1_csv_not_swapped",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 17.16s"
+  },
+  {
+   "name": "reader_expect_hold_100",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 18.13s"
+  },
+  {
+   "name": "pool_launches_out_of_order",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 19.34s"
+  },
+  {
+   "name": "success_judged_by_rc",
+   "result": "KILLED",
+   "tests": "test_probe_without_done_line or test_parity_failure or test_resume_after_a_death",
+   "pytest_last_line": "1 failed, 96 deselected in 13.88s"
+  },
+  {
+   "name": "done_count_not_compared",
+   "result": "KILLED",
+   "tests": "test_done_count_must_equal",
+   "pytest_last_line": "1 failed, 98 deselected in 5.27s"
+  },
+  {
+   "name": "sample_count_not_checked",
+   "result": "KILLED",
+   "tests": "test_sample_with_the_wrong_token_count",
+   "pytest_last_line": "1 failed, 98 deselected in 12.92s"
+  },
+  {
+   "name": "done_steps_run_again",
+   "result": "KILLED",
+   "tests": "test_resume_after_a_death",
+   "pytest_last_line": "1 failed, 98 deselected in 17.98s"
+  },
+  {
+   "name": "done_marker_before_check",
+   "result": "KILLED",
+   "tests": "test_rerun_after_done_launches_nothing_new",
+   "pytest_last_line": "1 failed, 98 deselected in 26.37s"
+  },
+  {
+   "name": "gpu_cap_off",
+   "result": "KILLED",
+   "tests": "test_gpu_time_cap",
+   "pytest_last_line": "1 failed, 98 deselected in 71.60s (0:01:11)"
+  },
+  {
+   "name": "gpu_cap_not_accumulated",
+   "result": "KILLED",
+   "tests": "test_gpu_time_used_in_earlier_attempts_counts",
+   "pytest_last_line": "1 failed, 98 deselected in 10.98s"
+  },
+  {
+   "name": "gpu_cap_default_changed",
+   "result": "KILLED",
+   "tests": "test_env_defaults",
+   "pytest_last_line": "1 failed, 98 deselected in 0.25s"
+  },
+  {
+   "name": "reader_row_not_required",
+   "result": "KILLED",
+   "tests": "test_reader_without_its_row",
+   "pytest_last_line": "1 failed, 98 deselected in 12.20s"
+  },
+  {
+   "name": "sums_include_state",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv",
+   "pytest_last_line": "1 failed, 98 deselected in 19.61s"
+  },
+  {
+   "name": "commit_pin_changed",
+   "result": "KILLED",
+   "tests": "test_env_defaults",
+   "pytest_last_line": "1 failed, 98 deselected in 0.27s"
+  },
+  {
+   "name": "expect_hold_default_100",
+   "result": "KILLED",
+   "tests": "test_happy_path_argv or test_env_defaults",
+   "pytest_last_line": "1 failed, 97 deselected in 17.90s"
+  },
+  {
+   "name": "dry_writes_status",
+   "result": "KILLED",
+   "tests": "test_dry_needs_no_go_file",
+   "pytest_last_line": "1 failed, 98 deselected in 3.87s"
+  },
+  {
+   "name": "dry_demands_go_file",
+   "result": "KILLED",
+   "tests": "test_dry_needs_no_go_file",
+   "pytest_last_line": "1 failed, 98 deselected in 3.75s"
+  }
+ ],
+ "note": "run_config_instead_of_bridge_config survived the first round (no test read the default config path); a test was added and this mutant rerun"
+}

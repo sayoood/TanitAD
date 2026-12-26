@@ -1,0 +1,246 @@
+................................................................FFFFFFFF [ 81%]
+FFFFFFFF........                                                         [100%]
+=================================== FAILURES ===================================
+______________________ test_H_the_trainer_wires_every_hop ______________________
+
+    def test_H_the_trainer_wires_every_hop():
+>       assert wiring_problems(TRAINER_SRC) == []
+E       AssertionError: assert ['ckpt_inline...ckpt_payload'] == []
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff
+
+tests/test_map_dose_ctl.py:451: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[import-from tanitad\\.train import map_dose_ctl as _mdc] _
+
+name = 'import', pat = 'from tanitad\\.train import map_dose_ctl as _mdc'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['import', 'c...ckpt_payload'] == ['import']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[registry-_mdc\\.register_dvb_levers\\(_dvb\\.register\\)] _
+
+name = 'registry', pat = '_mdc\\.register_dvb_levers\\(_dvb\\.register\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['registry', ...ckpt_payload'] == ['registry']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[parser-_mdc\\.add_arguments\\(g8\\)] _
+
+name = 'parser', pat = '_mdc\\.add_arguments\\(g8\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['parser', 'c...ckpt_payload'] == ['parser']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[pin-_mdc\\.pin_args\\(args\\)] _
+
+name = 'pin', pat = '_mdc\\.pin_args\\(args\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['pin', 'ckpt...ckpt_payload'] == ['pin']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[build-_dose = _mdc\\.controller_for\\(args\\)] _
+
+name = 'build', pat = '_dose = _mdc\\.controller_for\\(args\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['build', 'ck...ckpt_payload'] == ['build']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[attach-model\\._map_dose_ctl = _dose] _
+
+name = 'attach', pat = 'model\\._map_dose_ctl = _dose'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['attach', 'c...ckpt_payload'] == ['attach']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[groups-_dose_groups = _mdc\\.groups_for\\(model, _dose\\)] _
+
+name = 'groups', pat = '_dose_groups = _mdc\\.groups_for\\(model, _dose\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['groups', 'c...ckpt_payload'] == ['groups']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[resume-_mdc\\.resume_guard\\(state, _dose\\)] _
+
+name = 'resume', pat = '_mdc\\.resume_guard\\(state, _dose\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['resume', 'c...ckpt_payload'] == ['resume']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[post_dvb_apply-_dvb\\.refuse_on_mismatch\\(model, args, build_parser\\(\\), where=\\"train\\"\\)\\n    if _dose is not None:[^\\n]*\\n        model\\._w_map_hires = float\\(_dose\\.w_eff\\)] _
+
+name = 'post_dvb_apply'
+pat = '_dvb\\.refuse_on_mismatch\\(model, args, build_parser\\(\\), where=\\"train\\"\\)\\n    if _dose is not None:[^\\n]*\\n        model\\._w_map_hires = float\\(_dose\\.w_eff\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['post_dvb_ap...ckpt_payload'] == ['post_dvb_apply']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop1-_dose_replay = _mdc\\.probe_before_forward\\(] _
+
+name = 'hop1', pat = '_dose_replay = _mdc\\.probe_before_forward\\('
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['hop1', 'ckp...ckpt_payload'] == ['hop1']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop2-_dose_row = _mdc\\.read_after_losses\\(_dose, model, losses, step \\+ 1, _dose_groups, TRAJ_WEIGHT, _dose_replay\\)] _
+
+name = 'hop2'
+pat = '_dose_row = _mdc\\.read_after_losses\\(_dose, model, losses, step \\+ 1, _dose_groups, TRAJ_WEIGHT, _dose_replay\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['hop2', 'ckp...ckpt_payload'] == ['hop2']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop3-_mdc\\.apply_weight\\(_dose, model, _dose_row\\)] _
+
+name = 'hop3', pat = '_mdc\\.apply_weight\\(_dose, model, _dose_row\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['hop3', 'ckp...ckpt_payload'] == ['hop3']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[row-if _dose_row:[^\\n]*\\n\\s+row\\.update\\(_dose_row\\)] _
+
+name = 'row', pat = 'if _dose_row:[^\\n]*\\n\\s+row\\.update\\(_dose_row\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' and ['row', 'ckpt...ckpt_payload'] == ['row']
+E         
+E         Left contains 2 more items, first extra item: 'ckpt_inline'
+E         Use -v to get more diff)
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[ckpt_inline-_ema_ckpt_extra\\(_ema, _b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}, ck\\)] _
+
+name = 'ckpt_inline'
+pat = '_ema_ckpt_extra\\(_ema, _b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}, ck\\)'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n')
+
+tests/test_map_dose_ctl.py:461: AssertionError
+_ test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[ckpt_payload-_ema_ckpt_extra\\(ema, b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}\\n] _
+
+name = 'ckpt_payload'
+pat = '_ema_ckpt_extra\\(ema, b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}\\n'
+
+    @pytest.mark.parametrize("name,pat", WIRING)
+    def test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED(name, pat):
+        mut = re.sub(pat, "# MUTANT: removed", TRAINER_SRC, count=1)
+>       assert mut != TRAINER_SRC and wiring_problems(mut) == [name]
+E       assert ('"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n' != '"""REF-C v3 trainer — the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n')
+
+tests/test_map_dose_ctl.py:461: AssertionError
+=============================== warnings summary ===============================
+tests/test_map_dose_ctl.py::test_E_a_firing_changes_the_weight_and_the_map_term_reads_it_on_the_next_step
+  /home/nvidia/r8ns/nt/r10bev_k2dc_test/tree_v3/stack/tests/test_map_dose_ctl.py:320: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:822.)
+    "loss": float(losses["loss"]), "map": float(losses["map_hires"])})
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_map_dose_ctl.py::test_H_the_trainer_wires_every_hop - Asser...
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[import-from tanitad\\.train import map_dose_ctl as _mdc]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[registry-_mdc\\.register_dvb_levers\\(_dvb\\.register\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[parser-_mdc\\.add_arguments\\(g8\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[pin-_mdc\\.pin_args\\(args\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[build-_dose = _mdc\\.controller_for\\(args\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[attach-model\\._map_dose_ctl = _dose]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[groups-_dose_groups = _mdc\\.groups_for\\(model, _dose\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[resume-_mdc\\.resume_guard\\(state, _dose\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[post_dvb_apply-_dvb\\.refuse_on_mismatch\\(model, args, build_parser\\(\\), where=\\"train\\"\\)\\n    if _dose is not None:[^\\n]*\\n        model\\._w_map_hires = float\\(_dose\\.w_eff\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop1-_dose_replay = _mdc\\.probe_before_forward\\(]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop2-_dose_row = _mdc\\.read_after_losses\\(_dose, model, losses, step \\+ 1, _dose_groups, TRAJ_WEIGHT, _dose_replay\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[hop3-_mdc\\.apply_weight\\(_dose, model, _dose_row\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[row-if _dose_row:[^\\n]*\\n\\s+row\\.update\\(_dose_row\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[ckpt_inline-_ema_ckpt_extra\\(_ema, _b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}, ck\\)]
+FAILED tests/test_map_dose_ctl.py::test_H_MUTANT_deleting_any_hop_from_a_copy_of_the_trainer_goes_RED[ckpt_payload-_ema_ckpt_extra\\(ema, b1\\), \\*\\*_mdc\\.ckpt_extra\\(model\\), \\*\\*_p10_ckpt_extra\\(model\\), \\*\\*_rng_ckpt_extra\\(model\\)\\}\\n]
+16 failed, 72 passed, 1 warning in 97.55s (0:01:37)

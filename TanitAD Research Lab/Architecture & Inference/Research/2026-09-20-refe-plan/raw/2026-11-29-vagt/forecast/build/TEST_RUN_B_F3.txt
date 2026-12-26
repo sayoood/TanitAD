@@ -1,0 +1,19 @@
+== B-F1/B-F2/trainer/ZG tests (CPU, tanitad venv) 2026-12-01T23:18:40Z
+70 passed, 1 warning in 46.18s
+== MUTANT hist0_loss (hist-0 head loses parity with the parent): must be RED
+FAILED test_forecast_train.py::test_hist0_loss_equals_the_parent_on_a_fixed_batch
+1 failed, 28 deselected, 1 warning in 2.95s
+== MUTANT repeat_noclone (repeat mode feeds the true history): must be RED
+FAILED test_forecast_train.py::test_repeat_mode_feeds_t0_thrice_with_the_true_ego
+1 failed, 28 deselected in 2.87s
+== ZG selftest
+selftest healthy PASS=True reasons=[]
+selftest regression [W_ego state removed (the card's regression arm)] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": ["w_ego.weight", "w_ego.bias"], "zero_exp_avg_sq": [],
+selftest regression [e_time state removed] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": ["e_time"], "zero_exp_avg_sq": [], "zero_exp_avg": [],
+selftest regression [an ORIGINAL parameter's state removed (fut.weight)] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": ["fut.weight"], "zero_exp_avg_sq": [], "zero_exp_avg":
+selftest regression [W_ego weight gradient exactly 0] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": [], "zero_exp_avg_sq": ["w_ego.weight", "w_ego.bias"],
+selftest regression [a trunk-like parameter in the optimiser groups] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": [], "zero_exp_avg_sq": [], "zero_exp_avg": [], "nonfin
+selftest regression [a trunk tensor in the checkpoint] PASS=False -> the parent ZG (vagt_zerograd.check) FAILS: {"no_state": [], "zero_exp_avg_sq": [], "zero_exp_avg": [], "nonfin
+selftest regression [a parent-format checkpoint] PASS=False -> unexpected checkpoint format 'vagt_head/1' / no meta.head_config (a parent vagt_head/1 checkpoint is not a for
+ZZFORECASTZG_SELFTEST_PASS
+== staged gate tests (gate_stage/test_vagt_gate_forecast.py, 2026-12-01, 152.95 s): 15 passed (clean hf8 PASS on G-HYG/G-DVB/G-LIVE/G-EVAL/G-CKPT; 5 fcst_dvb_* arms + fcst_live_ego_term_dropped + 3 inherited arms each FAIL their check; old 4 profile dicts byte-identical to live)

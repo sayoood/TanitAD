@@ -1,0 +1,9 @@
+Written 2026-12-24 after diagnosis 10, before any number of diagnosis 11. Exploratory.
+
+Diagnosis 10: the finished state of V still allows a DAC ranking of 0.963 (HAct V 0.947, encoder features 0.968). About three quarters of the gap arise after the state: in the plan code, the fusion or the head's
+training. HAct describes a plan by its step-by-step motions (displacement in the frame of each step, heading change, speeds), encoded and averaged over the steps; the small reader is given the plan's positions.
+Test: the reader of diagnosis 10 (V's finished state), but the plan enters as V's finished plan code (256 numbers) in place of the 12 positions. Everything else equal. DAC, 3,000 scenes of R2:
+  within 0.005 of HAct V (0.947) -> the plan code is the fault: give the scorer the plan's positions
+  within 0.005 of the reader with positions (0.963) -> the code is fine; the fault is in the fusion or in how the head is trained
+  between -> both
+Second arm for the head's training: the reader with the finished plan code AND HAct's draw of plans.

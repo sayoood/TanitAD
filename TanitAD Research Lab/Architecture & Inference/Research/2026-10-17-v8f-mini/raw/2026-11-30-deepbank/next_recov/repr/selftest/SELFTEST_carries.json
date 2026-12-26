@@ -1,0 +1,216 @@
+{
+ "n_windows": 2538,
+ "n_clips": 141,
+ "feature_dim": 512,
+ "n_networks": 2,
+ "target_sd": {
+  "e_x": 6.9597688001344835,
+  "e_y": 3.387738553673257,
+  "e_psi": 5.632368755362795
+ },
+ "amendment": "PREREG_REPR_PROBE_AM1.md: per network fit, pooled scoring",
+ "controls": {
+  "C3": {
+   "note": "selftest: no banked run",
+   "pass": true
+  },
+  "C4": {
+   "r2": {
+    "e_x": -0.000871097821447453,
+    "e_y": -0.0015572173333897599,
+    "e_psi": -0.0013112453455137452
+   },
+   "pass": true
+  },
+  "C2": {
+   "per_network": {
+    "0": {
+     "column": 270,
+     "column_sd": 0.2460445910692215
+    },
+    "1": {
+     "column": 180,
+     "column_sd": 0.26390913128852844
+    }
+   },
+   "r2": 0.9674678107893082,
+   "pass": true,
+   "note": "target = z-scored e_psi; planted per network before its PCA"
+  },
+  "C1": {
+   "e_x": {
+    "r2": -0.10249213974746763,
+    "ci": [
+     -0.12487862612362771,
+     -0.07975035835553523
+    ]
+   },
+   "e_y": {
+    "r2": -0.10320348438183813,
+    "ci": [
+     -0.12930478944170423,
+     -0.07813313678780877
+    ]
+   },
+   "e_psi": {
+    "r2": -0.11877746055291949,
+    "ci": [
+     -0.14312041709821544,
+     -0.09698292203043152
+    ]
+   },
+   "pass": true
+  }
+ },
+ "F": {
+  "e_x": {
+   "r2": -0.0683417665080881,
+   "ci": [
+    -0.09186793679374175,
+    -0.04562455377800122
+   ]
+  },
+  "e_y": {
+   "r2": 0.10193697956518522,
+   "ci": [
+    0.07011698696707531,
+    0.13265199373717246
+   ]
+  },
+  "e_psi": {
+   "r2": 0.6336053108825455,
+   "ci": [
+    0.614566201481524,
+    0.6509952091843544
+   ]
+  }
+ },
+ "per_seed_beside": {
+  "0": {
+   "n_windows": 1269,
+   "F": {
+    "e_x": {
+     "r2": -0.06921146939049061,
+     "ci": [
+      -0.1020468684938221,
+      -0.0385601136787877
+     ]
+    },
+    "e_y": {
+     "r2": 0.08588729156202757,
+     "ci": [
+      0.04091046223421648,
+      0.12619967613904248
+     ]
+    },
+    "e_psi": {
+     "r2": 0.6403348053921893,
+     "ci": [
+      0.6177096176191972,
+      0.6625707689237457
+     ]
+    }
+   }
+  },
+  "1": {
+   "n_windows": 1269,
+   "F": {
+    "e_x": {
+     "r2": -0.06762619136241099,
+     "ci": [
+      -0.10523881334874788,
+      -0.03488600276571611
+     ]
+    },
+    "e_y": {
+     "r2": 0.11742478373459131,
+     "ci": [
+      0.07165838766065014,
+      0.1624642720201013
+     ]
+    },
+    "e_psi": {
+     "r2": 0.6264244162881942,
+     "ci": [
+      0.6002328313407458,
+      0.6516891811816367
+     ]
+    }
+   }
+  }
+ },
+ "old_single_regressor_beside": {
+  "e_x": {
+   "r2": -0.08457562888618653,
+   "ci": [
+    -0.11111988841344338,
+    -0.05943446649186487
+   ]
+  },
+  "e_y": {
+   "r2": 0.10534022184487146,
+   "ci": [
+    0.0753442066896506,
+    0.13405646488605902
+   ]
+  },
+  "e_psi": {
+   "r2": 0.6578437416439176,
+   "ci": [
+    0.6429594175614591,
+    0.6717343526343738
+   ]
+  }
+ },
+ "F_ridge_beside": {
+  "e_x": {
+   "r2": -0.04925776491922895,
+   "ci": [
+    -0.06472943707950982,
+    -0.03433365352693266
+   ]
+  },
+  "e_y": {
+   "r2": 0.1594839649712937,
+   "ci": [
+    0.12796774419604928,
+    0.18900389378992044
+   ]
+  },
+  "e_psi": {
+   "r2": 0.742436981325729,
+   "ci": [
+    0.7238014354744791,
+    0.7588492813315347
+   ]
+  }
+ },
+ "M": 0.6336053108825455,
+ "M_target": "e_psi",
+ "M_ci": [
+  0.614566201481524,
+  0.6509952091843544
+ ],
+ "M_fraction_of_oracle": 0.8260825435235273,
+ "controls_pass": true,
+ "name": "REPR-CARRIES",
+ "per_seed_sides": {
+  "0": "CARRIES",
+  "1": "CARRIES"
+ },
+ "seeds_straddle_boundary": false,
+ "failing_controls": [],
+ "selftest": "carries",
+ "prereg": "PREREG_REPR_PROBE.md",
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU (a representation probe of the model's own state; no recovery claim)",
+ "estimator": "AM1: per network (seed) out-of-fold R2, HGB, 5-fold GroupKFold by clip, PCA-64 fit inside each training fold; predictions pooled, R2 pooled; episode-cluster bootstrap over clips B 2000 seed 0",
+ "hgb": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 20,
+  "random_state": 0
+ },
+ "feature_point": "v8f_mini.py:990-992, input of V8FMini.head_o = read_o(cond, sc, pad).flatten(1)",
+ "scope": "T1-kin replays the LOGGED frames, so after the pre-roll the frames do not show the own pose; the offset can be sensed only as a mismatch between own odometry and the motion the frames show. This probe measures no recovery under re-perception (T2, not provisioned); a positive result is a T1-kin result."
+}

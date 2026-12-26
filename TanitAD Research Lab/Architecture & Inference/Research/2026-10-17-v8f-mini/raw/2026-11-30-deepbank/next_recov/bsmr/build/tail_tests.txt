@@ -1,0 +1,441 @@
+
+
+# ================================================================== NEW IN PREREG_L2_BSM: the fresh clause, the three name tables, C1 with BS's block, C2 / C3 additions, g_head, the BS4 / RW beside, the head fit split
+def with_arm2(blocks, ra_shift, fa_shift, seed):
+    """synthetic blocks with the aged part `ra` and the fresh part `fa` apart (ex_a = ra - fa), as blk() builds them"""
+    rng = np.random.default_rng(seed)
+    res = []
+    for b in blocks:
+        n = len(b["base"])
+        ra = b["base"] + ra_shift + rng.normal(0, 0.05, n)
+        fa = 0.3 * b["base"] + fa_shift + rng.normal(0, 0.05, n)
+        res.append({"keys": b["keys"], "valid": b["valid"].copy(), "group": b["group"], "ra": ra, "fa": fa, "ex_a": ra - fa, "ex_c": ra * 0.0})
+    return res
+
+
+def test_primary_names_with_the_fresh_clause_every_row_reachable_and_boundaries():
+    n = R.name_of
+    lo_d = D(-1.5, -2.0, -1.2, [-1.4, -1.6])
+    fresh = lambda up: {"D": 0.0, "ci95": [-0.5, up], "per_seed_D": [0.0, 0.0]}  # noqa: E731
+    assert n(lo_d, True, DF=fresh(0.2)) == "M-CLEARS" and n(lo_d, True, DF=fresh(0.2479)) == "M-CLEARS"
+    assert n(lo_d, True, DF=fresh(0.248)) == "M-TRADES"                                    # the upper end must be BELOW +F: exactly F is not non-inferior
+    assert n(lo_d, True, DF=fresh(0.3)) == "M-TRADES" and n(lo_d, True, DF=fresh(2.0)) == "M-TRADES"
+    assert n(D(-0.2, -0.5, 0.3, [-0.1, -0.3]), True, DF=fresh(2.0)) == "M-NO-EFFECT"        # the fresh clause only separates M-CLEARS from M-TRADES
+    assert n(D(1.6, 1.2, 2.0, [1.5, 1.7]), True, DF=fresh(2.0)) == "M-RAISES"
+    assert n(D(-0.8, -1.6, 0.1, [-0.8, -0.8]), True, DF=fresh(0.0)) == "UNRESOLVED"
+    assert n(lo_d, False, DF=fresh(0.0)) == "BLOCKED" and n(lo_d, False) == "BLOCKED"        # a failed control: BLOCKED, whatever the data say
+    assert n(D(-1.5, -2.0, -1.0, [-1.4, -1.6]), True, DF=fresh(0.0)) == "UNRESOLVED"        # upper CI exactly -1.0 is not below
+    assert n(D(-0.248, -2.0, -1.2, [-0.1, -0.3]), True, DF=fresh(0.0)) == "UNRESOLVED"       # exactly -F is not below -F
+    assert n(D(-1.5, -2.0, -1.2, [-3.0, 0.0]), True, DF=fresh(0.0)) == "UNRESOLVED"          # both seeds below 0
+    assert n(D(1.6, 1.0, 2.0, [1.5, 1.7]), True, DF=fresh(0.0)) == "UNRESOLVED" and n(D(0.0, -1.0, 0.5, [0.0, 0.0]), True, DF=fresh(0.0)) == "UNRESOLVED"
+    assert n(lo_d, True, F=0.5, DF=fresh(0.4)) == "M-CLEARS" and n(lo_d, True, F=0.3, DF=fresh(0.4)) == "M-TRADES"      # the floor is the F of the call
+    assert R.fresh_non_inferior(fresh(0.2)) is True and R.fresh_non_inferior(fresh(0.248)) is False
+
+
+def test_primary_name_without_the_fresh_clause_raises_only_where_it_is_needed():
+    n = R.name_of
+    lo_d = D(-1.5, -2.0, -1.2, [-1.4, -1.6])
+    for bad in (None, {}, {"D": 0.0}):
+        with pytest.raises(ValueError):
+            n(lo_d, True, DF=bad)                                                              # a missing clause is never read as non-inferior
+    assert n(D(-0.2, -0.5, 0.3, [-0.1, -0.3]), True) == "M-NO-EFFECT" and n(D(1.6, 1.2, 2.0, [1.5, 1.7]), True) == "M-RAISES" and n(D(-0.8, -1.6, 0.1, [-0.8, -0.8]), True) == "UNRESOLVED" and n(lo_d, False) == "BLOCKED"
+
+
+def test_primary_names_are_evaluated_in_the_prereg_order():
+    import inspect
+    src = inspect.getsource(R.name_of)
+    marks = ['return "BLOCKED"', 'return "M-CLEARS" if', 'return "M-NO-EFFECT"', 'return "M-RAISES"', 'return "UNRESOLVED"']
+    idx = [src.index(m) for m in marks]
+    assert idx == sorted(idx), dict(zip(marks, idx))
+    assert '"M-TRADES"' in src and src.index('"M-TRADES"') < src.index('return "M-NO-EFFECT"')
+    txt = " ".join(open(R.PREREG_FILE, encoding="utf-8").read().split())
+    order = [txt.index(f"| {nm} |") for nm in ("M-CLEARS", "M-TRADES", "M-NO-EFFECT", "M-RAISES", "UNRESOLVED", "BLOCKED")]
+    assert order == sorted(order)                                                              # the prereg's table lists them in this order
+
+
+def test_fresh_part_delta_on_synthetic_blocks_names_clears_and_trades():
+    bl = synth_blocks()
+    ctl = with_arm2(bl, 0.0, 0.0, 1)
+    arm_ok = with_arm2(bl, -2.0, -0.5, 2)                                                      # excess -1.5, the fresh part improves
+    arm_tr = with_arm2(bl, -1.0, 0.5, 3)                                                       # excess -1.5, the fresh part gets worse by 0.5 m
+    for arm, want in ((arm_ok, "M-CLEARS"), (arm_tr, "M-TRADES")):
+        d, df = R.delta(arm, ctl, "ex_a"), R.delta(arm, ctl, "fa")
+        assert abs(d["D"] + 1.5) < 0.05 and d["ci95"][1] < -1.0 and all(x < 0 for x in d["per_seed_D"])
+        assert R.name_of(d, True, DF=df) == want, (want, df)
+    assert R.delta(arm_ok, ctl, "fa")["D"] < 0 < R.delta(arm_tr, ctl, "fa")["D"]
+    assert abs(R.delta(arm_tr, ctl, "ra")["D"] + 1.0) < 0.05                                   # the aged part alone reads its own shift
+    dF, dA = R.delta(arm_tr, ctl, "fa"), R.delta(arm_tr, ctl, "ra")
+    d = R.delta(arm_tr, ctl, "ex_a")
+    assert abs(d["D"] - (dA["D"] - dF["D"])) < 1e-9                                            # ex_a = ra - fa: the two parts add up to the primary
+
+
+def test_primary_ignores_a_seed_with_no_valid_pair_for_the_fresh_part_and_pairs_by_key():
+    bl = synth_blocks()
+    ctl, arm = with_arm2(bl, 0.0, 0.0, 1), with_arm2(bl, -1.0, 0.0, 2)
+    arm[0]["valid"][:5] = False
+    d, g, per, ns = R.paired(arm, ctl, "fa")
+    assert ns[0] == len(bl[0]["keys"]) - 5 and ns[1] == len(bl[1]["keys"])                    # the fresh part uses the same validity as the primary
+
+
+# ------------------------------------------------------------------ secondary 1
+def test_mask_names_every_row_reachable_and_boundaries():
+    m = R.mask_name
+    dma = lambda d, lo, hi, per: D(d, lo, hi, per)  # noqa: E731
+    up = lambda u: {"D": 0.0, "ci95": [-0.3, u], "per_seed_D": [0.0, 0.0]}  # noqa: E731
+    helps = dma(-0.5, -0.9, -0.1, [-0.4, -0.6])
+    assert m(helps, up(0.2)) == "MASK-HELPS" and m(helps, up(0.2479)) == "MASK-HELPS"
+    assert m(helps, up(0.248)) == "MASK-TRADES" and m(helps, up(1.0)) == "MASK-TRADES"          # D_MAF's upper end not below +F
+    assert m(dma(-0.248, -0.5, -0.1, [-0.2, -0.3]), up(0.0)) == "MASK-HELPS"                    # D_MA <= -F: exactly -F counts
+    assert m(dma(-0.2479, -0.9, -0.1, [-0.2, -0.3]), up(0.0)) == "UNRESOLVED"
+    assert m(dma(-0.5, -0.9, 0.0, [-0.4, -0.6]), up(0.0)) == "UNRESOLVED"                       # the interval must be below 0: an upper end of exactly 0 is not
+    assert m(dma(-0.5, -0.9, -0.1, [-0.4, 0.1]), up(0.0)) == "UNRESOLVED"                       # both seeds below 0
+    assert m(dma(0.0, -0.2, 0.2, [0.0, 0.0]), up(5.0)) == "MASK-NONE"                           # the fresh part does not matter for MASK-NONE
+    assert m(dma(0.0, -0.248, 0.1, [0.0, 0.0]), up(0.0)) == "UNRESOLVED" and m(dma(0.0, -0.1, 0.248, [0.0, 0.0]), up(0.0)) == "UNRESOLVED"      # the whole interval must be INSIDE +/- F
+    assert m(dma(0.5, 0.1, 0.9, [0.4, 0.6]), up(0.0)) == "MASK-HURTS" and m(dma(0.248, 0.1, 0.4, [0.2, 0.3]), up(0.0)) == "MASK-HURTS"
+    assert m(dma(0.2479, 0.1, 0.4, [0.2, 0.3]), up(0.0)) == "UNRESOLVED"
+    assert m(dma(0.5, 0.0, 0.9, [0.4, 0.6]), up(0.0)) == "UNRESOLVED" and m(dma(0.5, 0.1, 0.9, [0.4, -0.1]), up(0.0)) == "UNRESOLVED"
+    assert m(dma(-0.5, -1.5, 0.6, [-0.4, -0.6]), up(0.0)) == "UNRESOLVED"
+    for bad in (None, {}, {"D": 0.0}):
+        with pytest.raises(ValueError):
+            m(helps, bad)
+        with pytest.raises(ValueError):
+            m(bad, up(0.0))
+
+
+def test_secondary_1_on_synthetic_blocks():
+    bl = synth_blocks()
+    bs = with_arm2(bl, 0.0, 0.0, 1)
+    helps = with_arm2(bl, -0.6, -0.3, 2)                                                         # the aged part falls 0.6, the fresh part falls too
+    trades = with_arm2(bl, -0.6, 0.6, 3)                                                         # the aged part falls 0.6, the fresh part rises 0.6
+    hurts = with_arm2(bl, 0.6, 0.0, 4)
+    none = with_arm2(bl, 0.02, 0.0, 5)
+    for arm, want in ((helps, "MASK-HELPS"), (trades, "MASK-TRADES"), (hurts, "MASK-HURTS"), (none, "MASK-NONE")):
+        s = R.secondary_1(arm, bs)
+        assert s["name"] == want, (want, s["D_MA"], s["D_MAF"])
+        assert s["D_MA"]["D"] == R.delta(arm, bs, "ra")["D"] and s["D_MAF"]["D"] == R.delta(arm, bs, "fa")["D"]
+
+
+# ------------------------------------------------------------------ secondary 2
+def test_head_g_names_at_the_edges():
+    h = R.head_g_name
+    assert h([0.10, 0.10]) == "HEAD-READS" and h([0.3, 0.12]) == "HEAD-READS"
+    assert h([0.0999, 0.2]) == "HEAD-PARTIAL" and h([0.06, 0.03]) == "HEAD-PARTIAL" and h([0.07, 0.07]) == "HEAD-PARTIAL" and h([0.5, 0.02]) == "HEAD-PARTIAL"
+    assert h([0.0363, 0.032]) == "HEAD-FLAT" and h([0.0599, 0.0599]) == "HEAD-FLAT"              # BS reads 0.036 / 0.032 on this path (codecarry/RESULT_CODECARRY_BS.json)
+    assert h([float("nan"), 0.1]) == "NOT-READ" and h([0.1]) == "NOT-READ" and h([True, 0.2]) == "NOT-READ" and h([]) == "NOT-READ"
+    assert (R.HEAD_READS, R.HEAD_FLAT) == (0.10, 0.06)
+
+
+def _cc_result(tmp_path, g, c=None, name="x.json", p0=True):
+    c = c or {"C0": True, "C1": True, "C2": True, "C3": False}
+    res = {"controls": {"P0": p0}, "arms": {}}
+    for a, x in zip(("BSM_s0", "BSM_s1"), g):
+        res["controls"][a] = dict(c)
+        res["arms"][a] = {"n_windows": 1271, "conditions": {"OWN": {"g": x, "pearson": 0.2, "skill": 0.03, "g_ci95": [x - 0.01, x + 0.01]}}}
+    p = tmp_path / name
+    p.write_text(json.dumps(res))
+    return str(p)
+
+
+def test_g_head_read_names_and_controls(tmp_path):
+    assert R.g_head_read(_cc_result(tmp_path, [0.12, 0.11]))["head_name"] == "HEAD-READS"
+    assert R.g_head_read(_cc_result(tmp_path, [0.04, 0.03]))["head_name"] == "HEAD-FLAT"
+    r = R.g_head_read(_cc_result(tmp_path, [0.12, 0.03]))
+    assert r["head_name"] == "HEAD-PARTIAL" and r["g_head"] == [0.12, 0.03] and r["arms"]["BSM_s0"]["pearson"] == 0.2 and r["arms"]["BSM_s0"]["skill"] == 0.03
+    for bad in ({"C0": False, "C1": True, "C2": True}, {"C0": True, "C1": False, "C2": True}, {"C0": True, "C1": True, "C2": False}):
+        r = R.g_head_read(_cc_result(tmp_path, [0.12, 0.11], bad, "bad.json"))
+        assert r["head_name"] == "NOT-READ" and r["problems"], bad
+    assert R.g_head_read(_cc_result(tmp_path, [0.12, 0.11], p0=False, name="p0.json"))["head_name"] == "NOT-READ"
+    assert R.g_head_read(str(tmp_path / "absent.json"))["head_name"] == "NOT-READ"
+    (tmp_path / "bad.txt").write_text("{x")
+    assert R.g_head_read(str(tmp_path / "bad.txt"))["head_name"] == "NOT-READ"
+    assert R.g_head_read(_cc_result(tmp_path, [0.12, float("nan")], name="nan.json"))["head_name"] == "NOT-READ"
+
+
+def test_g_head_read_on_the_real_BS_codecarry_file_reproduces_0_036_and_0_032():
+    r = R.g_head_read(R.CODECARRY_DIR + "/RESULT_CODECARRY_BS.json", arms=("BS_s0", "BS_s1"))
+    assert [round(x, 4) for x in r["g_head"]] == [0.0363, 0.0324] and r["head_name"] == "HEAD-FLAT", r       # the controls C0, C1, C2 and P0 pass there; C3 (wrong premise) is not used
+
+
+def _cc_arm(rng, share_code, share_own):
+    E, K = 60, 9
+    ci = np.repeat(np.arange(E), K).astype(float)
+    n = ci.size
+    v = 10 + np.repeat(rng.normal(0, 3, E), K)
+    dv = np.repeat(rng.normal(0, 1.5, E), K) + rng.normal(0, .5, n)
+    y = -dv
+    o = share_own * y + rng.normal(0, .2, n)
+    g = share_code * y + rng.normal(0, .2, n)
+    z = {"ci": ci, "t0": np.tile(np.arange(K), E).astype(float), "dv": dv, "logged_v": v, "own_v": v + dv, "has": np.ones(n), "v_a": v + rng.normal(0, .01, n), "n_bad": 0, "OWN": o, "OWN2": o.copy(), "GTALL": g,
+         "GTSPEED": g.copy(), "GTVA": g.copy(), "GTREST": o.copy(), "SHUF": rng.permutation(g), "LABELS": g.copy()}
+    return z, {"k_ci": z["ci"], "k_t0": z["t0"], "k_dv": z["dv"], "k_dv_hat": o}
+
+
+def test_bsm_codecarry_wrapper_reads_the_two_codecarry_files_unchanged(tmp_path):
+    import bsm_codecarry as CCW
+    rng = np.random.default_rng(5)
+    for a, so in (("BSM_s0", 0.30), ("BSM_s1", 0.35)):
+        z, key = _cc_arm(rng, 0.8, so)
+        np.savez(tmp_path / f"{a}_code.npz", **z)
+        np.savez(tmp_path / f"KEY_{a}_key.npz", **key)
+    out = str(tmp_path / "RESULT_CODECARRY_BSM.json")
+    res = CCW.read(out_dir=str(tmp_path), result=out)
+    assert res["controls"]["P0"] is True and res["controls_own_pass"] is True and res["controls_all_pass"] is True
+    g = [res["arms"][a]["conditions"]["OWN"]["g"] for a in ("BSM_s0", "BSM_s1")]
+    assert 0.2 < g[0] < 0.4 and 0.25 < g[1] < 0.45                                              # the planted OWN share is read back
+    assert R.g_head_read(out)["head_name"] == "HEAD-READS"
+    z, key = _cc_arm(rng, 0.8, 0.30)
+    key["k_dv_hat"] = key["k_dv_hat"] + 1.0                                                      # the key rows differ from the OWN condition: C0 fails and the head is NOT-READ
+    np.savez(tmp_path / "KEY_BSM_s1_key.npz", **key)
+    np.savez(tmp_path / "BSM_s1_code.npz", **z)
+    res = CCW.read(out_dir=str(tmp_path), result=out)
+    assert res["controls"]["BSM_s1"]["C0"] is False and res["controls_own_pass"] is False and R.g_head_read(out)["head_name"] == "NOT-READ"
+    src = open(HERE + "/bsm_codecarry.py", encoding="utf-8").read()
+    assert "codecarry_read.py" in src and "NR + \"/codecarry\"" in src and "import codecarry" not in src
+    for p in ("codecarry.py", "codecarry_read.py"):
+        assert hashlib.sha256(open(R.CODECARRY_DIR + "/" + p, "rb").read()).hexdigest()               # the two files are read-only inputs, present
+
+
+def test_along_sup_counts_per_arm_and_the_ratio_to_bs(tmp_path):
+    for a, n, tf in (("BS_s0", 20, None), ("BS_s1", 20, None), ("BSM_s0", 16, 4), ("BSM_s1", 15, 5)):
+        d = tmp_path / a / "train"
+        d.mkdir(parents=True)
+        write_log(str(d / "train_log.jsonl"), [dict({"step": 50 * (i + 1), "along_sup": 0.5, "along_sup_n": n}, **({"along_sup_tf": tf} if tf is not None else {})) for i in range(60)])
+    r = R.along_sup_counts(str(tmp_path))
+    assert r["arms"]["BSM_s0"]["along_sup_n_mean"] == 16 and r["arms"]["BSM_s0"]["along_sup_tf_positive_lines"] == 60 and r["arms"]["BSM_s0"]["along_sup_tf_sum"] == 240
+    assert r["arms"]["BS_s0"]["along_sup_tf_lines"] == 0 and r["arms"]["BS_s0"]["along_sup_tf_mean"] is None
+    assert abs(r["BSM_vs_BS_along_sup_n_mean_ratio_s0"] - 0.8) < 1e-12 and abs(r["BSM_vs_BS_along_sup_n_mean_ratio_s1"] - 0.75) < 1e-12
+    assert "not_read" in R.along_sup_counts(str(tmp_path / "none"))["arms"]["BSM_s0"]
+
+
+# ------------------------------------------------------------------ the meaning table, written verbatim
+def test_meaning_table_is_the_prereg_table_verbatim_and_routes_as_written():
+    txt = open(R.PREREG_FILE, encoding="utf-8").read()
+    for r in R.MEANING_TABLE:
+        assert f"| {r['primary']} | {r['secondary']} | {r['next']} |" in txt, r
+    assert len(R.MEANING_TABLE) == 6
+    flat = " ".join(txt.split())
+    for f in R.MEANING_FOOTNOTES:
+        assert f in flat, f
+    T = {(r["primary"], r["secondary"]): r["next"] for r in R.MEANING_TABLE}
+    c, t, r3, r4, ra, bl = [r["next"] for r in R.MEANING_TABLE][0], [r["next"] for r in R.MEANING_TABLE][1], [r["next"] for r in R.MEANING_TABLE][2], [r["next"] for r in R.MEANING_TABLE][3], [r["next"] for r in R.MEANING_TABLE][4], [r["next"] for r in R.MEANING_TABLE][5]
+    M = R.meaning_of
+    assert M("M-CLEARS", "MASK-HURTS", "HEAD-FLAT") == [c] and M("M-TRADES", "MASK-HELPS", "HEAD-READS") == [t] and M("M-RAISES", "MASK-HELPS", "HEAD-READS") == [ra] and M("BLOCKED", "-", "-") == [bl]
+    for nm in ("M-NO-EFFECT", "UNRESOLVED"):
+        assert M(nm, "MASK-HELPS", "HEAD-READS") == [r3] and M(nm, "MASK-HELPS", "HEAD-PARTIAL") == [r3]
+        assert M(nm, "MASK-HELPS", "HEAD-FLAT") == [r4] and M(nm, "MASK-NONE", "HEAD-READS") == [r4] and M(nm, "MASK-HURTS", "HEAD-PARTIAL") == [r4]
+        assert M(nm, "MASK-TRADES", "HEAD-READS") == [r4] and M(nm, "UNRESOLVED", "HEAD-PARTIAL") == [r4]                # routes like MASK-NONE (the footnote)
+        assert M(nm, "NOT-READ", "HEAD-READS") == [r3, r4] and M(nm, "MASK-HELPS", "NOT-READ") == [r3, r4] and M(nm, None, None) == [r3, r4]
+    assert M("nonsense", "MASK-NONE", "HEAD-FLAT") == [] and len(T) == 6
+    assert "the mask is a real lever" in r3 and "teacher-forced rows were not what kept the head flat" in r4
+    g = " ".join(R.STATED_GUESS.split())
+    core = g[:g.index(" (HYPOTHESIS")]
+    assert core in flat and "less likely than not" in core and "about 20 % below BS's" in core
+
+
+def test_the_prereg_numbers_are_the_code_numbers_for_the_bsm_tables():
+    txt = " ".join(open(R.PREREG_FILE, encoding="utf-8").read().split())
+    assert "HEAD-READS: g_head >= 0.10 on both seeds. HEAD-FLAT: g_head < 0.06 on both seeds." in txt and (R.HEAD_READS, R.HEAD_FLAT) == (0.10, 0.06)
+    assert "NON-INFERIOR when D_MF's interval upper end is below +0.248 m" in txt and R.F_CARD == R.MASK_F == 0.248
+    assert "D_MA <= -F AND its interval below 0 AND both seeds' D_MA below 0 AND D_MAF's upper end below +F" in txt
+    assert "D_MA >= +F AND its interval above 0 AND both seeds' D_MA above 0" in txt and "the whole D_MA interval inside +/- F" in txt
+    assert "`along_sup_tf` > 0 in at least 50 of the 60 log lines" in txt and (R.MIN_TF_LINES, R.N_LOG_LINES) == (50, 60)
+    assert "`--along-sup-code own`" in txt and (R.BSM_W, R.BSM_K, R.BSM_CODE) == (1.0, "swap", "own")
+    assert R.PREREG[R.PREREG_FILE] == "8d24c57c06650a5724f262bca35fca5575d417220282527b91c17d1d8187417f" and RUN.PREREG_SHA == R.PREREG[R.PREREG_FILE]
+    assert R.CODE_PROBE_KEYS[0] == "along_sup_code_probe"
+    assert R.PREREG[R.PREREG_BASE_FILE].startswith("da9f8c0d") and R.PREREG[R.PREREG_AM1_FILE].startswith("22fa0c27") and len(R.PREREG) == 3            # P0: the three files
+
+
+# ------------------------------------------------------------------ C1 with BS's block, C2 with the code probe, C3 with the mask counters
+def test_c1_needs_the_bs_block_equal():
+    ps, d0 = REF["D_T9r"]["per_seed_D"], REF["D_T9r"]["D"]
+    Dd = D(d0, -0.8, -0.3, list(ps))
+    assert R.c1_eval(Dd, REF, MAN_OK, bs={"equal": True})["pass"] is True
+    for bs in (None, {}, {"equal": False}, {"equal": "EQUAL"}, {"equal": 1}):
+        r = R.c1_eval(Dd, REF, MAN_OK, bs=bs)
+        assert r["pass"] is False and r["bs_block_equal"] is False and r["manifest_equal"] is True, bs
+    assert R.c1_eval(Dd, REF, MAN_BAD, bs={"equal": True})["pass"] is False                    # T9r's block must be EQUAL as well
+
+
+def test_c1_t9r_runs_the_bs_block_check_itself(monkeypatch):
+    Dref = {"D": REF["D_T9r"]["D"], "ci95": [-0.8, -0.3], "per_seed_D": list(REF["D_T9r"]["per_seed_D"])}
+    monkeypatch.setattr(R, "primary", lambda *a, **k: (Dref, None, None))
+    monkeypatch.setattr(R, "manifest_check", lambda *a, **k: MAN_OK)
+    asked = []
+    monkeypatch.setattr(R, "bs_block_check", lambda *a, **k: (asked.append(1), {"equal": False})[1])
+    r = R.c1_t9r()
+    assert asked == [1] and r["pass"] is False and r["bs_block_equal"] is False and r["reproduced_to_4dp"] is True
+    monkeypatch.setattr(R, "bs_block_check", lambda *a, **k: (asked.append(1), {"equal": True})[1])
+    assert R.c1_t9r()["pass"] is True and len(asked) == 2
+
+
+GOOD_CODE_PROBE = {"pass": True, "n_own_rows": 20, "n_label_rows": 18, "n_neither_rows": 0, "term_hand_abs_diff": 2e-8, "mask_is_own_or_unlabelled": True}
+GOOD_SC = {"along_head_probe": GOOD_PROBE, "along_sup_code_probe": GOOD_CODE_PROBE}
+
+
+def test_c2_code_probe_rules():
+    P = R.code_probe_problems
+    assert P(GOOD_SC) == [] and P({"along_sup_code": dict(GOOD_CODE_PROBE)}) == [] and P({"probes": {"along_sup_code_probe": dict(GOOD_CODE_PROBE)}}) == []     # the key is read tolerantly
+    assert any("no along_sup_code probe" in x for x in P({"along_head_probe": GOOD_PROBE}))                         # absent: FAIL
+    assert P(None) and P({}) and P({"along_sup_code_probe": True}) and P({"along_sup_code_probe": None})
+    bad = lambda **kw: P({"along_sup_code_probe": dict(GOOD_CODE_PROBE, **kw)})  # noqa: E731
+    assert bad(**{"pass": False}) and bad(**{"pass": "yes"}) and bad(n_own_rows=0) and bad(n_label_rows=0) and bad(n_neither_rows=1) and bad(term_hand_abs_diff=1.1e-6) and bad(mask_is_own_or_unlabelled=False)
+    assert not bad(term_hand_abs_diff=1e-6) and not bad(n_own_rows=1, n_label_rows=1) and not bad(extra_key=3)
+    assert P({"along_sup_code_probe": {"n_own_rows": 5}})                                                              # a record without a verdict key fails
+    assert bad(n_own_rows=float("nan")) and bad(n_neither_rows=None) and bad(term_hand_abs_diff=float("nan"))
+
+
+def test_c2_check_requires_the_code_probe(tmp_path):
+    import hashlib as hl
+    for a in ("BSM_s0", "BSM_s1"):
+        d = tmp_path / a / "selfcheck"
+        d.mkdir(parents=True)
+        (d / "selfcheck.json").write_text(json.dumps(GOOD_SC))
+        (d / "asup_bs.json").write_text(json.dumps(good_asup(a, hl.sha256((d / "selfcheck.json").read_bytes()).hexdigest())))
+    assert R.c2_check(str(tmp_path))["pass"] is True
+    d = tmp_path / "BSM_s1" / "selfcheck"
+    (d / "selfcheck.json").write_text(json.dumps({"along_head_probe": GOOD_PROBE}))                                   # no code probe (and the asup record no longer bound)
+    (d / "asup_bs.json").write_text(json.dumps(good_asup("BSM_s1", hl.sha256((d / "selfcheck.json").read_bytes()).hexdigest())))
+    r = R.c2_check(str(tmp_path))
+    assert r["pass"] is False and not r["arms"]["BSM_s1"]["asup_problems"] and any("along_sup_code probe" in x for x in r["arms"]["BSM_s1"]["problems"]) and r["arms"]["BSM_s0"]["pass"] is True
+    (d / "selfcheck.json").write_text(json.dumps(dict(GOOD_SC, along_sup_code_probe=dict(GOOD_CODE_PROBE, **{"pass": False}))))
+    (d / "asup_bs.json").write_text(json.dumps(good_asup("BSM_s1", hl.sha256((d / "selfcheck.json").read_bytes()).hexdigest())))
+    assert R.c2_check(str(tmp_path))["pass"] is False
+    (d / "selfcheck.json").write_text(json.dumps(GOOD_SC))
+    (d / "asup_bs.json").write_text(json.dumps(good_asup("BSM_s1", hl.sha256((d / "selfcheck.json").read_bytes()).hexdigest())))
+    assert R.c2_check(str(tmp_path))["pass"] is True
+
+
+def test_c3_mask_counter_on_at_least_50_of_60_lines(tmp_path):
+    f = str(tmp_path / "log.jsonl")
+    line = lambda i, tf: dict({"step": 50 * (i + 1), "ade": 3.0, "along_sup": 0.5, "along_sup_n": 20}, **({} if tf is None else {"along_sup_tf": tf}))  # noqa: E731
+    write_log(f, [line(i, 5) for i in range(60)])
+    assert R.along_sup_log_problems(f) == []
+    write_log(f, [line(i, 5 if i < 50 else 0) for i in range(60)])
+    assert R.along_sup_log_problems(f) == []                                                    # exactly 50 of the 60 lines: enough
+    write_log(f, [line(i, 5 if i < 49 else 0) for i in range(60)])
+    assert any("along_sup_tf" in x for x in R.along_sup_log_problems(f))                         # 49 of 60: not enough
+    write_log(f, [line(i, None) for i in range(60)])
+    assert any("along_sup_tf" in x for x in R.along_sup_log_problems(f))                         # BS's log shape: no counter at all
+    for junk in (float("nan"), -3, "5", None, True):
+        write_log(f, [line(i, junk if i < 11 else 5) for i in range(60)])
+        got = R.along_sup_log_problems(f)
+        if junk is True:
+            continue                                                                              # JSON true is read as a number by Python; not a log shape the trainer writes
+        assert any("along_sup_tf" in x for x in got), junk                                        # 49 valid lines only
+    write_log(f, [line(i, 5) for i in range(49)])
+    assert any("along_sup_tf" in x for x in R.along_sup_log_problems(f))                         # a log of 49 lines cannot hold 50
+
+
+def test_c3_lever_rule_has_the_code_lever(tmp_path):
+    f = str(tmp_path / "summary.json")
+    good = {"w_along_sup": 1.0, "along_sup_windows": "swap", "along_sup_code": "own"}
+    open(f, "w").write(json.dumps({"levers": {"along_sup": good}}))
+    assert R.along_sup_lever_problems(f) == []
+    for bad in (dict(good, along_sup_code="any"), {k: v for k, v in good.items() if k != "along_sup_code"}, dict(good, w_along_sup=4.0), dict(good, w_along_sup=0.5), dict(good, along_sup_windows="all"),
+                dict(good, along_sup_code="OWN"), {"w_along_sup": 1.0, "along_sup_windows": "swap"}):
+        open(f, "w").write(json.dumps({"levers": {"along_sup": bad}}))
+        assert R.along_sup_lever_problems(f), bad
+    open(f, "w").write(json.dumps({"levers": {}}))
+    assert R.along_sup_lever_problems(f)
+    assert R.along_sup_lever_problems(str(tmp_path / "absent.json"))
+
+
+# ------------------------------------------------------------------ the kinds read in place, the head fit split, the driver floors
+def test_kinds_read_in_place_are_registered():
+    assert R.SP.DUMP_ROOT["BSM"] == R.OUT_T1 and R.SP.DUMP_ROOT["BS"] == R.BS_T1
+    assert R.SP.DUMP_ROOT["BS4"].endswith("/next_recov/bs4r/out/t1") and R.SP.REC["BS4"][1].endswith("/bs4r/replay/REC_BS4_s1.npz")
+    assert R.SP.DUMP_ROOT["RGW"].endswith("/next_recov/ridgehead_w/out/t1") and R.SP.REC["RGW"][0].endswith("/ridgehead_w/out/replay/REC_RW_s0.npz")
+    for kind in ("BS4", "RGW"):
+        for k in (0, 1):
+            for form in ("RR50E1P30", "RR50E1"):
+                assert os.path.isdir(f"{R.SP.DUMP_ROOT[kind]}/I10{kind}_{form}_s{k}"), (kind, form, k)
+            assert os.path.isfile(R.SP.REC[kind][k]), (kind, k)
+    assert R.SP.REC["BSM"][0] == f"{R.REPLAY}/REC_BSM_s0.npz"
+
+
+def test_headfit_split_helpers():
+    r = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    o = np.array([[1.0, 2.0], [3.0, 9.0], [5.0, 6.0]])
+    assert H.own_row_mask(r, o).tolist() == [True, False, True]                                  # one differing entry makes a row teacher-forced
+    assert H.own_row_mask(r, r.copy()).all() and not H.own_row_mask(r, r + 1e-9).any()          # exact equality, as the prereg's mask
+    with pytest.raises(ValueError):
+        H.own_row_mask(r, o[:2])
+    y = np.array([1.0, -2.0, 0.5, 4.0, -1.0, 2.0])
+    own = np.array([True, True, True, False, False, False])
+    h = np.where(own, 0.5 * y, y)
+    s = H.split_stats(h, y, own)
+    assert abs(s["own_code_rows"]["g_fit"] - 0.5) < 1e-12 and abs(s["teacher_forced_rows"]["g_fit"] - 1.0) < 1e-12
+    assert s["own_code_rows"]["n"] == 3 and s["teacher_forced_rows"]["n"] == 3 and s["split"]["n_own_code"] == 3 and s["split"]["n_teacher_forced"] == 3
+    one = H.split_stats(h, y, np.array([True, False, False, False, False, False]))
+    assert one["own_code_rows"]["n"] == 1 and "not_fitted" in one["own_code_rows"] and one["teacher_forced_rows"]["n"] == 5
+    allown = H.split_stats(h, y, np.ones(6, bool))
+    assert "not_fitted" in allown["teacher_forced_rows"] and allown["own_code_rows"]["n"] == 6
+    src = open(HERE + "/headfit.py", encoding="utf-8").read()
+    assert 'DB + ("/tree_bsm" if arm.startswith("BSM") else "/tree_bs")' in src and "m._code_pred, m.run_o = cp, ro" in src and "expected exactly 1 of each" in src
+    assert '"own_code_rows"' in src and "**sp" in src
+
+
+def test_headfit_beside_reports_the_split_and_reads_bs_files_in_place(tmp_path):
+    d = str(tmp_path)
+    sp = {"own_code_rows": {"n": 600, "g_fit": 0.4}, "teacher_forced_rows": {"n": 400, "g_fit": 0.9}, "split": {"n_own_code": 600}}
+    for a in ("BSM_s0", "BSM_s1"):
+        json.dump(dict({"n": 1000, "g_fit": 0.6, "pearson": 0.5, "skill": 0.2, "rows_sha256": "r", "pass": True}, **sp), open(f"{d}/HEADFIT_{a}.json", "w"))
+    fb = tmp_path / "bs4r"
+    fb.mkdir()
+    for a in ("BS_s0", "BS_s1", "BS4_s0", "BS4_s1"):
+        json.dump({"n": 1100, "g_fit": 0.2, "rows_sha256": "r", "pass": True}, open(f"{fb}/HEADFIT_{a}.json", "w"))
+    r = R.headfit_beside(d, fallback=str(fb))
+    assert r["arms"]["BSM_s0"]["own_code_rows"]["g_fit"] == 0.4 and r["arms"]["BSM_s0"]["teacher_forced_rows"]["g_fit"] == 0.9
+    assert r["arms"]["BS_s0"]["g_fit"] == 0.2 and r["arms"]["BS4_s1"]["source"].endswith("/bs4r/HEADFIT_BS4_s1.json")
+    assert r["same_rows_BS_vs_BSM"]["s0"] == {"same_rows": True, "n_BS": 1100, "n_BSM": 1000}
+    assert all("not_read" in v for k, v in R.headfit_beside(str(tmp_path / "nowhere"), fallback=str(tmp_path / "nowhere2"))["arms"].items())
+    assert R.HEADFIT_KEYS[-3:] == ("own_code_rows", "teacher_forced_rows", "split")
+
+
+def test_driver_floors_are_the_measured_peak_plus_six_gib():
+    src = open(HERE + "/run_bsm_read.py", encoding="utf-8").read()
+    import re
+    used = set(re.findall(r'floor\("(\w+)"\)', src))
+    assert used == {"roll", "replay", "dvhat", "headfit", "engine", "read"} and used <= set(RUN.STEP_PEAK_GIB) and {"codecarry", "key"} <= set(RUN.STEP_PEAK_GIB) and "floor(floor_kind)" in src
+    assert RUN.MARGIN_GIB == 6.0 and RUN.STEP_PEAK_GIB["roll"] + RUN.MARGIN_GIB == 12.6 and RUN.STEP_PEAK_GIB["replay"] == 4.1 and RUN.STEP_PEAK_GIB["headfit"] == 7.0
+    assert src.count("a.start_gib") == 2 and "default=None" in src                                       # the override, nothing else reads the old fixed floor
+    for step in ("codecarry", "key"):
+        assert f'("{step}", "{step}", ' in src
+    marks = ["dvhat_{arm}", 'run("codecarry_read"', "headfit_{arm}", "bs_block_check", '/bsm_engine.py"', 'read_step("read")']
+    idx = [src.index(m) for m in marks]
+    assert idx == sorted(idx), dict(zip(marks, idx))
+    assert RUN.CC_DIR.endswith("/next_recov/codecarry") and RUN.CC_OUT.endswith("/bsmr/codecarry_out") and 'HERE + "/bsm_codecarry.py", "read"' in src
+
+
+def test_main_banks_the_primary_with_the_fresh_clause_before_any_secondary():
+    src = open(HERE + "/bsm_read.py", encoding="utf-8").read()
+    i = src.index("res[\"name\"] = name_of(D, ok, F_CARD, DF)")
+    j = src.index("res[\"secondary_1\"]")
+    k = src.index("res[\"secondary_2\"]")
+    b = src.index("res[\"blind_reads\"]")
+    assert src.index("DF = delta(bB, bC, \"fa\")") < i < j < k < b
+    assert "# primary banked before the secondaries" in src
+    assert 'res["D_M"], res["D_MF"] = D, DF' in src and 'res["meaning_committed"], res["meaning_footnotes"] = MEANING_TABLE, MEANING_FOOTNOTES' in src
+    assert 'bs["BSM_minus_BS4_along_excess"]' in src and 'bs["RW_minus_BSM_aged_part"]' in src and 'bs["along_sup_n_and_tf_per_arm"]' in src and 'res["C6_launch_gate"]' in src
+    assert src.count('blk("BS4", k)') == 1 and src.count('blk("RGW", k)') == 3
+
+
+def test_port_check_reproduces_RESULT_BS4_and_the_fresh_part_reads_on_real_files():
+    """the ported read pointed at BS4 (read in place from next_recov/bs4r) instead of BSM reproduces bs4r/RESULT_BS4.json's D_S4, CI, per-seed values and the BS4 - BS beside exactly; PORT_CHECK_BS4.json"""
+    need_mem()
+    full = json.load(open(R.BS4_DIR + "/RESULT_BS4.json", encoding="utf-8"))
+    ref = full["D_S4"]
+    d, bA, bC = R.primary("BS4", "T9r")
+    mx = max(abs(d["D"] - ref["D"]), *[abs(a - b) for a, b in zip(d["ci95"], ref["ci95"])], *[abs(a - b) for a, b in zip(d["per_seed_D"], ref["per_seed_D"])])
+    assert mx <= 1e-9 and d["n_windows_per_seed"] == ref["n_windows_per_seed"] and d["n_episodes"] == ref["n_episodes"] == 141
+    assert NAME(d, True) == "M-NO-EFFECT" and full["name"] == "S-NO-EFFECT"                       # the BS4 read's name vocabulary was S-*; the table is the same
+    bs = full["beside_names_nothing"]
+    x = R.delta(bA, [R.blk("BS", k) for k in (0, 1)], "ex_a")
+    assert abs(x["D"] - bs["BS4_minus_BS_along_excess"]["D"]) <= 1e-9
+    DF = R.delta(bA, bC, "fa")
+    assert np.isfinite(DF["D"]) and np.isfinite(DF["ci95"]).all() and abs(R.delta(bA, bC, "ra")["D"] - DF["D"] - d["D"]) <= 1e-9
+    sec1 = R.secondary_1(bA, [R.blk("BS", k) for k in (0, 1)])
+    rw = [R.blk("RGW", k) for k in (0, 1)]
+    assert set(rw[0]["keys"]) == set(R.blk("T9r", 0)["keys"]) and sec1["name"] in ("MASK-HELPS", "MASK-TRADES", "MASK-NONE", "MASK-HURTS", "UNRESOLVED")
+    json.dump({"D_S4_port": d, "RESULT_BS4_D_S4": ref, "max_abs_diff": mx, "name_port": NAME(d, True), "name_RESULT_BS4": full["name"], "D_part_fresh_BS4_minus_T9r_(fa)": DF, "BS4_minus_BS_along_excess_port": x,
+               "BS4_minus_BS_along_excess_RESULT_BS4": bs["BS4_minus_BS_along_excess"], "secondary_1_name_BS4_minus_BS_(not_a_BSM_number)": sec1["name"], "RW_keys_equal_T9r_keys": True}, open(HERE + "/PORT_CHECK_BS4.json", "w"), indent=1)

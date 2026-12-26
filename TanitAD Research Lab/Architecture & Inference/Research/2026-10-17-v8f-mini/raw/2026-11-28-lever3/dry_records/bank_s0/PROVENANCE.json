@@ -1,0 +1,82 @@
+{
+ "schema": "v8f-dagger-bank-v1",
+ "kind": "bank",
+ "created_unix": 1795878605.9757102,
+ "shard_provenance": [
+  "shard_000of004.provenance.json",
+  "shard_001of004.provenance.json",
+  "shard_002of004.provenance.json",
+  "shard_003of004.provenance.json"
+ ],
+ "n_records": 2714,
+ "coverage": {
+  "n_windows": 1357,
+  "n_eligible": 1051,
+  "fraction": 0.7745025792188651,
+  "min": 0.5,
+  "blocked": false
+ },
+ "reasons_by_tick": {
+  "1": {
+   "ok": 1142,
+   "off_lat": 2,
+   "off_head": 7,
+   "end_edge": 206,
+   "nonfinite": 0
+  },
+  "2": {
+   "ok": 874,
+   "off_lat": 138,
+   "off_head": 14,
+   "end_edge": 331,
+   "nonfinite": 0
+  }
+ },
+ "partial": true,
+ "controls": {
+  "K-B4": {
+   "PASS": true,
+   "cases": {
+    "straight": true,
+    "stationary_tie": true,
+    "lateral_cut": true,
+    "heading_cut": true,
+    "end_edge": true,
+    "loop": true
+   },
+   "run_at": "generation (every shard) and at the merge",
+   "n_shards_checked": 4
+  },
+  "K-B5": {
+   "PASS": true,
+   "max_pose_now_err_m": 0.0,
+   "max_pose_now_yaw_err_rad": 0.0,
+   "max_reanchor_vs_pose_now_m": 0.0,
+   "max_rel_transform_err_m": 5.991740031408453e-05,
+   "max_rel_transform_yaw_err_rad": 2.2870405769204183e-07,
+   "max_rel_transform_err_float64_m": 1.9108341302272608e-13,
+   "tol_m": 0.0001,
+   "n_records": 2714,
+   "n_skipped_nonfinite": 0,
+   "n_pairs": 692964,
+   "sample": "all records with a finite own pose and a logged row at r' (reason != nonfinite); no sampling, no seed",
+   "n_shards": 4,
+   "measured_on": "the float32 tensors the swap emits (reanchor_rows, cast to float32), against the logged float64 poses",
+   "log_pose_sha256_by_shard": [
+    "924d68aedbc836b563378810227b073cb874835651c012a06ad8a2bdd90a0a8e",
+    "5eebd1a471e57077f704a84c68e99cf15ff80346e16ca407511ce2206e386d14",
+    "b34d06abec82bf79a90c9b3f4a20052fe5aacd6c6aad835bee5cdbc4da0ef173",
+    "cbe8f83501266248ded0b434f1ef2844b45d2a793811fc49aad1cfe433d359b1"
+   ]
+  }
+ },
+ "generator": {
+  "acc_gain": 1.0,
+  "kappa_max": "0.2",
+  "path_exec": true,
+  "readout": "causal_g"
+ },
+ "warnings": [],
+ "bank_sha256": "feb88080793efc1391a32564d54de7be54a0b2daa34cb8e2a34efb88f413ca2a",
+ "manifest": "bank.json"
+}

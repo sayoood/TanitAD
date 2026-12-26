@@ -1,0 +1,68 @@
+{
+ "table_sha256": {
+  "proposals_sha256": "b258e50a722101c090861c6f1f0c26d05b38de966fffeb84f0ea17c3dce95007",
+  "full_C1_s0of2.jsonl": "9d1239a250c021b89480b0079f2d66ac7b319a3eaee73c80a3deac208b89b42e",
+  "full_C1_s1of2.jsonl": "77588849ce5a3080e5ec941f71ba1b52f380fdc04d406849416e8c73c99a99d0"
+ },
+ "n_parts": 1,
+ "partial_mode": true,
+ "tokens_covered": 20,
+ "tokens_expected": 12146,
+ "G0_TRK": {
+  "n_proposals": 1280,
+  "n_equal": 1280,
+  "n_mismatch": 0,
+  "expected_n_if_full": 777344,
+  "mismatches": [],
+  "pass": true
+ },
+ "corner_rebuild_check": {
+  "n_tokens": 20,
+  "max_abs_diff_m": 0.0,
+  "pass": true
+ },
+ "tracked_corner_array_sha256": {
+  "sha256": "c282cf7fb298c31bb13cfa8502fcf595a67a48c85790fb1cf2c201e6e0e414d6",
+  "dtype": "float64",
+  "shape": [
+   20,
+   64,
+   41,
+   4,
+   2
+  ],
+  "frame": "t0 rear-axle (ego), table token order"
+ },
+ "tracked_xyh_array_sha256": "bd46d6f796a9f3654f38460d7faa9c249caccdbaece7422e8981245079784f7f",
+ "C_TRK_LIVE": {
+  "n_proposals": 1280,
+  "disp_threshold_m": 0.01,
+  "share_max_point_disp_gt_thr": 1.0,
+  "n_gt_thr": 1280,
+  "max_disp_m": 1.8843516888203264,
+  "median_disp_m": 0.6381278467103104,
+  "share_d0_ne_d1": 0.0546875,
+  "n_d0_ne_d1": 70,
+  "note": "d1 = NAVSIM DAC rule on RAW states, d0 on TRACKED states, same polygons; the veto-verdict share under the TRUE field is this d0!=d1 share. Pose-only (AUXVETO constants) comparison is the reader's.",
+  "pass": true
+ },
+ "trk20_check": {
+  "skipped": false,
+  "n_tokens": 20,
+  "max_abs_diff_xy_m": 2.4210312332684225e-06,
+  "share_xy_diff_gt_1e-4": 0.0,
+  "max_abs_diff_heading_rad_mod_2pi": 6.715801559309398e-08,
+  "note": "trk20 is float32 (rel. eps ~6e-8 * |x|<=~100 m => ~1e-5 m); heading compared modulo 2pi"
+ },
+ "G0_TRK_DET": {
+  "n_tokens_required": 20,
+  "n_compared": 20,
+  "missing_in_det_or_full": [],
+  "states_bit_identical": true,
+  "d0_bit_identical": true,
+  "corner_sha256_full_subset": "a4ae78921dc38e4cc93a9fbca7b65fdcf297e4d9e36fafbb0887d873d86f4b8b",
+  "corner_sha256_det": "a4ae78921dc38e4cc93a9fbca7b65fdcf297e4d9e36fafbb0887d873d86f4b8b",
+  "pass": true
+ },
+ "verdict": "PASS [PARTIAL/SMOKE MODE: not the real gate]"
+}

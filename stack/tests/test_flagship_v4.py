@@ -217,6 +217,9 @@ def test_graft_tau_to_zero_makes_the_class_posterior_one_hot():
     """
     cfg = _small()
     cfg.seam_clamp, cfg.seam_fail = 1.0e9, 1.0e12  # isolate sharpness, not the clamp
+    # the head init is seeded: unseeded, 2 of 40 global seeds (4: dist, 14: lat) draw a near-tied class-logit pair that a 1e-4
+    # temperature cannot split (MEASURED 2026-12-08; the launch gate had admitted the test as flaky). The batch is seeded already.
+    torch.manual_seed(0)
     head = FlagshipV4Head(cfg).eval()
     _trained_grafts(head)
     b = _batch(cfg)

@@ -1,0 +1,7 @@
+#!/bin/bash
+# thor_strat.sh <arm r10bev|r10wps|floor> <tag rb|rw> <UP> -- MM 4a3d05, 2026-12-14: STRATEGIC family on Thor's CPU (nice 19, 2 threads), same program / inputs / estimator as the dev-box runs.
+set -u; J=$1; R=/home/nvidia/r8ns/nt/strat_mm; I=$R/FlyWheels/TanitAD_EvalFlyWheel/incoming; TR=/home/nvidia/r8ns/nt/thor_read; A=$TR/a1xc/navtest/xc/bridge_navtest
+export CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 PYTHONDONTWRITEBYTECODE=1 TANITAD_REPO=$R REFE_EVAL_DIR="$R/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval"
+export REFE_NAVTEST_EXPORT=/home/nvidia/r8ns/navtest/inputs/navtest_inputs.json.gz REFE_P2_TABLE=/nonexistent/not_used_by_s3fam.npz   # import-time defaults of command_adherence.py; s3fam passes --inputs itself
+run() { nice -n 19 /home/nvidia/venvs/tanitad-train/bin/python -I $I/2026-12-11-s3fam/code/s3fam.py --inputs /home/nvidia/r8ns/navtest/inputs/navtest_inputs.json.gz --seam-a $2/seam_$3.npz --seam-b $5/seam_$6.npz --name-a $1 --name-b $4 --label "$4 $6 minus $1 $3, navtest, EMA 21,837, both rolled on Thor" --out $R/out/s3fam_$7.json > $R/out/s3fam_$7.log 2>&1; echo "$7 rc=$? $(tail -n 1 $R/out/s3fam_$7.log | cut -c1-200)"; }
+if [ "$J" = floor ]; then run A1XC $A R8_LEGAL A1XC $A R8_LEGAL_s1 floor_a1xc_s1_minus_s0; else B=$TR/$J/navtest/$2/bridge_navtest; for s in R8_LEGAL R8_LEGAL_s1; do run A1XC $A $s $3 $B $s ${J}_minus_a1xc_$s; done; fi

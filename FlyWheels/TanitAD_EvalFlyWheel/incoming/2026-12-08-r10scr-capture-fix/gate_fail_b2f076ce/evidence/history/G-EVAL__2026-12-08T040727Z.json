@@ -1,0 +1,205 @@
+{
+ "schema": "tanitad.launch_gate/1",
+ "kind": "evidence",
+ "check": "G-EVAL",
+ "status": "FAIL",
+ "reasons": [
+  "the eval loader's STRICT load failed: Error(s) in loading state_dict for RefCV3Model:\n\tMissing key(s) in state_dict: \"core.decoder.r10_scr.mlp.0.weight\", \"core.decoder.r10_scr.mlp.0.bias\", \"core.decoder.r10_scr.mlp.2.weight\", \"core.decoder.r10_scr.mlp.2.bias\", \"core.decoder.r10_scr.mlp.4.weight\", \"core.decoder.r10_scr.mlp.4.bias\". "
+ ],
+ "binding": {
+  "profile": "r10scr",
+  "commit": "b2f076ce7d25bcf2076807f324e1e7ce53bb70f0",
+  "tree_sha256": "6eb28dca3ec95991f863fb1a126f3ec4fb5afb138c81b034c99e1b037418d482",
+  "argv_sha256": "24180384c2a307d12764342d3c86c810ffe036d410edc1266643823037f892ba"
+ },
+ "inputs_read": {
+  "--anchors": {
+   "kind": "file",
+   "bytes": 13477,
+   "sha256": "897099148d1b16eb109ad24516d1a1b9cc7d60d7a3ce71cd3f14beef33c1d63d",
+   "method": "sha256-v1"
+  },
+  "--agent-rig-extrinsics": {
+   "kind": "file",
+   "bytes": 39538341,
+   "sha256": "f2b7f3676b49f94f053487441a572cb6e7de217204d787f431a8fdaae20b80f4",
+   "method": "sha256-v1"
+  },
+  "--nav-compliance-tau-file": {
+   "kind": "file",
+   "bytes": 2566,
+   "sha256": "9fa7ca38b529bacfe79209c4bb9ccad039c7af284e5080f1c4f856ea46ebb5a3",
+   "method": "sha256-v1"
+  },
+  "--map-hires-class-weights": {
+   "kind": "file",
+   "bytes": 3046,
+   "sha256": "d70dec8087ed73ee6d4129b6fc6e0a97a350f826907462b6b251413ede488b67",
+   "method": "sha256-v1"
+  },
+  "--join-defect-masks": {
+   "kind": "file",
+   "bytes": 151824,
+   "sha256": "dde7a4cb862d11acf0a86535c12ca7039e27cfa6e036454a16c50790993a6149",
+   "method": "sha256-v1"
+  }
+ },
+ "host": {
+  "node": "thor6",
+  "platform": "Linux-6.8.12-tegra-aarch64-with-glibc2.39",
+  "python": "3.12.3",
+  "torch": "2.13.0+cu130",
+  "cuda": false
+ },
+ "arm": null,
+ "gate_sha256": "5180dbb9c33a9f7825892b08427827e4983a96f1514a969f00247f8ff881fed5",
+ "started_utc": "2026-12-08T04:06:46Z",
+ "details": {
+  "argv_local": {
+   "kept": {
+    "--anchors": "/home/nvidia/data/anchors/refc_anchors_6s_v0cond_alat_117.pt",
+    "--agent-rig-extrinsics": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json",
+    "--nav-compliance-tau-file": "/home/nvidia/data/refcv8/nav_compliance_tau_train4572.json",
+    "--map-hires-class-weights": "/home/nvidia/data/refcv7/map_hires_class_weights_train_100x30.json",
+    "--join-defect-masks": "/home/nvidia/r8ns/nt/launch_tree/stack/tanitad/configs/refcv8_join_label_defects_train4572.json"
+   },
+   "sentinel": {
+    "--v2-cache": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/v2-cache",
+    "--v7-labels": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/v7-labels",
+    "--eval-cache": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/eval-cache",
+    "--eval-labels": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/eval-labels",
+    "--speed-max-sidecar-v6-eval": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/speed-max-sidecar-v6-eval",
+    "--speed-max-sidecar-v6": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/speed-max-sidecar-v6",
+    "--agent-join": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/agent-join",
+    "--map-gt-root": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/map-gt-root",
+    "--join3d": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/join3d",
+    "--vis1-sidecar": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/vis1-sidecar",
+    "--clip-clock-sidecar": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/clip-clock-sidecar",
+    "--init-from": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/init-from",
+    "--r8-v9-labels": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/r8-v9-labels",
+    "--r8-v9-labels-eval": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/r8-v9-labels-eval",
+    "--nt-heldout": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/nt-heldout",
+    "--nt-token-table": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/nt-token-table",
+    "--r10-metric-cache": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/r10-metric-cache",
+    "--r10-pdm-code-dir": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/r10-pdm-code-dir",
+    "--r10-label-python": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/scratch/__gate_unread__/r10-label-python"
+   },
+   "dropped": {
+    "--trunk-compile": "the model job is CPU-only on every host; torch.compile wraps the backbone CALL only (module tree and state_dict unchanged) -- the eval loader drops it too"
+   }
+  },
+  "build_s": 19.4,
+  "model_params": 100598182,
+  "eval_loader": {
+   "path": "/home/nvidia/r8ns/nt/launch_tree_r10scr_b2f076ce7d25/stack/tanitad/eval/refcv7_loader.py",
+   "sha256": "1deccf0a1f607899b0e6ac904e97be249e4b4343103a763f099fc09a316ad790"
+  },
+  "eval_stamps": {
+   "path": "/home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/smoke/20261208T032857/config.json",
+   "sha256": "9fb0630a6160f492ad15e42bfef3ded901576808a5d6e3908bdf829ab6c4cd97",
+   "source": "this gate's smoke (the trainer's own config.json for THIS argv)",
+   "written_for_this_argv": true,
+   "argv_rule": {
+    "rule": "smoke_argv",
+    "smoke_steps": 100,
+    "smoke_departures": {
+     "--steps": 100,
+     "--grad-share-every/--grad-share-at": "{'--grad-share-every': '50', '--grad-share-at': '18700,24950'} -> every 50 at 50 (one reading inside the smoke, SPEC_REFCV8 3.2 item 5; its cost is excluded from s/step)",
+     "--r8-alloc-emit-start": "1000 -> 50 (emission switches ON mid-smoke, so the launch's emission switch runs inside G-LIVE)",
+     "--snapshot-steps": "15598,18717,21837,24956 -> 100 (steps past the smoke dropped, the smoke's last step added: the snapshot write runs inside G-LIVE)"
+    }
+   },
+   "used_keys": [
+    "ablate_frames",
+    "admission_sigma_m",
+    "agent_join",
+    "agent_join_digest",
+    "agent_join_stats",
+    "anchors",
+    "argv_effective",
+    "arm",
+    "conflict_detector",
+    "cudnn_benchmark",
+    "data_order",
+    "declared_vs_built",
+    "effective_weights",
+    "ego",
+    "ema",
+    "frame_batch_bytes_est",
+    "goal_provenance",
+    "goal_tau_steps",
+    "grad_reach_logging",
+    "horizons",
+    "image_hw",
+    "init_from",
+    "label_clock",
+    "lr_factor_probe",
+    "lr_schedule",
+    "map_hires",
+    "max_speed_input",
+    "max_speed_mode",
+    "max_speed_stats",
+    "nav_args",
+    "nav_args_stats",
+    "nav_cmd_derivation",
+    "nav_from_v7",
+    "nav_from_v7_stats",
+    "nt_decide",
+    "p3_wp_index_warm_restart",
+    "param_breakdown",
+    "pose_sync",
+    "provenance_roles",
+    "r10_bev_labels",
+    "r10_bev_sem",
+    "r10_bev_warm_restart",
+    "r10_light_census",
+    "r10_light_labels",
+    "r10_redhold_census",
+    "r10_redhold_labels",
+    "r10_scorer",
+    "r10_warm_restart",
+    "r10_wps",
+    "r10_wps_labels",
+    "r10_wps_warm_restart",
+    "r8_speed_derivation",
+    "r9_alloc_force",
+    "refcv6_max_speed",
+    "refcv6_perception",
+    "refcv6_tactical",
+    "refcv8",
+    "refcv9",
+    "registered_delta",
+    "require_parity",
+    "rig_rung",
+    "seams",
+    "seed",
+    "selection",
+    "size",
+    "slot_refine",
+    "speed_max_derivation",
+    "speed_max_derivation_v6",
+    "synth_clip_ids_from_labels",
+    "tac_goal_stats",
+    "tac_vocab_version",
+    "trunk_bn_recalib",
+    "trunk_memory_levers",
+    "u8_batches",
+    "v2_cache",
+    "v2_parity",
+    "v7_labels",
+    "vis1",
+    "w_tac_goal",
+    "withheld_bank",
+    "wsd_branch",
+    "wsd_decay_steps"
+   ]
+  },
+  "trainer_requires_grad_matched_to_loader": true,
+  "child": {
+   "tanitad": "/home/nvidia/r8ns/nt/launch_tree_r10scr_b2f076ce7d25/stack/tanitad/__init__.py",
+   "torch": "2.13.0+cu130",
+   "cuda": false
+  }
+ },
+ "finished_utc": "2026-12-08T04:07:27Z"
+}

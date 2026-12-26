@@ -1,0 +1,76 @@
+{
+ "schema": "tanitad.r10_s3_warm_rehearsal/1",
+ "arm": "h",
+ "ckpt": "C:\\Users\\Admin\\s3rehearse\\a1\\ckpt.pt",
+ "ckpt_md5": "ab27768c25eddeea4c0d39d15589a89d",
+ "a1_step": 12478,
+ "argv_departures": {
+  "synthetic": [
+   "--anchors",
+   "--agent-rig-extrinsics",
+   "--map-hires-class-weights"
+  ],
+  "sentinel_unread": [
+   "--v2-cache",
+   "--v7-labels",
+   "--eval-cache",
+   "--eval-labels",
+   "--speed-max-sidecar-v6-eval",
+   "--speed-max-sidecar-v6",
+   "--agent-join",
+   "--map-gt-root",
+   "--join3d",
+   "--vis1-sidecar",
+   "--clip-clock-sidecar",
+   "--init-from",
+   "--r8-v9-labels",
+   "--r8-v9-labels-eval",
+   "--nt-token-table",
+   "--r10-str-labels"
+  ],
+  "to_repo": [
+   "--nav-compliance-tau-file",
+   "--join-defect-masks",
+   "--nt-heldout"
+  ],
+  "dropped": [
+   "--trunk-compile"
+  ],
+  "added": [
+   "--device cpu",
+   "--no-trunk-pretrained"
+  ]
+ },
+ "synthetic": {
+  "r10_hier_const": false,
+  "anchors": true,
+  "extrinsics": true,
+  "class_weights": true,
+  "batch": true
+ },
+ "dirs": {
+  "workdir": "C:\\Users\\Admin\\s3rehearse\\tree\\rehearsal_inputs_h"
+ },
+ "build_s": 2.5,
+ "n_params_built": 101219115,
+ "verdict": "FAIL",
+ "failure": {
+  "type": "SystemExit",
+  "message": "[r10-s3] optimiser group 1: the checkpoint has 506 tensors, the built group has 520 non-union tensors -- refusing to re-key by position"
+ },
+ "warm_partial": {
+  "admitted": [
+   "r10_tgp"
+  ],
+  "preamble": {
+   "ema_resume": true,
+   "map_dose_ctl": false
+  },
+  "needs_warm_restart": true,
+  "carried_groups_before": {
+   "r10_tgp": false
+  },
+  "proposed_fix_applied": false
+ },
+ "total_s": 5.4
+}

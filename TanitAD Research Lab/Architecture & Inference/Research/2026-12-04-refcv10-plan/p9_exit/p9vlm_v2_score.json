@@ -1,0 +1,126 @@
+{
+ "design": "v2",
+ "n_events": 2112,
+ "V0": {
+  "records": 8448,
+  "records_expected": 8448,
+  "frac": 1.0,
+  "mass_median": 0.99999,
+  "pass": true,
+  "throughput_stop_note": "check run_main.log for 'THROUGHPUT STOP' (grep -c): must be 0"
+ },
+ "V1": {
+  "n": 45,
+  "rate": 0.4888888888888889,
+  "ci95": [
+   0.3409090909090909,
+   0.6444444444444445
+  ],
+  "pass": false
+ },
+ "V2": {
+  "n": 1727,
+  "rate": 0.18934568616097278,
+  "ci95": [
+   0.1695296245646025,
+   0.21014275553497141
+  ],
+  "pass": false
+ },
+ "V3": {
+  "train_clips_with_exit": 319,
+  "pass": true
+ },
+ "V4": {
+  "outside_clips_with_exit": 65,
+  "outside_clips": 239,
+  "pass": true
+ },
+ "V5": {
+  "n": 45,
+  "rate": 0.24444444444444444,
+  "ci95": [
+   0.13043478260869565,
+   0.37777777777777777
+  ],
+  "pass": false,
+  "RED_if_fail": "the call is not read from the pixels; every other bar is void"
+ },
+ "ARM_PASS": false,
+ "diagnostics": {
+  "auc_pexit_pos_vs_neg": 0.7429968474554461,
+  "side_agreement_on_exit_calls": 0.5694760820045558,
+  "calls_on_unlabeled": {
+   "n": 45,
+   "rate": 0.4444444444444444,
+   "ci95": [
+    0.2856366459627329,
+    0.5962499999999995
+   ]
+  },
+  "shift_flip_share_calibrated": 0.24289772727272727,
+  "shift_flip_share_uncalibrated": 0.9204545454545454,
+  "per_shift_exit_call_rate_uncalibrated": [
+   0.02462121212121212,
+   0.00946969696969697,
+   0.9285037878787878,
+   0.11789772727272728
+  ],
+  "per_shift_exit_call_rate_calibrated": [
+   0.2703598484848485,
+   0.12310606060606061,
+   0.2547348484848485,
+   0.27509469696969696
+  ],
+  "event_call_option_distribution_calibrated": {
+   "EXIT_L": 144,
+   "EXIT_R": 295,
+   "NONE": 1673,
+   "UNSURE": 0
+  },
+  "argmax_letter_counts_by_shift_AtoD": [
+   [
+    2,
+    50,
+    2060,
+    0
+   ],
+   [
+    6,
+    2092,
+    0,
+    14
+   ],
+   [
+    193,
+    0,
+    1523,
+    396
+   ],
+   [
+    0,
+    83,
+    166,
+    1863
+   ]
+  ],
+  "shift_average_only_no_calibration": {
+   "V1": {
+    "n": 45,
+    "rate": 0.08888888888888889,
+    "ci95": [
+     0.022222222222222223,
+     0.17777777777777778
+    ]
+   },
+   "V2": {
+    "n": 1727,
+    "rate": 0.03126809496236248,
+    "ci95": [
+     0.02182528566890879,
+     0.04154865197737588
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,115 @@
+mutation delete_override_line: stack/scripts/refc_v3_train.py
+OLD: item["tac_goal_y"], item["tac_goal_w"] = _r10l.override_goal(self._r10_light, int(ep.episode_id), item["tac_goal_y"], item["tac_goal_w"], _x8)
+NEW: pass  # MUTATION: the override line deleted
+rc=1 (RED expected)
+failed tests: ['test_attach_dataset_joins_every_window_and_item_carries_the_override', 'test_the_override_touches_ONLY_cell_17_and_off_is_bit_identical', 'test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop', 'test_GREEN_a_positive_batch_has_a_nonzero_gradient_on_the_TL_RED_query_and_a_w0_control_is_EXACTLY_zero', 'test_the_masked_off_class_is_the_dead_override_exactly_zero_gradient_even_with_a_positive']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+.................F.F..FFF............                                    [100%]
+================================== FAILURES ===================================
+____ test_attach_dataset_joins_every_window_and_item_carries_the_override _____
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2973/test_attach_dataset_joins_ever0')
+
+    def test_attach_dataset_joins_every_window_and_item_carries_the_override(tmp_path):
+        ds = _ds()
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 0)], now_row=_k(ds))
+        cen = R.attach_dataset(ds, _args_on(p, md5), SID2CLIP)
+        assert cen["n_windows"] == 2 and cen["n_labelled"] == 2 and cen["frac"] == 1.0 and cen["pos"] == 1 and cen["neg"] == 0 and cen["now_row"] == _k(ds)
+        ia, ib = ds[0], ds[1]
+>       assert float(ia["tac_goal_y"][IDX]) == 1.0 and float(ia["tac_goal_w"][IDX]) == 1.0                # the positive window
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (0.0 == 1.0)
+E        +  where 0.0 = float(tensor(0.))
+
+tests\test_r10_light_labels.py:247: AssertionError
+_______ test_the_override_touches_ONLY_cell_17_and_off_is_bit_identical _______
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2973/test_the_override_touches_ONLY0')
+
+    def test_the_override_touches_ONLY_cell_17_and_off_is_bit_identical(tmp_path):
+        base = _ds()
+        ref = [base[i] for i in (0, 1)]
+        off = _ds()                                                                                       # lever OFF: ds._r10_light unset
+        assert getattr(off, "_r10_light", None) is None
+        for i in (0, 1):
+            got = off[i]
+            assert set(got) == set(ref[i]) and all(_eq(got[k], ref[i][k]) for k in got)           # bit-identical, every key
+        on = _ds()
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)], now_row=_k(on))
+        R.attach_dataset(on, _args_on(p, md5), SID2CLIP)
+        for i in (0, 1):
+            got = on[i]
+            assert set(got) == set(ref[i])
+            for k in got:
+                if k in ("tac_goal_y", "tac_goal_w"):
+                    keep = torch.arange(22) != IDX
+                    assert torch.equal(got[k][keep], ref[i][k][keep])                                     # the other 21 cells: the release's own bits
+                else:
+                    assert _eq(got[k], ref[i][k])
+>       assert float(on[0]["tac_goal_w"][IDX]) == 1.0 and float(on[1]["tac_goal_w"][IDX]) == 1.0 and float(on[1]["tac_goal_y"][IDX]) == 0.0
+E       assert (0.0 == 1.0)
+E        +  where 0.0 = float(tensor(0.))
+
+tests\test_r10_light_labels.py:285: AssertionError
+___ test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop ___
+
+    def test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop():
+        src = inspect.getsource(T.train)
+        i_cen = src.index("_cen8 = r8train.v9_goal_census(")
+        i_att = src.index("_r10l.attach_dataset(ds, args,")
+        i_pat = src.index("_cen8 = _r10l.patch_census(_cen8, _r10l_stats)")
+        i_msk = src.index("_msk8 = _tac_goal_head.mask_report(_cen8)")
+        i_mod = src.index("_r10l.attach_model(model, args, _r10l_stats)")
+        assert i_cen < i_att < i_pat < i_msk < i_mod                                                      # the patch reaches the census BEFORE the mask is derived
+        assert "_r10l_stats = {}" in src and '"r10_light_labels": (_r10l.stamp(model, args)' in src
+        full = inspect.getsource(T)
+        for needle in ("_r10l.add_arguments(g8)", "_r10l.pin_args(args)", "_r10l.register_dvb_levers(_dvb.register)",
+                       "_r10l.override_goal(self._r10_light, int(ep.episode_id), item[\"tac_goal_y\"], item[\"tac_goal_w\"], _x8)",
+                       "_r10l.telemetry(batch[\"tac_goal_y\"]"):
+>           assert needle in full, needle
+E           AssertionError: _r10l.override_goal(self._r10_light, int(ep.episode_id), item["tac_goal_y"], item["tac_goal_w"], _x8)
+E           assert '_r10l.override_goal(self._r10_light, int(ep.episode_id), item["tac_goal_y"], item["tac_goal_w"], _x8)' in '"""REF-C v3 trainer � the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n'
+
+tests\test_r10_light_labels.py:334: AssertionError
+_ test_GREEN_a_positive_batch_has_a_nonzero_gradient_on_the_TL_RED_query_and_a_w0_control_is_EXACTLY_zero _
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2973/test_GREEN_a_positive_batch_ha0')
+
+    def test_GREEN_a_positive_batch_has_a_nonzero_gradient_on_the_TL_RED_query_and_a_w0_control_is_EXACTLY_zero(tmp_path):
+        ds = _ds()
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 0)], now_row=_k(ds))                       # A: a labelled positive; B: w = 0 (the control window)
+        R.attach_dataset(ds, _args_on(p, md5), SID2CLIP)
+        mask_only_tl = TG.mask_report({t: dict(_census()[t], pos=0, neg=0) for t in T.v7l.TAC_GOAL_TOKENS} | {"TRAFFIC_LIGHT_REACT_RED": R.patch_census(_census(), {"n_windows": 100, "pos": 16, "neg": 84})["TRAFFIC_LIGHT_REACT_RED"]})
+        assert [t for t, m in zip(T.v7l.TAC_GOAL_TOKENS, mask_only_tl["mask"]) if m] == ["TRAFFIC_LIGHT_REACT_RED"]    # a mask that derives from the patched census: ONLY cell 17 live
+        pos_batch = torch.utils.data.default_collate([ds[0]])
+        ctl_batch = torch.utils.data.default_collate([ds[1]])
+        dec = _dec()
+        l1, n1, gq, gv = _tl_term_and_grads(dec, pos_batch, mask_only_tl["mask"])
+>       assert n1 == 1 and l1 > 0.0
+E       assert (0 == 1)
+
+tests\test_r10_light_labels.py:375: AssertionError
+_ test_the_masked_off_class_is_the_dead_override_exactly_zero_gradient_even_with_a_positive _
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2973/test_the_masked_off_class_is_t0')
+
+    def test_the_masked_off_class_is_the_dead_override_exactly_zero_gradient_even_with_a_positive(tmp_path):
+        """The trap, behaviourally: the override IS in the batch, the mask is the UNPATCHED NAVSIM one -> the loss multiplies it by 0 -> a zero gradient."""
+        ds = _ds()
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)], now_row=_k(ds))
+        R.attach_dataset(ds, _args_on(p, md5), SID2CLIP)
+        batch = torch.utils.data.default_collate([ds[0]])
+>       assert float(batch["tac_goal_w"][0, IDX]) == 1.0 and float(batch["tac_goal_y"][0, IDX]) == 1.0
+E       assert (0.0 == 1.0)
+E        +  where 0.0 = float(tensor(0.))
+
+tests\test_r10_light_labels.py:390: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_light_labels.py::test_attach_dataset_joins_every_window_and_item_carries_the_override
+FAILED tests/test_r10_light_labels.py::test_the_override_touches_ONLY_cell_17_and_off_is_bit_identical
+FAILED tests/test_r10_light_labels.py::test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop
+FAILED tests/test_r10_light_labels.py::test_GREEN_a_positive_batch_has_a_nonzero_gradient_on_the_TL_RED_query_and_a_w0_control_is_EXACTLY_zero
+FAILED tests/test_r10_light_labels.py::test_the_masked_off_class_is_the_dead_override_exactly_zero_gradient_even_with_a_positive
+5 failed, 32 passed in 14.36s

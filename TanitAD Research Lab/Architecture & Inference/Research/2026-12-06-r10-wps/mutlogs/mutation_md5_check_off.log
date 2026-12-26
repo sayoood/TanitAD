@@ -1,0 +1,64 @@
+mutation md5_check_off: stack/tanitad/refs/refcv10_wps_labels.py
+OLD: if self.md5 != str(expect_md5).strip().lower():
+NEW: if False:  # MUTATION: the md5 check flipped off
+rc=1 (RED expected)
+failed tests: ['test_store_roundtrip_md5_is_reproducible_and_every_refusal', 'test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s...F........................F.......                                 [100%]
+================================== FAILURES ===================================
+_________ test_store_roundtrip_md5_is_reproducible_and_every_refusal __________
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2994/test_store_roundtrip_md5_is_re0')
+
+    def test_store_roundtrip_md5_is_reproducible_and_every_refusal(tmp_path):
+        rng = np.random.default_rng(1)
+        drv = [(rng.random(L.FRAME.shape) > 0.5) for _ in range(3)]
+        boxes = [[rng.random((rng.integers(0, 4), 5)).astype(np.float32) for _ in range(L.N_FRAMES)] for _ in range(3)]
+        boxes[0][0] = np.ones((2, 5), np.float32)
+        a = L.write_store(tmp_path / "a.zip", ["z", "y", "x"], ["cz", "cy", "cx"], drv, boxes, {"now_row": 9})
+        b = L.write_store(tmp_path / "b.zip", ["z", "y", "x"], ["cz", "cy", "cx"], drv, boxes, {"now_row": 9})
+        assert a["md5"] == b["md5"], "the same inputs must give the same bytes"
+        c = L.write_store(tmp_path / "c.zip", ["x", "y", "z"], ["cx", "cy", "cz"], drv[::-1], boxes[::-1], {"now_row": 9})
+        assert c["md5"] == a["md5"], "row order of the inputs must not matter (sorted by token)"
+        st = L.WpsStore(a["path"], a["md5"])
+        assert len(st) == 3 and st.k_max == a["k_max"] and st.now_row == 9
+        assert np.array_equal(st.drivable("cz"), drv[0].astype(np.uint8)) and np.array_equal(st.boxes("cz", 1), boxes[0][0])
+>       with pytest.raises(SystemExit, match="md5 mismatch"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_wps.py:252: Failed
+____ test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5 ____
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2994/test_RED_attach_dataset_refuse0')
+
+    def test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5(tmp_path):
+        _, cfg = _build()
+        ds = _ds(cfg)
+        clips = [CLIP, CLIP + "-b"]
+        sid2clip = {int(ds.episodes[i].episode_id): c for i, c in enumerate(clips)}
+        st1, _k = _store(tmp_path, ds, clips[:1])
+        with pytest.raises(SystemExit, match="covers"):
+            W.attach_dataset(ds, _ns(st1), sid2clip)
+        st2, _k = _store(tmp_path, ds, clips, row=3)
+        with pytest.raises(SystemExit, match="not at the label's instant"):
+            W.attach_dataset(ds, _ns(st2), sid2clip)
+        st3, _k = _store(tmp_path, ds, clips)
+>       with pytest.raises(SystemExit, match="md5 mismatch"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_wps.py:530: Failed
+============================== warnings summary ===============================
+tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+  F:\p1wps_work\muttree\stack\tests\test_r10_wps.py:370: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(on["loss"] - zero["loss"]) == pytest.approx(2.5 * float(on["r10_wps"]), rel=1e-5, abs=1e-6)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_store_roundtrip_md5_is_reproducible_and_every_refusal
+FAILED tests/test_r10_wps.py::test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5
+2 failed, 37 passed, 1 skipped, 1 warning in 42.13s

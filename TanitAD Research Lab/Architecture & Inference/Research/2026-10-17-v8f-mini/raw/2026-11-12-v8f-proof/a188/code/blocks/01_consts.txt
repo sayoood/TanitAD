@@ -1,0 +1,30 @@
+B2 = "D:/tanitad"
+ROOT = B2 + "/a188"
+P185 = B2 + "/a185b2"                         # ADD185's root on box 2: tree, inputs and RH_s0 are REUSED IN PLACE from here (read only, never written)
+P187 = B2 + "/a187"                           # ADD187's root on box 2 (its run records are read only)
+CODE = ROOT + "/code"
+TREE = P185 + "/tree_a184"                    # ADD185's tree (873 files = expected_tree.json), read only
+RUN = ROOT + "/run_a188"
+SRC_ARGV = CODE + "/src_argv"                 # the two box-2 argv of the parents this card renders from (sha pinned in SRC_ARGV_SHA.json)
+CACHE_DIR = B2 + "/cache_union"               # <CACHE_DIR>/train/{manifest.jsonl, clips/}: ADD185's union cache, read only
+CACHE_MANIFEST = CACHE_DIR + "/train/manifest.jsonl"
+CACHE_MANIFEST_SHA = "86024091430ba6fa17308177501853c8b7aee614ee0a5fd15f3e211580f5d473"      # the pod's cache_union manifest: byte-identical
+EXPECTED_TREE = CODE + "/expected_tree.json"
+A185_RUN = P185 + "/run_a185b2"               # ADD185's run folder on box 2 (read only)
+A185_PASS = A185_RUN + "/selfcheck/C0R0Bb_s0/PASS.json"          # tree, key-file, cache and argv bindings of ADD185's seed-100 control
+A185_RECORD = A185_RUN + "/runs/C0R0Bb_s0/RUN_RECORD.json"
+A185_DONE = A185_RUN + "/A185B2_CHAIN.DONE"
+A185_ARGV_DIR = A185_RUN + "/argv"
+A187_RUN = P187 + "/run_a187"                 # ADD187's run folder on box 2 (read only); its chain marker is NOT read (the chain stops after C0R0Bc_s0 on purpose)
+A187_PASS = A187_RUN + "/selfcheck/C0R0Bc_s0/PASS.json"
+A187_RECORD = A187_RUN + "/runs/C0R0Bc_s0/RUN_RECORD.json"
+A187_ARGV_DIR = A187_RUN + "/argv"
+PY = B2 + "/venv/Scripts/python.exe"
+BUSY = B2 + "/rhacc10k/BOX2_BUSY.txt"         # the box-2 busy file of the queue (box2_*_queue.py writes P['busy'] = <root>/BOX2_BUSY.txt)
+BUDGET_S = 10800.0                            # the card's 3 GPU-h stop line
+BUDGET_H = BUDGET_S / 3600.0
+DISK_FLOOR_GIB = 2.0                          # free space on D: below this refuses (box 2 had 4.5 GiB; two runs + smoke need about 0.4 GiB)
+GPU_IDLE_MIB = int(os.environ.get("B2_GPU_IDLE_MIB", "3000"))      # the PI's desktop holds ~1.4-1.9 GB; a trainer starts only below this
+GPU_NAME = "RTX 4060 8 GB"
+PEAK = {"mib": None, "base": 0, "n": 0}
+OWNER = "A188"

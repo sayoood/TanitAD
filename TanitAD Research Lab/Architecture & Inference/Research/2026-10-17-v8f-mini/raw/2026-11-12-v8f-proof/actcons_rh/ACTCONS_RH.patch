@@ -1,0 +1,771 @@
+diff -ruN --strip-trailing-cr a/stack/scripts/v8f_mini_train.py b/stack/scripts/v8f_mini_train.py
+--- a/stack/scripts/v8f_mini_train.py	2026-11-28 17:57:40.616097900 +0100
++++ b/stack/scripts/v8f_mini_train.py	2026-11-28 17:57:40.666028900 +0100
+@@ -48,6 +48,7 @@
+ from tanitad.data import v8f_t2bank as TB  # noqa: E402       PREREG_T2_DAGGER: the T2 own-state bank + the whole-sample swap (`--t2-bank-p 0` = no bank is read and nothing is applied)
+ from tanitad.data import v8f_recover as R  # noqa: E402      PREREG_RECOVER_FT: the recovery perturbation + its TRAIN-bank deviation table (`--recover-p 0` = nothing is built and nothing is applied)
+ from tanitad.models import v8f_mini as M  # noqa: E402
++from tanitad.models import act_cons_rh as ACR  # noqa: E402      PREREG_V8F_PROOF_ADD157 ACTCONS-RH: the action-consistency term read through a FROZEN L2 gap probe (training only; no module, no key, no cfg field)
+ 
+ PKG = os.path.join(REPO, "TanitAD Research Lab", "Architecture & Inference", "Research", "2026-10-17-v8f-mini")
+ #: PREREG_V8F_DAGGER K-B3: the eval-141 clip list the own-state bank must be disjoint from (the same file the bank generator is given as --eval-grid; the trainer takes no flag for it)
+@@ -140,6 +141,10 @@
+     # requires_grad False; `data:v10_md5` = the release md5 in ACCEPTED_V10_TRAIN_MD5 AND the md5 the loader hashed. argv -> make_config -> the BUILT model -> declared_vs_built (bad_oband) -> oband_probe (G-LIVE) -> the loop.
+     "w_op": "cfg:w_op", "w_tac_traj": "cfg:w_tac_traj",
+     "t_stok_dir": "data:stok", "t_stok_shuffle": "data:stok", "freeze": "lever:frozen", "v10_md5": "data:v10_md5",
++    # PREREG_V8F_PROOF_ADD157 (ACTCONS-RH): `data:act_cons` = read back from the BUILT record info["act_cons"] (ACR.build_record: the LOADED probe file, its sha256, width and base checkpoint, the start set, the reads)
++    # argv -> ACR.load_probe (sha256 + width + base sha == the init checkpoint's) -> info["act_cons"] -> declared_vs_built (bad_act_cons) -> act_cons_probe (G-LIVE: gradient reach, exact zeros, all-invalid control,
++    # total(W) - total(0) == W x term) -> ACR.apply_act_cons in the loop (ONE line; a deleted line raises ZZACT-CONS-NOT-APPLIEDZZ)
++    "w_act_cons": "data:act_cons", "act_cons_probe": "data:act_cons", "act_cons_probe_sha256": "data:act_cons", "act_cons_max": "data:act_cons",
+ }
+ 
+ LORA_PARSER_DEFAULTS = {"lora_r": 32, "lora_alpha": 32.0, "lora_targets": "q,v", "lora_lr": None, "frames_root": None, "accum": 1, "enc_ckpt": False}
+@@ -166,6 +171,17 @@
+     ap.add_argument("--w-acc", dest="w_acc", type=float, default=0.0,
+                     help="PREREG_V8F_OACC: the weight of the acceleration-matching term on O's plan (the second difference on the 0.2 s grid, origin knot included, of O's plan minus the GT's, squared, mean over the GT-valid steps). "
+                          "0.0 (default) = the term is not in the loss = every earlier arm, bit for bit. > 0 = OACC's X: the value comes from the PREREG's rule (v8f_mini_eval_oacc.py wacc), is written into the argv and never tuned")
++    ap.add_argument("--w-act-cons", dest="w_act_cons", type=float, default=0.0,
++                    help="ACTCONS-RH (PREREG_V8F_PROOF_ADD157): W > 0 adds W x term to the loss. term = mean over the valid (sample, start frame s in 0, 2, 4) pairs and T = 1.2 s / 2.0 s of | g(offset rollout) - g(logged rollout) + 0.5 d T^2 | [m]: "
++                         "the LEVEL-2 predictor is rolled 5 steps (context 1) from the DETACHED level-2 state of frame s under the macro actions of the logged level-1 actions (no gradient) and of the same actions + one offset "
++                         "d ~ U(-max, +max) m/s2 per sample on the acceleration channel (gradient); g = the FROZEN linear gap probe of --act-cons-probe. Valid: a label lead at frame s (0 to 60 m), a real frame, ego speed >= 2 x max. "
++                         "Refused with --dagger-p / --ego-perturb-p / --recover-p / --t2-bank-p > 0 (they rewrite the logged actions). Training only. Default 0.0 = the RH trainer, bit for bit")
++    ap.add_argument("--act-cons-probe", dest="act_cons_probe", default=None,
++                    help="ACTCONS-RH: the frozen L2 gap probe file (ACR.save_probe: w [wm_dim], b, meta.base_sha256 = the init checkpoint's sha256). Required with --w-act-cons > 0, refused without it")
++    ap.add_argument("--act-cons-probe-sha256", dest="act_cons_probe_sha256", default=None,
++                    help="ACTCONS-RH: the declared sha256 of --act-cons-probe; the LOADED file must hash to it")
++    ap.add_argument("--act-cons-max", dest="act_cons_max", type=float, default=ACR.ACT_CONS_MAX_DEFAULT,
++                    help="ACTCONS-RH: the half-width of the offset range [m/s2] and (x 2.0 s) the speed bound of a valid start. Default 1.5. A value other than the default needs --w-act-cons > 0")
+     ap.add_argument("--launch-intent-w", dest="launch_intent_w", type=float, default=0.0,
+                     help="PREREG_V8F_LAUNCH_INTENT: W, the EXTRA weight on O's along-track distance over knots 1-12 (tau 0.2-2.4 s, the executed horizon at m = 10) for GT-launch TRAIN samples (the LOGGED v0 < 6 m/s and the GT chord speed over the "
+                          "last 0.2 s of the 6 s horizon >= v0 + 1 m/s; label-side, nothing of it is read at inference). The term is W x the along-axis, knots 1-12 slice of ADE's own per-knot distance, on launch samples only: on a launch sample that slice "
+@@ -1640,6 +1656,50 @@
+     return res
+ 
+ 
++def bad_act_cons(a, cfg, model, data_info) -> list:
++    """PREREG_V8F_PROOF_ADD157 (G-DVB): the four ACTCONS-RH flags read back from the BUILT record ``info["act_cons"]`` (ACR.build_record, written only after ACR.load_probe accepted the file).
++    W = 0 (off): no record may exist, and --act-cons-probe / --act-cons-probe-sha256 must be absent and --act-cons-max the default (declared, builds nothing = refused).
++    W > 0: the record equals every declared value (weight, max, the probe path AND the sha256 the loader hashed), the model can run the term, and the stages that rewrite the logged actions are off."""
++    rec = (data_info or {}).get("act_cons")
++    bad = []
++    if not (math.isfinite(a.w_act_cons) and a.w_act_cons >= 0.0):
++        bad.append(f"w_act_cons {a.w_act_cons!r} must be a finite number >= 0")
++    if not (math.isfinite(a.act_cons_max) and a.act_cons_max > 0.0):
++        bad.append(f"act_cons_max {a.act_cons_max!r} must be a finite number > 0")
++    if a.w_act_cons == 0.0:
++        if rec:
++            bad.append("w_act_cons 0 declared but an act-cons stage was built")
++        if a.act_cons_probe or a.act_cons_probe_sha256:
++            bad.append("--act-cons-probe / --act-cons-probe-sha256 declared with --w-act-cons 0: a lever that is declared and does nothing")
++        if a.act_cons_max != ACR.ACT_CONS_MAX_DEFAULT:
++            bad.append(f"act_cons_max {a.act_cons_max} declared with --w-act-cons 0: a lever that is declared and does nothing")
++        return bad
++    bad += ACR.check_buildable(cfg, model)
++    if not a.act_cons_probe:
++        bad.append("w_act_cons > 0 declared without --act-cons-probe: the term has no gap read")
++    if not rec:
++        return bad + [f"w_act_cons > 0 declared but no act-cons stage was built ({(data_info or {}).get('act_cons_refused')})"]
++    for k in ("w_act_cons", "act_cons_max", "act_cons_probe", "act_cons_probe_sha256"):
++        if rec.get(k) != getattr(a, k):
++            bad.append(f"{k}: declared {getattr(a, k)!r} but built {rec.get(k)!r}")
++    if rec.get("starts") != ACR.valid_starts(cfg.hmax) or not rec.get("starts") or rec.get("l2_k") != ACR.L2_K or rec.get("level") != 2:
++        bad.append(f"act_cons: built level {rec.get('level')} k {rec.get('l2_k')} from starts {rec.get('starts')}, expected level 2 k {ACR.L2_K} from {ACR.valid_starts(cfg.hmax)}")
++    if rec.get("probe_width") != int(cfg.wm_dim):
++        bad.append(f"act_cons: probe width {rec.get('probe_width')} != wm_dim {cfg.wm_dim}")
++    want_base = ((data_info or {}).get("init_ckpt") or {}).get("sha256")
++    if rec.get("probe_base_sha256") != want_base:
++        bad.append(f"act_cons: the probe was fitted on base {rec.get('probe_base_sha256')}, the run starts from {want_base}")
++    if not rec.get("start_state_detached") or rec.get("probe_is_parameter"):
++        bad.append("act_cons: the start state must be detached and the probe must not be a parameter")
++    for flag in ("ego_perturb_p", "dagger_p", "recover_p", "t2_bank_p"):
++        val = getattr(a, flag, 0.0) or 0.0
++        if val != 0.0:
++            bad.append(f"w_act_cons > 0 with --{flag.replace('_', '-')} {val}: the term reads the LOGGED actions, which that stage rewrites")
++    if a.encoder != "cache" or a.wm_only or a.wm_windows == "wmonly":
++        bad.append("w_act_cons is built for the cached-token full loss only (not --encoder lora, --wm-only or --wm-windows wmonly)")
++    return bad
++
++
+ def declared_vs_built(a, cfg, model, opt, data_info, enc=None, ego=None, sched=None, dag=None, comp=None, rec=None, t2b=None) -> list:
+     """Return the list of mismatches (empty = pass). Each flag is checked against what was BUILT, by FLAG_CHECKS kind."""
+     bad = bad_encoder(a, enc, data_info)
+@@ -1654,6 +1714,7 @@
+     bad += bad_oband(a, cfg, model, data_info)                                                   # PREREG_V8F_OTBAND: the band split, the band weights, the strategic token, --freeze and --v10-md5 read back from the BUILT model and data
+     bad += bad_dagger(a, dag, model.cfg, data_info)                                              # PREREG_V8F_DAGGER: --dagger-p / --dagger-bank / --dagger-seed read back from the BUILT swap
+     bad += bad_ego_dagger(a, comp, ego, dag)                                                     # AMEND1 section 1: --ego-perturb-with-dagger read back from the BUILT stage
++    bad += bad_act_cons(a, cfg, model, data_info)                                                # PREREG_V8F_PROOF_ADD157: the four ACTCONS-RH flags read back from the BUILT record (the LOADED probe) and the refused combinations
+     parser_dests = {act.dest for act in build_parser()._actions if act.dest != "help"}
+     missing = sorted(parser_dests - set(FLAG_CHECKS))
+     if missing:
+@@ -3234,6 +3295,69 @@
+ 
+ 
+ # ------------------------------------------------------------------------------------------------ main
++def act_cons_stage(batch: dict, ACL: dict):
++    """PREREG_V8F_PROOF_ADD157: ``ac_gap`` [B, F] of the window frames (the join's row-aligned lead gap; NaN = no lead / no label), looked up by the sample's clip index and cache step. Called BEFORE any ego stage."""
++    return ACR.window_lead_gap(batch, ACL["gap"], ACL["off"], ACL["n"])
++
++
++def act_cons_probe(model, batch, cfg, a, probe_ac) -> dict:
++    """G-LIVE for ACTCONS-RH on a COPY of the model on the CPU and the real probe batch, through the SAME call the loop makes (ACR.apply_act_cons). Requires (AssertionError otherwise):
++      term          finite with > 0 valid (sample, start) pairs
++      contribution  total(W) - total(0) == W x term (rtol 1e-4): DELETE the total line and this reads 0.0 (and apply_act_cons raises) -> RED
++      reach         gradient of the term > 0 on the level-2 predictor, the level-2 macro encoder and the action embedding
++      zeros         the gradient of the term on EVERY other parameter is EXACTLY 0.0
++      control       an all-invalid batch (no lead label) gives term exactly 0.0 with no graph; W 0: the block is never entered"""
++    if a.w_act_cons <= 0.0:
++        return {"act_cons": "off", "pass": True}
++    m = copy.deepcopy(model).cpu()
++    m.train()
++    bt = {k: (v.cpu() if torch.is_tensor(v) else v) for k, v in batch.items()}
++    d = ACR.draw_offsets(a.seed, 0, int(bt["frame_ok"].shape[0]), a.act_cons_max)
++    st = m.wm.stack
++    reach = {"predictor_L2": [p for p in st.predictors[1].parameters()], "macro_L2": [p for p in st.macro_encoders[0].parameters()], "act_embed": [p for p in st.act_embed.parameters()]}
++    ids = {id(p) for ps in reach.values() for p in ps}
++    g = lambda ps: float(sum((p.grad.abs().sum() for p in ps if p.grad is not None), torch.zeros(())))   # noqa: E731
++
++    def term_grads(bb):
++        m.zero_grad(set_to_none=True)
++        out = m.loss(dict(bb), p_gt=0.5, gen=torch.Generator().manual_seed(11))
++        r = ACR.act_cons_term(m, out["adapt"], bb, d, a.act_cons_max, probe_ac)
++        if r["term"].requires_grad:
++            r["term"].backward()
++        return r
++
++    r = term_grads(bt)
++    rec = {"act_cons": "on", "w_act_cons": a.w_act_cons, "act_cons_max": a.act_cons_max, "probe_sha256": probe_ac["sha256"], "term": float(r["term"].detach()), "n_valid": float(r["n_valid"]),
++           "n_rows": float(r["n_rows"]), "n_batch": int(bt["frame_ok"].shape[0]), "starts": ACR.valid_starts(cfg.hmax)}
++    for k, ps in reach.items():
++        rec[f"grad_norm_{k}"] = g(ps)
++    rec["grad_abs_sum_elsewhere"] = g([p for p in m.parameters() if id(p) not in ids])
++    m.zero_grad(set_to_none=True)
++    out = m.loss(dict(bt), p_gt=0.5, gen=torch.Generator().manual_seed(11))
++    TT = {"total": out["terms"]["total"]}
++    tot0 = float(TT["total"].detach())                                                            # total(0) of the SAME forward
++    r1 = ACR.apply_act_cons(TT, m, out, bt, a.w_act_cons, d, a.act_cons_max, probe_ac)             # the loop's own call
++    rec["total_diff"] = float(TT["total"].detach()) - tot0
++    rec["w_x_term"] = a.w_act_cons * float(r1["term"].detach())
++    ctl = dict(bt)
++    ctl["ac_gap"] = torch.full_like(bt["ac_gap"], float("nan"))                                   # no label lead anywhere
++    m.zero_grad(set_to_none=True)
++    rc = ACR.act_cons_term(m, m.loss(dict(ctl), p_gt=0.5, gen=torch.Generator().manual_seed(11))["adapt"], ctl, d, a.act_cons_max, probe_ac)
++    rec["control_all_invalid_term"], rec["control_all_invalid_has_graph"] = float(rc["term"]), bool(rc["term"].requires_grad)
++    if not (rec["n_valid"] > 0.0 and math.isfinite(rec["term"])):
++        raise AssertionError(f"act cons probe: no valid (sample, start) pair on the probe batch or the term is not finite: {rec}")
++    if not all(rec[f"grad_norm_{k}"] > 0.0 for k in reach):
++        raise AssertionError(f"act cons probe: the term does not reach the level-2 predictor / macro encoder / action embedding: {rec}")
++    if rec["grad_abs_sum_elsewhere"] != 0.0:
++        raise AssertionError(f"act cons probe: the term reaches a parameter outside the level-2 predictor / macro encoder / action embedding (must be exactly 0.0): {rec}")
++    if not math.isclose(rec["total_diff"], rec["w_x_term"], rel_tol=1e-4, abs_tol=1e-6 * max(1.0, abs(tot0))) or (rec["w_x_term"] != 0.0 and rec["total_diff"] == 0.0):
++        raise AssertionError(f"act cons probe: total(W) - total(0) != W x term (a deleted or detached total line): {rec}")
++    if rec["control_all_invalid_term"] != 0.0 or rec["control_all_invalid_has_graph"]:
++        raise AssertionError(f"act cons probe: the all-invalid control does not read exactly 0.0 without a graph: {rec}")
++    rec["pass"] = True
++    return rec
++
++
+ def main(argv=None):
+     argv = list(sys.argv[1:] if argv is None else argv)
+     a = build_parser().parse_args(argv)
+@@ -3297,6 +3421,21 @@
+                 info["init_ckpt"] = load_init_ckpt(a.init_ckpt, model, cfg, apply=_apply)
+         except Exception as e:                                       # noqa: BLE001  a missing / foreign / mismatched checkpoint is a REFUSAL, not a crash
+             raise SystemExit(f"ZZDVB-REFUSEDZZ init-ckpt {a.init_ckpt}: {type(e).__name__}: {str(e)[:600]}")
++    probe_ac, ACL = None, None                                       # PREREG_V8F_PROOF_ADD157 ACTCONS-RH: off by default (no file read, nothing built)
++    if a.w_act_cons > 0.0 and a.act_cons_probe:
++        try:
++            probe_ac = ACR.load_probe(a.act_cons_probe, a.act_cons_probe_sha256, int(cfg.wm_dim), (info.get("init_ckpt") or {}).get("sha256"))
++        except (ValueError, OSError) as e:
++            raise SystemExit(f"ZZDVB-REFUSEDZZ act-cons-probe {a.act_cons_probe}: {e}")
++        why = ACR.check_buildable(cfg, model)
++        if why:
++            info["act_cons_refused"] = why                           # no record: bad_act_cons refuses with the reasons
++        else:
++            info["act_cons"] = ACR.build_record(a.w_act_cons, a.act_cons_max, cfg, model, probe_ac)
++            gap = np.full(len(J["lead_gap"]), 20.0, np.float32) if a.synthetic else np.asarray(J["lead_gap"], np.float32)   # synthetic: a PLANTED 20 m lead (its join has none); real: the join's row-aligned gap
++            ACL = {"gap": gap, "off": np.asarray(J["off"]), "n": np.asarray(J["n"])}
++            info["act_cons"]["labels"] = "synthetic-planted-20m" if a.synthetic else "join lead_gap (finite rows)"
++            info["act_cons"]["n_label_rows"] = int(np.isfinite(gap).sum())
+     if a.freeze and not a.wm_only:
+         freeze_groups(model, a.freeze)                               # PREREG_V8F_OTBAND (`--freeze`): BEFORE the optimiser below; bad_oband reads the frozen set back from the BUILT model
+     if a.wm_only:
+@@ -3342,6 +3481,8 @@
+             probe["level_y"], probe["level_ok"] = level_stage(probe)
+         if cfg.lead_head == "on":                        # PREREG_LEVELHEAD_A2: as above (the lead labels, looked up by the probe's own clip index and step)
+             probe["lead_y"], probe["lead_has"], probe["lead_near"] = lead_stage(probe, LL)
++        if ACL is not None:                              # PREREG_V8F_PROOF_ADD157: the window lead gaps of the probe batch (the loop's own stage)
++            probe["ac_gap"] = act_cons_stage(probe, ACL)
+         if a.wm_only:                                    # PREREG_V8F_MRATE: G-LIVE of the WM-only mode + the planner identity (the other probes need gradients on the frozen readers and are not run)
+             live = wm_only_live_check(model.cpu(), probe if probe_wm is None else probe_wm, cfg)
+             pid = planner_identity_probe(model.cpu(), probe, cfg)
+@@ -3419,6 +3560,11 @@
+             ldp = lead_head_probe(model, probe, cfg)          # PREREG_LEVELHEAD_A2: G-LIVE on the loop's own label call (lead_stage); the term reaches the loss with its weight, BOTH outputs get their gradient, the detach control reads EXACTLY 0.0, the lead output reaches O, the head is vision-only (off: nothing run)
+         except (AssertionError, ValueError) as e:
+             raise SystemExit(f"ZZDVB-REFUSEDZZ lead-head: {e}")
++    try:
++        acp = act_cons_probe(model, probe, cfg, a, probe_ac) if (a.w_act_cons > 0.0 and enc is None) else {"act_cons": "off", "pass": True}   # PREREG_V8F_PROOF_ADD157: G-LIVE; off: nothing runs
++    except (AssertionError, ValueError, RuntimeError) as e:
++        raise SystemExit(f"ZZDVB-REFUSEDZZ act-cons: {e}")
++    model.to(dev).train()
+     levers = model.built_levers()
+     levers["ego_perturb"] = ego.built_levers()                        # recorded like every other lever (selfcheck.json, summary.json, the checkpoint)
+     levers["dagger"] = dag.built_levers()                             # PREREG_V8F_DAGGER: what was BUILT (the bank's path and sha256 included) ...
+@@ -3435,6 +3581,9 @@
+                                "mask_from": "the LOGGED kin3[:, 0] and the GT future, taken before any ego stage"}   # PREREG_V8F_LAUNCH_INTENT: what was BUILT (the definition the mask uses) ...
+     levers["launch_n"], levers["launch_eligible"] = lip["launch_n"], lip["launch_eligible"]          # ... and the probe batch's natural launch / GT-valid row counts (0 / 0 when off; the run totals are summary.json's launch_n / launch_eligible, present when the lever is on)
+     levers["init_ckpt"] = info.get("init_ckpt")
++    if a.w_act_cons > 0.0:                                             # PREREG_V8F_PROOF_ADD157: lever-ON arms only (a flag-off selfcheck.json keeps its key set); read from the BUILT record
++        for k_ in ("w_act_cons", "act_cons_max", "act_cons_probe_sha256", "probe_base_sha256"):
++            levers[k_] = info["act_cons"][k_]
+     if a.wm_strides is not None:                                         # PREREG_V8F_LFS: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT strides and the transitions per level
+         levers["wm_strides_readback"] = wm_strides_readback(a, cfg, model)
+     if wm_ladder_named(a):                                              # PREREG_V8F_LADDER: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT measurements
+@@ -3471,6 +3620,9 @@
+         sc["lead_labels"] = info["lead_labels"]
+     if ident is not None:
+         sc["identity_probe"] = ident
++    if a.w_act_cons > 0.0:                                              # PREREG_V8F_PROOF_ADD157: lever-ON arms only
++        sc["act_cons_probe"] = acp
++        sc["act_cons"] = info["act_cons"]
+     json.dump(sc, open(os.path.join(a.out, "selfcheck.json"), "w"), indent=1, default=str)
+     if a.selfcheck_only:
+         print("SELFCHECK PASS", json.dumps({k: sc[k] for k in ("steps_total", "info")}, default=str))
+@@ -3492,6 +3644,8 @@
+     launch_on = cfg.launch_intent_w > 0.0                          # PREREG_V8F_LAUNCH_INTENT: off (the default) = the loop runs no new line
+     level_on = cfg.level_head == "on"                              # PREREG_V8F_LEVEL: off (the default) = the loop runs no new line
+     lead_on = cfg.lead_head == "on"                                # PREREG_LEVELHEAD_A2: off (the default) = the loop runs no new line
++    ac_on = a.w_act_cons > 0.0                                     # PREREG_V8F_PROOF_ADD157: off (the default) = the loop runs no new line
++    ac_tot = {"n_valid": 0.0, "term_sum": 0.0, "steps": 0}
+     launch_tot = {"rows": 0, "eligible": 0, "n": 0}                # ... run totals: rows seen, GT-valid rows (the along-track label exists), GT-launch rows; carried in the checkpoint of an arm that has the lever ON only
+     launch_int = {"rows": 0, "eligible": 0, "n": 0}                # ... and since the last log line
+     perf_rec = None                                                  # AMENDMENT_V8F_LORA_5: set only by a resume across --accum / --enc-ckpt under --resume-perf-levers
+@@ -3606,6 +3760,8 @@
+                     for c_ in (t2_int, t2_tot):
+                         c_["rows"] += t2b.last["n_rows"]
+                         c_["n"] += t2b.last["n_selected"]
++            if ac_on:                                                  # PREREG_V8F_PROOF_ADD157: the window lead gaps (every stage that rewrites the logged state is refused with the lever on)
++                b["ac_gap"] = act_cons_stage(b, ACL)
+             b = to_dev(b, dev)
+             for g in opt.param_groups:
+                 g["lr"] = lr_at(step) * g.get("lr_mult", 1.0)
+@@ -3618,6 +3774,14 @@
+                 with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=amp):
+                     out = model.wm_only_loss(b) if a.wm_only else model.loss(b, p_gt=p_gt, gen=None)       # PREREG_V8F_MRATE: ONLY the WM terms (the adapter is detached inside, the rest is frozen and not run)
+                 T = out["terms"]
++                if ac_on:                                              # PREREG_V8F_PROOF_ADD157: ONE call adds W x term to the total (ACR.apply_act_cons; offsets from a dedicated generator)
++                    d_ac = ACR.draw_offsets(a.seed, step, int(b["frame_ok"].shape[0]), a.act_cons_max)
++                    ACR.apply_act_cons(T, model, out, b, a.w_act_cons, d_ac, a.act_cons_max, probe_ac)   # <- the loop's ONE call (a mutation deletes it: the guard below goes RED)
++                    if "act_cons" not in T:
++                        raise SystemExit(f"ZZACT-CONS-NOT-APPLIEDZZ step {step}: --w-act-cons {a.w_act_cons} but the loop did not apply the term (no act_cons key in the step's terms)")
++                    ac_tot["n_valid"] += float(T["act_cons_n"])
++                    ac_tot["term_sum"] += float(T["act_cons"])
++                    ac_tot["steps"] += 1
+                 if not torch.isfinite(T["total"]):
+                     raise SystemExit(f"ZZNONFINITE-LOSSZZ at step {step}: {({k: float(v) for k, v in T.items()})}")
+                 opt.zero_grad(set_to_none=True)
+@@ -3693,6 +3857,9 @@
+     if lead_on:
+         summary["lead_head"], summary["w_lead"] = "on", cfg.w_lead
+         summary["lead_labels"] = info["lead_labels"]
++    if ac_on:                                                              # PREREG_V8F_PROOF_ADD157: the lever-ON arm's run record (a flag-off summary.json keeps its key set)
++        summary["w_act_cons"], summary["act_cons_max"], summary["act_cons_probe_sha256"] = a.w_act_cons, a.act_cons_max, info["act_cons"]["act_cons_probe_sha256"]
++        summary["act_cons_n_valid"], summary["act_cons_term_mean"] = ac_tot["n_valid"], ac_tot["term_sum"] / max(ac_tot["steps"], 1)
+     if enc is not None:
+         summary["encoder"] = "lora"
+     if a.wm_only:                                                          # PREREG_V8F_MRATE: the WM-only arm's run record (a flag-off summary.json keeps its key set)
+diff -ruN --strip-trailing-cr a/stack/tanitad/models/act_cons_rh.py b/stack/tanitad/models/act_cons_rh.py
+--- a/stack/tanitad/models/act_cons_rh.py	1970-01-01 01:00:00.000000000 +0100
++++ b/stack/tanitad/models/act_cons_rh.py	2026-11-28 17:57:40.662368000 +0100
+@@ -0,0 +1,205 @@
++"""ACTCONS-RH (`--w-act-cons W`, `--act-cons-probe P`, `--act-cons-probe-sha256 H`, `--act-cons-max M`; card PREREG_V8F_PROOF_ADD157 section 2): the kinematic consistency term
++of PROOF-76 / PROOF-80 ported onto the RH trainer, read through a FROZEN linear level-2 gap probe instead of the supervised lead head (RH has none).
++
++A TRAINING-ONLY term. It adds no module, no parameter, no state-dict key and no config field: the model and the checkpoint are exactly the base tree's; the trainer calls
++:func:`apply_act_cons` after ``model.loss`` and adds ``W * term`` to the total in ONE line. Nothing runs at inference; the probe is a plain tensor loaded from a file, not a parameter.
++
++What the term teaches. With g the lead gap, T a horizon and d an offset of the ego acceleration, for a lead that keeps its motion  g_T(do(a + d)) = g_T(do(a)) - 0.5 d T^2.
++For each valid (sample, start frame s in {0, 2, 4}) the level-2 predictor is rolled 5 steps (2.0 s at stride 2) from the DETACHED level-2 state of frame s, with ``HJEPAStack.rollout`` at
++context 1 (the context of card ADD155's A4 read), twice: under the macro actions of the logged level-1 actions of transitions s .. s+9 (no gradient: the reference) and under the macro actions of the
++same actions with ONE offset d [m/s^2] per sample on the acceleration channel (gradient). The frozen probe g(z) = w . z + b reads the gap at level-2 steps 3 (T = 1.2 s) and 5 (T = 2.0 s);
++term = mean over the valid (sample, start) pairs and the two times of | g(z_off) - g(z_ref) + 0.5 d T^2 |, in metres. The gradient reaches the level-2 predictor, the level-2 macro-action
++encoder and the level-1 action embedding only; everything else receives exactly 0.0 from this term."""
++from __future__ import annotations
++
++import hashlib
++import math
++
++import torch
++from torch import Tensor
++
++from tanitad.models import v8f_mini as M
++
++ACT_CONS_MAX_DEFAULT = 1.5                 # m/s^2: the half-width of the offset range (card section 2)
++L1_SPAN = 10                               # level-1 transitions under one rollout (2.0 s on the 0.2 s grid)
++L2_K = 5                                   # level-2 steps (stride 2): L1_SPAN / stride
++START_STRIDE = 2                           # start frames 0, 2, 4, .. (level-2 aligned)
++CONTEXT = 1                                # rollout context (ADD155 A4 read; planning context, App. E)
++SPEED_MULT = 2.0                           # valid needs ego speed at frame s >= SPEED_MULT * max [m/s] (no standstill inside the 2.0 s rollout)
++GAP_LO_M, GAP_HI_M = 0.0, 60.0             # valid needs a label gap in this range [m], inclusive
++STEP_S = 0.4                               # one level-2 step [s]
++#: (1-based level-2 step, horizon T [s]) the probe reads
++T_READS = ((3, 1.2), (5, 2.0))
++GEN_SALT = 0x41435448                      # "ACTH": domain separation of the dedicated offset generator from every other stream (and from ACTCONS's 0x41435443)
++PROBE_SCHEMA = "actcons-rh-probe-v1"
++
++
++def valid_starts(n_frames: int) -> list:
++    """Start frames s with s + L1_SPAN <= n_frames - 1, stepping START_STRIDE (F = 16: [0, 2, 4])."""
++    return list(range(0, int(n_frames) - L1_SPAN, START_STRIDE))
++
++
++def draw_offsets(seed: int, step: int, n: int, max_off: float) -> Tensor:
++    """One offset d ~ U(-max, +max) [m/s^2] per sample, float32 [n], from a DEDICATED generator seeded from the run seed and the step (fresh per step: a resumed run draws the same offsets;
++    the global RNG is untouched)."""
++    g = torch.Generator().manual_seed((int(seed) * 1_000_003 + int(step)) ^ GEN_SALT)
++    return (torch.rand(int(n), generator=g, dtype=torch.float32) * 2.0 - 1.0) * float(max_off)
++
++
++def file_sha256(path: str) -> str:
++    h = hashlib.sha256()
++    with open(path, "rb") as fh:
++        for blk in iter(lambda: fh.read(1 << 20), b""):
++            h.update(blk)
++    return h.hexdigest()
++
++
++def save_probe(path: str, w: Tensor, b: float, meta: dict) -> str:
++    """Write a probe file (w [D] float32, b float, meta) and return its sha256."""
++    torch.save({"schema": PROBE_SCHEMA, "w": torch.as_tensor(w, dtype=torch.float32).detach().cpu().clone(), "b": float(b), "meta": dict(meta)}, path)
++    return file_sha256(path)
++
++
++def load_probe(path: str, declared_sha256: str | None, wm_dim: int, init_sha256: str | None) -> dict:
++    """Load and CHECK the frozen probe. Raises ValueError with the reason (the trainer turns it into a G-DVB refusal):
++    the file's sha256 must equal the declared one; the schema, a finite w of width ``wm_dim`` and a finite b; the probe's ``meta.base_sha256`` must equal the init checkpoint's sha256
++    (a probe fitted on another model's L2 space reads nothing), or be None when the run has no init checkpoint (synthetic / from scratch)."""
++    if not path:
++        raise ValueError("no --act-cons-probe")
++    sha = file_sha256(path)
++    if not declared_sha256:
++        raise ValueError(f"--act-cons-probe {path} without --act-cons-probe-sha256 (the file's sha256 is {sha})")
++    if sha != declared_sha256:
++        raise ValueError(f"--act-cons-probe {path}: file sha256 {sha} != declared {declared_sha256}")
++    p = torch.load(path, map_location="cpu", weights_only=False)
++    if not isinstance(p, dict) or p.get("schema") != PROBE_SCHEMA:
++        raise ValueError(f"--act-cons-probe {path}: schema {p.get('schema') if isinstance(p, dict) else type(p)} != {PROBE_SCHEMA}")
++    w = torch.as_tensor(p["w"], dtype=torch.float32)
++    if w.dim() != 1 or int(w.shape[0]) != int(wm_dim):
++        raise ValueError(f"--act-cons-probe {path}: w has shape {tuple(w.shape)}, the world model's level-2 width is {wm_dim}")
++    if not (bool(torch.isfinite(w).all()) and math.isfinite(float(p["b"])) and float(w.abs().sum()) > 0.0):
++        raise ValueError(f"--act-cons-probe {path}: w / b not finite or w all zero")
++    base = (p.get("meta") or {}).get("base_sha256")
++    if base != init_sha256:
++        raise ValueError(f"--act-cons-probe {path}: fitted on base {base}, the run starts from {init_sha256}: a probe of another L2 space reads nothing")
++    return {"w": w, "b": float(p["b"]), "sha256": sha, "path": path, "meta": dict(p.get("meta") or {})}
++
++
++def check_buildable(cfg, model) -> list:
++    """The reasons this term cannot run on the BUILT model (empty = fine): a 3-level world model with pointwise upper encoders (wm_k 1), level-2 stride dividing L1_SPAN into L2_K steps,
++    level-1 action width 2 (acc, yaw), a window the rollout fits, no predictor dropout."""
++    bad = []
++    wm = getattr(model, "wm", None)
++    if wm is None:
++        return ["act_cons needs the world model (--wm a / b): the term rolls its level-2 predictor"]
++    st = wm.stack
++    if st.n_levels < 2:
++        bad.append(f"act_cons needs >= 2 world-model levels, built {st.n_levels}")
++        return bad
++    if int(st.cfg[1].stride) * L2_K != L1_SPAN:
++        bad.append(f"act_cons needs level-2 stride {L1_SPAN // L2_K} ({L2_K} level-2 steps over {L1_SPAN} level-1 transitions), built {st.cfg[1].stride}")
++    if int(st.cfg[1].window) != 1 or wm.enc1 is not None:
++        bad.append("act_cons needs pointwise encoders (--wm-k 1): the start state is encoders[0](z1[s]) of frame s alone")
++    if int(st.cfg[0].action_dim) != 2:
++        bad.append(f"act_cons needs the level-1 action width 2 (acc, yaw), built {st.cfg[0].action_dim}")
++    if not valid_starts(cfg.hmax):
++        bad.append(f"act_cons needs a window of at least {L1_SPAN + 1} frames (hmax {cfg.hmax})")
++    for lv in (0, 1):
++        pd = float(getattr(st.cfg[lv], "pred_dropout", 0.0) or 0.0)
++        if pd != 0.0:
++            bad.append(f"act_cons needs predictors without dropout (level {lv + 1} pred_dropout {pd}): the two rollouts would use different masks")
++    return bad
++
++
++def build_record(w: float, max_off: float, cfg, model, probe: dict) -> dict:
++    """What the term was BUILT as, read from the model, the config and the LOADED probe (the G-DVB 'built' side; ``info["act_cons"]``)."""
++    st = model.wm.stack
++    return {"w_act_cons": float(w), "act_cons_max": float(max_off), "level": 2, "l2_k": L2_K, "l1_span": L1_SPAN, "l2_stride": int(st.cfg[1].stride), "context": CONTEXT,
++            "starts": valid_starts(cfg.hmax), "reads": [list(r) for r in T_READS], "speed_bound_mps": float(max_off) * SPEED_MULT, "gap_range_m": [GAP_LO_M, GAP_HI_M],
++            "acc_scale": float(M.WM_ACC_SCALE), "act_cons_probe": probe["path"], "act_cons_probe_sha256": probe["sha256"], "probe_width": int(probe["w"].shape[0]),
++            "probe_base_sha256": probe["meta"].get("base_sha256"), "probe_meta": {k: v for k, v in probe["meta"].items() if k != "clips"},
++            "start_state_detached": True, "probe_is_parameter": False}
++
++
++def window_lead_gap(batch: dict, gap_rows: "object", off: "object", n: "object") -> Tensor:
++    """[B, F] float32 lead gap [m] of every WINDOW frame (NaN = no lead / no label), looked up by the sample's clip index and cache step from the label join's row-aligned ``lead_gap``
++    (``off[ci] + j``; frames before the clip's start are clamped and are masked by ``frame_ok``). Run BEFORE any ego stage (with DAgger off nothing rewrites ``ci`` / ``t``)."""
++    import numpy as np
++    ci = batch["ci"].cpu().numpy().astype(np.int64)
++    t = batch["t"].cpu().numpy().astype(np.int64)
++    F = int(batch["frame_ok"].shape[1])
++    j = t[:, None] - F + 1 + np.arange(F)[None, :]
++    j = np.clip(j, 0, np.asarray(n)[ci][:, None] - 1)
++    rows = np.asarray(off)[ci][:, None] + j
++    return torch.as_tensor(np.asarray(gap_rows, np.float32)[rows])
++
++
++def valid_mask(batch: dict, starts: list, max_off: float) -> Tensor:
++    """[B, S] bool: a label lead at frame s (gap finite in [0, 60] m), a REAL frame s, and ego speed at frame s (``p10f[..., 0]``, m/s) >= max * 2.0."""
++    gap = batch["ac_gap"].float()
++    sp = batch["p10f"][..., 0].float()
++    fok = batch["frame_ok"].bool()
++    cols = []
++    for s in starts:
++        g = gap[:, s]
++        cols.append(torch.isfinite(g) & (g >= GAP_LO_M) & (g <= GAP_HI_M) & fok[:, s] & (sp[:, s] >= float(max_off) * SPEED_MULT))
++    return torch.stack(cols, 1)
++
++
++def macro_actions(st, a_sc: Tensor) -> Tensor:
++    """Level-2 macro actions of ``L1_SPAN`` scaled level-1 actions ``a_sc`` [N, L1_SPAN, 2] -> [N, L2_K, A2]: the stack's own level-2 path (``act_embed`` then ``macro_encoders[0]`` over groups of
++    the level-2 stride), i.e. what ``HJEPAStack.encode`` computes for level 2 with a pointwise encoder (``lo = 0``). A test pins equality with ``encode(..).act[1]``."""
++    e = st.act_embed(a_sc)
++    s2 = int(st.cfg[1].stride)
++    return st.macro_encoders[0](e.reshape(e.shape[0], L2_K, s2, e.shape[-1]))
++
++
++def act_cons_term(model, adapt: Tensor, batch: dict, d: Tensor, max_off: float, probe: dict) -> dict:
++    """The term on one batch. ``adapt`` [B, F, n_tok, d] (the loss's own adapter tokens), ``batch`` with act / p10f / frame_ok / ac_gap, ``d`` [B] offsets [m/s^2], ``probe`` from :func:`load_probe`.
++    Returns ``term`` (scalar, metres; exactly 0.0 with NO graph when nothing is valid), ``n_valid`` (valid (sample, start) pairs), ``n_rows`` (samples with >= 1 valid start). Float32, autocast off."""
++    wm = model.wm
++    st = wm.stack
++    dev = adapt.device
++    with torch.autocast(device_type=dev.type, enabled=False):
++        starts = valid_starts(adapt.shape[1])
++        valid = valid_mask(batch, starts, max_off).to(dev)                          # [B, S]
++        rows = valid.any(1)
++        n_valid = valid.sum().to(torch.float32)
++        if not bool(rows.any()):
++            z0 = torch.zeros((), dtype=torch.float32, device=dev)
++            return {"term": z0, "n_valid": n_valid, "n_rows": z0.clone()}
++        with torch.no_grad():
++            z1 = wm.z1(adapt.detach()[rows].float()).float()                        # [Br, F, D]: no gradient into the adapter / projection
++            z2s = torch.stack([st.encoders[0](z1[:, s]) for s in starts], 0)          # [S, Br, D]: the level-2 START states, no gradient
++        a_all = wm.scale_actions(batch["act"].to(dev)[rows].float())                 # [Br, F, 2] the WM's action units
++        a_sub = torch.stack([a_all[:, s:s + L1_SPAN] for s in starts], 0)          # [S, Br, 10, 2]: transitions s .. s+9 (the action of j -> j+1 is the action at j)
++        dr = d.to(dev).float()[rows]
++        off = torch.stack([dr / float(M.WM_ACC_SCALE), torch.zeros_like(dr)], -1)    # [Br, 2]: d / WM_ACC_SCALE on the acceleration channel, yaw unchanged
++        S, Br = a_sub.shape[:2]
++        flat = lambda x: x.reshape(S * Br, *x.shape[2:])                             # noqa: E731
++        with torch.no_grad():
++            ref = st.rollout(2, flat(z2s), macro_actions(st, flat(a_sub)), context=CONTEXT)                          # [S*Br, K, D] reference
++        rolled = st.rollout(2, flat(z2s), macro_actions(st, flat(a_sub + off[None, :, None, :])), context=CONTEXT)  # with gradient
++        w = probe["w"].to(dev)
++        vr = valid[rows].T.float().reshape(S * Br)                                   # [S*Br]
++        dd = dr[None, :].expand(S, Br).reshape(S * Br)
++        tot = rolled.new_zeros(())
++        for k, T in T_READS:
++            g_ref = ref[:, k - 1] @ w + probe["b"]
++            g_off = rolled[:, k - 1] @ w + probe["b"]
++            resid = g_off - g_ref + 0.5 * dd * (T ** 2)
++            tot = tot + (resid.abs() * vr).sum()
++        term = tot / (len(T_READS) * n_valid.clamp_min(1.0))
++    return {"term": term, "n_valid": n_valid, "n_rows": rows.sum().to(torch.float32)}
++
++
++def apply_act_cons(T: dict, model, out: dict, batch: dict, w: float, d: Tensor, max_off: float, probe: dict) -> dict:
++    """THE one place the term enters the loss (the loop and the G-LIVE probe both call it). Adds ``w * term`` to ``T["total"]`` and logs ``act_cons`` / ``act_cons_n``.
++    Raises RuntimeError ``ZZACT-CONS-NOT-APPLIEDZZ`` when valid pairs exist but the total did not change object or the term carries no graph (a deleted or detached line)."""
++    r = act_cons_term(model, out["adapt"], batch, d, max_off, probe)
++    before = T["total"]
++    T["total"] = before + w * r["term"]                                              # <- the line the mutation test deletes
++    T["act_cons"], T["act_cons_n"] = r["term"].detach(), r["n_valid"].detach()
++    if float(r["n_valid"]) > 0.0 and (T["total"] is before or not r["term"].requires_grad):
++        raise RuntimeError(f"ZZACT-CONS-NOT-APPLIEDZZ: --w-act-cons {w} with {float(r['n_valid'])} valid pairs but the term did not reach the total with a graph")
++    return r
+diff -ruN --strip-trailing-cr a/stack/tests/test_v8f_act_cons_rh.py b/stack/tests/test_v8f_act_cons_rh.py
+--- a/stack/tests/test_v8f_act_cons_rh.py	1970-01-01 01:00:00.000000000 +0100
++++ b/stack/tests/test_v8f_act_cons_rh.py	2026-11-28 17:57:40.662368000 +0100
+@@ -0,0 +1,283 @@
++"""ACTCONS-RH (card PREREG_V8F_PROOF_ADD157): the action-consistency term on the RH trainer, read through a FROZEN level-2 gap probe; its G-DVB entries and their regression arms.
++
++Tiny synthetic world on CPU. A test that the mechanism WORKS is not evidence that it RUNS: every reach test has a control that must read EXACTLY 0.0, and the two lines that make the term reach the
++loss (the total line in ``act_cons_rh.apply_act_cons`` and the loop's call in ``v8f_mini_train.py``) each have a mutation test that deletes the line and must go RED."""
++from __future__ import annotations
++
++import json
++import os
++import sys
++import types
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++import torch
++
++REPO = Path(__file__).resolve().parents[2]
++for p in (REPO / "stack", REPO / "taniteval", REPO / "stack" / "scripts"):
++    if str(p) not in sys.path:
++        sys.path.insert(0, str(p))
++os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
++
++from tanitad.models import act_cons_rh as ACR  # noqa: E402
++from tanitad.models import hjepa as H  # noqa: E402
++from tanitad.models import v8f_mini as M  # noqa: E402
++import v8f_mini_train as TR  # noqa: E402
++
++torch.set_num_threads(1)
++TRAINER = REPO / "stack" / "scripts" / "v8f_mini_train.py"
++ACR_SRC = REPO / "stack" / "tanitad" / "models" / "act_cons_rh.py"
++BASE = ["--synthetic", "--batch", "16", "--d", "32", "--n-q", "2", "--kin-mode", "yaw", "--seed", "5", "--arm", "M2b", "--threads", "1", "--warmup", "2", "--hmax", "16"]
++W = "0.1"
++
++
++def _probe(tmp, name="probe.pt", width=None, base=None, sign=1.0):
++    width = width or M.V8FMiniConfig().wm_dim
++    w = torch.randn(width, generator=torch.Generator().manual_seed(3)) * sign
++    p = str(tmp / name)
++    return p, ACR.save_probe(p, w, 5.0 * sign, {"base_sha256": base, "note": "test"})
++
++
++def _on(tmp, probe=None, sha=None, extra=()):
++    if probe is None:
++        probe, sha = _probe(tmp)
++    return BASE + ["--w-act-cons", W, "--act-cons-probe", probe, "--act-cons-probe-sha256", sha] + list(extra)
++
++
++def _run(argv, out):
++    return TR.main(argv + ["--out", str(out)])
++
++
++def _refused(argv, out, needle):
++    with pytest.raises(SystemExit) as e:
++        _run(argv, out)
++    msg = str(e.value)
++    assert "ZZDVB-REFUSEDZZ" in msg and needle in msg, msg
++    return msg
++
++
++# ------------------------------------------------------------------ the selfcheck: reach, exact zeros, all-invalid control, contribution
++def test_selfcheck_reach_zeros_and_control(tmp_path):
++    assert _run(_on(tmp_path) + ["--selfcheck-only", "--steps", "3"], tmp_path / "r") == 0
++    sc = json.load(open(tmp_path / "r" / "selfcheck.json"))
++    p = sc["act_cons_probe"]
++    assert p["pass"] and p["n_valid"] > 0 and p["term"] > 0
++    for k in ("predictor_L2", "macro_L2", "act_embed"):
++        assert p[f"grad_norm_{k}"] > 0.0, (k, p)
++    assert p["grad_abs_sum_elsewhere"] == 0.0                       # the zero control: EXACTLY 0.0 on every other parameter
++    assert p["control_all_invalid_term"] == 0.0 and p["control_all_invalid_has_graph"] is False
++    assert abs(p["total_diff"] - p["w_x_term"]) <= 1e-4 * abs(p["w_x_term"]) + 1e-5
++    lv = sc["levers"]
++    assert lv["w_act_cons"] == float(W) and lv["act_cons_max"] == 1.5 and lv["act_cons_probe_sha256"] == p["probe_sha256"] and lv["dagger_p"] == 0.0
++
++
++def test_off_has_no_keys(tmp_path):
++    assert _run(BASE + ["--selfcheck-only", "--steps", "3"], tmp_path / "r") == 0
++    sc = json.load(open(tmp_path / "r" / "selfcheck.json"))
++    assert "act_cons_probe" not in sc and "act_cons" not in sc and "w_act_cons" not in sc["levers"]
++
++
++def test_train_logs_and_summary(tmp_path):
++    assert _run(_on(tmp_path) + ["--steps", "3", "--log-every", "1"], tmp_path / "r") == 0
++    rows = [json.loads(x) for x in open(tmp_path / "r" / "train_log.jsonl")]
++    assert all("act_cons" in r and "act_cons_n" in r for r in rows) and any(r["act_cons_n"] > 0 for r in rows)
++    sm = json.load(open(tmp_path / "r" / "summary.json"))
++    assert sm["w_act_cons"] == float(W) and sm["act_cons_n_valid"] > 0 and sm["act_cons_term_mean"] > 0
++
++
++# ------------------------------------------------------------------ G-DVB entries: each regression arm must make the gate FAIL
++def test_g1_no_probe_refused(tmp_path):
++    _refused(BASE + ["--w-act-cons", W, "--selfcheck-only"], tmp_path / "r", "without --act-cons-probe")
++
++
++def test_g2_sha_mismatch_refused(tmp_path):
++    p, sha = _probe(tmp_path)
++    _refused(_on(tmp_path, p, "0" * 64, ["--selfcheck-only"]), tmp_path / "r", "!= declared")
++
++
++def test_g2b_probe_without_sha_refused(tmp_path):
++    p, _ = _probe(tmp_path)
++    _refused(BASE + ["--w-act-cons", W, "--act-cons-probe", p, "--selfcheck-only"], tmp_path / "r", "without --act-cons-probe-sha256")
++
++
++def test_g3_declared_with_w0_refused(tmp_path):
++    p, sha = _probe(tmp_path)
++    _refused(BASE + ["--act-cons-probe", p, "--act-cons-probe-sha256", sha, "--selfcheck-only"], tmp_path / "r1", "declared with --w-act-cons 0")
++    _refused(BASE + ["--act-cons-max", "1.0", "--selfcheck-only"], tmp_path / "r2", "declared with --w-act-cons 0")
++
++
++def test_g4_logged_action_rewriters_refused(tmp_path):
++    _refused(_on(tmp_path, extra=["--ego-perturb-p", "0.5", "--selfcheck-only"]), tmp_path / "r", "--ego-perturb-p 0.5")
++    a = SimpleNamespace(w_act_cons=0.1, act_cons_max=1.5, act_cons_probe="x", act_cons_probe_sha256="y", ego_perturb_p=0.0, dagger_p=0.1, recover_p=0.0, t2_bank_p=0.0,
++                        encoder="cache", wm_only=False, wm_windows="train")
++    cfg, model = _tiny()
++    rec = {"w_act_cons": 0.1, "act_cons_max": 1.5, "act_cons_probe": "x", "act_cons_probe_sha256": "y", "starts": ACR.valid_starts(cfg.hmax), "l2_k": ACR.L2_K, "level": 2,
++           "probe_width": cfg.wm_dim, "probe_base_sha256": None, "start_state_detached": True, "probe_is_parameter": False}
++    bad = TR.bad_act_cons(a, cfg, model, {"act_cons": rec})
++    assert any("--dagger-p 0.1" in x for x in bad), bad
++    a.dagger_p = 0.0
++    assert TR.bad_act_cons(a, cfg, model, {"act_cons": rec}) == []          # the same record with DAgger off passes: the refusal above is the DAgger clause
++
++
++def test_g5_width_and_base_refused(tmp_path):
++    p, sha = _probe(tmp_path, "narrow.pt", width=64)
++    _refused(_on(tmp_path, p, sha, ["--selfcheck-only"]), tmp_path / "r1", "level-2 width")
++    p, sha = _probe(tmp_path, "foreign.pt", base="ab" * 32)
++    _refused(_on(tmp_path, p, sha, ["--selfcheck-only"]), tmp_path / "r2", "a probe of another L2 space reads nothing")
++
++
++def test_g6_declared_differs_from_built_refused():
++    cfg, model = _tiny()
++    a = SimpleNamespace(w_act_cons=0.1, act_cons_max=1.5, act_cons_probe="x", act_cons_probe_sha256="y", ego_perturb_p=0.0, dagger_p=0.0, recover_p=0.0, t2_bank_p=0.0,
++                        encoder="cache", wm_only=False, wm_windows="train")
++    rec = {"w_act_cons": 0.2, "act_cons_max": 1.5, "act_cons_probe": "x", "act_cons_probe_sha256": "z", "starts": ACR.valid_starts(cfg.hmax), "l2_k": ACR.L2_K, "level": 2,
++           "probe_width": cfg.wm_dim, "probe_base_sha256": None, "start_state_detached": True, "probe_is_parameter": False}
++    bad = TR.bad_act_cons(a, cfg, model, {"act_cons": rec})
++    assert any(x.startswith("w_act_cons: declared") for x in bad) and any(x.startswith("act_cons_probe_sha256: declared") for x in bad), bad
++    assert any("no act-cons stage was built" in x for x in TR.bad_act_cons(a, cfg, model, {}))
++
++
++def test_g7_flag_without_entry_refused(tmp_path, monkeypatch):
++    fc = dict(TR.FLAG_CHECKS)
++    for k in ("w_act_cons", "act_cons_probe", "act_cons_probe_sha256", "act_cons_max"):
++        assert fc[k] == "data:act_cons"
++    fc.pop("act_cons_probe")
++    monkeypatch.setattr(TR, "FLAG_CHECKS", fc)
++    _refused(BASE + ["--selfcheck-only"], tmp_path / "r", "flags without a declared-vs-built entry")
++
++
++# ------------------------------------------------------------------ mutations: delete ONE line, the check must go RED
++def _mutated_module(src_path, old, name):
++    txt = src_path.read_text(encoding="utf-8")
++    assert txt.count(old) == 1, old
++    mod = types.ModuleType(name)
++    mod.__file__ = str(src_path)
++    exec(compile(txt.replace(old, ""), str(src_path), "exec"), mod.__dict__)
++    return mod
++
++
++def test_mutation_total_line_red(tmp_path, monkeypatch):
++    mut = _mutated_module(ACR_SRC, '    T["total"] = before + w * r["term"]                                              # <- the line the mutation test deletes\n', "acr_mut")
++    monkeypatch.setattr(TR, "ACR", mut)
++    _refused(_on(tmp_path) + ["--selfcheck-only"], tmp_path / "r", "ZZACT-CONS-NOT-APPLIEDZZ")
++
++
++def test_mutation_loop_call_red(tmp_path):
++    line = "                    ACR.apply_act_cons(T, model, out, b, a.w_act_cons, d_ac, a.act_cons_max, probe_ac)   # <- the loop's ONE call (a mutation deletes it: the guard below goes RED)\n"
++    mut = _mutated_module(TRAINER, line, "trainer_mut")
++    with pytest.raises(SystemExit) as e:
++        mut.main(_on(tmp_path) + ["--steps", "2", "--out", str(tmp_path / "r")])
++    assert "ZZACT-CONS-NOT-APPLIEDZZ" in str(e.value)
++
++
++# ------------------------------------------------------------------ the term itself
++def _tiny():
++    cfg = M.V8FMiniConfig(d=32, n_q=2, hmax=16, wm="b", kin_mode="yaw")
++    torch.manual_seed(0)
++    return cfg, M.V8FMini(cfg, M.P10Prior.synthetic(0))
++
++
++def test_macro_actions_equal_encode():
++    cfg, model = _tiny()
++    st = model.wm.stack
++    g = torch.Generator().manual_seed(1)
++    z1 = torch.randn(3, ACR.L1_SPAN + 1, cfg.wm_dim, generator=g)
++    a = torch.randn(3, ACR.L1_SPAN, 2, generator=g)
++    with torch.no_grad():
++        enc = st.encode(z1, a)
++        got = ACR.macro_actions(st, a)
++    assert torch.equal(got, enc.act[1][:, :ACR.L2_K])
++    assert torch.allclose(st.encoders[0](z1[:, 0]), enc.z[1][:, 0], rtol=0, atol=1e-6)   # the start state: the same encoder on one frame (BLAS batching differs at ~1e-8, not bit for bit)
++
++
++def test_offsets_dedicated_generator():
++    s0 = torch.get_rng_state().clone()
++    d1 = ACR.draw_offsets(5, 7, 100, 1.5)
++    assert torch.equal(torch.get_rng_state(), s0)
++    assert torch.equal(d1, ACR.draw_offsets(5, 7, 100, 1.5)) and not torch.equal(d1, ACR.draw_offsets(5, 8, 100, 1.5))
++    assert float(d1.abs().max()) <= 1.5 and float(d1.min()) < 0 < float(d1.max())
++    assert ACR.valid_starts(16) == [0, 2, 4] and ACR.valid_starts(10) == []
++
++
++class _PlantedStack:
++    """A level-2 world whose rollout integrates the acceleration channel EXACTLY: state[0] = gap offset, state[1] = closing-speed offset; per level-1 sub-step of 0.2 s with ego acceleration
++    acc: gap -= v dt + 0.5 acc dt^2, v += acc dt. So g(offset) - g(reference) = -0.5 d T^2 exactly and the term is 0 (up to float error)."""
++
++    def __init__(self, sign=1.0, D=4):
++        self.sign, self.D = sign, D
++        self.cfg = [SimpleNamespace(stride=1), SimpleNamespace(stride=2)]
++        self.encoders = [lambda z: z]
++        self.macro_encoders = [lambda e: e.reshape(*e.shape[:-2], e.shape[-2] * e.shape[-1])]
++
++    def act_embed(self, a):
++        return a
++
++    def rollout(self, level, z0, actions, context=1):
++        z = z0.clone()
++        out = []
++        for h in range(actions.shape[1]):
++            for j in range(2):
++                acc = actions[:, h, 2 * j] * M.WM_ACC_SCALE
++                dt = 0.2
++                z = z.clone()
++                z[:, 0] = z[:, 0] - self.sign * (z[:, 1] * dt + 0.5 * acc * dt * dt)
++                z[:, 1] = z[:, 1] + acc * dt
++            out.append(z)
++        return torch.stack(out, 1)
++
++
++class _PlantedWM:
++    def __init__(self, st):
++        self.stack = st
++
++    def z1(self, adapt):
++        return adapt.mean(2)[..., :4] * 0.0
++
++    def scale_actions(self, act):
++        return torch.stack([act[..., 0] / M.WM_ACC_SCALE, act[..., 1]], -1)
++
++
++def _planted_batch(B=6, F=16):
++    g = torch.Generator().manual_seed(2)
++    return {"act": torch.randn(B, F, 2, generator=g), "p10f": torch.full((B, F, 8), 10.0), "frame_ok": torch.ones(B, F, dtype=torch.bool),
++            "ac_gap": torch.full((B, F), 20.0)}
++
++
++def test_a3_planted_kinematic_world_reads_zero_and_mutants_far():
++    probe = {"w": torch.tensor([1.0, 0.0, 0.0, 0.0]), "b": 3.0, "sha256": "t", "path": "t", "meta": {}}
++    adapt = torch.zeros(6, 16, 2, 8)
++    d = ACR.draw_offsets(0, 0, 6, 1.5)
++    exact = ACR.act_cons_term(SimpleNamespace(wm=_PlantedWM(_PlantedStack(1.0))), adapt, _planted_batch(), d, 1.5, probe)
++    assert exact["n_valid"] == 18 and float(exact["term"]) < 1e-6, float(exact["term"])
++    flipped = ACR.act_cons_term(SimpleNamespace(wm=_PlantedWM(_PlantedStack(-1.0))), adapt, _planted_batch(), d, 1.5, probe)
++    assert float(flipped["term"]) > 0.3, float(flipped["term"])
++    b = _planted_batch()
++    b["ac_gap"][:, :] = float("nan")
++    none = ACR.act_cons_term(SimpleNamespace(wm=_PlantedWM(_PlantedStack(1.0))), adapt, b, d, 1.5, probe)
++    assert float(none["term"]) == 0.0 and not none["term"].requires_grad and float(none["n_valid"]) == 0.0
++    no_off = ACR.act_cons_term(SimpleNamespace(wm=_PlantedWM(_PlantedStack(1.0))), adapt, _planted_batch(), d * 0.0, 1.5, probe)
++    assert float(no_off["term"]) < 1e-6                              # d = 0 makes both sides 0: the residual of the offset-not-applied mutant is 0.5 |d| T^2
++    resid_no_apply = float(sum(0.5 * d.abs().mean() * T ** 2 for _, T in ACR.T_READS) / len(ACR.T_READS))
++    assert resid_no_apply > 0.3
++
++
++def test_valid_mask_rules():
++    b = _planted_batch(B=4)
++    b["ac_gap"][0, :] = 70.0                                         # gap above 60 m
++    b["p10f"][1, :, 0] = 2.0                                         # speed below 2 x 1.5
++    b["frame_ok"][2, :] = False                                      # padded frames
++    v = ACR.valid_mask(b, [0, 2, 4], 1.5)
++    assert v[:3].sum() == 0 and bool(v[3].all())
++
++
++def test_load_probe_checks(tmp_path):
++    p, sha = _probe(tmp_path, base=None)
++    pr = ACR.load_probe(p, sha, M.V8FMiniConfig().wm_dim, None)
++    assert pr["sha256"] == sha and pr["w"].shape[0] == M.V8FMiniConfig().wm_dim
++    with pytest.raises(ValueError):
++        ACR.load_probe(p, sha, M.V8FMiniConfig().wm_dim, "cd" * 32)
++    z = str(tmp_path / "zero.pt")
++    zs = ACR.save_probe(z, torch.zeros(M.V8FMiniConfig().wm_dim), 0.0, {"base_sha256": None})
++    with pytest.raises(ValueError):
++        ACR.load_probe(z, zs, M.V8FMiniConfig().wm_dim, None)

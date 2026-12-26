@@ -1,0 +1,1037 @@
+{
+ "prereg": "PREREG_L7NS2_TRAINBANK.md",
+ "prereg_sha256": "5196a88fb2685a3d464f6ce4fd42f00f58a28bb8c11868f88ed089d6b9c6de9a",
+ "smoke": false,
+ "evaluation_set": "pod",
+ "inherits": "PREREG_L7NS1_QRERANK.md + AMENDMENT-1 (features, HGB, controls), PREREG_L7NS0_RERANK.md + AMENDMENT-1 (outcome table)",
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, Stage A: scorer trained on the navtrain-TRAIN fan bank, scored on the navtrain selection sample on which A1 was chosen; not a navtest number",
+ "estimator": "navsim_log_cluster_bootstrap over the sample's logs (B 2000, seed 0, single stage) via fan_headroom.bootstrap_H: answers 'would another draw of sample LOGS say this'; blind to training and inference variance and to the bank draw (H-ESTIM-SEED-1; prereg sec. 9). In-sample differences: UNPAIRED log-cluster bootstrap (B 2000, seed 0).",
+ "hgb_params": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 200,
+  "l2_regularization": 1.0,
+  "random_state": "<training seed>"
+ },
+ "n_features": 407,
+ "sealed_feature_names": [
+  "sel_score",
+  "refined_logits",
+  "reach_keep",
+  "sel_rank",
+  "sel_score_minus_max",
+  "cand_idx",
+  "end_x",
+  "end_y",
+  "progress",
+  "max_abs_y",
+  "mean_speed",
+  "final_seg_speed",
+  "max_abs_long_accel",
+  "end_heading",
+  "max_abs_heading_change",
+  "mean_abs_lat_offset",
+  "d_end_x_vs_own",
+  "d_end_y_vs_own",
+  "d_progress_vs_own",
+  "mean_l2_vs_own",
+  "own_progress",
+  "max_progress_reach_keep",
+  "frac_reach_keep"
+ ],
+ "sample_reproduction": {
+  "tol": 0.001,
+  "rows": {
+   "own_pdms_x100": {
+    "recomputed": 89.67289282922941,
+    "banked_reference": 89.6729,
+    "abs_diff": 7.170770587094921e-06,
+    "within_tol": true,
+    "rounds_to_prereg_printed_value": true
+   },
+   "H": {
+    "recomputed": 9.973611410523556,
+    "banked_reference": 9.9736,
+    "abs_diff": 1.1410523557131569e-05,
+    "within_tol": true,
+    "rounds_to_prereg_printed_value": true
+   },
+   "spearman": {
+    "recomputed": 0.4986865306883603,
+    "banked_reference": 0.4986865306883603,
+    "abs_diff": 0.0,
+    "within_tol": true,
+    "rounds_to_prereg_printed_value": true
+   },
+   "share_own_reaches_oracle": {
+    "recomputed": 0.4097654380086166,
+    "banked_reference": 0.409765,
+    "abs_diff": 4.380086165989283e-07,
+    "within_tol": true,
+    "rounds_to_prereg_printed_value": true
+   }
+  },
+  "pass": true
+ },
+ "in_sample_check": {
+  "check_subset": {
+   "n_tokens": 2100,
+   "n_logs": 84,
+   "own_pdms_x100": 86.94360726504098,
+   "H": 12.247484908217476,
+   "spearman": 0.5207882058533183,
+   "share_own_reaches_oracle": 0.3271428571428571
+  },
+  "sample_s0": {
+   "n_tokens": 2089,
+   "n_logs": 30,
+   "own_pdms_x100": 89.67289282922941,
+   "H": 9.973611410523556,
+   "spearman": 0.4986865306883603,
+   "share_own_reaches_oracle": 0.4097654380086166
+  },
+  "delta_check_minus_sample": {
+   "own_pdms_x100": {
+    "delta_point": -2.72928556418843,
+    "lo": -5.3962068518362,
+    "hi": -0.10684282774486632,
+    "n_boot": 2000,
+    "seed": 0,
+    "n_logs_a": 84,
+    "n_logs_b": 30
+   },
+   "H": {
+    "delta_point": 2.27387349769392,
+    "lo": -0.29720465124980305,
+    "hi": 4.86203753831735,
+    "n_boot": 2000,
+    "seed": 0,
+    "n_logs_a": 84,
+    "n_logs_b": 30
+   },
+   "spearman": {
+    "delta_point": 0.022101675164958035,
+    "lo": -0.0004953953800648055,
+    "hi": 0.043786860125747847,
+    "n_boot": 2000,
+    "seed": 0,
+    "n_logs_a": 84,
+    "n_logs_b": 30
+   },
+   "share_own_reaches_oracle": {
+    "delta_point": -0.08262258086575947,
+    "lo": -0.14564058976440047,
+    "hi": -0.022868905690514436,
+    "n_boot": 2000,
+    "seed": 0,
+    "n_logs_a": 84,
+    "n_logs_b": 30
+   }
+  },
+  "estimator": "unpaired log-cluster bootstrap, B 2000, seed 0",
+  "bands": {
+   "own_pdms_x100": 1.0,
+   "H": 1.0,
+   "spearman": 0.05
+  },
+  "delta": {
+   "own_pdms_x100": -2.72928556418843,
+   "H": 2.27387349769392,
+   "spearman": 0.022101675164958035
+  },
+  "inside_band": {
+   "own_pdms_x100": false,
+   "H": false,
+   "spearman": true
+  },
+  "verdict": "SHIFT",
+  "delta_share_own_reaches_oracle": -0.08262258086575947
+ },
+ "controls": {
+  "K1": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K1.json",
+   "file_sha256": "d768f5a8e8842808d295bc1373d289f392be1161723bfa336da8eb42782b7294",
+   "record_keys": [
+    "bank_dir",
+    "class",
+    "control",
+    "identity_control_equal",
+    "mismatch_head",
+    "mutation_one_pixel_caught",
+    "n_compared_bit_for_bit",
+    "n_mismatch_vs_decoded_v2ep_t0",
+    "n_tokens",
+    "n_verify_bank_problems",
+    "pass",
+    "verify_bank_problems",
+    "wall_s"
+   ],
+   "evaluation_set": null
+  },
+  "K2": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K2.json",
+   "file_sha256": "fe63970c072fdf28d874ea32d2e1770faa557c1f21cf03cee967fc05fe158590",
+   "record_keys": [
+    "control",
+    "logs_and_selection",
+    "n_bank_logs",
+    "n_sample_tokens",
+    "n_selection_logs_read",
+    "pass",
+    "pick_report_k3_empty_sets",
+    "tokens_and_sample"
+   ],
+   "evaluation_set": null
+  },
+  "K3": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K3.json",
+   "file_sha256": "0d304e6b45ecfa6ba39ce9a5c73ec9d353b9a9eaca3874048d4b99405eb813f0",
+   "record_keys": [
+    "control",
+    "fan_bit_identical_by_key",
+    "n",
+    "pass",
+    "q_bit_identical_by_key",
+    "run_a",
+    "run_b",
+    "tokens"
+   ],
+   "evaluation_set": null
+  },
+  "K4": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K4.json",
+   "file_sha256": "851ee02ded392cb6507abf7e21017bf3791e3b340f2f6739f7a4ddeaa45ef357",
+   "record_keys": [
+    "Q1_MUT_pass",
+    "Q1_pass",
+    "control",
+    "detail_json",
+    "line",
+    "n_tokens",
+    "pass",
+    "pre_graft_pass",
+    "q_identity_rc",
+    "strict_pass_(reported_only)"
+   ],
+   "evaluation_set": null
+  },
+  "K5": {
+   "pass": false,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K5.json",
+   "file_sha256": "e504f8be4e661485b77bdb0d23ae2ee65322d5ba44f88a67292c4900676e4547",
+   "record_keys": [
+    "banked_fan",
+    "banked_fan_md5",
+    "consequence",
+    "control",
+    "evaluation_set",
+    "max_any_knot_abs_diff_m",
+    "max_candidate_endpoint_diff_m",
+    "max_refined_logits_abs_diff",
+    "n_common_tokens",
+    "n_expected",
+    "n_tokens_sel_idx_differs",
+    "pass",
+    "rule",
+    "sel_idx_agreement"
+   ],
+   "evaluation_set": "devbox",
+   "record_pass": false,
+   "routed_to": "devbox",
+   "this_read": "pod",
+   "role": "REPORTED, NOT DECIDING: K5 routed the decision to the devbox set"
+  },
+  "K6": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K6.json",
+   "file_sha256": "bfeef8408ab3efe6b9717aea4d44275b2e6ed6853d4645a9fddd483d83b34336",
+   "record_keys": [
+    "attempt_note",
+    "cache",
+    "cache_build_rc",
+    "cache_dir",
+    "control",
+    "keys",
+    "max_abs_diff_any_sub_score",
+    "n_compared",
+    "n_missing",
+    "n_tokens",
+    "pass",
+    "score_rc",
+    "scorer",
+    "token_file",
+    "tol"
+   ],
+   "evaluation_set": null
+  },
+  "K7": {
+   "pass": true,
+   "status": "RECORD",
+   "file": "C:/Users/Admin/l7ns2_work/controls\\K7.json",
+   "file_sha256": "f372e04faebdb442a057f05a0965cca87288d31dfc145e6b071c4f39ee3b2286",
+   "record_keys": [
+    "control",
+    "info_only_not_a_result",
+    "n_bad_shape",
+    "n_candidates",
+    "n_metric_cache_entries",
+    "n_nonfinite_tokens",
+    "n_score_files_missing",
+    "n_tokens",
+    "n_tokens_without_metric_cache_entry",
+    "pass",
+    "score_rc",
+    "wall_s"
+   ],
+   "evaluation_set": null
+  },
+  "C5_s0": {
+   "seed": "s0",
+   "n_tokens": 2089,
+   "expected_n": 2089,
+   "n_candidates": 149,
+   "scores_shapes": {
+    "nc": [
+     2089,
+     149
+    ],
+    "dac": [
+     2089,
+     149
+    ],
+    "ep": [
+     2089,
+     149
+    ],
+    "ttc": [
+     2089,
+     149
+    ],
+    "c": [
+     2089,
+     149
+    ],
+    "ddc": [
+     2089,
+     149
+    ],
+    "pdms": [
+     2089,
+     149
+    ]
+   },
+   "scores_finite": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true,
+   "tokens_equal_tokens_json_sample": true
+  },
+  "Q3_s0": {
+   "shape": [
+    2089,
+    149,
+    384
+   ],
+   "expected": [
+    2089,
+    149,
+    "d"
+   ],
+   "d": 384,
+   "finite": true,
+   "d_equal_across_seeds": true,
+   "tokens_equal_fan_tokens_in_order": true,
+   "pass": true
+  },
+  "C1_s0": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 2089,
+   "G": 0.0,
+   "pass": true,
+   "variant": "AMENDMENT-1 one_hot(sel_idx)"
+  },
+  "C1_MUT_s0": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 0,
+   "frac_pick_ne_sel_idx": 1.0,
+   "G": -85.01502486750975,
+   "c1_condition_holds": false,
+   "pass": true,
+   "must_fail_c1": true
+  },
+  "C5_s1": {
+   "seed": "s1",
+   "n_tokens": 2089,
+   "expected_n": 2089,
+   "n_candidates": 149,
+   "scores_shapes": {
+    "nc": [
+     2089,
+     149
+    ],
+    "dac": [
+     2089,
+     149
+    ],
+    "ep": [
+     2089,
+     149
+    ],
+    "ttc": [
+     2089,
+     149
+    ],
+    "c": [
+     2089,
+     149
+    ],
+    "ddc": [
+     2089,
+     149
+    ],
+    "pdms": [
+     2089,
+     149
+    ]
+   },
+   "scores_finite": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true,
+   "tokens_equal_tokens_json_sample": true
+  },
+  "Q3_s1": {
+   "shape": [
+    2089,
+    149,
+    384
+   ],
+   "expected": [
+    2089,
+    149,
+    "d"
+   ],
+   "d": 384,
+   "finite": true,
+   "d_equal_across_seeds": true,
+   "tokens_equal_fan_tokens_in_order": true,
+   "pass": true
+  },
+  "C1_s1": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 2089,
+   "G": 0.0,
+   "pass": true,
+   "variant": "AMENDMENT-1 one_hot(sel_idx)"
+  },
+  "C1_MUT_s1": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 0,
+   "frac_pick_ne_sel_idx": 1.0,
+   "G": -84.77600240761609,
+   "c1_condition_holds": false,
+   "pass": true,
+   "must_fail_c1": true
+  },
+  "Q3_bank": {
+   "shape": [
+    5000,
+    149,
+    384
+   ],
+   "expected": [
+    5000,
+    149,
+    "d"
+   ],
+   "d": 384,
+   "finite": true,
+   "d_equal_across_seeds": true,
+   "tokens_equal_fan_tokens_in_order": true,
+   "pass": true
+  },
+  "C5_bank": {
+   "which": "bank",
+   "n_tokens": 5000,
+   "n_in_token_file": 5000,
+   "tokens_equal_token_file": true,
+   "scores_shapes": {
+    "nc": [
+     5000,
+     149
+    ],
+    "dac": [
+     5000,
+     149
+    ],
+    "ep": [
+     5000,
+     149
+    ],
+    "ttc": [
+     5000,
+     149
+    ],
+    "c": [
+     5000,
+     149
+    ],
+    "ddc": [
+     5000,
+     149
+    ],
+    "pdms": [
+     5000,
+     149
+    ]
+   },
+   "scores_finite": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true
+  },
+  "K2_recheck_disjoint": {
+   "bank_logs_and_sample_logs": [],
+   "n_log_overlap": 0,
+   "n_token_overlap": 0,
+   "pass": true
+  },
+  "bank_logs_equal_log_names": {
+   "pass": true,
+   "n_log_names": 200
+  },
+  "C4_features": {
+   "names_equal_23_sealed_plus_q_columns_in_order": true,
+   "n_features": 407,
+   "n_sealed": 23,
+   "d": 384,
+   "sealed_builder_signature": [
+    "fan"
+   ],
+   "q_builder_signature": [
+    "q"
+   ],
+   "pass": true,
+   "names_equal_l7ns1_sealed_list": true,
+   "n_expected": 407
+  },
+  "C4_leak_arm": {
+   "names": [
+    "sel_score",
+    "refined_logits",
+    "reach_keep",
+    "sel_rank",
+    "sel_score_minus_max",
+    "cand_idx",
+    "end_x",
+    "end_y",
+    "progress",
+    "max_abs_y",
+    "mean_speed",
+    "final_seg_speed",
+    "max_abs_long_accel",
+    "end_heading",
+    "max_abs_heading_change",
+    "mean_abs_lat_offset",
+    "d_end_x_vs_own",
+    "d_end_y_vs_own",
+    "d_progress_vs_own",
+    "mean_l2_vs_own",
+    "own_progress",
+    "max_progress_reach_keep",
+    "frac_reach_keep",
+    "q_000..q_383",
+    "LEAK_true_pdms"
+   ],
+   "n_features": 408,
+   "G_leak": 9.96856380159516,
+   "H_on_sample_s0": 9.973611410523556,
+   "ratio": 0.9994939035901207,
+   "bar": 0.8,
+   "n_tokens": 2089,
+   "pass": true
+  }
+ },
+ "controls_all_pass_no_fit": false,
+ "d": 384,
+ "inputs": {
+  "bank_fan": "C:/Users/Admin/l7ns2_work/fans/bank/fan_R8_LEGAL.npz",
+  "bank_q": "C:/Users/Admin/l7ns2_work/fans/bank/q_R8_LEGAL.npz",
+  "bank_scores": "C:/Users/Admin/l7ns2_work/scores_bank",
+  "bank_tokens": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns2_build/trainbank/TRAINBANK_TOKENS.json",
+  "bank_check_tokens": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns2_build/trainbank/TRAINBANK_CHECK_TOKENS.json",
+  "fan_s0": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/roll_fh12478/bridge/fan_R8_LEGAL.npz",
+  "fan_s1": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/roll_fh12478/bridge/fan_R8_LEGAL_s1.npz",
+  "q_s0": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_out/workspace/r8ns/nt/x2x3/l7ns1/roll_l7q12478/bridge/q_R8_LEGAL.npz",
+  "q_s1": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_out/workspace/r8ns/nt/x2x3/l7ns1/roll_l7q12478/bridge/q_R8_LEGAL_s1.npz",
+  "scores_s0": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/scores_s0",
+  "scores_s1": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/scores_s1",
+  "tokens_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns0_build/inputs/NAVTRAIN_SAMPLE_TOKENS.json",
+  "navsim_ci": "E:/Projects/TanitAD/taniteval/adapters/navsim_ci.py",
+  "controls_dir": "C:/Users/Admin/l7ns2_work/controls",
+  "l7ns1_picks": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_build/out",
+  "prereg": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns2_prereg/PREREG_L7NS2_TRAINBANK.md"
+ },
+ "inputs_sha256": {
+  "bank_fan": "e830e77aa5621b634314078d99bec12efba4b635b32a0413e70dc17935026b02",
+  "bank_q": "98648e5ce4b29cb14bf35d78b1246157ee5c4bc241e92b3721d70de6e724a582",
+  "bank_tokens": "59015d8bde4abddc1da121472ff733e054dd9c138f21478a94fd9ce45c7cf630",
+  "bank_check_tokens": "5d2b1cac7bfa73b40d7936c958f0527c9b3d105aa5be5743704a9da141bdbbfd",
+  "fan_s0": "38c0c7404e03f2b25c1e98b8aec0ae9592e00752a5bb73adaa02cefbaa83f151",
+  "fan_s1": "317a8f9e2d66e1266a2fbca61db2e1580b0718cebd2162459cd5159e1d302919",
+  "q_s0": "0f54d3f4737c5b1b405221c48c7ececd12a0c06f7b378d67d50a1ff5825e5398",
+  "q_s1": "4e331d97c59f416036cc9548ad44efa7b53556f365171d9346ab34adf6b3d6bb",
+  "tokens_json": "36ad357e00e6bd5342734b5c4ceb1f7e701537aeed842be30d4e5cce2ec63a91",
+  "navsim_ci": "00e0e39ef6cfc9de5b16212c0c91386099a085b8d780b24eebd9f10cea849285",
+  "fan_headroom.py": "b7916b4352ac44187f26f218ae6f9d9d654088fe07df438502e05aca9ed0da0f",
+  "l7ns0_rerank.py": "55185cb87ebbda0981aa26a1b9b83332958b24ba683e460c97207a590cd54893",
+  "l7ns1_rerank.py": "f3d0419fe27e9eb8ce415fff4676b7b7732645e169de1dc0dd361aa4581b483e",
+  "l7ns2_rerank.py": "58ed72cab8ad09df2bd4ee0672511625d303c2e8fc596db831d20b5ff30598df"
+ },
+ "controls_all_pass": false,
+ "failing_controls": [
+  "K5"
+ ],
+ "cells": {
+  "train0_s0": {
+   "training_seed": 0,
+   "inference_seed": "s0",
+   "n_tokens": 2089,
+   "G": -0.170134265437658,
+   "interval": {
+    "status": "OK",
+    "H": -0.1701,
+    "lo": -1.6361,
+    "hi": 1.2316,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "H_same_tokens": 9.973611410523556,
+   "captured_share_G_over_H": -0.017058441364393096,
+   "frac_pick_ne_own": 0.7754906653901388,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 0.2154,
+    "dac": -0.3351,
+    "ep": -2.2848,
+    "ttc": 2.1541,
+    "c": -0.0479,
+    "pdms": -0.1701
+   },
+   "gap_vector_mean": -0.170134265437658,
+   "paired_vs_l7ns1": {
+    "mean_diff_G1_minus_G0": -0.9417643967628936,
+    "G1": 0.7716301313252355,
+    "G0": 0.7716301313252355,
+    "interval": {
+     "status": "OK",
+     "H": -0.9418,
+     "lo": -2.2506,
+     "hi": 0.4163,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "status": "OK",
+    "mean_diff_G2_minus_G1": -0.9417643967628936,
+    "G2": -0.170134265437658,
+    "l7ns1_picks_file": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_build/out\\picks_train0_s0.npz",
+    "l7ns1_sel_idx_equal": true,
+    "frac_pick_ne_l7ns1_pick": 0.8626136907611297
+   },
+   "q_only_ablation": {
+    "status": "OK",
+    "G": 0.4641406170314097,
+    "interval": {
+     "status": "OK",
+     "H": 0.4641,
+     "lo": -0.6514,
+     "hi": 1.7157,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "frac_pick_ne_own": 0.8147438966012446,
+    "n_features": 384
+   }
+  },
+  "train0_s1": {
+   "training_seed": 0,
+   "inference_seed": "s1",
+   "n_tokens": 2089,
+   "G": 0.8444043652985072,
+   "interval": {
+    "status": "OK",
+    "H": 0.8444,
+    "lo": -0.4312,
+    "hi": 2.0646,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "H_same_tokens": 10.199721671851302,
+   "captured_share_G_over_H": 0.08278700071089719,
+   "frac_pick_ne_own": 0.7788415509813308,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 0.4548,
+    "dac": 0.8138,
+    "ep": -0.836,
+    "ttc": 1.6754,
+    "c": 0.0,
+    "pdms": 0.8444
+   },
+   "gap_vector_mean": 0.8444043652985072,
+   "paired_vs_l7ns1": {
+    "mean_diff_G1_minus_G0": -0.5630572299286188,
+    "G1": 1.407461595227126,
+    "G0": 1.407461595227126,
+    "interval": {
+     "status": "OK",
+     "H": -0.5631,
+     "lo": -1.5624,
+     "hi": 0.3291,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "status": "OK",
+    "mean_diff_G2_minus_G1": -0.5630572299286188,
+    "G2": 0.8444043652985072,
+    "l7ns1_picks_file": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_build/out\\picks_train0_s1.npz",
+    "l7ns1_sel_idx_equal": true,
+    "frac_pick_ne_l7ns1_pick": 0.8563906175203446
+   },
+   "q_only_ablation": {
+    "status": "OK",
+    "G": 0.6831634310000589,
+    "interval": {
+     "status": "OK",
+     "H": 0.6832,
+     "lo": -0.2944,
+     "hi": 1.8153,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "frac_pick_ne_own": 0.8094782192436573,
+    "n_features": 384
+   }
+  },
+  "train1_s0": {
+   "training_seed": 1,
+   "inference_seed": "s0",
+   "n_tokens": 2089,
+   "G": -0.09514818698267664,
+   "interval": {
+    "status": "OK",
+    "H": -0.0951,
+    "lo": -1.3498,
+    "hi": 1.0812,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "H_same_tokens": 9.973611410523556,
+   "captured_share_G_over_H": -0.009539993395199054,
+   "frac_pick_ne_own": 0.7759693633317377,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 0.1915,
+    "dac": -0.2872,
+    "ep": -2.2676,
+    "ttc": 2.2499,
+    "c": -0.0479,
+    "pdms": -0.0951
+   },
+   "gap_vector_mean": -0.09514818698267664,
+   "paired_vs_l7ns1": {
+    "mean_diff_G1_minus_G0": -1.0969162615022345,
+    "G1": 1.0017680745195578,
+    "G0": 1.0017680745195578,
+    "interval": {
+     "status": "OK",
+     "H": -1.0969,
+     "lo": -2.4611,
+     "hi": 0.209,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "status": "OK",
+    "mean_diff_G2_minus_G1": -1.0969162615022345,
+    "G2": -0.09514818698267664,
+    "l7ns1_picks_file": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_build/out\\picks_train1_s0.npz",
+    "l7ns1_sel_idx_equal": true,
+    "frac_pick_ne_l7ns1_pick": 0.8669219722355194
+   },
+   "q_only_ablation": {
+    "status": "OK",
+    "G": -0.024244701066275087,
+    "interval": {
+     "status": "OK",
+     "H": -0.0242,
+     "lo": -1.1262,
+     "hi": 1.3551,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "frac_pick_ne_own": 0.8396361895643849,
+    "n_features": 384
+   }
+  },
+  "train1_s1": {
+   "training_seed": 1,
+   "inference_seed": "s1",
+   "n_tokens": 2089,
+   "G": 0.5527452925508133,
+   "interval": {
+    "status": "OK",
+    "H": 0.5527,
+    "lo": -0.4671,
+    "hi": 1.772,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "H_same_tokens": 10.199721671851302,
+   "captured_share_G_over_H": 0.054192193702329444,
+   "frac_pick_ne_own": 0.7860220201053135,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 0.1915,
+    "dac": 0.8138,
+    "ep": -1.2105,
+    "ttc": 1.5318,
+    "c": 0.0,
+    "pdms": 0.5527
+   },
+   "gap_vector_mean": 0.5527452925508133,
+   "paired_vs_l7ns1": {
+    "mean_diff_G1_minus_G0": -0.12147268356176699,
+    "G1": 0.6742179761125803,
+    "G0": 0.6742179761125803,
+    "interval": {
+     "status": "OK",
+     "H": -0.1215,
+     "lo": -1.2282,
+     "hi": 1.1532,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "status": "OK",
+    "mean_diff_G2_minus_G1": -0.12147268356176699,
+    "G2": 0.5527452925508133,
+    "l7ns1_picks_file": "E:/Projects/TanitAD-artifacts/mm/x2pod/l7ns1_build/out\\picks_train1_s1.npz",
+    "l7ns1_sel_idx_equal": true,
+    "frac_pick_ne_l7ns1_pick": 0.8587841072283389
+   },
+   "q_only_ablation": {
+    "status": "OK",
+    "G": 0.6231979213301904,
+    "interval": {
+     "status": "OK",
+     "H": 0.6232,
+     "lo": -0.4301,
+     "hi": 1.9723,
+     "n_clusters": 30,
+     "n_boot": 2000,
+     "seed": 0,
+     "estimator": "navsim_log_cluster_bootstrap"
+    },
+    "frac_pick_ne_own": 0.832934418382001,
+    "n_features": 384
+   }
+  }
+ },
+ "F_train_per_inference_seed": {
+  "s0": 0.07498607845498136,
+  "s1": 0.29165907274769387
+ },
+ "F_inf_per_training_seed": {
+  "0": 1.0145386307361652,
+  "1": 0.64789347953349
+ },
+ "outcome_rule_detail": {
+  "outcome": "FAIL",
+  "all_G_ge_1.0": false,
+  "all_lower_gt_0": false,
+  "all_G_gt_2x_floor_per_cell": false,
+  "all_G_gt_2x_floor_global_max_variant": false,
+  "any_G_le_0": true,
+  "any_lower_gt_0": false
+ },
+ "G": {
+  "train0_s0": -0.170134265437658,
+  "train0_s1": 0.8444043652985072,
+  "train1_s0": -0.09514818698267664,
+  "train1_s1": 0.5527452925508133
+ },
+ "outcome": null,
+ "outcome_status": "REPORTED_NOT_DECIDING_K5_DEVBOX",
+ "outcome_if_deciding": "FAIL",
+ "next_lever_if_not_pass": "section 8: learning-curve rule below; SHIFT -> a bank from held-out logs or a less-trained snapshot",
+ "learning_curve": {
+  "curve": {
+   "25pct": {
+    "n_logs": 50,
+    "n_train_tokens": 1250,
+    "s0": {
+     "G": 0.5849359450926902,
+     "interval": {
+      "status": "OK",
+      "H": 0.5849,
+      "lo": -0.6154,
+      "hi": 1.7079,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.8224030636668263
+    },
+    "s1": {
+     "G": 0.9293978681628244,
+     "interval": {
+      "status": "OK",
+      "H": 0.9294,
+      "lo": -0.307,
+      "hi": 2.0009,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.8099569171852561
+    }
+   },
+   "50pct": {
+    "n_logs": 100,
+    "n_train_tokens": 2500,
+    "s0": {
+     "G": 0.15389075999399188,
+     "interval": {
+      "status": "OK",
+      "H": 0.1539,
+      "lo": -1.006,
+      "hi": 1.3609,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.7999042604116803
+    },
+    "s1": {
+     "G": 0.7327309688807333,
+     "interval": {
+      "status": "OK",
+      "H": 0.7327,
+      "lo": -0.4678,
+      "hi": 2.018,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.8094782192436573
+    }
+   },
+   "100pct": {
+    "n_logs": 200,
+    "n_train_tokens": 5000,
+    "s0": {
+     "G": -0.170134265437658,
+     "interval": {
+      "status": "OK",
+      "H": -0.1701,
+      "lo": -1.6361,
+      "hi": 1.2316,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.7754906653901388
+    },
+    "s1": {
+     "G": 0.8444043652985072,
+     "interval": {
+      "status": "OK",
+      "H": 0.8444,
+      "lo": -0.4312,
+      "hi": 2.0646,
+      "n_clusters": 30,
+      "n_boot": 2000,
+      "seed": 0,
+      "estimator": "navsim_log_cluster_bootstrap"
+     },
+     "frac_pick_ne_own": 0.7788415509813308
+    }
+   }
+  },
+  "nested_by_log": true,
+  "rule": {
+   "delta_G_100pct_minus_50pct_per_inference_seed": {
+    "s0": -0.3240250254316499,
+    "s1": 0.11167339641777385
+   },
+   "mean_delta": -0.10617581450693803,
+   "threshold": 0.5,
+   "more_bank_is_the_lever": false,
+   "next_lever": "TRAIN the selection head with the PDMS target (A1 fine-tune; architecture + compute = PI go)"
+  },
+  "training_seed": 0
+ },
+ "fit_seconds": {
+  "n_fits": 7,
+  "per_fit": [
+   120.6,
+   115.8,
+   133.5,
+   138.4,
+   56.0,
+   76.2
+  ]
+ },
+ "wall_s": 824.0
+}

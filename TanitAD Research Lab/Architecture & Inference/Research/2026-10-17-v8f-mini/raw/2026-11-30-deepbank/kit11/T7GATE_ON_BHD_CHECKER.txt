@@ -1,0 +1,333 @@
+...EEEEEEEE.....                                                         [100%]
+=================================== ERRORS ====================================
+_______________ ERROR at setup of test_c_argv_green_and_mutants _______________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_c_argv_green_and_mutants0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+_____________ ERROR at setup of test_c_rh_pair_green_and_mutants ______________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_c_rh_pair_green_and_mutan0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+______________________ ERROR at setup of test_pins_green ______________________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_pins_green0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+_____________________ ERROR at setup of test_pins_mutants _____________________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_pins_mutants0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+_____________ ERROR at setup of test_pins_tree_basename_isolated ______________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_pins_tree_basename_isolat0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+_______________ ERROR at setup of test_bank_must_be_the_t6_bank _______________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_bank_must_be_the_t6_bank0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+______________ ERROR at setup of test_cache_is_a_bound_data_file ______________
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_cache_is_a_bound_data_fil0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+_______ ERROR at setup of test_token_refuses_a_changed_cache_end_to_end _______
+
+ck = <module 'chk_t7_test' from 'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit11\\dscale10k_check_bhd.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/kit11_tmp/bt_t7/test_token_refuses_a_changed_c0')
+
+    @pytest.fixture()
+    def world(ck, tmp_path):
+        """a T7_s0 world whose cache lives in tmp_path (the checker's cache dir is monkeypatched), with a consistent synthetic selfcheck; everything else is the real argv / bank / tree"""
+        old = ck.T7_CACHE_DIR
+        ck.T7_CACHE_DIR = str(tmp_path).replace("\\", "/")
+        cache = f"{ck.T7_CACHE_DIR}/s0_recov_v1.npz"
+        open(cache, "wb").write(b"synthetic cache bytes " * 100)
+        csha = hashlib.sha256(open(cache, "rb").read()).hexdigest()
+        toks = argv_of("T7_s0")
+        toks = setf(toks, "--dagger-label-cache", cache)
+        pair = argv_of("T6_s0")
+        sc = json.load(open(f"{L3}/runs/T6_s0/selfcheck/selfcheck.json"))
+        sc = copy.deepcopy(sc)
+        sc["levers"]["dagger"].update({"dagger_label": "recov_v1", "dagger_label_cache": cache, "dagger_label_cache_sha256": csha})
+        sc["info"]["dagger"]["speed_label"] = {"label": "recov_v1", "n_eligible": 1948062, "n_eligible_after": 2100000,
+                                               "label_cache": {"path": cache, "sha256": csha, "read": True, "header": {
+>                                                  "labeller_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_recovery.py"), "dagger_sha256": ck.sha_file(f"{TREE_RECOV}/stack/tanitad/data/v8f_dagger.py")}}}
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\rollhist\deepbank\kit7\test_t7_gate.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\rollhist\deepbank\kit11\dscale10k_check_bhd.py:148: in sha_file
+    return M.sha256_file(p)
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+p = 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+    def sha256_file(p) -> str:
+        h = hashlib.sha256()
+>       with open(p, "rb") as f:
+             ^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:/Users/Admin/deepbank/tree_recov/stack/tanitad/data/v8f_recovery.py'
+
+..\rollhist\lever3\kit\dscale10k_merge.py:71: FileNotFoundError
+=========================== short test summary info ===========================
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_c_argv_green_and_mutants
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_c_rh_pair_green_and_mutants
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_pins_green - FileNotFou...
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_pins_mutants - FileNotF...
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_pins_tree_basename_isolated
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_bank_must_be_the_t6_bank
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_cache_is_a_bound_data_file
+ERROR ..\rollhist\deepbank\kit7\test_t7_gate.py::test_token_refuses_a_changed_cache_end_to_end
+8 passed, 8 errors in 5.47s
+RC 1 

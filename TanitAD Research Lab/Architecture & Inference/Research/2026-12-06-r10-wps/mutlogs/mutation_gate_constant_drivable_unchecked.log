@@ -1,0 +1,40 @@
+mutation gate_constant_drivable_unchecked: stack/scripts/launch_gate.py
+OLD: if n_wp > 0 and not n_dp < n_wp:
+NEW: if False:  # MUTATION
+rc=1 (RED expected)
+failed tests: ['test_the_live_gate_reads_the_smoke_and_every_defect_fails_it']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s..................................F.                                 [100%]
+================================== FAILURES ===================================
+________ test_the_live_gate_reads_the_smoke_and_every_defect_fails_it _________
+
+    def test_the_live_gate_reads_the_smoke_and_every_defect_fails_it():
+        import launch_gate as G
+        flags = ["--r10-wps", "--w-r10-wps", "1.0", "--r10-wps-labels", "/x", "--r10-wps-labels-md5", "0" * 32]
+        assert G.r10wps_live_reasons(["--steps", "5"], []) == ([], {"on": False})
+        ok, det = G.r10wps_live_reasons(flags, _rows())
+        assert ok == [] and det["n_wp_total"] == 2700.0
+        assert G.r10wps_live_reasons(flags[:2], _rows())[0], "the four flags are mutually required"
+        assert G.r10wps_live_reasons(flags, [])[0]
+        assert G.r10wps_live_reasons(flags, [{k: v for k, v in r.items() if k != "r10_wps_n_wp"} for r in _rows()])[0]
+        assert G.r10wps_live_reasons(flags, _rows(r10_wps=float("nan")))[0]
+        assert G.r10wps_live_reasons(flags, _rows(r10_wps_n_labelled=8.0))[0], "the join must reach the whole batch"
+        assert G.r10wps_live_reasons(flags, _rows(r10_wps_n_wp=0.0))[0]
+        assert G.r10wps_live_reasons(flags, _rows(r10_wps_n_drv_pos=0.0))[0], "a constant `not drivable` label"
+>       assert G.r10wps_live_reasons(flags, _rows(r10_wps_n_drv_pos=900.0))[0], "a constant `drivable` label"
+E       AssertionError: a constant `drivable` label
+E       assert []
+
+tests\test_r10_wps.py:635: AssertionError
+============================== warnings summary ===============================
+tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+  F:\p1wps_work\muttree\stack\tests\test_r10_wps.py:370: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(on["loss"] - zero["loss"]) == pytest.approx(2.5 * float(on["r10_wps"]), rel=1e-5, abs=1e-6)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_the_live_gate_reads_the_smoke_and_every_defect_fails_it
+1 failed, 38 passed, 1 skipped, 1 warning in 31.18s

@@ -1,0 +1,69 @@
+diff --git a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt b/b/stack/scripts/launch_gate.py
+index b6849ac..e7c0db0 100644
+--- a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt
++++ b/b/stack/scripts/launch_gate.py
+@@ -1213,6 +1213,52 @@ PROFILES["refcv8-nt-x4c"] = _nt_x4_profile("x4c")
+ PROFILES["refcv8-nt-x4f"] = _nt_x4_profile("x4f")
+ 
+ 
++# --------------------------------------------------------------------------------------------- #
++# r10scr: R10-SCR = A1X-C's argv + EXACTLY ONE lever, the joint online per-term PDM scorer (L2b)  #
++# --------------------------------------------------------------------------------------------- #
++#: PREP (2026-12-04, PI-approved architecture + S2 arms). `r10scr` is `refcv8-nt-x4c` (same 58 required literals, same suites, same
++#: warm-restart resume of A1's ckpt.pt) plus the lever's flags. Two open items keep every token from being PASS until they are CLOSED:
++#:   R10-PREREG    the MM seals PREREG_R10SCR.md (LEVER-PASS + CAP GUARD) and writes its git blob into `_R10_PREREG_BLOB`;
++#:   R10-LABEL-ENV the labeller's environment is proven on Thor: NAVSIM v1.1 + nuplan-devkit importable, and a metric cache covering EVERY
++#:                 train token (a token with no cache is a counted, masked sample: the arm would silently train on a subset).
++_R10_PREREG_BLOB: str | None = None
++_R10_OPEN = ({"id": "R10-PREREG",
++              "what": "the MM seals PREREG_R10SCR.md (S2 LEVER-PASS + CAP GUARD, both outcomes, the named next arm for NULL); closing it = writing that "
++                      "file's git blob into _R10_PREREG_BLOB",
++              "owner": "the Master Mind"},
++             {"id": "R10-LABEL-ENV",
++              "what": "the online labeller's environment on the launch host: NAVSIM v1.1 + nuplan-devkit + REFe navsim_pdm_targets importable, and a "
++                      "NAVSIM v1.1 metric cache for all 99,824 train tokens (UNVERIFIED on Thor; 328 KB/token = ~33 GB, Thor / has ~23 GB free); "
++                      "the G-LIVE identity row (n_labelled == batch) and the labeller-OFF zero control must read as registered",
++              "owner": "the Master Mind / the PI (storage)"})
++
++
++def _r10scr_profile() -> dict:
++    base = PROFILES["refcv8-nt-x4c"]
++    vals = dict(base["required_values"], **{"--w-r10-scorer": "1.0", "--r10-label-backend": "pdm", "--r10-scorer-hidden": "256",
++                                            "--r10-label-workers": "8"})
++    why = dict(base["required_values_why"], **{
++        "--w-r10-scorer": "R10-SCR: the lever's dose, named in the argv (the flag defaults to 0.0 = off)",
++        "--r10-label-backend": "R10-SCR: the REAL NAVSIM v1.1 PDM scorer (the synthetic control is forbidden at launch)",
++        "--r10-scorer-hidden": "R10-SCR: the head width, stamped and read back by G-DVB",
++        "--r10-label-workers": "R10-SCR: labeller processes (the s/step overhead is CPU-bound on this)"})
++    flags = tuple(base["required_flags"]) + ("--online-pdm-scorer", "--r10-metric-cache", "--r10-pdm-code-dir")
++    fwhy = dict(base.get("required_flags_why") or {}, **{
++        "--online-pdm-scorer": "R10-SCR: THE lever (default off: A1X-C's argv is unchanged without it)",
++        "--r10-metric-cache": "R10-SCR: the NAVSIM v1.1 metric cache the labeller scores against",
++        "--r10-pdm-code-dir": "R10-SCR: REFe's navsim_pdm_targets + taniteval for the labeller workers"})
++    return dict(base, name="r10scr",
++                open_items=tuple(base.get("open_items") or ()) + (_R10_OPEN if _R10_PREREG_BLOB is None else _R10_OPEN[1:]),
++                required_flags=flags, required_flags_why=fwhy, required_values=vals, required_values_why=why,
++                required_positive=tuple(base["required_positive"]) + ("--w-r10-scorer",),
++                forbidden_values=dict(base.get("forbidden_values") or {}, **{"--r10-label-backend": ("synthetic",)}),
++                forbidden_values_why=dict(base.get("forbidden_values_why") or {}, **{
++                    "--r10-label-backend": "R10-SCR: the analytic synthetic labeller is a CONTROL for tests and CPU smokes, never a launch"}))
++
++
++PROFILES["r10scr"] = _r10scr_profile()
++
++
+ # --------------------------------------------------------------------------------------------- #
+ # refcv8-mapft: the MAP-ONLY fine-tune (PI decision D-R9-MAPHEAD-PRECISION, 2026-10-26)          #
+ # --------------------------------------------------------------------------------------------- #
+@@ -5447,6 +5493,11 @@ LIVE_WEIGHT_RULES: dict[str, tuple[Callable, tuple[str, ...], float, str]] = {
+                       ("r8_listwise",), 1.0, "refcv8 listwise selection CE (X1)"),
+     "w_r8_subscore": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_subscore") > 0,
+                       ("r8_subscore",), 1.0, "refcv8 sub-score critics (X1h)"),
++    # refcv10 R10-SCR: the joint online per-term PDM scorer. `r10_scorer` is written by compute_losses_v3 (weighted, attached) and must be FINITE on every
++    # logged train row; its per-term BCEs and the labelled-row count ride beside it. A term that reads 0.0 on all rows is the labeller-OFF control, not a pass.
++    "w_r10_scorer": (lambda a: bool(getattr(a, "online_pdm_scorer", False)) and _w(a, "w_r10_scorer") > 0,
++                     ("r10_scorer", "r10_bce_nc", "r10_bce_dac", "r10_bce_ttc", "r10_bce_c", "r10_bce_ep", "r10_n_labelled"), 1.0,
++                     "refcv10 R10-SCR per-term PDM scorer BCE"),
+     "w_r8_drivable": (lambda a: bool(getattr(a, "refcv8", False)) and _w(a, "w_r8_drivable") > 0
+                       and bool(getattr(a, "r8_critic_drivable", False))
+                       and str(getattr(a, "map_hires", "off")) == "on", ("r8_drv",), 1.0,

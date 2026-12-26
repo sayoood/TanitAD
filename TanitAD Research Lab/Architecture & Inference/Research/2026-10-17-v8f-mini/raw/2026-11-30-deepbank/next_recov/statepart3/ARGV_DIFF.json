@@ -1,0 +1,2935 @@
+{
+ "note": "argv of each of the 16 rollouts vs RH's box-2 argv of record (rh_dumps/*/argv.json, token by token) and vs T7's known-good argv (read7/out/t1/*/argv.txt)",
+ "all_pass": true,
+ "n_runs": 16,
+ "rollouts": {
+  "RH_s0|fresh": {
+   "arm": "RH_s0",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s0",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks/readout_log_I10RH_RR50E1_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/readout_log_H_RQ50KE1_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks/rule_log_I10RH_RR50E1_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/rule_log_H_RQ50KE1_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks/readout_log_I10RH_RR50E1_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/readout_log_I10T7_RR50E1_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks/rule_log_I10RH_RR50E1_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/rule_log_I10T7_RR50E1_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RH_s0|aged": {
+   "arm": "RH_s0",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s0",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks/readout_log_I10RH_RR50E1P30_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/readout_log_H_RQ50KE1_P30_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks/rule_log_I10RH_RR50E1P30_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/rule_log_H_RQ50KE1_P30_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1P30_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks/readout_log_I10RH_RR50E1P30_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/readout_log_I10T7_RR50E1P30_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks/rule_log_I10RH_RR50E1P30_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/rule_log_I10T7_RR50E1P30_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1P30_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RH_s1|fresh": {
+   "arm": "RH_s1",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s1",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks/readout_log_I10RH_RR50E1_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/readout_log_H_RQ50KE1_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks/rule_log_I10RH_RR50E1_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/rule_log_H_RQ50KE1_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks/readout_log_I10RH_RR50E1_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/readout_log_I10T7_RR50E1_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks/rule_log_I10RH_RR50E1_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/rule_log_I10T7_RR50E1_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RH_s1|aged": {
+   "arm": "RH_s1",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s1",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks/readout_log_I10RH_RR50E1P30_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/readout_log_H_RQ50KE1_P30_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks/rule_log_I10RH_RR50E1P30_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/rule_log_H_RQ50KE1_P30_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1P30_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks/readout_log_I10RH_RR50E1P30_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/readout_log_I10T7_RR50E1P30_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks/rule_log_I10RH_RR50E1P30_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/rule_log_I10T7_RR50E1P30_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RH_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RH_RR50E1P30_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RH_RR50E1P30_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RL_s0|fresh": {
+   "arm": "RL_s0",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s0",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks/readout_log_I10RL_RR50E1_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/readout_log_H_RQ50KE1_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks/rule_log_I10RL_RR50E1_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/rule_log_H_RQ50KE1_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks/readout_log_I10RL_RR50E1_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/readout_log_I10T7_RR50E1_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks/rule_log_I10RL_RR50E1_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/rule_log_I10T7_RR50E1_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RL_s0|aged": {
+   "arm": "RL_s0",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s0",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks/readout_log_I10RL_RR50E1P30_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/readout_log_H_RQ50KE1_P30_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks/rule_log_I10RL_RR50E1P30_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/rule_log_H_RQ50KE1_P30_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1P30_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks/readout_log_I10RL_RR50E1P30_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/readout_log_I10T7_RR50E1P30_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks/rule_log_I10RL_RR50E1P30_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/rule_log_I10T7_RR50E1P30_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1P30_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RL_s1|fresh": {
+   "arm": "RL_s1",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s1",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks/readout_log_I10RL_RR50E1_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/readout_log_H_RQ50KE1_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks/rule_log_I10RL_RR50E1_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/rule_log_H_RQ50KE1_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks/readout_log_I10RL_RR50E1_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/readout_log_I10T7_RR50E1_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks/rule_log_I10RL_RR50E1_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/rule_log_I10T7_RR50E1_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RL_s1|aged": {
+   "arm": "RL_s1",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s1",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks/readout_log_I10RL_RR50E1P30_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/readout_log_H_RQ50KE1_P30_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks/rule_log_I10RL_RR50E1P30_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/rule_log_H_RQ50KE1_P30_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1P30_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks/readout_log_I10RL_RR50E1P30_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/readout_log_I10T7_RR50E1P30_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks/rule_log_I10RL_RR50E1P30_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/rule_log_I10T7_RR50E1P30_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RL_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RL_RR50E1P30_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RL_RR50E1P30_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RK_s0|fresh": {
+   "arm": "RK_s0",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s0",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks/readout_log_I10RK_RR50E1_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/readout_log_H_RQ50KE1_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks/rule_log_I10RK_RR50E1_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/rule_log_H_RQ50KE1_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks/readout_log_I10RK_RR50E1_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/readout_log_I10T7_RR50E1_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks/rule_log_I10RK_RR50E1_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/rule_log_I10T7_RR50E1_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RK_s0|aged": {
+   "arm": "RK_s0",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s0",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks/readout_log_I10RK_RR50E1P30_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/readout_log_H_RQ50KE1_P30_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks/rule_log_I10RK_RR50E1P30_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/rule_log_H_RQ50KE1_P30_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1P30_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks/readout_log_I10RK_RR50E1P30_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/readout_log_I10T7_RR50E1P30_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks/rule_log_I10RK_RR50E1P30_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/rule_log_I10T7_RR50E1P30_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1P30_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RK_s1|fresh": {
+   "arm": "RK_s1",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s1",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks/readout_log_I10RK_RR50E1_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/readout_log_H_RQ50KE1_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks/rule_log_I10RK_RR50E1_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/rule_log_H_RQ50KE1_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks/readout_log_I10RK_RR50E1_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/readout_log_I10T7_RR50E1_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks/rule_log_I10RK_RR50E1_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/rule_log_I10T7_RR50E1_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RK_s1|aged": {
+   "arm": "RK_s1",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s1",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks/readout_log_I10RK_RR50E1P30_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/readout_log_H_RQ50KE1_P30_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks/rule_log_I10RK_RR50E1P30_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/rule_log_H_RQ50KE1_P30_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1P30_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks/readout_log_I10RK_RR50E1P30_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/readout_log_I10T7_RR50E1P30_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks/rule_log_I10RK_RR50E1P30_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/rule_log_I10T7_RR50E1P30_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RK_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RK_RR50E1P30_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RK_RR50E1P30_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RA_s0|fresh": {
+   "arm": "RA_s0",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s0",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks/readout_log_I10RA_RR50E1_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/readout_log_H_RQ50KE1_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks/rule_log_I10RA_RR50E1_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks/rule_log_H_RQ50KE1_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks/readout_log_I10RA_RR50E1_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/readout_log_I10T7_RR50E1_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks/rule_log_I10RA_RR50E1_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks/rule_log_I10T7_RR50E1_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RA_s0|aged": {
+   "arm": "RA_s0",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s0",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s0/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks/readout_log_I10RA_RR50E1P30_s0.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/readout_log_H_RQ50KE1_P30_s0.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s0_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks/rule_log_I10RA_RR50E1P30_s0.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks/rule_log_H_RQ50KE1_P30_s0.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s0/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s0/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1P30_s0_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s0_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s0/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks/readout_log_I10RA_RR50E1P30_s0.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/readout_log_I10T7_RR50E1P30_s0.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks/rule_log_I10RA_RR50E1P30_s0.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks/rule_log_I10T7_RR50E1P30_s0.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s0/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s0/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1P30_s0_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s0_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s0/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s0/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RA_s1|fresh": {
+   "arm": "RA_s1",
+   "age": "fresh",
+   "ref_arm_of_record": "H_RQ50KE1_s1",
+   "n_tokens": 54,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfh.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks/readout_log_I10RA_RR50E1_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/readout_log_H_RQ50KE1_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 20,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks/rule_log_I10RA_RR50E1_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks/rule_log_H_RQ50KE1_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/eval_grid_windows.json",
+     "ref": "D:/tanitad/rhacc10k/pins/eval_grid_windows.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 53,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks/readout_log_I10RA_RR50E1_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/readout_log_I10T7_RR50E1_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks/rule_log_I10RA_RR50E1_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks/rule_log_I10T7_RR50E1_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 25,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1",
+     "ok": true
+    },
+    {
+     "pos": 49,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  },
+  "RA_s1|aged": {
+   "arm": "RA_s1",
+   "age": "aged",
+   "ref_arm_of_record": "H_RQ50KE1_P30_s1",
+   "n_tokens": 56,
+   "diffs_vs_box2_argv_of_record": [
+    {
+     "pos": 0,
+     "flag": "python",
+     "ours": "C:/Users/Admin/venvs/tanitad/Scripts/python.exe",
+     "ref": "D:/tanitad/venv/Scripts/python.exe",
+     "rule": "interpreter path",
+     "ok": true
+    },
+    {
+     "pos": 1,
+     "flag": "wrapper",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "ref": "D:/tanitad/rhacc10k/build/v8f_t1_eval_reader_rule_rzgfhq.py",
+     "rule": "executor script: same file name, dev-box copy (sha pinned by check_form_inputs)",
+     "ok": true
+    },
+    {
+     "pos": 3,
+     "flag": "--tree",
+     "ours": "F:/TanitAD-scratch/rollhist/read/tree",
+     "ref": "D:/tanitad/rhacc10k/tree",
+     "rule": "tree path",
+     "ok": true
+    },
+    {
+     "pos": 7,
+     "flag": "--reader",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/lr16/TK16_s1/ckpt_last.pt",
+     "rule": "same reader folder, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks/readout_log_I10RA_RR50E1P30_s1.json",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/readout_log_H_RQ50KE1_P30_s1.json",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 22,
+     "flag": "--qmap",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "ref": "D:/tanitad/rhacc10k/inputs/qmap/QMAP_LR16_s1_q50.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks/rule_log_I10RA_RR50E1P30_s1.npz",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks/rule_log_H_RQ50KE1_P30_s1.npz",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s1/ckpt_last.pt",
+     "ref": "D:/tanitad/rhacc10k/inputs/RH_s1/ckpt_last.pt",
+     "rule": "the arm's checkpoint",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1P30_s1_m10_causal_heads",
+     "ref": "H_RQ50KE1_P30_s1_m10_causal_heads",
+     "rule": "tag",
+     "ok": true
+    },
+    {
+     "pos": 31,
+     "flag": "--tracks",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/inputs/native_tracks.pt",
+     "ref": "D:/tanitad/cache/native_tracks.pt",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 33,
+     "flag": "--eval-cache",
+     "ours": "E:/Projects/TanitAD-artifacts/sfresh_inputs/cache",
+     "ref": "D:/tanitad/cache",
+     "rule": "eval cache path",
+     "ok": true
+    },
+    {
+     "pos": 35,
+     "flag": "--eval-grid",
+     "ours": "F:/TanitAD-scratch/rollhist/lever3/read_inputs/grid_p30.json",
+     "ref": "D:/tanitad/rhacc10k/pins/grid_p30.json",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 37,
+     "flag": "--eval-join",
+     "ours": "F:/TanitAD-scratch/strat1/read/inputs/join_eval141.npz",
+     "ref": "D:/tanitad/rhacc10k/pins/join_eval141.npz",
+     "rule": "same pinned file name, dev-box path",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks",
+     "ref": "D:/tanitad/rhacc10k/runs/H_RQ50KE1_P30_s1/ticks",
+     "rule": "output/log path of this run",
+     "ok": true
+    },
+    {
+     "pos": 55,
+     "flag": "--device",
+     "ours": "cpu",
+     "ref": "cuda",
+     "rule": "card: CPU rollout (box-2 argv of record ran cuda)",
+     "ok": true
+    }
+   ],
+   "violations": [],
+   "diffs_vs_T7_known_good": [
+    {
+     "pos": 18,
+     "flag": "--readout-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks/readout_log_I10RA_RR50E1P30_s1.json",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/readout_log_I10T7_RR50E1P30_s1.json",
+     "ok": true
+    },
+    {
+     "pos": 24,
+     "flag": "--rule-log",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks/rule_log_I10RA_RR50E1P30_s1.npz",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks/rule_log_I10T7_RR50E1P30_s1.npz",
+     "ok": true
+    },
+    {
+     "pos": 27,
+     "flag": "--ckpt",
+     "ours": "F:/TanitAD-scratch/rollhist/read/ckpts/RA_s1/ckpt_last.pt",
+     "t7": "C:/Users/Admin/lever3/runs/T7_s1/train/ckpt_last.pt",
+     "ok": true
+    },
+    {
+     "pos": 29,
+     "flag": "--tag",
+     "ours": "I10RA_RR50E1P30_s1_m10_causal_heads",
+     "t7": "I10T7_RR50E1P30_s1_m10_causal_heads",
+     "ok": true
+    },
+    {
+     "pos": 39,
+     "flag": "--out-dir",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1",
+     "ok": true
+    },
+    {
+     "pos": 51,
+     "flag": "--dump-ticks",
+     "ours": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/statepart3/out/t1/I10RA_RR50E1P30_s1/ticks",
+     "t7": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/out/t1/I10T7_RR50E1P30_s1/ticks",
+     "ok": true
+    }
+   ],
+   "violations_vs_T7": [],
+   "PASS": true
+  }
+ }
+}

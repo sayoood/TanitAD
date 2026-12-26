@@ -1,0 +1,89 @@
+cgate: free commit 5307 MB, floor 4000 MB, ok 1/3
+cgate: free commit 6052 MB, floor 4000 MB, ok 2/3
+cgate: free commit 4978 MB, floor 4000 MB, ok 3/3
+L3: models ['s0'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=0.6
+PASS test_a_c1_adapters_reproduce_c1_bit_exactly
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=0.6
+PASS test_b_changed_adapter_changes_agg32_and_pick
+L3: models ['s0'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=0.9
+PASS test_c_skipped_swap_is_detected
+PASS test_d2_dry_command_has_models_and_chunk_tokens
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=1.2
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 6 id_pick_match=6/6 cuda_max_mem_mb=None seconds=0.2
+ZZFX_SEAM_OK
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 6 id_pick_match=6/6 cuda_max_mem_mb=None seconds=0.2
+ZZFX_SEAM_OK
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 6 id_pick_match=6/6 cuda_max_mem_mb=None seconds=0.2
+ZZFX_SEAM_OK
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 6 id_pick_match=6/6 cuda_max_mem_mb=None seconds=0.4
+ZZFX_SEAM_OK
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 2 id_pick_match=2/2 cuda_max_mem_mb=None seconds=0.2
+ZZFX_SEAM_OK
+PASS test_d_chunked_resume_equals_one_shot_bitwise
+PASS test_e_ctrl_id_x_logic
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=1.3
+ZZL3NAV_ARMS PASS {"device": "devbox", "det": "PASS", "identity": "PASS", "switch": {"s0": 20, "s1": 17}}
+ZZL3NAV_ARMS FAIL {"CTRL-DET": "PASS", "CTRL-ID": "FAIL", "CTRL-IDENTITY": "FAIL", "CTRL-PATH": "PASS", "CTRL-SWAP-FROZEN": "PASS", "CTRL-N": "PASS", "CTRL-PICK-RECOMPUTE": "PASS"}
+ZZL3NAV_ARMS PASS {"device": "pod", "det": "PASS", "identity": "PASS", "switch": {"s0": 20}}
+PASS test_f_arms_pass_builds_seams_and_regressions_fail
+ZZL3NAV_GATE {"verdict": "ELIGIBLE", "s0": {"step": 500, "eligible": true, "eligible_steps": [500], "not_trained": false}, "s1": {"step": 250, "eligible": true, "eligible_steps": [250], "not_trained": false}}
+ZZL3NAV_GATE {"verdict": "NULL-CV", "s0": {"step": 0, "eligible": false, "eligible_steps": [], "not_trained": false}, "s1": {"step": null, "eligible": false, "eligible_steps": [], "not_trained": true}}
+ZZL3NAV_GATE {"verdict": "ELIGIBLE", "s0": {"step": 500, "eligible": true, "eligible_steps": [500], "not_trained": false}, "s1": {"step": null, "eligible": false, "eligible_steps": [], "not_trained": true}}
+PASS test_g_gate_null_cv_and_s1_not_trained
+L3: models ['s0'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=1.1
+ZZL3NAV_ARMS PASS {"device": "devbox", "det": "PASS", "identity": "PASS", "switch": {"s0": 20}}
+ZZL3NAV_GATE {"verdict": "ELIGIBLE", "s0": {"step": 500, "eligible": true, "eligible_steps": [500], "not_trained": false}, "s1": {"step": 250, "eligible": true, "eligible_steps": [250], "not_trained": false}}
+ZZFX_SCORE_OK l3_s0
+L3-NAVTEST-READ s0 vs C1  stamp: REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing
+outcome (card 5, precedence INVALID > NULL-CV > ADVERSE > NULL > SEPARATED-SMALL > ADOPT): NULL (the CI of D0 contains 0)
+next: NULL by the card: no adoption; new-information levers in flight (card sec 8)
+tier T1; n=20 tokens, 4 logs; paired log-cluster bootstrap 10,000 draws seed 20260927 95 % percentile; MEASURED; steps s0=500 s1=None
+variance answered: logs = the bootstrap; training = L3_s1 (R, F); inference = zero by CTRL-DET
+D0 = s0 - C1 PDMS = +2.4965 [-11.2597, +19.0049]  (20 tokens switched)   D1 = s1 - C1 PDMS = PENDING (L3_s1 absent)  (n/a tokens switched)   F = |s0 - s1| = PENDING
+levels: C1 39.3699 [33.3071, 47.6390]  s0 41.8664 [32.7009, 54.5283]  s1 PENDING   goal 94.55: BELOW GOAL
+s0 sub-score deltas: NC +10.0000 [-10.0000, +25.0000]  DAC -5.0000 [-30.0000, +25.0000]  TTC -10.0000 [-20.0000, +0.0000]  EP +7.5327 [-13.3591, +21.8128]  C +0.0000 [-15.0000, +15.0000]  DDC +37.5000 [+12.5000, +55.0000]
+s1 sub-score deltas: PENDING (L3_s1 absent)
+bars: P1 False  P2(>= PENDING) None  G True []  R None []
+family LONGITUDINAL: PENDING NOT RUN: E:\Projects\TanitAD-artifacts\level3\navtest\tmp_tests\l3nav_d0feee5a\out_nos1/families_l3s0/famci_L3s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family LATERAL: PENDING NOT RUN: E:\Projects\TanitAD-artifacts\level3\navtest\tmp_tests\l3nav_d0feee5a\out_nos1/families_l3s0/famci_L3s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family TACTICAL: PENDING NOT RUN: tactical_l3s0.json absent
+family STRATEGIC: PENDING NOT RUN: strategic_L3s0_vs_C1.json absent
+L3-NAVTEST-READ REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing n=20 logs=4 D0=+2.4965 [-11.2597, +19.0049] D1=PENDING (L3_s1 absent) F=PENDING outcome=NULL P1=False P2=None G=True R=None level=41.8664 [32.7009, 54.5283] BELOW GOAL; outcome7 paired=+2.4965 [-11.2597, +19.0049] readout=n/a: outcome 7; deploy: a second ViT-L trunk pass per frame; controls CTRL-TBL-SHA=PASS,CTRL-DET=PASS,CTRL-ID=PASS,CTRL-PATH=PASS,CTRL-SWAP-FROZEN=PASS,CTRL-PICK-RECOMPUTE=PASS,CTRL-REPRO=PENDING,CTRL-PASS=PENDING,CTRL-FROZEN-seed0=PENDING,CTRL-FROZEN-seed1=PENDING,CTRL-CV-s0=PASS,CTRL-CV-s1=PASS,CTRL-CV-red=PASS,CTRL-RED=PASS,CTRL-T-c=PASS,CTRL-T-b=PENDING,CTRL-SET=PASS
+PASS test_h2_reader_without_s1_is_pending_not_a_pass
+ZZL3NAV_GATE {"verdict": "NULL-CV", "s0": {"step": 0, "eligible": false, "eligible_steps": [], "not_trained": false}, "s1": {"step": null, "eligible": false, "eligible_steps": [], "not_trained": true}}
+L3-NAVTEST-READ outcome=NULL-CV (navtest not read) s0 chosen_step=0 eligible=[] | deploy: a second ViT-L trunk pass per frame
+PASS test_h3_reader_null_cv_never_reads_navtest
+L3: models ['s0', 's1'] + id loaded on cpu; caches cleared 0
+ZZL3NAV 20 id_pick_match=20/20 cuda_max_mem_mb=None seconds=1.1
+ZZL3NAV_ARMS PASS {"device": "devbox", "det": "PASS", "identity": "PASS", "switch": {"s0": 20, "s1": 17}}
+ZZL3NAV_GATE {"verdict": "ELIGIBLE", "s0": {"step": 500, "eligible": true, "eligible_steps": [500], "not_trained": false}, "s1": {"step": 250, "eligible": true, "eligible_steps": [250], "not_trained": false}}
+ZZFX_SCORE_OK l3_s0
+ZZFX_SCORE_OK l3_s1
+L3-NAVTEST-READ s0 vs C1  stamp: REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing
+outcome (card 5, precedence INVALID > NULL-CV > ADVERSE > NULL > SEPARATED-SMALL > ADOPT): NULL (the CI of D0 contains 0)
+next: NULL by the card: no adoption; new-information levers in flight (card sec 8)
+tier T1; n=20 tokens, 4 logs; paired log-cluster bootstrap 10,000 draws seed 20260927 95 % percentile; MEASURED; steps s0=500 s1=250
+variance answered: logs = the bootstrap; training = L3_s1 (R, F); inference = zero by CTRL-DET
+D0 = s0 - C1 PDMS = +2.4965 [-11.2597, +19.0049]  (20 tokens switched)   D1 = s1 - C1 PDMS = +4.9860 [-9.3608, +12.7933]  (17 tokens switched)   F = |s0 - s1| = 2.4895
+levels: C1 39.3699 [33.3071, 47.6390]  s0 41.8664 [32.7009, 54.5283]  s1 44.3559 [38.5803, 49.5139]   goal 94.55: BELOW GOAL
+s0 sub-score deltas: NC +10.0000 [-10.0000, +25.0000]  DAC -5.0000 [-30.0000, +25.0000]  TTC -10.0000 [-20.0000, +0.0000]  EP +7.5327 [-13.3591, +21.8128]  C +0.0000 [-15.0000, +15.0000]  DDC +37.5000 [+12.5000, +55.0000]
+s1 sub-score deltas: NC +15.0000 [+5.0000, +25.0000]  DAC -5.0000 [-20.0000, +25.0000]  TTC -10.0000 [-20.0000, +0.0000]  EP -0.5942 [-13.0621, +9.5840]  C +10.0000 [+0.0000, +20.0000]  DDC +0.0000 [-12.5000, +10.0000]
+bars: P1 False  P2(>= 4.9790) False  G True []  R True []
+family LONGITUDINAL: PENDING NOT RUN: E:\Projects\TanitAD-artifacts\level3\navtest\tmp_tests\l3nav_d0feee5a\out_full/families_l3s0/famci_L3s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family LATERAL: PENDING NOT RUN: E:\Projects\TanitAD-artifacts\level3\navtest\tmp_tests\l3nav_d0feee5a\out_full/families_l3s0/famci_L3s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family TACTICAL: PENDING NOT RUN: tactical_l3s0.json absent
+family STRATEGIC: PENDING NOT RUN: strategic_L3s0_vs_C1.json absent
+L3-NAVTEST-READ REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing n=20 logs=4 D0=+2.4965 [-11.2597, +19.0049] D1=+4.9860 [-9.3608, +12.7933] F=2.4895 outcome=NULL P1=False P2=False G=True R=True level=41.8664 [32.7009, 54.5283] BELOW GOAL; outcome7 paired=+2.4965 [-11.2597, +19.0049] readout=n/a: outcome 7; deploy: a second ViT-L trunk pass per frame; controls CTRL-TBL-SHA=PASS,CTRL-DET=PASS,CTRL-ID=PASS,CTRL-PATH=PASS,CTRL-SWAP-FROZEN=PASS,CTRL-PICK-RECOMPUTE=PASS,CTRL-REPRO=PENDING,CTRL-PASS=PENDING,CTRL-FROZEN-seed0=PENDING,CTRL-FROZEN-seed1=PENDING,CTRL-CV-s0=PASS,CTRL-CV-s1=PASS,CTRL-CV-red=PASS,CTRL-RED=PASS,CTRL-T-c=PASS,CTRL-T-b=PENDING,CTRL-SET=PASS
+PASS test_h_reader_both_arms_outcome7_and_deploy_cost
+ZZL3NAV_TESTS 11 passed, 0 failed

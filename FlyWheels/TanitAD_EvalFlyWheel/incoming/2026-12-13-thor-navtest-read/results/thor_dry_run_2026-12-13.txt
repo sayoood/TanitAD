@@ -1,0 +1,225 @@
+ZZTHORQ_STEP_START a1xc 2026-12-13T07:46:59Z
+thor_a1xc_nt start 2026-12-13T07:46:59Z step=21837 dry=1
+DRY_WOULD_REFUSE ZZREFUSE_trainer_running 2894973:sup_refcv7.sh (a trainer or its supervisor is alive: the GPU is never shared with a training job; start this after it has ended)
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_A1XC.txt (the MM writes it with the PI's go; this script never does)
+DRY_PREP md5: md5sum /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt (403204173 bytes) and /home/nvidia/r8ns/ckpt/config.json, cross-check against the banked md5 (a1xc: d5401cb34d28b39d70a5f5bfb3658a7f; r10wps: STOPPED.json), write /home/nvidia/r8ns/nt/thor_read/a1xc/thor_md5_a1xc.txt
+DRY_QUEUE chains alive: 2897799:r10s3_wp10_chain.sh 2897801:r10s3_hier_aux_chain.sh 2897803:r10s3_e5_chain.sh -> a live run WAITS for them to end (poll 60s, max 129600s), then re-checks the trainer; this is a wait, never a refusal
+INFO gpu compute apps now: 1  (the launcher's x2x3_gpu_protocol blocks on the flock of /home/nvidia/refcv7_post/thor_gpu.lock, then refuses if non-zero under the lock)
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/a1xc/navtest
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh xc /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none SMOKE20 > /home/nvidia/r8ns/nt/thor_read/a1xc/nt_xc_SMOKE20.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_xc' /home/nvidia/r8ns/nt/thor_read/a1xc/nt_xc_SMOKE20.out   [else ZZFAIL_roll_xc_SMOKE20]
+DRY_MARKER(not emitted): ZZROLLED_xc_SMOKE20
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/a1xc/nt_stage/thor_a1xc_nt.smoke.done
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_A1XC.txt missing/empty (the MM writes it; this runner never does)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh xc /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none FULL > /home/nvidia/r8ns/nt/thor_read/a1xc/nt_xc_FULL.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_xc' /home/nvidia/r8ns/nt/thor_read/a1xc/nt_xc_FULL.out   [else ZZFAIL_roll_xc_FULL]
+DRY_MARKER(not emitted): ZZROLLED_xc_FULL
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/a1xc/nt_stage/thor_a1xc_nt.full.done
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py jobs --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest --tag xc --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/bridge_navtest/seam_R8_LEGAL_s1.npz --out /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/score_jobs.jsonl > /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/score_jobs.out 2>&1
+DRY_CMD: cat /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/score_jobs.jsonl >> /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/score_jobs_thor_a1xc_nt.jsonl
+DRY_CMD: [ ! -e /home/nvidia/NAVSIM_YIELD ] || { echo ZZREFUSE_navsim_yield_marker; exit 9; }
+DRY_CMD: env -u PYTHONPATH -u TANITAD_REPO -u R8_LAUNCH_TREE -u R8_EVAL_KIT -u R8_BATTERY_CODE OMP_NUM_THREADS=6 python3 /home/nvidia/navsim-thor/code/thor/thor_pool.py --jobs /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/score_jobs_thor_a1xc_nt.jsonl --state /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/pool_state_thor_a1xc_nt.json --max-jobs ${THOR_MAXJOBS:-4} > /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/pool_thor_a1xc_nt.out 2>&1
+DRY_ASSERT: grep -qE 'ZZPOOLENDZZ' /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/pool_thor_a1xc_nt.out   [else ZZFAIL_pool_not_ended]
+DRY_ASSERT: no 'ZZ<n>-<k>=1+-' (failed job) line in pool_thor_a1xc_nt.out
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py finalize --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest --tag xc --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/bridge_navtest/seam_R8_LEGAL_s1.npz --order-ref /home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv > /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/finalize.out 2>&1
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.counts.json   [else ZZFAIL_counts_xc_R8_LEGAL]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL/r8nt_xc_R8_LEGAL.counts.json   [else ZZFAIL_rows12146_xc_R8_LEGAL]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_xc_R8_LEGAL
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.counts.json   [else ZZFAIL_counts_xc_R8_LEGAL_s1]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc/scores_navtest/r8nt_xc_R8_LEGAL_s1/r8nt_xc_R8_LEGAL_s1.counts.json   [else ZZFAIL_rows12146_xc_R8_LEGAL_s1]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_xc_R8_LEGAL_s1
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/a1xc/nt_stage/thor_a1xc_nt.score_xc.done
+DRY_CMD: echo "ZZNT_ALL_DONE chosen=21837 backend=thor 2026-12-13T07:46:59Z" | tee -a /home/nvidia/r8ns/nt/thor_read/a1xc/THOR_MARKERS.txt
+DRY_MARKER(not emitted): ZZNT_ALL_DONE chosen=21837 backend=thor
+ZZDRY_END would_refuse=3
+ZZTHORQ_STEP_END a1xc rc=0
+ZZTHORQ_STEP_START eq_r10bev 2026-12-13T07:46:59Z
+thor_r10_eq start 2026-12-13T07:46:59Z arm=r10bev dry=1 tree=/home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256
+DRY_WOULD_REFUSE ZZREFUSE_trainer_running 2894973:sup_refcv7.sh (a trainer or its supervisor is alive: the GPU is never shared with a training job; start this after it has ended)
+DRY_PREP tree: sha256-check /home/nvidia/r8ns/nt/r10read_kit/trees/r10bev_3201be5ce256.tar.gz, extract to /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256.tmp.<pid>, verify 2416 files by git blob sha1, write TREE_COMMIT.txt, rename to /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256
+DRY_PREP batt: copy /home/nvidia/r8ns/code/batt -> /home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256.tmp.2954990, overwrite refcv8_eval_remap_devbox.json with a byte copy of /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/stack/ops/refcv8nt_eval_remap_thor.json, verify (cmp json, sha256 r8_repoint.py, every other file equal), write BATT_ORIGIN.txt, rename to /home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256
+DRY_DEP_PLANNED ZZREFUSE_a1xc_read_not_done /home/nvidia/r8ns/nt/thor_read/a1xc/THOR_MARKERS.txt has no ZZNT_ALL_DONE (job 1 first) (produced by an earlier step of the queue)
+DRY_DEP_PLANNED ZZREFUSE_missing_banked_rows /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest/rows_R8_LEGAL.jsonl (produced by an earlier step of the queue)
+DRY_DEP_PLANNED ZZREFUSE_missing_banked_rows /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest/rows_R8_LEGAL_s1.jsonl (produced by an earlier step of the queue)
+DRY_CHECK md5 of /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt == d5401cb34d28b39d70a5f5bfb3658a7f (the sealed pod read's ckpt_md5; the launcher re-checks it before the roll)
+DRY_QUEUE chains alive: 2897799:r10s3_wp10_chain.sh 2897801:r10s3_hier_aux_chain.sh 2897803:r10s3_e5_chain.sh -> a live run WAITS for them to end (poll 60s, max 129600s), then re-checks the trainer; this is a wait, never a refusal
+INFO gpu compute apps now: 1  (the launcher's x2x3_gpu_protocol blocks on the flock of /home/nvidia/refcv7_post/thor_gpu.lock, then refuses if non-zero under the lock)
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/navtest
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh eq_3201be5ce256 /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt d5401cb34d28b39d70a5f5bfb3658a7f none SMOKE20 > /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/nt_eq_3201be5ce256_SMOKE20.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_eq_3201be5ce256' /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/nt_eq_3201be5ce256_SMOKE20.out   [else ZZFAIL_roll_eq_3201be5ce256_SMOKE20]
+DRY_MARKER(not emitted): ZZROLLED_eq_3201be5ce256_SMOKE20
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/nt_stage/thor_r10_eq_r10bev_3201be5ce256.smoke.done
+DRY_CMD: python3 /home/nvidia/r8ns/nt/r10read_kit/eq_a1xc.py --banked-dir /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest --new-dir /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/navtest/eq_3201be5ce256_SMOKE20/bridge_navtest --tree-commit 3201be5ce2566fd461209108a3fd2e31f9c90457 --out /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/EQ_A1XC.json > /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/eq_a1xc.out 2>&1
+DRY_ASSERT: grep -qE '"verdict": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/EQ_A1XC.json   [else ZZR10EQ_FAIL_R10BEV]
+ZZDRY_END would_refuse=1
+ZZTHORQ_STEP_END eq_r10bev rc=0
+ZZTHORQ_STEP_START r10bev 2026-12-13T07:47:01Z
+thor_r10_nt start 2026-12-13T07:47:01Z arm=r10bev tag=rb step=21837 dry=1 admit_stopped=0
+DRY_WOULD_REFUSE ZZREFUSE_trainer_running 2894973:sup_refcv7.sh (a trainer or its supervisor is alive: the GPU is never shared with a training job; start this after it has ended)
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10BEV.txt (the MM writes it with the PI's read go; never this script)
+DRY_WOULD_REFUSE ZZREFUSE_run_not_done /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/summary.json (R10-BEV is still training: it ends at step 24,956)
+DRY_WOULD_REFUSE ZZREFUSE_run_not_final /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/summary.json final_step != 24956
+DRY_WOULD_REFUSE ZZREFUSE_missing_zerograd /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/zerograd_gate.json
+DRY_WOULD_REFUSE ZZREFUSE_missing_ckpt /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt
+DRY_DEP_PLANNED ZZREFUSE_a1xc_read_not_done /home/nvidia/r8ns/nt/thor_read/a1xc/THOR_MARKERS.txt has no ZZNT_ALL_DONE (job 1, the SAME-BACKEND comparator, must be read first) (produced by an earlier step of the queue)
+DRY_PREP tree: sha256-check /home/nvidia/r8ns/nt/r10read_kit/trees/r10bev_3201be5ce256.tar.gz, extract to /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256.tmp.<pid>, verify 2416 files by git blob sha1, write TREE_COMMIT.txt, rename to /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256
+DRY_PREP batt: copy /home/nvidia/r8ns/code/batt -> /home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256.tmp.2955024, overwrite refcv8_eval_remap_devbox.json with a byte copy of /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/stack/ops/refcv8nt_eval_remap_thor.json, verify (cmp json, sha256 r8_repoint.py, every other file equal), write BATT_ORIGIN.txt, rename to /home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256
+DRY_PREP md5: (checkpoint absent, see its refusal above)
+DRY_ASSUME D8(e) (tree/battery dir planned above): /home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256/refcv8_eval_remap_devbox.json byte-equal to /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/stack/ops/refcv8nt_eval_remap_thor.json; R8_BATTERY_CODE=/home/nvidia/r8ns/code/batt_r10_r10bev_3201be5ce256; every path the override json names exists (arm_eval_override_file)
+DRY_CMD: cd /home/nvidia/r8ns/nt/thor_read/r10bev && /home/nvidia/venvs/tanitad-train/bin/python /home/nvidia/r8ns/nt/r10read_kit/r10_reach_thor.py --arm r10bev --pkg-code /home/nvidia/r8ns/code/pkg/code --ckpt /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt --config /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/config.json --expect-tree /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256 --out /home/nvidia/r8ns/nt/thor_read/r10bev/r10_reach.json > /home/nvidia/r8ns/nt/thor_read/r10bev/r10_reach.out 2>&1
+DRY_ASSERT: grep -qE '"verdict": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10bev/r10_reach.json   [else ZZREFUSE_lever_unreachable]
+DRY_DEP_PLANNED ZZREFUSE_eq_a1xc_not_pass /home/nvidia/r8ns/nt/thor_read/r10bev/eq_a1xc/EQ_A1XC.json is missing, not PASS, or from another tree (run thor_r10_eq.sh r10bev first; D8 d) (produced by an earlier step of the queue)
+DRY_WOULD_REFUSE ZZREFUSE_missing_input /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt
+DRY_QUEUE chains alive: 2897799:r10s3_wp10_chain.sh 2897801:r10s3_hier_aux_chain.sh 2897803:r10s3_e5_chain.sh -> a live run WAITS for them to end (poll 60s, max 129600s), then re-checks the trainer; this is a wait, never a refusal
+INFO gpu compute apps now: 1  (the launcher's x2x3_gpu_protocol blocks on the flock of /home/nvidia/refcv7_post/thor_gpu.lock, then refuses if non-zero under the lock)
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10bev/navtest
+DRY_WOULD_REFUSE ZZREFUSE_missing_ckpt /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh rb /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none SMOKE20 > /home/nvidia/r8ns/nt/thor_read/r10bev/nt_rb_SMOKE20.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_rb' /home/nvidia/r8ns/nt/thor_read/r10bev/nt_rb_SMOKE20.out   [else ZZFAIL_roll_rb_SMOKE20]
+DRY_MARKER(not emitted): ZZROLLED_rb_SMOKE20
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10bev/nt_stage/thor_r10_nt_r10bev.smoke.done
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10BEV.txt missing/empty (the MM writes it; this runner never does)
+DRY_WOULD_REFUSE ZZREFUSE_missing_ckpt /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10bev_3201be5ce256/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh rb /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none FULL > /home/nvidia/r8ns/nt/thor_read/r10bev/nt_rb_FULL.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_rb' /home/nvidia/r8ns/nt/thor_read/r10bev/nt_rb_FULL.out   [else ZZFAIL_roll_rb_FULL]
+DRY_MARKER(not emitted): ZZROLLED_rb_FULL
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10bev/nt_stage/thor_r10_nt_r10bev.full.done
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py jobs --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest --tag rb --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/bridge_navtest/seam_R8_LEGAL_s1.npz --out /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/score_jobs.jsonl > /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/score_jobs.out 2>&1
+DRY_CMD: cat /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/score_jobs.jsonl >> /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/score_jobs_thor_r10_nt_r10bev.jsonl
+DRY_CMD: [ ! -e /home/nvidia/NAVSIM_YIELD ] || { echo ZZREFUSE_navsim_yield_marker; exit 9; }
+DRY_CMD: env -u PYTHONPATH -u TANITAD_REPO -u R8_LAUNCH_TREE -u R8_EVAL_KIT -u R8_BATTERY_CODE OMP_NUM_THREADS=6 python3 /home/nvidia/navsim-thor/code/thor/thor_pool.py --jobs /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/score_jobs_thor_r10_nt_r10bev.jsonl --state /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/pool_state_thor_r10_nt_r10bev.json --max-jobs ${THOR_MAXJOBS:-4} > /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/pool_thor_r10_nt_r10bev.out 2>&1
+DRY_ASSERT: grep -qE 'ZZPOOLENDZZ' /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/pool_thor_r10_nt_r10bev.out   [else ZZFAIL_pool_not_ended]
+DRY_ASSERT: no 'ZZ<n>-<k>=1+-' (failed job) line in pool_thor_r10_nt_r10bev.out
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py finalize --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest --tag rb --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/bridge_navtest/seam_R8_LEGAL_s1.npz --order-ref /home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv > /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/finalize.out 2>&1
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest/r8nt_rb_R8_LEGAL/r8nt_rb_R8_LEGAL.counts.json   [else ZZFAIL_counts_rb_R8_LEGAL]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest/r8nt_rb_R8_LEGAL/r8nt_rb_R8_LEGAL.counts.json   [else ZZFAIL_rows12146_rb_R8_LEGAL]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_rb_R8_LEGAL
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest/r8nt_rb_R8_LEGAL_s1/r8nt_rb_R8_LEGAL_s1.counts.json   [else ZZFAIL_counts_rb_R8_LEGAL_s1]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10bev/navtest/rb/scores_navtest/r8nt_rb_R8_LEGAL_s1/r8nt_rb_R8_LEGAL_s1.counts.json   [else ZZFAIL_rows12146_rb_R8_LEGAL_s1]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_rb_R8_LEGAL_s1
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10bev/nt_stage/thor_r10_nt_r10bev.score_rb.done
+DRY_CMD: echo "ZZR10NT_ALL_DONE_R10BEV step=21837 backend=thor 2026-12-13T07:47:01Z" | tee -a /home/nvidia/r8ns/nt/thor_read/r10bev/THOR_MARKERS.txt
+DRY_MARKER(not emitted): ZZR10NT_ALL_DONE_R10BEV step=21837 backend=thor
+ZZDRY_END would_refuse=10
+ZZTHORQ_STEP_END r10bev rc=0
+INFO job 3 is the DIAGNOSTIC read of the PI-stopped R10-WPS: exporting R10_ADMIT_STOPPED=1 (MM D10; verdict diagnostic_only, never presentable)
+ZZTHORQ_STEP_START eq_r10wps 2026-12-13T07:47:01Z
+thor_r10_eq start 2026-12-13T07:47:01Z arm=r10wps dry=1 tree=/home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852
+DRY_WOULD_REFUSE ZZREFUSE_trainer_running 2894973:sup_refcv7.sh (a trainer or its supervisor is alive: the GPU is never shared with a training job; start this after it has ended)
+DRY_PREP tree: sha256-check /home/nvidia/r8ns/nt/r10read_kit/trees/r10wps_36e701cab852.tar.gz, extract to /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852.tmp.<pid>, verify 2385 files by git blob sha1, write TREE_COMMIT.txt, rename to /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852
+DRY_PREP batt: copy /home/nvidia/r8ns/code/batt -> /home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852.tmp.2955065, overwrite refcv8_eval_remap_devbox.json with a byte copy of /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/stack/ops/refcv8nt_eval_remap_thor.json, verify (cmp json, sha256 r8_repoint.py, every other file equal), write BATT_ORIGIN.txt, rename to /home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852
+DRY_DEP_PLANNED ZZREFUSE_a1xc_read_not_done /home/nvidia/r8ns/nt/thor_read/a1xc/THOR_MARKERS.txt has no ZZNT_ALL_DONE (job 1 first) (produced by an earlier step of the queue)
+DRY_DEP_PLANNED ZZREFUSE_missing_banked_rows /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest/rows_R8_LEGAL.jsonl (produced by an earlier step of the queue)
+DRY_DEP_PLANNED ZZREFUSE_missing_banked_rows /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest/rows_R8_LEGAL_s1.jsonl (produced by an earlier step of the queue)
+DRY_CHECK md5 of /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt == d5401cb34d28b39d70a5f5bfb3658a7f (the sealed pod read's ckpt_md5; the launcher re-checks it before the roll)
+DRY_QUEUE chains alive: 2897799:r10s3_wp10_chain.sh 2897801:r10s3_hier_aux_chain.sh 2897803:r10s3_e5_chain.sh -> a live run WAITS for them to end (poll 60s, max 129600s), then re-checks the trainer; this is a wait, never a refusal
+INFO gpu compute apps now: 1  (the launcher's x2x3_gpu_protocol blocks on the flock of /home/nvidia/refcv7_post/thor_gpu.lock, then refuses if non-zero under the lock)
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/navtest
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh eq_36e701cab852 /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt d5401cb34d28b39d70a5f5bfb3658a7f none SMOKE20 > /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/nt_eq_36e701cab852_SMOKE20.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_eq_36e701cab852' /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/nt_eq_36e701cab852_SMOKE20.out   [else ZZFAIL_roll_eq_36e701cab852_SMOKE20]
+DRY_MARKER(not emitted): ZZROLLED_eq_36e701cab852_SMOKE20
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/nt_stage/thor_r10_eq_r10wps_36e701cab852.smoke.done
+DRY_CMD: python3 /home/nvidia/r8ns/nt/r10read_kit/eq_a1xc.py --banked-dir /home/nvidia/r8ns/nt/thor_read/a1xc/navtest/xc_SMOKE20/bridge_navtest --new-dir /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/navtest/eq_36e701cab852_SMOKE20/bridge_navtest --tree-commit 36e701cab85228089498b9144ef71db712fdc3e2 --out /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/EQ_A1XC.json > /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/eq_a1xc.out 2>&1
+DRY_ASSERT: grep -qE '"verdict": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/EQ_A1XC.json   [else ZZR10EQ_FAIL_R10WPS]
+ZZDRY_END would_refuse=1
+ZZTHORQ_STEP_END eq_r10wps rc=0
+ZZTHORQ_STEP_START r10wps 2026-12-13T07:47:02Z
+thor_r10_nt start 2026-12-13T07:47:02Z arm=r10wps tag=rw step=21837 dry=1 admit_stopped=1
+DRY_WOULD_REFUSE ZZREFUSE_trainer_running 2894973:sup_refcv7.sh (a trainer or its supervisor is alive: the GPU is never shared with a training job; start this after it has ended)
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10WPS.txt (the MM writes it with the PI's read go; never this script)
+DRY_DEP_PLANNED ZZREFUSE_a1xc_read_not_done /home/nvidia/r8ns/nt/thor_read/a1xc/THOR_MARKERS.txt has no ZZNT_ALL_DONE (job 1, the SAME-BACKEND comparator, must be read first) (produced by an earlier step of the queue)
+DRY_PREP tree: sha256-check /home/nvidia/r8ns/nt/r10read_kit/trees/r10wps_36e701cab852.tar.gz, extract to /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852.tmp.<pid>, verify 2385 files by git blob sha1, write TREE_COMMIT.txt, rename to /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852
+DRY_PREP batt: copy /home/nvidia/r8ns/code/batt -> /home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852.tmp.2955099, overwrite refcv8_eval_remap_devbox.json with a byte copy of /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/stack/ops/refcv8nt_eval_remap_thor.json, verify (cmp json, sha256 r8_repoint.py, every other file equal), write BATT_ORIGIN.txt, rename to /home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852
+DRY_PREP md5: md5sum /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt_ema_21837.pt (403616121 bytes) and /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/config.json, cross-check against the banked md5 (a1xc: d5401cb34d28b39d70a5f5bfb3658a7f; r10wps: STOPPED.json), write /home/nvidia/r8ns/nt/thor_read/r10wps/thor_md5_r10wps.txt
+DRY_ASSUME D8(e) (tree/battery dir planned above): /home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852/refcv8_eval_remap_devbox.json byte-equal to /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/stack/ops/refcv8nt_eval_remap_thor.json; R8_BATTERY_CODE=/home/nvidia/r8ns/code/batt_r10_r10wps_36e701cab852; every path the override json names exists (arm_eval_override_file)
+DRY_CMD: cd /home/nvidia/r8ns/nt/thor_read/r10wps && /home/nvidia/venvs/tanitad-train/bin/python /home/nvidia/r8ns/nt/r10read_kit/r10_reach_thor.py --arm r10wps --pkg-code /home/nvidia/r8ns/code/pkg/code --ckpt /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt_ema_21837.pt --config /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/config.json --expect-tree /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852 --out /home/nvidia/r8ns/nt/thor_read/r10wps/r10_reach.json > /home/nvidia/r8ns/nt/thor_read/r10wps/r10_reach.out 2>&1
+DRY_ASSERT: grep -qE '"verdict": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10wps/r10_reach.json   [else ZZREFUSE_lever_unreachable]
+DRY_DEP_PLANNED ZZREFUSE_eq_a1xc_not_pass /home/nvidia/r8ns/nt/thor_read/r10wps/eq_a1xc/EQ_A1XC.json is missing, not PASS, or from another tree (run thor_r10_eq.sh r10wps first; D8 d) (produced by an earlier step of the queue)
+DRY_QUEUE chains alive: 2897799:r10s3_wp10_chain.sh 2897801:r10s3_hier_aux_chain.sh 2897803:r10s3_e5_chain.sh -> a live run WAITS for them to end (poll 60s, max 129600s), then re-checks the trainer; this is a wait, never a refusal
+INFO gpu compute apps now: 1  (the launcher's x2x3_gpu_protocol blocks on the flock of /home/nvidia/refcv7_post/thor_gpu.lock, then refuses if non-zero under the lock)
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10wps/navtest
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh rw /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none SMOKE20 > /home/nvidia/r8ns/nt/thor_read/r10wps/nt_rw_SMOKE20.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_rw' /home/nvidia/r8ns/nt/thor_read/r10wps/nt_rw_SMOKE20.out   [else ZZFAIL_roll_rw_SMOKE20]
+DRY_MARKER(not emitted): ZZROLLED_rw_SMOKE20
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10wps/nt_stage/thor_r10_nt_r10wps.smoke.done
+DRY_WOULD_REFUSE ZZREFUSE_no_go_ack /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10WPS.txt missing/empty (the MM writes it; this runner never does)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz (inside the arm tree that thor_prep.sh plans to install)
+DRY_ASSUME input /home/nvidia/r8ns/code/tree_r10_r10wps_36e701cab852/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json (inside the arm tree that thor_prep.sh plans to install)
+DRY_CMD: bash /home/nvidia/r8ns/nt/r10read_kit/thor_navtest_read.sh rw /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt_ema_21837.pt 0000000000000000000000000000dry0 none FULL > /home/nvidia/r8ns/nt/thor_read/r10wps/nt_rw_FULL.out 2>&1
+DRY_ASSERT: grep -qE 'ZZNAVTESTDONE_rw' /home/nvidia/r8ns/nt/thor_read/r10wps/nt_rw_FULL.out   [else ZZFAIL_roll_rw_FULL]
+DRY_MARKER(not emitted): ZZROLLED_rw_FULL
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10wps/nt_stage/thor_r10_nt_r10wps.full.done
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py jobs --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest --tag rw --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/bridge_navtest/seam_R8_LEGAL_s1.npz --out /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/score_jobs.jsonl > /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/score_jobs.out 2>&1
+DRY_CMD: cat /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/score_jobs.jsonl >> /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/score_jobs_thor_r10_nt_r10wps.jsonl
+DRY_CMD: [ ! -e /home/nvidia/NAVSIM_YIELD ] || { echo ZZREFUSE_navsim_yield_marker; exit 9; }
+DRY_CMD: env -u PYTHONPATH -u TANITAD_REPO -u R8_LAUNCH_TREE -u R8_EVAL_KIT -u R8_BATTERY_CODE OMP_NUM_THREADS=6 python3 /home/nvidia/navsim-thor/code/thor/thor_pool.py --jobs /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/score_jobs_thor_r10_nt_r10wps.jsonl --state /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/pool_state_thor_r10_nt_r10wps.json --max-jobs ${THOR_MAXJOBS:-4} > /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/pool_thor_r10_nt_r10wps.out 2>&1
+DRY_ASSERT: grep -qE 'ZZPOOLENDZZ' /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/pool_thor_r10_nt_r10wps.out   [else ZZFAIL_pool_not_ended]
+DRY_ASSERT: no 'ZZ<n>-<k>=1+-' (failed job) line in pool_thor_r10_nt_r10wps.out
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py finalize --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest --tag rw --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/bridge_navtest/seam_R8_LEGAL_s1.npz --order-ref /home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv > /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/finalize.out 2>&1
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest/r8nt_rw_R8_LEGAL/r8nt_rw_R8_LEGAL.counts.json   [else ZZFAIL_counts_rw_R8_LEGAL]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest/r8nt_rw_R8_LEGAL/r8nt_rw_R8_LEGAL.counts.json   [else ZZFAIL_rows12146_rw_R8_LEGAL]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_rw_R8_LEGAL
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest/r8nt_rw_R8_LEGAL_s1/r8nt_rw_R8_LEGAL_s1.counts.json   [else ZZFAIL_counts_rw_R8_LEGAL_s1]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10wps/navtest/rw/scores_navtest/r8nt_rw_R8_LEGAL_s1/r8nt_rw_R8_LEGAL_s1.counts.json   [else ZZFAIL_rows12146_rw_R8_LEGAL_s1]
+DRY_MARKER(not emitted): ZZSCORED_r8nt_rw_R8_LEGAL_s1
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10wps/nt_stage/thor_r10_nt_r10wps.score_rw.done
+DRY_CMD: echo "ZZR10NT_ALL_DONE_R10WPS step=21837 backend=thor 2026-12-13T07:47:02Z" | tee -a /home/nvidia/r8ns/nt/thor_read/r10wps/THOR_MARKERS.txt
+DRY_MARKER(not emitted): ZZR10NT_ALL_DONE_R10WPS step=21837 backend=thor
+ZZDRY_END would_refuse=3
+ZZTHORQ_STEP_END r10wps rc=0
+ZZTHORQ_DRY_END would_refuse_total=18
+---PATHS---
+OK      2377 /home/nvidia/r8ns/nt/r10read_kit/x2x3/x2x3_env.sh
+OK      0 /home/nvidia/refcv7_post/thor_gpu.lock
+OK      7 /home/nvidia/venvs/tanitad-train/bin/python
+OK      83 /home/nvidia/venvs/navsim-cpu/bin/python
+OK      10 /usr/bin/python3
+OK      8188529 /home/nvidia/r8ns/navtest/inputs/navtest_inputs.json.gz
+OK      3044889 /home/nvidia/r8ns/navtest/frame_bank/index.json
+OK      4096 /home/nvidia/r8ns/navtest/nsexp/w3_navtest_v1
+OK      3858 /home/nvidia/r8ns/navtest_read/prep/G1_CHECK.json
+OK      2596 /home/nvidia/r8ns/navtest_read/prep/smoke20_tokens.json
+OK      992715 /home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv
+OK      5666 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py
+OK      1297 /home/nvidia/r8ns/code/thor/r8ns_bridge_wrap.py
+OK      2834 /home/nvidia/r8ns/code/thor/r8ns_cuda_controls.py
+OK      163 /home/nvidia/r8ns/code/tree/TREE_COMMIT.txt
+OK      13887 /home/nvidia/r8ns/code/batt/r8_repoint.py
+OK      88390 /home/nvidia/r8ns/ckpt/config.json
+OK      8907 /home/nvidia/navsim-thor/code/thor/thor_pool.py
+OK      5449 /home/nvidia/navsim-thor/code/thor/finalize_navtest_arm.py
+OK      403204173 /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt
+OK      2509 /home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/summary.json
+OK      403616121 /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt_ema_21837.pt
+OK      901 /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/STOPPED.json
+OK      11681 /home/nvidia/r8ns/nt/runs/nt-r10wps-s0/zerograd_gate_stopped.json
+OK      5060208 /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/config.json
+OK      152718 /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/metrics.jsonl
+OK      1471 /home/nvidia/r8ns/nt/runs.d/nt-r10bev-s0.env
+OK      1495 /home/nvidia/r8ns/nt/runs.d/nt-r10wps-s0.env.stopped_20261211
+OK      24229705 /home/nvidia/r8ns/nt/r10read_kit/trees/r10bev_3201be5ce256.tar.gz
+OK      23987796 /home/nvidia/r8ns/nt/r10read_kit/trees/r10wps_36e701cab852.tar.gz
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/ckpt_ema_21837.pt
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/summary.json
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/runs/nt-r10bev-s0/zerograd_gate.json
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_A1XC.txt
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10BEV.txt
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/AMENDMENT_ACK_THOR_R10WPS.txt
+EXPECTED-ABSENT-NOW /home/nvidia/r8ns/nt/thor_read
+FREE_GB_ROOT 23  (the launcher refuses below 15)
+GPU_COMPUTE_APPS 1
+ZZPATHS_DONE missing=0
+ls: cannot access '/home/nvidia/r8ns/nt/thor_read': No such file or directory

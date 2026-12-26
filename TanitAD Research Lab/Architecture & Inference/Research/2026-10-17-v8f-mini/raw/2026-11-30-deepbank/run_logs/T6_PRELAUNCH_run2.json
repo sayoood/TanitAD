@@ -1,0 +1,70 @@
+{
+ "started": "2026-12-02T18:29:41Z",
+ "smoke": {
+  "T6_s0": {
+   "reused": true,
+   "status": "PASS",
+   "wall_s": 57.6,
+   "peak_alloc_mib": 64,
+   "selfcheck_result": {
+    "rc": 0,
+    "refused": false,
+    "message": null,
+    "declared_vs_built": "PASS",
+    "dagger_probe_pass": true,
+    "acc_probe_pass": true
+   },
+   "selfcheck_mtime": "2026-12-02T16:23:45Z"
+  },
+  "T6_s1": {
+   "rc": 0,
+   "status": "PASS",
+   "wall_s": 56.5,
+   "peak_alloc_mib": 64,
+   "peak_reserved_mib": 86,
+   "selfcheck_result": {
+    "rc": 0,
+    "refused": false,
+    "message": null,
+    "declared_vs_built": "PASS",
+    "dagger_probe_pass": true,
+    "acc_probe_pass": true
+   },
+   "lock_released": true
+  }
+ },
+ "kreach": {
+  "T6_s0:count": {
+   "rc": 0,
+   "wall_s": 61.3,
+   "mode_pass": true,
+   "verdict": "PASS",
+   "counts_by_tick": {
+    "1": 23,
+    "2": 15,
+    "3": 7
+   },
+   "selfcheck_ok": true,
+   "dagger_probe_pass": true,
+   "refused": false,
+   "message": null,
+   "n_apply_with_draw": 1
+  },
+  "T6_s0:only3": {
+   "rc": 3,
+   "wall_s": 16.7,
+   "mode_pass": false,
+   "verdict": "FAIL",
+   "counts_by_tick": {},
+   "selfcheck_ok": false,
+   "dagger_probe_pass": null,
+   "refused": true,
+   "message": "ZZDVB-REFUSEDZZ dagger-bank C:/Users/Admin/deepbank/bank/s0: COVERAGE 0.3091 < 0.5 (304480 of 985048 TRAIN windows have an eligible own state): the arm does not launch (outcome BLOCKED, PREREG_V8F_DAGGER section 7)",
+   "n_apply_with_draw": 0
+  },
+  "lock_released": true
+ },
+ "pass": false,
+ "stopped": "k-reach T6_s0 only3 not PASS",
+ "ended": "2026-12-02T18:35:01Z"
+}

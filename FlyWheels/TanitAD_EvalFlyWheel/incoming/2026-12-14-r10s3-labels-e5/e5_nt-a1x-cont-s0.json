@@ -1,0 +1,151 @@
+{
+ "measurement": {
+  "_reads": "attn_mass: the share of the action queries' self-attention spent on the situation queries' states; interventions: what replacing those states does downstream with nothing else changed. 0.0 under set_tac_situation_mask(True) is the cut; a non-zero value is the size of the OPEN Q8 path, not a verdict.",
+  "action_queries": [
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37
+  ],
+  "attn_mass": [
+   {
+    "max": 0.3672231435775757,
+    "mean": 0.14573665149509907,
+    "uniform_share": 0.13157894736842105
+   },
+   {
+    "max": 0.27290818095207214,
+    "mean": 0.10495609696954489,
+    "uniform_share": 0.13157894736842105
+   }
+  ],
+  "interventions": {
+   "swap": {
+    "n_rows": 64,
+    "r8_logp_lat3": {
+     "max": 6.748789310455322,
+     "mean": 0.26889179802499186
+    },
+    "r8_logp_lon6": {
+     "max": 2.3309836387634277,
+     "mean": 0.23850017327155607
+    },
+    "sel_idx_flip_frac": 0.1875,
+    "sel_idx_rows_changed": 12,
+    "tacv6_lat_logits": {
+     "max": 14.227749824523926,
+     "mean": 0.5437862077960745
+    },
+    "tacv6_lon_logits": {
+     "max": 3.0863466262817383,
+     "mean": 0.30635671713389456
+    },
+    "traj": {
+     "max": 9.560890197753906,
+     "mean": 0.1378924550196059
+    }
+   },
+   "zero": {
+    "n_rows": 64,
+    "r8_logp_lat3": {
+     "max": 3.6551272869110107,
+     "mean": 0.5479540518065337
+    },
+    "r8_logp_lon6": {
+     "max": 5.358717918395996,
+     "mean": 0.6381233485493188
+    },
+    "sel_idx_flip_frac": 0.1875,
+    "sel_idx_rows_changed": 12,
+    "tacv6_lat_logits": {
+     "max": 5.005402565002441,
+     "mean": 0.5207519395044073
+    },
+    "tacv6_lon_logits": {
+     "max": 6.548830032348633,
+     "mean": 0.7225333053502254
+    },
+    "traj": {
+     "max": 13.137825012207031,
+     "mean": 0.19000789656020478
+    }
+   }
+  },
+  "n_layers": 2,
+  "n_rows": 64,
+  "situation_queries": [
+   5,
+   16,
+   17,
+   18,
+   19
+  ],
+  "tokens": [
+   "YIELD",
+   "TRAFFIC_LIGHT_REACT",
+   "TRAFFIC_LIGHT_REACT_RED",
+   "TRAFFIC_LIGHT_REACT_YELLOW",
+   "TRAFFIC_LIGHT_REACT_GREEN"
+  ]
+ },
+ "provenance": {
+  "argv": [
+   "--config",
+   "/home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/config.json",
+   "--ckpt",
+   "/home/nvidia/r8ns/nt/runs/nt-a1x-cont-s0/ckpt_ema_21837.pt",
+   "--out",
+   "/home/nvidia/r8ns/nt/labels/r10_s3/e5/nt-a1x-cont-s0.json",
+   "--n-windows",
+   "64",
+   "--batch",
+   "8",
+   "--seed",
+   "0",
+   "--device",
+   "cuda",
+   "--split",
+   "val"
+  ],
+  "batch": 8,
+  "ckpt_md5": "d5401cb34d28b39d70a5f5bfb3658a7f",
+  "ckpt_path_basename": "ckpt_ema_21837.pt",
+  "config_md5": "2aa2f805bbdd0b5e64242d764960ed87",
+  "device": "cuda",
+  "model_build": {
+   "mode": "diffusion",
+   "n_episodes": 139,
+   "n_windows_eval_set": 23772
+  },
+  "n_windows": 64,
+  "seed": 0,
+  "tools_tree_commit": "413d09f7a7bd5e544ea8b3779d51fde438a13bd3",
+  "wall_s": 100.5,
+  "weights": {
+   "ema": true,
+   "kind": "ema_model_only",
+   "step": 21837
+  }
+ },
+ "schema": "r10-e5-v1",
+ "windows": {
+  "index_sha256": "f932cfe41829b30ef6eab82b87b41020c3b12839c3780a1d8abcb1bf21f3db01",
+  "n": 64,
+  "n_episodes": 50,
+  "note": "window and episode id lists removed for git; index_sha256 binds them; the full file is on Thor, nt/labels/r10_s3/e5/",
+  "rule": "refcv7_loader.inrun_eval_perm (randperm, Generator seed 12345) first n; the trainer's in-run eval window rule",
+  "split": "val"
+ }
+}

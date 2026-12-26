@@ -1,0 +1,10 @@
+fixture: pool logs 3 keys 109, hc40 logs 2
+PASS DERANGE unit: label_derangement is a no-fixed-point, deterministic, seed-sensitive bijection
+PASS DERANGE unit regression arm (identity map) -> the unit test FAILS  [16 findings, e.g. ['n=2 seed=1: 2 fixed points']]
+PASS DERANGE unit: seed 0 (off) and n < 2 are refused by the function
+PASS DERANGE unit: label_map_for(off) is None; on is the derangement
+PASS DERANGE unit: the identity regression arm of label_map_for is the identity
+PASS DERANGE dataset: off serves each item its own labels; on serves none its own, and the multiset of label keys is kept
+PASS G-DVB arm vagt_dvb_derange_identity (f8) -> FAIL  [FAIL: G-DVB label_derange: the label map has 109 fixed points over 109 keys (must be 0 over the 109 pool keys): the labels are not deranged]
+PASS G-LIVE arm vagt_dvb_derange_identity (f8) -> FAIL  [FAIL: label derange 1: the DATASET serves 78 of 78 items with their own labels (must be 0): the flag does not reach the data]
+SUMMARY: 8 passed, 0 failed, 8 lines

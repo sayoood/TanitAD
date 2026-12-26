@@ -1,0 +1,58 @@
+free commit GB: 6.8018913269043 (03:02:31)
+free commit GB: 8.78744506835938 (03:04:32)
+free commit GB: 8.82951354980469 (03:06:34)
+free commit GB: 8.80427551269531 (03:08:36)
+free commit GB: 9.14072799682617 (03:10:37)
+free commit GB: 8.70761489868164 (03:12:38)
+free commit GB: 8.81048583984375 (03:14:40)
+free commit GB: 8.59428405761719 (03:16:42)
+free commit GB: 8.39694595336914 (03:18:43)
+free commit GB: 8.57234954833984 (03:20:45)
+free commit GB: 8.3505859375 (03:22:47)
+free commit GB: 8.50998306274414 (03:24:49)
+free commit GB: 8.43716430664063 (03:26:51)
+free commit GB: 8.44906616210938 (03:28:53)
+free commit GB: 8.64542007446289 (03:30:55)
+free commit GB: 8.83272933959961 (03:32:56)
+RC=GATE_NEVER_OPENED
+free commit GB: 15.7293395996094 (06:18:04)
+== patched ==
+RC_patched=0
+........................s....................sss.....                    [100%]
+============================== warnings summary ===============================
+tests/test_r9_map_near20.py::test_TRACE_the_20_m_near_band_reaches_the_loss_with_a_nonzero_gradient_and_a_zero_control
+  C:\Users\Admin\maskfix_work\tree\patched\stack\tests\test_r9_map_near20.py:192: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(losses["map_hires"]) == 0.0 and [n for n in names if P[n].grad is not None and float(P[n].grad.abs().sum()) != 0.0] == []
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+49 passed, 4 skipped, 1 warning in 51.27s
+== unpatched ==
+RC_unpatched=0
+....................s....................sss.....                        [100%]
+============================== warnings summary ===============================
+tests/test_r9_map_near20.py::test_TRACE_the_20_m_near_band_reaches_the_loss_with_a_nonzero_gradient_and_a_zero_control
+  C:\Users\Admin\maskfix_work\tree\unpatched\stack\tests\test_r9_map_near20.py:192: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(losses["map_hires"]) == 0.0 and [n for n in names if P[n].grad is not None and float(P[n].grad.abs().sum()) != 0.0] == []
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+45 passed, 4 skipped, 1 warning in 44.17s
+== mutated (mask deleted; map5 tests EXPECTED RED, RC!=0) ==
+RC_mutated=1
+        a, b = fn(mb), fn(_perturb(mb, "unobs"))
+        assert int(a.unobs.sum()) > 0 and int((~a.unobs).sum()) > 0          # both populations exist, else the check is vacuous
+        for name in ("psw", "pedge", "code"):
+>           assert torch.equal(getattr(a, name), getattr(b, name)), name
+E           AssertionError: psw
+E           assert False
+E            +  where False = <built-in method equal of type object at 0x00007FFD28168DE0>(tensor([[[0.3151, 0.2341, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 0.8170,  ..., 0.8709, 0.013...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]), tensor([[[1.0000, 1.0000, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 1.0000,  ..., 0.8709, 1.000...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]))
+E            +    where <built-in method equal of type object at 0x00007FFD28168DE0> = torch.equal
+E            +    and   tensor([[[0.3151, 0.2341, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 0.8170,  ..., 0.8709, 0.013...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]) = getattr(MapPlanes(pdrv=tensor([[[0.0952, 0.0907, 0.3773,  ..., 0.3321, 0.5999, 0.3597],\n         [0.5736, 0.9921, 0.9344,  ......lse, False, False],\n         [False, False, False,  ..., False, False, False]]]), source='refcv9', unobs_source='head'), 'psw')
+E            +    and   tensor([[[1.0000, 1.0000, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 1.0000,  ..., 0.8709, 1.000...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]) = getattr(MapPlanes(pdrv=tensor([[[4.4702e-19, 4.2393e-19, 3.7727e-01,  ..., 3.3208e-01,\n          5.9985e-01, 3.5968e-01],\n    ...lse, False, False],\n         [False, False, False,  ..., False, False, False]]]), source='refcv9', unobs_source='head'), 'psw')
+
+stack\tests\test_map_planes.py:177: AssertionError
+=========================== short test summary info ===========================
+FAILED stack\tests\test_map_planes.py::test_map5_unobs_logits_cannot_reach_psw_pedge_code
+1 failed, 3 passed, 6 deselected in 3.61s
+RC=done

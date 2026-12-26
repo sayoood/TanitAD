@@ -1,0 +1,439 @@
+{
+ "prereg": "PREREG_L7NS0_RERANK.md",
+ "prereg_sealed_in_commit": "ddcd7a63",
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, Stage A pilot on the navtrain selection sample on which A1 was chosen; not a navtest number",
+ "smoke": true,
+ "unsealed_c1_amendment_applied": false,
+ "estimator": "navsim_log_cluster_bootstrap over the sample's logs (B 2000, seed 0, single stage) via fan_headroom.bootstrap_H over taniteval/adapters/navsim_ci.py: answers 'would another draw of LOGS say this'; blind to training and inference variance (H-ESTIM-SEED-1)",
+ "hgb_params": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 200,
+  "l2_regularization": 1.0,
+  "random_state": "<training seed>"
+ },
+ "feature_names": [
+  "sel_score",
+  "refined_logits",
+  "reach_keep",
+  "sel_rank",
+  "sel_score_minus_max",
+  "cand_idx",
+  "end_x",
+  "end_y",
+  "progress",
+  "max_abs_y",
+  "mean_speed",
+  "final_seg_speed",
+  "max_abs_long_accel",
+  "end_heading",
+  "max_abs_heading_change",
+  "mean_abs_lat_offset",
+  "d_end_x_vs_own",
+  "d_end_y_vs_own",
+  "d_progress_vs_own",
+  "mean_l2_vs_own",
+  "own_progress",
+  "max_progress_reach_keep",
+  "frac_reach_keep"
+ ],
+ "controls": {
+  "C5_s0": {
+   "seed": "s0",
+   "n_tokens": 2089,
+   "expected_n": 2089,
+   "n_candidates": 149,
+   "scores_shapes": {
+    "nc": [
+     2089,
+     149
+    ],
+    "dac": [
+     2089,
+     149
+    ],
+    "ep": [
+     2089,
+     149
+    ],
+    "ttc": [
+     2089,
+     149
+    ],
+    "c": [
+     2089,
+     149
+    ],
+    "ddc": [
+     2089,
+     149
+    ],
+    "pdms": [
+     2089,
+     149
+    ]
+   },
+   "scores_finite": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true,
+   "tokens_equal_tokens_json_sample": true
+  },
+  "C4_features": {
+   "names_equal_prereg_list_in_order": true,
+   "n_features": 23,
+   "builder_signature": [
+    "fan"
+   ],
+   "builder_takes_fan_only": true,
+   "pass": true
+  },
+  "C1_s0": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 1914,
+   "G": -0.1932026496511033,
+   "pass": false,
+   "variant": "sealed_sel_idx"
+  },
+  "C1_MUT_s0": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 0,
+   "frac_pick_ne_sel_idx": 1.0,
+   "G": -85.01502486750975,
+   "c1_condition_holds": false,
+   "pass": true,
+   "must_fail_c1": true
+  },
+  "C2_s0": {
+   "G_oracle": 9.973611410523556,
+   "H_recomputed": 9.973611410523556,
+   "H_banked": 9.9736,
+   "abs_diff_vs_banked": 1.1410523557131569e-05,
+   "tol": 0.0001,
+   "pass": true
+  },
+  "C5_s1": {
+   "seed": "s1",
+   "n_tokens": 2089,
+   "expected_n": 2089,
+   "n_candidates": 149,
+   "scores_shapes": {
+    "nc": [
+     2089,
+     149
+    ],
+    "dac": [
+     2089,
+     149
+    ],
+    "ep": [
+     2089,
+     149
+    ],
+    "ttc": [
+     2089,
+     149
+    ],
+    "c": [
+     2089,
+     149
+    ],
+    "ddc": [
+     2089,
+     149
+    ],
+    "pdms": [
+     2089,
+     149
+    ]
+   },
+   "scores_finite": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true,
+   "tokens_equal_tokens_json_sample": true
+  },
+  "C1_s1": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 1907,
+   "G": -0.21444953703435202,
+   "pass": false,
+   "variant": "sealed_sel_idx"
+  },
+  "C1_MUT_s1": {
+   "n_tokens": 2089,
+   "n_pick_eq_sel_idx": 0,
+   "frac_pick_ne_sel_idx": 1.0,
+   "G": -84.77600240761609,
+   "c1_condition_holds": false,
+   "pass": true,
+   "must_fail_c1": true
+  },
+  "C2_s1": {
+   "G_oracle": 10.1997216718513,
+   "H_recomputed": 10.199721671851302,
+   "H_banked": 10.1997,
+   "abs_diff_vs_banked": 2.1671851300197886e-05,
+   "tol": 0.0001,
+   "pass": true
+  },
+  "C3_folds_s0": {
+   "n_folds": 5,
+   "n_logs": 30,
+   "fold_test_log_counts": [
+    6,
+    6,
+    6,
+    6,
+    6
+   ],
+   "log_overlap_train_test": 0,
+   "every_token_held_out_exactly_once": true,
+   "pass": true
+  },
+  "C3_folds_s1": {
+   "n_folds": 5,
+   "n_logs": 30,
+   "fold_test_log_counts": [
+    6,
+    6,
+    6,
+    6,
+    6
+   ],
+   "log_overlap_train_test": 0,
+   "every_token_held_out_exactly_once": true,
+   "pass": true
+  },
+  "C4_leak_arm": {
+   "names": [
+    "sel_score",
+    "refined_logits",
+    "reach_keep",
+    "sel_rank",
+    "sel_score_minus_max",
+    "cand_idx",
+    "end_x",
+    "end_y",
+    "progress",
+    "max_abs_y",
+    "mean_speed",
+    "final_seg_speed",
+    "max_abs_long_accel",
+    "end_heading",
+    "max_abs_heading_change",
+    "mean_abs_lat_offset",
+    "d_end_x_vs_own",
+    "d_end_y_vs_own",
+    "d_progress_vs_own",
+    "mean_l2_vs_own",
+    "own_progress",
+    "max_progress_reach_keep",
+    "frac_reach_keep",
+    "LEAK_true_pdms"
+   ],
+   "G_leak": 11.260577575447632,
+   "H_on_same_tokens": 11.267365499870065,
+   "ratio": 0.999397558868352,
+   "bar": 0.8,
+   "n_tokens": 194,
+   "pass": true
+  }
+ },
+ "controls_all_pass": false,
+ "diagnostics": {
+  "identity_argmax_sel_score_vs_sel_idx_s0": {
+   "n_tokens": 2089,
+   "n_argmax_eq_sel_idx": 1914,
+   "frac_eq": 0.9162278602202011,
+   "mean_gap_x100_argmax_sel_score_minus_own": -0.1932026496511033
+  },
+  "identity_argmax_sel_score_vs_sel_idx_s1": {
+   "n_tokens": 2089,
+   "n_argmax_eq_sel_idx": 1907,
+   "frac_eq": 0.9128769746290091,
+   "mean_gap_x100_argmax_sel_score_minus_own": -0.21444953703435202
+  }
+ },
+ "cells": {
+  "train0_s0": {
+   "training_seed": 0,
+   "inference_seed": "s0",
+   "n_tokens": 194,
+   "G": 3.3414909980960728,
+   "interval": {
+    "status": "UNAVAILABLE",
+    "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+    "n_clusters": 6
+   },
+   "H_same_tokens": 11.267365499870065,
+   "captured_share_G_over_H": 0.2965636464118082,
+   "frac_pick_ne_own": 0.9742268041237113,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 4.6392,
+    "dac": -1.5464,
+    "ep": 0.0814,
+    "ttc": 7.732,
+    "c": 0.0,
+    "pdms": 3.3415
+   },
+   "own_score_only_baseline": {
+    "G": 0.14967933758017943,
+    "interval": {
+     "status": "UNAVAILABLE",
+     "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+     "n_clusters": 6
+    },
+    "frac_pick_ne_own": 0.5257731958762887
+   }
+  },
+  "train0_s1": {
+   "training_seed": 0,
+   "inference_seed": "s1",
+   "n_tokens": 194,
+   "G": 1.3280333624672644,
+   "interval": {
+    "status": "UNAVAILABLE",
+    "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+    "n_clusters": 6
+   },
+   "H_same_tokens": 9.433625408054628,
+   "captured_share_G_over_H": 0.1407765630945407,
+   "frac_pick_ne_own": 0.9639175257731959,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 2.5773,
+    "dac": -2.5773,
+    "ep": -3.5138,
+    "ttc": 9.2784,
+    "c": 0.0,
+    "pdms": 1.328
+   },
+   "own_score_only_baseline": {
+    "G": -2.5309142992668545,
+    "interval": {
+     "status": "UNAVAILABLE",
+     "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+     "n_clusters": 6
+    },
+    "frac_pick_ne_own": 0.5
+   }
+  },
+  "train1_s0": {
+   "training_seed": 1,
+   "inference_seed": "s0",
+   "n_tokens": 194,
+   "G": 4.837394805298638,
+   "interval": {
+    "status": "UNAVAILABLE",
+    "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+    "n_clusters": 6
+   },
+   "H_same_tokens": 11.267365499870065,
+   "captured_share_G_over_H": 0.42932793875856984,
+   "frac_pick_ne_own": 0.9432989690721649,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 4.1237,
+    "dac": -0.5155,
+    "ep": 0.8881,
+    "ttc": 9.7938,
+    "c": 0.0,
+    "pdms": 4.8374
+   },
+   "own_score_only_baseline": {
+    "G": 0.2698027596031268,
+    "interval": {
+     "status": "UNAVAILABLE",
+     "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+     "n_clusters": 6
+    },
+    "frac_pick_ne_own": 0.5051546391752577
+   }
+  },
+  "train1_s1": {
+   "training_seed": 1,
+   "inference_seed": "s1",
+   "n_tokens": 194,
+   "G": 2.35598760167348,
+   "interval": {
+    "status": "UNAVAILABLE",
+    "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+    "n_clusters": 6
+   },
+   "H_same_tokens": 9.433625408054628,
+   "captured_share_G_over_H": 0.2497436033088497,
+   "frac_pick_ne_own": 0.9226804123711341,
+   "per_subscore_gap_pick_minus_own_x100": {
+    "nc": 2.5773,
+    "dac": -1.5464,
+    "ep": -1.9745,
+    "ttc": 8.7629,
+    "c": 0.0,
+    "pdms": 2.356
+   },
+   "own_score_only_baseline": {
+    "G": -2.175619798837249,
+    "interval": {
+     "status": "UNAVAILABLE",
+     "reason": "n_clusters=6 distinct log_names < the floor of 8 (RG-14). The bootstrap resamples LOGS, so 194 units are 6 independent draws \u2014 an interval here could not rule. \u26d4 Not a pass; not a scene-token fallback.",
+     "n_clusters": 6
+    },
+    "frac_pick_ne_own": 0.520618556701031
+   }
+  }
+ },
+ "F_train_per_inference_seed": {
+  "s0": 1.4959038072025654,
+  "s1": 1.0279542392062158
+ },
+ "F_inf_per_training_seed": {
+  "0": 2.013457635628808,
+  "1": 2.481407203625158
+ },
+ "outcome_rule_detail": {
+  "outcome": "FAIL",
+  "all_G_ge_1.0": true,
+  "all_lower_gt_0": false,
+  "all_G_gt_2x_floor_per_cell": false,
+  "all_G_gt_2x_floor_global_max_variant": false,
+  "any_G_le_0": false,
+  "any_lower_gt_0": false
+ },
+ "outcome": "SMOKE_NO_OUTCOME",
+ "outcome_if_it_were_a_full_read_UNADMISSIBLE": "FAIL",
+ "G": {
+  "train0_s0": 3.3414909980960728,
+  "train0_s1": 1.3280333624672644,
+  "train1_s0": 4.837394805298638,
+  "train1_s1": 2.35598760167348
+ },
+ "wall_s": 53.8,
+ "inputs": {
+  "fan_s0": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/roll_fh12478/bridge/fan_R8_LEGAL.npz",
+  "fan_s1": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/roll_fh12478/bridge/fan_R8_LEGAL_s1.npz",
+  "scores_s0": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/scores_s0",
+  "scores_s1": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/scores_s1",
+  "tokens_json": "inputs/NAVTRAIN_SAMPLE_TOKENS.json",
+  "navsim_ci": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_build/tests/_ref/taniteval/adapters/navsim_ci.py",
+  "banked_verdict": "E:/Projects/TanitAD-artifacts/mm/x2pod/fanhead_out/workspace/r8ns/nt/x2x3/fanhead/verdict/FANHEAD_VERDICT.json"
+ },
+ "inputs_sha256": {
+  "fan_s0": "38c0c7404e03f2b25c1e98b8aec0ae9592e00752a5bb73adaa02cefbaa83f151",
+  "fan_s1": "317a8f9e2d66e1266a2fbca61db2e1580b0718cebd2162459cd5159e1d302919",
+  "tokens_json": "36ad357e00e6bd5342734b5c4ceb1f7e701537aeed842be30d4e5cce2ec63a91",
+  "navsim_ci": "00e0e39ef6cfc9de5b16212c0c91386099a085b8d780b24eebd9f10cea849285",
+  "fan_headroom.py": "b7916b4352ac44187f26f218ae6f9d9d654088fe07df438502e05aca9ed0da0f"
+ }
+}

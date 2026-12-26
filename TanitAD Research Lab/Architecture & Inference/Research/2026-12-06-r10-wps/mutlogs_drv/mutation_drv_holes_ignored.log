@@ -1,0 +1,26 @@
+mutation drv_holes_ignored: stack/tanitad/refs/refcv10_wps_labels.py
+OLD: m = points_in_polygon(cx, cy, loc[0], loc[1:])
+NEW: m = points_in_polygon(cx, cy, loc[0], [])  # MUTATION: holes ignored (exteriors only, as the /1 build)
+rc=1 (RED expected)
+failed tests: ['test_intersection_and_carpark_are_drivable_and_a_hole_is_not']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+....F..s.                                                                [100%]
+================================== FAILURES ===================================
+________ test_intersection_and_carpark_are_drivable_and_a_hole_is_not _________
+
+    def test_intersection_and_carpark_are_drivable_and_a_hole_is_not():
+        ring = _rect(5, 25, -10, 10)
+        hole = _rect(10, 15, -2, 2)[::-1]
+        a = _drv(ROADBLOCK=[(ring, [hole])], INTERSECTION=[_rect(40, 45, 0, 5)], CARPARK_AREA=[_rect(50, 52, -3, -1)])
+>       assert int(a.sum()) == (80 * 80 - 20 * 16) + 20 * 20 + 8 * 8
+E       assert 6864 == ((((80 * 80) - (20 * 16)) + (20 * 20)) + (8 * 8))
+E        +  where 6864 = int(np.int64(6864))
+E        +    where np.int64(6864) = <built-in method sum of numpy.ndarray object at 0x000002B096315950>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x000002B096315950> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:98: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps_drv.py::test_intersection_and_carpark_are_drivable_and_a_hole_is_not
+1 failed, 7 passed, 1 skipped in 5.94s

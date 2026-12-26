@@ -1,0 +1,23 @@
+LEVEL 2 -- exact commands for the MM (nothing here has been run on real C1 / a GPU).  PY = C:/Users/Admin/venvs/tanitad/Scripts/python.exe  (REAL runs need a venv with cv2: this one has none)
+B = E:/Projects/TanitAD-artifacts/level2/build        IDX = $B/index_l2/index_l2.csv  (sha256 55b07a8ec41e91f3d51a38b86660f65f96c053867887259ff6ee6106ce1a326e, 7,760 tokens)
+C1 = E:/Projects/TanitAD-artifacts/trkscore/arms/C1/model_final.pt   C1_SHA = f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4   CALIB = F:/vdactrk_meta/calib_table_564.json
+
+1. CTRL-REPRO (FIRST; needs the real C1 + a GPU or a no-training CPU window; ~1,200 ViT-L image sets):
+   $PY $B/l2_repro.py --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --trunk-precision bf16 --scorer-precision fp32 --tf32 on --n-tokens 300 --batch 4 --device cuda --sweep --also-per-source 50 --out $B/ctrl_repro.json
+   PASS iff argmax-agg32 agreement >= 99 % and median per-token max|dlogit| <= 0.01 (declared combination).  Exit 0 = PASS, 3 = FAIL.
+
+2. CTRL-PASS on the real C1 (16 tokens, 2 steps, 12 models vs 12 separate runs):
+   $PY $B/l2_controls.py pass --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --device cuda --out $B/ctrl_pass_real.json
+
+3. Training (after the gate patch lands and a PASS token exists; token env TANITAD_L2_GATE_TOKEN):
+   $PY $B/l2_train.py --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --out <NEW>/l2_seed0 --seed 0 --arms s0,red --steps 2000 --lr 5e-05 --warmup 50 --weight-decay 0.01 --batch 8 --gamma 2.0 --save-steps 0,250,500,1000,2000 --red-seed 20261127 --trunk-precision bf16 --scorer-precision fp32 --tf32 <PRECISION.json tf32> --io-threads 6 --device cuda
+   $PY $B/l2_train.py <same> --out <NEW>/l2_seed1 --seed 1 --arms s1
+
+4. OOF (one trunk pass; all steps of both runs):
+   $PY $B/l2_train.py oof --runs <NEW>/l2_seed0,<NEW>/l2_seed1 --index $IDX --ckpt $C1 --ckpt-sha256 $C1_SHA --calib-table $CALIB --calib table --oof-batch 8 --oof-steps 0,250,500,1000,2000 --trunk-precision bf16 --scorer-precision fp32 --tf32 <PRECISION.json tf32> --io-threads 6 --device cuda --out <NEW>/oof
+
+5. Selection (CPU, per arm; writes cv_select.json BEFORE navtest is touched):
+   for A in s0 s1 red:  $PY $B/l2_cv.py --index $IDX --oof-dir <NEW>/oof --arm $A --out <NEW>/cv_select_$A.json
+
+Unit tests (CPU, ~70 s, ~830 MB of pytest temp under --basetemp; delete it afterwards):
+   CUDA_VISIBLE_DEVICES=-1 $PY -m pytest $B/tests -q --basetemp=<own temp dir>

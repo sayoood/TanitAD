@@ -1,0 +1,360 @@
+{
+ "card": "PREREG_V8F_PROOF_ADD159",
+ "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+ "estimator": "paired episode-cluster bootstrap pooled over the three model seeds; it answers another draw of episodes; the replicate axis is the reader training run",
+ "name": "DEBIASCLOSE10K-ADOPT",
+ "words": {
+  "grid141": {
+   "U": "NOT-SEPARATED",
+   "C": "NOT-SEPARATED",
+   "F": "LOWER"
+  },
+  "P30": {
+   "U": "NOT-SEPARATED",
+   "C": "NOT-SEPARATED",
+   "F": "LOWER"
+  }
+ },
+ "consequence": "section 1 of the specification takes the debiased head (the head-mean closing minus B = -0.413 m/s, HB_TABLE.npz) as the closing input of the reader form, in place of the head (through the coordinating session)",
+ "d0": {
+  "grid141_equal": true,
+  "P30_equal": true,
+  "PASS": true
+ },
+ "families": {
+  "DX": {
+   "grid141_WORSE": [],
+   "P30_WORSE": [],
+   "grid141_BETTER": [],
+   "P30_BETTER": []
+  },
+  "RV": {
+   "grid141_WORSE": [],
+   "P30_WORSE": [],
+   "grid141_BETTER": [],
+   "P30_BETTER": [
+    "STRATEGIC"
+   ]
+  },
+  "RB": {
+   "grid141_WORSE": [],
+   "P30_WORSE": [],
+   "grid141_BETTER": [],
+   "P30_BETTER": []
+  }
+ },
+ "DX": {
+  "grid141_headway": {
+   "U": {
+    "per_seed": [
+     0.0018,
+     -0.0018,
+     0.0
+    ],
+    "pooled": 0.0,
+    "interval": [
+     -0.0053,
+     0.0041
+    ]
+   },
+   "C": {
+    "per_seed": [
+     0.0016,
+     0.0,
+     0.0016
+    ],
+    "pooled": 0.001,
+    "interval": [
+     0.0,
+     0.003
+    ]
+   },
+   "F": {
+    "per_seed": [
+     -0.0062,
+     -0.0125,
+     -0.0156
+    ],
+    "pooled": -0.0114,
+    "interval": [
+     -0.0209,
+     -0.0041
+    ]
+   }
+  },
+  "P30_headway": {
+   "U": {
+    "per_seed": [
+     0.0143,
+     0.0214,
+     0.0
+    ],
+    "pooled": 0.0119,
+    "interval": [
+     -0.0013,
+     0.0289
+    ]
+   },
+   "C": {
+    "per_seed": [
+     0.0062,
+     0.0,
+     -0.0062
+    ],
+    "pooled": 0.0,
+    "interval": [
+     -0.0086,
+     0.0074
+    ]
+   },
+   "F": {
+    "per_seed": [
+     -0.0308,
+     -0.0154,
+     -0.0523
+    ],
+    "pooled": -0.0328,
+    "interval": [
+     -0.0584,
+     -0.0124
+    ]
+   }
+  },
+  "separated": {
+   "grid141": {
+    "headway": [
+     "F"
+    ],
+    "family_cells": [
+     "LONGITUDINAL:speed_mae_mps",
+     "LONGITUDINAL:along_mae_m",
+     "LATERAL:curvature_mae_1pm",
+     "TACTICAL:ade_tac_m"
+    ],
+    "n_separated": 5,
+    "n_cells": 13
+   },
+   "P30": {
+    "headway": [
+     "F"
+    ],
+    "family_cells": [
+     "LONGITUDINAL:speed_mae_mps",
+     "LATERAL:cross_mae_m"
+    ],
+    "n_separated": 3,
+    "n_cells": 13
+   }
+  }
+ },
+ "reader_run_floor": {
+  "RV": {
+   "words": {
+    "grid141": {
+     "U": "NOT-SEPARATED",
+     "C": "NOT-SEPARATED",
+     "F": "NOT-SEPARATED"
+    },
+    "P30": {
+     "U": "NOT-SEPARATED",
+     "C": "NOT-SEPARATED",
+     "F": "NOT-SEPARATED"
+    }
+   },
+   "grid141_headway": {
+    "U": {
+     "per_seed": [
+      0.0231,
+      -0.0214,
+      0.0231
+     ],
+     "pooled": 0.0083,
+     "interval": [
+      -0.0196,
+      0.0306
+     ]
+    },
+    "C": {
+     "per_seed": [
+      0.014,
+      -0.0125,
+      0.014
+     ],
+     "pooled": 0.0052,
+     "interval": [
+      -0.0133,
+      0.022
+     ]
+    },
+    "F": {
+     "per_seed": [
+      -0.0514,
+      0.0498,
+      -0.0483
+     ],
+     "pooled": -0.0166,
+     "interval": [
+      -0.069,
+      0.0483
+     ]
+    }
+   },
+   "P30_headway": {
+    "U": {
+     "per_seed": [
+      0.0214,
+      -0.0036,
+      -0.0036
+     ],
+     "pooled": 0.0048,
+     "interval": [
+      -0.0158,
+      0.0309
+     ]
+    },
+    "C": {
+     "per_seed": [
+      0.0215,
+      -0.0215,
+      0.0308
+     ],
+     "pooled": 0.0103,
+     "interval": [
+      -0.0319,
+      0.0501
+     ]
+    },
+    "F": {
+     "per_seed": [
+      -0.04,
+      0.0338,
+      -0.0154
+     ],
+     "pooled": -0.0072,
+     "interval": [
+      -0.057,
+      0.0406
+     ]
+    }
+   },
+   "separated": {
+    "grid141": {
+     "headway": [],
+     "family_cells": [],
+     "n_separated": 0,
+     "n_cells": 13
+    },
+    "P30": {
+     "headway": [],
+     "family_cells": [],
+     "n_separated": 0,
+     "n_cells": 13
+    }
+   }
+  },
+  "RB": {
+   "words": {
+    "grid141": {
+     "U": "NOT-SEPARATED",
+     "C": "NOT-SEPARATED",
+     "F": "NOT-SEPARATED"
+    },
+    "P30": {
+     "U": "NOT-SEPARATED",
+     "C": "NOT-SEPARATED",
+     "F": "NOT-SEPARATED"
+    }
+   },
+   "grid141_headway": {
+    "U": {
+     "per_seed": [
+      0.0178,
+      -0.0142,
+      0.016
+     ],
+     "pooled": 0.0065,
+     "interval": [
+      -0.0135,
+      0.0227
+     ]
+    },
+    "C": {
+     "per_seed": [
+      0.0156,
+      -0.014,
+      0.0156
+     ],
+     "pooled": 0.0057,
+     "interval": [
+      -0.015,
+      0.0241
+     ]
+    },
+    "F": {
+     "per_seed": [
+      -0.0421,
+      0.0436,
+      -0.0467
+     ],
+     "pooled": -0.0151,
+     "interval": [
+      -0.0636,
+      0.0433
+     ]
+    }
+   },
+   "P30_headway": {
+    "U": {
+     "per_seed": [
+      0.0286,
+      0.0071,
+      0.0
+     ],
+     "pooled": 0.0119,
+     "interval": [
+      -0.0082,
+      0.0345
+     ]
+    },
+    "C": {
+     "per_seed": [
+      0.0154,
+      -0.0215,
+      0.0215
+     ],
+     "pooled": 0.0051,
+     "interval": [
+      -0.0338,
+      0.0437
+     ]
+    },
+    "F": {
+     "per_seed": [
+      -0.0523,
+      0.0523,
+      -0.0646
+     ],
+     "pooled": -0.0215,
+     "interval": [
+      -0.0852,
+      0.0516
+     ]
+    }
+   },
+   "separated": {
+    "grid141": {
+     "headway": [],
+     "family_cells": [],
+     "n_separated": 0,
+     "n_cells": 13
+    },
+    "P30": {
+     "headway": [],
+     "family_cells": [],
+     "n_separated": 0,
+     "n_cells": 13
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,180 @@
+{
+ "n_windows": 2538,
+ "n_clips": 141,
+ "feature_dim": 512,
+ "target_sd": {
+  "e_x": 7.023434357134278,
+  "e_y": 3.4466168373807937,
+  "e_psi": 6.116899520316598
+ },
+ "controls": {
+  "C3": {
+   "note": "selftest: no banked run",
+   "pass": true
+  },
+  "C4": {
+   "r2": {
+    "e_x": -0.00015612325060954113,
+    "e_y": -0.002155825160810032,
+    "e_psi": -0.0009386893458429579
+   },
+   "pass": true
+  },
+  "C2": {
+   "column": 215,
+   "column_sd": 2.4962520599365234,
+   "r2": 0.8670577512320095,
+   "pass": false,
+   "note": "e_psi z-scored, added to one feature column before the PCA; the target of this fit is the z-scored e_psi"
+  },
+  "C1": {
+   "e_x": {
+    "r2": -0.06415283047946141,
+    "ci": [
+     -0.08454353562391426,
+     -0.04360204412417421
+    ]
+   },
+   "e_y": {
+    "r2": -0.08650384022921087,
+    "ci": [
+     -0.10838214243763472,
+     -0.06411162334872406
+    ]
+   },
+   "e_psi": {
+    "r2": -0.09209490783647212,
+    "ci": [
+     -0.11542440304080531,
+     -0.06885827560658722
+    ]
+   },
+   "pass": true
+  }
+ },
+ "F": {
+  "e_x": {
+   "r2": -0.05867231220920899,
+   "ci": [
+    -0.08164326067534405,
+    -0.03747925915632837
+   ]
+  },
+  "e_y": {
+   "r2": 0.08446777071985967,
+   "ci": [
+    0.05383703484120498,
+    0.1129537134702982
+   ]
+  },
+  "e_psi": {
+   "r2": 0.5935902242057421,
+   "ci": [
+    0.5749681292920846,
+    0.6126802012647479
+   ]
+  }
+ },
+ "F_ridge_beside": {
+  "e_x": {
+   "r2": -0.02453749990428067,
+   "ci": [
+    -0.037377469144347794,
+    -0.013147566683672764
+   ]
+  },
+  "e_y": {
+   "r2": 0.1587825998738196,
+   "ci": [
+    0.13259904724785535,
+    0.1824335111269817
+   ]
+  },
+  "e_psi": {
+   "r2": 0.6577631731666815,
+   "ci": [
+    0.6354342409432497,
+    0.6775401885237131
+   ]
+  }
+ },
+ "per_model_beside": {
+  "0": {
+   "n_windows": 1269,
+   "F": {
+    "e_x": {
+     "r2": -0.1072986421432991,
+     "ci": [
+      -0.14410980812566657,
+      -0.07422093344672902
+     ]
+    },
+    "e_y": {
+     "r2": 0.051983898103159176,
+     "ci": [
+      0.011560833406214725,
+      0.08824954926356451
+     ]
+    },
+    "e_psi": {
+     "r2": 0.5582151761199996,
+     "ci": [
+      0.5267414022283723,
+      0.5881085403931674
+     ]
+    }
+   }
+  },
+  "1": {
+   "n_windows": 1269,
+   "F": {
+    "e_x": {
+     "r2": -0.053789407856043026,
+     "ci": [
+      -0.09969493389194621,
+      -0.012979202076644691
+     ]
+    },
+    "e_y": {
+     "r2": 0.0625927656569859,
+     "ci": [
+      0.020003025246955082,
+      0.1005657784861874
+     ]
+    },
+    "e_psi": {
+     "r2": 0.5505269558402082,
+     "ci": [
+      0.5199357296913152,
+      0.5778490266992622
+     ]
+    }
+   }
+  }
+ },
+ "M": 0.5935902242057421,
+ "M_target": "e_psi",
+ "M_ci": [
+  0.5749681292920846,
+  0.6126802012647479
+ ],
+ "M_fraction_of_oracle": 0.7739116352095725,
+ "controls_pass": false,
+ "name": "BLOCKED",
+ "failing_controls": [
+  "C2"
+ ],
+ "selftest": "carries",
+ "prereg": "PREREG_REPR_PROBE.md",
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU (a representation probe of the model's own state; no recovery claim)",
+ "estimator": "out-of-fold R2, HGB, 5-fold GroupKFold by clip, PCA-64 fit inside each training fold, episode-cluster bootstrap B 2000 seed 0",
+ "hgb": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 20,
+  "random_state": 0
+ },
+ "feature_point": "v8f_mini.py:990-992, input of V8FMini.head_o = read_o(cond, sc, pad).flatten(1)",
+ "scope": "T1-kin replays the LOGGED frames, so after the pre-roll the frames do not show the own pose; the offset can be sensed only as a mismatch between own odometry and the motion the frames show. This probe measures no recovery under re-perception (T2, not provisioned); a positive result is a T1-kin result."
+}

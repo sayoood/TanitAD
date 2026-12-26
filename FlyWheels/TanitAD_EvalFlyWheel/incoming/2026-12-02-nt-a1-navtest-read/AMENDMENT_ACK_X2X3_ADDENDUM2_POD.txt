@@ -1,0 +1,31 @@
+AMENDMENT_ACK_X2X3 ADDENDUM 2 -- THE POD BACKEND. Master Mind (MM 4a3d05), 2026-12-02 ~21:55Z, written BEFORE any X2 or X3 number exists
+(no A1 snapshot, A0 or knocked-out arm has been rolled or scored on any split or backend; Thor is training E3; the pod holds no data yet).
+
+Why: the PI gave the programme a RunPod GPU pod the same evening ("You can use this pod to acclerate things ... I want real results").
+Thor stays busy with E3 until ~2026-12-04 15:00Z (ESTIMATED); on the pod X2 / X3 can finish ~36 h earlier. PREREG_NT_DECIDE and
+PREREG_X3 assume ONE backend (Thor CUDA roll, Thor CPU scorer) and some controls compare with Thor's banked rows bit-for-bit, which a
+different GPU / CPU cannot meet. This addendum fixes, before any number, how the reads run on the pod instead.
+
+P1 BACKEND B_POD. RunPod pod 9iz85jrx82kak1: NVIDIA RTX A5000 24 GB, x86_64, driver 595.112.07, Ubuntu 24.04, 7.65 CPU cores (cgroup),
+   50 GB RAM. Python 3.12 venv with Thor's versions: torch 2.13.0+cu130, torchvision 0.28.0+cu130, timm 1.0.29, numpy 2.5.1,
+   pandas 3.0.5, pillow 12.2.0, pyarrow 25.0.1, av 18.1.0 (MEASURED from Thor's site-packages listing 2026-12-02); Thor's overlay_scipy,
+   /home/nvidia/navsim-thor (scorer code) and /home/nvidia/r8ns/code copied byte-for-byte; Thor's paths mirrored on the pod.
+P2 INPUTS ARE THOR'S BYTES. Frame banks, navsim logs, nsdata (maps), nsexp (metric caches), inputs, token lists and every checkpoint are
+   rsync-copied from Thor (transfer checksums). Nothing is rebuilt from public data.
+P3 ONE BACKEND PER COMPARISON. Every arm entering a paired read is rolled AND scored on B_POD: A1 snapshots, A0 (re-rolled on the sample
+   and on navtest; Thor's banked A0 rows are NOT used as an arm), the floors (STOP re-scored, PRIOR_ha0p re-rolled), and X3's refcv8
+   OFF arm (re-rolled; the banked A-R8-NS1 rows are NOT paired with pod rows). Thor-banked numbers are reported beside as a
+   cross-backend comparison, never paired, never deciding.
+P4 CONTROLS WITH A THOR BIT-IDENTITY KNOWN VALUE, replaced as follows (all other controls bind as written):
+   * K0-POD (replaces K0's bit-identical rows): A0's B_POD PDMS on the registered navtrain sample lies within +-1.36 of the banked Thor
+     value at EACH inference seed (76.36 at s0, 75.68 at s1); 1.36 = 2 x |76.36 - 75.68|, Thor's own inference floor for A0. The per-token
+     agreement fraction is reported beside, no bar. K0-POD FAIL => STOP, no verdict on B_POD; the reads fall back to Thor under R1.
+   * X3-C3 (identity): the knockout wrapper with the flag OFF reproduces B_POD's own plain roll on SMOKE20 within 1e-3 (same backend).
+   * K5 compares BLIND with STOP re-scored on B_POD on the same sample tokens (not with Thor's 67.57).
+P5 Every verdict rule, line (L_D 84.5), threshold, estimator (paired log-cluster bootstrap, B 2000, seed 0, both cluster levels, each
+   inference seed), outcome table and ruling R1-R14 is unchanged. The tier stamp of every number gains the backend: "NAVSIM v1.1 PDMS,
+   T1-family open loop, backend B_POD".
+P6 FALLBACK. If B_POD cannot be set up, or K0-POD fails, or the pod is lost before the verdict, X2 / X3 run on Thor at E3's done-marker as
+   AMENDMENT_ACK_X2X3.txt R1 orders; a partial pod read is reported as partial and never combined with Thor rows.
+P7 SHARING. The PI may let other streams use this pod. GPU work by this read holds /workspace/locks/gpu.lock (flock); /workspace/SHARING.md
+   states the convention.

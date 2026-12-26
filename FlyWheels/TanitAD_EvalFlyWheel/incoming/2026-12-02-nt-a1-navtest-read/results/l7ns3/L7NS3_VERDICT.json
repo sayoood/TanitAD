@@ -1,0 +1,109 @@
+{
+ "prereg": "PREREG_L7NS3_BANKCV.md",
+ "prereg_sha256": "653adb1133330ab84dde15879243ad42855f4d3af01cc191ff13216ced82ba81",
+ "k_folds": 5,
+ "fold_rule": "rank in TRAINBANK_TOKENS.json log_names mod 5",
+ "hgb_params": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 200,
+  "l2_regularization": 1.0,
+  "random_state": "<training seed>"
+ },
+ "n_features": 407,
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, on navtrain TRAIN tokens (A1's pool); a diagnostic of the scorer, not a driving number",
+ "estimator": "navsim log-cluster bootstrap over the 200 bank logs (B 2000, seed 0, single stage): 'would another draw of bank LOGS say this'; blind to training, inference and bank-draw variance (H-ESTIM-SEED-1)",
+ "families": {
+  "LONGITUDINAL": {
+   "status": "UNAVAILABLE",
+   "n": 5000,
+   "reason": "out-of-fold picks on A1's training tokens decide only the next lever (prereg sec. 5); L7-NS-3B, if reached, reports all four on navtest"
+  },
+  "LATERAL": {
+   "status": "UNAVAILABLE",
+   "n": 5000,
+   "reason": "out-of-fold picks on A1's training tokens decide only the next lever (prereg sec. 5); L7-NS-3B, if reached, reports all four on navtest"
+  },
+  "TACTICAL": {
+   "status": "UNAVAILABLE",
+   "n": 5000,
+   "reason": "out-of-fold picks on A1's training tokens decide only the next lever (prereg sec. 5); L7-NS-3B, if reached, reports all four on navtest"
+  },
+  "STRATEGIC": {
+   "status": "UNAVAILABLE",
+   "n": 5000,
+   "reason": "out-of-fold picks on A1's training tokens decide only the next lever (prereg sec. 5); L7-NS-3B, if reached, reports all four on navtest"
+  }
+ },
+ "beside": {
+  "H_bank": 13.02324713230133,
+  "own_pdms_x100": 85.98388148307801
+ },
+ "cells": {
+  "train0": {
+   "G": 1.1934291636943817,
+   "lo": 0.6341,
+   "hi": 1.7276,
+   "interval_status": "OK",
+   "n_clusters": 200,
+   "frac_pick_ne_own": 0.7676,
+   "captured_share_G_over_H": 0.09163837187227603
+  },
+  "train1": {
+   "G": 0.8027203345298767,
+   "lo": 0.1641,
+   "hi": 1.3994,
+   "interval_status": "OK",
+   "n_clusters": 200,
+   "frac_pick_ne_own": 0.7838,
+   "captured_share_G_over_H": 0.061637495347754215
+  }
+ },
+ "controls": {
+  "F1_fold_disjoint": {
+   "pass": true,
+   "logs_per_fold": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "tokens_per_fold": [
+    1000,
+    1000,
+    1000,
+    1000,
+    1000
+   ]
+  },
+  "C1_identity": {
+   "pass": true,
+   "G": 0.0
+  },
+  "INPUT_identity": {
+   "pass": true,
+   "n_tokens": 5000,
+   "n_logs": 200,
+   "md5_bank_fan": "0009390adc7d6d2d6b024d80f4d36268",
+   "md5_bank_q": "9879458e194b0f5cf46ccb5136d56153",
+   "sha256_scores_listing": "fd6b086e15bd339fbc8588c2ad098dbf0919b06ba8a19e6c42e8e1b24f76e897",
+   "n_score_files": 5001
+  },
+  "MUT_permuted_target": {
+   "pass": true,
+   "G": -45.545936336517336,
+   "lo": -47.5831,
+   "hi": -43.5687,
+   "interval_status": "OK",
+   "n_clusters": 200,
+   "frac_pick_ne_own": 0.9918
+  }
+ },
+ "failing_controls": [],
+ "outcome_if_controls_pass": "PARTIAL",
+ "outcome": "PARTIAL",
+ "F_train": 0.390708829164505,
+ "wall_s": 782.4497838020325
+}

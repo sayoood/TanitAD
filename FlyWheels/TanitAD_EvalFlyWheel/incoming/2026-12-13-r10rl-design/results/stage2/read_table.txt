@@ -1,0 +1,151 @@
+tier T0-style open-loop NAVSIM v1.1 PDMS, non-reactive; best of fan is an oracle | estimator "paired navsim log-cluster bootstrap B=2000 seed=0 alpha=0.05"
+question_answered "would another draw of LOGS say this? (not: another training run (needs RL-s1); not: another inference run (the floors, two seeds))"
+problems []
+controls {"sample/seed0": {"self_read_zero": {"ok": true, "delta": 0.0, "lo": 0.0, "hi": 0.0}, "shuffled_pairing_widens": {"status": "OK", "true_width": 1.8797000000000001, "shuffled_width": 3.609, "ok": true}, "identity": {"ok": true, "residual": 0.0}}, "sample/seed1": {"self_read_zero": {"ok": true, "delta": 0.0, "lo": 0.0, "hi": 0.0}, "shuffled_pairing_widens": {"status": "OK", "true_width": 1.6224999999999998, "shuffled_width": 3.104, "ok": true}, "identity": {"ok": true, "residual": 0.0}}, "hold/seed0": {"self_read_zero": {"ok": true, "delta": 0.0, "lo": 0.0, "hi": 0.0}, "shuffled_pairing_widens": {"status": "OK", "true_width": 1.0927, "shuffled_width": 3.1614000000000004, "ok": true}, "identity": {"ok": true, "residual": 0.0}}, "hold/seed1": {"self_read_zero": {"ok": true, "delta": 0.0, "lo": 0.0, "hi": 0.0}, "shuffled_pairing_widens": {"status": "OK", "true_width": 1.1212, "shuffled_width"
+run_side {"halt": {"halted": false, "rule": null, "value": null, "also": []}, "dose": {"rise_points": 2.1547501597729335, "pass": true}}
+key_mismatch {"holds": false, "G_mean": 2.013353584201253, "S_mean": 0.0715425429065832, "bar": "G >= 1.0 and S <= -0.5, hold set, mean over the two seeds", "per_seed": [{"G": 2.0860517898077515, "S": 0.051692301521368146}, {"G": 1.9406553785947542, "S": 0.09139278429179824}]}
+
+== OFFLINE-PASS clauses
+clauses {"1": {"value": {"mean_gain": 2.0848500000000003, "lo_seed0": 1.6087, "lo_seed1": 1.4794}, "bar": "mean >= 1.0 and CI-lo > 0 at both seeds", "pass": true}, "2": {"value": {"mean_gain": 1.6612, "seed_mean_ci": {"delta": 1.6612, "lo": 0.8552, "hi": 2.5167}}, "bar": "mean >= 1.0; the interval is reported, it does not decide", "pass": true}, "3": {"value": {"sample": {"mean_gain": 1.6612, "floor": 0.3678171223292992, "bar": 0.7356342446585984, "pass": true}, "hold": {"mean_gain": 2.0848500000000003, "floor": 0.06402128808556995, "bar": 0.1280425761711399, "pass": true}}, "pass": true}, "4": {"value": {"separated_worse": [{"set": "sample", "seed": 0, "score": "EP", "delta": -1.394, "hi": -0.289}, {"set": "sample", "seed": 1, "score": "EP", "delta": -0.8762, "hi": -0.073}]}, "pass": false}, "5": {"value": {"lower_by_more_than_bar": []}, "bar": "RL - base best of fan >= -1.0", "pass": true}}
+all_pass false
+
+== separated worse rows: 21
+  {"set": "sample", "seed": 0, "kind": "score", "aggregate": "pick", "score": "EP", "delta": -1.394, "lo": -2.2071, "hi": -0.289}
+  {"set": "sample", "seed": 0, "kind": "score", "aggregate": "fan_mean", "score": "COMFORT", "delta": -0.053, "lo": -0.0758, "hi": -0.0326}
+  {"set": "sample", "seed": 0, "kind": "score", "aggregate": "tenth_best", "score": "EP", "delta": -0.6456, "lo": -0.8025, "hi": -0.4887}
+  {"set": "sample", "seed": 0, "kind": "score", "aggregate": "tenth_best", "score": "PDMS", "delta": -0.269, "lo": -0.3344, "hi": -0.2036}
+  {"set": "sample", "seed": 0, "kind": "term", "aggregate": "S", "score": "PDMS", "delta": -0.3132, "lo": -0.5906, "hi": -0.0677}
+  {"set": "sample", "seed": 0, "kind": "family", "aggregate": "STRATEGIC", "score": "s_dec_adherent_turn_active", "delta": -0.0372, "lo": -0.0627, "hi": -0.0146}
+  {"set": "sample", "seed": 0, "kind": "family", "aggregate": "LATERAL", "score": "curvature_error", "delta": -0.0007, "lo": -0.0009, "hi": -0.0005}
+  {"set": "sample", "seed": 1, "kind": "score", "aggregate": "pick", "score": "EP", "delta": -0.8762, "lo": -1.6409, "hi": -0.073}
+  {"set": "sample", "seed": 1, "kind": "score", "aggregate": "fan_mean", "score": "COMFORT", "delta": -0.0466, "lo": -0.0672, "hi": -0.0268}
+  {"set": "sample", "seed": 1, "kind": "score", "aggregate": "tenth_best", "score": "EP", "delta": -0.5478, "lo": -0.692, "hi": -0.4131}
+  {"set": "sample", "seed": 1, "kind": "score", "aggregate": "tenth_best", "score": "PDMS", "delta": -0.2283, "lo": -0.2883, "hi": -0.1721}
+  {"set": "sample", "seed": 1, "kind": "family", "aggregate": "STRATEGIC", "score": "s_dec_adherent_turn_active", "delta": -0.0372, "lo": -0.0686, "hi": -0.0114}
+  {"set": "sample", "seed": 1, "kind": "family", "aggregate": "LATERAL", "score": "curvature_error", "delta": -0.0008, "lo": -0.0009, "hi": -0.0006}
+  {"set": "hold", "seed": 0, "kind": "score", "aggregate": "fan_mean", "score": "COMFORT", "delta": -0.0753, "lo": -0.0904, "hi": -0.0599}
+  {"set": "hold", "seed": 0, "kind": "score", "aggregate": "tenth_best", "score": "EP", "delta": -0.1886, "lo": -0.3091, "hi": -0.0645}
+  {"set": "hold", "seed": 0, "kind": "family", "aggregate": "LATERAL", "score": "curvature_error", "delta": -0.0004, "lo": -0.0005, "hi": -0.0003}
+  {"set": "hold", "seed": 1, "kind": "score", "aggregate": "fan_mean", "score": "COMFORT", "delta": -0.0634, "lo": -0.079, "hi": -0.0474}
+  {"set": "hold", "seed": 1, "kind": "score", "aggregate": "tenth_best", "score": "EP", "delta": -0.2427, "lo": -0.3475, "hi": -0.1406}
+  {"set": "hold", "seed": 1, "kind": "score", "aggregate": "tenth_best", "score": "PDMS", "delta": -0.1221, "lo": -0.1763, "hi": -0.068}
+  {"set": "hold", "seed": 1, "kind": "family", "aggregate": "LATERAL", "score": "curvature_error", "delta": -0.0005, "lo": -0.0006, "hi": -0.0004}
+  {"set": "hold", "seed": 1, "kind": "family", "aggregate": "TACTICAL", "score": "lateral_decision", "delta": -0.9073, "lo": -1.7513, "hi": -0.0702}
+
+== per set / seed
+SET sample keys ['floor', 'n_logs', 'n_tokens', 'seed_mean', 'seeds'] floor {"floor_points": 0.3678171223292992, "rl_floor_points": 0.3385721670931332, "definition": "|mean base pick PDMS at seed 0 - at seed 1|, points"}
+  seed_mean {"status": "OK", "delta": 1.6612, "lo": 0.8552, "hi": 2.5167, "width": 1.6615000000000002, "n_clusters": 30, "n_units": 2089, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}
+  seed 0 n None keys ['GS', 'arms', 'families', 'n_logs', 'n_tokens', 'paired']
+    pick         NC                     d=+1.0531 [+0.5492,+1.7615] sepW=False n=None
+    pick         DAC                    d=+0.4787 [+0.0000,+1.0553] sepW=False n=None
+    pick         TTC                    d=+3.6860 [+2.4593,+4.9303] sepW=False n=None
+    pick         EP                     d=-1.3940 [-2.2071,-0.2890] sepW=True n=None
+    pick         COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    pick         PDMS                   d=+1.3080 [+0.4423,+2.3220] sepW=False n=None
+    fan_mean     NC                     d=+0.4994 [+0.3179,+0.6909] sepW=False n=None
+    fan_mean     DAC                    d=+0.0090 [-0.1026,+0.1299] sepW=False n=None
+    fan_mean     TTC                    d=+1.2581 [+1.0309,+1.4750] sepW=False n=None
+    fan_mean     EP                     d=+0.0386 [-0.1106,+0.2069] sepW=False n=None
+    fan_mean     COMFORT                d=-0.0530 [-0.0758,-0.0326] sepW=True n=None
+    fan_mean     PDMS                   d=+0.6731 [+0.5361,+0.8332] sepW=False n=None
+    tenth_best   NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   TTC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   EP                     d=-0.6456 [-0.8025,-0.4887] sepW=True n=None
+    tenth_best   COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   PDMS                   d=-0.2690 [-0.3344,-0.2036] sepW=True n=None
+    best_of_fan  NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  TTC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  EP                     d=+0.0001 [-0.0589,+0.0560] sepW=False n=None
+    best_of_fan  COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  PDMS                   d=+0.0001 [-0.0245,+0.0233] sepW=False n=None
+   arm base {"NC": 97.63044518908569, "DAC": 98.18094782192436, "TTC": 92.72379128769747, "EP": 87.46841359275446, "COMFORT": 100.0, "PDMS": 90.44230014266475}
+   arm rl {"NC": 98.68358066060316, "DAC": 98.65964576352322, "TTC": 96.40976543800862, "EP": 86.07444418259874, "COMFORT": 100.0, "PDMS": 91.75034184965868}
+   GS {"G": {"status": "OK", "delta": 1.6212, "lo": 0.6678, "hi": 2.7025, "width": 2.0347, "n_clusters": 30, "n_units": 2089, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}, "S": {"status": "OK", "delta": -0.3132, "lo": -0.5906, "hi": -0.0677, "width": 0.5229
+  seed 1 n None keys ['GS', 'arms', 'families', 'n_logs', 'n_tokens', 'paired']
+    pick         NC                     d=+1.1489 [+0.6653,+1.7714] sepW=False n=None
+    pick         DAC                    d=+0.8138 [+0.2403,+1.5588] sepW=False n=None
+    pick         TTC                    d=+4.5955 [+3.3257,+5.8620] sepW=False n=None
+    pick         EP                     d=-0.8762 [-1.6409,-0.0730] sepW=True n=None
+    pick         COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    pick         PDMS                   d=+2.0144 [+1.1952,+2.8177] sepW=False n=None
+    fan_mean     NC                     d=+0.5536 [+0.3733,+0.7369] sepW=False n=None
+    fan_mean     DAC                    d=+0.0003 [-0.1245,+0.1409] sepW=False n=None
+    fan_mean     TTC                    d=+1.2472 [+1.0056,+1.4792] sepW=False n=None
+    fan_mean     EP                     d=+0.0791 [-0.0772,+0.2595] sepW=False n=None
+    fan_mean     COMFORT                d=-0.0466 [-0.0672,-0.0268] sepW=True n=None
+    fan_mean     PDMS                   d=+0.6998 [+0.5425,+0.8802] sepW=False n=None
+    tenth_best   NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   TTC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   EP                     d=-0.5478 [-0.6920,-0.4131] sepW=True n=None
+    tenth_best   COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   PDMS                   d=-0.2283 [-0.2883,-0.1721] sepW=True n=None
+    best_of_fan  NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  TTC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  EP                     d=+0.0220 [-0.0362,+0.0792] sepW=False n=None
+    best_of_fan  COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  PDMS                   d=+0.0092 [-0.0151,+0.0330] sepW=False n=None
+   arm base {"NC": 97.72618477740545, "DAC": 97.94159885112494, "TTC": 92.14935375777884, "EP": 87.26540357623448, "COMFORT": 100.0, "PDMS": 90.07448302033545}
+   arm rl {"NC": 98.8750598372427, "DAC": 98.75538535184299, "TTC": 96.74485399712782, "EP": 86.38917152435943, "COMFORT": 100.0, "PDMS": 92.08891401675181}
+   GS {"G": {"status": "OK", "delta": 1.9821, "lo": 1.153, "hi": 2.805, "width": 1.6520000000000001, "n_clusters": 30, "n_units": 2089, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}, "S": {"status": "OK", "delta": 0.0323, "lo": -0.0379, "hi": 0.11, "width": 
+SET hold keys ['floor', 'n_logs', 'n_tokens', 'seed_mean', 'seeds'] floor {"floor_points": 0.06402128808556995, "rl_floor_points": 0.041674640357015846, "definition": "|mean base pick PDMS at seed 0 - at seed 1|, points"}
+  seed_mean {"status": "OK", "delta": 2.0849, "lo": 1.5951, "hi": 2.5811, "width": 0.9860000000000002, "n_clusters": 108, "n_units": 3968, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}
+  seed 0 n None keys ['GS', 'arms', 'families', 'n_logs', 'n_tokens', 'paired']
+    pick         NC                     d=+0.9325 [+0.5486,+1.3636] sepW=False n=None
+    pick         DAC                    d=+1.5877 [+1.1804,+2.0392] sepW=False n=None
+    pick         TTC                    d=+2.4194 [+1.8307,+3.0716] sepW=False n=None
+    pick         EP                     d=+0.3139 [-0.2604,+0.9282] sepW=False n=None
+    pick         COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    pick         PDMS                   d=+2.1377 [+1.6087,+2.7014] sepW=False n=None
+    fan_mean     NC                     d=+0.1415 [+0.0541,+0.2270] sepW=False n=None
+    fan_mean     DAC                    d=+0.1898 [+0.0993,+0.2850] sepW=False n=None
+    fan_mean     TTC                    d=+0.5893 [+0.4586,+0.7218] sepW=False n=None
+    fan_mean     EP                     d=-0.0649 [-0.1593,+0.0269] sepW=False n=None
+    fan_mean     COMFORT                d=-0.0753 [-0.0904,-0.0599] sepW=True n=None
+    fan_mean     PDMS                   d=+0.4150 [+0.3276,+0.5040] sepW=False n=None
+    tenth_best   NC                     d=+0.0378 [-0.0257,+0.1220] sepW=False n=None
+    tenth_best   DAC                    d=+0.0000 [-0.0732,+0.0742] sepW=False n=None
+    tenth_best   TTC                    d=+0.0504 [-0.0477,+0.1504] sepW=False n=None
+    tenth_best   EP                     d=-0.1886 [-0.3091,-0.0645] sepW=True n=None
+    tenth_best   COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    tenth_best   PDMS                   d=-0.0492 [-0.1233,+0.0342] sepW=False n=None
+    best_of_fan  NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  TTC                    d=-0.0504 [-0.1559,+0.0000] sepW=False n=None
+    best_of_fan  EP                     d=+0.0499 [-0.0048,+0.1115] sepW=False n=None
+    best_of_fan  COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  PDMS                   d=-0.0002 [-0.0547,+0.0421] sepW=False n=None
+   arm base {"NC": 97.90826612903226, "DAC": 95.48891129032258, "TTC": 93.29637096774194, "EP": 83.19810692919418, "COMFORT": 100.0, "PDMS": 87.407472295629}
+   arm rl {"NC": 98.84072580645162, "DAC": 97.07661290322581, "TTC": 95.71572580645162, "EP": 83.51199912553233, "COMFORT": 100.0, "PDMS": 89.54521638695815}
+   GS {"G": {"status": "OK", "delta": 2.0861, "lo": 1.5536, "hi": 2.6592, "width": 1.1055999999999997, "n_clusters": 108, "n_units": 3968, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}, "S": {"status": "OK", "delta": 0.0517, "lo": -0.0947, "hi": 0.195, "widt
+  seed 1 n None keys ['GS', 'arms', 'families', 'n_logs', 'n_tokens', 'paired']
+    pick         NC                     d=+0.8569 [+0.4589,+1.3107] sepW=False n=None
+    pick         DAC                    d=+1.4869 [+1.0620,+1.9819] sepW=False n=None
+    pick         TTC                    d=+2.4446 [+1.8243,+3.1393] sepW=False n=None
+    pick         EP                     d=+0.1947 [-0.3883,+0.8056] sepW=False n=None
+    pick         COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    pick         PDMS                   d=+2.0320 [+1.4794,+2.6006] sepW=False n=None
+    fan_mean     NC                     d=+0.1526 [+0.0692,+0.2378] sepW=False n=None
+    fan_mean     DAC                    d=+0.2087 [+0.1145,+0.3014] sepW=False n=None
+    fan_mean     TTC                    d=+0.6329 [+0.5068,+0.7642] sepW=False n=None
+    fan_mean     EP                     d=-0.0434 [-0.1421,+0.0508] sepW=False n=None
+    fan_mean     COMFORT                d=-0.0634 [-0.0790,-0.0474] sepW=True n=None
+    fan_mean     PDMS                   d=+0.4391 [+0.3492,+0.5278] sepW=False n=None
+    tenth_best   NC                     d=-0.0252 [-0.0798,+0.0000] sepW=False n=None
+    tenth_best   DAC                    d=+0.0252 [-0.0515,+0.1203] sepW=False n=None
+    tenth_best   TTC                    d=-0.1008 [-0.2561,+0.0258] sepW=False n=None
+    tenth_best   EP                     d=-0.2427 [-0.3475,-0.1406] sepW=True n=None
+    tenth_best   COMFORT                d=+0.0000 [-0.0714,+0.0760] sepW=False n=None
+    tenth_best   PDMS                   d=-0.1221 [-0.1763,-0.0680] sepW=True n=None
+    best_of_fan  NC                     d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  DAC                    d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  TTC                    d=-0.0252 [-0.0779,+0.0000] sepW=False n=None
+    best_of_fan  EP                     d=+0.0345 [-0.0077,+0.0850] sepW=False n=None
+    best_of_fan  COMFORT                d=+0.0000 [+0.0000,+0.0000] sepW=False n=None
+    best_of_fan  PDMS                   d=+0.0039 [-0.0291,+0.0318] sepW=False n=None
+   arm base {"NC": 97.84526209677419, "DAC": 95.6149193548387, "TTC": 93.4475806451613, "EP": 83.13949102227906, "COMFORT": 100.0, "PDMS": 87.47149358371458}
+   arm rl {"NC": 98.70211693548387, "DAC": 97.10181451612904, "TTC": 95.89213709677419, "EP": 83.334205837004, "COMFORT": 100.0, "PDMS": 89.50354174660113}
+   GS {"G": {"status": "OK", "delta": 1.9407, "lo": 1.4217, "hi": 2.4827, "width": 1.061, "n_clusters": 108, "n_units": 3968, "separated_better": true, "separated_worse": false, "n_boot": 2000, "seed": 0, "alpha": 0.05}, "S": {"status": "OK", "delta": 0.0914, "lo": -0.084, "hi": 0.2971, "width": 0.3811, "

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deep-Bank Progress</title>
+<meta name="claude:search" content="A research progress report for a driving-planner experiment stream, written as a newspaper-style data page. It shows the size of the planner's speed gap, a forest plot of each trained lever against its control, the training and control checks of a new speed head, four metric families, the read's timeline and the machine's memory and disk state. Also known as a lab status report or experiment dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+/* VOICE: a lab bulletin, clinical and exact; every number carries its source and tier.
+   IDEA: a Swiss railway timetable: hard left edge, huge hanging numerals, thick top rules.
+   PICTURE: the lever ladder, a forest plot of each arm against the -1 m bar, with an empty slot for the arm under test.
+   COLOUR and TYPE: white, black, signal red for the arm under test and the bar, blue for the control; Archivo wide 800 + Archivo.
+   LAYOUT: numerals in a wide left column, figures full width, captions under each figure, tables folded below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#ededed);--mute:light-dark(#5f5f5f,#a3a3a3);
+--rule:light-dark(#d9d9d9,#2e2e2e);--band:light-dark(#efefef,#222222);--red:light-dark(#e4002b,#ff4d5e);--blue:light-dark(#257de0,#338ced);--tipbg:light-dark(#111111,#f2f2f2);--tipfg:light-dark(#ffffff,#111111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(16px,5vw,env(safe-area-inset-left,0px));padding-right:max(16px,5vw,env(safe-area-inset-right,0px));border-top:6px solid var(--ink)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance;max-width:24ch}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:13px}
+.lede{font-size:17px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:22px 28px;margin-top:26px}
+.key{border-top:2px solid var(--ink);padding-top:8px}
+.num{font-stretch:112%;font-weight:800;font-size:clamp(34px,4.4vw,52px);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.num.red{color:var(--red)}
+.key p{font-size:14px;margin:6px 0 0}
+.sec{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
+.fig{position:relative;width:100%}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cap{font-size:14px;color:var(--mute);max-width:80ch}
+.cap b{color:var(--ink)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute)}
+.sw{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px 6px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+details{margin-top:6px}summary{cursor:pointer;font-weight:700;font-size:14px;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border:1.5px solid currentColor;border-radius:3px;white-space:nowrap}
+.tag.fail{color:var(--red)}.tag.pass{color:var(--ink)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:16px;background:var(--band);border-radius:0 4px 4px 0}
+.bar{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:0 4px 4px 0}
+.bar.red{background:var(--red)}.bar.blue{background:var(--blue)}
+.mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--red)}
+.gantt{display:grid;gap:6px}
+.g{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.g .track{background:transparent;border-left:1px solid var(--rule);border-radius:0}
+.seg{position:absolute;top:2px;bottom:2px;border-radius:3px;background:var(--ink)}
+.seg.wait{background:repeating-linear-gradient(45deg,var(--red) 0 3px,transparent 3px 7px);border:1.5px solid var(--red)}
+.seg.todo{background:transparent;border:1.5px dashed var(--mute)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+#tip{position:fixed;pointer-events:none;background:var(--tipbg);color:var(--tipfg);font-size:13px;line-height:1.4;padding:7px 9px;border-radius:4px;max-width:300px;z-index:9;opacity:0;transition:opacity .12s}
+@media (prefers-reduced-motion:reduce){#tip{transition:none}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.6em}.g{grid-template-columns:minmax(0,8em) minmax(0,1fr)}table{font-size:13px}}
+</style></head><body>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<section class="band"><div class="wrap">
+<p class="small mute">TanitAD · deep-bank stream · v8f-mini on the dev box · status __NOW__ · Master Mind report</p>
+<h1>The speed head trained but stayed silent: it outputs 1&nbsp;% of the gap it was built to close.</h1>
+<p class="lede">The planner's along-track error at 6 s is about 6 m, and it barely shrinks along the plan. The two levers read on this gap so far (speed labels T8, DAgger dose T9) moved it by 0.54 m at most; the pre-registered bar is 1 m. The along head on the planner's read <i>h</i> trained on both seeds, and its read finished on 12-09: <b>B-NO-EFFECT</b>, −0.035 m. A replay of its output shows why: it barely speaks, because only about 9&nbsp;% of training rows carry the gap. The next arm moves the head to T9's dose, where the gap is in half the rows.</p>
+<div class="keys">
+ <div class="key"><div class="num">__S_T6__ m</div><p>Along gap at 6 s, control T6. 95 % CI __S_T6_CI__ m, 141 episodes, 2 seeds.</p></div>
+ <div class="key"><div class="num red">__D_T9__ m</div><p>Largest lever so far: T9, DAgger dose p 0.5. CI __D_T9_CI__. Below zero on both seeds, but short of the −1.0 m bar.</p></div>
+ <div class="key"><div class="num">__BETA__</div><p>Speed-gap persistence β on T6: the plan keeps this share of its own speed gap from 2.2 s to 6 s. β = 0 would mean it recovers at once.</p></div>
+ <div class="key"><div class="num">__D_L2B__ m</div><p>The along head, L2B − T6. CI __D_L2B_CI__. B-NO-EFFECT; every control passes; all four families NOT-SEPARATED on aged starts.</p></div>
+ <div class="key"><div class="num red">__RATIO__ %</div><p>The head's median output against the median speed gap it should cancel (__DVH__ vs __GAP__ m/s, seed 0). MM diagnostic, not pre-registered.</p></div>
+</div>
+<p class="small mute" style="margin-top:18px">Evidence: MEASURED on banked artifacts. Tier T1-kin/hb0.2, aged P30, readout K, CPU, unless a figure says otherwise. Estimator: paired episode-cluster bootstrap over 141 episodes, B 2000, 95 % percentile, seeds pooled. A separated interval here answers "another draw of episodes?", not "another training run?".</p>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<h2>Fig. 1 · Each lever against the control, on the gap it targets</h2>
+<p class="cap">Paired change in the along gap, arm minus T6 (metres; left is better). A name of <b>LOWERS</b> needs the whole interval left of the red line at −1.0 m. The grey band is the seed floor F = ±__F__ m. Dots: pooled estimate. Rings: the two seeds.</p>
+<div class="fig" id="f1"><svg role="img" aria-label="Forest plot of along-gap changes per lever"></svg></div>
+<details><summary>Numbers behind Fig. 1</summary><div class="scroll"><table id="t1"></table></div></details>
+<p class="cap">Earlier levers were read on the tactical track error, a different metric, so they are listed here rather than drawn on the same axis: <span id="tac"></span></p>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<div class="two">
+<div class="sec">
+<h2>Fig. 2 · The gap is large and the plan does not recover it</h2>
+<p class="cap">Along gap at 6 s per arm (S_along, metres), with the 95 % CI as a thin line. Speed-gap persistence β beside each arm.</p>
+<div class="rows" id="f2"></div>
+<p class="cap">The prior-split read asked whether the gap comes from the prior path or the learned residual: β<sub>plan</sub> __BP__ vs β<sub>prior</sub> __BQ__. The residual removes almost none of it (G = __G__, UNRESOLVED). So the new head adds a speed term to the plan directly: plan = prior + residual + (dv̂·t, 0).</p>
+</div>
+<div class="sec">
+<h2>Fig. 3 · Where the coming speed change is carried</h2>
+<p class="cap">ΔR² of the logged 6 s speed change, beyond own kinematics, per input block (ridge, out of fold, T6). Above zero = the block carries it.</p>
+<div class="fig" id="f3"><svg role="img" aria-label="Forest plot of delta R squared per input block"></svg></div>
+<p class="cap">The scene tokens alone carry nothing measurable (__SCENE__). <i>h</i>, the planner's whole read, carries the most. nav is optimistic by construction on PhysicalAI (the route is the ego's own future path), and code is the planner's own decision, so neither may feed the head alone.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<div class="two">
+<div class="sec">
+<h2>Fig. 4 · The head trained, but barely speaks</h2>
+<p class="cap">Training-batch FDE, L2B minus T6 at each logged step (metres, same seed so same data order). Trainer log, tier T0: it watches a curve and decides nothing.</p>
+<div class="fig" id="f4"><svg role="img" aria-label="Line chart of training FDE difference per seed"></svg></div>
+<div class="leg"><span><i class="sw" style="border-color:var(--red)"></i>seed 0</span><span><i class="sw" style="border-color:var(--red);border-top-style:dashed"></i>seed 1</span></div>
+<p class="cap">Last 10 logged steps: FDE __FDE0__ (seed 0) and __FDE1__ (seed 1) against T6. Both arms ran 3,000 steps (838 s each). After training the head's last layer is non-zero in both checkpoints, and all 256 trainable tensors have optimizer state.</p>
+<p class="cap"><b>What the head outputs in a rollout</b> (median |·|, m/s; replay of the argv of record on 20 grid clips, 1,080 values per seed) against the speed gap it should cancel:</p>
+<div class="rows" id="f4b"></div>
+</div>
+<div class="sec">
+<h2>Fig. 5 · The control that failed, and why the read goes on</h2>
+<p class="cap">Largest difference between the re-rolled T6 and its banked dump, per array (mm). The bar is 1 mm (red line). Top: the registered 64-window control C1. Bottom: the full-set control C1-full.</p>
+<div class="rows" id="f5"></div>
+<div class="scroll"><table id="t5"></table></div>
+<p class="cap">The old tree and the new tree give identical 64-window re-rolls, and so do repeat runs, so the head code is not the cause. Rolling a 64-window subset batches the windows differently from the banked run. Amendment 3 was frozen before C1-full's result and before any L2B rollout. C1 stays reported as failed.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<h2>Fig. 6 · Four families on the L2B read, L2B − T6</h2>
+<p class="cap">Each cell's paired change divided by its seed floor F, so one axis holds metres, m/s, degrees and rates. Beyond ±1 the change is larger than the seed spread. Right of zero is worse. ● aged start, ○ fresh start. Values past ±6 F are clipped at the edge; their size is in the label.</p>
+<div class="fig" id="f6"><svg role="img" aria-label="Dot plot of four metric families in floor units"></svg></div>
+<p class="cap" id="fam"></p>
+<details><summary>Numbers behind Fig. 6</summary><div class="scroll"><table id="t6"></table></div></details>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<div class="two">
+<div class="sec">
+<h2>Fig. 7 · The read, step by step (hours from 12-08 16:12 UTC)</h2>
+<p class="cap">The read waits for 11 GiB of free commit memory before each step. It waited 4.6 h and then 6.2 h (red hatching); the reboot on 12-09 stopped it, and the relaunch kept every finished step. About 1.2 h of the 26 h was work.</p>
+<div class="gantt" id="f7"></div>
+<p class="cap">Done 12-09 18:23 UTC: READS_DONE, exit code 0.</p>
+</div>
+<div class="sec">
+<h2>Fig. 8 · What held the machine</h2>
+<p class="cap">Committed memory by application at 21:15 UTC (GiB), when 62.1 of 63.5 GiB were committed. C: had 0.58 GB free, so the page file could not grow.</p>
+<div class="rows" id="f8"></div>
+<p class="cap">By 21:27 memory had been released: commit fell to 43.4 of 54.7 GiB, Windows shrank the page file from 32.4 to 23.4 GB, and C: rose to 11 GB free. I copied three of my own code trees (1.36 GB) to F:, checked all 10,407 files by sha256, and then deleted the C: copies (logged). The largest other item found on C: is another session's 8.2 GB test folder, <code>C:\Users\Admin\r10_bindpf</code>. Its seven test subfolders, which you approved deleting, were gone by 12-09.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap sec">
+<h2>What comes next</h2>
+<p class="cap">The read named B-NO-EFFECT, whose pre-approved next arm is B-a. The replay says B-a would see the same diluted signal, so the card asks you to choose. Each option is 2 arms on the dev box, then a ~3 h CPU read.</p>
+<div class="scroll"><table id="t9"><thead><tr><th>Option</th><th>What changes</th><th>Cost</th><th>Status</th></tr></thead><tbody>
+<tr><td><b>B-hd</b> (recommended)</td><td>the L2B head at T9's dose 0.5; control T9; no new code</td><td>~0.7 GPU-h</td><td>needs your go</td></tr>
+<tr><td><b>B-a</b></td><td>constant-acceleration form, plan + (½·â·t², 0), at dose 0.1; control T6</td><td>~0.5 GPU-h + a code patch</td><td>pre-approved</td></tr>
+<tr><td><b>B-s</b></td><td>the head gets its own loss toward the recovery speed</td><td>~0.7 GPU-h + a loss patch</td><td>needs your go</td></tr>
+</tbody></table></div>
+<p class="small mute">Sources: next_recov/{speeddb,dose,priorsplit,l2,l2b}/RESULT_*.json, C1_L2B.json, C1FULL_L2B.json, C1B_DIAG.json, dose/BESIDE_FAMILIES.json, kit10/records/*.json, C:/Users/Admin/lever3/runs/*/train/train_log.jsonl. Collected by report_20261208/build_report_data.py.</p>
+</div></section>
+
+<script>
+{
+const D=__DATA__;
+const tip=document.getElementById('tip');
+const fmt=(x,d=2)=>(x<0?'−':(x>0?'+':''))+Math.abs(x).toFixed(d);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.addEventListener('pointermove',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.style.opacity=0;return}
+ tip.innerHTML=esc(t.dataset.tip).replace(/\n/g,'<br>');const r=tip.getBoundingClientRect();
+ let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;
+ tip.style.left=x+'px';tip.style.top=y+'px';tip.style.opacity=1});
+
+function forest(id,rows,o){
+ const box=document.getElementById(id),s=box.querySelector('svg');const rh=o.rh||44,top=30,bot=34;
+ box.style.height=(top+bot+rows.length*rh)+'px';
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight,narrow=W<520,L=Math.min(narrow?120:210,W*0.36),R=W-16;
+  const x=v=>L+(Math.max(o.min,Math.min(o.max,v))-o.min)/(o.max-o.min)*(R-L);let g='';
+  if(o.band)g+=`<rect x="${x(-o.band)}" y="${top-6}" width="${x(o.band)-x(-o.band)}" height="${H-top-bot+12}" fill="var(--band)"/>`;
+  for(const t of o.ticks){if(narrow&&o.ticks.length>6&&o.ticks.indexOf(t)%2)continue;g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${top-6}" y2="${H-bot+6}" stroke="var(--rule)"/><text x="${x(t)}" y="${H-bot+22}" font-size="12" text-anchor="middle" fill="var(--mute)">${t===0?'0':fmt(t,o.td??1)}</text>`}
+  g+=`<line x1="${x(0)}" x2="${x(0)}" y1="${top-6}" y2="${H-bot+6}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if(o.bar!=null){g+=`<line x1="${x(o.bar)}" x2="${x(o.bar)}" y1="${top-10}" y2="${H-bot+6}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><text x="${x(o.bar)}" y="${top-14}" font-size="12" text-anchor="middle" fill="var(--red)" font-weight="700">${esc(o.barLabel)}</text>`}
+  g+=`<text x="${R}" y="${top-14}" font-size="12" text-anchor="end" fill="var(--mute)">${esc(o.unit)}</text>`;
+  rows.forEach((r,i)=>{const y=top+i*rh+rh/2;const lab=narrow&&r.short?r.short:r.label;
+   g+=`<text x="${L-12}" y="${y+4}" font-size="13" text-anchor="end" fill="var(--ink)" font-weight="${r.bold?700:400}">${esc(lab)}</text>`;
+   if(r.pending){g+=`<rect x="${L}" y="${y-11}" width="${R-L}" height="22" fill="none" stroke="var(--red)" stroke-dasharray="4 4" rx="3"/><text x="${(L+R)/2}" y="${y+4}" font-size="13" text-anchor="middle" fill="var(--red)" font-weight="700">${esc(r.pending)}</text>`;return}
+   const col=r.color||'var(--ink)';
+   g+=`<line x1="${x(r.lo)}" x2="${x(r.hi)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>`;
+   (r.seeds||[]).forEach(v=>{g+=`<circle cx="${x(v)}" cy="${y}" r="4" fill="var(--bg)" stroke="${col}" stroke-width="1.5"/>`});
+   const clip=r.D<o.min||r.D>o.max;
+   g+=r.hollow?`<circle cx="${x(r.D)}" cy="${y}" r="5.5" fill="var(--bg)" stroke="${col}" stroke-width="2"/>`:`<circle cx="${x(r.D)}" cy="${y}" r="5.5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`;
+   if(clip)g+=`<text x="${x(r.D)+(r.D<o.min?10:-10)}" y="${y-9}" font-size="11" text-anchor="${r.D<o.min?'start':'end'}" fill="var(--mute)">${esc(fmt(r.D,1))}</text>`;
+   g+=`<rect x="${L}" y="${y-rh/2}" width="${R-L}" height="${rh}" fill="transparent" data-tip="${esc(r.tip)}"/>`});
+  s.innerHTML=g};
+ new ResizeObserver(draw).observe(s);draw()}
+
+// Fig 1
+const A=D.along,F=A.F_m;const r1=[];
+for(const [k,v] of Object.entries(A.D)){r1.push({label:k,short:k.split(' ')[0],D:v.D,lo:v.lo,hi:v.hi,seeds:v.per_seed,tip:`${k}\nD ${fmt(v.D)} m, CI [${fmt(v.lo)}, ${fmt(v.hi)}]\nseeds ${v.per_seed.map(z=>fmt(z)).join(' / ')}\nname ${v.name}`})}
+forest('f1',r1,{min:-1.5,max:0.5,ticks:[-1.5,-1,-0.5,0,0.5],band:F,bar:-1,barLabel:'bar −1.0 m',unit:'arm − T6, m',td:1});
+document.getElementById('t1').innerHTML='<thead><tr><th>Arm</th><th>D (m)</th><th>95 % CI</th><th>Seeds</th><th>Name</th></tr></thead><tbody>'+Object.entries(A.D).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v.D,3)}</td><td class="n">[${fmt(v.lo,3)}, ${fmt(v.hi,3)}]</td><td class="n">${v.per_seed.map(z=>fmt(z,3)).join(' / ')}</td><td>${esc(v.name)}</td></tr>`).join('')+'</tbody>';
+document.getElementById('tac').textContent=Object.entries(D.tactical_primary).filter(([k])=>k!=='src').map(([k,v])=>`${k}: D ${fmt(v.D,3)} m, CI [${fmt(v.lo,3)}, ${fmt(v.hi,3)}], F ${v.F.toFixed(3)}, ${v.verdict}`).join('; ')+'.';
+
+// Fig 2
+const S=A.S,mx=8;const beta={T6:A.beta.T6,T8:A.beta_T8,T9:A.beta.T9};
+document.getElementById('f2').innerHTML=Object.entries(S).map(([k,v])=>`<div class="row" data-tip="${esc(`${k}: S_along ${v.S.toFixed(2)} m, CI [${v.ci95[0].toFixed(2)}, ${v.ci95[1].toFixed(2)}]\nseeds ${v.per_seed.map(z=>z.toFixed(2)).join(' / ')}\nβ ${beta[k]!=null?beta[k].toFixed(3):'n/a'}`)}"><span>${k}${k==='T6'?' (control)':''}</span><span class="track"><span class="bar ${k==='T6'?'blue':''}" style="width:${v.S/mx*100}%"></span><span style="position:absolute;top:7px;height:2px;background:var(--mute);left:${v.ci95[0]/mx*100}%;width:${(v.ci95[1]-v.ci95[0])/mx*100}%"></span></span><span class="n" style="text-align:right;white-space:nowrap">${v.S.toFixed(2)} m · β ${beta[k]!=null?beta[k].toFixed(2):'–'}</span></div>`).join('')+'<p class="small mute" style="margin:2px 0 0">Scale 0–8 m.</p>';
+
+// Fig 3
+const at=D.attr.added_alone;const lab={scene:'scene tokens',nav:'nav',lim:'speed limit',ck:'ck',code:'code (own decision)',all:'all blocks'};
+const r3=[{label:'h, the whole read',short:'h',bold:true,D:D.probe_h.dR2_mean,lo:D.probe_h.ci95[0],hi:D.probe_h.ci95[1],seeds:Object.values(D.probe_h.per_seed),color:'var(--red)',tip:`h (O's whole read): ΔR² ${D.probe_h.dR2_mean.toFixed(3)}, CI [${D.probe_h.ci95[0].toFixed(3)}, ${D.probe_h.ci95[1].toFixed(3)}]\nname ${D.probe_h.name}`}];
+for(const k of ['all','code','ck','lim','nav','scene'])r3.push({label:lab[k],short:k,D:at[k].dR2_mean,lo:at[k].ci95[0],hi:at[k].ci95[1],tip:`${lab[k]}: ΔR² ${at[k].dR2_mean.toFixed(3)}, CI [${at[k].ci95[0].toFixed(3)}, ${at[k].ci95[1].toFixed(3)}]`});
+forest('f3',r3,{min:-0.15,max:0.45,ticks:[-0.1,0,0.1,0.2,0.3,0.4],unit:'ΔR² beyond kinematics',td:1,rh:38});
+
+// Fig 4
+(()=>{const c=D.curves.arms,box=document.getElementById('f4'),s=box.querySelector('svg');box.style.height='260px';
+ const ser=[0,1].map(k=>({k,st:c['L2B_s'+k].step,d:c['L2B_s'+k].fde.map((v,i)=>v-c['T6_s'+k].fde[i])}));
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight,L=44,R=W-50,T=12,B=H-30;const lo=-0.4,hi=0.4;
+  const x=v=>L+(v-0)/(3000)*(R-L),y=v=>T+(hi-Math.max(lo,Math.min(hi,v)))/(hi-lo)*(B-T);let g='';
+  for(const t of [-0.4,-0.2,0,0.2,0.4])g+=`<line x1="${L}" x2="${R}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'var(--ink)':'var(--rule)'}" stroke-width="${t===0?1.5:1}"/><text x="${L-6}" y="${y(t)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${t===0?'0':fmt(t,1)}</text>`;
+  for(const t of [0,1000,2000,3000])g+=`<text x="${x(t)}" y="${B+20}" font-size="12" text-anchor="middle" fill="var(--mute)">${t.toLocaleString('en')}</text>`;
+  ser.forEach(q=>{g+=`<polyline fill="none" stroke="var(--red)" stroke-width="2" ${q.k?'stroke-dasharray="6 4"':''} points="${q.d.map((v,i)=>x(q.st[i])+','+y(v)).join(' ')}"/>`;
+   g+=`<text x="${R+6}" y="${y(q.d[q.d.length-1])+4+(q.k?8:-4)}" font-size="12" fill="var(--ink)">s${q.k}</text>`});
+  const n=ser[0].st.length;for(let i=0;i<n;i++){const xi=x(ser[0].st[i]),w=(R-L)/n;g+=`<rect x="${xi-w/2}" y="${T}" width="${w}" height="${B-T}" fill="transparent" data-tip="${esc(`step ${ser[0].st[i]}\nL2B − T6 FDE: s0 ${fmt(ser[0].d[i],3)} m, s1 ${fmt(ser[1].d[i],3)} m`)}"/>`}
+  g+=`<text x="${L}" y="${H-2}" font-size="12" fill="var(--mute)">training step</text>`;s.innerHTML=g};
+ new ResizeObserver(draw).observe(s);draw();})();
+// Fig 4b
+{const V=D.dvhat,rows=[['head output, s0',V.dvhat_L2B_s0.abs_p50,'red'],['speed gap, s0',V.gap_L2B_s0.abs_p50,''],['head output, s1',V.dvhat_L2B_s1.abs_p50,'red'],['speed gap, s1',V.gap_L2B_s1.abs_p50,'']];
+document.getElementById('f4b').innerHTML=rows.map(([n,v,k])=>`<div class="row" data-tip="${esc(`${n}: median |·| ${v.toFixed(3)} m/s`)}"><span>${esc(n)}</span><span class="track"><span class="bar ${k}" style="width:${Math.max(0.6,v/1.5*100)}%"></span></span><span style="text-align:right;white-space:nowrap">${v.toFixed(3)}</span></div>`).join('')+'<p class="small mute" style="margin:2px 0 0">Scale 0–1.5 m/s.</p>';}
+// Fig 5
+const c1=D.c1,mxm=4;const arrs=['cl','fl','ol','g','v0','ha0','eid'];
+const rowsC=(t,obj,clr)=>`<p class="small" style="margin:6px 0 0"><b>${t}</b></p>`+arrs.map(a=>{const mm=obj.max_abs[a]*1000;return `<div class="row" data-tip="${esc(`${t}\n${a}: max |diff| ${mm.toFixed(3)} mm`)}"><span>${a}</span><span class="track"><span class="bar ${mm>1?'red':''}" style="width:${Math.min(100,mm/mxm*100)}%"></span><span class="mark" style="left:${1/mxm*100}%"></span></span><span style="text-align:right;white-space:nowrap">${mm===0?'0 (exact)':mm.toFixed(2)+' mm'}</span></div>`}).join('');
+document.getElementById('f5').innerHTML=rowsC(`C1 · 64 windows · ${c1.c1_64.exact}/${c1.c1_64.n} exact · FAILED`,c1.c1_64)+rowsC(`C1-full · ${c1.c1_full.n.toLocaleString('en')} windows · ${c1.c1_full.exact.toLocaleString('en')}/${c1.c1_full.n.toLocaleString('en')} exact · PASS`,c1.c1_full)+'<p class="small mute" style="margin:2px 0 0">Scale 0–4 mm; red line = 1 mm bar.</p>';
+const dl={a_origtree_vs_banked:"T6's original tree vs the banked dump",b_origtree_vs_l2btree:'original tree vs the L2B tree',c_l2btree_rerun_vs_l2btree:'L2B tree, run twice',c1_l2btree_vs_banked:'L2B tree vs the banked dump (= C1)'};
+document.getElementById('t5').innerHTML='<thead><tr><th>Diagnosis, 64 windows</th><th>Exact</th><th></th></tr></thead><tbody>'+Object.entries(c1.diag).map(([k,v])=>`<tr><td>${esc(dl[k]||k)}</td><td class="n">${v.exact}/${v.n}</td><td><span class="tag ${v.pass?'pass':'fail'}">${v.pass?'same':'differs'}</span></td></tr>`).join('')+`<tr><td><b>Full set, L2B tree vs the banked dump (C1-full)</b></td><td class="n">${c1.c1_full.exact.toLocaleString('en')}/${c1.c1_full.n.toLocaleString('en')}</td><td><span class="tag pass">same</span></td></tr></tbody>`;
+// Fig 6
+const P=D.families_T9.pairs;const PA='aged:L2B_minus_T6',PF='fresh:L2B_minus_T6';const order=['LONGITUDINAL:speed_mae_mps','LONGITUDINAL:along_mae_m','HEADWAY:U','LATERAL:heading_mae_deg','LATERAL:yaw_rate_mae_degps','TACTICAL:ade_tac_m'];
+const nice={'LONGITUDINAL:speed_mae_mps':'LON speed MAE','LONGITUDINAL:along_mae_m':'LON along MAE','HEADWAY:U':'LON headway U','LATERAL:heading_mae_deg':'LAT heading MAE','LATERAL:yaw_rate_mae_degps':'LAT yaw-rate MAE','TACTICAL:ade_tac_m':'TAC track ADE'};
+const r6=[],t6=[];
+for(const c of order)for(const [pk,hol] of [[PA,false],[PF,true]]){const v=P[pk].cells[c];if(!v)continue;const z=v.D/v.F;
+ r6.push({label:nice[c]+(hol?' · fresh':' · aged'),short:c.split(':')[0].slice(0,3)+(hol?' f':' a'),D:z,lo:v.interval[0]/v.F,hi:v.interval[1]/v.F,hollow:hol,seeds:[],tip:`${c} (${pk.split(':')[0]})\nD ${fmt(v.D,3)}, CI [${fmt(v.interval[0],3)}, ${fmt(v.interval[1],3)}]\nF ${v.F.toFixed(3)} → ${fmt(z,1)} F\nverdict ${v.verdict}`});
+ t6.push(`<tr><td>${esc(c)}</td><td>${pk.split(':')[0]}</td><td class="n">${fmt(v.D,3)}</td><td class="n">[${fmt(v.interval[0],3)}, ${fmt(v.interval[1],3)}]</td><td class="n">${v.F.toFixed(3)}</td><td>${esc(v.verdict)}</td></tr>`)}
+(P[PF].strategic_cells||[]).forEach(v=>{const z=v.D/v.F;r6.push({label:`STR goal point ${v.arc_m} m · fresh`,short:`STR ${v.arc_m} f`,D:z,lo:v.interval[0]/v.F,hi:v.interval[1]/v.F,hollow:true,seeds:[],tip:`STRATEGIC goal-point error at ${v.arc_m} m (fresh)\nD ${fmt(v.D,3)} m, CI [${fmt(v.interval[0],3)}, ${fmt(v.interval[1],3)}]\nF ${v.F.toFixed(3)}\nverdict ${v.verdict}`});
+ t6.push(`<tr><td>STRATEGIC goal point ${v.arc_m} m</td><td>fresh</td><td class="n">${fmt(v.D,3)}</td><td class="n">[${fmt(v.interval[0],3)}, ${fmt(v.interval[1],3)}]</td><td class="n">${v.F.toFixed(3)}</td><td>${esc(v.verdict)}</td></tr>`)});
+forest('f6',r6,{min:-6,max:6,ticks:[-6,-4,-2,0,2,4,6],band:1,unit:'change in floor units (D / F)',td:0,rh:30});
+const fa=P[PA].families,ff=P[PF].families;
+document.getElementById('fam').innerHTML='Family verdicts. Aged: '+Object.entries(fa).map(([k,v])=>`${k} ${esc(v)}`).join(' · ')+'. Fresh: '+Object.entries(ff).map(([k,v])=>`${k} ${esc(v)}`).join(' · ')+'. STRATEGIC is reported in full: the fresh goal-point cells are drawn; the aged STRATEGIC family verdict comes from the engine, whose cells this artifact does not keep. The head changes nothing beyond the seed spread except one fresh lateral cell, yaw-rate MAE, which is better. The fresh guard lists no worse cell.';
+document.getElementById('t6').innerHTML='<thead><tr><th>Cell</th><th>Start</th><th>D</th><th>95 % CI</th><th>F</th><th>Verdict</th></tr></thead><tbody>'+t6.join('')+'</tbody>';
+// Fig 7
+const t0=0,t1=26.2;const pos=(a,b)=>`left:${(a-t0)/(t1-t0)*100}%;width:${Math.max(0.6,(b-a)/(t1-t0)*100)}%`;const hm=s=>Number(s);
+const G=[['Gate and T6 blind ×4','0','0.58','','argv check, C1-full 1,271/1,271, 4 blind rollouts'],['Memory wait 1','0.6','5.25','wait','16:48–21:27 UTC, 4.6 h'],['L2B rollouts ×4','5.25','5.78','','aged and fresh, both seeds'],['L2B blind ×4 + replays','5.78','6.33','','21:59–22:32 UTC'],['Memory wait 2','6.33','12.58','wait','22:32–04:47 UTC, until the reboot'],['Machine off / idle','12.58','25.77','todo','reboot 04:47 UTC; relaunch 17:58 UTC'],['Replays, engine, read','25.77','26.18','','17:58–18:23 UTC, READS_DONE']];
+document.getElementById('f7').innerHTML=G.map(([n,a,b,k,t])=>`<div class="g" data-tip="${esc(`${n}: hour ${a}–${b}\n${t}`)}"><span>${esc(n)}</span><span class="track"><span class="seg ${k}" style="${pos(hm(a),hm(b))}"></span></span></div>`).join('')+'<div class="g"><span></span><span class="small mute" style="display:flex;justify-content:space-between"><span>0 h</span><span>12 h</span><span>26 h</span></span></div>';
+// Fig 8
+const M=[['Antigravity IDE (with its 94 language servers and 187 shells)',22.3,'red'],['Chrome',10.2,''],['Claude app sessions',7.7,''],['Python (incl. this read)',1.5,'blue'],['ChatGPT app',1.3,''],['Antivirus',0.65,'']];
+document.getElementById('f8').innerHTML=M.map(([n,v,k])=>`<div class="row" data-tip="${esc(`${n}: ${v} GiB committed (21:15 UTC)`)}"><span>${esc(n)}</span><span class="track"><span class="bar ${k}" style="width:${v/24*100}%"></span></span><span style="text-align:right;white-space:nowrap">${v} GiB</span></div>`).join('')+'<p class="small mute" style="margin:2px 0 0">Scale 0–24 GiB. Sum over every process with that name.</p>';
+}
+</script>
+</body></html>

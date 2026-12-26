@@ -1,0 +1,14 @@
+[2026-11-29T22:25:00Z] HC40-DRY start pid 2783586 DRY=2
+[2026-11-29T22:25:00Z] HC40-DRY WOULD wait for E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/dry/markers/CHAIN.DONE (refuse on CHAIN.FAILED, exit 3) and require F:/vdactrk_run/train_{s0,s1,shuf}/aux_drv.pt
+[2026-11-29T22:25:01Z] HC40-DRY JOB build into E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/dry
+WOULD memgate hc40dump (commit free >= 6000 MB x3)
+[2026-11-29T22:25:02Z] HC40-DRY DUMP start
+WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/hc40_heads_dump.py --job E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/dry/job_hc40.json --head s0=F:/vdactrk_run/train_s0/aux_drv.pt --head s1=F:/vdactrk_run/train_s1/aux_drv.pt --head shuf=F:/vdactrk_run/train_shuf/aux_drv.pt --out-dir F:/vdactrk_run/dump_hc40 --require-bit-identical --jobname vdactrk-hc40-dump
+[2026-11-29T22:25:02Z] HC40-DRY ASSEMBLE
+WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe F:/vdactrk_run/tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/2026-11-28-vdactrk/vdt_dump.py --assemble F:/vdactrk_run/dump_hc40 --trk-glob F:/vdactrk_trk_hc40/trk/*/trk_*of*_part*.npz --assemble-out F:/vdactrk_run/hc40.npz --hc40
+[2026-11-29T22:25:03Z] HC40-DRY IOU
+WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/hc40_iou.py --dump-dir F:/vdactrk_run/dump_hc40 --out F:/vdactrk_run/hc40_iou.json
+[2026-11-29T22:25:03Z] HC40-DRY CALIBRATE
+WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe F:/vdactrk_run/tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/2026-11-28-vdactrk/vdt_read.py calibrate --pk F:/vdactrk_run/tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan --dump F:/vdactrk_run/hc40.npz --lab-glob F:/vdactrk_trk_hc40/lab/*.lab.npz --out F:/vdactrk_run/hc40_cal.json --hc40-list F:/vdactrk_run/inputs/HC40.txt --iou-json F:/vdactrk_run/hc40_iou.json --navtest-logs F:/vdactrk_run/plan/navtest_logs.txt
+[2026-11-29T22:25:57Z] HC40-DRY DRY=2 synthetic glue rc 0; log E:/Projects/TanitAD-artifacts/vdactrk/hc40hook/dry/glue.log: HT_s1: m* None  best gain -0.0391 at m 3.0  CAL-NULL True HT_SHUF: m* None  best gain -0.0233 at m 3.0  CAL-NULL True controls failed [] pending ['C-FLIP'] ZZVDT_CAL_DONE 
+[2026-11-29T22:25:58Z] HC40-DRY HC40 hook finished

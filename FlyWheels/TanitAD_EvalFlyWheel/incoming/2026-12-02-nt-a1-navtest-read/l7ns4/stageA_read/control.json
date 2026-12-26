@@ -1,0 +1,33 @@
+{
+ "C-REACH": {
+  "pass": true,
+  "source": "gate evidence_*.json: every check PASS, every /regression arm FAIL",
+  "per_profile": {
+   "a-s0": {
+    "n_checks": 15,
+    "wrong_status": []
+   },
+   "a-s1": {
+    "n_checks": 15,
+    "wrong_status": []
+   },
+   "a-red": {
+    "n_checks": 15,
+    "wrong_status": []
+   },
+   "a-pdms-s0": {
+    "n_checks": 15,
+    "wrong_status": []
+   },
+   "a-pdms-s1": {
+    "n_checks": 15,
+    "wrong_status": []
+   }
+  }
+ },
+ "C-LEAKIN": {
+  "pass": true,
+  "scope": "STATIC import check only (assert_no_scorer_imports on data/head/train_a); dynamic part (metric-cache path unreadable, features bit-identical) NOT run",
+  "errors": []
+ }
+}

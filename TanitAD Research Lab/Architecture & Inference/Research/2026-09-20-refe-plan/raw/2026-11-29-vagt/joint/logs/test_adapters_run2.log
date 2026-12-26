@@ -1,0 +1,71 @@
+cgate: free commit 6108 MB, floor 3500 MB, ok 1/3
+cgate: free commit 6108 MB, floor 3500 MB, ok 2/3
+cgate: free commit 5135 MB, floor 3500 MB, ok 3/3
+PASS synthetic C1: k_ship == argmax agg32, tokens unique  N=240
+PASS VT adapter: dk rows land on the right TOKEN despite a shuffled file order  s_plan max diff 1.0e-03
+PASS VT rule: survives iff d_k >= m* (equality survives; vdt_read.veto_pick)
+PASS VT rule: m* = None (CAL-NULL) is refused, never defaulted
+PASS VT adapter REFUSES: duplicate token  REFUSED: VT dump has duplicate tokens
+PASS VT adapter REFUSES: missing token  REFUSED: VT dump covers 239 of 240 tokens (set equality required)
+PASS VT adapter REFUSES: NaN in dk  REFUSED: VT dump has non-finite values
+PASS VT adapter REFUSES: k_ship != C1's pick  REFUSED: VT dump k_ship != C1's pick at the same token (CTRL-PLAN class failure)
+PASS VT adapter REFUSES: missing key dk_HT_s1  REFUSED: VT dump lacks keys ['dk_HT_s1'] (verify_nt.py schema)
+PASS VT adapter REFUSES: a token outside the C1 table  REFUSED: VT dump has 3 tokens not in the C1 table (first 0000000000000007)
+PASS VT HC40 route (allow_extra): a superset dump keeps only the card-list tokens, correctly aligned
+PASS VA adapter: survive = NC > 0 and TTC > 0, aligned by token across shuffled shards
+PASS VA adapter REFUSES: a tau different from CALIB's  REFUSED: VA arm 'VA' was built at tau 0.3 but the calibration fixes 0.4
+PASS VA adapter REFUSES: a different CALIB sha256  REFUSED: the VA bits were produced under a different CALIB sha256
+PASS VA adapter REFUSES: an arm that is not in the spec  REFUSED: VA bits dir has no arm 'VA-X' (has ['VA', 'VA-GT0', 'VA-SHUF', 'VA-r'])
+PASS VA adapter REFUSES: a non-MF-T arm  REFUSED: VA arm 'VA' is not MF-T (D1)
+PASS VA adapter REFUSES: a missing DONE marker  INCOMPLETE: no DONE marker in F:\vagt_run\tmp\joint_bj1\fix\va2
+PASS VA adapter REFUSES: a token duplicated across parts  REFUSED: duplicate tokens across VA bits parts
+PASS VA adapter REFUSES a token set that is not equal to the C1 set (navtest: set equality)  REFUSED: VA bits dir (VA) has 140 tokens not in the C1 table (first 078e8b535b05c358)
+PASS bars: P1 P2 G R X all hold on a good arm set  {'P1': True, 'P2': True, 'G': True, 'R': True, 'X': True}
+PASS bars: P2 is >= 0.2316 (boundary: 0.2316 meets, 0.2315 does not)
+PASS bars: G strict on DAC (no DAC exception): DAC CI-hi < 0 fails
+PASS bars: G does NOT judge DDC
+PASS bars: R needs J-r P1 and G; J-r with a separated-worse TTC fails R
+PASS bars: no J-r -> R fails with a reason
+PASS bars: X holds only if J-SHUF does NOT meet P1
+PASS ladder: X meets P1 -> INVALID (even if everything else is fine)
+PASS ladder: a failed control -> INVALID
+PASS ladder: INVALID outranks BLOCKED
+PASS ladder: parent CAL-NULL -> BLOCKED
+PASS ladder: J CI-hi < 0 -> ADVERSE
+PASS ladder: G fails only on DAC -> ADVERSE, next arm = VDAC-TRK HB
+PASS ladder: G fails on TTC -> ADVERSE, next arm = VAGT's rule
+PASS ladder: P1 and G hold, P2 fails -> SHORT (forecast arm)
+PASS ladder: P1, P2, G hold, R fails -> SINGLE-SEED
+PASS ladder: P1 fails without harm -> UNNAMED (not forced into a name)
+PASS ladder: all bars, CTRL-J-T and families PENDING -> ADOPT-CANDIDATE
+PASS ladder: CTRL-J-T PASS + families + controls -> ADOPT
+PASS ladder: ADOPT is never reached while a control is PENDING (None)
+PASS ladder: CTRL-J-T absent is PENDING, never PASS
+PASS CTRL-J-T: a CSV equal to the table at J's picks -> PASS  max_abs 0.0e+00, columns 7
+PASS CTRL-J-T RED: a CSV scored at DIFFERENT picks -> FAIL
+PASS CTRL-J-T RED: a CSV missing one token -> FAIL
+PASS CTRL-J-T tolerance is 1e-6 (1e-5 off fails, 1e-7 off passes)
+PASS CTRL-J-T on a subset / fixture is never PASS
+PASS CTRL-J-T with no CSV is PENDING (None)
+PASS seam picks export: vdt_confirm.build_seams layout (token, k_ship, VT, VT_r) + J / J_r
+PASS read_joint: J's pick == argmax agg32 over (VT & VA) survivors, C1's pick when none
+PASS read_joint: goal status = 92.5548 + J gain vs 94.55
+PASS read_joint: share vs d0m present; controls absent -> outcome carries CONTROLS pending, never ADOPT
+PASS read_joint refuses a ranking outside {agg32, prog} (p_ep excluded by sec. 2)
+PASS calib_d7: g1 g2 g3 all hold -> R*_J = prog  {'agg32': 0.0, 'prog': 40.0}
+PASS calib_d7: g1 False (VA tau from TARGET_MISSED) -> agg32 although prog gains more
+PASS calib_d7: g2 False (R_G gain below R_A) -> agg32  {'agg32': 0.0, 'prog': -9.999999999999998}
+PASS calib_d7: g3 False (R_G adds a separated-worse DAC row) -> agg32 although R_G gains more
+PASS calib_d7: the paired R_G - R_A difference is reported with a CI
+PASS calib_d7.run: record + sidecar written, R*_J named, inputs hashed, full_hc40_list False on a fixture  R*=agg32 guards={'g1': True, 'g2': False, 'g3': True, 'g3_new_separated_worse': []}
+PASS the read REFUSES a CALIB_D7 not computed on the full HC40 list  REFUSED: CALIB_D7.json has no R*_J or was not computed on the full HC40 list
+PASS calib_d7.run REFUSES a non-full HC40 set unless --subset-ok  REFUSED: HC40 C1 set is not the full list (--subset-ok = FIXTURE)
+PASS calib_d7.run REFUSES VT HC40 bits that miss a card-list token  REFUSED: VT HC40 bits cover 239, VA bits cover 240 of 240 HC40 tokens (set equality required)
+PASS calib_d7.run: VT CAL-NULL -> BLOCKED record, no R*_J, navtest not allowed; the read refuses it
+PASS read CLI: refuses a wrong CALIB_D7 sha256
+ZZJOINT_READ UNNAMED J {'point': -0.22007836056234023, 'lo': -7.186858573666743, 'hi': 6.733667254615864}
+PASS read CLI end to end (synthetic): READ_JOINT.json + joint_picks.npz, R*_J from CALIB_D7, four arms read, outcome named  UNNAMED
+PASS read CLI: a CALIB_D7 edited after registration is REFUSED
+
+64 / 64 PASS, 0 FAIL
+rc 0

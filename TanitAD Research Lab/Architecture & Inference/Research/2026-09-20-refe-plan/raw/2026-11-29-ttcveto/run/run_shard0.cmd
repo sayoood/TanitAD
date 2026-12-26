@@ -1,0 +1,6 @@
+@echo off
+set PYTHONPATH=F:/Archive/devbox-C/navsim/navsim-3e8291bfa89ff247231e0227778840cd0a036896
+set OMP_NUM_THREADS=1
+set CUDA_VISIBLE_DEVICES=-1
+set PYTHONUNBUFFERED=1
+start "" /B /BELOWNORMAL /WAIT C:\Users\Admin\navsim-crun\venv\Scripts\python.exe E:\Projects\TanitAD-artifacts\ttcveto\ttc_dump.py --shard 0/3 --out E:\Projects\TanitAD-artifacts\ttcveto\full --wait-commit-gb 6 >> E:\Projects\TanitAD-artifacts\ttcveto\run\shard0.log 2>&1

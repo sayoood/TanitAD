@@ -1,0 +1,45 @@
+##### test_launch_gate --static --no-banked (tanitad venv)
+  G-HYG     FAIL  profile refusal: refe_rls1e: arm R0e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-DVB     FAIL  profile refusal: refe_rls1e: arm R0e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-PREFLIGHT FAIL  profile refusal: refe_rls1e: arm R0e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-SUITE   FAIL  profile refusal: refe_rls1e: arm R0e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-CLOCK   FAIL  profile refusal: refe_rls1e: arm R0e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  [timing] run: tree_manifest 0.4s, data_manifest 0.0s (--ckpt 0.0s, --targets 0.0s, --images 0.0s, --calib 0.0s)
+  G-HYG     FAIL  profile refusal: refe_rls1e requires --epo-con-temp NAMED for R0e-id (a flag whose default reproduces the old arm must be named, or the arm did not test the lever); the argv does not carry it
+  G-DVB     FAIL  profile refusal: refe_rls1e requires --epo-con-temp NAMED for R0e-id (a flag whose default reproduces the old arm must be named, or the arm did not test the lever); the argv does not carry it
+  G-PREFLIGHT FAIL  profile refusal: refe_rls1e requires --epo-con-temp NAMED for R0e-id (a flag whose default reproduces the old arm must be named, or the arm did not test the lever); the argv does not carry it
+  G-SUITE   FAIL  profile refusal: refe_rls1e requires --epo-con-temp NAMED for R0e-id (a flag whose default reproduces the old arm must be named, or the arm did not test the lever); the argv does not carry it
+  G-CLOCK   FAIL  profile refusal: refe_rls1e requires --epo-con-temp NAMED for R0e-id (a flag whose default reproduces the old arm must be named, or the arm did not test the lever); the argv does not carry it
+  [timing] run: tree_manifest 0.4s, data_manifest 0.0s (--ckpt 0.0s, --targets 0.0s, --images 0.0s, --calib 0.0s)
+  G-HYG     FAIL  profile refusal: refe_rls1e: arm R1e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-DVB     FAIL  profile refusal: refe_rls1e: arm R1e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-PREFLIGHT FAIL  profile refusal: refe_rls1e: arm R1e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-SUITE   FAIL  profile refusal: refe_rls1e: arm R1e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  G-CLOCK   FAIL  profile refusal: refe_rls1e: arm R1e-pick is R0d's registered argv + the lever and NOTHING ELSE, token for token (PREREG_R0E_PICK 2.1); it ADDS --lane-weight 0.5 (a second lever)
+  [timing] run: tree_manifest 0.4s, data_manifest 0.0s (--ckpt 0.0s, --targets 0.0s, --images 0.0s, --calib 0.0s)
+  G-HYG     FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o
+  G-DVB     FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o
+  G-PREFLIGHT FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o
+  G-SUITE   FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o
+  G-CLOCK   FAIL  profile refusal: scorer_finetune refuses this argv: --epo-con-* levers ['epo_con_temp'] are set but --epo-con is off: their weights would belong to a term that is OFF; profile refusal: refe_rls1e: R1o
+ZZLG_STATIC_PASS 1180
+RC=0
+##### G-SUITE form: driverl-eval -m pytest tests/test_forecast_head.py (PYTHONPATH pyt_drl)
+ERROR tests/test_forecast_head.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 2.19s
+RC=2
+##### G-SUITE form: driverl-eval -m pytest tests/test_forecast_train.py (PYTHONPATH pyt_drl)
+ERROR tests/test_forecast_train.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 2.33s
+RC=2
+##### G-SUITE form: driverl-eval -m pytest tests/test_zg_forecast.py (PYTHONPATH pyt_drl)
+cgate: free commit 10896 MB, floor 7000 MB, ok 3/3
+...........                                                              [100%]
+11 passed in 7.13s
+RC=0
+
+##### RERUN 2026-12-02 (the three HF test files, G-SUITE form, after the transient collection error above; same export, one at a time behind cgate)
+test_forecast_head 12 passed | test_forecast_train 29 passed | test_zg_forecast 11 passed (driverl-eval -m pytest, PYTHONPATH pyt_drl)
+The first-run collection errors were seen while the DRY chain rehearsal ran in parallel; not reproduced in three later runs.

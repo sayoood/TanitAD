@@ -1,0 +1,7 @@
+Written 2026-12-24 after diagnoses 5 to 9, before any number of diagnosis 10. Exploratory.
+
+Leading suspect: the world-model terms write the shared state and planning does not. Then the state itself must have lost safety information. Test: the same pooled reader, same 5,000 scenes, same loss and steps,
+fitted on the finished state of V0 and V1 (operative level, 8 x 20 cells x 256) in place of the encoder's features. DAC, the 3,000 scenes of R2:
+  within 0.005 of HAct V's own estimate (0.947) -> the state has lost it: the suspect holds, arm L aims at the right place
+  within 0.005 of the pooled reader on the encoder's features (0.968) -> the state still holds it: the scoring heads or their loss are at fault, arm L must be changed
+  between -> both

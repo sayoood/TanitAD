@@ -1,0 +1,14 @@
+fixture: pool logs 3 keys 109, hc40 logs 2
+PASS ARMS four profiles registered, each mintable False
+PASS ARMS s0 unchanged: refe_vagt_f8 pins seed 0, derange 0, 5000 updates, w-fut 0.1; refe_vagt_f0 likewise at fut 0
+PASS ARMS s1 pins seed 1 and derange 0; shuf pins seed 0 and derange 1; they differ from s0 in exactly that one flag
+PASS ARMS refe_vagt_f0: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8_s1: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS refe_vagt_f8_shuf: its own argv is accepted, and routes to itself  [[]]
+PASS ARMS the s1 argv under the s0 profile is refused (seed pinned)
+PASS ARMS the shuf argv under the s0 profile is refused (derange pinned)
+PASS ARMS an argv that does not NAME --vagt-label-derange is refused (no disabling default)
+PASS ARMS an unregistered (seed 2, derange 1) argv has no profile
+PASS ARMS fut 0 with seed 1 has no profile (only f8 has the replicate and shuffled arms)
+SUMMARY: 12 passed, 0 failed, 12 lines

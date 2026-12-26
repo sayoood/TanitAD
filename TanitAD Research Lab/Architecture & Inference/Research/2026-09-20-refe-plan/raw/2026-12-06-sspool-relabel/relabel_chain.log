@@ -1,0 +1,20 @@
+[2026-12-06T09:12:35Z] relabel chain start pid 13252
+[2026-12-06T13:00:08Z] label workers rc 0 / 0; 107 chunk npz (107 logs expected)
+[2026-12-06T13:00:08Z] MARK LABEL.DONE
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    json.dump(r, open('/e/Projects/TanitAD-artifacts/simscale/relabel/ctrl_relabel_det.json','w'), indent=1); print('ZZDET', json.dumps(r)); sys.exit(0 if r['pass'] else 4)
+                 ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/e/Projects/TanitAD-artifacts/simscale/relabel/ctrl_relabel_det.json'
+[2026-12-06T13:02:48Z] DET label rc 0, compare rc 1
+[2026-12-06T13:02:49Z] MARK DET.FAILED
+[2026-12-06T13:03:17Z] MM: DET.FAILED was an instrument bug (inline python opened a Git-bash /e/ path for ctrl_relabel_det.json; FileNotFoundError after the compare). Path fixed; marker moved to markers_attempt1/; chain resumed from DET (chunks_det from the 13:00Z second run are reused).
+[2026-12-06T13:03:20Z] relabel chain start pid 72581
+ZZDET {"ctrl": "CTRL-RELABEL-DET", "tokens": 50, "mismatch": 0, "pass": true}
+[2026-12-06T13:06:03Z] DET label rc 0, compare rc 0
+[2026-12-06T13:06:03Z] MARK DET.DONE
+[2026-12-06T13:06:30Z] write rc 0
+[2026-12-06T13:06:30Z] MARK WRITE.DONE
+[2026-12-06T13:06:47Z] check rc 0: ZZRELABEL_CHECK {"scope": true, "cover": true, "relabel425": true, "n_unlabelled": 0, "n_relabelled": 7760, "pass_all": true}
+[2026-12-06T13:06:47Z] MARK CHECK.DONE
+[2026-12-06T13:06:47Z] relabel chain end

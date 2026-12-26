@@ -1,0 +1,2477 @@
+{
+ "reader": "read_acfam_axc1.py",
+ "arm": "AXC1",
+ "dose_ref": [
+  "AXRK4",
+  "AXRK"
+ ],
+ "cards": [
+  "PREREG_V8F_PROOF_ADD177 (section 5, bar 3)"
+ ],
+ "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+ "B": 2000,
+ "estimators": {
+  "LONGITUDINAL/LATERAL/TACTICAL": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+  "STRATEGIC": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval"
+ },
+ "module": {
+  "path": "F:/TanitAD-scratch/v8proof/rhacc10k/read/read_rhacc10k.py",
+  "sha256": "0a4408b1f6abbc9ca635568ae2a0ac258d3ade8a12b9957eaae7a66567c08c73",
+  "pinned": "0a4408b1f6abbc9ca635568ae2a0ac258d3ade8a12b9957eaae7a66567c08c73",
+  "functions_used": [
+   "sub_read",
+   "strategic_engine",
+   "cells_of",
+   "reading",
+   "ucf(not needed: no headway)",
+   "key_of",
+   "dump_files",
+   "jl",
+   "conv"
+  ]
+ },
+ "pull": "C:/Users/Admin/v8proof_reads/fam/pull",
+ "seeds_pooled": [
+  0,
+  1
+ ],
+ "inventory": {
+  "AC_CTL_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_CTL_s1": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_RKHI_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_RKHI_s1": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXC1_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXC1_s1": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_CTLb_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXRK4_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXRK4_s1": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXRK_s0": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  },
+  "AC_AXRK_s1": {
+   "dump_files": 141,
+   "dump_ok": true,
+   "ticks_ok": true,
+   "reason": ""
+  }
+ },
+ "families": {
+  "LONGITUDINAL": {
+   "AXC1-CTL": {
+    "status": "READ",
+    "n_cells": 2,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-RKHI": {
+    "status": "READ",
+    "n_cells": 2,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK4": {
+    "status": "READ",
+    "n_cells": 2,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK": {
+    "status": "READ",
+    "n_cells": 2,
+    "reading_named_cells": "NOT-SEPARATED"
+   }
+  },
+  "LATERAL": {
+   "AXC1-CTL": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-RKHI": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK4": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   }
+  },
+  "TACTICAL": {
+   "AXC1-CTL": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-RKHI": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK4": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   },
+   "AXC1-AXRK": {
+    "status": "READ",
+    "n_cells": 4,
+    "reading_named_cells": "NOT-SEPARATED"
+   }
+  },
+  "STRATEGIC": {
+   "AXC1-CTL": {
+    "status": "READ",
+    "reading": "NOT-SEPARATED",
+    "n_cells": 3
+   },
+   "AXC1-RKHI": {
+    "status": "READ",
+    "reading": "NOT-SEPARATED",
+    "n_cells": 3
+   },
+   "AXC1-AXRK4": {
+    "status": "READ",
+    "reading": "NOT-SEPARATED",
+    "n_cells": 3
+   },
+   "AXC1-AXRK": {
+    "status": "READ",
+    "reading": "NOT-SEPARATED",
+    "n_cells": 3
+   }
+  }
+ },
+ "pairs": {
+  "AXC1-CTL": {
+   "cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "family": "LONGITUDINAL",
+     "D": -0.003,
+     "interval": [
+      -0.0078,
+      0.0016
+     ],
+     "per_seed": [
+      -0.0028,
+      -0.0032
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.029,
+      "interval": [
+       -0.0493,
+       -0.0106
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "family": "LONGITUDINAL",
+     "D": -0.0082,
+     "interval": [
+      -0.0194,
+      0.004
+     ],
+     "per_seed": [
+      -0.0032,
+      -0.0133
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0582,
+      "interval": [
+       -0.0994,
+       -0.0205
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:cross_mae_m": {
+     "family": "LATERAL",
+     "D": 0.0086,
+     "interval": [
+      -0.001,
+      0.02
+     ],
+     "per_seed": [
+      0.0092,
+      0.0081
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0145,
+      "interval": [
+       -0.0091,
+       0.0393
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:heading_mae_deg": {
+     "family": "LATERAL",
+     "D": 0.0024,
+     "interval": [
+      -0.0458,
+      0.0512
+     ],
+     "per_seed": [
+      0.0018,
+      0.003
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2317,
+      2319
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.1192,
+      "interval": [
+       -0.1078,
+       0.4495
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "family": "LATERAL",
+     "D": -0.0023,
+     "interval": [
+      -0.006,
+      0.0012
+     ],
+     "per_seed": [
+      -0.0026,
+      -0.002
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2310,
+      2312
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0027,
+      "interval": [
+       -0.0116,
+       0.0062
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "family": "LATERAL",
+     "D": -0.072,
+     "interval": [
+      -0.2355,
+      0.0663
+     ],
+     "per_seed": [
+      -0.0459,
+      -0.098
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2310,
+      2312
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.1631,
+      "interval": [
+       -0.593,
+       0.2655
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lon_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.0023,
+     "interval": [
+      -0.0083,
+      0.0029
+     ],
+     "per_seed": [
+      -0.0025,
+      -0.0021
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0017,
+      "interval": [
+       -0.0096,
+       0.0129
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": false
+     }
+    },
+    "TACTICAL:lat_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0015,
+     "interval": [
+      -0.0035,
+      0.0065
+     ],
+     "per_seed": [
+      0.0033,
+      -0.0004
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0154,
+       0.0088
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:joint_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.004,
+     "interval": [
+      -0.0096,
+      0.0008
+     ],
+     "per_seed": [
+      -0.0042,
+      -0.0038
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0158,
+       0.0092
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": false
+     }
+    },
+    "TACTICAL:ade_tac_m": {
+     "family": "TACTICAL",
+     "D": -0.0042,
+     "interval": [
+      -0.0214,
+      0.0147
+     ],
+     "per_seed": [
+      -0.0006,
+      -0.0078
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0684,
+      "interval": [
+       -0.1334,
+       -0.009
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.031973014175157494,
+     "interval": [
+      -0.08118002588120198,
+      0.02228325987302543
+     ],
+     "per_seed": [
+      -0.020928972433687573,
+      -0.04301228114717586
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2312,
+      2313
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.06155153446468224,
+      "interval": [
+       -0.21368415982323058,
+       0.09858653517628571
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.04030308486009112,
+     "interval": [
+      -0.12524168862743784,
+      0.05276468864374062
+     ],
+     "per_seed": [
+      -0.024431167876095252,
+      -0.056168098008948224
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2298,
+      2299
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.048141740891118785,
+      "interval": [
+       -0.31751153183453523,
+       0.22249423039962113
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.12148978674307702,
+     "interval": [
+      -0.276437614118224,
+      0.044734650856689144
+     ],
+     "per_seed": [
+      -0.07301288073129115,
+      -0.1699666927548629
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2275,
+      2275
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.08760674120142967,
+      "interval": [
+       -0.39111716588205453,
+       0.5654349236959846
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": false
+     }
+    }
+   },
+   "seeds_read": [
+    0,
+    1
+   ]
+  },
+  "AXC1-RKHI": {
+   "cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "family": "LONGITUDINAL",
+     "D": -0.0031,
+     "interval": [
+      -0.009,
+      0.0019
+     ],
+     "per_seed": [
+      -0.0013,
+      -0.005
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.029,
+      "interval": [
+       -0.0493,
+       -0.0106
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "family": "LONGITUDINAL",
+     "D": -0.0074,
+     "interval": [
+      -0.0242,
+      0.009
+     ],
+     "per_seed": [
+      0.0024,
+      -0.0171
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0582,
+      "interval": [
+       -0.0994,
+       -0.0205
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:cross_mae_m": {
+     "family": "LATERAL",
+     "D": 0.0069,
+     "interval": [
+      -0.0041,
+      0.0191
+     ],
+     "per_seed": [
+      0.0045,
+      0.0093
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0145,
+      "interval": [
+       -0.0091,
+       0.0393
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:heading_mae_deg": {
+     "family": "LATERAL",
+     "D": -0.0035,
+     "interval": [
+      -0.0632,
+      0.0611
+     ],
+     "per_seed": [
+      -0.0263,
+      0.0193
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2319,
+      2316
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.1192,
+      "interval": [
+       -0.1078,
+       0.4495
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "family": "LATERAL",
+     "D": -0.002,
+     "interval": [
+      -0.0053,
+      0.0011
+     ],
+     "per_seed": [
+      -0.0025,
+      -0.0016
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2310,
+      2311
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0027,
+      "interval": [
+       -0.0116,
+       0.0062
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "family": "LATERAL",
+     "D": -0.0872,
+     "interval": [
+      -0.2338,
+      0.0669
+     ],
+     "per_seed": [
+      -0.1271,
+      -0.0473
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2310,
+      2311
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.1631,
+      "interval": [
+       -0.593,
+       0.2655
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lon_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.0015,
+     "interval": [
+      -0.0075,
+      0.0038
+     ],
+     "per_seed": [
+      -0.0025,
+      -0.0004
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0017,
+      "interval": [
+       -0.0096,
+       0.0129
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lat_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0027,
+     "interval": [
+      -0.0038,
+      0.0092
+     ],
+     "per_seed": [
+      0.0058,
+      -0.0004
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0154,
+       0.0088
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:joint_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.0017,
+     "interval": [
+      -0.0073,
+      0.004
+     ],
+     "per_seed": [
+      0.0004,
+      -0.0038
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0158,
+       0.0092
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:ade_tac_m": {
+     "family": "TACTICAL",
+     "D": -0.0071,
+     "interval": [
+      -0.0308,
+      0.0121
+     ],
+     "per_seed": [
+      -0.0001,
+      -0.0142
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0684,
+      "interval": [
+       -0.1334,
+       -0.009
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.005495223263804481,
+     "interval": [
+      -0.05671979054506507,
+      0.04903769327968412
+     ],
+     "per_seed": [
+      0.03154373496908287,
+      -0.04253418149669184
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2312,
+      2312
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.06155153446468224,
+      "interval": [
+       -0.21368415982323058,
+       0.09858653517628571
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.010441609426017894,
+     "interval": [
+      -0.11734994245915539,
+      0.10114397264801529
+     ],
+     "per_seed": [
+      0.037004590042273834,
+      -0.057867171138995
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2298,
+      2299
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.048141740891118785,
+      "interval": [
+       -0.31751153183453523,
+       0.22249423039962113
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.0911348257601181,
+     "interval": [
+      -0.2919423532237676,
+      0.11444127075266868
+     ],
+     "per_seed": [
+      -0.04796521349049896,
+      -0.1343044380297372
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2275,
+      2275
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.08760674120142967,
+      "interval": [
+       -0.39111716588205453,
+       0.5654349236959846
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": false
+     }
+    }
+   },
+   "seeds_read": [
+    0,
+    1
+   ]
+  },
+  "AXC1-AXRK4": {
+   "cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "family": "LONGITUDINAL",
+     "D": -0.0043,
+     "interval": [
+      -0.0083,
+      -0.0002
+     ],
+     "per_seed": [
+      -0.0035,
+      -0.0052
+     ],
+     "module_verdict": "INSIDE-SPREAD",
+     "separated_worse": false,
+     "separated_better": true,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.029,
+      "interval": [
+       -0.0493,
+       -0.0106
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "family": "LONGITUDINAL",
+     "D": -0.0116,
+     "interval": [
+      -0.0204,
+      -0.0026
+     ],
+     "per_seed": [
+      -0.0098,
+      -0.0134
+     ],
+     "module_verdict": "INSIDE-SPREAD",
+     "separated_worse": false,
+     "separated_better": true,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0582,
+      "interval": [
+       -0.0994,
+       -0.0205
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:cross_mae_m": {
+     "family": "LATERAL",
+     "D": 0.0029,
+     "interval": [
+      -0.0063,
+      0.012
+     ],
+     "per_seed": [
+      0.0021,
+      0.0038
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0145,
+      "interval": [
+       -0.0091,
+       0.0393
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:heading_mae_deg": {
+     "family": "LATERAL",
+     "D": 0.0127,
+     "interval": [
+      -0.0425,
+      0.0834
+     ],
+     "per_seed": [
+      -0.0049,
+      0.0303
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2319,
+      2319
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.1192,
+      "interval": [
+       -0.1078,
+       0.4495
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "family": "LATERAL",
+     "D": -0.0006,
+     "interval": [
+      -0.0046,
+      0.0024
+     ],
+     "per_seed": [
+      0.001,
+      -0.0023
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2311,
+      2310
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0027,
+      "interval": [
+       -0.0116,
+       0.0062
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "family": "LATERAL",
+     "D": -0.0584,
+     "interval": [
+      -0.2285,
+      0.0638
+     ],
+     "per_seed": [
+      0.0056,
+      -0.1225
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2311,
+      2310
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.1631,
+      "interval": [
+       -0.593,
+       0.2655
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lon_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.0004,
+     "interval": [
+      -0.0069,
+      0.006
+     ],
+     "per_seed": [
+      -0.0029,
+      0.0021
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0017,
+      "interval": [
+       -0.0096,
+       0.0129
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lat_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0023,
+     "interval": [
+      -0.0029,
+      0.0083
+     ],
+     "per_seed": [
+      0.0004,
+      0.0042
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0154,
+       0.0088
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:joint_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0002,
+     "interval": [
+      -0.0071,
+      0.0079
+     ],
+     "per_seed": [
+      -0.0038,
+      0.0042
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0158,
+       0.0092
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:ade_tac_m": {
+     "family": "TACTICAL",
+     "D": -0.012,
+     "interval": [
+      -0.0282,
+      0.0043
+     ],
+     "per_seed": [
+      -0.0097,
+      -0.0143
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0684,
+      "interval": [
+       -0.1334,
+       -0.009
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.009019592477149565,
+     "interval": [
+      -0.05385653194925668,
+      0.03657971698565032
+     ],
+     "per_seed": [
+      -0.005867311927038929,
+      -0.012170510173585268
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2312,
+      2313
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.06155153446468224,
+      "interval": [
+       -0.21368415982323058,
+       0.09858653517628571
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "family": "STRATEGIC",
+     "D": 0.011466218342191312,
+     "interval": [
+      -0.07631082405136924,
+      0.09797359742414662
+     ],
+     "per_seed": [
+      0.011763273128149024,
+      0.011169292766666807
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2298,
+      2299
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.048141740891118785,
+      "interval": [
+       -0.31751153183453523,
+       0.22249423039962113
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.021511619618276235,
+     "interval": [
+      -0.19106495267571816,
+      0.14372858709249042
+     ],
+     "per_seed": [
+      -0.046289555109488956,
+      0.003266315872936497
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2275,
+      2275
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.08760674120142967,
+      "interval": [
+       -0.39111716588205453,
+       0.5654349236959846
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    }
+   },
+   "seeds_read": [
+    0,
+    1
+   ]
+  },
+  "AXC1-AXRK": {
+   "cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "family": "LONGITUDINAL",
+     "D": -0.0062,
+     "interval": [
+      -0.0114,
+      -0.0013
+     ],
+     "per_seed": [
+      -0.0038,
+      -0.0087
+     ],
+     "module_verdict": "INSIDE-SPREAD",
+     "separated_worse": false,
+     "separated_better": true,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.029,
+      "interval": [
+       -0.0493,
+       -0.0106
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "family": "LONGITUDINAL",
+     "D": -0.0124,
+     "interval": [
+      -0.0217,
+      -0.0025
+     ],
+     "per_seed": [
+      -0.0083,
+      -0.0165
+     ],
+     "module_verdict": "INSIDE-SPREAD",
+     "separated_worse": false,
+     "separated_better": true,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0582,
+      "interval": [
+       -0.0994,
+       -0.0205
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:cross_mae_m": {
+     "family": "LATERAL",
+     "D": -0.0008,
+     "interval": [
+      -0.0118,
+      0.0117
+     ],
+     "per_seed": [
+      -0.0067,
+      0.0051
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0145,
+      "interval": [
+       -0.0091,
+       0.0393
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:heading_mae_deg": {
+     "family": "LATERAL",
+     "D": 0.0032,
+     "interval": [
+      -0.0578,
+      0.0697
+     ],
+     "per_seed": [
+      -0.034,
+      0.0405
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2322,
+      2319
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.1192,
+      "interval": [
+       -0.1078,
+       0.4495
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "family": "LATERAL",
+     "D": -0.0004,
+     "interval": [
+      -0.0038,
+      0.0021
+     ],
+     "per_seed": [
+      0.0005,
+      -0.0014
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2311,
+      2312
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0027,
+      "interval": [
+       -0.0116,
+       0.0062
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "family": "LATERAL",
+     "D": 0.0065,
+     "interval": [
+      -0.105,
+      0.1063
+     ],
+     "per_seed": [
+      0.0104,
+      0.0027
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2311,
+      2312
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.1631,
+      "interval": [
+       -0.593,
+       0.2655
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lon_err_rate": {
+     "family": "TACTICAL",
+     "D": -0.001,
+     "interval": [
+      -0.0067,
+      0.0044
+     ],
+     "per_seed": [
+      0.0013,
+      -0.0033
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.0017,
+      "interval": [
+       -0.0096,
+       0.0129
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:lat_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0008,
+     "interval": [
+      -0.005,
+      0.0063
+     ],
+     "per_seed": [
+      0.0038,
+      -0.0021
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0154,
+       0.0088
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:joint_err_rate": {
+     "family": "TACTICAL",
+     "D": 0.0002,
+     "interval": [
+      -0.0048,
+      0.0052
+     ],
+     "per_seed": [
+      0.0013,
+      -0.0008
+     ],
+     "module_verdict": "OPEN",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0038,
+      "interval": [
+       -0.0158,
+       0.0092
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "TACTICAL:ade_tac_m": {
+     "family": "TACTICAL",
+     "D": -0.019,
+     "interval": [
+      -0.0354,
+      -0.0032
+     ],
+     "per_seed": [
+      -0.0229,
+      -0.0152
+     ],
+     "module_verdict": "INSIDE-SPREAD",
+     "separated_worse": false,
+     "separated_better": true,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2399,
+      2399
+     ],
+     "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.0684,
+      "interval": [
+       -0.1334,
+       -0.009
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.015250768598214356,
+     "interval": [
+      -0.06401373904326803,
+      0.03709124169068687
+     ],
+     "per_seed": [
+      -0.008482238657443358,
+      -0.022019298538985353
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2312,
+      2312
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.06155153446468224,
+      "interval": [
+       -0.21368415982323058,
+       0.09858653517628571
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.021088238685020747,
+     "interval": [
+      -0.10646189645386907,
+      0.06847750939380212
+     ],
+     "per_seed": [
+      -0.01344766076720835,
+      -0.028725493167462177
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2298,
+      2299
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": -0.048141740891118785,
+      "interval": [
+       -0.31751153183453523,
+       0.22249423039962113
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "family": "STRATEGIC",
+     "D": -0.04328394972728711,
+     "interval": [
+      -0.20805394440479477,
+      0.11644790604666823
+     ],
+     "per_seed": [
+      -0.0874131960509109,
+      0.0008452965963366986
+     ],
+     "module_verdict": "NOT-SEPARATED",
+     "separated_worse": false,
+     "separated_better": false,
+     "n_episodes": 141,
+     "n_windows_per_seed": [
+      2275,
+      2275
+     ],
+     "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+     "B": 2000,
+     "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance",
+     "floor_CTLb_minus_CTL": {
+      "D": 0.08760674120142967,
+      "interval": [
+       -0.39111716588205453,
+       0.5654349236959846
+      ],
+      "base": "RH_s0 (seed 0 only)",
+      "abs_D_below_floor": true
+     }
+    }
+   },
+   "seeds_read": [
+    0,
+    1
+   ]
+  }
+ },
+ "floor": {
+  "cells": {
+   "LONGITUDINAL:speed_mae_mps": {
+    "family": "LONGITUDINAL",
+    "D": -0.029,
+    "interval": [
+     -0.0493,
+     -0.0106
+    ],
+    "per_seed": [
+     -0.029
+    ],
+    "module_verdict": "INSIDE-SPREAD",
+    "separated_worse": false,
+    "separated_better": true,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "LONGITUDINAL:along_mae_m": {
+    "family": "LONGITUDINAL",
+    "D": -0.0582,
+    "interval": [
+     -0.0994,
+     -0.0205
+    ],
+    "per_seed": [
+     -0.0582
+    ],
+    "module_verdict": "INSIDE-SPREAD",
+    "separated_worse": false,
+    "separated_better": true,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "LATERAL:cross_mae_m": {
+    "family": "LATERAL",
+    "D": 0.0145,
+    "interval": [
+     -0.0091,
+     0.0393
+    ],
+    "per_seed": [
+     0.0145
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "LATERAL:heading_mae_deg": {
+    "family": "LATERAL",
+    "D": 0.1192,
+    "interval": [
+     -0.1078,
+     0.4495
+    ],
+    "per_seed": [
+     0.1192
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2313
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "LATERAL:curvature_mae_1pm": {
+    "family": "LATERAL",
+    "D": -0.0027,
+    "interval": [
+     -0.0116,
+     0.0062
+    ],
+    "per_seed": [
+     -0.0027
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2304
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "LATERAL:yaw_rate_mae_degps": {
+    "family": "LATERAL",
+    "D": -0.1631,
+    "interval": [
+     -0.593,
+     0.2655
+    ],
+    "per_seed": [
+     -0.1631
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2304
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "TACTICAL:lon_err_rate": {
+    "family": "TACTICAL",
+    "D": 0.0017,
+    "interval": [
+     -0.0096,
+     0.0129
+    ],
+    "per_seed": [
+     0.0017
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "TACTICAL:lat_err_rate": {
+    "family": "TACTICAL",
+    "D": -0.0038,
+    "interval": [
+     -0.0154,
+     0.0088
+    ],
+    "per_seed": [
+     -0.0038
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "TACTICAL:joint_err_rate": {
+    "family": "TACTICAL",
+    "D": -0.0038,
+    "interval": [
+     -0.0158,
+     0.0092
+    ],
+    "per_seed": [
+     -0.0038
+    ],
+    "module_verdict": "OPEN",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "TACTICAL:ade_tac_m": {
+    "family": "TACTICAL",
+    "D": -0.0684,
+    "interval": [
+     -0.1334,
+     -0.009
+    ],
+    "per_seed": [
+     -0.0684
+    ],
+    "module_verdict": "INSIDE-SPREAD",
+    "separated_worse": false,
+    "separated_better": true,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2399
+    ],
+    "estimator": "two-level bootstrap (seeds = bases, then episodes), paired window differences A minus B, B 2000, rng 0 (q3_read_r3.py / hierrep_read.py, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "STRATEGIC:pos_30m_tick3": {
+    "family": "STRATEGIC",
+    "D": -0.06155153446468224,
+    "interval": [
+     -0.21368415982323058,
+     0.09858653517628571
+    ],
+    "per_seed": [
+     -0.06155153446468224
+    ],
+    "module_verdict": "NOT-SEPARATED",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2312
+    ],
+    "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "STRATEGIC:pos_50m_tick3": {
+    "family": "STRATEGIC",
+    "D": -0.048141740891118785,
+    "interval": [
+     -0.31751153183453523,
+     0.22249423039962113
+    ],
+    "per_seed": [
+     -0.048141740891118785
+    ],
+    "module_verdict": "NOT-SEPARATED",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2298
+    ],
+    "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   },
+   "STRATEGIC:pos_80m_tick3": {
+    "family": "STRATEGIC",
+    "D": 0.08760674120142967,
+    "interval": [
+     -0.39111716588205453,
+     0.5654349236959846
+    ],
+    "per_seed": [
+     0.08760674120142967
+    ],
+    "module_verdict": "NOT-SEPARATED",
+    "separated_worse": false,
+    "separated_better": false,
+    "n_episodes": 141,
+    "n_windows_per_seed": [
+     2275
+    ],
+    "estimator": "paired episode-cluster bootstrap pooled over bases, B 2000, rng 0 (strat_roll_read.boot, unchanged), 95% percentile interval",
+    "B": 2000,
+    "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged camera frames; the lead does not react); never driving performance"
+   }
+  },
+  "q3_rc": 2
+ },
+ "bar3": {
+  "ADD177": {
+   "PASS_or_FAIL": "PASS",
+   "pairs": {
+    "AXC1-CTL": {
+     "role": "named (decides bar 3)",
+     "bar3": "PASS",
+     "separated_worse_cells": [],
+     "n_separated_worse": 0,
+     "n_cells_read": 13,
+     "family_status": {
+      "LONGITUDINAL": "READ",
+      "LATERAL": "READ",
+      "TACTICAL": "READ",
+      "STRATEGIC": "READ"
+     },
+     "note": null
+    },
+    "AXC1-RKHI": {
+     "role": "beside (decides nothing)",
+     "bar3": "PASS",
+     "separated_worse_cells": [],
+     "n_separated_worse": 0,
+     "n_cells_read": 13,
+     "family_status": {
+      "LONGITUDINAL": "READ",
+      "LATERAL": "READ",
+      "TACTICAL": "READ",
+      "STRATEGIC": "READ"
+     },
+     "note": null
+    },
+    "AXC1-AXRK4": {
+     "role": "beside (decides nothing)",
+     "bar3": "PASS",
+     "separated_worse_cells": [],
+     "n_separated_worse": 0,
+     "n_cells_read": 13,
+     "family_status": {
+      "LONGITUDINAL": "READ",
+      "LATERAL": "READ",
+      "TACTICAL": "READ",
+      "STRATEGIC": "READ"
+     },
+     "note": null
+    },
+    "AXC1-AXRK": {
+     "role": "beside (decides nothing)",
+     "bar3": "PASS",
+     "separated_worse_cells": [],
+     "n_separated_worse": 0,
+     "n_cells_read": 13,
+     "family_status": {
+      "LONGITUDINAL": "READ",
+      "LATERAL": "READ",
+      "TACTICAL": "READ",
+      "STRATEGIC": "READ"
+     },
+     "note": null
+    }
+   }
+  }
+ },
+ "controls": {},
+ "gaps": [
+  "headway / time-gap (LONGITUDINAL distance keeping) is read by headway_read_r2.py in reads_acfam.sh, not here; this file carries the four family cell tables of bar 3"
+ ],
+ "q3_engine": {
+  "rc": 0,
+  "cmd": [
+   "C:\\Users\\Admin\\venvs\\tanitad\\Scripts\\python.exe",
+   "q3_read_r3.py",
+   "read",
+   "--t1-root",
+   "C:/Users/Admin/v8proof_reads/fam/pull",
+   "--pairs",
+   "AC_AXC1:AC_CTL,AC_AXC1:AC_RKHI,AC_AXC1:AC_AXRK4,AC_AXC1:AC_AXRK",
+   "--seeds",
+   "0,1",
+   "--spread-arm",
+   "AC_CTL",
+   "--spread-seeds",
+   "0,1",
+   "--out-dir",
+   "C:/Users/Admin/v8proof_reads/fam/read/acfam_axc1\\q3",
+   "--same-sign"
+  ],
+  "controls": {
+   "q5_same_windows": {
+    "PASS": true,
+    "n_dumps": 10
+   },
+   "q1_window_counts": {
+    "PASS": true,
+    "card": {
+     "n_windows": 2399,
+     "n_episodes": 141,
+     "n_crit": 1305,
+     "n_bulk": 1094
+    },
+    "read": {
+     "n_windows": 2399,
+     "n_episodes": 141,
+     "n_crit": 1305,
+     "n_bulk": 1094
+    }
+   },
+   "q2_self_is_zero": {
+    "PASS": true,
+    "max_abs_D": 0.0,
+    "arm": "AC_AXC1"
+   },
+   "q3_swap_is_minus": {
+    "PASS": true,
+    "max_abs_dev": 0.0
+   },
+   "q4_planted_regression": {
+    "PASS": true,
+    "planted_mps": 0.054109090136465254,
+    "D_read": 0.054109090136465254,
+    "verdict": "WORSE",
+    "name": "COST-LONGITUDINAL"
+   },
+   "ALL_PASS": true
+  },
+  "window_counts": {
+   "n_windows": 2399,
+   "n_episodes": 141,
+   "n_crit": 1305,
+   "n_bulk": 1094
+  },
+  "missing": []
+ },
+ "strategic_engine": {
+  "ALL_PASS": true,
+  "stage_A_pass": true,
+  "error": null,
+  "controls": {
+   "s4": {
+    "pass": true,
+    "checks": [
+     {
+      "name": "line: labels at the first logged steps reaching 30/50/80 m",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint on the label -> pos 0, lat 0, head 0",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint 1.5 m sideways -> lat 1.5, pos 1.5, along unchanged",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint 4 m along the track -> along +4, lat 0",
+      "ok": true
+     },
+     {
+      "name": "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+      "ok": true
+     },
+     {
+      "name": "circle R=100: label positions equal the analytic ones to the step",
+      "ok": true
+     },
+     {
+      "name": "short track: 30 and 50 valid, 80 invalid",
+      "ok": true
+     },
+     {
+      "name": "join label: known pose and label -> analytic world position and heading",
+      "ok": true
+     },
+     {
+      "name": "join label: validity passes through (third arc invalid), a step outside the clip's label rows reads invalid",
+      "ok": true
+     },
+     {
+      "name": "join label: checkpoint on its label -> pos 0, head 0, along 0; invalid arc reads NaN",
+      "ok": true
+     },
+     {
+      "name": "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0",
+      "ok": true
+     }
+    ],
+    "all_checks_hold": true,
+    "planted_fault_fails": true,
+    "planted_fault_checks_failed": [
+     "line: labels at the first logged steps reaching 30/50/80 m",
+     "line: checkpoint on the label -> along = label arc minus A (30/50/80 are multiples of the 2 m step: 0)",
+     "circle R=100: label positions equal the analytic ones to the step",
+     "short track: 30 and 50 valid, 80 invalid"
+    ],
+    "planted_fault_2_checks_failed": [
+     "join label: known pose and label -> analytic world position and heading",
+     "join label: checkpoint 4 m farther along the straight track -> along 4, pos 4, lat 0"
+    ]
+   },
+   "s1": {
+    "max_dxy_m": 6.736959460340586e-05,
+    "max_dpsi_rad": 5.026711065170275e-07,
+    "per_file": {
+     "AC_CTL_s0": [
+      5.767164871883779e-05,
+      5.026711065170275e-07
+     ],
+     "AC_CTL_s1": [
+      6.736959460340586e-05,
+      4.877699453231799e-07
+     ],
+     "AC_RKHI_s0": [
+      6.348457492322268e-05,
+      4.544854164123535e-07
+     ],
+     "AC_RKHI_s1": [
+      5.134220447189364e-05,
+      4.172325134277344e-07
+     ],
+     "AC_AXC1_s0": [
+      6.335462350648413e-05,
+      4.544854164123535e-07
+     ],
+     "AC_AXC1_s1": [
+      6.165519475587189e-05,
+      4.172325134277344e-07
+     ],
+     "AC_AXRK4_s0": [
+      5.550535652787403e-05,
+      4.544854164123535e-07
+     ],
+     "AC_AXRK4_s1": [
+      5.3674065611630795e-05,
+      4.0978193283081055e-07
+     ],
+     "AC_AXRK_s0": [
+      6.10106392855414e-05,
+      4.172325134277344e-07
+     ],
+     "AC_AXRK_s1": [
+      5.906677043299169e-05,
+      4.5796762293548454e-07
+     ]
+    },
+    "pass": true
+   },
+   "s2": {
+    "max_first_tick_anchor_dist_m": 0.0,
+    "n_rows_anchor_not_t0": 0,
+    "files": [
+     "AC_CTL_s0",
+     "AC_CTL_s1"
+    ],
+    "pass": true
+   },
+   "s6": {
+    "per_file": {
+     "AC_CTL_s0": true,
+     "AC_CTL_s1": true,
+     "AC_RKHI_s0": true,
+     "AC_RKHI_s1": true,
+     "AC_AXC1_s0": true,
+     "AC_AXC1_s1": true,
+     "AC_AXRK4_s0": true,
+     "AC_AXRK4_s1": true,
+     "AC_AXRK_s0": true,
+     "AC_AXRK_s1": true
+    },
+    "pass": true
+   },
+   "s9": {
+    "pass": true,
+    "n_files": 10,
+    "missing": []
+   },
+   "s3": {
+    "pass": true,
+    "computable": true,
+    "windows": 2399,
+    "max_abs_diff_pos_m": 5.814793091474257e-14,
+    "max_abs_diff_head_deg": 2.842170943040401e-14,
+    "same_rows_invalid": true,
+    "n_valid_per_arc": [
+     2322,
+     2319,
+     2294
+    ],
+    "known_value_from": "F:/TanitAD-scratch/v8proof/rhacc10k/tree\\taniteval\\taniteval\\v8f_consistency.py",
+    "note": "Amendment 1 of the card; differences only"
+   },
+   "episode_map": {
+    "all_windows_mapped": true,
+    "n_episodes": 141,
+    "n_windows": 2399
+   },
+   "s5": {
+    "pass": true,
+    "largest_difference": 0.0,
+    "n_comparisons": 0,
+    "note": "first-tick cells equal across the runs of one model that start from the logged state (pre-rolled runs excluded); n_comparisons 0 means no group had two such runs (not judged)"
+   }
+  },
+  "s5_solo_note": "s5 (first-tick equality across one group) is not judged across different models: only CTL is in the group"
+ },
+ "elapsed_s": 71.5
+}

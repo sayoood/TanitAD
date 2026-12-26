@@ -1,0 +1,51 @@
+{
+ "item": "resume",
+ "pass": true,
+ "problems": [],
+ "record": {
+  "smoke": "T7_s0 argv without the DAgger flags (a bank needs the full clip set), --max-clips 200 --steps 40 --ckpt-every 20 --device cpu, crash at step 30",
+  "crash_rc": 1,
+  "crash_hook_in_log": true,
+  "ckpt_step_at_crash": 20,
+  "resume_rc": 0,
+  "resume_final_step": 40,
+  "resume_logged": true,
+  "straight_rc": 0,
+  "straight_final_step": 40,
+  "n_tensors_differ_resumed_vs_straight": 0,
+  "resumed_equals_straight_bitwise": true,
+  "regression_compare_one_element_changed_n_differ": 1,
+  "wall_s": 2557.8
+ },
+ "regression": [
+  {
+   "arm": "no_resume_final_step_20",
+   "red": true,
+   "problems": [
+    "the resumed run's final checkpoint is at step 20, expected 40"
+   ]
+  },
+  {
+   "arm": "no_checkpoint_at_crash",
+   "red": true,
+   "problems": [
+    "the checkpoint left at the crash is at step None, expected 20"
+   ]
+  },
+  {
+   "arm": "no_hook_in_log",
+   "red": true,
+   "problems": [
+    "the crash run did not die at the V8F_TRAIN_CRASH_AT hook"
+   ]
+  },
+  {
+   "arm": "one_element_changed_in_compared_state",
+   "red": true,
+   "problems": []
+  }
+ ],
+ "tree": "C:/Users/Admin/deepbank/tree_recov",
+ "tree_manifest_sha256": "27cfa68dd40b551a89ae3a7f2df6ec2c7b29d7aad9972f5b2cf2866121d4743d",
+ "at": "2026-12-03T22:10:18Z"
+}

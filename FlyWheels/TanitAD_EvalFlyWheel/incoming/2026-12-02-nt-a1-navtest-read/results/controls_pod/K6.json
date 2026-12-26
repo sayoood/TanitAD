@@ -1,0 +1,80 @@
+{
+ "control": "K6-estimator",
+ "PASS": true,
+ "self_pair": {
+  "delta_x100": 0.0,
+  "wins": 0,
+  "ties": 2089,
+  "losses": 0,
+  "n": 2089,
+  "interval": {
+   "status": "OK",
+   "delta": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "n_clusters": 30,
+   "separated_log_name": false,
+   "drive_level": {
+    "status": "CANNOT-RULE",
+    "reason": "7 drives < floor 8"
+   },
+   "positive": false,
+   "negative": false,
+   "separated_scope": "log_name ONLY \u2014 the drive level CANNOT-RULE; state any claim as 'separated at the log level only' (SPEC \u00a75)"
+  }
+ },
+ "token_shuffled_pair": {
+  "delta_x100": -0.0,
+  "wins": 878,
+  "ties": 362,
+  "losses": 849,
+  "n": 2089,
+  "interval": {
+   "status": "OK",
+   "delta": 0.0,
+   "lo": -1.6213,
+   "hi": 1.5441,
+   "n_clusters": 30,
+   "separated_log_name": false,
+   "drive_level": {
+    "status": "CANNOT-RULE",
+    "reason": "7 drives < floor 8"
+   },
+   "positive": false,
+   "negative": false,
+   "separated_scope": "log_name ONLY \u2014 the drive level CANNOT-RULE; state any claim as 'separated at the log level only' (SPEC \u00a75)"
+  }
+ },
+ "n_tokens": 2089,
+ "n_logs": 30,
+ "inputs": {
+  "csv": [
+   "/home/nvidia/r8ns/nt/x2x3/sample/scores/r8sel_ema12478_R8_LEGAL/r8sel_ema12478_R8_LEGAL.csv",
+   "3c09b444a430fe7ef1cfa5640bad9f269aa33480bf93a96e104d5e6205f92358"
+  ],
+  "sample": [
+   "/home/nvidia/r8ns/navtrain/NAVTRAIN_SAMPLE_TOKENS.json",
+   "36ad357e00e6bd5342734b5c4ceb1f7e701537aeed842be30d4e5cce2ec63a91"
+  ],
+  "bars": [
+   "/home/nvidia/r8ns/code/pkg/code/navsim_bars8.py",
+   "dd8243bf2d5f020839d72b986092bc96be74a075ee8a9e6ca342eb29d89a1f0f"
+  ],
+  "ci": [
+   "/home/nvidia/r8ns/code/tree/taniteval/adapters/navsim_ci.py",
+   "00e0e39ef6cfc9de5b16212c0c91386099a085b8d780b24eebd9f10cea849285"
+  ]
+ },
+ "estimator": {
+  "cfg": {
+   "n_boot": 2000,
+   "seed": 0
+  },
+  "cluster": "log_name",
+  "sensitivity": "nuplan_drive",
+  "aggregation": "AGG_SINGLE_STAGE"
+ },
+ "tool": {
+  "nt_k6.py": "eeeb540d1a08da682925ab5ecc5d6934"
+ }
+}

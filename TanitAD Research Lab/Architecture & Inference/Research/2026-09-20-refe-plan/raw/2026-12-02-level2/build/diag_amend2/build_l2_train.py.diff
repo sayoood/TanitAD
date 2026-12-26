@@ -1,0 +1,90 @@
+diff --git a/build/l2_train.py b/build/l2_train.py
+index e53c828..8d432f1 100644
+--- a/build/l2_train.py
++++ b/build/l2_train.py
+@@ -37,7 +37,7 @@ LOSS_NAME = "qfocal"
+ OPT = {"name": "AdamW", "betas": (0.9, 0.999), "eps": 1e-8}            # registered (PREREG 3); only lr / weight decay / warmup are flags
+ TERMS = ("qfl_nc", "qfl_dac", "qfl_ep", "qfl_ttc", "qfl_c", "qfl_ddc")      # one term per output row of C1's score_head, in row order; equal weights, loss = their mean
+ # the gate's deliberate-regression arms (each must make the gate / the test FAIL); honoured only in gate mode
+-REGRESSION_ARMS = ("l2_fold_leak", "l2_trunk_leak", "l2_row_dropped", "l2_lr_drift", "l2_warmup_off", "l2_red_identity", "l2_wd_off", "l2_gamma_off", "l2_ep_hard", "l2_ckpt_nondet", "l2_eval_loads_c1")
++REGRESSION_ARMS = ("l2_fold_leak", "l2_trunk_leak", "l2_row_dropped", "l2_lr_drift", "l2_warmup_off", "l2_red_identity", "l2_wd_off", "l2_gamma_off", "l2_ep_hard", "l2_ckpt_nondet", "l2_eval_loads_c1", "l2_tf32_flipped", "l2_tf32_late")
+ 
+ 
+ @dataclasses.dataclass(slots=True)
+@@ -61,6 +61,7 @@ class L2Config:
+     red_seed: int
+     trunk_precision: str
+     scorer_precision: str
++    tf32: str
+     io_threads: int
+     device: str
+     smoke_steps: int
+@@ -75,7 +76,8 @@ def build_train_parser() -> argparse.ArgumentParser:
+     """The TRAIN flags (also the argv the launch gate binds: no sub-command token).  Every one is REQUIRED except the two gate-only switches."""
+     t = argparse.ArgumentParser(prog="l2_train.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     for flag, kw in (("--index", {}), ("--ckpt", {}), ("--ckpt-sha256", {}), ("--calib-table", {}), ("--out", {}), ("--arms", {}), ("--save-steps", {}), ("--trunk-precision", {"choices": ("bf16", "fp32")}),
+-                     ("--scorer-precision", {"choices": ("bf16", "fp32")}), ("--device", {}), ("--calib", {"choices": ("table", "baked")})):
++                     ("--scorer-precision", {"choices": ("bf16", "fp32")}), ("--device", {}), ("--calib", {"choices": ("table", "baked")}),
++                     ("--tf32", {"choices": C.TF32_MODES})):
+         t.add_argument(flag, required=True, **kw)
+     t.add_argument("--seed", type=int, required=True)
+     t.add_argument("--steps", type=int, required=True)
+@@ -94,7 +96,8 @@ def build_train_parser() -> argparse.ArgumentParser:
+ def build_oof_parser() -> argparse.ArgumentParser:
+     o = argparse.ArgumentParser(prog="l2_train.py oof", description="OOF scoring: ONE trunk pass, every saved step of every run, each token scored by its own fold model")
+     for flag, kw in (("--runs", {}), ("--index", {}), ("--ckpt", {}), ("--ckpt-sha256", {}), ("--calib-table", {}), ("--out", {}), ("--trunk-precision", {"choices": ("bf16", "fp32")}),
+-                     ("--scorer-precision", {"choices": ("bf16", "fp32")}), ("--device", {}), ("--calib", {"choices": ("table", "baked")})):
++                     ("--scorer-precision", {"choices": ("bf16", "fp32")}), ("--device", {}), ("--calib", {"choices": ("table", "baked")}),
++                     ("--tf32", {"choices": C.TF32_MODES})):
+         o.add_argument(flag, required=True, **kw)
+     o.add_argument("--oof-batch", type=int, required=True)
+     o.add_argument("--io-threads", type=int, required=True)
+@@ -109,7 +112,7 @@ def build_parser() -> argparse.ArgumentParser:           # kept for callers that
+ def build_config(a) -> L2Config:
+     return L2Config(index=a.index, ckpt=a.ckpt, ckpt_sha256=a.ckpt_sha256, calib_table=a.calib_table, calib=a.calib, out=a.out, seed=a.seed, arms=tuple(x for x in a.arms.split(",") if x),
+                     steps=a.steps, lr=a.lr, warmup=a.warmup, weight_decay=a.weight_decay, batch=a.batch, gamma=a.gamma, save_steps=_ints(a.save_steps), red_seed=a.red_seed,
+-                    trunk_precision=a.trunk_precision, scorer_precision=a.scorer_precision, io_threads=a.io_threads, device=a.device, smoke_steps=a.smoke_steps, build_only=bool(a.build_only))
++                    trunk_precision=a.trunk_precision, scorer_precision=a.scorer_precision, tf32=a.tf32, io_threads=a.io_threads, device=a.device, smoke_steps=a.smoke_steps, build_only=bool(a.build_only))
+ 
+ 
+ def check_config(cfg: L2Config) -> None:
+@@ -350,7 +353,7 @@ def built_record(cfg: L2Config, tr: L2Trainer, pool, red_info: dict, trunk_sha:
+             "n_params_in_optimizer_per_model": {k: int(sum(p.numel() for g in o.param_groups for p in g["params"])) for k, o in tr.opts.items()},
+             "red": red_info, "fold_of_log": {lg: int(f) for lg, f in sorted({(l, int(f)) for l, f in zip(pool.log, pool.fold)})},
+             "n_train_tokens": int(pool.n), "n_logs": int(len(set(pool.log))), "trunk_state_sha256_before": trunk_sha, "trunk_precision": cfg.trunk_precision,
+-            "scorer_precision": cfg.scorer_precision, "calib": cfg.calib, "ckpt_sha256": cfg.ckpt_sha256, "arm": regress,
++            "scorer_precision": cfg.scorer_precision, "tf32": cfg.tf32, "tf32_applied": C.read_tf32(), "calib": cfg.calib, "ckpt_sha256": cfg.ckpt_sha256, "arm": regress,
+             "gate_mode": "build" if cfg.build_only else ("smoke" if cfg.smoke_steps else None)}
+ 
+ 
+@@ -377,8 +380,14 @@ def run_train(argv: list) -> int:
+     torch.set_num_threads(max(1, int(cfg.io_threads)))
+     torch.manual_seed(cfg.seed)
+     dev = torch.device(cfg.device)
++    if regress == "l2_tf32_flipped":                                                                  # G-DVB regression: the OPPOSITE mode is applied, so the built flags differ from the argv
++        C.apply_tf32({"on": "off", "off": "on"}[cfg.tf32])
++    elif regress != "l2_tf32_late":
++        C.apply_tf32(cfg.tf32)                                                                       # AMENDMENT 2: at process start, BEFORE the model is built and before any forward
+     pool = C.Pool(cfg.index, verify_sha=True)
+     model, meta = C.load_c1(cfg.ckpt, cfg.ckpt_sha256, cfg.device)
++    if regress == "l2_tf32_late":                                                                    # order regression (tests only): applied AFTER the build
++        C.apply_tf32(cfg.tf32)
+     trunk_sha = C.state_sha256(model)
+     Y = pool.label_array()
+     Yarm, red_info = {}, {}
+@@ -556,6 +565,7 @@ def run_oof(argv: list) -> int:
+     import torch
+     a = build_oof_parser().parse_args(argv)
+     torch.set_num_threads(max(1, int(a.io_threads)))
++    tf32_applied = C.apply_tf32(a.tf32)                                                              # AMENDMENT 2: before the model is built and before any forward
+     pool = C.Pool(a.index, verify_sha=True)
+     model, _ = C.load_c1(a.ckpt, a.ckpt_sha256, a.device)
+     before = C.state_sha256(model)
+@@ -563,6 +573,7 @@ def run_oof(argv: list) -> int:
+     meta = oof_arrays(model, pool, a.runs.split(","), get_inputs, oof_batch=a.oof_batch, device=a.device, trunk_precision=a.trunk_precision, scorer_precision=a.scorer_precision, out=a.out,
+                       steps_wanted=set(_ints(a.oof_steps)))
+     meta["trunk_unchanged"] = before == C.state_sha256(model)
++    meta["tf32"], meta["tf32_applied"], meta["oof_batch"] = a.tf32, tf32_applied, a.oof_batch
+     (Path(a.out) / "oof_meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+     print("ZZL2_OOF_DONE", json.dumps({k: meta[k] for k in ("arms", "steps", "n", "trunk_unchanged")}), flush=True)
+     return 0

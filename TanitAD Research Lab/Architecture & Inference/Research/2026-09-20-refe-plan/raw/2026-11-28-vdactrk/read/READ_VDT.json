@@ -1,0 +1,145 @@
+{
+ "card_sha256_prefix": "099a429f",
+ "status": "PROVISIONAL (CTRL-T and the four families pending until `confirm`)",
+ "tier": "T1-class open loop, PDMS x 100 by table lookup on tr (harness-exact tracked sub-scores)",
+ "estimator": "p5c_read.Boot paired log-cluster, 10,000 draws, seed 20260927, 95 % percentile, 136 logs; answers 'another draw of logs' only (head variance: VT-r)",
+ "instruments_sha256": {
+  "safehead_data.py": "371a3f4a325340611fcac452deab908f86a23ce1816ee3901549c5e4afd78967",
+  "p5c_read.py": "766613a6ee46dd97e51df2a6e03b38ccfdf19d3688d9f15b42cc50e24046df91"
+ },
+ "dump_sha256": "9b132c226695b381d61308785c6e97cf683bac2675df25d50726d66a9ae6da4a",
+ "cal_sha256": "a77863df7a568609955f35e34972cfddde76056492b04a586d0a61cbff4f4d61",
+ "controls": {
+  "CTRL-SHA": {
+   "problems": [],
+   "table_sha256": {
+    "full_C1_s0of2.jsonl": "9d1239a250c021b89480b0079f2d66ac7b319a3eaee73c80a3deac208b89b42e",
+    "full_C1_s1of2.jsonl": "77588849ce5a3080e5ec941f71ba1b52f380fdc04d406849416e8c73c99a99d0"
+   },
+   "pass": true
+  },
+  "CTRL-SET": {
+   "n_tokens": 12146,
+   "in_table": 12146,
+   "n_logs": 136,
+   "pass": true
+  },
+  "CTRL-ID": {
+   "veto_off_eq_k_ship": 12146,
+   "n": 12146,
+   "c1_table_mean_x100": 92.55477798611808,
+   "all_drivable_by_m": {
+    "-1.0": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "-0.5": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "0.0": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "0.5": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "1.0": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "1.5": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "2.0": {
+     "changed": 0,
+     "delta_sum": 0.0
+    },
+    "3.0": {
+     "changed": 0,
+     "delta_sum": 0.0
+    }
+   },
+   "pass": true
+  },
+  "CTRL-PLAN": {
+   "tokens_matched": 12146,
+   "s_plan_bit_identical": true,
+   "k_ship_identical": true,
+   "pass": true
+  },
+  "G0-TRK-C1": {
+   "n_match": 777344,
+   "n_total": 777344,
+   "n_mismatch": 0,
+   "second_dump_bit_identical": true,
+   "second_dump_n_tokens": 100,
+   "source": "F:/vdactrk_trk_c1/verify/trk_verify.json",
+   "source_sha256": "518d56a3df51575bd44af1795e13651be8a55b23ba5509620c0663f21a2ffa3f",
+   "source_verdict": "PASS",
+   "derivation": "make_det_inputs.py: n_match=G0_TRK.n_equal, n_total=G0_TRK.n_proposals, second_dump_bit_identical=G0_TRK_DET all-true over 100 tokens",
+   "pass": true
+  },
+  "CTRL-DET": {
+   "n_second_pass_tokens": 238,
+   "bit_identical": true,
+   "pass": true
+  },
+  "C-SHUF": {
+   "iou_HT_SHUF": 0.4194355716211353,
+   "max": 0.5,
+   "pass": true
+  },
+  "C-FLIP": {
+   "pass": null,
+   "why": "HT-s0 is CAL-NULL: no m*_0 to evaluate at (outcome CAL-NULL decides)"
+  },
+  "CTRL-CAL": {
+   "cal_controls_failed": [],
+   "pass": true
+  }
+ },
+ "controls_failed": [],
+ "controls_pending": [
+  "C-FLIP"
+ ],
+ "K_ledger": {
+  "reads_this_card": [
+   "VT",
+   "VT-r",
+   "VT-SHUF",
+   "VT-0"
+  ],
+  "k_increment": 4,
+  "O-DAC-T": "already reported (FILTER_ORACLE.json), adds none"
+ },
+ "arms": {},
+ "margins": {
+  "m_star_0": null,
+  "m_star_1": null
+ },
+ "bars": {
+  "vt_pdms_hi": NaN,
+  "P1": false,
+  "P2": false,
+  "M": false,
+  "G": false,
+  "R": false,
+  "X_pass_P1": null,
+  "X": null,
+  "adverse_vt": []
+ },
+ "outcome": {
+  "outcome": "CAL-NULL",
+  "why": "no HC40 margin with a positive point gain for HT-s0; navtest is not read",
+  "next_arm": "HB (LoRA trunk copy for the head, P6 IoU +0.031) under its own card, and the agent-check line (D-VDAC-6) for NC",
+  "pending": [
+   "C-FLIP",
+   "CTRL-T",
+   "FAMILIES"
+  ]
+ },
+ "note": "navtest table arms not read: CAL-NULL (no navtest read)"
+}

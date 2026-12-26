@@ -1,0 +1,46 @@
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+{
+ "refuses_without_go_record_inproc": true,
+ "refuses_without_go_record_subprocess": true,
+ "runs_plan_in_order": true,
+ "no_step_names_a_label_cache": true,
+ "gpu_steps_are_smoke_and_train_only": true,
+ "gpu_steps_run_through_fastlock": true,
+ "train_steps_use_t9_arm_run": true,
+ "t7_gate_step_targets_t9_checker": true,
+ "done_dir_created_only_after_go": true,
+ "stops_at_first_failure": true,
+ "reaches_first_gpu_step_then_stops": true,
+ "go_record_reread_before_gpu": true,
+ "go_record_reread_before_training": true,
+ "dry_ok_green_accepted": true,
+ "dry_ok_stale_refused": true,
+ "dry_ok_t9_pins_failing_refused": true,
+ "dry_ok_t9_pins_absent_refused": true,
+ "dry_ok_other_failing_refused": true,
+ "smoke_ok_no_c5_refused": true,
+ "smoke_ok_green_accepted": true,
+ "smoke_ok_c5_fail_refused": true,
+ "smoke_ok_smoke_not_pass_refused": true,
+ "t8_gate_step_env_names_t9_checker": true,
+ "t7_gate_step_env_names_t9_checker": true
+}
+ZZ T9 CHAIN DRY TEST PASS
+M1 go check removed RED ['refuses_without_go_record_inproc']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M2 go not re-read before GPU RED ['go_record_reread_before_gpu']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M3 a label-cache step added RED ['runs_plan_in_order', 'no_step_names_a_label_cache']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M4 dry_ok freshness removed RED ['dry_ok_stale_refused']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M5 smoke does not read C5 RED ['smoke_ok_no_c5_refused', 'smoke_ok_c5_fail_refused']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M7 T8 gate step not aimed at the T9 checker RED ['t8_gate_step_env_names_t9_checker']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M8 go not re-read before training RED ['go_record_reread_before_training']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+M6 GPU step without the shared lock wrapper RED ['gpu_steps_run_through_fastlock']
+ZZ T9 CHAIN REFUSED ZZ no PI-go record C:/Users/Admin/t9kit_tmp/chain_dry/PI_GO_T9.json: the MM writes it after the PI's GPU go (never a kit tool)
+control (unmutated): {}
+ZZ T9 CHAIN DRY MUTANTS ALL RED, control green

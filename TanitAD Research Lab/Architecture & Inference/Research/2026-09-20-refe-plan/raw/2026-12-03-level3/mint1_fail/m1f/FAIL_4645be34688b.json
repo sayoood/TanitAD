@@ -1,0 +1,152 @@
+{
+ "binding": {
+  "argv": [
+   "--index",
+   "/workspace/refe/index_l3_pod.csv",
+   "--ckpt",
+   "/workspace/refe/ckpt/p5c/c1/model_final.pt",
+   "--ckpt-sha256",
+   "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4",
+   "--calib-table",
+   "/workspace/refe/smoke/calib_table_564.json",
+   "--calib",
+   "table",
+   "--out",
+   "/workspace/refe/run/l3_seed0",
+   "--seed",
+   "0",
+   "--arms",
+   "s0,red",
+   "--steps",
+   "2000",
+   "--lr",
+   "5e-05",
+   "--lora-lr",
+   "5e-05",
+   "--warmup",
+   "50",
+   "--weight-decay",
+   "0.01",
+   "--lora-weight-decay",
+   "0.0",
+   "--train-scene-proj",
+   "0",
+   "--batch",
+   "8",
+   "--micro-batch",
+   "1",
+   "--grad-ckpt",
+   "0",
+   "--gamma",
+   "2.0",
+   "--save-steps",
+   "0,250,500,1000,2000",
+   "--red-seed",
+   "20261127",
+   "--trunk-precision",
+   "fp32",
+   "--scorer-precision",
+   "fp32",
+   "--tf32",
+   "on",
+   "--io-threads",
+   "6",
+   "--device",
+   "cuda",
+   "--state-every",
+   "10",
+   "--unit-steps",
+   "20"
+  ],
+  "argv_sha256": "1c8d796c4363e310b6ad13c6bf2a492068b45962026cc5d1f67b83606dafef2b",
+  "commit": "4645be34688bdf878ac335d3c87b5a36889fafc2",
+  "data": {
+   "--calib-table": {
+    "bytes": 2336659,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "/workspace/refe/smoke/calib_table_564.json",
+    "sha256": "772c00abfd5070f7f6ecb648e45e7d422a3aeb3c5112ab12c43bbe5eb4a8ab6f"
+   },
+   "--ckpt": {
+    "bytes": 1288515000,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "/workspace/refe/ckpt/p5c/c1/model_final.pt",
+    "sha256": "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4"
+   },
+   "--index": {
+    "bytes": 4158521,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "/workspace/refe/index_l3_pod.csv",
+    "sha256": "2d555c7319502119ada7e2e1760f280125b1b639a5d38401d50059cd5775bfb2"
+   }
+  },
+  "data_sha256": "733bbacf703369ac346c16b513ee4bfc9d6bab1191fd2d730b1a12ff9bde04ea",
+  "gate_inputs": {},
+  "profile": "refe_level3_s0red",
+  "trainer": "refe/l3_train.py",
+  "tree_sha256": "c9879ce63a70233551edecd8839074e0a1a40de17173832d2a75654c64dce0be"
+ },
+ "checks": {
+  "G-CKPT": {
+   "evidence_sha256": "0b81fb2a67f85c3a1cd7ce64d2acf288f19d90e7faffa621200c0cde6b93e8c0",
+   "finished_utc": "2026-12-04T09:11:59Z",
+   "reasons": [
+    "determinism: two runs of the same argv differ"
+   ],
+   "status": "FAIL"
+  },
+  "G-CLOCK": {
+   "evidence_sha256": "aad7fcc3e5095b2aa2e08d2323729fb1d80775e4e42f091fa30a69959693b253",
+   "finished_utc": "2026-12-04T09:13:41Z",
+   "na_reason": "the label cache is fixed and sealed by sha256 (--index): there is no label clock",
+   "reasons": [
+    "the label cache is fixed and sealed by sha256 (--index): there is no label clock"
+   ],
+   "status": "PASS"
+  },
+  "G-DVB": {
+   "evidence_sha256": "2df8a377c4ae61ef8d4430926f9253b5e51d527b0a45941fb21f87f3009ce3da",
+   "finished_utc": "2026-12-04T02:34:01Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-EVAL": {
+   "evidence_sha256": "db18195a6708815f5bad67335a500b76af949c53ee452fd519e2587ee9fee457",
+   "finished_utc": "2026-12-04T03:38:22Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-HYG": {
+   "evidence_sha256": "dac1301446b7d3bc1e331d3a3de9fdeccd46ab4e8246b6db0808dbaf857650c0",
+   "finished_utc": "2026-12-04T02:33:51Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-LIVE": {
+   "evidence_sha256": "5ca7b51f1ac8d3fee0408a4bf217431d46af9b722e62823a9fbfa3ce33359a9b",
+   "finished_utc": "2026-12-04T03:38:22Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-SUITE": {
+   "evidence_sha256": "99162e66a888cecfe68913a97c99be3b871d90e7d7f4e7bd154a39e2a68a8072",
+   "finished_utc": "2026-12-04T09:13:41Z",
+   "reasons": [],
+   "status": "PASS"
+  }
+ },
+ "created_utc": "2026-12-04T09:13:42Z",
+ "gate_sha256": "4727dabba4ceee1e26263bc4fe6b6c0733896ad6e9f1ff57d82ca71a879e99a1",
+ "hmac_sha256": "08d60897cae4a74f3a9d22fc78568d2941b9fd4222fb38e3841fa2aeb6a37462",
+ "key_id": "56a24b538870caa9",
+ "kind": "launch-gate-token",
+ "reasons": [
+  "G-CKPT FAIL: determinism: two runs of the same argv differ",
+  "checks not PASS: ['G-CKPT']"
+ ],
+ "schema": "tanitad.launch_gate/1",
+ "verdict": "FAIL"
+}

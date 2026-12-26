@@ -1,0 +1,68 @@
+{
+ "table_sha256": {
+  "proposals_sha256": "b258e50a722101c090861c6f1f0c26d05b38de966fffeb84f0ea17c3dce95007",
+  "full_C1_s0of2.jsonl": "9d1239a250c021b89480b0079f2d66ac7b319a3eaee73c80a3deac208b89b42e",
+  "full_C1_s1of2.jsonl": "77588849ce5a3080e5ec941f71ba1b52f380fdc04d406849416e8c73c99a99d0"
+ },
+ "n_parts": 50,
+ "partial_mode": false,
+ "tokens_covered": 12146,
+ "tokens_expected": 12146,
+ "G0_TRK": {
+  "n_proposals": 777344,
+  "n_equal": 777344,
+  "n_mismatch": 0,
+  "expected_n_if_full": 777344,
+  "mismatches": [],
+  "pass": true
+ },
+ "corner_rebuild_check": {
+  "n_tokens": 20,
+  "max_abs_diff_m": 0.0,
+  "pass": true
+ },
+ "tracked_corner_array_sha256": {
+  "sha256": "446391ec50a9a1201ba2ba2a6a953662c2ccbf0af8399cafb9baca3efc56bf1c",
+  "dtype": "float64",
+  "shape": [
+   12146,
+   64,
+   41,
+   4,
+   2
+  ],
+  "frame": "t0 rear-axle (ego), table token order"
+ },
+ "tracked_xyh_array_sha256": "35ef607fb77fc8ead9eb46b111d17be8d81266ec16672f4939b2bae071dc1e50",
+ "C_TRK_LIVE": {
+  "n_proposals": 777344,
+  "disp_threshold_m": 0.01,
+  "share_max_point_disp_gt_thr": 1.0,
+  "n_gt_thr": 777344,
+  "max_disp_m": 5.8156960115368905,
+  "median_disp_m": 0.6375557604852303,
+  "share_d0_ne_d1": 0.049975300510456115,
+  "n_d0_ne_d1": 38848,
+  "note": "d1 = NAVSIM DAC rule on RAW states, d0 on TRACKED states, same polygons; the veto-verdict share under the TRUE field is this d0!=d1 share. Pose-only (AUXVETO constants) comparison is the reader's.",
+  "pass": true
+ },
+ "trk20_check": {
+  "skipped": false,
+  "n_tokens": 12146,
+  "max_abs_diff_xy_m": 2.4242465741508568e-06,
+  "share_xy_diff_gt_1e-4": 0.0,
+  "max_abs_diff_heading_rad_mod_2pi": 7.757774556083064e-08,
+  "note": "trk20 is float32 (rel. eps ~6e-8 * |x|<=~100 m => ~1e-5 m); heading compared modulo 2pi"
+ },
+ "G0_TRK_DET": {
+  "n_tokens_required": 100,
+  "n_compared": 100,
+  "missing_in_det_or_full": [],
+  "states_bit_identical": true,
+  "d0_bit_identical": true,
+  "corner_sha256_full_subset": "6c24d70fc635117ae291f5c3ae3dd59a243319ce943bfc270ccdff3addee9cc4",
+  "corner_sha256_det": "6c24d70fc635117ae291f5c3ae3dd59a243319ce943bfc270ccdff3addee9cc4",
+  "pass": true
+ },
+ "verdict": "PASS"
+}

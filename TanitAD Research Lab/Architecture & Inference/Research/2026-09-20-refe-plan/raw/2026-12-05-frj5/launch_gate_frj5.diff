@@ -1,0 +1,87 @@
+--- src/launch_gate_tip.py	2026-12-05 09:41:20.000000000 +0100
++++ work/launch_gate_frj5.py	2026-12-05 09:53:16.000000000 +0100
+@@ -566,6 +566,75 @@
+     return out
+ 
+ 
++# ============================================================================================ F-RJ5 (MM prep 2026-12-05): P7's FULL schedule trained on C1's label table from step 0
++# ONE profile, `refe_frj5`, cloned from `refe_p7` (not edited): argv(F-RJ5) - argv(P7) = {--traj-label-table, --out, and --batch/--accum IF the pod's micro-batch differs from P7's 4 x 64}.
++# From scratch (no --init-from: refe_p7 forbids it), 25 scene-epochs, 9,075 steps, lr 2e-4, the P7.1 head + yaw table + session reserve exactly as P7 (G-RESERVE kept).  Pins: the table's sha256 and
++# rank policy are C1's (P5C_LABEL_TABLE_SHA256 / P5C_RANK_POLICY).  G-LIVE (h) (table reaches item[3] and nothing else) is routed by `frj5_rules` to gate_checks.p5c_live_rows with (f) skipped (no base).
++FRJ5_MICRO_BATCH = 1                 # ESTIMATED to fit a 24 GB A5000 (NOT measured; P7/C1 ran 4 on a 48 GB L40 at 41.2 GB peak): the MM sets this from the on-pod G-LIVE-MEM probe
++FRJ5_ACCUM = 256 // FRJ5_MICRO_BATCH
++FRJ5_PATH_FLAGS = P5C_PATH_FLAGS + ("--aux-drv-labels",)
++FRJ5_DEFAULT_PATHS = {"targets": "/workspace/refe/data/refe_navtrain/train_grow_cmd_3c_p7", "images": "/workspace/refe/data/navtrain_pixels",
++                      "calib": "/workspace/refe/data/refe_p7/p7_reserve/calib/calib_table.json", "metric_cache": "/workspace/refe/data/refe_navtrain/metric_cache",
++                      "ego_yaw_table": "/workspace/refe/data/refe_navtrain/ego_yaw_navtrain.json.gz", "aux_labels": "/workspace/refe/data/refe_navtrain/aux_label_store_p7",
++                      "traj_label_table": "/workspace/refe/data/p5c_label_a33/P5C_label_table_p5r-rj5_rank0.json.gz", "out": "/workspace/refe/runs/frj5", "label_workers": "5"}
++
++
++def frj5_argv(paths: dict | None = None, micro_batch: int | None = None) -> list:
++    """The arm's launch argv TEMPLATE: P7's real argv (p7_pod.sh ARGS = raw/2026-11-17-field-p7/raw/p7_config/config_p7_reserve_head.json) + `--traj-label-table`.  Paths and --label-workers are the pod's."""
++    P = dict(FRJ5_DEFAULT_PATHS, **(paths or {}))
++    mb = FRJ5_MICRO_BATCH if micro_batch is None else micro_batch
++    return ["--backbone", "vitl16", "--targets", P["targets"], "--images", P["images"], "--calib", P["calib"], "--metric-cache", P["metric_cache"], "--scorer-sees-trunk",
++            "--yaw-wrap", "off", "--nav-mode", "command", "--labeller", "online", "--label-workers", P["label_workers"], "--label-chunks", "2",
++            "--epochs", "25", "--epoch-unit", "scenes", "--batch", str(mb), "--accum", str(256 // mb), "--lr", "2e-4", "--weight-decay", "0.01", "--amp", "bf16", "--score-w", "0.1",
++            "--aux-drv", "--w-aux-drv", "0.1", "--aux-drv-tap", "visual", "--aux-drv-depth", "2", "--aux-drv-feed", "off", "--aux-drv-labels", P["aux_labels"], "--w-field", "0.0",
++            "--ego-yaw-table", P["ego_yaw_table"], "--traj-label-table", P["traj_label_table"],
++            "--tf32", "--compile", "--workers", "2", "--log-every", "1", "--ckpt-every-min", "20", "--out", P["out"], "--resume"]
++
++
++def frj5_profile() -> dict:
++    p7 = PROFILES["refe_p7"]
++    req = dict(p7["required_flags"])
++    req.update({"--batch": str(FRJ5_MICRO_BATCH), "--accum": str(FRJ5_ACCUM), "--traj-label-table": None})
++    prof = {**p7, "name": "refe_frj5", "frj5_rules": True, "data_flags": p7["data_flags"] + ("--traj-label-table",), "required_flags": req,
++            "traj_label_required": True, "traj_label_sha256": P5C_LABEL_TABLE_SHA256, "traj_label_rank_policy": P5C_RANK_POLICY,
++            "ckpt_micro_batch": min(p7.get("ckpt_micro_batch", 2), FRJ5_MICRO_BATCH)}
++    return prof
++
++
++PROFILES["refe_frj5"] = frj5_profile()
++
++
++def frj5_refusals(prof: dict, argv: list) -> list:
++    """What `required_flags` cannot say: the flag SET and every non-path lever equal the template (P7's argv + the table), the table pins are registered and equal C1's, a fresh --out."""
++    out, name = [], prof["name"]
++    if not _p5c_hex64(prof.get("traj_label_sha256")) or prof.get("traj_label_sha256") != P5C_LABEL_TABLE_SHA256:
++        out.append(f"{name}: the label table pin is not C1's registered sha256 ({prof.get('traj_label_sha256')!r})")
++    if prof.get("traj_label_rank_policy") != P5C_RANK_POLICY:
++        out.append(f"{name}: the table's rank policy pin is {prof.get('traj_label_rank_policy')!r}, C1's is {P5C_RANK_POLICY!r}")
++    want = {f: v for f, v in GT.flag_pairs(frj5_argv(micro_batch=FRJ5_MICRO_BATCH))}
++    got: dict = {}
++    for f, v in GT.flag_pairs(argv):
++        got.setdefault(f, []).append(v)
++    for f in sorted(set(want) - set(got) - {"--resume"}):
++        out.append(f"{name}: the argv does not carry {f}, which F-RJ5's argv carries (P7's argv + the table: nothing dropped)")
++    for f in sorted(set(got) - set(want) - {"--resume"}):
++        out.append(f"{name}: the argv carries {f} {' '.join(got[f][0])}, which F-RJ5's argv does not (it differs from P7 by the table, --out and the micro-batch split alone)")
++    for f, vs in sorted(got.items()):
++        if len(vs) > 1:
++            out.append(f"{name}: {f} is carried {len(vs)} times")
++        elif f in want and f not in FRJ5_PATH_FLAGS and f != "--resume":
++            w, g = want[f], vs[0]
++            same = len(w) == len(g) and all((float(a) == float(b)) if re.fullmatch(r"-?[0-9.eE+-]+", a) and re.fullmatch(r"-?[0-9.eE+-]+", b) else a == b for a, b in zip(w, g))
++            if not same:
++                out.append(f"{name}: F-RJ5 fixes {f} {' '.join(w)}; the argv has {f} {' '.join(g)}")
++    if "--init-from" in argv:
++        out.append(f"{name}: F-RJ5 trains from scratch; --init-from is refused")
++    ow = (GT.flag_values(argv, "--out") or [None])[0]
++    if ow and (Path(str(ow)) / "ckpt_last.pt").exists() and "--resume" not in argv:
++        out.append(f"{name}: --out {ow} already holds ckpt_last.pt without --resume")
++    return out
++
++
+ # ============================================================================================ P7-graft field-loss arms F and C (PREREG_AUX_FIELD_LOSS_P7_DRAFT; gaps G1, G2, G6 of LAUNCH_GATE_GAPS_FIELDP7.md)
+ # TWO profiles, cloned from `refe_p5c_c0` (the P5-C machinery; no profile above is edited): `refe_field_p7` = F (`--w-field` EXACTLY FIELD_P7_W) and `refe_field_p7_ctrl` = C (`--w-field` EXACTLY 0.0), the P7 graft
+ # at the P5-C recipe (P7 base, 2,000 steps, lr 5e-5, no head, no label table) plus the field flags.  C is F's OWN control, NOT P5-C's C0 (C0 carries no --field-labels).  The template is `p7field_argv(arm)`:
+@@ -1549,6 +1618,8 @@
+         out += p7field_refusals(prof, argv)
+     if prof.get("scorerft_rules"):
+         out += scorerft_refusals(prof, argv)
++    if prof.get("frj5_rules"):
++        out += frj5_refusals(prof, argv)
+     if prof.get("safehead_rules"):                       # L2 SAFE-HEAD: the exact flag set, G-DVB coverage of every parser dest, a fresh --out
+         out += SHG.refusals(prof, argv)
+     if prof.get("vdt_rules"):                            # VDAC-TRK head trainer: the same rules for refe/vdt_train.py

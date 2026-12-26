@@ -1,0 +1,60 @@
+== DRY rehearsal 1: eligible world (SS_s0@500, SS_s1@250, L2p_s0@250 => comparator L2p; Level 2 NULL-CV => D_dev POOL form); DRY=1 DRY_STUB=seam,score; 20-token fixture; numbers decide nothing ==
+ZZFX_BUILD_OK C:/Users/Admin/ss_read_tmp/dry/world
+[2026-12-06T19:40:35Z] SSPOOL NAVTEST CHAIN start pid 137618 DRY=1 RUN=C:/Users/Admin/ss_read_tmp/dry/chainrun DATA=C:/Users/Admin/ss_read_tmp/dry/world/data
+[2026-12-06T19:40:35Z] pod markers: DONE_S0 yes CHAIN.FAILED no
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 6000 3600 -- C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/simscale/read/ssp_oof_paired.py --index C:/Users/Admin/ss_read_tmp/dry/world/index_l2_unused.csv --pair s0 C:/Users/Admin/ss_read_tmp/dry/chainrun/pod/oof_ss_s0red s0 C:/Users/Admin/ss_read_tmp/dry/chainrun/pod/cv_select_ss_s0red_s0.json C:/Users/Admin/ss_read_tmp/dry/chainrun/pod/oof_l2p_s0red s0 C:/Users/Admin/ss_read_tmp/dry/chainrun/pod/cv_select_l2p_s0red_s0.json --pair red C:/Users/Admin/ss_read_tmp/dry/chainrun/pod/oof_ss_s0red red C:/Users/Admin/ss_read_tmp/dry/chai
+[2026-12-06T19:40:36Z] gate rc 0: ZZSSNAV_GATE {"verdict": "ELIGIBLE", "ss_s0": {"step": 500, "eligible": true, "eligible_steps": [500]}, "comp0": "l2p_s0", "comp1": "l2p_s1", "d_dev_form": "pool", "scorers": ["l2p_s0", "l2p_s1", "ss_s0", "ss_s1"]}
+[2026-12-06T19:40:37Z] gate: comp0=l2p_s0 d_dev_form=pool scorers: --scorer l2p_s0=C:\Users\Admin\ss_read_tmp\dry\chainrun\pod\run_l2p_s0red\ckpt\step00250.pt::s0 --scorer l2p_s1=C:\Users\Admin\ss_read_tmp\dry\chainrun\pod\run_l2p_s1\ckpt\step00500.pt::s1 --scorer ss_s0=C:\Users\Admin\ss_read_tmp\dry\chainrun\pod\run_ss_s0red\ckpt\step00500.pt::s0 --scorer ss_s1=C:\Users\Admin\ss_read_tmp\dry\chainrun\pod\run_ss_s1\ckpt\step00250.pt::s1
+[2026-12-06T19:40:40Z] DRY: banked-seam sha pins skipped (fixture)
+[2026-12-06T19:40:40Z] START checks PASS: trunk=fp32 scorer=fp32 tf32=on (card 3: setting (b), pinned, no sweep) comp0=l2p_s0
+[2026-12-06T19:40:41Z] hold check: HOLD absent; GAP window closed
+[2026-12-06T19:40:41Z] DRY_STUB seam: the fixture's fake planner runs the REAL ssp_select.install on the fixture tokens
+[2026-12-06T19:40:44Z] memgate arms: commit free 12078 MB (need >= 6000 on 3 consecutive checks)
+[2026-12-06T19:41:05Z] ARMS DONE: ZZSSNAV_ARMS PASS {"det": "PASS", "identity": "PASS", "switch": {"l2p_s0": 20, "l2p_s1": 20, "ss_s0": 20, "ss_s1": 20}, "built": ["l2p_s0", "l2p_s1", "ss_s0", "ss_s1"]}
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 3000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_read_prep.py convert --arm SSs0=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_ss_s0.npz,C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_ss_s0.proposals.npz L2ps0=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_l2p_s0.npz,C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_l2p_s0.proposals.npz --outdir C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/plans_ss_s0   > C:/Use
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 3000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_tactical.py --seam C1=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_ss_s0.npz C0=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_l2p_s0.npz base=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_p5c_c0.npz --dump C1=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_ss_s0.proposals.npz --out C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/tactical_ss_s0.json   > C:/Users/
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 3000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/instruments/strategic_family.py read --arm SSs0=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_ss_s0.npz --base L2ps0=C:/Users/Admin/ss_read_tmp/dry/world/data/seams/stage2_l2p_s0.npz --out C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/strategic_SSs0_vs_L2ps0.json   > C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/logs/read_strat.log
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 7000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_read_prep.py score --plans-dir C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/plans_ss_s0 --out-dir C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/pass1_ss_s0 --procs 2 --python C:/Users/Admin/navsim-crun/venv/Scripts/python.exe   > C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/logs/read_score1.log
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 3000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_read_prep.py identity --rows C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/pass1_ss_s0/rows_s*.jsonl --arm SSs0 --csv C:/Users/Admin/ss_read_tmp/dry/world/data/score/refe_stage2_ss_s0/refe_stage2_ss_s0.csv --plans C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/plans_ss_s0/plans_SSs0.npz --out C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/identity_SSs0.json   > C:/Users/Admin/ss_read_
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 3000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_read_prep.py identity --rows C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/pass1_ss_s0/rows_s*.jsonl --arm L2ps0 --csv C:/Users/Admin/ss_read_tmp/dry/world/data/score/refe_stage2_l2p_s0/refe_stage2_l2p_s0.csv --plans C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/plans_ss_s0/plans_L2ps0.npz --out C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/identity_L2ps0.json   > C:/Users/Admin/ss_
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 4000 21600 -- C:/Users/Admin/venvs/tanitad/Scripts/python.exe F:/TanitAD_p5cread_tip/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/eval/p5c/p5c_families.py --rows C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/pass1_ss_s0/rows_s*.jsonl --arms SSs0 L2ps0 --pairs SSs0:L2ps0 --out-dir C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out/families_ss_s0 --python C:/Users/Admin/navsim-crun/venv/Scripts/python.exe --repo F:/TanitAD_p5cread_tip   > C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/logs/read_families.log
+[2026-12-06T19:41:07Z] RUN reader (always; cheap)
+[2026-12-06T19:41:07Z] DRY reader rc 0: SS-NAVTEST-READ REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing n=20 logs=4 D0=-8.7734 [-17.9452, +2.1157] D1=+13.9554 [-2.1809, +33.3189] F=None D_dev_form=pool outcome=ADVERSE P1=False P2=None G=False R=False T=True D=True level=38.3851 [33.8912, 43.1762] BELOW GOAL; controls CTRL-REPRO=PENDING,CTRL-REPRO-SS=PENDING,CTRL-JUDGE-ALIGN=PENDING,PRE-CHECK-l2p=PENDING,PRE-CHECK-
+[2026-12-06T19:41:07Z] DRY complete: seam / harness were fixture stubs or printed; pass-1 / families printed (reader shows them PENDING)
+chain rc 0
+C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/markers:
+ARMS.DONE
+SCORE_l2p_s0.DONE
+SCORE_l2p_s1.DONE
+SCORE_ss_s0.DONE
+SCORE_ss_s1.DONE
+SEAM.DONE
+START.DONE
+WAIT.DONE
+
+C:/Users/Admin/ss_read_tmp/dry/chainrun/navtest/out:
+VERDICT_SS.txt
+ctrl_det.json
+gate.json
+pass1_ss_s0
+picks.npz
+read_SS.json
+report_SS.txt
+
+== DRY rehearsal 2: --null-cv world (SS_s0 chose step 0) ==
+ZZFX_BUILD_OK C:/Users/Admin/ss_read_tmp/dry_null/world
+[2026-12-06T19:40:31Z] SSPOOL NAVTEST CHAIN start pid 137561 DRY=1 RUN=C:/Users/Admin/ss_read_tmp/dry_null/chainrun DATA=C:/Users/Admin/ss_read_tmp/dry_null/world/data
+[2026-12-06T19:40:31Z] pod markers: DONE_S0 yes CHAIN.FAILED no
+DRY WOULD RUN: C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/mm/commitlog/cgate.py 6000 3600 -- C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe -I E:/Projects/TanitAD-artifacts/simscale/read/ssp_oof_paired.py --index C:/Users/Admin/ss_read_tmp/dry_null/world/index_l2_unused.csv --pair s0 C:/Users/Admin/ss_read_tmp/dry_null/chainrun/pod/oof_ss_s0red s0 C:/Users/Admin/ss_read_tmp/dry_null/chainrun/pod/cv_select_ss_s0red_s0.json C:/Users/Admin/ss_read_tmp/dry_null/chainrun/pod/oof_l2p_s0red s0 C:/Users/Admin/ss_read_tmp/dry_null/chainrun/pod/cv_select_l2p_s0red_s0.json --pair red C:/Users/Admin/ss_read_tmp/dry_null/chainrun/pod/oof_ss_s0red red C:/Us
+[2026-12-06T19:40:32Z] gate rc 10: ZZSSNAV_GATE {"verdict": "NULL-CV", "ss_s0": {"step": 0, "eligible": false, "eligible_steps": []}, "comp0": "l2p_s0", "comp1": "l2p_s1", "d_dev_form": "pool", "scorers": []}
+[2026-12-06T19:40:32Z] NULL-CV verdict: SS-NAVTEST-READ outcome=NULL-CV (navtest not read) ss_s0 chosen_step=0 eligible=[] next=card 9, first rule that matches: {"rule": 4, "arm": null, "why": "REGRET-L2 on the SS_s0 pick is not available (no oof_paired.json): rule 4 undecided"}
+[2026-12-06T19:40:32Z] NULL-CV: SS_s0 is not CV-eligible. Navtest was NOT opened; s1 is not trained (R7). CHAIN ends here (rc 0).
+chain rc 0
+C:/Users/Admin/ss_read_tmp/dry_null/chainrun/navtest/markers:
+NULL_CV.DONE
+WAIT.DONE
+
+C:/Users/Admin/ss_read_tmp/dry_null/chainrun/navtest/out:
+VERDICT_SS.txt
+gate.json
+read_SS.json

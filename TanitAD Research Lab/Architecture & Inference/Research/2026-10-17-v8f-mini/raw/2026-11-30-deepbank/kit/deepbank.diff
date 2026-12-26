@@ -1,0 +1,104 @@
+140c140
+<     def __init__(self, *, store, J, ds_log, ds_own, proxy, hmax, tick0_check=True):
+---
+>     def __init__(self, *, store, J, ds_log, ds_own, proxy, hmax, tick0_check=True, ticks=None):
+141a142,143
+>         self.ticks = tuple(G.TICKS) if ticks is None else tuple(ticks)                 # DEEPBANK: --ticks; the default IS G.TICKS (today's bank)
+>         self.n_roll = H // ROLL["replan_steps"]                                        # the rollout's own tick count (3): tick n_roll is the state AFTER the last commit, which the hook never sees
+148c150
+<         if n in G.TICKS:
+---
+>         if n in self.ticks:
+153c155
+<         if n == max(G.TICKS):
+---
+>         if n == max(self.ticks) and n < self.n_roll:                                   # the last tick the loop reaches: stop before committing it. A tick == n_roll is taken after the loop (rollout_chunk)
+178c180
+< def rollout_chunk(chunk, *, planner, store, tracks, J, ds_log, ds_own, proxy, hmax, device="cpu", tick0_check=True, state_cls=None):
+---
+> def rollout_chunk(chunk, *, planner, store, tracks, J, ds_log, ds_own, proxy, hmax, device="cpu", tick0_check=True, state_cls=None, ticks=None):
+181c183,184
+<     cap = Capture(store=store, J=J, ds_log=ds_log, ds_own=ds_own, proxy=proxy, hmax=hmax, tick0_check=tick0_check)
+---
+>     ticks = tuple(G.TICKS) if ticks is None else tuple(ticks)
+>     cap = Capture(store=store, J=J, ds_log=ds_log, ds_own=ds_own, proxy=proxy, hmax=hmax, tick0_check=tick0_check, ticks=ticks)
+183c186
+<         T1.rollout(TwoTickPlanner(planner), states, ds_own, proxy, m=ROLL["replan_steps"], schedule=ROLL["schedule"], scene=ROLL["scene"], limit=ROLL["limit"], device=device,
+---
+>         T1.rollout(TwoTickPlanner(planner, n_forward=max(ticks)), states, ds_own, proxy, m=ROLL["replan_steps"], schedule=ROLL["schedule"], scene=ROLL["scene"], limit=ROLL["limit"], device=device,
+188c191,193
+<         raise RuntimeError("the rollout ended without reaching the last bank tick")
+---
+>         if max(ticks) != cap.n_roll:
+>             raise RuntimeError("the rollout ended without reaching the last bank tick")
+>         cap(cap.n_roll, None, None, states)                       # DEEPBANK tick 3 (j = t0 + 30): the state after the tick-2 plan was committed; the loop ends there, so the hook is called once more by hand
+202c207
+< def run_windows(wins, *, planner_factory, store, tracks, J, ds_log, ds_own, proxy, hmax, batch=32, device="cpu", replay_chunks=(), tick0_check=True, state_cls=None, log=None, kb5=None):
+---
+> def run_windows(wins, *, planner_factory, store, tracks, J, ds_log, ds_own, proxy, hmax, batch=32, device="cpu", replay_chunks=(), tick0_check=True, state_cls=None, log=None, kb5=None, ticks=None):
+207c212
+<     kw = dict(store=store, tracks=tracks, J=J, ds_log=ds_log, ds_own=ds_own, proxy=proxy, hmax=hmax, device=device, tick0_check=tick0_check, state_cls=state_cls)
+---
+>     kw = dict(store=store, tracks=tracks, J=J, ds_log=ds_log, ds_own=ds_own, proxy=proxy, hmax=hmax, device=device, tick0_check=tick0_check, state_cls=state_cls, ticks=ticks)
+242c247,259
+< def check_readable_rows(cfg):
+---
+> def parse_ticks(text) -> tuple:
+>     """DEEPBANK ``--ticks``: the ticks of the m = 10 rollout kept as own states. Default ``1,2`` = ``G.TICKS`` = today's bank. A tick is 1..H // m (3): tick 3 (j = t0 + 30) is the state after the last commit."""
+>     try:
+>         t = tuple(sorted({int(x) for x in str(text).split(",") if x.strip() != ""}))
+>     except ValueError:
+>         raise SystemExit(f"REFUSED: --ticks {text!r} is not a comma-separated list of integers")
+>     top = H // G.REPLAN_STEPS
+>     if not t or any(x < 1 or x > top for x in t):
+>         raise SystemExit(f"REFUSED: --ticks {text!r}: every tick must be in 1..{top} (tick 0 is the logged state, never an own state; the rollout has {top} ticks)")
+>     return t
+> 
+> 
+> def check_readable_rows(cfg, ticks=None):
+244c261
+<     j_min = D.effective_window_start(cfg.hist, cfg.window_start) + G.REPLAN_STEPS * min(G.TICKS)
+---
+>     j_min = D.effective_window_start(cfg.hist, cfg.window_start) + G.REPLAN_STEPS * min(G.TICKS if ticks is None else ticks)
+279a297,298
+>     ticks = parse_ticks(getattr(a, "ticks", "1,2"))
+>     ticks_rec = None if ticks == tuple(G.TICKS) else list(ticks)   # DEEPBANK: written ONLY for a non-default depth, so a default bank is byte-identical to today's
+282c301
+<     rows = check_readable_rows(cfg)
+---
+>     rows = check_readable_rows(cfg, ticks)
+306c325
+<             "chunks": n_chunks, "batch": a.batch, "est_records": 2 * len(wins_shard), "est_shard_bytes": 2 * len(wins_shard) * (cfg.hmax * (8 * 4 + 3 * 8 + 8) + 3 * 8 + 48),
+---
+>             "chunks": n_chunks, "batch": a.batch, "est_records": len(ticks) * len(wins_shard), "est_shard_bytes": len(ticks) * len(wins_shard) * (cfg.hmax * (8 * 4 + 3 * 8 + 8) + 3 * 8 + 48),
+308c327
+<             "readable_rows": rows, "device": str(device), **({} if gen_rec is None else {"generator": gen_rec})}
+---
+>             "readable_rows": rows, "device": str(device), **({} if gen_rec is None else {"generator": gen_rec}), **({} if ticks_rec is None else {"ticks": ticks_rec})}
+322c341
+<                                          hmax=cfg.hmax, batch=a.batch, device=device, replay_chunks=replay_chunks, log=log, kb5=kb5)
+---
+>                                          hmax=cfg.hmax, batch=a.batch, device=device, replay_chunks=replay_chunks, log=log, kb5=kb5, ticks=ticks)
+329c348
+<               "rollout": G.ROLLOUT, **({} if gen_rec is None else {"generator": gen_rec}), "constants": G.constants(), "constants_sha256": G.constants_sha256(), "thresholds_file_sha256": G.sha256_file(thr) if os.path.exists(thr) else None,
+---
+>               "rollout": G.ROLLOUT, **({} if gen_rec is None else {"generator": gen_rec}), **({} if ticks_rec is None else {"ticks": ticks_rec}), "constants": G.constants(), "constants_sha256": G.constants_sha256(), "thresholds_file_sha256": G.sha256_file(thr) if os.path.exists(thr) else None,
+336c355
+<     by_tick = {str(t): {G.REASONS[i]: int(((arrays["tick"] == t) & (arrays["reason"] == i)).sum()) for i in range(len(G.REASONS))} for t in G.TICKS}
+---
+>     by_tick = {str(t): {G.REASONS[i]: int(((arrays["tick"] == t) & (arrays["reason"] == i)).sum()) for i in range(len(G.REASONS))} for t in ticks}
+344c363
+<     prov = {"schema": G.SCHEMA, "kind": "shard", "created_unix": time.time(), "argv": sys.argv, "plan": plan, **({} if gen_rec is None else {"generator": gen_rec}), "inputs": inputs, "tool_sha256": {f: G.sha256_file(os.path.join(REPO, f)) for f in TOOL_FILES if os.path.exists(os.path.join(REPO, f))},
+---
+>     prov = {"schema": G.SCHEMA, "kind": "shard", "created_unix": time.time(), "argv": sys.argv, "plan": plan, **({} if gen_rec is None else {"generator": gen_rec}), **({} if ticks_rec is None else {"ticks": ticks_rec}), "inputs": inputs, "tool_sha256": {f: G.sha256_file(os.path.join(REPO, f)) for f in TOOL_FILES if os.path.exists(os.path.join(REPO, f))},
+405c424
+<     by_tick = {t: {r: sum(p["reasons_by_tick"][t][r] for p in provs) for r in G.REASONS} for t in map(str, G.TICKS)}
+---
+>     by_tick = {t: {r: sum(p["reasons_by_tick"][t][r] for p in provs) for r in G.REASONS} for t in map(str, common.get("ticks", G.TICKS))}
+411c430
+<                    "n_records": man["n_records"], "coverage": cov, "reasons_by_tick": by_tick, "partial": man["partial"], "controls": controls, **({"generator": common["generator"]} if "generator" in common else {}),
+---
+>                    "n_records": man["n_records"], "coverage": cov, "reasons_by_tick": by_tick, "partial": man["partial"], "controls": controls, **({"generator": common["generator"]} if "generator" in common else {}), **({"ticks": common["ticks"]} if "ticks" in common else {}),
+455a475,476
+>     g.add_argument("--ticks", default="1,2", help="DEEPBANK: the ticks of the m = 10 rollout kept as own states (j = t0 + 10 x tick). 1,2 (default) = today's bank, byte for byte; 1,2,3 adds the 6.0 s state (j = t0 + 30), at the "
+>                                                   "cost of one more model forward per window. Recorded in the header (key `ticks`) only when not the default")

@@ -1,0 +1,358 @@
+{
+ "schema": "trainfit-v1",
+ "prereg": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/trainfit/PREREG_TRAINFIT.md",
+ "start_utc": "2026-12-06T14:17:12Z",
+ "arms": [
+  "T6",
+  "T8"
+ ],
+ "cap": 3000,
+ "max_batches": 1500,
+ "max_clips": 0,
+ "mutant": {
+  "deleted_line_no": 650,
+  "deleted_line": "gt[rows[hm]] = torch.from_numpy(lab).to(dev).to(gt.dtype)                                      # the ONE line that insta"
+ },
+ "seeds": {
+  "0": {
+   "n_batches": 357,
+   "counts_uncapped_by_tick": {
+    "1": 3020,
+    "2": 3007,
+    "3": 3002
+   },
+   "models": {
+    "T6": {
+     "ckpt": "C:/Users/Admin/lever3/runs/T6_s0/train/ckpt_last.pt",
+     "step": 3000,
+     "arm": "M2b",
+     "seed": 0
+    },
+    "T8": {
+     "ckpt": "C:/Users/Admin/lever3/runs/T8_s0/train/ckpt_last.pt",
+     "step": 3000,
+     "arm": "M2b",
+     "seed": 0
+    }
+   },
+   "kept_by_tick": {
+    "1": 3000,
+    "2": 3000,
+    "3": 3000
+   },
+   "bank_sha256": "416b873352777ad365ece33ad91fecd9902fb73a5e9f05c61e9e64e2ba3ab082",
+   "C_B_i": {
+    "bit_equal": true,
+    "differs_from_human_rows": 12,
+    "n": 32,
+    "pass": true
+   },
+   "C_C_mutant_on_C_B_i": {
+    "bit_equal": false,
+    "differs_from_human_rows": 0,
+    "n": 32,
+    "pass": false,
+    "RED": true
+   },
+   "C_B_ii": {
+    "replaced_by_tick": {
+     "1": 4580,
+     "2": 3011,
+     "3": 1170
+    },
+    "draws_by_tick": {
+     "1": 4650,
+     "2": 3151,
+     "3": 1199
+    },
+    "expected_c5": {
+     "1": 4580,
+     "2": 3011,
+     "3": 1170
+    },
+    "expected_path": "C:/Users/Admin/lever3/runs/T8_s0/selfcheck/c5_t8.json",
+    "n_selected_per_apply_first": [
+     45,
+     45,
+     45
+    ],
+    "pass": true
+   },
+   "C_A_run": {
+    "n_rows": 64,
+    "D_exact": 0.0,
+    "max_abs_D": 0.0,
+    "pass": true
+   }
+  },
+  "1": {
+   "n_batches": 405,
+   "counts_uncapped_by_tick": {
+    "1": 3011,
+    "2": 3000,
+    "3": 3004
+   },
+   "models": {
+    "T6": {
+     "ckpt": "C:/Users/Admin/lever3/runs/T6_s1/train/ckpt_last.pt",
+     "step": 3000,
+     "arm": "M2b",
+     "seed": 1
+    },
+    "T8": {
+     "ckpt": "C:/Users/Admin/lever3/runs/T8_s1/train/ckpt_last.pt",
+     "step": 3000,
+     "arm": "M2b",
+     "seed": 1
+    }
+   },
+   "kept_by_tick": {
+    "1": 3000,
+    "2": 3000,
+    "3": 3000
+   },
+   "bank_sha256": "1b37729304fd046deab79be219a5268bcf70f51ab1b8503cd386dfe7a5cbe302",
+   "C_B_i": {
+    "bit_equal": true,
+    "differs_from_human_rows": 25,
+    "n": 32,
+    "pass": true
+   },
+   "C_C_mutant_on_C_B_i": {
+    "bit_equal": false,
+    "differs_from_human_rows": 0,
+    "n": 32,
+    "pass": false,
+    "RED": true
+   },
+   "C_B_ii": {
+    "replaced_by_tick": {
+     "1": 5178,
+     "2": 3025,
+     "3": 1758
+    },
+    "draws_by_tick": {
+     "1": 5255,
+     "2": 3286,
+     "3": 1859
+    },
+    "expected_c5": {
+     "1": 5178,
+     "2": 3025,
+     "3": 1758
+    },
+    "expected_path": "C:/Users/Admin/lever3/runs/T8_s1/selfcheck/c5_t8.json",
+    "n_selected_per_apply_first": [
+     52,
+     52,
+     52
+    ],
+    "pass": true
+   },
+   "C_A_run": {
+    "n_rows": 64,
+    "D_exact": 0.0,
+    "max_abs_D": 0.0,
+    "pass": true
+   }
+  }
+ },
+ "controls": {
+  "all_pass": true,
+  "C_A_identity_pair_stats": {
+   "D": 0.0,
+   "per_seed": [
+    0.0,
+    0.0
+   ],
+   "pass": true
+  }
+ },
+ "by_tick": {
+  "1": {
+   "n_rows": 6000,
+   "E_speed_v1": {
+    "T6": 7.476285885890838,
+    "T8": 7.390273128776766
+   },
+   "D_fit_speed_v1": {
+    "D": -0.08601275711407069,
+    "ci95": [
+     -0.13462728298895268,
+     -0.033588991981494704
+    ],
+    "per_seed": [
+     -0.10216719297536743,
+     -0.06966227227387471
+    ],
+    "n": 5803,
+    "n_clips": 275
+   },
+   "valid_speed_v1": 5803,
+   "E_human": {
+    "T6": 7.586803322720945,
+    "T8": 7.50342490694096
+   },
+   "D_human": {
+    "D": -0.08337841577998538,
+    "ci95": [
+     -0.1325228334429561,
+     -0.03133348863784774
+    ],
+    "per_seed": [
+     -0.09992181389025817,
+     -0.06663424827517046
+    ],
+    "n": 5803,
+    "n_clips": 275
+   },
+   "valid_human": 5803,
+   "beta_on_bank_rows": {
+    "T6": {
+     "beta": 1.0972559974695806,
+     "intercept_m": -4.70348593148172,
+     "R2": 0.22445746688598012,
+     "n_points": 116060
+    },
+    "T8": {
+     "beta": 1.0809694103618195,
+     "intercept_m": -4.679200854845224,
+     "R2": 0.22040096517845065,
+     "n_points": 116060
+    }
+   }
+  },
+  "2": {
+   "n_rows": 6000,
+   "E_speed_v1": {
+    "T6": 10.080763257521248,
+    "T8": 10.183592074037845
+   },
+   "D_fit_speed_v1": {
+    "D": 0.10282881651659556,
+    "ci95": [
+     0.009166493754387666,
+     0.19753870866219958
+    ],
+    "per_seed": [
+     0.1882204374986394,
+     0.017319859057764307
+    ],
+    "n": 5826,
+    "n_clips": 434
+   },
+   "valid_speed_v1": 5826,
+   "E_human": {
+    "T6": 12.039785648654947,
+    "T8": 12.214434150349385
+   },
+   "D_human": {
+    "D": 0.17464850169443838,
+    "ci95": [
+     0.07387944361568893,
+     0.28038836375240206
+    ],
+    "per_seed": [
+     0.2573680628902595,
+     0.09181527569450075
+    ],
+    "n": 5826,
+    "n_clips": 434
+   },
+   "valid_human": 5826,
+   "beta_on_bank_rows": {
+    "T6": {
+     "beta": 0.6865799153146965,
+     "intercept_m": -1.272511296642573,
+     "R2": 0.28925862766019483,
+     "n_points": 116520
+    },
+    "T8": {
+     "beta": 0.7207942950625957,
+     "intercept_m": -1.3028400695561912,
+     "R2": 0.3213049371877864,
+     "n_points": 116520
+    }
+   }
+  },
+  "3": {
+   "n_rows": 6000,
+   "E_speed_v1": {
+    "T6": 12.477676362810332,
+    "T8": 12.760356170856621
+   },
+   "D_fit_speed_v1": {
+    "D": 0.28267980804628884,
+    "ci95": [
+     0.19177228643001049,
+     0.3682460872173463
+    ],
+    "per_seed": [
+     0.3111415771784989,
+     0.2540419867338795
+    ],
+    "n": 5838,
+    "n_clips": 671
+   },
+   "valid_speed_v1": 5838,
+   "E_human": {
+    "T6": 18.629319224164593,
+    "T8": 19.16497538708496
+   },
+   "D_human": {
+    "D": 0.5356561629203667,
+    "ci95": [
+     0.4262657924109619,
+     0.643923288678141
+    ],
+    "per_seed": [
+     0.5110981422867988,
+     0.5603660888362042
+    ],
+    "n": 5838,
+    "n_clips": 671
+   },
+   "valid_human": 5838,
+   "beta_on_bank_rows": {
+    "T6": {
+     "beta": 0.6947338769416397,
+     "intercept_m": -0.7122946627887005,
+     "R2": 0.3011170242662634,
+     "n_points": 116760
+    },
+    "T8": {
+     "beta": 0.7398069947046193,
+     "intercept_m": -0.5252025206085204,
+     "R2": 0.33149436025595713,
+     "n_points": 116760
+    }
+   }
+  }
+ },
+ "verdict": {
+  "name": "LABEL-NOT-LEARNED",
+  "tick": 3,
+  "D_fit": 0.28267980804628884,
+  "ci95": [
+   0.19177228643001049,
+   0.3682460872173463
+  ],
+  "E_T6_speed_v1": 12.477676362810332,
+  "thresholds_m": {
+   "learned_D_le": -3.119419090702583,
+   "notlearned_ci_inside": [
+    -1.2477676362810333,
+    1.2477676362810333
+   ]
+  },
+  "per_seed": [
+   0.3111415771784989,
+   0.2540419867338795
+  ],
+  "n_per_seed": [
+   3000,
+   3000
+  ]
+ },
+ "end_utc": "2026-12-06T14:52:47Z"
+}

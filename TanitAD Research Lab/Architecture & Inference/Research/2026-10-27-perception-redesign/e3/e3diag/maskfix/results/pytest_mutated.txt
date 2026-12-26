@@ -1,0 +1,30 @@
+F...                                                                     [100%]
+================================== FAILURES ===================================
+_____________ test_map5_unobs_logits_cannot_reach_psw_pedge_code ______________
+
+    def test_map5_unobs_logits_cannot_reach_psw_pedge_code():
+>       _identity_on_unobs(_patched)
+
+stack\tests\test_map_planes.py:185: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fn = <function _patched at 0x0000027A8A41ED40>
+
+    def _identity_on_unobs(fn):
+        """The MAP-5 identity: perturbing sdw / edge_h / drv on unobs cells leaves psw / pedge / code bit-identical."""
+        mb = _rand_banded()
+        a, b = fn(mb), fn(_perturb(mb, "unobs"))
+        assert int(a.unobs.sum()) > 0 and int((~a.unobs).sum()) > 0          # both populations exist, else the check is vacuous
+        for name in ("psw", "pedge", "code"):
+>           assert torch.equal(getattr(a, name), getattr(b, name)), name
+E           AssertionError: psw
+E           assert False
+E            +  where False = <built-in method equal of type object at 0x00007FFD28168DE0>(tensor([[[0.3151, 0.2341, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 0.8170,  ..., 0.8709, 0.013...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]), tensor([[[1.0000, 1.0000, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 1.0000,  ..., 0.8709, 1.000...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]))
+E            +    where <built-in method equal of type object at 0x00007FFD28168DE0> = torch.equal
+E            +    and   tensor([[[0.3151, 0.2341, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 0.8170,  ..., 0.8709, 0.013...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]) = getattr(MapPlanes(pdrv=tensor([[[0.0952, 0.0907, 0.3773,  ..., 0.3321, 0.5999, 0.3597],\n         [0.5736, 0.9921, 0.9344,  ......lse, False, False],\n         [False, False, False,  ..., False, False, False]]]), source='refcv9', unobs_source='head'), 'psw')
+E            +    and   tensor([[[1.0000, 1.0000, 0.5820,  ..., 0.7610, 0.3097, 0.1986],\n         [0.9582, 0.9920, 1.0000,  ..., 0.8709, 1.000...0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593],\n         [0.0663, 0.0663, 0.0663,  ..., 0.6593, 0.6593, 0.6593]]]) = getattr(MapPlanes(pdrv=tensor([[[4.4702e-19, 4.2393e-19, 3.7727e-01,  ..., 3.3208e-01,\n          5.9985e-01, 3.5968e-01],\n    ...lse, False, False],\n         [False, False, False,  ..., False, False, False]]]), source='refcv9', unobs_source='head'), 'psw')
+
+stack\tests\test_map_planes.py:177: AssertionError
+=========================== short test summary info ===========================
+FAILED stack\tests\test_map_planes.py::test_map5_unobs_logits_cannot_reach_psw_pedge_code
+1 failed, 3 passed, 6 deselected in 3.61s

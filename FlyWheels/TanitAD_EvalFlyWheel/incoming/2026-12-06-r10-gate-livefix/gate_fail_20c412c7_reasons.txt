@@ -1,0 +1,15 @@
+verdict FAIL commit 20c412c71f7df064200427519102196e9d589cc2 argv 1f3bf32e6da39f22
+G-HYG FAIL
+G-DVB PASS
+G-LIVE FAIL
+G-CLOCK PASS
+G-EVAL FAIL
+G-CKPT FAIL
+G-SUITE PASS
+G-SUITE-PINNED PASS
+G-MAP-OVERFIT PASS
+G-BOX-OVERFIT PASS
+- G-HYG FAIL: G-HYG import closure: `scipy` is NOT importable in this venv (/home/nvidia/venvs/tanitad-train/bin/python) and the launch path imports it UNGUARDED at taniteval/taniteval/bench/navsim/bridge.py:312 -- a crash when that code runs (MEASURED 2026-09-27: scipy is absent from Thor's training venv)
+- G-LIVE FAIL: the smoke did not complete: SystemExit: [refcv8] --init-from /home/nvidia/r8ns/navtrain_sel/wiseft/ckpt_mod2/ckpt_wiseft_mod2_DEC.pt: 4 key(s) missing from the source are NOT refcv8 seams, e.g. ['_perception.r10_bev_sem.cls.bias', '_perception.r10_bev_sem.cls.weight', '_perception.r10_bev_sem.conv.bias'] -- they would start from random init | summary.json does not say done at step 100 (got None) -- the artifact, not an exit code, is the verdict | 0 training loss calls observed, expected 100
+- G-EVAL FAIL: G-EVAL needs the launch's own run record: run the smoke (G-LIVE) in this gate dir first, or pass --eval-stamps <a config.json written for THIS argv>
+- G-CKPT FAIL: the smoke wrote no ckpt.pt at step 100

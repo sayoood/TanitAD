@@ -1,0 +1,13 @@
+.....F....                                                               [100%]
+================================== FAILURES ===================================
+____________________ test_ticks_check_is_wired_into_cbank _____________________
+
+    def test_ticks_check_is_wired_into_cbank():
+        src = open(CHECKER_PATH, encoding="utf-8").read()
+>       assert 'put("C-BANK", bank_problems(bank_dir, init, dry) + t6_ticks_problems(bank_dir, kind), n_shards=BANK_SHARDS)' in src
+E       assert 'put("C-BANK", bank_problems(bank_dir, init, dry) + t6_ticks_problems(bank_dir, kind), n_shards=BANK_SHARDS)' in '"""[DEEPBANK build: dscale10k_check_db.py = dscale10k_check_l3.py 3a918065 + the arms T6_s0 / T6_s1 and the C-BANK ti...d))\n        return 0 if not bad else 1\n    return run_arm(a)\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n'
+
+test_db_gate.py:106: AssertionError
+=========================== short test summary info ===========================
+FAILED test_db_gate.py::test_ticks_check_is_wired_into_cbank - assert 'put("C...
+1 failed, 9 passed in 2.99s

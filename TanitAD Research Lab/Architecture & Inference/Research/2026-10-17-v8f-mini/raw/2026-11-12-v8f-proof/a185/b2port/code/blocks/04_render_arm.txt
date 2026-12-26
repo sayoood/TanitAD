@@ -1,0 +1,63 @@
+POD = "/" + "workspace" + "/v8proof"            # the pod root every source argv names
+PATH_MAP = [(POD + "/cache_union", CACHE_DIR), (POD + "/inputs/", ROOT + "/inputs/"), (POD + "/rh/", ROOT + "/rh/"), (POD + "/a180/probe/", ROOT + "/inputs/probe/")]
+PATH_FLAGS = {"--out", "--cache-dir", "--v9-train", "--lead-train", "--speed-train", "--join-train", "--p10", "--tracks", "--init-ckpt", "--act-cons-probe"}
+ACFLAGS = ["--w-act-cons", "--act-cons-probe", "--act-cons-probe-sha256", "--act-cons-level", "--act-cons-target"]
+
+
+def map_tok(tok):
+    if tok.startswith(POD):
+        for a, b in PATH_MAP:
+            if tok.startswith(a):
+                return b + tok[len(a):]
+        raise ValueError(f"unmapped pod path {tok}")
+    if "/" + "workspace" in tok:
+        raise ValueError(f"pod path inside a token: {tok}")
+    return tok
+
+
+def render_arm(r, src):
+    """The box-2 argv of run r = the pod source argv with every pod path mapped to box 2 and --out = the box-2 run dir. Nothing else changes."""
+    n = []
+    for i, tok in enumerate(src):
+        n.append(f"{RUN}/runs/{r}/train" if i > 0 and src[i - 1] == "--out" else map_tok(tok))
+    return n
+
+
+def path_only_diff_problems(pod, box):
+    """ONLY PATHS differ: same length; every differing token is a pod path (value of a path flag) replaced by a box-2 path; no pod path survives; no box-2 token appears where the pod had none."""
+    bad = []
+    if len(pod) != len(box):
+        return [f"length {len(pod)} vs {len(box)}"]
+    for i, (a, b) in enumerate(zip(pod, box)):
+        if a == b:
+            if a.startswith(POD):
+                bad.append(f"token {i} {a!r} is still a pod path")
+            continue
+        if not (a.startswith(POD) and b.startswith(B2 + "/") and i > 0 and pod[i - 1] in PATH_FLAGS):
+            bad.append(f"token {i}: {a!r} -> {b!r} is not a path of a path flag")
+    return bad
+
+
+def argv_problems(r, pod, box):
+    """Per run: path-only diff, the card's seed, the act-cons flags exactly as PROBES_B2PORT.json says (and none on a C0 arm)."""
+    s, bad = SPEC[r], path_only_diff_problems(pod, box)
+    try:
+        if box[box.index("--seed") + 1] != str(s["seed"]):
+            bad.append(f"seed {box[box.index('--seed') + 1]} != {s['seed']}")
+        if box[box.index("--init-ckpt") + 1] != f"{ROOT}/rh/RH_s0/ckpt_last.pt" or box[box.index("--dagger-p") + 1] != "0" or "--wm-rollout-k" in box:
+            bad.append("init ckpt / dagger-p / R1 flag differs from the R0 RH_s0 recipe")
+        has = [f for f in ACFLAGS if f in box]
+        if s["c1"]:
+            if has != ACFLAGS:
+                bad.append(f"act-cons flags {has}")
+            else:
+                g = lambda f: box[box.index(f) + 1]
+                if g("--w-act-cons") != WSTR.get(r) or g("--act-cons-probe") != PPATH.get(r) or g("--act-cons-probe-sha256") != PROBE.get(r) or g("--act-cons-level") != "2" or g("--act-cons-target") != "vector":
+                    bad.append("act-cons flag values differ from PROBES_B2PORT.json")
+        elif has:
+            bad.append(f"a C0 arm carries act-cons flags {has}")
+    except ValueError as e:
+        bad.append(f"argv lacks a flag: {e}")
+    return bad
+
+

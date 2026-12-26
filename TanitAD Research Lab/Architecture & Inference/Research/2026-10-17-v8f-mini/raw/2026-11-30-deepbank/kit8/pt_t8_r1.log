@@ -1,0 +1,40 @@
+[1/2] ade 7.258 total 80.931 p_gt 1.00
+[2/2] ade 4.967 total 70.105 p_gt 0.60
+DONE {"steps": 2, "arm": "M2b", "seed": 5, "seconds": 0.4665102958679199}
+[200/342 windows] 6s
+[342/342 windows] 10s
+wrote C:\Users\Admin\t8_tmp\bt_r1\dagt0\bank\shard_000of001.npz  records 684  coverage 0.6462  K-B0 {'checked': 342, 'mismatch': 0}  K-B1 {'chunks': 5, 'windows': 40, 'mismatch_chunks': 0}
+wrote C:\Users\Admin\t8_tmp\bt_r1\dagt0\bank\bank.json  bank sha256 ffbf67c06ce585ee59b922df2e9783dcd678fc18392ae63836ccb4cb7fdf8fca  records 684  coverage 0.6462  K-B4 True  K-B5 True
+REACH_SPEED_V1 {'n_replaced': 0, 'n_rows_label_changed': 23, 'grad_diff': 2.0251004695892334, 'ade_speed_v1': 16.064271926879883, 'ade_human': 17.92011070251465, 'n_emitted': 364, 'n_eligible': 383, 'status_counts': {'emitted': 303, 'emitted_identity': 61, 'path_exhausted': 12, 'refused_infeasible': 7}, 'n_windows': 24}
+FZERO_CONTROL {'n_replaced': 0, 'n_rows_label_changed': 0, 'grad_diff': 0.0, 'ade_diff': 0.0}
+...[1/3] ade 13.105 total 51.899 p_gt 1.00
+[2/3] ade 8.756 total 47.918 p_gt 0.73
+[3/3] ade 9.546 total 53.323 p_gt 0.47
+DONE {"steps": 3, "arm": "M2b", "seed": 5, "seconds": 0.7052638530731201}
+[1/3] ade 13.735 total 52.163 p_gt 1.00
+[2/3] ade 9.313 total 48.152 p_gt 0.73
+[3/3] ade 9.770 total 53.414 p_gt 0.47
+DONE {"steps": 3, "arm": "M2b", "seed": 5, "seconds": 0.6776936054229736}
+.
+================================== FAILURES ===================================
+____ test_r_reachability_flag_to_gradient_nonzero_and_control_exactly_zero ____
+
+pack = <test_v8f_dagger_train.Pack object at 0x000001A1A4BE02F0>
+
+    def test_r_reachability_flag_to_gradient_nonzero_and_control_exactly_zero(pack):
+        out = reach(pack)
+        print("REACH_SPEED_V1", out)
+>       assert out["grad_diff"] > 0.0 and out["n_replaced"] > 0
+E       assert (2.0251004695892334 > 0.0 and 0 > 0)
+
+test_t8_speed_v1.py:87: AssertionError
+============================== warnings summary ===============================
+test_t8_speed_v1.py::test_r_reachability_flag_to_gradient_nonzero_and_control_exactly_zero
+  C:\Users\Admin\deepbank\tree_recov\stack\scripts\v8f_mini_train.py:3907: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    "sec": time.time() - t0, **{k: float(v) for k, v in T.items()}}
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED test_t8_speed_v1.py::test_r_reachability_flag_to_gradient_nonzero_and_control_exactly_zero
+1 failed, 4 passed, 1 warning in 39.55s

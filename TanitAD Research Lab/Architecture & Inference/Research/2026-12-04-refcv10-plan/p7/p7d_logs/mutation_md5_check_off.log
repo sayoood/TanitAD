@@ -1,0 +1,44 @@
+mutation md5_check_off: stack/tanitad/refs/refcv10_light.py
+OLD: if self.md5 != str(expect_md5).strip().lower():
+NEW: if False:  # MUTATION: the md5 check flipped off
+rc=1 (RED expected)
+failed tests: ['test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero', 'test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+......F...........F..................                                    [100%]
+================================== FAILURES ===================================
+_________ test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero _________
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2974/test_store_refuses_a_wrong_md50')
+
+    def test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero(tmp_path):
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)])
+        assert R.LightStore(p, md5).n_pos == 1
+>       with pytest.raises(SystemExit, match="md5 mismatch"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_light_labels.py:152: Failed
+____ test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5 ____
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2974/test_RED_attach_dataset_refuse0')
+
+    def test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5(tmp_path):
+        ds = _ds()
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1)], now_row=_k(ds))                                       # one of two clips: 50 % < 99.9 %
+        with pytest.raises(SystemExit, match="masked subset"):
+            R.attach_dataset(ds, _args_on(p, md5), SID2CLIP)
+        p2, m2 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)], "b.npz", now_row=_k(ds) + 3)
+        with pytest.raises(SystemExit, match="not at the label's instant"):
+            R.attach_dataset(_ds(), _args_on(p2, m2), SID2CLIP)
+        p3, m3 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)], "c.npz", now_row=_k(ds))
+>       with pytest.raises(SystemExit, match="md5 mismatch"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_light_labels.py:261: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_r10_light_labels.py::test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero
+FAILED tests/test_r10_light_labels.py::test_RED_attach_dataset_refuses_a_gap_a_wrong_instant_and_a_wrong_md5
+2 failed, 35 passed in 13.92s

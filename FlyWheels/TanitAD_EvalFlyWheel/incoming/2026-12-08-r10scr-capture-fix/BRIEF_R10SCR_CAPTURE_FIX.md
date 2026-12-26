@@ -1,0 +1,35 @@
+# BRIEF — R10-SCR: attach the scorer heads before the launch gate's capture point (Sonnet build agent)
+
+**Operating standard (binding):** do NOT commit or push. Put your deliverables in `C:/Users/Admin/r10scr_fix/out/` (repo-relative layout under `out/stack/...`); the Master Mind lands them. End with a deliverable manifest (every file and where it lives). No Thor, no pod, no box 2, no GPU. Never delete anything you did not create. No `python -` stdin scripts (write a file, run it). Use they/them for people.
+
+## What failed (MEASURED, Thor gate at commit b2f076ce, 2026-12-08 ~04:09Z)
+`launch_gate.py run --profile r10scr` refused (`FAIL_b2f076ce7d25.json`). Every other check passed (G-LIVE, G-HYG, G-CKPT, G-SUITE, G-CLOCK, G-MAP-OVERFIT, G-BOX-OVERFIT). Two FAILs:
+* **G-DVB**, 5 mismatches: `--online-pdm-scorer: declared True but BUILT False (read from core.decoder.r10_scr is not None)`; `--r10-scorer-hidden: AttributeError: 'AnchoredDiffusionDecoder' object has no attribute 'r10_scr'`; `--w-r10-scorer: declared 1.0 but BUILT 0.0 (model._w_r10)`; `--r10-label-backend: declared 'pdm' BUILT None (model._r10_labeller.backend)`; `--r10-label-workers: declared 8 BUILT None`.
+* **G-EVAL**: the eval loader's STRICT load failed: `Missing key(s) in state_dict: "core.decoder.r10_scr.mlp.{0,2,4}.{weight,bias}"`.
+
+## Diagnosis (MM, from source at b2f076ce = stack at tip 30293254)
+* The gate's `trainer_capture(T, "model")` (`stack/scripts/launch_gate.py:2930`) runs the REAL `train()` and stops at the first data-source call (`refuse_eval_clips_in_train` / `_synth_episodes` / `load_cached_episodes`, launch_gate.py ~2990). `refc_v3_train.py:10589-10607` documents that every structural attach must happen before that point.
+* `_r10b.attach` / `_r10w.attach` (refc_v3_train.py:10386-10387) and `_r9af.attach` (:10608) are before it. **R10-SCR is not**: `_pin_r10(args)`, `_r10_cfg = _r10s.attach(model, args)`, `_r10_setup(model, args, _r10_cfg)` sit at :11418-11420, after the DataLoader is built. So the captured model has no `r10_scr`, no `_r10_labeller`, no `_w_r10` -> G-DVB FAIL; G-EVAL loads the captured model's state (no r10_scr keys) into the eval loader's build, which DOES attach (refcv7_loader.py:543-548) -> missing keys. One defect, two FAILs. Verify this reading of G-EVAL's checkpoint source in launch_gate.py before relying on it.
+* `_r10s.attach` uses its own seeded init stream (refcv10_scorer.py:135-160): moving it does not touch the global RNG. `OnlineLabeller.__init__` (refcv10_labeller.py:159-171) starts no process (executor is lazy). `_r10_setup` (:3295) READS DATA (v2 clip table, `--nt-token-table`, metric-cache glob), so that part cannot move before the capture point.
+* Precedent: the box-overfit harness hit the same five mismatches at 4e09d62d and was fixed in the harness (`stack/tests/test_g_box_overfit_r10scr_build.py` docstring). The scorer's own G-DVB test (`test_r10_scorer.py::test_dvb_rows_read_the_built_module`) builds the model by hand and sets the labeller manually, so nothing exercised the trainer's real order.
+
+## The fix to build (priority order; bank each before the next)
+1. **`stack/scripts/refc_v3_train.py`** (CRLF file: preserve CRLF; verify CRLF count == LF count after editing):
+   * Split `_r10_setup` into `_r10_setup(model, args, cfg)` = the labeller object (`OnlineLabeller(...)`, unchanged arguments) + `model._w_r10`, **no file read**; and a new `_r10_attach_resolver(model, args, cfg)` = clip table + token table + metric-cache index + `model._r10_resolver` (the code that reads data, unchanged). OFF: both return with nothing set.
+   * Move `_pin_r10(args)`, `_r10_cfg = _r10s.attach(model, args)` and the new `_r10_setup(...)` to just after the `_r9af` / `_mof_rec` print block and BEFORE `# data — raw epcache, v2 compressed cache, or CI-synthetic; exactly one` (~:10623). At the old site keep only `_r10_attach_resolver(model, args, _r10_cfg)`.
+   * Audit everything between the new and the old site that reads the model's parameters or state (EMA creation, param counts / stamps written to config.json, the `_mof` freeze, `_apply_withheld_bank`, resume / warm restart via `_r10res`, `build_optimizer`, the trainer's own G-DVB) and list each in your report: unchanged behaviour, or what changes and why it is correct. The heads must still be in the optimiser and still be admitted by the warm restart (6 new `core.decoder.r10_scr.*` tensors).
+   * Keep comments short and factual; cite the gate FAIL in one line.
+2. **New test `stack/tests/test_r10scr_gate_capture.py`** on the tiny refcv8 + R10-SCR CPU rig of `test_g_box_overfit_r10scr_build.py` (reuse its `NL._synth_inputs`, `NL._argv`, `REFCV8`, `R10_TOKENS`; add sentinel `--nt-token-table` / `--r10-metric-cache` paths if `_pin_r10` needs them):
+   * (a) GREEN: `launch_gate.trainer_capture(T, "model")` around the real `train()` captures a model WITH `core.decoder.r10_scr`, `_r10_labeller` (backend `pdm`, workers 8, `_ex is None`), `_w_r10 == 1.0`, and the five `declared_vs_built.REGISTRY` rows (`online_pdm_scorer`, `r10_scorer_hidden`, `w_r10_scorer`, `r10_label_backend`, `r10_label_workers`) read `[]` on it.
+   * (b) MUTATION (must go RED): `T._r10s.attach` patched to a no-op -> the rows report the mismatch. Also a source-order check: in `train()`'s source the `_r10s.attach(model, args)` call precedes the first `refuse_eval_clips_in_train(` call; show it flips RED on a text copy with the line moved after.
+   * (c) CONTROL: without `--online-pdm-scorer` nothing is built, no `_r10_labeller` / `_w_r10` attribute exists.
+   * (d) If cheap: call the gate's own G-DVB / G-EVAL functions on this rig. If not feasible, say why in one line.
+3. Run, as WHOLE FILES (never `-k` on a new test): the new file, `test_r10_scorer.py`, `test_g_box_overfit_r10scr_build.py`, `test_declared_vs_built.py`, `test_r10_gate.py`, `test_r10scr_prelaunch.py`, `test_r10_wps.py`, `test_g_box_overfit_r10_trainonly.py`, `test_refc_v3_agent_provenance.py`, and every test file that greps for `_r10_setup`, `_pin_r10`, `_r10s.attach` or a pinned trainer line number near 11418. Report counts BEFORE (on the unmodified export) and AFTER, and the mutation results.
+
+## Environment
+* Export: `mkdir -p C:/Users/Admin/r10scr_fix/x && git -C C:/Users/Admin/tanitad-push -c core.autocrlf=false archive 30293254 stack | tar -x -C C:/Users/Admin/r10scr_fix/x` (stack only, ~0.16 GB). Work on that copy; copy changed files to `out/stack/...`.
+* Interpreter: the one `C:/Users/Admin/r10scr_gate/r10scr_devbox_pinned.sh` uses (grep its python path); `CUDA_VISIBLE_DEVICES=-1`; PYTHONPATH separator on Windows is `;`; `--basetemp` under `C:/Users/Admin/r10scr_fix/bt*` and `-p no:cacheprovider`. Gate test jobs on >= 5.5 GB free commit memory. One trainer-sized process at a time.
+* At the end delete your own `x/`, `bt*` and caches (log path + size in the report); keep `out/` and `REPORT.md`.
+
+## Hand-back (<= 300 words) in `C:/Users/Admin/r10scr_fix/REPORT.md`
+Diff summary (file:line), the audit list, test counts before/after, mutation RED results, what is NOT verified, the manifest.

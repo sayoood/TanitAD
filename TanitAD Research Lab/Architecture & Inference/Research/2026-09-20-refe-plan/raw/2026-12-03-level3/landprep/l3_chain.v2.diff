@@ -1,0 +1,21 @@
+11c11,13
+< R=${R:-/workspace/refe}; RUN=$R/run; M=$RUN/markers; LOGS=$R/logs; CODE=$R/code
+---
+> R=${R:-/workspace/refe}; RUN=$R/run; M=$RUN/markers; LOGS=$R/logs
+> # v2 (land prep 2026-12-04): the trainer MUST run from <PKG>/refe so that its token check (HERE.parent = PKG) measures the SAME tree the gate minted over (refe/ code/ splits/).  PKG = the landed commit, cut by pod_mint.sh pkg.
+> PKG=${PKG:-$R/pkg_l3}; CODE=${CODE:-$PKG/refe}
+19c21,22
+< TOKEN=$RUN/LAUNCH_TOKEN.json
+---
+> TOKEN=$RUN/LAUNCH_TOKEN.json        # seed 0 (profile refe_level3_s0red)
+> TOKEN_S1=$RUN/LAUNCH_TOKEN_S1.json   # seed 1 (profile refe_level3_s1): a DIFFERENT profile, so a DIFFERENT token (verify_token refuses a token of another profile)
+89a93
+> tok_of() { if [ "$1" = 1 ]; then echo $TOKEN_S1; else echo $TOKEN; fi; }
+90a95
+>   [ "$DRY" = 1 ] || [ -f "$(tok_of $1)" ] || fail "TRAIN seed $1: no $(tok_of $1) (mint it with pod_mint.sh mint s$1)"
+95,96c100,101
+<     if [ "$DRY" = 1 ]; then echo "DRY> TANITAD_L3_GATE_TOKEN=$TOKEN [gpu_retry] $PY $CODE/l3_train.py $(targv $1 $2 $out)"; return 0; fi
+<     TANITAD_L3_GATE_TOKEN=$TOKEN gpu_retry $LOGS/train_seed$1.log $PY $CODE/l3_train.py $(targv $1 $2 $out); rc=$?
+---
+>     if [ "$DRY" = 1 ]; then echo "DRY> TANITAD_L3_GATE_TOKEN=$(tok_of $1) [gpu_retry] $PY $CODE/l3_train.py $(targv $1 $2 $out)"; return 0; fi
+>     TANITAD_L3_GATE_TOKEN=$(tok_of $1) gpu_retry $LOGS/train_seed$1.log $PY $CODE/l3_train.py $(targv $1 $2 $out); rc=$?

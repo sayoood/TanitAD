@@ -1,0 +1,8 @@
+Written 2026-12-24T15:22Z, before any held-out inference of a trained arm existed (work/infer holds only untrained_*).
+MEASURED, training scenes, mean of steps 6700-7600 (no held-out data):
+  plan choice loss  A0 0.0981  A1 0.0958 | B0 0.0969
+  sub-score loss    A0 0.2995  A1 0.2970 | B0 0.2967
+  imagined lead response to the plan  A0 0.617  A1 0.630 | B0 0.466
+  A predicts the future better than "nothing changes": 0.54 / 0.54 / 0.60 (O / T / S), A1 0.54 / 0.55 / 0.60
+Expectation: A and B fit the true plan scores equally well, so bar 2 (A minus B at least +0.5 on R2) will probably FAIL.
+Bar 1 (A minus base at least +1.0 on R1) is open. The card, its bars and its table stay as they are.

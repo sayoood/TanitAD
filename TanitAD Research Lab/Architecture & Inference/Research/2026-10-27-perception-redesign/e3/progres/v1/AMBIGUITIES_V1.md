@@ -1,0 +1,17 @@
+# V1 kit: ambiguities and the reading chosen (written BEFORE any V1 cell exists)
+
+Sealed text: `../PREREG_R9_PROGRESS_RESIDUAL.md` section 5 V1. Nothing here changes a bar, window, estimator or rule.
+
+| # | text | ambiguity | reading chosen |
+|---|---|---|---|
+| AM-V1-1 | "list sha12 `aed6d0dc28d8`" | the digest definition is not stated (list order, hash) | `select` prints two digests: sha256 over the newline-joined sha12 list in sha256(id) order, and over the SORTED list (first 12 hex). The Thor `inputs` phase REFUSES (rc 3) unless one equals `aed6d0dc28d8`. RESOLVED by the MM (AMENDMENT 2 sec. 2): the digest is over the RAW ids in sha256(id) order, and select now checks only that (MEASURED match on the real pool, check_digest.log); the pool is the 4572 `.v2ep.pt` names of `refcv8-b1-416x1024-train-4572`. |
+| AM-V1-2 | "P = the model's prior" | which t0 block | P is built from the roll's own `decisions/ego_t0` (the model's corrected-clock block) through `kinematic_prior.prior_path`, the same in fit and apply. (V0 found this prior has FD 0.235 vs the floor's 0.178; V1 fits the residual over THIS prior, which is what the V2 head will see. The provider-clock prior of V0 AMBIGUITIES A1b is not used.) |
+| AM-V1-3 | "K-DER must not beat TS-S" | what "beat" means | K-DER is INVALID if separated BETTER than TS-S on `ade_m`, or separated LOWER on FD vs TS-S, at either seed. Outcome V1-INVALID, no V2-form decision. |
+| AM-V1-4 | the V1 rule table | it is not a partition | Two combinations match no row (case A: TS-D lowers FD but memorises / is worse than TS-S, and TS-S does not lower FD; case B: TS-S lowers FD, TS-D does not, and TS-D shows no O2 signature / worse-ade). The evaluator reports V1-UNDEFINED naming the case; it never forces a row. MM / PI decide. RESOLVED by AMENDMENT 2 sec. 1: case A -> V1-N, case B -> V1-M, reported beside the sealed reading as amendment2_outcome. |
+| AM-V1-5 | "O2 signature" | which fit | the TS-D fit (the z_tac head); TS-S's value is reported beside. R^2 per knot over rows with GT valid at all 8 knots on both sides (train CV and eval139), so the populations match; S2 knots 0-3. |
+| AM-V1-6 | "at both seeds" for `ade_m` not-worse | seeds | every planner clause must hold at BOTH inference seeds; "TS-D worse than TS-S" fires if it holds at EITHER seed. |
+| AM-V1-7 | "ceiling" in the 9 scalars | where the fed ceiling comes from | the roll's `refcv6_extras.npz` `v_max_ms` / `v_max_valid` (joined on (clip_index, ws)); if the extras are absent the ceiling columns take the module's absent values and `rows` meta records `ABSENT`. |
+| AM-V1-8 | "300 train clips, window rule" | which windows | t % 5 == 0, ws = t + 7, ws <= N_poses - 22 (the eval grid's rule INFERRED from one eval clip: N 199 -> ws 7..177; roll_seed_r8_train.py's stride). Fit rows = windows with GT valid at all 8 knots. |
+| AM-V1-9 | `apply` re-timing | clamp | as V0 A3: path = E3's `plan_full_nav_true`, monotone over the EVALUATED knots only, no second `plan_vmax_clamp` (the ceiling is not in the dumps). |
+| AM-V1-10 | `gather` "stub rc 5" | the brief says it is a stub | at tip c3dbc0ea `r9e3_h2cn9.py` `cmd_gather` is REAL (rc 5 only when a bank / like-dump is missing). V1 does not need it: its `rows` reads the roll dumps' `decisions/` directly. |
+| AM-V1-11 | IC3 on real dumps | exactness | `leaves_equal` implements AMENDMENT 1: bit-equal on verdict-bearing leaves (delta, lo, hi, ints, bools, strings), relative 1e-6 on beside-means. |

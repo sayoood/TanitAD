@@ -1,0 +1,19 @@
+diff --git a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt b/b/stack/tanitad/eval/refcv7_loader.py
+index 9ae8a49..280b0c0 100644
+--- a/C:/Users/Admin/AppData/Local/Temp/orig_3432838.txt
++++ b/b/stack/tanitad/eval/refcv7_loader.py
+@@ -536,6 +536,14 @@ def _build_model(config: dict, ckpt_path: str, device: str = "cuda", remap: dict
+     elif callable(getattr(tr._mof, "is_r9", None)) and tr._mof.is_r9(args):
+         # refcv9 warm start (PI 2026-10-27): `--r9-train-only <sets>` -- the same replay, the named sets
+         rec["r9_train_only"] = tr._mof.apply_train_only(model, tr._mof.r9_sets(args))
++    # ---- refcv10 R10-SCR: the per-term PDM heads, built from the SAME argv BEFORE the strict load (train() attaches them before the
++    # optimiser). OFF (A1X-C and every earlier arm): nothing is built. The labeller is a TRAINER object: this build is flagged so G-DVB's
++    # labeller-side rows (weight / backend / workers) are skipped here, while the heads' own rows are still read off the built module ---- #
++    from tanitad.refs import refcv10_scorer as _r10s
++    _r10_cfg = _r10s.attach(model, args)
++    if _r10_cfg.enabled:
++        model._r10_eval_build = True
++        rec["r10_scorer"] = _r10s.declared_stamp(model, args)
+     # ---- the STRICT load (train():8979-8982 loads a checkpoint the same way -- strict, and
+     # BEFORE its G-DVB check at 8995) -------------------------------------------------------- #
+     anc_before = {k: v.detach().clone() for k, v in model.state_dict().items()

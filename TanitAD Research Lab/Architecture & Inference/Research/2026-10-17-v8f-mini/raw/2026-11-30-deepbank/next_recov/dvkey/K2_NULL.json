@@ -1,0 +1,96 @@
+{
+ "what": "k2_null.py -- diagnosis of PREREG_DVKEY's control K2 (post-hoc, changes no registered name).\nK2 takes ONE permutation of the episodes (rng 0) and asks |Pearson| < 0.10. This reads the distribution of that same statistic over 5,000 permutations (rng 1),\nper arm: its mean (a leak or a pairing error would move it off 0), its spread, the share of single permutations that miss 0.10, and where the observed Pearson stands.\nPermutation = the reader's own (np.resize of the donor episode's targets onto the receiver's rows).",
+ "n_perm": 5000,
+ "arms": {
+  "BS_s0": {
+   "registered_K2_value": -0.1247652491497503,
+   "null_mean": 0.008297801221184014,
+   "null_sd": 0.055150077866153474,
+   "null_p2.5_p97.5": [
+    -0.10186414524758242,
+    0.11631751635291683
+   ],
+   "share_single_shuffles_missing_0.10": 0.0734,
+   "two_sided_share_at_least_as_far_as_registered": 0.0242,
+   "observed_pearson": 0.24886870850088819,
+   "one_sided_p_observed": 0.0001999600079984003,
+   "between_episode_share_of_target_variance": 0.6427877773388077,
+   "episodes": 141
+  },
+  "BS_s1": {
+   "registered_K2_value": 0.006741718550015817,
+   "null_mean": 0.005950441532645746,
+   "null_sd": 0.049378242251321515,
+   "null_p2.5_p97.5": [
+    -0.09458927468933621,
+    0.09885990660887534
+   ],
+   "share_single_shuffles_missing_0.10": 0.0426,
+   "two_sided_share_at_least_as_far_as_registered": 0.8978,
+   "observed_pearson": 0.27027383207715844,
+   "one_sided_p_observed": 0.0001999600079984003,
+   "between_episode_share_of_target_variance": 0.6488577165111524,
+   "episodes": 141
+  },
+  "BHD_s0": {
+   "registered_K2_value": -0.23373413596342038,
+   "null_mean": 0.002431178201422515,
+   "null_sd": 0.05495905866559986,
+   "null_p2.5_p97.5": [
+    -0.10982247786699169,
+    0.10665774926212766
+   ],
+   "share_single_shuffles_missing_0.10": 0.0702,
+   "two_sided_share_at_least_as_far_as_registered": 0.0,
+   "observed_pearson": 0.08998877118931631,
+   "one_sided_p_observed": 0.05098980203959208,
+   "between_episode_share_of_target_variance": 0.6458617377970172,
+   "episodes": 141
+  },
+  "BHD_s1": {
+   "registered_K2_value": -0.019141452459003734,
+   "null_mean": 0.00501750842060675,
+   "null_sd": 0.05069907064546925,
+   "null_p2.5_p97.5": [
+    -0.09662273904814844,
+    0.10277746678648433
+   ],
+   "share_single_shuffles_missing_0.10": 0.0514,
+   "two_sided_share_at_least_as_far_as_registered": 0.7006,
+   "observed_pearson": 0.1462170930175535,
+   "one_sided_p_observed": 0.001799640071985603,
+   "between_episode_share_of_target_variance": 0.654054295230683,
+   "episodes": 141
+  },
+  "BS4_s0": {
+   "registered_K2_value": -0.14872433706541105,
+   "null_mean": 0.0071362769427421825,
+   "null_sd": 0.056516176020025205,
+   "null_p2.5_p97.5": [
+    -0.10386103698237896,
+    0.11691050770745828
+   ],
+   "share_single_shuffles_missing_0.10": 0.0798,
+   "two_sided_share_at_least_as_far_as_registered": 0.0082,
+   "observed_pearson": 0.2784088131190369,
+   "one_sided_p_observed": 0.0001999600079984003,
+   "between_episode_share_of_target_variance": 0.6459658973006615,
+   "episodes": 141
+  },
+  "BS4_s1": {
+   "registered_K2_value": -0.007574941652318286,
+   "null_mean": 0.005092433782773862,
+   "null_sd": 0.05195208560722992,
+   "null_p2.5_p97.5": [
+    -0.0994595701181678,
+    0.10116350348523631
+   ],
+   "share_single_shuffles_missing_0.10": 0.0514,
+   "two_sided_share_at_least_as_far_as_registered": 0.8874,
+   "observed_pearson": 0.2541128570047764,
+   "one_sided_p_observed": 0.0001999600079984003,
+   "between_episode_share_of_target_variance": 0.6409647384670175,
+   "episodes": 141
+  }
+ }
+}

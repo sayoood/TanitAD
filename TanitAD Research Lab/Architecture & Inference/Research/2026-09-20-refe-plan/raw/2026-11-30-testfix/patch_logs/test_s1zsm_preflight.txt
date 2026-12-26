@@ -1,0 +1,11 @@
+C:\Users\Admin\testfix_exp\fresh\PK\refe\scorer_finetune.py:2379: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+  per_log.setdefault(lg_name, AuxEvalAcc(aux.cfg.cell)).add(lg_all[s:s + 64][sel], sd_all[s:s + 64][sel], lab[sel], valid[sel])
+A ok (no --twin-* flag, and the S1Z argv without --twin-speed-neutral: rows and saved tensors bit-identical to the tip trainer; no S1ZSM key in any row)
+B ok (G18 ok incl. the speed-neutral fields on the probe batch and over 16 live micro-batches; `twin` block == card; 12 G-DVB twin rows green; weight 0 -> bit-identical gradients; the S1Z argv on the same bank keeps more pairs)
+C ok (band removed, balancing removed, L_twin dropped (env + deleted line), radius removed, top-K removed: no PREFLIGHT_PASS, G18 ok false, judge_g18 RED, the built-fact G-DVB rows RED)
+D ok (lambda_z 9.35 speed-neutral vs 9.634 S1Z-style on the same bank; only the first says speed_neutral true)
+E ok
+F ok (25 updates: arm A bit-equal to the OFF run, arm B moved and differs from the S1Z arm B; per-head shares + F/S counts in the train row and the done event)
+ZZTEST_PASS
+rc=0

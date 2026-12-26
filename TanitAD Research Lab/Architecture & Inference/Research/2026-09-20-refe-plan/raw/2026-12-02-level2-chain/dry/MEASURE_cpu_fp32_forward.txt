@@ -1,0 +1,4 @@
+2026-12-02 build agent, CPU only (CUDA_VISIBLE_DEVICES=-1), 4 torch threads, box shared with a running harness. Script: C:/Users/Admin/l2chain_verify/tmp/measure_cpu.py (verify scratch).
+l2_common.load_c1 on F:/safehead_cache/ckpt/C1/model_final.pt: 3.4 s, process commit 1,512 -> 5,204 MB (peak 5,204)  [MEASURED]
+fp32 trunk_visual_ctx, 1 token x 4 cams (512x960): 31.1 s = 7.8 s/image, peak commit 5,207 MB  [MEASURED]
+=> the launch gate's CPU smoke (batch 8 = 32 images/step, ~14 steps over smoke + 3 ckpt runs + probe) is ~1 h of CPU PER PROFILE at this speed [ESTIMATED: 32 x 7.8 s = ~250 s/step]; 32-image activations add ~2-3 GB over the 5.2 GB load peak [ESTIMATED] -> mint memgate 8,800 MB.
