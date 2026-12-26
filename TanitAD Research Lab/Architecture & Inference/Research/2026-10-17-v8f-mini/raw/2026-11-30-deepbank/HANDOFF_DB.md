@@ -910,3 +910,7 @@
 ### 2026-12-26T04:11Z MM: the real drive read, no gain
 - Da0 and Ea0 read (`RESULTS_HACT2F.md`): -0.04 and -0.12 over Ma0, neither adopted. Mf0 was started again for one step by the old chain and saved itself at step 2,878; it goes on only if Ra0 misses.
 - Ra0 runs since 04:10Z under `thor/chain_h2g.sh` (log `chain_h2g.out`).
+
+### 2026-12-26T06:16Z MM: training against learning by heart read, no gain
+- Ra0 read (`RESULTS_HACT2G.md`): -0.15 over Ma0, not adopted. The chain chose recipe M with one layout; Mf0 goes on from step 2,878 since 06:02Z (0.72 s a step, done about 09:50Z), then Mf1, then bar 3 and navtest only if it holds. Log `chain_h2g.out`.
+- No-training reads of what still costs points are in section 4: more scenes and several heads are the levers left; neighbour averaging and refitting the beliefs are ruled out. The navtest reader was run again on R1 with its new option empty: same bytes as before.
