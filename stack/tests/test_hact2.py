@@ -877,7 +877,7 @@ def _archive(folder, name, P, toks, logs, swap=False):
     fr = np.full((k, 6), -1, np.int64)
     fr[:, 0], fr[:, 1] = 2 * np.arange(k) + swap, 2 * np.arange(k) + 1 - swap
     np.savez(folder / f"{name}.pack.npz", **{**{a: (v[:k] if np.ndim(v) else v) for a, v in P.items()}, "token": np.array(toks), "log": np.array(logs), "frames": fr, "frames_sha": "own"})
-    open(folder / f"{name}.done", "w").close()
+    (folder / f"{name}.done").touch()
 
 
 def grey(name, n):

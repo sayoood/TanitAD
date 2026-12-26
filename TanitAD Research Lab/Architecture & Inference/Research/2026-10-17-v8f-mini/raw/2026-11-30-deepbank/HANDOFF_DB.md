@@ -947,3 +947,7 @@
 - Card `PREREG_HACT2J.md`. Gate profiles h2-Zf*/h2-Af* (T/B recipes, third pack). Launcher `thor/run_h2.sh`, chain `thor/chain_sim.sh` (waits for chain_h2i.sh to end; then rehearsal of the new gate, Tf1 as the seed owed, join when ZZSIM_CHAIN_DONE, Zf0 or Af0, `thor/sim_read.py`, bar 3, navtest). On Thor: `COMMIT.sim` = new code, `COMMIT.enc` = 1b5ed2857ee7, log `chain_sim.out`, prefix ZZSIMRUN_.
 - Found: the test that compares launcher and gate was skipped on Thor (the launcher is not in that tree) and could not have passed since the launcher reads the trainer's source; repaired, passes for all 76 arms. The gate itself compares the options at every launch, so no run was affected.
 - The chain deletes numbers per patch of the learning encoders after their last use (made again by run_h2.sh), logged in `sim/DELETIONS.log`; disk is the tight resource (36 GB free, 17 GB for the scenes to come).
+- 15:38Z: `chain_sim.sh` started detached on Thor and waits for `chain_h2i.sh`; suite of d5d0cf08489a runs (`suite_sim.out`). `sim/t_late.sh` tests when the planner step may use the GPU beside a training (8 of 8 pass). chain_sim.sh, sim_fan.sh changed after the landing: next hold.
+
+### 2026-12-26T15:49Z MM: suite of the simulated-scenes code, second try
+- d5d0cf08489a: suite FAIL (`test_text_encoding_is_explicit`, one `open(..., "w")` in `tests/test_hact2.py`); repaired. After shipping, `COMMIT.sim` names the new commit; `chain_sim.sh` reads it when it needs it.

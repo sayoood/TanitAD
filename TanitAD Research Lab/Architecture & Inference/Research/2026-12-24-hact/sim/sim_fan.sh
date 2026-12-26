@@ -4,7 +4,7 @@
 late() { local a s; a=$(pgrep -af "hact2_train.py.* --out $H/runs2/[A-Za-z0-9]+( |$)" | grep -oE "runs2/[A-Za-z0-9]+" | head -n 1); [ -n "$a" ] && [ -s $H/$a/metrics.jsonl ] || return 0; [ $(( $(date +%s) - $(stat -c %Y $H/$a/metrics.jsonl) )) -lt 900 ] || return 0; s=$(tail -n 1 $H/$a/metrics.jsonl | sed -E 's/.*"step": ([0-9]+).*/\1/'); [ "$s" -lt 50 ] || [ "$s" -gt $((5186 - 200)) ]; }
 held() { pgrep -f "^bash /home/nvidia/hact/chain_sim.sh" > /dev/null && [ -n "$(pgrep -P $(pgrep -f "^bash /home/nvidia/hact/chain_sim.sh" | head -n 1) -f run_h2.sh)" ]; }      # that chain has the machine: only beside its training, never beside its gate or its reads
 while held && late; do sleep 30; done
-P=$(pgrep -f "^bash /home/nvidia/hact/chain_(h2i|sim).sh" | head -n 1); C=$([ -n "$P" ] && pgrep -P $P -f run_h2.sh | head -n 1)
+C=$(for q in $(pgrep -f "^bash /home/nvidia/hact/chain_(h2i|sim).sh"); do pgrep -P $q -f run_h2.sh; done | head -n 1)      # both may be there, one of them only waiting
 if [ -n "$C" ]; then T=$(tr '\0' '\n' < /proc/$C/environ | sed -n 's/^R10RL_GPU_LOCK_TOKEN=//p'); [ -n "$T" ] || T=$(for q in $(pgrep -P $C); do tr '\0' '\n' < /proc/$q/environ 2>/dev/null | sed -n 's/^R10RL_GPU_LOCK_TOKEN=//p'; done | head -n 1); [ -n "$T" ] || { say ZZSIM_FAIL_token; exit 3; }; export R10RL_GPU_LOCK_TOKEN=$T R7_GPU_LOCK=$W/gpu_token.lock; say "ZZSIM_FANS beside my training"
 else gpu_take; say "ZZSIM_FANS with the lock"; fi
 mkdir -p $O/fan $O/ex $O/log

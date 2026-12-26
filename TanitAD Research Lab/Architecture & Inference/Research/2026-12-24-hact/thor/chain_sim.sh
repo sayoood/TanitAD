@@ -15,7 +15,7 @@ room() { local d; for d in "$@"; do d=$H/${d:?}; case $d in $W2/p1_[TZ]f[01]|$W2
 need() { [ "${DRY:-0}" = 1 ] && return 0; local k=0; until [ "$(df --output=avail -BG /home | tail -n 1 | tr -dc 0-9)" -ge $1 ]; do [ $k = 0 ] && say "ZZSIMRUN_WAIT disk: $1 GB needed"; k=1; sleep 60; done; }
 [ -s $NEW ] && [ -s $H/COMMIT.enc ] && [ -s $H/run_h2.sim.sh ] && [ -s $H/nt2_bar3.sim.py ] || die "something of the new code is not there"; say "ZZSIMRUN_START new code $(cut -c1-12 $NEW)"
 if [ "${DRY:-0}" != 1 ]; then while pgrep -f "^bash $H/chain_h2i.sh" > /dev/null; do grep -qs "ZZHACT2J_ARM Tf0" $H/switch_h2i.out && room work2/p1_Tf0 work2/p_r1_Tf0; sleep 30; done; fi
-if [ "${DRY:-0}" = 1 ]; then r="ZZEYES_READ $FAKE1 |"; else [ -s $W2/READ_EYES.json ] || die "the encoder's read is not there"; r=$(tail -n 1 $W2/READ_EYES.txt); fi
+if [ "${DRY:-0}" = 1 ]; then r="ZZEYES_READ $FAKE1 |"; else [ -s $W2/READ_EYES.json ] && [ $W2/READ_EYES.json -nt $H/runs2/Bf0/final.pt ] || die "the encoder's read is not there or older than its arms"; r=$(tail -n 1 $W2/READ_EYES.txt); fi
 read -r _ f w _ <<< "$r"; case "$f $w" in "T together") n=Zf0 t=Tf0 form="Tf0+Mf0";; "T alone") n=Zf0 t=Tf0 form=Tf0;; "M "*) n=Af0 t=Bf0; [ "${DRY:-0}" = 1 ] || [ -e $H/runs2/Mf1/final.pt ] || die "the second full run is not there"
     if [ "${DRY:-0}" = 1 ]; then form="Mf0+Mf1"; else form=$($PY $H/nt2_bar3.py $H/tree_$(cut -c1-12 $H/COMMIT)/stack/scripts Mf0 Mf1 2>/dev/null | sed -n 's/^ZZNT2_BAR3 [A-Z ]* \([JS]\) .*/\1/p'); case $form in J) form="Mf0+Mf1";; S) form="Mf0|Mf1";; *) die "no form of the full runs";; esac; fi;; *) die "the encoder's read: $r";; esac
 say "ZZSIMRUN_ARM $n, twin $t, form before $form"
