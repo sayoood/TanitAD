@@ -41,6 +41,7 @@ A real nuPlan / NAVSIM training scene whose car was moved to another place and w
   Mf0 minus planner: +13.47 [+11.07, +16.02]. The planner's pick collides in 14 % of the simulated scenes (1.6 % on D), Mf0's in 9 %; distance kept 83.2 for Mf0 (96.1 on D). The room to learn is three times that of D and lies where Mf0 is weak: distance and collisions. The real versions of most of these scenes are in Mf0's training set, so this is no test on unseen places.
 * **Labels:** the launch gate's label check passes on the joined pack; 40 scenes scored again from scratch give the same numbers (largest difference 0.0); 98.9 % of the recorded collisions have a road user at the car at that time; every planted fault is caught.
 * **The imagined map** beats "nothing moves" by 4 to 13 % at 0.5 to 2 s and 9 to 16 % at 1 to 4 s (D: 14 to 40 %).
+* **Cost for a training that runs at the same time:** while the planner works on an archive (5 to 6 minutes), a training step takes 7.7 to 9.3 s instead of 4.5 s, so about 3 to 4 minutes are lost per archive (MEASURED on Tf0, steps 1900 to 2050). The 24-scene trial was too short to show this.
 * **Pace:** 12 minutes of work per archive after the scoring caches were split over four processes (32 minutes before); the download sets the pace.
 
 ## In the training code (`hact2_data.py join`, `hact2_train.py`, `hact2_gate.py`)

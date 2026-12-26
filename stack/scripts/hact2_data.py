@@ -129,6 +129,10 @@ def cmd_join(a):
     """The archives of simulated scenes as one more training set: OUT.npz and, in ``--cells``, its list of pictures (no numbers per patch: only an encoder that learns can read it, or ``feats`` makes them in a folder of its own).
     The records end 4 s after t0; what the scorer's two added frames (constant speed) say after that is taken out again: the car's own path and the road users later than 4 s count as not recorded."""
     names = sorted(os.path.basename(p)[:-5] for q in a.parts.split(",") for p in glob.glob(q + "/*.done"))
+    pick = lambda s: set(filter(None, s.split(",")))
+    if not pick(a.only) | pick(a.without) <= set(names) or pick(a.only) & pick(a.without):
+        raise SystemExit(f"ZZREFUSE_join: not finished, or named twice: {sorted((pick(a.only) | pick(a.without)) - set(names))}")
+    names = [n for n in names if n not in pick(a.without) and (not a.only or n in pick(a.only))]
     if not names:
         raise SystemExit("ZZREFUSE_join: no finished archive")
     where, F, items = {n: q for q in a.parts.split(",") for n in names if os.path.exists(f"{q}/{n}.done")}, [], []
@@ -490,6 +494,8 @@ def main(argv=None) -> int:
     for f, h in (("parts", "folders of finished archives"), ("out", "the pack"), ("cells", "the folder of its list of pictures"), ("like", "a cell file of the other sets"), ("keep-out", "packs whose drives must not be in it"), ("beside", "packs it is used with")):
         p.add_argument("--" + f, required=True, help=h)
     p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--only", default="", help="these archives alone")
+    p.add_argument("--without", default="", help="archives held back")
     a = ap.parse_args(argv)
     return {"join": cmd_join, "older": cmd_older, "frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
 

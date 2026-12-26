@@ -928,6 +928,17 @@ def test_simulated_scenes_come_as_one_more_pack_with_their_own_pictures(simulate
     assert TR.Scenes(pk, ce, "cpu", limit=9).n == 9
 
 
+def test_archives_are_held_back_or_taken_alone(simulated, tmp_path):
+    import hact2_data as D2
+    argv = simulated[2]
+    tok = lambda *x: (D2.main([*argv, *x]), np.load(tmp_path / "s.npz")["token"].tolist())[1]
+    a, b = tok("--without", "sim_1"), tok("--only", "sim_1")
+    assert a == ["sim-s0", "sim-s1", "sim-s2"] and b == ["sim-s3", "sim-s4"] and tok() == a + b
+    for x in (("--without", "sim_7"), ("--only", "sim_7"), ("--without", "sim_1", "--only", "sim_1"), ("--without", "sim_0,sim_1")):       # a name nobody finished must not pass as held back
+        with pytest.raises(SystemExit, match="ZZREFUSE_join"):
+            D2.main([*argv, *x])
+
+
 def test_a_wrong_simulated_scene_is_refused(simulated, tmp_path):
     import hact2_data as D2
     q, P, argv = simulated

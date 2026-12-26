@@ -941,3 +941,9 @@
 - Code: `hact2_data.py join` (archives -> one pack + list of pictures), picture source `file`, cell folders with pictures only; gate checks follow. Own tests 75 pass (`tree_dev8` on Thor). COMMIT on Thor stays 1b5ed2857ee7 until `chain_h2i.sh` has ended.
 - Join on Thor: see `sim/sim_zero.sh` and `sim/sim_try.py` for the call; before a gate run `sim/sim_rescore.sh PACK WORK ROOT` and `HACT_METRIC_CACHE=ROOT`.
 - Next: card of the arm with simulated scenes (after H-HACT2-9), gate profile with its scene count, suite, launch.
+- 15:20Z: the planner step of sim_chain.sh doubles the step time of a training beside it (7.7-9.3 s instead of 4.5 s, 5-6 min per archive): Tf0 ends about 50 min later (~20:15Z). Kept on purpose: the simulated scenes are the longer path. SIMSCALE_DATA.md changed on E:, goes with the next hold.
+
+### 2026-12-26T15:32Z MM: card and chain for the arm with simulated scenes (H-HACT2-10)
+- Card `PREREG_HACT2J.md`. Gate profiles h2-Zf*/h2-Af* (T/B recipes, third pack). Launcher `thor/run_h2.sh`, chain `thor/chain_sim.sh` (waits for chain_h2i.sh to end; then rehearsal of the new gate, Tf1 as the seed owed, join when ZZSIM_CHAIN_DONE, Zf0 or Af0, `thor/sim_read.py`, bar 3, navtest). On Thor: `COMMIT.sim` = new code, `COMMIT.enc` = 1b5ed2857ee7, log `chain_sim.out`, prefix ZZSIMRUN_.
+- Found: the test that compares launcher and gate was skipped on Thor (the launcher is not in that tree) and could not have passed since the launcher reads the trainer's source; repaired, passes for all 76 arms. The gate itself compares the options at every launch, so no run was affected.
+- The chain deletes numbers per patch of the learning encoders after their last use (made again by run_h2.sh), logged in `sim/DELETIONS.log`; disk is the tight resource (36 GB free, 17 GB for the scenes to come).

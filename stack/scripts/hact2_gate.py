@@ -48,6 +48,8 @@ PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=
 START = "8c01f5a718fb17e8"
 PROFILES.update({f"h2-{n}f{s}": {"expect": dict(RECIPE, future="imagined", say="factors", seed=str(s), passes="2", **{"p-hum": "0.0", "w-sel": "0.0", "lr": "0.0002", "start": START}, **more), "max_hours": h, "scenes": (75000, 90000)}
                  for n, more, h in (("T", {"eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}, 11.0), ("B", {}, 2.0)) for s in (0, 1)})
+#: Z and A = T and B with the simulated scenes as a third pack
+PROFILES.update({f"h2-{n}f{s}": {**PROFILES[f"h2-{of}f{s}"], "max_hours": h, "scenes": (130000, 141000)} for n, of, h in (("Z", "T", 15.0), ("A", "B", 4.0)) for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
