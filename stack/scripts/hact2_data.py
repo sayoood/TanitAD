@@ -99,6 +99,9 @@ def cmd_feats(a):
     n, sp, cp = len(items), os.path.join(a.out, "state.json"), os.path.join(a.out, "cells.npy")
     sha = hashlib.sha256(json.dumps([[*k] for k, _ in items]).encode()).hexdigest()
     new = {"n": n, "sha": sha, "tap": a.tap, "d": 96, "patch_grid": "26x64", "done": 0}
+    if a.eyes:                                                              # the encoder as a finished run left it: its own corrections and directions
+        import hact2_train as TR
+        eyes, new["eyes"] = TR.eyes_of(a.eyes, "cuda")
     st = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else new
     if {k: v for k, v in st.items() if k != "done"} != {k: v for k, v in new.items() if k != "done"}:
         raise SystemExit("ZZREFUSE_feats: another frame list or encoder is in this folder")
@@ -111,7 +114,9 @@ def cmd_feats(a):
     load = lambda idx: torch.utils.data.DataLoader(torch.utils.data.Subset(D.Frames(items, bank_dir), idx), batch_size=16, num_workers=a.workers, prefetch_factor=4)
     bp = os.path.join(a.out, "basis.npz")
     with torch.inference_mode():
-        if a.basis:
+        if a.eyes:
+            np.savez(bp, mu=eyes.mu.cpu().numpy(), v=eyes.out.detach().cpu().numpy(), sd=eyes.sd.cpu().numpy())
+        elif a.basis:
             np.savez(bp, **np.load(a.basis))
         elif not st["done"]:                                                # the directions come from training frames only
             tr = {t for s in ("train", "x") for t in json.load(open(SETS[s] + f"tokens_{s}.json", encoding="utf-8"))["tokens"]}
@@ -133,7 +138,7 @@ def cmd_feats(a):
             json.dump({**new, "done": done}, open(sp + ".tmp", "w", encoding="utf-8"))
             os.replace(sp + ".tmp", sp)
         for i, im, t in load(range(st["done"], n)):
-            y = D.reduced(fwd(im), mu, v, sd).cpu().numpy()
+            y = (TR.look(eyes, m, im) if a.eyes else D.reduced(fwd(im), mu, v, sd)).cpu().numpy()
             if not np.isfinite(y).all() or np.abs(y).max() > 6e4 or (t.numpy() == D.NO_FRAME).any():
                 raise SystemExit("ZZREFUSE_feats: a value does not fit, or a frame does not exist")
             arr[int(i[0]):int(i[-1]) + 1] = y.astype(np.float16)
@@ -378,6 +383,7 @@ def main(argv=None) -> int:
     for f in ("basis", "site", "work", "yield-file"):
         p.add_argument("--" + f, default="")
     p.add_argument("--r1", action="store_true")
+    p.add_argument("--eyes", default="", help="final.pt of a run whose encoder learned: the pictures are looked at with its corrections, and only that run can read the result")
     p.add_argument("--back", type=int, default=2, choices=(2, 4), help="pictures per scene of a set that keeps its own (R1, navtest): the last two, or all four")
     p.add_argument("--workers", type=int, default=6)
     p = sp.add_parser("pack")

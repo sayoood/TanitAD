@@ -31,6 +31,7 @@ def cmd_infer(a) -> int:
     d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older)
     if d.rec["tap"] != k["cells"]["tap"]:
         raise SystemExit("ZZREFUSE_infer: cells of another encoder block")
+    TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
     if a.future == "copy":
         m.cfg.future = "copy"
     o = TR.infer(m, d, off=tuple(a.off), swap=a.future == "swap", views=tuple(a.views.split(",")))
@@ -72,6 +73,7 @@ def cmd_wm(a) -> int:
     import torch
     m, _ = TR.load_model(os.path.join(a.run, "final.pt"), "cuda")
     d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older)
+    TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
     E = {}
     with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
         for i in range(0, d.n, 32):

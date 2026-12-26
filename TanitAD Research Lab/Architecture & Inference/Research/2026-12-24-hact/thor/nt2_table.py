@@ -37,7 +37,7 @@ def verdict(FP, FB):
     return ("PASS" if FP["PDMS"][0] >= 1.0 and FP["PDMS"][1] > 0 and not w else "NOT MET"), w
 if __name__ == "__main__":
     assert np.array_equal(tok, P["nts1"]["token"]) and len(tok) == int(EXP), "scenes"
-    form = lambda f, r: ARMS[3 * (r == "careful"):][:3][slice(2, 3) if f == "J" else slice(0, 2)]; other = {"J": "S", "S": "J", "careful": "built-in", "built-in": "careful"}
+    form = lambda f, r: ARMS[3 * (r == "careful"):][:3][slice(2, 3) if f == "J" else slice(0, 2 if ARMS[0][0] == ARMS[1][0] else 1)]; other = {"J": "S", "S": "J", "careful": "built-in", "built-in": "careful"}
     G = {"planner": ["planner"], "PL": ["PL0", "PL1"], "F": form(FINAL, RULE), "beside": form(other[FINAL], RULE), "other rule": form(FINAL, other[RULE])}; have = lambda a: a == "planner" or all(os.path.exists(f"{WN}/infer/{a}_{s}.npz") for s in SETS); G = {k: v for k, v in G.items() if all(map(have, v))}
     V = {(a, s): {**R2.values(P[s], pick(a, s)), "direction": direction(a, s)} for g in G.values() for a in g for s in SETS}; M = {g: {k: np.mean([V[a, s][k] for a in v for s in SETS], 0) for k in KS} for g, v in G.items()}
     B = lambda d, w=slice(None): [round(float(x), 3) for x in R2.boot(d[w], log[w])]; D = lambda x, y, w=slice(None): {k: B(M[x][k] - M[y][k], w) for k in KS}
@@ -57,7 +57,7 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(4) as ex: J["families"] = dict(ex.map(fam, [(b, a, s) for b in (["PL0"] if "PL" in G else []) + ["planner"] for a in G["F"] for s in SETS]))
     json.dump(J, open(f"{WN}/READ_NT2.json", "w", encoding="utf-8"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     f = lambda d: " | ".join("%s %+.2f [%+.2f, %+.2f]%s" % (k, *q, "" if q[1] <= 0 <= q[2] else " WORSE" if worse(k, q) else " better") for k, q in d.items())
-    print("AGAINST THE GOAL OF 95: %.2f, %.2f points to go" % (J["level"]["F"]["PDMS"], 95 - J["level"]["F"]["PDMS"])); print("final arm:", {"J": "the two seeds together", "S": "mean of the two seeds alone"}[FINAL], RULE, "rule", G["F"]); print("bar 4:", J.get("bar 4", "needs PL"), J.get("what is separated worse in bar 4", ""))
+    print("AGAINST THE GOAL OF 95: %.2f, %.2f points to go" % (J["level"]["F"]["PDMS"], 95 - J["level"]["F"]["PDMS"])); print("final arm:", {"J": "the two together", "S": "mean of the two seeds alone" if ARMS[0][0] == ARMS[1][0] else "the first arm alone"}[FINAL], RULE, "rule", G["F"]); print("bar 4:", J.get("bar 4", "needs PL"), J.get("what is separated worse in bar 4", ""))
     for g, v in J["level"].items(): print("%-8s" % g, " ".join("%s %.2f" % q for q in v.items()))
     for k in ("F - PL", "F - planner", "F - beside", "F - other rule", "PL - planner"): print(k, f(J[k])) if k in J else None
     for k in ("each", "official", "shared with training", "best plan offered"): print(k, json.dumps(J[k]))

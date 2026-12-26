@@ -558,7 +558,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, older=0, mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, older=0, eye_rank=0, eye_blocks=0, eye_lr=0.0, start="none", mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -661,3 +661,200 @@ def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, 
     assert np.allclose(q["score"][:3, :100], o["score"][:, :100], atol=1e-5) and all((np.abs(q["ok"][i] - f["ok"][i]).max() > 1e-6) for i in range(9)) and np.allclose(q["prog"], f["prog"], atol=5)
     m.load_state_dict(ema)
     assert np.allclose(TR.infer(m.eval(), d, precision="fp32", batch=3)["score"][:, :100], o["score"][:, :100], atol=1e-5)
+
+
+# ---- the picture encoder learns, too
+class Patches(torch.nn.Module):
+    """A small stand-in for the published encoder: 1024 numbers per patch, blocks with an attention that has one layer for queries, keys and values, five tokens in front of the patches."""
+
+    def __init__(self, n=3):
+        super().__init__()
+        g = torch.Generator().manual_seed(5)
+        self.first = torch.nn.Parameter(torch.randn(3, 1024, generator=g))
+        self.blocks = torch.nn.ModuleList()
+        for _ in range(n):
+            k = torch.nn.Module()
+            k.attn = torch.nn.Module()
+            k.attn.qkv = torch.nn.Linear(1024, 3072)
+            with torch.no_grad():
+                k.attn.qkv.weight.copy_(torch.randn(3072, 1024, generator=g) / 32)
+                k.attn.qkv.bias.zero_()
+            self.blocks.append(k)
+        self.requires_grad_(False)
+
+    def forward_features(self, x):
+        t = torch.nn.functional.avg_pool2d(x, 16).flatten(2).transpose(1, 2) @ self.first
+        t = torch.cat([t[:, :5] * 0, t], 1)
+        for k in self.blocks:
+            q, key, v = k.attn.qkv(t).chunk(3, -1)
+            t = t + torch.tanh(q * key) * v
+        return t
+
+
+class Drawn:
+    """Stands in for the picture files: picture ``i`` of the list is a pattern of its own."""
+
+    def __init__(self, items):
+        self.items = items
+
+    def __getitem__(self, i):
+        g = torch.Generator().manual_seed(int(self.items[i][0][1]))
+        return i, (torch.rand(26, 64, 3, generator=g).repeat_interleave(16, 0).repeat_interleave(16, 1) * 255).to(torch.uint8), 0
+
+
+@pytest.fixture()
+def looking(files, tmp_path, monkeypatch):
+    """The scenes of ``files`` with a list of pictures; stored numbers made by the stand-in from the same pictures, so that the start of an encoder that learns must give them again."""
+    import hashlib
+    import hact_data as D
+    it = [[["log", i], ["v2ep", f"f{i}", 0]] for i in range(20)]
+    json.dump({"items": it}, open(tmp_path / "frames.json", "w", encoding="utf-8"))
+    sha = hashlib.sha256(json.dumps([[*k] for k, _ in it]).encode()).hexdigest()
+    json.dump({"n": 20, "done": 20, "tap": "14", "patch_grid": "26x64", "sha": sha}, open(tmp_path / "state.json", "w", encoding="utf-8"))
+    np.savez(files[0], **{**files[2], "frames_sha": sha})
+    rg = np.random.default_rng(3)
+    mu, v, sd = rg.normal(size=1024).astype(np.float32), np.linalg.qr(rg.normal(size=(1024, 96)))[0].astype(np.float32), rg.uniform(1, 3, 96).astype(np.float32)
+    np.savez(tmp_path / "basis.npz", mu=mu, v=v, sd=sd)
+    vit = Patches()
+    monkeypatch.setattr(D, "Frames", Drawn)
+    calls = []
+    monkeypatch.setattr(TR, "encoder", lambda *a: (calls.append(0), torch.rand(len(calls)), vit)[2])      # building the real one draws random numbers, too: that must not reach the loss
+    fr, mean, std = Drawn(it), torch.tensor(D.MEAN).view(1, 3, 1, 1), torch.tensor(D.STD).view(1, 3, 1, 1)
+    with torch.no_grad():
+        y = [D.reduced(vit.forward_features((fr[i][1][None].permute(0, 3, 1, 2).float() / 255 - mean) / std)[:, -1664:], *(torch.from_numpy(q) for q in (mu, v, sd)))[0] for i in range(20)]
+    np.save(files[1], torch.stack(y).numpy().astype(np.float16))
+    return files[0], files[1], vit, str(tmp_path / "basis.npz")
+
+
+EYE = dict(ARGS, eye_rank=4, eye_blocks=2, eye_lr=5e-4)
+
+
+def test_an_encoder_that_learns_starts_as_the_stored_numbers_and_only_where_it_looked(looking):
+    c = TR.FitConfig(**EYE)
+    d = TR.Scenes(looking[0], looking[1], "cpu", pictures="there")
+    m = TR.build(c, "cpu", basis=looking[3])[0]
+    k, im, at = TR.Steps(d, c)[0]
+    rows = TR.order(d.n, c, 0)[: c.batch]
+    b, plain = TR.see(m, looking[2], d.batch(rows), im, at), d.batch(rows)
+    assert k == 0 and at[: c.batch].tolist() == [[i, 1] for i in range(c.batch)] and b["has"].sum() == len(at) and b["has"][:, 1].all() and not (b["has"] & ~plain["has"]).any()
+    assert (b["has"][:, 2:].sum(1) == plain["has"][:, 2:].any(1)).all() and torch.equal(b["has"][:, 0], plain["has"][:, 0])      # one later picture per scene
+    for i, f in at.tolist():
+        assert torch.allclose(b["cells"][i, f], plain["cells"][i, f], atol=4e-3, rtol=2e-3)
+    assert b["cells"][~b["has"]].abs().sum() == 0
+    assert not any(k_.attn.qkv._forward_hooks for k_ in looking[2].blocks)          # the encoder is left as it was
+    off = TR.Scenes(looking[0], looking[1], "cpu", pictures="there", stored=False).batch(rows)
+    assert off["cells"].shape == plain["cells"].shape and off["cells"].abs().sum() == 0 and all(torch.equal(off[q], plain[q]) for q in plain if q != "cells")
+
+
+def test_corrections_reach_the_last_blocks_only_and_leave_the_keys(looking):
+    e, vit = M.Eyes(4, 2, 96), looking[2]
+    x, seen = torch.rand(1, 3, 416, 1024), []
+    h = [k.attn.qkv.register_forward_hook(lambda mod, i, o: seen.append(o.clone())) for k in vit.blocks]
+    with torch.no_grad():
+        e.out.normal_()
+        a = e(vit, x)
+        e.b.normal_(std=0.1)
+        b = e(vit, x)
+    for k in h:
+        k.remove()
+    assert torch.equal(seen[0], seen[3]) and torch.equal(seen[1], seen[4])          # this hook runs before the correction: the second block's input is still the same ...
+    assert not torch.equal(seen[2], seen[5]) and not torch.equal(a, b)              # ... the third's is not
+    y = vit.blocks[1].attn.qkv(torch.ones(1, 2, 1024))
+    z = e.corrected(0)(None, (torch.ones(1, 2, 1024),), y)
+    assert torch.equal(z[..., 1024:2048], y[..., 1024:2048]) and not torch.equal(z[..., :1024], y[..., :1024]) and not torch.equal(z[..., 2048:], y[..., 2048:])
+
+
+def test_the_encoder_learns_from_the_present_picture_alone_and_the_published_one_never_changes(looking):
+    c = TR.FitConfig(**EYE)
+    d, was = TR.Scenes(looking[0], looking[1], "cpu", pictures="there"), {k: v.clone() for k, v in looking[2].state_dict().items()}
+    m, opt, ema = TR.build(c, "cpu", basis=looking[3])
+    assert len(opt.param_groups) == 3 and [id(p) for p in opt.param_groups[2]["params"]] == [id(p) for p in m.eyes.parameters()] and opt.param_groups[2]["weight_decay"] == 0
+    im, at = TR.Steps(d, c)[0][1:]
+    im = im.clone()
+    b = TR.see(m, looking[2], d.batch(TR.order(d.n, c, 0)[: c.batch]), im, at)
+    for f in range(6):
+        w = at[:, 1] == f
+        if w.any():
+            s = b["cells"][at[w, 0], at[w, 1]].sum()
+            g = torch.autograd.grad(s, m.eyes.b, retain_graph=True, allow_unused=True)[0] if s.requires_grad else None
+            assert (g is not None and bool(g.abs().sum() > 0)) == (f == 1)
+    first = {n: p.clone() for n, p in m.eyes.state_dict().items()}
+    for s in range(2):
+        lo = TR.train_step(m, opt, ema, d, c, s)
+    assert opt.param_groups[2]["lr"] == pytest.approx(opt.param_groups[0]["lr"] * 0.5) and lo["m_eyes_grad_norm"] > 0
+    now = m.eyes.state_dict()
+    assert all(torch.equal(first[n], now[n]) == (n in ("mu", "sd")) for n in now) and all(not torch.equal(ema["eyes." + n], first[n]) for n in ("a", "b", "out"))
+    assert all(torch.equal(v, was[k]) for k, v in looking[2].state_dict().items()) and {n for n in m.state_dict() if n.startswith("eyes.")} == {"eyes." + n for n in ("a", "b", "out", "mu", "sd")}
+
+
+def test_a_restart_looks_at_the_same_pictures_and_ends_in_the_same_weights(looking, tmp_path):
+    c = TR.FitConfig(**EYE)
+    d, end = TR.Scenes(looking[0], looking[1], "cpu", pictures="there", stored=False), []
+    a, b = TR.Steps(d, c)[3], TR.Steps(d, c)[3]
+    assert torch.equal(a[1], b[1]) and torch.equal(a[2], b[2]) and not (len(a[1]) == len(TR.Steps(d, c)[2][1]) and torch.equal(a[1], TR.Steps(d, c)[2][1]))
+    for split in (False, True):
+        m, opt, ema = TR.build(c, "cpu", basis=looking[3])
+        for s in range(3):
+            if split and s == 1:
+                TR.save(str(tmp_path / "c.pt"), m, opt, ema, c, s, d.rec)
+                k = torch.load(tmp_path / "c.pt", weights_only=False)
+                m, opt, ema = TR.build(dataclasses.replace(c, seed=7), "cpu", basis=looking[3])
+                m.load_state_dict(k["model"])
+                opt.load_state_dict(k["opt"])
+                ema = k["ema"]
+            TR.train_step(m, opt, ema, d, c, s, pics=iter([TR.Steps(d, c)[s]]))
+        end.append({**m.state_dict(), **{"e." + n: v for n, v in ema.items()}})
+    assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
+    with pytest.raises(SystemExit):
+        TR.train_step(m, opt, ema, d, c, 4, pics=iter([TR.Steps(d, c)[3]]))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fork")
+def test_pictures_decoded_ahead_of_time_are_those_of_their_step(looking):
+    c = TR.FitConfig(**EYE)
+    st = TR.Steps(TR.Scenes(looking[0], looking[1], "cpu", pictures="there", stored=False), c)
+    got = list(st.stream(1, 5, workers=2))
+    assert [g[0] for g in got] == [1, 2, 3, 4] and all(torch.equal(g[1], st[g[0]][1]) and torch.equal(g[2], st[g[0]][2]) for g in got)
+
+
+def test_a_run_goes_on_from_the_averaged_weights_of_its_parent_and_of_no_other(looking, tmp_path):
+    p, c = str(tmp_path / "parent.pt"), TR.FitConfig(**ARGS)
+    d = TR.Scenes(looking[0], looking[1], "cpu")
+    m, opt, ema = TR.build(c, "cpu")
+    TR.train_step(m, opt, ema, d, c, 0)
+    TR.save(p, m, opt, ema, c, 1, d.rec)
+    k = torch.load(p, weights_only=False)
+    for q in ("older", "eye_rank", "eye_blocks"):                          # a parent of an older tree does not know these
+        k["hact2"].pop(q)
+    torch.save(k, p)
+    s = TR.sha16(p)
+    for e in (dict(ARGS, start=s), dict(EYE, start=s)):
+        q, _, a = TR.build(TR.FitConfig(**e), "cpu", p, looking[3])
+        assert all(torch.equal(v, ema[n]) and torch.equal(a[n], v) for n, v in q.state_dict().items() if not n.startswith("eyes.")) and any(n.startswith("eyes.") for n in a) == (e["eye_rank"] > 0)
+    for e, f in ((dict(ARGS, start="0" * 16), p), (dict(ARGS, start=s, d=96), p), (dict(ARGS, start=s, future="copy"), p), (ARGS, p)):
+        with pytest.raises(SystemExit):
+            TR.build(TR.FitConfig(**e), "cpu", f, looking[3])
+
+
+def test_a_model_reads_only_the_numbers_of_the_encoder_it_learned_with(looking, tmp_path):
+    c, p = TR.FitConfig(**EYE), str(tmp_path / "final.pt")
+    d = TR.Scenes(looking[0], looking[1], "cpu", pictures="there")
+    m, opt, ema = TR.build(c, "cpu", basis=looking[3])
+    TR.train_step(m, opt, ema, d, c, 0)
+    TR.save(p, m, None, ema, c, 1, d.rec)
+    r, _ = TR.load_model(p, "cpu")
+    e, s = TR.eyes_of(p, "cpu")
+    x = TR.Steps(d, c)[0][1][:1]
+    assert r.cfg.eye_rank == 4 and torch.equal(e.out, ema["eyes.out"]) and torch.equal(TR.look(e, looking[2], x), TR.look(r.eyes, looking[2], x))
+    TR.same_eyes(r, {**d.rec, "eyes": s}, p)
+    plain = TR.build(TR.FitConfig(**ARGS), "cpu")[0]
+    TR.same_eyes(plain, d.rec, p)
+    for a, b in ((r, d.rec), (r, {**d.rec, "eyes": "0" * 16}), (plain, {**d.rec, "eyes": s})):
+        with pytest.raises(SystemExit):
+            TR.same_eyes(a, b, p)
+
+
+def test_an_encoder_learns_only_with_all_its_settings():
+    for bad in (dict(eye_rank=4), dict(eye_rank=4, eye_blocks=2), dict(eye_blocks=2), dict(eye_lr=1e-4)):
+        with pytest.raises(ValueError):
+            TR.model_config(TR.FitConfig(**dict(ARGS, **bad)))

@@ -187,3 +187,10 @@ def test_runner_and_gate_name_the_same_options(tmp_path):
         subprocess.run([sys.executable, "-c", code, n[3:]], check=True, timeout=60)
         v = json.load(open(tmp_path / f"argv_{n}.json", encoding="utf-8"))
         assert G.argv_refusals(prof, v, "14") == [], n
+
+
+def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
+    for s in "01":
+        m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
+        assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TB") and len(G.START) == 16

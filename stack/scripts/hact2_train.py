@@ -24,8 +24,8 @@ if os.path.dirname(HERE) not in sys.path:
 from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
-PATHS = ("packs", "cells", "out", "yield-file")
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "w_gap")
+PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights")      # the last two: "none", or the checkpoint a run goes on from and the folder of the encoder that learns with it
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -55,6 +55,10 @@ class FitConfig:
     shift: float               # metres by which it may lie moved
     drop: float                # share of values left out while training
     older: int                 # 0 | 2: pictures of 1.0 and 1.5 s ago beside those of now and 0.5 s ago
+    eye_rank: int              # 0 | rank of the corrections the picture encoder learns
+    eye_blocks: int            # to how many of its last blocks
+    eye_lr: float              # their learning rate at its highest
+    start: str                 # none | the first 16 signs of the sha256 of the checkpoint whose averaged weights the run starts from
     w_gap: float               # metres a plan leaves to the nearest road user, per step
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
@@ -96,6 +100,8 @@ def fit_config(a) -> FitConfig:
 def model_config(c: FitConfig) -> H.HAct2Config:
     if c.precision not in ("bf16", "fp32"):
         raise ValueError(f"bad value in {c}")
+    if (c.eye_rank > 0) != (c.eye_lr > 0):
+        raise ValueError("an encoder that learns needs a learning rate, one that does not has none")
     return H.HAct2Config(**{k: getattr(c, k) for k in MODEL})
 
 
@@ -120,7 +126,8 @@ def cells_record(cells: str) -> dict:
 class Scenes:
     """Packed sets on the device; ``cells`` = one cell file for all packs, or one per pack. ``batch(rows, cols)`` gives what ``HAct2.loss`` reads; ``cols`` [B, K] = which plans, None = all 149."""
 
-    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0):
+    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True):
+        """``pictures``: the folder of the encoder that looks at the pictures themselves while training (:func:`see`); the stored numbers are then needed only for comparison (``stored``)."""
         zs = [np.load(p) for p in packs.split(",")]
         if older and not all("older" in z.files and z["older"].shape[1] == older for z in zs):
             raise SystemExit(f"ZZREFUSE_older: {older} older pictures are asked for, a pack does not name them (hact2_data.py older)")
@@ -164,8 +171,16 @@ class Scenes:
             use.append((q, u))
             rig.append(np.load(os.path.join(os.path.dirname(q), "rig.npy"))[u])
             at += len(u)
-        self.cell, at = torch.empty((at, 26 * 64, H.HAct2Config().d_cell), dtype=torch.float16, device=device), 0
-        for q, u in use:
+        self.pictures, self.items, self.basis = pictures, [], os.path.join(os.path.dirname(cf[0]), "basis.npz")
+        if pictures != "none":
+            for q, u in use:
+                it = json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"]
+                if hashlib.sha256(json.dumps([[*k] for k, _ in it]).encode()).hexdigest() != json.load(open(os.path.join(os.path.dirname(q), "state.json"), encoding="utf-8"))["sha"]:
+                    raise SystemExit(f"ZZREFUSE_pictures: the list of pictures beside {q} is not the one its rows were made from")
+                self.items += [(tuple(it[i][0]), tuple(it[i][1])) for i in u]
+        self.where = np.where(self.frames.cpu().numpy() >= 0, slot[:, :self.frames.shape[1]], -1)      # the picture of a scene's frame in ``items``
+        self.cell, at = torch.empty((at if stored else 0, 26 * 64, H.HAct2Config().d_cell), dtype=torch.float16, device=device), 0
+        for q, u in use if stored else []:
             f = np.load(q, mmap_mode="r")
             for i in range(0, len(u), 2048):
                 x = torch.from_numpy(np.asarray(f[u[i:i + 2048]]))
@@ -184,7 +199,7 @@ class Scenes:
         take = lambda x: x[rows] if cols is None else x[rows].gather(1, cols.view(*cols.shape, *[1] * (x.dim() - 2)).expand(*cols.shape, *x.shape[2:]))
         has = self.frames[rows][:, :frames] >= 0
         sl = self.slot[rows][:, :frames].clamp_min(0)
-        c = self.cell[sl].float().transpose(-1, -2).reshape(len(rows), frames, -1, 26, 64) * has[..., None, None, None]
+        c = self.cell[sl].float().transpose(-1, -2).reshape(len(rows), frames, -1, 26, 64) * has[..., None, None, None] if len(self.cell) else torch.zeros(len(rows), frames, H.HAct2Config().d_cell, 26, 64, device=self.device)
         rig = torch.where(has[..., None], self.rig[sl], self.rig[sl[:, 1:2]])
         t = take(self.terms)
         old = {}
@@ -212,15 +227,45 @@ def dead_by_design(name: str, c: FitConfig) -> bool:
     return (c.future == "copy" and name.startswith(("wm.", "see."))) or (c.say == "factors" and name.startswith(("res.", "w_cmd.", "mix")))
 
 
-def build(c: FitConfig, device: str):
+def sha16(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while x := f.read(1 << 24):
+            h.update(x)
+    return h.hexdigest()[:16]
+
+
+def go_on_from(m, c: FitConfig, start_file: str) -> None:
+    """The averaged weights of an earlier run's checkpoint become the start. The model must be the same; only the encoder's corrections may be new."""
+    if c.start == "none" or sha16(start_file) != c.start:
+        raise SystemExit(f"ZZREFUSE_start: the run declares {c.start}, the file is {start_file if start_file == 'none' else sha16(start_file)}")
+    k = torch.load(start_file, map_location="cpu", weights_only=False)
+    own, new = {f.name: f.default for f in dataclasses.fields(H.HAct2Config)}, dataclasses.asdict(m.cfg)
+    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_")]
+    if diff:
+        raise SystemExit(f"ZZREFUSE_start: another model ({diff})")
+    r = m.load_state_dict(k["ema"], strict=False)
+    if r.unexpected_keys or set(r.missing_keys) != {n for n in m.state_dict() if n.startswith("eyes.")}:
+        raise SystemExit(f"ZZREFUSE_start: {r}")
+
+
+def build(c: FitConfig, device: str, start_file: str = "none", basis: str | None = None):
+    """``basis``: the directions the stored numbers were made with; an encoder that learns starts from them."""
     torch.manual_seed(c.seed)
-    m = H.HAct2(model_config(c)).to(device)
+    m = H.HAct2(model_config(c))
+    if c.eye_rank:
+        with np.load(basis) as z:
+            m.eyes.begin(*(torch.from_numpy(z[k]) for k in ("mu", "v", "sd")))
+    if c.start != "none" or start_file != "none":
+        go_on_from(m, c, start_file)
+    m = m.to(device)
     for n, p in m.named_parameters():
         p.requires_grad_(not dead_by_design(n, c))
-    plain = [p for n, p in m.named_parameters() if p.requires_grad and p.dim() >= 2 and not n.startswith("pos") and not n.endswith(".at")]
-    ids = {id(p) for p in plain}
+    plain = [p for n, p in m.named_parameters() if p.requires_grad and p.dim() >= 2 and not n.startswith(("pos", "eyes.")) and not n.endswith(".at")]
+    eyes = [p for n, p in m.named_parameters() if n.startswith("eyes.")]
+    ids = {id(p) for p in plain + eyes}
     rest = [p for p in m.parameters() if p.requires_grad and id(p) not in ids]
-    opt = torch.optim.AdamW([{"params": plain, "weight_decay": c.wd}, {"params": rest, "weight_decay": 0.0}], lr=c.lr, fused=device.startswith("cuda"))
+    opt = torch.optim.AdamW([{"params": plain, "weight_decay": c.wd}, {"params": rest, "weight_decay": 0.0}] + ([{"params": eyes, "weight_decay": 0.0, "scale": c.eye_lr / c.lr}] if eyes else []), lr=c.lr, fused=device.startswith("cuda"))
     ema = {n: p.detach().clone() for n, p in m.state_dict().items()}
     return m, opt, ema
 
@@ -247,22 +292,113 @@ def order(n: int, c: FitConfig, ep: int) -> torch.Tensor:
     return torch.randperm(n, generator=torch.Generator().manual_seed(1_000_003 * (c.seed + 1) + ep))[: n // c.batch * c.batch]
 
 
-def train_step(m, opt, ema, data: Scenes, c: FitConfig, step: int, observe=None, _ord={}) -> dict:
+def looked_at(where: np.ndarray, rows, c: FitConfig, step: int) -> np.ndarray:
+    """Which pictures a step looks at, [P, 2] = (scene of the batch, frame): the present one of every scene first (the encoder learns from these), then those of 0.5 s ago, then one later picture per scene, drawn anew each step."""
+    there = where[np.asarray(rows)] >= 0
+    if not there[:, 1].all():
+        raise SystemExit("ZZREFUSE_pictures: a scene without its present picture")
+    r = torch.rand(there[:, 2:].shape, generator=torch.Generator().manual_seed(15_485_863 * (step + 1) + c.seed)).numpy() * there[:, 2:]
+    s = np.arange(len(there))
+    at = [np.stack([s, s * 0 + 1], 1), np.stack([s, s * 0], 1)[there[:, 0]]]
+    if c.future == "imagined":
+        at.append(np.stack([s, r.argmax(1) + 2], 1)[there[:, 2:].any(1)])
+    return np.concatenate(at)
+
+
+class Steps:
+    """The pictures of step ``k``, decoded: (k, uint8 [P, 416, 1024, 3], [P, 2] scene of the batch and frame). A function of (seed, step) alone, so that a resumed run looks at the same ones."""
+
+    def __init__(self, data: Scenes, c: FitConfig):
+        import hact_data as D
+        self.where, self.n, self.c, self.o = data.where, data.n, c, (None, None)
+        self.fr = D.Frames(data.items)
+
+    def __getitem__(self, k: int):
+        ep, i = divmod(k, self.n // self.c.batch)
+        if self.o[0] != ep:
+            self.o = (ep, order(self.n, self.c, ep).numpy())
+        rows = self.o[1][i * self.c.batch:(i + 1) * self.c.batch]
+        at = looked_at(self.where, rows, self.c, k)
+        im = [self.fr[int(self.where[rows[s], f])] for s, f in at]
+        if any(t == -2 for _, _, t in im):
+            raise SystemExit("ZZREFUSE_pictures: a file does not hold the picture its row names")
+        return k, torch.stack([x for _, x, _ in im]), torch.from_numpy(at)
+
+    def stream(self, first: int, last: int, workers: int = 6):
+        """The same for every step from ``first`` on, decoded ahead of time in other processes."""
+        return iter(torch.utils.data.DataLoader(self, batch_size=None, sampler=range(first, last), num_workers=workers, prefetch_factor=2, multiprocessing_context="fork"))
+
+
+_VIT = {}
+
+
+def encoder(weights: str, tap: str, device: str):
+    """The published picture encoder, cut after block ``tap``; it takes no gradient and is never saved."""
+    import hact2_data as D2
+    k = (weights, tap, device)
+    if k not in _VIT:
+        _VIT[k] = D2.encoder(weights, tap).to(device, torch.bfloat16 if device.startswith("cuda") else torch.float32).eval().requires_grad_(False)
+    return _VIT[k]
+
+
+def look(eyes, vit, im: torch.Tensor) -> torch.Tensor:
+    """Pictures [M, 416, 1024, 3], uint8 -> the numbers per patch [M, 1664, 96] the learned encoder gives. Training and the stored files of a finished run both come from here."""
+    import hact_data as D
+    p = next(vit.parameters())
+    mean, std = torch.tensor(D.MEAN, device=p.device).view(1, 3, 1, 1), torch.tensor(D.STD, device=p.device).view(1, 3, 1, 1)
+    return eyes(vit, ((im.to(p.device, non_blocking=True).permute(0, 3, 1, 2).float() / 255 - mean) / std).to(p.dtype))
+
+
+def eyes_of(final: str, device: str):
+    """What a finished run's encoder learned (averaged weights) and the sign of the file."""
+    return load_model(final, device)[0].eyes, sha16(final)
+
+
+def same_eyes(m, rec: dict, final: str) -> None:
+    """A model reads the numbers per patch of the encoder it learned with, and of no other."""
+    want = sha16(final) if m.cfg.eye_rank else None
+    if rec.get("eyes") != want:
+        raise SystemExit(f"ZZREFUSE_eyes: the stored numbers come from encoder {rec.get('eyes') or 'as published'}, the model learned with {want or 'the published one'}")
+
+
+def see(m, vit, b: dict, im: torch.Tensor, at: torch.Tensor) -> dict:
+    """``b`` with the numbers per patch as the learning encoder gives them now, in place of the stored ones. A later picture that was not looked at counts as not there."""
+    at = at.to(b["has"].device)
+    n = int((at[:, 1] == 1).sum())                                           # they stand first
+    y = [look(m.eyes, vit, im[:n])]
+    with torch.no_grad():
+        y += [look(m.eyes, vit, im[i:i + 32]) for i in range(n, len(im), 32)]
+    y = torch.cat(y).transpose(-1, -2).reshape(len(im), -1, 26, 64)
+    has = torch.zeros_like(b["has"])
+    has[at[:, 0], at[:, 1]] = True
+    return {**b, "cells": torch.zeros_like(b["cells"]).index_put((at[:, 0], at[:, 1]), y.to(b["cells"].dtype)), "has": has}
+
+
+def train_step(m, opt, ema, data: Scenes, c: FitConfig, step: int, observe=None, _ord={}, pics=None) -> dict:
     ep, i = divmod(step, data.n // c.batch)
     if _ord.get("k") != (data.n, c.seed, c.batch, ep):
         _ord.update(k=(data.n, c.seed, c.batch, ep), v=order(data.n, c, ep))
     rows = _ord["v"][i * c.batch:(i + 1) * c.batch].to(data.device)
     g = torch.Generator(device=data.device).manual_seed(7_919 * (step + 1) + c.seed)
     b = data.batch(rows, data.choose(rows, c.k_top, c.k_rand, g), 2 if c.future == "copy" else len(H.FRAME_T))
+    if c.eye_rank:                                                         # before the step's own random stream is set: building the encoder draws numbers, and it is built at the first step after every start
+        k, im, at = Steps(data, c)[step] if pics is None else next(pics)
+        if k != step:
+            raise SystemExit(f"ZZREFUSE_pictures: those of step {k} came at step {step}")
+        b = see(m, encoder(data.pictures, c.tap, data.device), b, im, at)
     torch.manual_seed(104_729 * (step + 1) + c.seed)                       # hidden rankings, SIGReg directions: a function of (seed, step), so a resumed run continues the same stream
     lr = lr_at(step, steps_total(data.n, c), c)
     for gr in opt.param_groups:
-        gr["lr"] = lr
+        gr["lr"] = lr * gr.get("scale", 1.0)
     with torch.autocast(data.device.split(":")[0], torch.bfloat16, enabled=c.precision == "bf16"):
         lo = m.loss(b)
     opt.zero_grad(set_to_none=True)
     lo["total"].backward()
-    gn = torch.nn.utils.clip_grad_norm_([p for p in m.parameters() if p.requires_grad], c.clip)
+    gn = torch.nn.utils.clip_grad_norm_([p for n, p in m.named_parameters() if p.requires_grad and not n.startswith("eyes.")], c.clip)
+    if c.eye_rank:                                                         # held in bounds on their own, so that neither the encoder nor the rest takes the other's share
+        ge = torch.nn.utils.clip_grad_norm_(m.eyes.parameters(), c.clip)
+        gn = torch.where(torch.isfinite(ge), gn, ge)
+        lo["m_eyes_grad_norm"] = ge
     if observe is not None:
         observe(m, lo, step)
     if step % 20 == 0 and not bool(torch.isfinite(gn)):
@@ -329,8 +465,12 @@ def run(a, observe=None) -> dict:
     if a.device.startswith("cuda"):
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.benchmark = True
-    data = Scenes(a.packs, a.cells, a.device, older=c.older)
-    m, opt, ema = build(c, a.device)
+    if (c.eye_rank > 0) != (a.weights != "none"):
+        raise SystemExit("ZZREFUSE_eyes: --weights names the encoder that learns, and only then")
+    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank)
+    m, opt, ema = build(c, a.device, a.start_file, data.basis)
+    if c.start != "none" and torch.load(a.start_file, map_location="cpu", weights_only=False)["cells"]["directions"] != rec["directions"]:
+        raise SystemExit("ZZREFUSE_start: its patches were told in other directions")
     total, step = steps_total(data.n, c), 0
     ck = os.path.join(a.out, "ckpt.pt")
     if os.path.exists(ck):
@@ -343,10 +483,11 @@ def run(a, observe=None) -> dict:
     json.dump({"argv": sys.argv[1:], "fit": dataclasses.asdict(c), "built": m.built_levers(), "cells": rec, "scenes": data.n, "steps": total, "resumed_at": step}, open(os.path.join(a.out, "config.json"), "w", encoding="utf-8"), indent=1)
     end = min(total, step + a.probe_steps) if a.probe_steps else total
     t0, s0, acc = time.time(), step, []
+    pics = Steps(data, c).stream(step, end) if c.eye_rank else None
     print(f"ZZHACT_TRAIN start step {step}/{total} scenes {data.n} trainable {sum(p.numel() for p in m.parameters() if p.requires_grad)}", flush=True)
     with open(os.path.join(a.out, "metrics.jsonl"), "a", encoding="utf-8") as fh:
         while step < end:
-            acc.append(train_step(m, opt, ema, data, c, step, observe))
+            acc.append(train_step(m, opt, ema, data, c, step, observe, pics=pics))
             step += 1
             if step % 50 == 0 or step == end:
                 row = {k: round(float(torch.stack([x[k].float() for x in acc]).mean()), 6) for k in acc[0]}
@@ -361,7 +502,7 @@ def run(a, observe=None) -> dict:
             if a.probe_steps:
                 continue
             stop = os.path.exists(a.yield_file)
-            if step % (data.n // c.batch) == 0 or stop:
+            if step % (data.n // c.batch if not c.eye_rank else 500) == 0 or stop:
                 save(ck, m, opt, ema, c, step, rec)
             if stop:
                 print(f"ZZHACT_YIELD step {step}", flush=True)

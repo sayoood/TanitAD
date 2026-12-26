@@ -31,7 +31,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
@@ -44,6 +44,10 @@ PROFILES = {f"h2-{n}{sz}{s}": {"expect": dict(RECIPE, future=fut, say=say, seed=
                                      ("R", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}), ("U", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP, **LEFT_OUT}),
                                      ("S", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **MAP}), ("V", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", **LEFT_OUT}),
                                      ("L", "imagined", "factors", {"p-hum": "0.0", "w-sel": "0.0", "older": "2"}), ("Y", "copy", "factors", {"p-hum": "0.0", "w-sel": "0.0", "older": "2"})) for sz, p, h, sc in (("a", "10", 3.0, (25000, 25400)), ("f", "8", 9.0, (75000, 90000))) for s in (0, 1)}
+#: T goes on from the full run M after three of its eight passes (its averaged weights) for two more passes over all training scenes while the picture encoder learns, too; B does the same with the encoder left as published
+START = "8c01f5a718fb17e8"
+PROFILES.update({f"h2-{n}f{s}": {"expect": dict(RECIPE, future="imagined", say="factors", seed=str(s), passes="2", **{"p-hum": "0.0", "w-sel": "0.0", "lr": "0.0002", "start": START}, **more), "max_hours": h, "scenes": (75000, 90000)}
+                 for n, more, h in (("T", {"eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}, 11.0), ("B", {}, 2.0)) for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
@@ -121,13 +125,38 @@ def laid_out(q: dict, pose: torch.Tensor, path: str) -> list:
     return out
 
 
-def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) -> dict:
+def eyes_built(m, d, c: TR.FitConfig) -> tuple:
+    """(rank, blocks) of the corrections as they really reach the encoder: with corrections put in by hand, the outputs of which blocks change?"""
+    vit, seen = TR.encoder(d.pictures, c.tap, d.device), {}
+    im = TR.Steps(d, c)[0][1][:2]
+    h = [k.register_forward_hook(lambda mod, i, o, j=j: seen.setdefault(j, []).append(o.detach().clone())) for j, k in enumerate(vit.blocks)]
+    with torch.no_grad():
+        keep = m.eyes.b.clone()
+        m.eyes.b.zero_()
+        a = TR.look(m.eyes, vit, im)
+        m.eyes.b.copy_(torch.randn(keep.shape, generator=torch.Generator().manual_seed(0)).to(keep) * 0.05)
+        b = TR.look(m.eyes, vit, im)
+        m.eyes.b.copy_(keep)
+    for k in h:
+        k.remove()
+    ch = [j for j in seen if not torch.equal(*seen[j])]
+    n = len(vit.blocks)
+    return (m.eyes.a.shape[2], n - ch[0]) if ch and ch == list(range(ch[0], n)) and not torch.equal(a, b) else (0, 0)
+
+
+def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, src: tuple = ("none", "none")) -> dict:
     """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
-    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older)
-    m, opt, ema = TR.build(c, device)
+    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older, pictures=src[1] if c.eye_rank else "none")
+    bld = lambda q, dev=device: TR.build(q, dev, src[0] if q.start != "none" else "none", d.basis)
+    m, opt, ema = bld(c)
     v, total = {}, TR.steps_total(d.n, c)
     init = [p.detach().cpu() for p in m.parameters()]
-    same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(TR.build(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
+    same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(bld(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
+    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith("eyes.")}
+    eq = lambda w: all(torch.equal(x, w[k]) for k, x in head.items())
+    v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(torch.load(src[0], map_location="cpu", weights_only=False)["ema"]) else "neither"
+    if v["start"] not in ("none", "neither") and not c.eye_rank:             # every weight comes from the file: the seed shows in the order of the scenes alone
+        same = [s for s in same if torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=s), 0))]
     v["seed"] = same[0] if len(same) == 1 and torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=same[0]), 0)) else None
     v["d"], v["enc_depth"], v["wm_depth"] = m.pos.shape[0], len(m.enc), len(m.wm[0].blocks) if len({len(w.blocks) for w in m.wm}) == 1 else None
     v["tap"] = d.rec["tap"]
@@ -140,12 +169,16 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     before = {k: p.clone() for k, p in ema.items()}
 
     def look(mm, lo, step):
-        seen["lo"], seen["g"] = lo, float(torch.sqrt(sum(p.grad.float().pow(2).sum() for p in mm.parameters() if p.grad is not None)))
+        norm = lambda own: float(torch.sqrt(sum([p.grad.float().pow(2).sum() for n_, p in mm.named_parameters() if p.grad is not None and n_.startswith("eyes.") == own] or [torch.zeros(())])))
+        seen["lo"], seen["g"], seen["ge"] = lo, norm(False), norm(True)
     big = 10 ** 6 // (d.n // c.batch) * (d.n // c.batch)                    # far beyond the averaging's ramp; the learning rate is read from its rule below
     TR.train_step(m, opt, ema, d, c, big, look)
     hook.remove()
     v["precision"] = {torch.bfloat16: "bf16", torch.float32: "fp32"}.get(next(iter(types)) if len(types) == 1 else None)
     v["batch"] = int(seen["lo"]["out"]["score"].shape[0])
+    own = [g for g in opt.param_groups if "scale" in g]
+    v["eye_lr"] = 0.0 if not own else c.lr * own[0]["lr"] / opt.param_groups[0]["lr"] if len(own) == 1 and [id(p) for p in own[0]["params"]] == [id(p) for p in m.eyes.parameters()] else None
+    v["eye_rank"], v["eye_blocks"] = eyes_built(m, d, c) if hasattr(m, "eyes") else (0, 0)
     v["lr"], v["wd"] = max(TR.lr_at(s, 10 ** 6, c) for s in range(2000)), opt.param_groups[0]["weight_decay"]
     k = "fuse.weight"
     p = m.state_dict()[k]
@@ -158,7 +191,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     v["k_top"], v["k_rand"] = lead, cols.shape[1] - lead
     if bool((cols.sort(-1).values.diff(dim=-1) == 0).any()) or not bool(d.ok[rows].gather(1, cols).all()):
         v["k_rand"] = None                                                 # a plan twice, or one the planner had dropped
-    m, opt, ema = TR.build(c, device)
+    m, opt, ema = bld(c)
     nf = 2 if c.future == "copy" else len(H.FRAME_T)
     with torch.no_grad():
         X, y, hid, laid, left = [], [], [], [], []
@@ -232,12 +265,12 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200) 
     whole = m.loss
     m.loss = lambda q: (lambda r: {**r, "total": r["total"] * 1e4})(whole(q))     # the clip shows only on a gradient above it
     out = TR.train_step(m, opt, ema, d, c, 1, look)
-    v["clip"] = round(seen["g"], 3) if float(out["grad_norm"]) > seen["g"] + 1e-3 else None
+    v["clip"] = round(seen["g"], 3) if float(out["grad_norm"]) > seen["g"] + 1e-3 and (not c.eye_rank or abs(seen["ge"] - seen["g"]) < 1e-2) else None
     v["_model"] = {k: getattr(m.cfg, k) for k in MODEL}
     return v
 
 
-ALT = dict(d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 
@@ -257,18 +290,21 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
     return why + ([] if got["_steps"] == list(CLOCKS["ROLL"]) else [f"steps rolled {got['_steps']}"])
 
 
-def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str) -> tuple[dict, dict]:
-    got = measure(c, packs, cells, device)
+def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = ("none", "none")) -> tuple[dict, dict]:
+    got = measure(c, packs, cells, device, src=src)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
     named = all("older" in np.load(p).files for p in packs.split(","))
     for f in dataclasses.fields(TR.FitConfig):
         if f.name == "older" and not named:
             continue                                                       # this pack names no older pictures: a model that wants them cannot be built on it (the loader refuses)
+        if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none":
+            continue                                                       # without the encoder's folder or a checkpoint such a run cannot be built (the trainer refuses); the profiles that have them plant all four
         a = {**ALT, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
+        fresh = {"start": "none"} if f.name in TR.MODEL and not f.name.startswith("eye_") else {}      # a checkpoint of another model is refused by the loader, so such a fault is planted in a run from the beginning
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
-        if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}), packs, cells, device, 100))):
+        if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}, **fresh), packs, cells, device, 100, src))):
             miss.append(f"{f.name} built as {a} was not seen")
     if not any(w.startswith("tap:") for w in compare(dataclasses.replace(c, tap="x"), got)):
         miss.append("another encoder block was not seen")
@@ -289,8 +325,10 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
         for n, p in m.named_parameters():
             d = g if p.requires_grad else frozen
             d[n] = d.get(n, 0.0) + (float(p.grad.abs().sum()) if p.grad is not None else 0.0)
-    old = H.HAct2.loss, TR.build
+    old = H.HAct2.loss, TR.build, TR.see
     try:
+        if mutate == "blind":                                              # the encoder looks, but learns nothing from it
+            TR.see = lambda *q: (lambda r: {**r, "cells": r["cells"].detach()})(old[2](*q))
         if mutate == "term":                                               # the failure times leave the loss, and nothing says so
             def loss(self, q):
                 lo = old[0](self, q)
@@ -298,15 +336,15 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
                 return lo
             H.HAct2.loss = loss
         if mutate == "dead":                                               # a trained part that no loss reaches
-            def bld(cc, dev):
-                m, opt, ema = old[1](cc, dev)
+            def bld(*q):
+                m, opt, ema = old[1](*q)
                 f = m.idm.forward
                 m.idm.forward = lambda *x: f(*x).detach()
                 return m, opt, ema
             TR.build = bld
         r = TR.run(b, look)
     finally:
-        H.HAct2.loss, TR.build = old
+        H.HAct2.loss, TR.build, TR.see = old
     why = [f"loss term {k} is absent" for k in terms_of(c) if k not in terms]
     why += [f"undeclared loss term {k}" for k in terms if k not in terms_of(c) + ("total",) and not k.startswith("m_")]
     why += [f"{k} is not finite" for k, v in terms.items() if not np.isfinite(v).all()]
@@ -438,12 +476,46 @@ def check_cells(cells: str, weights: str, items: list, rows: np.ndarray, shift: 
     return [] if min(e) > 0.995 else [f"a frame encoded again does not match its row (correlation {min(e):.3f})"]
 
 
+def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> list:
+    """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file."""
+    import hact2_data as D2
+    d = TR.Scenes(args.packs, args.cells, args.device, pictures=args.weights, stored=False)
+    if slip:
+        d.where = np.where((d.where >= 0) & (np.roll(d.where, 1, 1) >= 0), np.roll(d.where, 1, 1), d.where)
+    m, st, why = TR.build(c, args.device, args.start_file, d.basis)[0], TR.Steps(d, c), []
+    files = [(np.load(q, mmap_mode="r"), {tuple(k): i for i, (k, _) in enumerate(json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"])}) for q in args.cells.split(",")]
+    n, bad, like, kinds = TR.steps_total(d.n, c), 0, [], set()
+    for k in (0, n // 2, n - 1):
+        k_, im, at = st[k]
+        ep, i = divmod(k, d.n // c.batch)
+        rows = TR.order(d.n, c, ep)[i * c.batch:(i + 1) * c.batch].numpy()
+        want = [(index[str(d.token[rows[s]])]["log"], index[str(d.token[rows[s]])]["pos"] + D2.STEPS[f]) for s, f in at.tolist()]
+        bad += sum(d.items[d.where[rows[s], f]][0] != w for (s, f), w in zip(at.tolist(), want))
+        kinds |= {f for _, f in at.tolist()}
+        t = [0, 1, len(at) - 2, len(at) - 1]
+        with torch.no_grad():
+            y = TR.look(m.eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
+        for j, q in zip(t, y):
+            like += [np.corrcoef(q.ravel(), f[ix[want[j]]].astype(np.float32).ravel())[0, 1] for f, ix in files if want[j] in ix][:1]
+    if bad:
+        why.append(f"{bad} pictures are another log or time than their place in the batch")
+    if len(like) != 12 or min(like) < 0.995:
+        why.append(f"the encoder at its start does not give the stored numbers ({len(like)} compared, likeness down to {min(like, default=0):.3f})")
+    if kinds != set(range(len(D2.STEPS))):
+        why.append(f"only the frames {sorted(kinds)} are looked at")
+    return why
+
+
 def relabeller():
     f = G.relabeller()
     return f
 
 
 # ------------------------------------------------------------------------------------------------ G-EVAL, G-CKPT
+def c_batch(k: dict) -> int:
+    return 3 * k["fit"]["batch"]
+
+
 def check_eval(probe: str, a, perturb: bool = False) -> dict:
     """The reader's loader rebuilds the trained model: same configuration, same scores bit for bit; without HAct the planner's own pick comes out."""
     k = torch.load(probe, map_location="cpu", weights_only=False)
@@ -454,11 +526,23 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     if perturb:
         with torch.no_grad():
             m.read[1].haz.weight.add_(1e-2)
+            if hasattr(m, "eyes"):
+                m.eyes.b.add_(1e-2)
     d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older)
     s = [TR.infer(q, d) for q in (ref, m)]
     why = [] if all(np.array_equal(s[0][q], s[1][q]) for q in s[0]) else ["the reader's model does not give the trainer's scores"]
     if m.built_levers() != ref.built_levers():
         why.append("the reader builds another model")
+    if m.cfg.eye_rank:                                                     # the finished run's encoder as `feats --eyes` takes it, against the trainer's own
+        t = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=c_batch(k), pictures=a.args.weights)
+        im, vit = TR.Steps(t, TR.FitConfig(**k["fit"]))[0][1][:4], TR.encoder(a.args.weights, k["fit"]["tap"], a.args.device)
+        with torch.no_grad():
+            x, y = TR.look(ref.eyes, vit, im), TR.look(m.eyes if perturb else TR.eyes_of(probe, a.args.device)[0], vit, im)
+            ref.eyes.b.zero_()
+            if not torch.equal(x, y):
+                why.append("the reader's encoder does not give the trainer's numbers per patch")
+            if torch.equal(x, TR.look(ref.eyes, vit, im)):
+                why.append("the encoder of the smoke learned nothing")
     b = torch.where(d.ok, d.base.double(), float("-inf")).cpu().numpy()
     if not np.array_equal(b.argmax(1), np.load(a.args.packs.split(",")[0])["pick"][: d.n]):
         why.append("the pick without HAct is not the planner's pick")
@@ -467,19 +551,19 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     return result("G-EVAL", why)
 
 
-def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False) -> dict:
+def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False, src: tuple = ("none", "none")) -> dict:
     """Two steps in one go against one, save, load, one: the same weights bit for bit (CPU, full precision, four scenes per step)."""
     c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2)
-    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older), []
+    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older, pictures=src[1]), []
     with tempfile.TemporaryDirectory() as td:
         for split in (False, True):
-            m, opt, ema = TR.build(c, "cpu")
+            m, opt, ema = TR.build(c, "cpu", src[0], d.basis)
             for s in range(2):
                 if split and s == 1:
                     p = os.path.join(td, "c.pt")
                     TR.save(p, m, opt, ema, c, s, d.rec)
                     k = torch.load(p, weights_only=False)
-                    m, opt, ema = TR.build(dataclasses.replace(c, seed=c.seed + 5), "cpu")
+                    m, opt, ema = TR.build(dataclasses.replace(c, seed=c.seed + 5), "cpu", src[0], d.basis)
                     m.load_state_dict(k["model"])
                     if not forget_opt:
                         opt.load_state_dict(k["opt"])
@@ -495,6 +579,8 @@ def data_print(args) -> dict:
     files = {f"pack{i}": p for i, p in enumerate(args.packs.split(","))}
     for i, c in enumerate(args.cells.split(",")):
         files.update({f"cells{i}": c, **{f"{k.split('.')[0]}{i}": os.path.join(os.path.dirname(c), k) for k in ("rig.npy", "state.json", "basis.npz")}})
+    files.update({"start": args.start_file} if args.start_file != "none" else {})
+    files.update({"encoder": os.path.join(args.weights, "model.safetensors")} if args.weights != "none" else {})
     return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
 
 
@@ -510,7 +596,7 @@ def cmd_run(a) -> int:
         print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
         return 3
     a.args = TR.parser().parse_args(argv)
-    c, pk, ce, dev = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device
+    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights)
     E, F, t0, probe = {}, {}, time.time(), {}
 
     def do(name, fn):
@@ -529,10 +615,10 @@ def cmd_run(a) -> int:
         return ev, {"planted": "a configuration that takes anything", "caught": check_hyg(G.LaxFit)["status"] == "FAIL"}
 
     def g_live():
-        ev, probe["p"] = live(a, c)
-        red = {k: live(a, c, s, k)[0]["reasons"] for k, s in (("term", 6), ("dead", 12))}
+        ev, probe["p"] = live(a, c, 24 if c.eye_rank else LIVE_STEPS)
+        red = {k: live(a, c, s, k)[0]["reasons"] for k, s in (("term", 6), ("dead", 6 if c.eye_rank else 12)) + ((("blind", 4),) if c.eye_rank else ())}
         return ev, {"planted": "the failure times dropped; a head that no loss reaches", "reasons": {k: v[:3] for k, v in red.items()},
-                    "caught": any("term haz" in x for x in red["term"]) and any("idm" in x for x in red["dead"])}
+                    "caught": any("term haz" in x for x in red["term"]) and any("idm" in x for x in red["dead"]) and (not c.eye_rank or any("reaches eyes." in x for x in red["blind"]))}
 
     def g_clock():
         import hact_data as D
@@ -553,15 +639,18 @@ def cmd_run(a) -> int:
                     got["the two older pictures exchanged"] = check_older({**P, "older": P["older"][:, ::-1]}, keys, idx)
                     got["the places of the two exchanged"] = check_older({**P, "older_pose": P["older_pose"][:, ::-1]}, keys, idx)
                 got["pictures one row off"] = check_cells(q, a.weights, items, np.minimum(rows, len(items) - 2), 1)
+        if c.eye_rank:
+            why += check_pictures(c, a.args, idx)
+            got["the pictures of a scene each half a second or more too early"] = check_pictures(c, a.args, idx, True)
         return result("G-CLOCK", why, det), {"planted": list(got), "caught": all(got.values()), "reasons": got}
     do("G-HYG", g_hyg)
-    do("G-DVB", lambda: check_dvb(c, pk, ce, dev))
+    do("G-DVB", lambda: check_dvb(c, pk, ce, dev, src))
     do("G-LIVE", g_live)
     do("G-CLOCK", g_clock)
     do("G-EVAL", lambda: (check_eval(probe["p"], a), {"planted": "one changed weight", "caught": check_eval(probe["p"], a, True)["status"] == "FAIL"}))
     if "p" in probe:
         os.remove(probe["p"])
-    do("G-CKPT", lambda: (check_ckpt(c, pk, ce), {"planted": "a restart that forgets the optimiser", "caught": check_ckpt(c, pk, ce, True)["status"] == "FAIL"}))
+    do("G-CKPT", lambda: (check_ckpt(c, pk, ce, src=src), {"planted": "a restart that forgets the optimiser", "caught": check_ckpt(c, pk, ce, True, src)["status"] == "FAIL"}))
     s = L.read_json(a.suite)
     if s.get("commit") != a.commit or s.get("tree_sha256") != tsha:
         s = result("G-SUITE", ["the suite record belongs to another commit or tree"])

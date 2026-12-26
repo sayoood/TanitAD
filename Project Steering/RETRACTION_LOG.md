@@ -19432,3 +19432,11 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Root-cause class:** a dose chosen without checking that it reaches the mechanism. Before a test that gives a model more of something, compute from geometry or units whether the new amount resolves what the task needs (here: a road edge at 20 to 40 m), and fit a small head on the SAME inputs on the CPU first: ten minutes would have shown it.
 **Second lesson, caught before it was reported:** ranking quality over all 149 plans (AUC) pointed at the scoring head; in points that head is worth nothing. Rank levers in the units of the bar.
 **What found it:** the MM's checks after VIEW-FAIL (`read/DIAG6_PATH.txt`, `DIAG12_GAIN.txt`).
+
+## RETR-2026-12-26-PUBLISHED-BEST (MM)
+
+**Claim taken back:** "95 is above every published number; the highest is 93.7" (cards and chat reports of the HAct package, 2026-12-24 to 2026-12-26, also said to the PI).
+**What is true:** `D-PUBLISHED-BEST-1`. DriveZero-Scale reports 95.3 and DriveZero 94.8 on navtest with cameras only (arXiv 2609.06055, table 4), DrivoR-Scale 94.6. Both PDFs were already in our library.
+**Damage:** the goal of 95 was called beyond the field, and the lever both of the best systems share, an encoder that learns, stood last in our list while five changes around a frozen encoder were tried (about 9 h of Thor).
+**Root-cause class:** a claim about the whole field made from the few papers at hand (absence found in one place). Before "no published system does X", search the library and the web for X itself, and write "the highest we hold" with the search date.
+**What found it:** a search for frozen against taught encoders, made because every change around the encoder had read zero.

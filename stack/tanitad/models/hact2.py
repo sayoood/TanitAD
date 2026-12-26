@@ -83,6 +83,8 @@ class HAct2Config:
     turn: float = 0.0                # degrees, metres: TRAINING scenes are laid on a ground map turned and moved by up to this much; picture and scores stay, places move with the map
     shift: float = 0.0
     drop: float = 0.0                # share of values left out inside the attention blocks, the goals and the plan reading; TRAINING only
+    eye_rank: int = 0                # how much of the picture encoder learns: small corrections of this rank to its last ``eye_blocks`` blocks (:class:`Eyes`); 0 = it stays as published
+    eye_blocks: int = 0
     older: int = 0                   # how many pictures before the one of 0.5 s ago are read: none, or those of 1.0 and 1.5 s ago
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
@@ -99,6 +101,8 @@ class HAct2Config:
             raise ValueError("mirror is a share, turn in degrees (at most 45), shift in metres (at most 10), drop a share below 1")
         if self.older not in (0, len(OLDER_T)):
             raise ValueError(f"older {self.older}: none, or the {len(OLDER_T)} pictures of {OLDER_T} s")
+        if (self.eye_rank > 0) != (self.eye_blocks > 0) or self.eye_rank < 0 or self.eye_blocks < 0:
+            raise ValueError("eye_rank and eye_blocks go together: both 0, or both above 0")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -364,6 +368,43 @@ def at_times(maps: Tensor, z0: Tensor, clock: float, times: tuple) -> Tensor:
     return torch.stack(out, 1)
 
 
+class Eyes(nn.Module):
+    """What the picture encoder learns on the road: for each of its last ``n`` blocks a correction of rank ``r`` to what a patch asks for (queries) and to what it hands on (values), nothing at the start; and how the
+    encoder's ``d_enc`` numbers per patch become the ``d_cell`` the maps read, at the start the directions of the stored files. The encoder itself never changes, is no part of this module and comes with the call."""
+
+    def __init__(self, r: int, n: int, d_cell: int, d_enc: int = 1024):
+        super().__init__()
+        self.a = nn.Parameter(torch.randn(n, d_enc, r) * 0.02)
+        self.b = nn.Parameter(torch.zeros(n, r, 2 * d_enc))
+        self.out = nn.Parameter(torch.zeros(d_enc, d_cell))
+        self.register_buffer("mu", torch.zeros(d_enc))
+        self.register_buffer("sd", torch.ones(d_cell))
+
+    def begin(self, mu: Tensor, v: Tensor, sd: Tensor) -> None:
+        with torch.no_grad():
+            self.mu.copy_(mu)
+            self.out.copy_(v)
+            self.sd.copy_(sd)
+
+    def corrected(self, i: int):
+        def hook(mod, x, y):
+            q, v = ((x[0] @ self.a[i].to(y.dtype)) @ self.b[i].to(y.dtype)).chunk(2, -1)
+            return y + torch.cat([q, torch.zeros_like(q), v], -1)
+        return hook
+
+    def forward(self, encoder: nn.Module, x: Tensor, n_patch: int = 26 * 64) -> Tensor:
+        """Pictures ``x`` [M, 3, H, W], normalised, in the encoder's precision -> [M, n_patch, d_cell]"""
+        n = len(self.a)
+        with torch.autocast(x.device.type, enabled=False):
+            h = [k.attn.qkv.register_forward_hook(self.corrected(i)) for i, k in enumerate(encoder.blocks[len(encoder.blocks) - n:])]
+            try:
+                y = encoder.forward_features(x)[:, -n_patch:].float()
+            finally:
+                for k in h:
+                    k.remove()
+            return ((y - self.mu) @ self.out) / self.sd
+
+
 class HAct2(nn.Module):
     def __init__(self, cfg: HAct2Config):
         super().__init__()
@@ -405,6 +446,8 @@ class HAct2(nn.Module):
         if c.older:                                                          # drawn last: every other weight starts as it does without them
             self.no_older = nn.Parameter(torch.zeros(c.older, d))
             self.fuse_older = nn.Conv2d(c.older * d, d, 1)
+        if c.eye_rank:
+            self.eyes = Eyes(c.eye_rank, c.eye_blocks, c.d_cell)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -641,4 +684,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift")}, "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift")}, "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "params": sum(p.numel() for p in self.parameters())}

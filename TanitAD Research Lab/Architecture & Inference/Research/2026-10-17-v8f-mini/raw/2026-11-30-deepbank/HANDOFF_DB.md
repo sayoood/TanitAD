@@ -918,3 +918,9 @@
 ### 2026-12-26T06:45Z MM: two older pictures, card and code
 - The picture of 0.5 s ago is worth 1.42 points on D, so La0 (`PREREG_HACT2H.md`) also reads those of 1.0 and 1.5 s ago (NAVSIM's own input, stored for 57 % of the training scenes, for all of R1 and navtest). New option `--older` (0 or 2) in `hact2.py`, trainer, reader and gate; `hact2_data.py older` names the pictures and the car's recorded places in a pack; `feats --back 4` for R1 and navtest. Older arms are the same bit for bit.
 - `thor/switch_h2h.sh COMMIT` stops Mf0 (it saves itself) and starts `thor/chain_h2h.sh` (log `chain_h2h.out`): La0, its read, recipe L or M, full seeds 0 and 1, bar 3, navtest only if it holds.
+
+### 2026-12-26T10:24Z MM: two older pictures read (no gain); the picture encoder learns next
+- La0 gave -0.14 [-0.70, +0.37] where both older pictures exist (`RESULTS_HACT2H.md`); Mf0 went on from step 7,584 (`chain_h2h.sh`, lines in `switch_h2h.out`).
+- New card `PREREG_HACT2I.md`: Tf0 and Bf0 start from `runs2/young_Mf0_7779.pt` (Mf0 after 3 passes). Trainer options `--eye-rank --eye-blocks --eye-lr --start --start-file --weights`; `hact2_data.py feats --eyes RUN/final.pt` makes the numbers per patch of a taught encoder, and `hact2_read.py` refuses those of any other encoder.
+- `thor/switch_h2i.sh COMMIT` waits for Mf0 to finish and be read, holds Mf1 back and starts `thor/chain_h2i.sh` (lines in `switch_h2i.out`, prefix ZZHACT2J_): Tf0, Bf0, `eyes_read.py`, form, bar 3, navtest only if it holds.
+- Deleted on Thor, all re-creatable from `thor/`: `work2/pack2_*_o.npz`, `work2/p_r1b` (`older_data.sh`), `pack2_dnop.npz`, `pack2_dnold.npz`, `infer/VIEWS_Ma0_d.npz`, `infer/La0_dnold.npz`, `infer/Ma0_dnop.npz`, `work2/trial` and a rehearsal stand-in: about 6.7 GB.
