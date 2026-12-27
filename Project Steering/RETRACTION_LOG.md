@@ -19440,3 +19440,12 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Damage:** the goal of 95 was called beyond the field, and the lever both of the best systems share, an encoder that learns, stood last in our list while five changes around a frozen encoder were tried (about 9 h of Thor).
 **Root-cause class:** a claim about the whole field made from the few papers at hand (absence found in one place). Before "no published system does X", search the library and the web for X itself, and write "the highest we hold" with the search date.
 **What found it:** a search for frozen against taught encoders, made because every change around the encoder had read zero.
+
+## RETR-2026-12-27-PROGRESS-TRUTH (MM)
+
+**Claim taken back:** "with the truth about progress in place of its belief the arm would score 96.00 on D" (`RESULTS_HACT2_FULL0.md` and `RESULTS_HACT2I.md`, section 4; Tf0, Mf0; 95.96 for Bf0), and with it progress as the second largest lever.
+**What is true:** 94.88 for Tf0 and 94.83 for Bf0 (`D-HACT2-PROG-1`, `read/H2_PROGRESS_2.txt`). NAVSIM sets the progress term of a plan that collides or leaves the road to 0, so the "truth about progress" also told which plans are unsafe.
+**Damage:** none to a run. No arm was built on it; the levers chosen (scenes, encoder) do not rest on it.
+**Root-cause class:** an oracle that carries more than its name says (a label computed from other labels). Before one truth is put in place of a belief, list what the scorer folds into that column, and test it on the plans where the other terms are 0.
+**Second, smaller:** "+0.9 with 65,000 and +1.5 with 134,000 simulated scenes" for DrivoR (`D-HACT2-SIM-1`, `SIMSCALE_DATA.md`, `PREREG_HACT2J.md`): the paper's table also has a row without them at 93.7, and the start of those runs is not said; the gains may be +0.3 and +0.9 (`D-HACT2-SIM-4`). Class: a published difference taken against one baseline when the table holds two.
+**What found it:** splitting the progress term into the two distances it is made of; the two parts together gave +0.71 where the column had given +1.83.

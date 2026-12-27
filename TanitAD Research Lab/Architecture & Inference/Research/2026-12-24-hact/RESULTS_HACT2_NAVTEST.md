@@ -36,7 +36,8 @@ Read 2026-12-27 on Thor, once for this form. Card `PREREG_HACT2.md` (bar 4), for
 | **Tf0** | 99.1 | 98.2 | 96.4 | 87.5 | **92.1** | MEASURED |
 | Drive-JEPA, ViT-L (our reference) | 99.1 | 98.2 | 96.2 | 91.4 | 93.7 | PUBLISHED, arXiv 2601.22032 |
 | DrivoR, training split | 98.9 | 98.3 | 96.2 | 89.1 | 93.1 | PUBLISHED, arXiv 2601.05083, table 1 |
-| DrivoR with 134,000 simulated scenes | 99.1 | 99.2 | 96.9 | 91.6 | 94.6 | PUBLISHED, same table |
+| DrivoR, training and validation split | 99.0 | 98.9 | 96.7 | 90.0 | 93.7 | PUBLISHED, same table |
+| DrivoR with 134,000 simulated scenes (on which of the two is not said) | 99.1 | 99.2 | 96.9 | 91.6 | 94.6 | PUBLISHED, same table |
 | DriveZero with 237,000 simulated scenes | 99.2 | 99.4 | 97.3 | 92.5 | 95.3 | PUBLISHED, arXiv 2609.06055 |
 | the logged human drive | 100 | 100 | 100 | 87.5 | 94.8 | PUBLISHED, same table |
 | best of the planner's 149 plans per scene | | | | | 98.8 | not reachable by a car |
@@ -101,6 +102,6 @@ Not computed: heading at the goal and the route or map rows of the strategic fam
 
 ## 6. What follows
 
-Tf0 takes PL's place as the programme's plan scorer (bar 4 met). Running or fixed already: the first simulated scenes (`PREREG_HACT2K.md`), then all of them (`PREREG_HACT2J.md`). New from this read: progress is the term to work on. Its diagnosis runs on D, never on navtest, and any arm from it gets its own card.
+Tf0 takes PL's place as the programme's plan scorer (bar 4 met). Running or fixed already: the first simulated scenes (`PREREG_HACT2K.md`), then all of them (`PREREG_HACT2J.md`). New from this read: progress is the term that is short. Its diagnosis on D (`DIAGNOSIS_HACT2_PROGRESS.md`) says why: the model does not know which of the longer plans are safe. Any arm from it gets its own card.
 
 Raw: `read/READ_NT2.{txt,json}`, `read/INDEP_NT2.json`. Scripts: `thor/nt2_*.sh`, `thor/nt2_*.py`, `thor/indep_nt2.py`. Weights: Thor `/home/nvidia/hact/runs2/Tf0/final.pt` (sha256 ebe40420…), second copy on the dev box. Devkit rows: Thor `/home/nvidia/hact/work_nt/official2/Tf0_nts{0,1}.csv` (sha256 9d5c6c35…, faefeb57…).

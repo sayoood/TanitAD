@@ -81,7 +81,7 @@ Of the 5.83 points below 100 on D: progress alone 3.31 (96 % of the scenes), too
 | nothing | 94.17 |
 | collisions | 94.81 |
 | the road | 95.19 |
-| progress | 96.00 |
+| progress | 96.00 (also tells which plans are unsafe; by itself 94.88, `DIAGNOSIS_HACT2_PROGRESS.md`) |
 | distance kept | 96.09 |
 | collisions and distance kept | 96.43 |
 

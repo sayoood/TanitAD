@@ -3,7 +3,7 @@
 PI, 2026-12-26, on the question whether the simulated scenes may be downloaded: *"The Thor does not have enough space for it, you can download to my google drive [account name left out] which has 20 TB and use it chunkwiese on the Thor"*.
 
 ## Why
-The closest published system trains on real scenes plus these simulated ones: DrivoR (arXiv 2601.05083, table 1, PUBLISHED, banked) 93.1 on the training split, 94.0 with 65,000 and 94.6 with 134,000 simulated scenes. SimScale is arXiv 2511.23369; data `OpenDriveLab/SimScale` on Hugging Face (apache-2.0). The first part (`synthetic_reaction_pdm_v1.0-0`) holds 65,026 scenes in 66 picture archives, 609 GB; the second 55,000 scenes, 518 GB. (MEASURED from the published file list, `sim_list.json`.)
+The closest published system trains on real scenes plus these simulated ones: DrivoR (arXiv 2601.05083, table 1, PUBLISHED, banked) 93.1 on the training split, 94.0 with 65,000 and 94.6 with 134,000 simulated scenes. The same table has 93.7 for the real scenes of the training and validation split together, and the paper does not say from which of the two the runs with simulated scenes start: the gain is +0.3 or +0.9 for 65,000 and +0.9 or +1.5 for 134,000. SimScale is arXiv 2511.23369; data `OpenDriveLab/SimScale` on Hugging Face (apache-2.0). The first part (`synthetic_reaction_pdm_v1.0-0`) holds 65,026 scenes in 66 picture archives, 609 GB; the second 55,000 scenes, 518 GB. (MEASURED from the published file list, `sim_list.json`.)
 
 ## What a scene is
 A real nuPlan / NAVSIM training scene whose car was moved to another place and whose road users react; 4 past and 8 future frames at 2 Hz, 8 cameras, the same record format as NAVSIM. Our tools read it without a change to the landed training code.

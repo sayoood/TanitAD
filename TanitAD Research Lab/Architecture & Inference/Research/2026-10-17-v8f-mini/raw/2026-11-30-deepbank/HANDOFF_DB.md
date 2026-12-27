@@ -972,3 +972,8 @@
 - Safety terms are level with the published reference (99.1, 98.2, 96.4); the gap to it is progress (87.5 against 91.4). Next: diagnosis of progress on D, own card, arms of about 1.3 h on stored picture numbers while the scenes are being made.
 - `chain_dose.sh` goes on by itself (pictures, Xf0, read), then `chain_sim.sh`.
 - Second copy of the weights: dev box `F:/TanitAD-scratch/hact/models/hact2_Tf0_final.pt` (sha256 ebe40420...).
+
+### 2026-12-27T00:45:54Z MM: why progress is short
+- `DIAGNOSIS_HACT2_PROGRESS.md`: beliefs calibrated, not sharp; truth about safety +3.23 on D, progress by itself +0.71. The 96.00 in two results files is explained and entered in the RETRACTION_LOG.
+- Draft card `DRAFT_CARD_HACT2L.md` (teachers Of0, Of1, student If0). Code in `F:/TanitAD-scratch/hact/stack` (hact2.py, hact2_train.py, hact2_gate.py, hact2_read.py, two test files), originals in `F:/TanitAD-scratch/hact/w10/bk`, its `run_h2.sh` in `F:/TanitAD-scratch/hact/w10/hold_code`. NOT landed, NOT tested: auto mode refused the upload of the changed gate with its tests to Thor; the PI is asked. Do not land that stack folder before.
+- On Thor: `tree_dev10` (copy of tree_c57dce031e61, 458 MB, own) waits for that answer; delete it if the answer is no.
