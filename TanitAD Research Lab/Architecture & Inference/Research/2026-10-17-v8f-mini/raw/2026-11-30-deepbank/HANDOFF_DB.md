@@ -1017,3 +1017,9 @@
 - Long run Zf0: launch check PASS 13:15:33Z on 0288f41cbf23, 8,742 steps at 4.6 s, done about 00:30Z on 12-28; then chain_sim.sh reads it by itself.
 - Next, without the GPU: how finely the encoder's stored numbers hold the road's edge (`DRAFT_CARD_HACT2M.md`, section 4). Labels from the scoring caches ($MC, 0.09 s each).
 - Own data on the Thor to clear after that: sim/phys (features, poses, 4,011 scenes in two parts), sim/dry_if0.
+- 2026-12-27T13:37:32Z Landed 09b0235e (hold eb; the lander's own last line is missing because my time limit cut its wrapper, 36 of 36 files compared with the remote commit). Road edge read from the encoder's stored numbers by a small net (6,000 training scenes, D 2,000): median error 0.20 m at 6-9 m, 0.25 at 12-16, 0.35 at 20-25, 0.60 at 30-40; another scene's picture 2.5-2.8 m (sim/phys/fit_*.log). Next: rmap.sh (fine road map from the pictures laid under every plan, beside Bf0's and Tf0's own belief, D). EXPECTATION written before the read: +0.1 to +0.4 PDMS on D; control with another scene's road near 0; true road on the grid +0.5 to +0.8.
+
+## 2026-12-27T14:07:45Z road lever closed, data question queued (hold ec)
+- Road: edge read finely from the stored numbers, picks +0.01 [-0.10, +0.12]; card M closed before sealing.
+- `chain_thin.sh` (log chain_thin.out, prefix ZZTHIN) waits for the long run: after ZZSIMRUN_TRAINED it sets YIELD so that the rest of Tf1 waits, after chain_sim.sh has ended it checks and trains Sa0 (sim/thin_gate, runs2/Sa0), reads (work2/READ_THIN.txt, line ZZTHINREAD) and lets Tf1 go on.
+- Further recorded moments: 146,309 outside Las Vegas; archives openscene-v1.1/openscene_sensor_trainval_camera_0 .. 199.tgz, 1,242 GB. Not fetched; needs the PI's OK.

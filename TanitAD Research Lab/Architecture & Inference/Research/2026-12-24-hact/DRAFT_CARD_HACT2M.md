@@ -1,5 +1,12 @@
 # Draft card: the model is shown the road itself while it learns (H-HACT2-13)
 
+**CLOSED before sealing, 2026-12-27, by two measurements without training (`read/H2_ROAD_READ.txt`, exploratory):**
+
+* The encoder's stored numbers do hold the road's edge finely. A small network, trained on 6,000 scenes of the training drives and read on 2,000 of D: median error 0.20 m at 6 to 9 m ahead, 0.25 m at 12 to 16 m, 0.35 m at 20 to 25 m, 0.60 m at 30 to 40 m. Controls: with another scene's picture 2.5 to 2.8 m (a constant: 2.8 to 2.95 m), with the true line 0.10 m. By section 4 this alone would have sealed the card.
+* **It does not make the picks better.** A fine road map read from the picture (9,000 training scenes; right at 95.3 % of the places within 20 m ahead and 8 m across) was laid under every plan of D beside the model's own belief: **+0.01 [-0.10, +0.12]** for Bf0 and -0.01 [-0.13, +0.10] for Tf0; +0.1 to +0.4 had been expected. The true road on the same grid +0.52 [+0.32, +0.75], another scene's road +0.01 [-0.09, +0.11]. In the quarter of the scenes in which the reader is wrong at 0.9 % of the places it brings -0.01 [-0.06, +0.04]. The model already knows of the road what this reader gets out of the picture.
+
+What this does not say: the reader is small and was learned in 17 minutes; a much better one was not tried. The text below stays as drafted.
+
 DRAFT, 2026-12-27. Not sealed, no code written, nothing trained. It needs a new trainer option with its own launch check, so the PI's OK comes before any training.
 
 ## 1. Why

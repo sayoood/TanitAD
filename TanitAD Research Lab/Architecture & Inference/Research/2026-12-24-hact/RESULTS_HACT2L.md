@@ -83,6 +83,7 @@ Exploratory, stored picks of Bf0 on D (`read/H2_TEACH_STATIC.txt`, `_SPLIT.txt`,
 ## 4. What follows
 
 1. The long run Zf0 (`PREREG_HACT2J.md`, unchanged) started by itself at 12:39:59Z: 56,907 simulated scenes, in which others act in ways the recordings do not hold.
-2. The road taught directly is drafted (`DRAFT_CARD_HACT2M.md`) and not proposed yet: first it is measured, without training the model, how finely the encoder's own numbers hold the road's edge. Coarser than about 0.3 m closes it.
-3. All recorded scenes: D, R1 and the other scenes held out for choices are about 20,000 of the 103,000 of the official training set. PUBLISHED: 93.7 with them against 93.1 without for DrivoR (arXiv 2601.05083, table 1, training and validation split against training split). They can only be used once the recipe is fixed, because then nothing is left to choose on.
-4. No navtest read from this card. Tf0 stays adopted.
+2. The road taught directly was drafted and is closed (`DRAFT_CARD_HACT2M.md`): the picture holds the road's edge to 0.20 to 0.35 m up to 25 m ahead (coarser than about 0.3 m was to close it), but a road map read from it brings the picks +0.01 [-0.10, +0.12]. The model already knows that much.
+3. More recorded scenes: `PREREG_HACT2N.md` asks whether further moments of known recordings teach or only new recordings.
+4. All recorded scenes: D, R1 and the other scenes held out for choices are about 20,000 of the 103,000 of the official training set. PUBLISHED: 93.7 with them against 93.1 without for DrivoR (arXiv 2601.05083, table 1, training and validation split against training split). They can only be used once the recipe is fixed, because then nothing is left to choose on.
+5. No navtest read from this card. Tf0 stays adopted.
