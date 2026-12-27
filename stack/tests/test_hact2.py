@@ -1003,6 +1003,18 @@ def test_a_sure_teacher_teaches_what_the_labels_teach_and_soft_is_the_share():
     assert float(lo[0.25]["m_haz_label"]) == pytest.approx(float(lo[0.0]["haz"].detach())) and float(lo[0.25]["m_haz_teacher"]) == pytest.approx(float(lo[1.0]["haz"].detach())) and lo[1.0]["m_haz_teacher"].requires_grad is False
 
 
+def test_the_gate_reads_the_price_of_a_wish_off_a_student_too():
+    """The gate cuts a scene down to two plans; a teacher's beliefs are held per plan and must be cut with them."""
+    import hact2_gate as G
+    b = batch()
+    b.update(soft_haz=torch.randn(3, 5, 8, 4), soft_ref=torch.softmax(torch.randn(3, 40), -1))
+    for s in (0.0, 0.8):
+        m = model(soft=s, say="factors", p_cmd=0.05, p_dir=0.07).eval()
+        with torch.no_grad():
+            assert G.price(m, b, "p_cmd") == pytest.approx(0.05, rel=0.03) and G.price(m, b, "p_dir") == pytest.approx(0.07, rel=0.03)
+    assert b["soft_haz"].shape == (3, 5, 8, 4)
+
+
 def test_two_teachers_judge_each_others_drives_and_a_student_learns_from_them(files, tmp_path, capsys):
     import hact2_read as RD
     P = {**files[2], "log": np.array(list("aabbabbab"))}

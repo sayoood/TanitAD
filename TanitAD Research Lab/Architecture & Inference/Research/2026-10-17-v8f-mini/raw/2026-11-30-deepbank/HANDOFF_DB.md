@@ -1007,3 +1007,13 @@
 ## 2026-12-27T10:29:14Z launch check repaired for the teacher arm (hold ea)
 - All 66 archives are ready since 10:26:25Z. Of0 refused at 10:26:07Z (row D-HACT2-GATE-2). The file YIELD on Thor holds the long run back (set 10:27:06Z by the MM); chain_teach.sh takes it away once it has the machine. chain_sim.sh goes on with its rehearsal, join and caches and then waits for the machine for up to 4 h.
 - `thor/start_teach.sh` (log start_teach.out, ZZSTART_) starts the teacher chain when the suite and the lever check on the real packs (sim/dvb.out, ZZDVB) have passed.
+- 2026-12-27T10:31:29Z Landed 96356c46 (hold ea, next letter eb), shipped as tree_96356c468156 (COMMIT.teach). Running on Thor: suite_teach.sh, dvb_loop.sh (lever check on the real packs, waits for the machine), start_teach.sh; the long run's rehearsal has the machine since 10:26Z. YIELD set (long run held). Note: with all 66 archives in it the rehearsal may pass every check; its last line then reads NOT OK with an empty list, which means passed.
+- 2026-12-27T11:15:56Z Of0: gate PASS 11:14:11Z on 96356c468156, training started. Dry run of the student's gate on the CPU: sim/dvb/dry_if0.out; hold eb is built only after it (F:/TanitAD-scratch/mm_land_db/mk_hold_deepbank_eb.py).
+
+## 2026-12-27T13:21:53Z launch check repaired for the student (hold eb)
+- Long run Zf0: its rehearsal passed all checks on all scenes (sim/gate_reh/gate.log, 11:01:32Z; the line "NOT OK {}" only means that not even the count was refused). Join, held-back pack and scoring caches are ready (work2/pack2_s.npz 56,907 scenes, pack2_held.npz 914, mc_s). chain_sim.sh runs again and waits for the teacher chain.
+- Teachers: started 11:06:21Z by hand after their lever check had passed on the real packs (start_teach.sh had asked for the student's as well), commit 96356c468156. The student If0 takes the commit that is in COMMIT.teach when its turn comes; chain_teach.sh reads code for beliefs and reads from the commit it started with.
+- Teachers read 12:39:57Z: bar 1 NOT MET, +0.07 [-0.19, +0.29] on D; no student, lever closed (`RESULTS_HACT2L.md`, row H-HACT2-12 READ). My dry run of the student's checks stopped (own process), not needed.
+- Long run Zf0: launch check PASS 13:15:33Z on 0288f41cbf23, 8,742 steps at 4.6 s, done about 00:30Z on 12-28; then chain_sim.sh reads it by itself.
+- Next, without the GPU: how finely the encoder's stored numbers hold the road's edge (`DRAFT_CARD_HACT2M.md`, section 4). Labels from the scoring caches ($MC, 0.09 s each).
+- Own data on the Thor to clear after that: sim/phys (features, poses, 4,011 scenes in two parts), sim/dry_if0.

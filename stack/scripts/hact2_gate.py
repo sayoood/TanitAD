@@ -96,7 +96,7 @@ def check_hyg(fit_cls=TR.FitConfig, model_cls=H.HAct2Config) -> dict:
 def price(m, b: dict, what: str) -> float:
     """What one broken wish costs, read off the loss: two plans of equal true score, the pick (its key is far ahead) breaks the wish, the other does not."""
     q = {k: v[:1] for k, v in b.items()}
-    for k in ("cand", "base", "off_cmd", "pdms", "ddc", "t_fail", "prog", "com", "cand_ok"):
+    for k in ("cand", "base", "off_cmd", "pdms", "ddc", "t_fail", "prog", "com", "cand_ok", *(("soft_haz",) if "soft_haz" in q else ())):      # everything a scene holds per plan, a teacher's beliefs too
         q[k] = q[k][:, :1].repeat(1, 2, *[1] * (q[k].dim() - 2)).clone()
     q["base"], q["cand_ok"] = q["base"].new_tensor([[300.0, -300.0]]), torch.ones_like(q["cand_ok"])
     q["off_cmd"], q["ddc"], q["log_ok"] = torch.zeros_like(q["off_cmd"]), torch.ones_like(q["ddc"]), torch.ones_like(q["log_ok"])
