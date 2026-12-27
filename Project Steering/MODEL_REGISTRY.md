@@ -6449,3 +6449,14 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Size** | 293 M weights: planner 103.8 M, encoder up to block 14 177 M, HAct 2 with corrections 11.7 M. Under the 300 M aim. |
 | **Location** | Thor `/home/nvidia/hact/runs2/Tf0/final.pt` (sha256 ebe40420…), second copy on the dev box. Not on HF. Devkit rows: Thor `/home/nvidia/hact/work_nt/official2/`. |
 | **Next** | `H-HACT2-11`, `H-HACT2-10` (simulated scenes); progress. |
+
+### 32.1 What Tf0 puts out, and how far it reaches (MEASURED 2026-12-27, open loop, 1 training seed; `HACT2_OUTPUT_INTERFACES.md`)
+
+| | |
+|---|---|
+| **Horizons as taught** | operative 0.5 s steps to 2 s; tactical 1 s steps, map to 6 s, dangers to 4 s; strategic 2 s steps to **6 s** (its step at 8 s is neither taught nor read). The PI's strategic band is 6 to 30 s: not met. |
+| **Goals** | one per level: x, y, speed, stop, at 6 s (strategic), 4 s (tactical), 2 s (operative). Off from the driven place by 3.21 m [2.86, 3.58], 1.53 m [1.38, 1.67], 0.46 m [0.42, 0.50]; straight on at the present speed 14.96, 7.22, 1.88 m (271 scenes of all 136 navtest recordings, interval over recordings). |
+| **Do they steer** | Handed down yes (another scene's strategic goal moves the tactical one by 0.59 of its shift), but the length of the picked plan follows a foreign goal by only 0.05 to 0.06. A foreign strategic or tactical goal costs 4.7 [2.4, 7.3] or 5.4 [2.7, 8.3] points. |
+| **Not put out** | a named manoeuvre, a route, lights, anything beyond 6 s. The turn command is an input. |
+| **Plans** | 149 stored, 117 of them carry a planner score and can be picked. |
+| **Map** | the head's number q stands for the chance q / (3 - 2 q); it means something only inside the camera's 120 degrees. |

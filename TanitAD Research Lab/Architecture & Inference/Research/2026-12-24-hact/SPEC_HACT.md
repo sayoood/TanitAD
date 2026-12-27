@@ -69,7 +69,7 @@ Inference reads two camera frames, the navigation command, measured ego motion, 
 ## 7. What is not in this version
 
 * The candidates are not re-imagined from the model's own driving states (v8F's own-state training). NAVSIM has no camera frames for other paths. This comes back in the simulation step.
-* The strategic level reaches 8 s, the lower end of its band. Longer futures exist for few scenes.
+* The strategic level's clock runs to 8 s, the lower end of its band (6 to 30 s, PI 2026-11-08). Longer futures DO exist: 82 % of the training scenes are followed by at least 30 s of recording (MEASURED 2026-12-27; this line said "few" until then, see RETR-2026-12-27-HACT2-HORIZON). In HAct 2 the step at 8 s is neither taught nor read.
 * One front camera. More cameras follow if the test passes.
 
 ## 8. Timing trial on Thor (MEASURED 2026-12-24, 186 s in total, inside the approved 30 minutes)

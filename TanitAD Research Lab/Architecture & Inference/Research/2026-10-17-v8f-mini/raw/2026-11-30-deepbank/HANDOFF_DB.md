@@ -1030,3 +1030,10 @@
 - Thor /home/nvidia/hact/open: `open_chain.sh` (chain.out, ZZOPEN) waits for ZZTHINREAD and starts only on MOMENTS COUNT; `open_trial.sh` (trial.out, ZZOPEN_TRIAL) runs the planner step on 58 stored scenes as soon as the lock is free; without its OK the chain stops at its first planner step.
 - 200 archives, 1,242 GB streamed, about 32 h; 348,501 pictures (about 73 GB) pass the disk, about 18 GB stay in open/keep. The disk has 26 GB: before the end about 15 GB must be made free (candidates: sim/keep if the simulated scenes bring nothing, thin packs, px after its last use).
 - Still to do for training on them: `join` cuts everything after 4 s (right for simulated scenes, wrong for these), so it needs an option for recorded scenes; a gate profile with the new scene count; a card.
+- 2026-12-27T14:30:47Z deleted own temp: F:/TanitAD-scratch/hact/w13/standin.tgz (185 MB)
+
+## 2026-12-27T15:19Z outputs per level, horizons, evidence film (hold ee)
+- PI, 2026-12-27: evidence film with overlays, bird's-eye view and the levels' outputs; then: maps look implausible, check the horizons, describe the output interfaces. Answer: `HACT2_OUTPUT_INTERFACES.md` and RETR-2026-12-27-HACT2-HORIZON.
+- Film: Thor /home/nvidia/hact/video (render.sh 48 6, about 4 minutes on the processor), copies on the dev box C:/Users/Admin/evidence_video/. Never into git.
+- `DRAFT_CARD_HACT2P.md` (strategic 6 to 30 s, named manoeuvres, pick tied to the tactical goal) needs the PI's yes: new outputs and losses.
+- Unchanged and running on Thor: chain_sim.sh (Zf0), chain_thin.sh (Sa0 next), open/open_trial.sh, open/open_chain.sh.
