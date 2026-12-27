@@ -47,8 +47,13 @@ A real nuPlan / NAVSIM training scene whose car was moved to another place and w
 ## In the training code (`hact2_data.py join`, `hact2_train.py`, `hact2_gate.py`)
 The archives become one more pack. Two traps found while building it: (1) the two added frames hold the car's own pose of 4 s, so its path and the road users after 4 s are marked "not recorded" in the join; (2) a simulated scene carries the name of the real moment it starts from, so the join puts the round in front of the name (`pdm0-...`), otherwise 'the same scene twice' would have hidden in the training set. The join refuses held-out drives, double scenes and exchanged pictures (tests). 75 tests of HAct 2 pass.
 
-## What this is not
-No model has been trained on these scenes yet. The training arm gets its own card before launch; whether it starts from the encoder run or from the frozen encoder depends on the read of H-HACT2-9.
+## What is different from recorded scenes (2026-12-27, MEASURED on the published records; `RESULTS_HACT2K.md`, section 2)
+* **The pictures are of another kind:** a linear classifier tells them from recorded ones without error (area under the curve 1.000 on other drives, control 0.475).
+* **Other cars follow a rule (IDM)** from 4 s before the present moment on: they drive half as fast as the real ones at that time, stand 6.2 m from the recorded place (middle value) and slow down from 4.1 to 1.7 m/s in the 4 s that are scored. Real cars keep their speed.
+* **No people on foot, no bicycles.**
+
+## Training on them
+The first arm (Xf0, 17,818 scenes) learned them (+6.66 on held-back ones) and is not better on recorded drives (+0.04 [-0.10, +0.19] on D). The full arm (Zf0, 56,907 scenes, encoder learns) is `PREREG_HACT2J.md`.
 
 ## Files
 Thor `/home/nvidia/hact/sim/` (packed scenes in `keep/`, deletions in `DELETIONS.log`); scripts in `sim/` next to this file.
