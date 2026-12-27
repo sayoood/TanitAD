@@ -79,3 +79,21 @@ The reason is in the score: it is made of dangers, progress, turn command and th
 | strategic | **6 to 30 s**, checkpoints, detected strategic information, goals derived from it | **not met: it ends at 6 s**, puts out one point, reads no lights or route signs into a named output, and gets the turn command from outside. Its fourth step (8 s) is computed, but neither taught nor read |
 
 The recordings can teach it: 82 % of our training scenes go on for at least 30 s, 97 % for 10 s, 89 % for 20 s (every 12th recording, 2,101 scenes, `thor/video_far.py`), and every frame stores the route's road blocks and the traffic lights as labels. No download is needed. New outputs and losses are a change of the architecture and need the PI's yes.
+
+## 7. What the next run adds (arm Jf0, card `PREREG_HACT2P.md`; built and tested, not trained when this was written)
+
+The PI said yes on 2026-12-27. The outputs are read off the goals the levels already hand down (`HAct2.tell`), so they cost next to nothing and add no input.
+
+| level | field | shape | meaning |
+|---|---|---|---|
+| strategic | `far_xy`, `far_v` | [4, 2], [4] | place (m) and speed (m/s) after 10, 15, 20, 30 s, car frame of now |
+| strategic | `far_s` | [4] | its own doubt about each place (log scale) |
+| strategic | `next`, `next_t`, `next_m` | [4], 1, 1 | what comes next in 6 to 30 s: follow, turn left, turn right, stop; in how many seconds; how far, as log(1 + metres) |
+| strategic | `light`, `light_m` | [4], 1 | the light ahead: none, red, green, yellow; how far, as log(1 + metres) |
+| tactical | `lat` | [5] | keep, turn left, turn right, change left, change right |
+| tactical | `lon` | [7] | hold, creep, stop, follow, decelerate, accelerate, keep |
+| tactical | `six` | [4] | place, speed and stop at 6 s |
+
+What goes in changes, too: the pictures may come as any number of tiles, each with its own camera (`cells`, `ok`, `rig`, `scene`, `frame`, `pose`). The pick gets a price per metre by which a plan ends farther from the tactical goal than 1 m + 10 % of the way (`p_goal`, set after training by the card's rule).
+
+Limits: the planner that offers the 149 plans still reads one fixed 120 degree picture; the training scenes hold no yellow light and few lane changes (1.1 %); our augmented set names no light and no lane change.

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import os
 import sys
@@ -31,7 +32,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none", "truth": "0", "soft": "0.0",
+RECIPE = {"cams": "0.0", "w-far": "0.0", "w-man": "0.0", "p-goal": "0.0", "own": "0", "d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none", "truth": "0", "soft": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
@@ -55,10 +56,12 @@ PROFILES.update({f"h2-Xf{s}": {**PROFILES[f"h2-Bf{s}"], "max_hours": 4.0, "scene
 #: O = B that is also given where road users are, on one half of the drives (0 or 1): a teacher, never a car; I = B that learns four fifths of how a plan ends and how far the reference gets from the teacher that did not train on that drive
 PROFILES.update({f"h2-Of{s}": {"expect": dict(PROFILES[f"h2-Bf{s}"]["expect"], truth="1"), "max_hours": 1.5, "scenes": (37000, 46000)} for s in (0, 1)})
 PROFILES.update({f"h2-If{s}": {**PROFILES[f"h2-Bf{s}"], "expect": dict(PROFILES[f"h2-Bf{s}"]["expect"], soft="0.8"), "max_hours": 2.5} for s in (0, 1)})
+#: J = T whose pictures come as a set of cameras, cut into another set in half of the steps, whose upper levels say more (strategic 6 to 30 s, named manoeuvres), with 16 scenes of our augmented set beside every 32: everything T learns from stays
+PROFILES.update({f"h2-Jf{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[f"h2-Tf{s}"]["expect"], **{"cams": "0.5", "w-far": "0.05", "w-man": "0.05", "own": "16"}), "max_hours": 15.0} for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
-WEIGHTS = {"w_sel": ("sel",), "w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",), "w_gap": ("gap",)}
+WEIGHTS = {"w_sel": ("sel",), "w_haz": ("haz",), "w_ref": ("ref",), "w_goal": ("goal_O", "goal_T", "goal_S"), "w_occ": ("occ_now", "occ_O", "occ_T"), "w_jepa": ("see_O", "see_T", "see_S"), "w_sig": ("sig",), "w_idm": ("idm",), "w_gap": ("gap",), "w_far": ("far", "next", "light"), "w_man": ("lat", "lon", "six")}
 FIXED = {"com": 0.05, "prog": 0.1}
 TERMS = {"imagined": tuple(FIXED) + sum(WEIGHTS.values(), ())}
 TERMS["copy"] = tuple(t for t in TERMS["imagined"] if t not in ("occ_O", "occ_T") and not t.startswith("see_"))
@@ -67,7 +70,40 @@ LIVE_STEPS = 60
 
 def terms_of(c: TR.FitConfig) -> tuple:
     """The loss terms an arm must show; the room around a plan exists only in the arms that teach it."""
-    return tuple(t for t in TERMS[c.future] if t != "gap" or c.w_gap > 0)
+    out = tuple(t for t in TERMS[c.future] if (t != "gap" or c.w_gap > 0) and (t not in WEIGHTS["w_far"] or c.w_far > 0) and (t not in WEIGHTS["w_man"] or c.w_man > 0))
+    return out + tuple("own_" + t for t in out if c.own and t in OWN_TERMS)
+
+
+OWN_TERMS = sum((WEIGHTS[k] for k in ("w_goal", "w_occ", "w_jepa", "w_sig", "w_idm", "w_far", "w_man")), ())      # what scenes without plans teach
+NONE = ("none",) * 5                                                       # start file, encoder, a teacher's beliefs, labels of the levels, scenes of our own set
+
+
+def scenes(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple, limit: int = 0, look: bool = True, **k):
+    """The data as the trainer builds it for this configuration."""
+    d = TR.Scenes(packs, cells, device, limit=limit, older=c.older, pictures=src[1] if c.eye_rank and look else "none", truth=c.truth, soft=src[2] if c.soft else "none", levels=src[3] if c.w_far or c.w_man else "none", cams=c.cams > 0, **k)
+    d.own = TR.Own(src[4], device, limit=200 if limit else 0) if c.own else None
+    return d
+
+
+def new_levers(m, opt, ema, d, c: TR.FitConfig) -> dict:
+    """``own`` and ``cams`` off one real step whose pictures are cut: how many scenes of the other set teach, at what weight, and into how many cameras each picture really went; the share of such steps off the rule itself."""
+    if not c.own and not c.cams:
+        return {"own": 0, "cams": 0.0}
+    st = next(q for q in range(400) if len(TR.layout(c, q)) > 2) if c.cams else 0
+    n, tiles, kept, wl, ls = [], [], {}, m.world_loss, getattr(m, "look_set", None)
+    m.world_loss = lambda q: (n.append(len(q["ego"])), wl(q))[1]
+    m.look_set = lambda t, k, f=None: (tiles.append((len(t["scene"]), len(torch.unique(t["scene"])))), ls(t, k, f))[1]
+    try:
+        TR.train_step(m, opt, ema, d, c, st, lambda mm, lo, q: kept.update(lo=lo))
+    finally:
+        del m.world_loss, m.look_set
+    lo, v = {k: float(x.detach()) for k, x in kept["lo"].items() if k != "out"}, {}
+    part = lambda p: sum(getattr(c, w) * sum(lo.get(p + t, 0.0) for t in ts) for w, ts in WEIGHTS.items())
+    fits = abs(part("") + sum(w * lo[t] for t, w in FIXED.items()) + sum(n) / c.batch * part("own_") - lo["total"]) < 2e-3 * max(1.0, abs(lo["total"]))
+    v["own"] = sum(n) if fits else f"{sum(n)}, at another weight than ours"
+    share = float(np.mean([TR.layout(c, q) != TR.FULL for q in range(3000)]))
+    v["cams"] = 0.0 if not hasattr(m, "cams") else c.cams if abs(share - c.cams) < 0.03 and tiles and all(a == len(TR.layout(c, st)) * b for a, b in tiles) else round(share, 3)
+    return v
 
 
 SAY_PARTS = ("res.", "w_cmd.", "mix")
@@ -95,7 +131,9 @@ def check_hyg(fit_cls=TR.FitConfig, model_cls=H.HAct2Config) -> dict:
 # ------------------------------------------------------------------------------------------------ G-DVB
 def price(m, b: dict, what: str) -> float:
     """What one broken wish costs, read off the loss: two plans of equal true score, the pick (its key is far ahead) breaks the wish, the other does not."""
-    q = {k: v[:1] for k, v in b.items()}
+    q = {k: v[:1] for k, v in b.items() if torch.is_tensor(v)}
+    if "cams" in b:                                                        # the first scene's cameras
+        q["cams"] = {k: v[b["cams"]["scene"] == 0] for k, v in b["cams"].items()}
     for k in ("cand", "base", "off_cmd", "pdms", "ddc", "t_fail", "prog", "com", "cand_ok", *(("soft_haz",) if "soft_haz" in q else ())):      # everything a scene holds per plan, a teacher's beliefs too
         q[k] = q[k][:, :1].repeat(1, 2, *[1] * (q[k].dim() - 2)).clone()
     q["base"], q["cand_ok"] = q["base"].new_tensor([[300.0, -300.0]]), torch.ones_like(q["cand_ok"])
@@ -151,15 +189,15 @@ def eyes_built(m, d, c: TR.FitConfig) -> tuple:
     return (m.eyes.a.shape[2], n - ch[0]) if ch and ch == list(range(ch[0], n)) and not torch.equal(a, b) else (0, 0)
 
 
-def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, src: tuple = ("none", "none", "none")) -> dict:
+def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, src: tuple = NONE) -> dict:
     """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
-    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older, pictures=src[1] if c.eye_rank else "none", truth=c.truth, soft=src[2] if c.soft else "none")
+    d = scenes(c, packs, cells, device, src, max(n, 3 * c.batch))
     bld = lambda q, dev=device: TR.build(q, dev, src[0] if q.start != "none" else "none", d.basis)
     m, opt, ema = bld(c)
     v, total = {}, TR.steps_total(d.n, c)
     init = [p.detach().cpu() for p in m.parameters()]
     same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(bld(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
-    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith(("eyes.", "truth."))}
+    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith(("eyes.", "truth.", "cams.", "far.", "man."))}
     eq = lambda w: all(torch.equal(x, w[k]) for k, x in head.items())
     v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(torch.load(src[0], map_location="cpu", weights_only=False)["ema"]) else "neither"
     if v["start"] not in ("none", "neither") and not c.eye_rank:             # every weight comes from the file: the seed shows in the order of the scenes alone
@@ -199,11 +237,13 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     if bool((cols.sort(-1).values.diff(dim=-1) == 0).any()) or not bool(d.ok[rows].gather(1, cols).all()):
         v["k_rand"] = None                                                 # a plan twice, or one the planner had dropped
     m, opt, ema = bld(c)
+    v.update(new_levers(m, opt, ema, d, c))
+    m, opt, ema = bld(c)
     nf = 2 if c.future == "copy" else len(H.FRAME_T)
     with torch.no_grad():
         X, y, hid, laid, left = [], [], [], [], []
         hooks = [w.register_forward_hook(lambda mod, i, o: left.append((int(((o == 0) & (i[0] != 0)).sum()), int((i[0] != 0).sum())))) for w in m.modules() if isinstance(w, torch.nn.Dropout)]
-        for i in range(20):                                                # the weight of every term: total against the terms on 20 small batches
+        for i in range(20 if not c.w_far + c.w_man else 32):               # the weight of every term: total against the terms on 20 (32) small batches
             torch.manual_seed(i)
             q = d.batch(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, d.choose(torch.arange(i * 6, i * 6 + 6, device=device) % d.n, 2, 4, torch.Generator(device=device).manual_seed(i)), nf)
             q["pdms"], q["prog"] = q["pdms"] * (0.2 + 0.05 * i), q["prog"] * (1 + 0.1 * i)
@@ -233,6 +273,9 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
             v[what] = price(m, q, what)
         m.eval()                                                           # from here on the model as it is read: nothing left out
         o = m.score(**TR.score_inputs(q))
+        x = H.SAY_SCALE * (o["u"] - m.cfg.p_cmd * q["off_cmd"] - m.cfg.p_dir * (1 - o["ok"][..., 3]) - m.cfg.p_hum * (o["pose"][:, :, 7, :2].float() - o["goal"][1][:, None, :2].float()).norm(dim=-1).clamp_max(10) + H.SAY_KEY * q["base"]) - o["score"]
+        y = ((o["pose"][:, :, 7, :2].float() - o["goal"][1][:, None, :2].float()).norm(dim=-1) - 1.0 - 0.1 * o["goal"][1][:, None, :2].float().norm(dim=-1)).clamp(0, 10)
+        v["p_goal"] = 0.0 if c.say == "free" else round(float((x * y).sum() / (y * y).sum() / H.SAY_SCALE), 4) if float(y.max()) > 0.2 else "no plan leaves the goal, not measured"
         lab, tea = float(lo.get("m_haz_label", 0.0)), float(lo.get("m_haz_teacher", 0.0))
         v["soft"] = round((float(lo["haz"]) - lab) / (tea - lab), 4) if "m_haz_teacher" in lo and abs(tea - lab) > 1e-4 else 0.0      # how far the loss lies from the labels' towards the teacher's
         v["truth"] = 0                                                     # does what is told about road users reach the scores? (its last layer starts at 0, so it is opened by hand)
@@ -285,11 +328,11 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     return v
 
 
-ALT = dict(soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(cams=0.2, w_far=0.1, w_man=0.1, p_goal=0.02, own=8, soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 
-NOT_WITH = {"truth": ("mirror", "turn", "shift", "older"), "soft": ("mirror", "turn", "shift")}      # what the model refuses beside a teacher's map or a teacher's beliefs; its refusals name the teacher
+NOT_WITH = {"truth": ("mirror", "turn", "shift", "older"), "soft": ("mirror", "turn", "shift"), "cams": ("mirror", "older", "truth")}      # what the model refuses beside a teacher's map or a teacher's beliefs; its refusals name the teacher
 
 
 def compare(declared: TR.FitConfig, got: dict) -> list:
@@ -308,7 +351,7 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
     return why + ([] if got["_steps"] == list(CLOCKS["ROLL"]) else [f"steps rolled {got['_steps']}"])
 
 
-def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = ("none", "none", "none")) -> tuple[dict, dict]:
+def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = NONE) -> tuple[dict, dict]:
     got = measure(c, packs, cells, device, src=src)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
@@ -316,6 +359,8 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
     for f in dataclasses.fields(TR.FitConfig):
         if f.name == "older" and not named:
             continue                                                       # this pack names no older pictures: a model that wants them cannot be built on it (the loader refuses)
+        if f.name in ("cams", "w_far", "w_man", "own") and not getattr(c, f.name) or f.name == "p_goal" and c.say == "free":
+            continue                                                       # without the files they need the trainer refuses such a run; the free say refuses the price
         if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none" or f.name == "soft" and not c.soft:
             continue                                                       # without the encoder's folder or a checkpoint such a run cannot be built (the trainer refuses); the profiles that have them plant all four
         a = {**ALT, "truth": 1 - c.truth, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
@@ -354,7 +399,8 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
     old = H.HAct2.loss, TR.build, TR.see
     try:
         if mutate == "blind":                                              # the encoder looks, but learns nothing from it
-            TR.see = lambda *q: (lambda r: {**r, "cells": r["cells"].detach()})(old[2](*q))
+            deaf = lambda r: {**r, "cells": r["cells"].detach(), **({"cams": {**r["cams"], "cells": r["cams"]["cells"].detach()}} if "cams" in r else {}), **({"own": deaf(r["own"])} if "own" in r else {})}
+            TR.see = lambda *q: deaf(old[2](*q))
         if mutate == "term":                                               # the failure times leave the loss, and nothing says so
             def loss(self, q):
                 lo = old[0](self, q)
@@ -374,7 +420,11 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
     why = [f"loss term {k} is absent" for k in terms_of(c) if k not in terms]
     why += [f"undeclared loss term {k}" for k in terms if k not in terms_of(c) + ("total",) and not k.startswith("m_")]
     why += [f"{k} is not finite" for k, v in terms.items() if not np.isfinite(v).all()]
-    why += [f"loss term {k} is 0 on every step" for k in terms_of(c) if k in terms and not np.any(terms[k])]
+    mute = set()                                                           # our own set names no light: its term must then be there and stay 0
+    if c.own:
+        with np.load(a.args.own_pack) as z:
+            mute = {"own_light"} if (z["light"] < 0).all() else set()
+    why += [f"loss term {k} is {'not ' if k in mute else ''}0 on every step" for k in terms_of(c) if k in terms and bool(np.any(terms[k])) == (k in mute)]
     why += [f"no gradient reaches {n}" for n, v in g.items() if not v > 0]
     why += [f"a frozen part took a gradient: {n}" for n, v in frozen.items() if v != 0.0]
     if c.future == "copy" and not frozen:
@@ -510,10 +560,46 @@ def check_cells(cells: str, weights: str, items: list, rows: np.ndarray, shift: 
     return [] if min(e) > 0.995 else [f"a frame encoded again does not match its row (correlation {min(e):.3f})"]
 
 
+def check_own(c: TR.FitConfig, args, P: dict | None = None) -> list:
+    """The scenes of our own set and the labels of the levels fit the driven paths they belong to: each picture is the scene's clip at its time, the places at 1, 2, 4, 6 s and the driven path are the same, and the place after 10 s lies where a car can be
+    that was at the driven place two seconds before."""
+    why = []
+
+    def reach(name, xy8, ok8, v8, far, ok):
+        w = ok8 & ok
+        d = np.linalg.norm(far[w] - xy8[w], axis=-1) if w.any() else np.array([99.0])
+        far_off = float((d > 2 * v8[w] + 9.0).mean()) if w.any() else 1.0    # 2 s at most 4.5 m/s faster
+        if far_off > 0.01 or w.mean() < 0.3:
+            why.append(f"{name}: {far_off:.3f} of the places after 10 s do not follow from those after 8 s ({w.mean():.2f} known)")
+    if P is None:
+        for p, f in zip(args.packs.split(","), args.levels.split(",")):
+            if f != "-":
+                with np.load(p) as z, np.load(f) as q:
+                    v = np.linalg.norm(z["log_xy"][:, 15] - z["log_xy"][:, 14], axis=-1) / 0.5
+                    reach(os.path.basename(f), z["log_xy"][:, 15], z["log_ok"][:, 15].astype(bool), v, q["far_xy"][:, 0], q["far_ok"][:, 0])
+    if c.own:
+        z = dict(np.load(args.own_pack)) if P is None else P
+        it = TR.Own(args.own_pack, "cpu", limit=1).items
+        for h, j in ((2, 1), (3, 3), (4, 7), (5, 11)):
+            w = z["log_ok"][:, j] & (z["frames"][:, h] >= 0)
+            if not w.any() or np.abs(z["pose"][w, h, :2] - z["log_xy"][w, j]).max() > 0.3:
+                why.append(f"own scenes: the place of frame {h} is not on the driven path")
+        bad = 0
+        for i in np.random.default_rng(5).choice(len(z["token"]), min(3000, len(z["token"])), replace=False):
+            clip, k = str(z["token"][i]).split(":")
+            bad += sum(z["frames"][i, h] >= 0 and (it[z["frames"][i, h]][0][0] != "own:" + clip or abs(it[z["frames"][i, h]][0][1] - int(k) - 5 * q) > 1 or it[z["frames"][i, h]][1][2] != it[z["frames"][i, h]][0][1]) for h, q in enumerate((-1, 0, 2, 4, 8, 12)))
+        if bad:
+            why.append(f"own scenes: {bad} pictures are another clip or time")
+        v = z["log_v"][:, 15] if "log_v" in z else np.linalg.norm(z["log_xy"][:, 15] - z["log_xy"][:, 14], axis=-1) / 0.5
+        reach("own scenes", z["log_xy"][:, 15], z["log_ok"][:, 15].astype(bool), v, z["far_xy"][:, 0], z["far_ok"][:, 0])
+    return why
+
+
 def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> list:
     """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file."""
     import hact2_data as D2
-    d = TR.Scenes(args.packs, args.cells, args.device, pictures=args.weights, stored=False)
+    src = (args.start_file, args.weights, args.soft_file, args.levels, args.own_pack)
+    d = scenes(c, args.packs, args.cells, args.device, src, stored=False)
     if slip:
         d.where = np.where((d.where >= 0) & (np.roll(d.where, 1, 1) >= 0), np.roll(d.where, 1, 1), d.where)
     m, st, why = TR.build(c, args.device, args.start_file, d.basis)[0], TR.Steps(d, c), []
@@ -521,12 +607,13 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
     n, bad, like, kinds, real = TR.steps_total(d.n, c), 0, [], set(), 0
     for k in (0, n // 2, n - 1):
         k_, im, at = st[k]
+        im, at = im[at[:, 0] < c.batch], at[at[:, 0] < c.batch]              # the pictures of our own set are :func:`check_own`'s
         ep, i = divmod(k, d.n // c.batch)
         rows = TR.order(d.n, c, ep)[i * c.batch:(i + 1) * c.batch].numpy()
         want = [(index[str(d.token[rows[s]])]["log"], index[str(d.token[rows[s]])]["pos"] + D2.STEPS[f]) for s, f in at.tolist()]
         bad += sum(d.items[d.where[rows[s], f]][0] != w for (s, f), w in zip(at.tolist(), want))
         kinds |= {f for _, f in at.tolist()}
-        t = [0, 1, len(at) - 2, len(at) - 1]
+        t = [0, 1, len(at) - 2, len(at) - 1]                               # two present pictures and two later ones
         with torch.no_grad():
             y = TR.look(m.eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
         for j, q in zip(t, y):
@@ -587,13 +674,13 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
             m.read[1].haz.weight.add_(1e-2)
             if hasattr(m, "eyes"):
                 m.eyes.b.add_(1e-2)
-    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older, truth=m.cfg.truth)
+    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older, truth=m.cfg.truth, cams=m.cfg.cams > 0)
     s = [TR.infer(q, d) for q in (ref, m)]
     why = [] if all(np.array_equal(s[0][q], s[1][q]) for q in s[0]) else ["the reader's model does not give the trainer's scores"]
     if m.built_levers() != ref.built_levers():
         why.append("the reader builds another model")
     if m.cfg.eye_rank:                                                     # the finished run's encoder as `feats --eyes` takes it, against the trainer's own
-        t = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=c_batch(k), pictures=a.args.weights)
+        t = scenes(TR.FitConfig(**k["fit"]), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack), c_batch(k))
         im, vit = TR.Steps(t, TR.FitConfig(**k["fit"]))[0][1][:4], TR.encoder(a.args.weights, k["fit"]["tap"], a.args.device)
         with torch.no_grad():
             x, y = TR.look(ref.eyes, vit, im), TR.look(m.eyes if perturb else TR.eyes_of(probe, a.args.device)[0], vit, im)
@@ -610,10 +697,10 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     return result("G-EVAL", why)
 
 
-def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False, src: tuple = ("none", "none", "none")) -> dict:
+def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False, src: tuple = NONE) -> dict:
     """Two steps in one go against one, save, load, one: the same weights bit for bit (CPU, full precision, four scenes per step)."""
-    c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2)
-    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older, pictures=src[1], truth=c.truth, soft=src[2]), []
+    c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2, own=min(c.own, 2))
+    d, end = scenes(c, packs, cells, "cpu", src, 10), []
     with tempfile.TemporaryDirectory() as td:
         for split in (False, True):
             m, opt, ema = TR.build(c, "cpu", src[0], d.basis)
@@ -635,7 +722,7 @@ def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False
 
 # ------------------------------------------------------------------------------------------------ the pass file
 def data_print(args) -> dict:
-    files = {f"pack{i}": p for i, p in enumerate(args.packs.split(","))}
+    files, extra = {f"pack{i}": p for i, p in enumerate(args.packs.split(","))}, {}
     for i, c in enumerate(args.cells.split(",")):
         d = os.path.dirname(c)
         files.update({f"{k.split('.')[0]}{i}": os.path.join(d, k) for k in ("rig.npy", "state.json", "basis.npz")})
@@ -646,8 +733,15 @@ def data_print(args) -> dict:
             files[f"cells{i}"] = c
     files.update({"start": args.start_file} if args.start_file != "none" else {})
     files.update({"soft": args.soft_file} if args.soft_file != "none" else {})
+    files.update({f"levels{i}": p for i, p in enumerate(args.levels.split(",")) if p not in ("none", "-")})
+    if args.own_pack != "none":                                            # the clips themselves are 366 GB: bound by name, size and time of writing
+        o = TR.Own(args.own_pack, "cpu", limit=1)
+        clips = sorted({v[1] for _, v in o.items})
+        st = [(p, os.path.getsize(p), os.stat(p).st_mtime_ns) for p in clips]
+        extra["own_clips"] = {"path": os.path.dirname(clips[0]), "bytes": sum(q[1] for q in st), "sha256": hashlib.sha256(json.dumps(st).encode()).hexdigest()}
+        files.update({"own": args.own_pack, "own_frames": TR.own_list(args.own_pack), "own_rig": os.path.join(os.path.dirname(args.own_pack), "rig.npy")})
     files.update({"encoder": os.path.join(args.weights, "model.safetensors")} if args.weights != "none" else {})
-    return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
+    return {**{k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}, **extra}
 
 
 def cmd_run(a) -> int:
@@ -662,7 +756,7 @@ def cmd_run(a) -> int:
         print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
         return 3
     a.args = TR.parser().parse_args(argv)
-    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file)
+    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack)
     E, F, t0, probe = {}, {}, time.time(), {}
 
     def do(name, fn):
@@ -709,6 +803,14 @@ def cmd_run(a) -> int:
         if c.eye_rank:
             why += check_pictures(c, a.args, idx)
             got["the pictures of a scene each half a second or more too early"] = check_pictures(c, a.args, idx, True)
+        if c.w_far or c.w_man or c.own:
+            why += check_own(c, a.args)
+            if c.own:
+                z = dict(np.load(a.args.own_pack))
+                q, f = np.roll(np.arange(len(z["token"])), 1), z["frames"].copy()
+                f[:, 2] = z["frames"][:, 3]
+                got.update({"own scenes: the 2 s picture in the 1 s slot": check_own(c, a.args, {**z, "frames": f}), "own scenes: the way of the next scene": check_own(c, a.args, {**z, "far_xy": z["far_xy"][q], "far_ok": z["far_ok"][q]}),
+                            "own scenes: driven path of the next scene": check_own(c, a.args, {**z, "log_xy": z["log_xy"][q], "log_ok": z["log_ok"][q]})})
         if c.soft:
             why += check_soft(a.args)
             got["a teacher judges the drives it trained on"], got["the beliefs of another scene"] = check_soft(a.args, swap=True), check_soft(a.args, slip=1000)
@@ -788,7 +890,7 @@ def main(argv=None):
     p.add_argument("--argv-file", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "suite":
-        G.OWN = ("test_hact2", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
+        G.OWN = ("test_hact2", "test_hact2p", "test_hact2_levels", "test_hact2_own", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
         return G.cmd_suite(a)
     return {"run": cmd_run, "exec": cmd_exec}[a.cmd](a)
 

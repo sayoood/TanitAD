@@ -24,8 +24,9 @@ if os.path.dirname(HERE) not in sys.path:
 from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
-PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file")      # the last three: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft")
+PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file", "levels", "own-pack")      # the last five: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
+#: ``levels``: the files of ``hact2_levels.py``, one per pack, "-" for a pack without; ``own-pack``: the scenes of our augmented set (``hact2_own.py``)
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft", "cams", "w_far", "w_man", "p_goal")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -62,6 +63,11 @@ class FitConfig:
     truth: int                 # 1 = a teacher that is given where road users are; never a car
     soft: float                # share of the labels of how it ended that a teacher's beliefs replace
     w_gap: float               # metres a plan leaves to the nearest road user, per step
+    cams: float                # above 0: the pictures come as a set of cameras; share of the training steps that cut them into another set
+    w_far: float               # strategic, 6 to 30 s: places, what comes next, the light ahead
+    w_man: float               # tactical, 2 to 6 s: named manoeuvres, the place after 6 s
+    p_goal: float              # price per metre of ending off the tactical goal (score / 100)
+    own: int                   # scenes of our augmented set beside every batch
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
     passes: int
@@ -128,7 +134,7 @@ def cells_record(cells: str) -> dict:
 class Scenes:
     """Packed sets on the device; ``cells`` = one cell file for all packs, or one per pack. ``batch(rows, cols)`` gives what ``HAct2.loss`` reads; ``cols`` [B, K] = which plans, None = all 149."""
 
-    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True, truth: int = 0, soft: str = "none"):
+    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True, truth: int = 0, soft: str = "none", levels: str = "none", cams: bool = False):
         """``pictures``: the folder of the encoder that looks at the pictures themselves while training (:func:`see`); the stored numbers are then needed only for comparison (``stored``)."""
         zs = [np.load(p) for p in packs.split(",")]
         if older and not all("older" in z.files and z["older"].shape[1] == older for z in zs):
@@ -151,6 +157,7 @@ class Scenes:
         self.box, self.box_t, self.box_ok, self.kind = to(A["box"], torch.float16), to(A["box_t"], torch.bool), to(A["box_ok"], torch.bool), to(A["kind"], torch.int8)
         self.pose, self.off_cmd, self.ddc = to(A["pose"]), to(A["off_cmd"]), to(A["ddc"])
         self.t_fail, self.prog, self.ref = to(A["t_fail"], torch.int16), to(A["prog"]), to(A["ref"])
+        self.cams, self.own, self.lev = cams, None, None if levels == "none" else level_labels(levels.split(","), [cut_(z["token"], limit) if len(zs) == 1 else z["token"] for z in zs], limit, device)
         self.frames, self.older, self.truth, self.soft = to(A["frames"], torch.long), older, truth, None
         self.ground = H.ground_cells(H.HAct2Config().nx, H.HAct2Config().ny).float().to(device)
         if soft != "none":
@@ -224,9 +231,87 @@ class Scenes:
             old["truth"] = H.known(self.box[rows][:, :, :2].float(), self.box_ok[rows][:, :, :2], self.kind[rows], self.ground)
         if self.soft is not None:
             old.update(soft_haz=take(self.soft[0]).float(), soft_ref=self.soft[1][rows])
+        if self.lev is not None:
+            old.update({k: v[rows] for k, v in self.lev.items()})
+        if self.cams and len(self.cell):
+            old["cams"] = one_camera(c, rig, has)
         return dict(**old, cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc),
                     t_fail=take(self.t_fail), prog=take(self.prog), ref=self.ref[rows], com=t[..., 3], cand_ok=take(self.ok).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows],
                     box=self.box[rows], box_t=self.box_t[rows], box_ok=self.box_ok[rows], kind=self.kind[rows], terms=t)
+
+
+def cut_(x, limit: int):
+    return x[:limit] if limit else x
+
+
+LEV = {"far_xy": torch.float32, "far_v": torch.float32, "far_ok": torch.bool, "next_id": torch.long, "next_t": torch.float32, "next_m": torch.float32, "light": torch.long, "light_m": torch.float32, "lat": torch.long, "lat_lc": torch.bool, "lon": torch.long}
+
+
+def level_rows(z, device: str) -> dict:
+    """The labels of the levels as the loss names them; the order of the classes along the road is the model's or the file is refused."""
+    if tuple(z["lon_names"].tolist()) != H.LON:
+        raise SystemExit(f"ZZREFUSE_levels: the classes stand in another order {z['lon_names'].tolist()}")
+    return {{"next_id": "next"}.get(k, k): torch.as_tensor(z[k]).to(device, t) for k, t in LEV.items()}
+
+
+def level_labels(files: list, tokens: list, limit: int, device: str) -> dict:
+    """One file per pack, told apart by the scenes it names; "-" = this pack has none (everything not known)."""
+    if len(files) != len(tokens):
+        raise SystemExit("ZZREFUSE_levels: one file per pack, or - for none")
+    out = []
+    for f, tok in zip(files, tokens):
+        n = len(tok)
+        if f == "-":
+            none = {"far_xy": (n, 4, 2), "far_v": (n, 4), "far_ok": (n, 4)}
+            out.append({{"next_id": "next"}.get(k, k): torch.full(none.get(k, (n,)), -1 if t == torch.long else 0, dtype=t, device=device) for k, t in LEV.items()})
+            continue
+        with np.load(f) as z:
+            if not np.array_equal(z["token"][:n], tok) or not limit and len(z["token"]) != n:
+                raise SystemExit(f"ZZREFUSE_levels: {f} is about other scenes")
+            out.append({k: v[:n] for k, v in level_rows(z, device).items()})
+    A = {k: torch.cat([q[k] for q in out]) for k in out[0]}
+    return {k: cut_(v, limit) for k, v in A.items()}
+
+
+def one_camera(cells: torch.Tensor, rig: torch.Tensor, has: torch.Tensor) -> dict:
+    """The two pictures of inference as a set of cameras: one per time, the whole tile."""
+    at = has[:, :2].nonzero()
+    return dict(cells=cells[at[:, 0], at[:, 1]], rig=rig[at[:, 0], at[:, 1]], ok=torch.ones(len(at), *H.GRID, dtype=torch.bool, device=cells.device), scene=at[:, 0], frame=at[:, 1])
+
+
+def own_list(pack: str) -> str:
+    """The list of pictures beside a pack of our own scenes; ``rig.npy`` beside it holds their cameras."""
+    return os.path.join(os.path.dirname(pack), "frames.json")
+
+
+class Own:
+    """The scenes of our augmented set (``hact2_own.py``): pictures, camera, command, motion, what happened, road users, labels of the levels; no plans and no scores. Its pictures are always looked at while training."""
+
+    def __init__(self, pack: str, device: str, limit: int = 0):
+        z = np.load(pack)
+        cut = lambda k: cut_(z[k], limit)
+        to = lambda x, dt=torch.float32: torch.as_tensor(np.asarray(x)).to(device, dt)
+        it = json.load(open(own_list(pack), encoding="utf-8"))["items"]
+        self.items, self.where, self.token, self.log, self.n, self.device = [(tuple(k), tuple(v)) for k, v in it], cut("frames"), cut("token"), cut("log"), len(cut("token")), device
+        self.rig, self.frames, self.pose = to(np.load(os.path.join(os.path.dirname(pack), "rig.npy"))), to(self.where, torch.long), to(cut("pose"))
+        self.ego, self.nav = torch.stack([to(cut("v0")) / 10, to(cut("a0")) / 3, to(cut("yr")) / 0.3], -1), torch.eye(4, device=device)[to(cut("cmd"), torch.long)]
+        self.log_xy, self.log_ok = to(np.nan_to_num(cut("log_xy"))), to(cut("log_ok"), torch.bool)
+        self.box, self.box_t, self.box_ok, self.kind = to(np.nan_to_num(cut("box")), torch.float16), to(cut("box_t"), torch.bool), to(cut("box_ok"), torch.bool), to(cut("kind"), torch.int8)
+        self.lev = {k: cut_(v, limit) for k, v in level_rows(z, device).items()}
+
+    def rows(self, step: int, n: int, seed: int) -> np.ndarray:
+        """The scenes of a step: one shuffled round after the other."""
+        ep, i = divmod(step * n, self.n // n * n)
+        return torch.randperm(self.n, generator=torch.Generator().manual_seed(2_000_003 * (seed + 1) + ep))[i:i + n].numpy()
+
+    def batch(self, rows) -> dict:
+        r = torch.as_tensor(rows, device=self.device)
+        fr = self.frames[r]
+        has = fr >= 0
+        rig = self.rig[fr.clamp_min(0)]
+        return dict(cells=torch.zeros(len(r), fr.shape[1], H.HAct2Config().d_cell, *H.GRID, device=self.device), has=has, rig=torch.where(has[..., None], rig, rig[:, 1:2]), pose=self.pose[r], nav=self.nav[r], ego=self.ego[r],
+                    log_xy=self.log_xy[r], log_ok=self.log_ok[r], box=self.box[r], box_t=self.box_t[r], box_ok=self.box_ok[r], kind=self.kind[r], kinds=torch.tensor([[1.0, 1.0, 0.0]], device=self.device).expand(len(r), 3),
+                    **{k: v[r] for k, v in self.lev.items()})
 
 
 INPUTS = ("cells", "rig", "nav", "ego", "cand", "base", "off_cmd")
@@ -234,6 +319,8 @@ INPUTS = ("cells", "rig", "nav", "ego", "cand", "base", "off_cmd")
 
 def score_inputs(b: dict) -> dict:
     """What inference may see of a batch: two frames (with ``older`` two more, and where the car stood then), camera, command, measured motion, plans, key, and the command rule on the plans."""
+    if "cams" in b:
+        return dict(cells=None, rig=None, cams=b["cams"], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]})
     return dict(cells=b["cells"][:, :2], rig=b["rig"][:, :2], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]}, **({"older": tuple(b[k] for k in H.OLDER)} if "cells_old" in b else {}), **({"truth": b["truth"]} if "truth" in b else {}))
 
 
@@ -257,11 +344,12 @@ def go_on_from(m, c: FitConfig, start_file: str) -> None:
         raise SystemExit(f"ZZREFUSE_start: the run declares {c.start}, the file is {start_file if start_file == 'none' else sha16(start_file)}")
     k = torch.load(start_file, map_location="cpu", weights_only=False)
     own, new = {f.name: f.default for f in dataclasses.fields(H.HAct2Config)}, dataclasses.asdict(m.cfg)
-    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_") and n not in ("truth", "soft")]
+    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_") and n not in ("truth", "soft", "cams", "w_far", "w_man", "p_goal")]
     if diff:
         raise SystemExit(f"ZZREFUSE_start: another model ({diff})")
     r = m.load_state_dict(k["ema"], strict=False)
-    if r.unexpected_keys or set(r.missing_keys) != {n for n in m.state_dict() if n.startswith(("eyes.", "truth."))}:
+    new = {q: {n for n in m.state_dict() if n.startswith(q)} for q in ("eyes.", "truth.", "cams.", "far.", "man.")}      # each of these the parent has as a whole or not at all
+    if r.unexpected_keys or any(n not in set().union(*new.values()) for n in r.missing_keys) or any(0 < len(v & set(r.missing_keys)) < len(v) for v in new.values()):
         raise SystemExit(f"ZZREFUSE_start: {r}")
 
 
@@ -321,12 +409,52 @@ def looked_at(where: np.ndarray, rows, c: FitConfig, step: int) -> np.ndarray:
     return np.concatenate(at)
 
 
+FULL = ((0, 64, 0, 26),)
+
+
+def layout(c: FitConfig, step: int) -> tuple:
+    """How a step's pictures are cut into cameras: (first column, columns, first row, rows) in patches of the 120 degree picture. The whole picture, or one narrow camera, or two to five that overlap, or some of them missing or lower than others."""
+    g = np.random.default_rng([c.seed, step, 77])
+    if g.random() >= c.cams:
+        return FULL
+    n = int(g.integers(1, 6))                                              # cameras
+    if n == 1:
+        w = int(g.integers(12, 27)) * 2
+        parts = [(int(np.clip(32 - w // 2 + g.integers(-6, 7), 0, 64 - w)), w)]
+    else:
+        edge = np.sort(np.round(np.linspace(0, 64, n + 1)[1:-1] + g.integers(-2, 3, n - 1))).astype(int)
+        lap = int(g.integers(0, 5))
+        parts = []
+        for a, b in zip([0, *edge], [*edge, 64]):
+            a, b = max(0, a - lap), min(64, b + lap)
+            b -= (b - a) % 2                                               # an even number of columns: the tile's middle lies between two patches, as the whole picture's does
+            parts.append((int(a), int(b - a)))
+        if n > 2 and g.random() < 0.3:                                     # one of the outer cameras is not there
+            parts.pop(0 if g.random() < 0.5 else -1)
+    out = []
+    for a, w in parts:
+        h = 26 if g.random() < 0.6 else int(g.integers(17, 26))
+        out.append((a, w, int(g.integers(0, 26 - h + 1)), h))
+    return tuple(out)
+
+
+def clip_picture(path: str, k: int) -> torch.Tensor:
+    """Picture ``k`` of a clip file of our own set; the file is mapped, not read."""
+    from torchvision.io import decode_image
+    d = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+    n = d["jpeg_len"].long()
+    a = int(n[:k].sum())
+    return decode_image(d["jpeg_buf"][a:a + int(n[k])].clone()).permute(1, 2, 0)
+
+
 class Steps:
     """The pictures of step ``k``, decoded: (k, uint8 [P, 416, 1024, 3], [P, 2] scene of the batch and frame). A function of (seed, step) alone, so that a resumed run looks at the same ones."""
 
     def __init__(self, data: Scenes, c: FitConfig):
         import hact2_data as D2
-        self.where, self.n, self.c, self.o = data.where, data.n, c, (None, None)
+        self.where, self.n, self.c, self.o, self.own = data.where, data.n, c, (None, None), data.own
+        if (c.own > 0) != (data.own is not None):
+            raise SystemExit("ZZREFUSE_own: --own-pack names the scenes of our own set, and only a run that learns from them has it")
         self.fr = D2.frames(data.items)
 
     def __getitem__(self, k: int):
@@ -338,7 +466,15 @@ class Steps:
         im = [self.fr[int(self.where[rows[s], f])] for s, f in at]
         if any(t == -2 for _, _, t in im):
             raise SystemExit("ZZREFUSE_pictures: a file does not hold the picture its row names")
-        return k, torch.stack([x for _, x, _ in im]), torch.from_numpy(at)
+        im = [x for _, x, _ in im]
+        if self.c.own:                                                     # the pictures of the other set behind them, then all present ones first
+            r2 = self.own.rows(k, self.c.own, self.c.seed)
+            a2 = looked_at(self.own.where, r2, self.c, k + 500_000_000)
+            im += [clip_picture(*self.own.items[int(self.own.where[r2[s], f])][1][1:]) for s, f in a2]
+            at = np.concatenate([at, a2 + [self.c.batch, 0]])
+            first = np.argsort(at[:, 1] != 1, kind="stable")
+            im, at = [im[i] for i in first], at[first]
+        return k, torch.stack(im), torch.from_numpy(at)
 
     def stream(self, first: int, last: int, workers: int = 6):
         """The same for every step from ``first`` on, decoded ahead of time in other processes."""
@@ -377,17 +513,53 @@ def same_eyes(m, rec: dict, final: str) -> None:
         raise SystemExit(f"ZZREFUSE_eyes: the stored numbers come from encoder {rec.get('eyes') or 'as published'}, the model learned with {want or 'the published one'}")
 
 
-def see(m, vit, b: dict, im: torch.Tensor, at: torch.Tensor) -> dict:
-    """``b`` with the numbers per patch as the learning encoder gives them now, in place of the stored ones. A later picture that was not looked at counts as not there."""
+def see(m, vit, b: dict, im: torch.Tensor, at: torch.Tensor, lay: tuple = FULL) -> dict:
+    """``b`` with the numbers per patch as the learning encoder gives them now, in place of the stored ones. A later picture that was not looked at counts as not there. ``at`` [P, 2] = scene and frame; scenes behind the batch's own are
+    those of ``b["own"]``. A model for sets of cameras gets the pictures of 0.5 s ago and now as the cameras ``lay`` cuts them into, each looked at on its own; the later ones, which are targets only, stay whole."""
     at = at.to(b["has"].device)
-    n = int((at[:, 1] == 1).sum())                                           # they stand first
-    y = [look(m.eyes, vit, im[:n])]
-    with torch.no_grad():
-        y += [look(m.eyes, vit, im[i:i + 32]) for i in range(n, len(im), 32)]
-    y = torch.cat(y).transpose(-1, -2).reshape(len(im), -1, 26, 64)
-    has = torch.zeros_like(b["has"])
-    has[at[:, 0], at[:, 1]] = True
-    return {**b, "cells": torch.zeros_like(b["cells"]).index_put((at[:, 0], at[:, 1]), y.to(b["cells"].dtype)), "has": has}
+    n, B = int((at[:, 1] == 1).sum()), len(b["has"])                         # they stand first
+
+    def enc(x, learns):
+        h, w = x.shape[1] // 16, x.shape[2] // 16
+        with torch.set_grad_enabled(torch.is_grad_enabled() and learns):
+            return torch.cat([look(m.eyes, vit, x[i:i + (len(x) if learns else 32)]) for i in range(0, len(x), len(x) if learns else 32)]).transpose(-1, -2).reshape(len(x), -1, h, w)
+    who = [(b, at[:, 0] < B, 0)] + ([(b["own"], at[:, 0] >= B, B)] if "own" in b else [])
+    out, tiles = [], {id(q): [] for q, _, _ in who}
+    if m.cfg.cams:
+        late = (at[:, 1] > 1).nonzero()[:, 0]
+        y = enc(im[late.cpu()], False) if len(late) else None
+        for a, w, r0, h in lay:
+            for now in (True, False):
+                sel = (at[:, 1] == int(now)).nonzero()[:, 0]
+                if not len(sel):
+                    continue
+                part = enc(im[sel.cpu()][:, r0 * 16:(r0 + h) * 16, a * 16:(a + w) * 16], now)
+                c = torch.zeros(len(sel), part.shape[1], *H.GRID, dtype=part.dtype, device=part.device)
+                c[:, :, r0:r0 + h, 32 - w // 2:32 + w // 2] = part
+                for q, mine, off in who:
+                    k = mine[sel]
+                    sc, fr = at[sel[k], 0] - off, at[sel[k], 1]
+                    ok = torch.zeros(len(sc), *H.GRID, dtype=torch.bool, device=c.device)
+                    ok[:, r0:r0 + h, 32 - w // 2:32 + w // 2] = True
+                    tiles[id(q)].append(dict(cells=c[k], ok=ok, rig=H.cut(q["rig"][sc, fr], a, w), scene=sc, frame=fr))
+    else:
+        late = torch.arange(len(at), device=at.device)
+        y = torch.cat([enc(im[:n], True)] + ([enc(im[n:], False)] if len(im) > n else []))
+    for q, mine, off in who:
+        has = torch.zeros_like(q["has"])
+        has[at[mine, 0] - off, at[mine, 1]] = True
+        cells = torch.zeros_like(q["cells"])
+        if y is not None:
+            k = mine[late]
+            cells = cells.index_put((at[late[k], 0] - off, at[late[k], 1]), y[k].to(cells.dtype))
+        q = {**q, "cells": cells, "has": has}
+        out.append(q)
+    for (q, _, _), o in zip(who, out):
+        if m.cfg.cams:
+            o["cams"] = {k: torch.cat([t[k] for t in tiles[id(q)]]) for k in tiles[id(q)][0]}
+    if len(out) > 1:
+        out[0]["own"] = out[1]
+    return out[0]
 
 
 def train_step(m, opt, ema, data: Scenes, c: FitConfig, step: int, observe=None, _ord={}, pics=None) -> dict:
@@ -401,7 +573,9 @@ def train_step(m, opt, ema, data: Scenes, c: FitConfig, step: int, observe=None,
         k, im, at = Steps(data, c)[step] if pics is None else next(pics)
         if k != step:
             raise SystemExit(f"ZZREFUSE_pictures: those of step {k} came at step {step}")
-        b = see(m, encoder(data.pictures, c.tap, data.device), b, im, at)
+        if c.own:
+            b["own"] = data.own.batch(data.own.rows(step, c.own, c.seed))
+        b = see(m, encoder(data.pictures, c.tap, data.device), b, im, at, layout(c, step))
     torch.manual_seed(104_729 * (step + 1) + c.seed)                       # hidden rankings, SIGReg directions: a function of (seed, step), so a resumed run continues the same stream
     lr = lr_at(step, steps_total(data.n, c), c)
     for gr in opt.param_groups:
@@ -459,6 +633,8 @@ def infer(m, data: Scenes, *, precision: str = "bf16", batch: int = 16, off: tup
     o_ = torch.randperm(data.n, generator=torch.Generator().manual_seed(0)) if swap else torch.arange(data.n)
     n = data.n - 1 if swap and data.n % batch == 1 else data.n               # a batch of one has nobody to swap with: it joins the one before
     out = {k: [] for k in ("score", "ok", "ep", "prog", "p_ref")}
+    if data.cams and tuple(views) != ("o",):
+        raise SystemExit("ZZREFUSE_views: a set of cameras is read as it is")
     for i in range(0, n, batch):
         rows = o_[i:data.n if i + batch >= n else i + batch].to(data.device)
         with torch.autocast(data.device.split(":")[0], torch.bfloat16, enabled=precision == "bf16"):
@@ -469,6 +645,9 @@ def infer(m, data: Scenes, *, precision: str = "bf16", batch: int = 16, off: tup
         out["score"].append(o["score"].double().masked_fill(~data.ok[rows], float("-inf")).cpu())
         for k in ("ok", "ep", "prog", "p_ref") + (("gap",) if o["gap"] is not None else ()):
             out.setdefault(k, []).append(o[k].float().cpu())
+        if len(every) == 1 and o["levels"]:                                # what the levels say, and how far each plan ends off the tactical goal
+            for k, v in {"leave": o["leave"], "goals": torch.stack(o["goal"], 1), **{"say_" + q: v for q, v in o["levels"].items()}}.items():
+                out.setdefault(k, []).append(v.float().cpu())
     return {k: torch.cat(v)[o_.argsort()].numpy() for k, v in out.items()}
 
 
@@ -485,7 +664,10 @@ def run(a, observe=None) -> dict:
         raise SystemExit("ZZREFUSE_eyes: --weights names the encoder that learns, and only then")
     if (c.soft > 0) != (a.soft_file != "none"):
         raise SystemExit("ZZREFUSE_soft: --soft-file names a teacher's beliefs, and only a run that learns from them has one")
-    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank, truth=c.truth, soft=a.soft_file)
+    if ((c.w_far > 0 or c.w_man > 0) != (a.levels != "none")) or (c.own > 0) != (a.own_pack != "none") or (c.own or c.cams) and not c.eye_rank:
+        raise SystemExit("ZZREFUSE_levels: --levels and --own-pack name files, and only a run that learns from them has them; both new sets of pictures need the encoder that looks while training")
+    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank, truth=c.truth, soft=a.soft_file, levels=a.levels, cams=c.cams > 0)
+    data.own = Own(a.own_pack, a.device) if c.own else None
     m, opt, ema = build(c, a.device, a.start_file, data.basis)
     if c.start != "none" and torch.load(a.start_file, map_location="cpu", weights_only=False)["cells"]["directions"] != rec["directions"]:
         raise SystemExit("ZZREFUSE_start: its patches were told in other directions")

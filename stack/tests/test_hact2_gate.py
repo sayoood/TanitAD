@@ -193,7 +193,7 @@ def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
     for s in "01":
         m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
         assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
-    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOI") and len(G.START) == 16
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJ") and len(G.START) == 16
 
 
 def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
@@ -279,9 +279,17 @@ def test_the_pass_file_binds_the_pictures_where_no_numbers_are_stored(tmp_path):
     for e in (".bin", ".npz"):
         (tmp_path / f"a.pics{e}").write_bytes(b"one" + e.encode())
     json.dump({"items": [[["sim:sim", j], ["file", str(tmp_path / "a.pics"), j + 1]] for j in (-1, 0)]}, open(tmp_path / "sim" / "frames.json", "w", encoding="utf-8"))
-    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none", soft_file="none"))
+    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none", soft_file="none", levels="none", own_pack="none"))
     x = G.data_print(a)
     assert {"pack0", "pack1", "cells0", "rig0", "state0", "basis0", "rig1", "state1", "basis1", "frames1", "pictures1.0.bin", "pictures1.0.npz"} == set(x)
     (tmp_path / "a.pics.bin").write_bytes(b"two.bin")                        # one changed picture file, the same size: another data set
     y = G.data_print(a)
     assert [k for k in x if x[k] != y[k]] == ["pictures1.0.bin"]
+
+
+def test_the_joint_arm_is_the_adopted_recipe_and_the_new_parts():
+    for s in "01":
+        t, j = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "TJ")
+        assert j == {**t, "cams": "0.5", "w-far": "0.05", "w-man": "0.05", "own": "16"} and t["cams"] == t["w-far"] == t["w-man"] == t["p-goal"] == "0.0" and t["own"] == "0"
+    a, b = (G.terms_of(TR.fit_config(TR.parser().parse_args(argv(n)))) for n in ("h2-Tf0", "h2-Jf0"))
+    assert set(a) < set(b) and {"far", "next", "light", "lat", "lon", "six", "own_far", "own_occ_T", "own_see_S"} <= set(b) and not {"own_haz", "own_prog", "own_ref", "own_com"} & set(b)

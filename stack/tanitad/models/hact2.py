@@ -49,6 +49,14 @@ AHEAD = {"middle": ((0.5, 0.0), (1.0, 0.0)), "corners": ((0.5, 0.0), (1.0, 0.0),
 #: the room around a plan (``w_gap``): NAVSIM's distance check carries the car straight on for 0, 0.3, 0.6 and 0.9 s and asks whether it meets a road user there
 REAR, SWEEP, ROOM_M = -1.13, (0.0, 0.3, 0.6, 0.9), 3.0
 T_BOX = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)               # when road users are recorded
+#: what the upper two levels say beyond a place (``w_far``: strategic, 6 to 30 s; ``w_man``: tactical, 2 to 6 s); the order of the classes is the label files'
+FAR_T = (10.0, 15.0, 20.0, 30.0)
+NEXT = ("follow", "turn left", "turn right", "stop")
+LIGHT = ("none", "red", "green", "yellow")
+LAT = ("keep", "turn left", "turn right", "change left", "change right")
+LON = ("HOLD", "CREEP", "STOP", "FOLLOW", "DECELERATE", "ACCELERATE", "KEEP")
+GRID = (26, 64)                                                              # patches of a picture tile: 120 degrees across at 16 / F_REF per patch; a smaller camera fills a part of it
+FREE = (1.0, 0.1)                                                            # ``p_goal``: a plan may end this far from the tactical goal at no price (metres, share of the way there): what the goal itself is off by
 
 
 @dataclass(slots=True)
@@ -88,6 +96,10 @@ class HAct2Config:
     older: int = 0                   # how many pictures before the one of 0.5 s ago are read: none, or those of 1.0 and 1.5 s ago
     truth: int = 0                   # 1 = a TEACHER: the ground map is told where every road user stands, how it is turned and how fast it moves (:func:`known`). A measuring stick and a source of labels, never a car: the reader refuses it unless asked
     soft: float = 0.0                # share of the two kinds of labels that only say how it ended (when a plan fails, how far the reference gets) replaced by a teacher's beliefs about the same scene
+    cams: float = 0.0                # above 0: the pictures come as a SET of cameras (any number, any mounting, :meth:`HAct2.from_cams`); the value is the share of TRAINING steps whose pictures are cut into another set of cameras
+    w_far: float = 0.0               # strategic, 6 to 30 s: places at :data:`FAR_T`, what comes next on the route, the light ahead
+    w_man: float = 0.0               # tactical, 2 to 6 s: the named manoeuvre across and along, the place after 6 s
+    p_goal: float = 0.0              # price per metre by which a plan ends farther from the tactical goal than :data:`FREE`, in points of the score / 100; a rule of the pick, never of the labels
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
     def __post_init__(self):
@@ -109,6 +121,10 @@ class HAct2Config:
             raise ValueError("truth is 0 or 1, and the map of a teacher lies in the car's own frame, without older pictures")
         if not 0 <= self.soft <= 1 or self.soft and (self.mirror or self.turn or self.shift):
             raise ValueError("soft is a share, and a teacher judged the scene as it is, not turned or mirrored")
+        if not 0 <= self.cams <= 1 or self.cams and (self.mirror or self.older or self.truth):
+            raise ValueError("cams is a share; a set of cameras is not mirrored, brings no older pictures and is no teacher's")
+        if self.p_goal and self.say != "factors":
+            raise ValueError("p_goal is a price beside the predicted factors")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -142,6 +158,20 @@ def project(p: Tensor, z: Tensor, rig: Tensor) -> tuple[Tensor, Tensor]:
     u, v = (IMG_W - 1) / 2 + F_REF * torch.atan2(c[..., 0], c[..., 2]), (IMG_H - 1) / 2 + F_REF * c[..., 1] / rho
     ok = (c[..., 2] > 0) & (u >= 0) & (u <= IMG_W - 1) & (v >= 0) & (v <= IMG_H - 1)
     return torch.stack([(u + 0.5) / IMG_W * 2 - 1, (v + 0.5) / IMG_H * 2 - 1], -1).clamp(-1, 1), ok
+
+
+def rays(rig: Tensor) -> Tensor:
+    """[P, 12] -> where every patch of a tile looks, in the car's frame [P, 26, 64, 3] (ahead, left, up; not normalised)."""
+    az, dn = (torch.arange(GRID[1], device=rig.device) - (GRID[1] - 1) / 2) * 16 / F_REF, (torch.arange(GRID[0], device=rig.device) - (GRID[0] - 1) / 2) * 16 / F_REF
+    c = torch.stack([torch.sin(az).expand(GRID), dn[:, None].expand(GRID), torch.cos(az).expand(GRID)], -1)
+    return torch.einsum("pij,hwj->phwi", rig[:, :9].reshape(-1, 3, 3), c)
+
+
+def cut(rig: Tensor, col: float, width: float) -> Tensor:
+    """The camera ``rig`` [P, 12] turned so that its axis runs through the middle of the patches ``col`` .. ``col + width`` of its tile: on a cylinder that is a turn about its upright axis, the picture stays as it is."""
+    a = torch.tensor((col + width / 2 - GRID[1] / 2) * 16 / F_REF, dtype=torch.float64)
+    m = torch.tensor([[a.cos(), 0, a.sin()], [0, 1, 0], [-a.sin(), 0, a.cos()]]).to(rig)
+    return torch.cat([(rig[:, :9].reshape(-1, 3, 3) @ m).flatten(1), rig[:, 9:]], 1)
 
 
 def into(pose: Tensor, p: Tensor) -> Tensor:
@@ -328,11 +358,21 @@ class Goal(nn.Module):
         self.ki, self.vi, self.at = nn.Conv2d(c.d_cell, 64, 1), nn.Conv2d(c.d_cell, c.d, 1), nn.Parameter(torch.randn(64, 26, 64) * 0.3)
         self.g, self.typed, self.do = _mlp(8 * c.d + d_up + c.n_nav + c.n_ego, c.dp, c.dp), _mlp(c.dp, c.dp, 4), nn.Dropout(c.drop)
 
-    def forward(self, z: Tensor, pos: Tensor, picture: Tensor, up: Tensor):
+    def all_cams(self, q: Tensor, t: dict) -> Tensor:
+        """The same look at a picture, over the patches of every camera of the scene at once: ``q`` [B, 4, 64]. Where a patch looks is told by its direction in the car's frame, not by its place in a picture."""
+        pic, of = t["cells"], t["scene"]
+        k = (self.ki(pic) + F.grid_sample(self.at[None].expand(len(pic), -1, -1, -1).float(), t["ray_at"], mode="bilinear", padding_mode="border", align_corners=False).to(pic) + t["ray"].to(pic)).flatten(2)
+        a = (q[of] @ k / 8.0).float().masked_fill(~t["ok"].flatten(1)[:, None].bool(), float("-inf"))      # [P, 4, 1664]
+        top = a.new_full((len(q), 4), float("-inf")).scatter_reduce(0, of[:, None].expand(-1, 4), a.detach().amax(-1), "amax")
+        w = torch.exp(a - top[of][..., None])
+        den = w.new_zeros(len(q), 4).index_add(0, of, w.sum(-1))
+        return (w.new_zeros(len(q), 4, self.vi.out_channels).index_add(0, of, (w @ self.vi(pic).flatten(2).transpose(1, 2)).float()) / den[..., None].clamp_min(1e-9)).flatten(1)
+
+    def forward(self, z: Tensor, pos: Tensor, picture, up: Tensor):
         b = len(z)
         x, q = z + pos, self.q(up).reshape(b, 2, 4, 64)
         look = lambda q, k, v: (torch.softmax(q @ k.flatten(2) / 8.0, -1) @ v.flatten(2).transpose(1, 2)).flatten(1)
-        g = self.g(torch.cat([self.do(look(q[:, 0], self.k(x), self.v(x))), self.do(look(q[:, 1], self.ki(picture) + self.at, self.vi(picture))), up], -1))
+        g = self.g(torch.cat([self.do(look(q[:, 0], self.k(x), self.v(x))), self.do(self.all_cams(q[:, 1], picture).to(x) if isinstance(picture, dict) else look(q[:, 1], self.ki(picture) + self.at, self.vi(picture))), up], -1))
         t = self.typed(g)
         return g, torch.cat([t[:, :3] * 10.0, t[:, 3:]], -1)
 
@@ -374,8 +414,13 @@ class PlanRead(nn.Module):
             g1, on = ground_uv(pt, 40, 24)
             m = F.grid_sample(maps.float().flatten(0, 1), g1.transpose(1, 2).reshape(b * s, k, N_PT, 2), mode="bilinear", padding_mode="border", align_corners=False)
             m = m.reshape(b, s, -1, k, N_PT).permute(0, 3, 1, 4, 2) * on[..., None]
-            g2, vis = project(pt.reshape(b, -1, 2) if f is None else into(f, pt.reshape(b, -1, 2)), pt.new_zeros(k * s * N_PT), rig.float())
-            im = F.grid_sample(cells.float(), g2.reshape(b, k * s, N_PT, 2), mode="bilinear", padding_mode="border", align_corners=False).permute(0, 2, 3, 1).reshape(b, k, s, N_PT, -1)
+            at = pt.reshape(b, -1, 2) if f is None else into(f, pt.reshape(b, -1, 2))
+            if isinstance(cells, dict):
+                im, vis = cells["read"](cells, b, at[cells["scene"]], pt.new_zeros(k * s * N_PT))
+                im = im.transpose(1, 2).reshape(b, k, s, N_PT, -1)
+            else:
+                g2, vis = project(at, pt.new_zeros(k * s * N_PT), rig.float())
+                im = F.grid_sample(cells.float(), g2.reshape(b, k * s, N_PT, 2), mode="bilinear", padding_mode="border", align_corners=False).permute(0, 2, 3, 1).reshape(b, k, s, N_PT, -1)
             vis = vis.reshape(b, k, s, N_PT, 1).float()
             tt = pose.new_tensor(self.t).view(1, 1, s, 1, 1).expand(b, k, s, N_PT, 1) / 6
             x = torch.cat([m, im * vis, torch.eye(N_PT, device=pose.device).expand(b, k, s, N_PT, N_PT), pt / 20, vis, on[..., None].float(), tt,
@@ -396,6 +441,10 @@ def at_times(maps: Tensor, z0: Tensor, clock: float, times: tuple) -> Tensor:
         f = t / clock - i
         out.append(al[:, i] if f < 1e-6 or i + 1 >= al.shape[1] else (1 - f) * al[:, i] + f * al[:, i + 1])
     return torch.stack(out, 1)
+
+
+def x_t(x: Tensor) -> Tensor:
+    return x.new_tensor(FAR_T)
 
 
 class Eyes(nn.Module):
@@ -422,9 +471,9 @@ class Eyes(nn.Module):
             return y + torch.cat([q, torch.zeros_like(q), v], -1)
         return hook
 
-    def forward(self, encoder: nn.Module, x: Tensor, n_patch: int = 26 * 64) -> Tensor:
-        """Pictures ``x`` [M, 3, H, W], normalised, in the encoder's precision -> [M, n_patch, d_cell]"""
-        n = len(self.a)
+    def forward(self, encoder: nn.Module, x: Tensor, n_patch: int | None = None) -> Tensor:
+        """Pictures ``x`` [M, 3, H, W], normalised, in the encoder's precision -> [M, n_patch, d_cell]; one row per patch of 16 x 16 unless told otherwise"""
+        n, n_patch = len(self.a), n_patch or x.shape[-2] // 16 * (x.shape[-1] // 16)
         with torch.autocast(x.device.type, enabled=False):
             h = [k.attn.qkv.register_forward_hook(self.corrected(i)) for i, k in enumerate(encoder.blocks[len(encoder.blocks) - n:])]
             try:
@@ -433,6 +482,17 @@ class Eyes(nn.Module):
                 for k in h:
                     k.remove()
             return ((y - self.mu) @ self.out) / self.sd
+
+
+class Cams(nn.Module):
+    """What a set of cameras needs beside one: whom a place asks when several see it (all alike at the start), and where a patch looks when that lies outside the front view (nothing at the start)."""
+
+    def __init__(self, d_cell: int):
+        super().__init__()
+        self.weigh, self.ray = nn.Linear(d_cell + 2, 1), _mlp(6, 64, 64)
+        for w in (self.weigh, self.ray[-1]):
+            nn.init.zeros_(w.weight)
+            nn.init.zeros_(w.bias)
 
 
 class HAct2(nn.Module):
@@ -482,6 +542,12 @@ class HAct2(nn.Module):
             self.truth = nn.Sequential(nn.Conv2d(N_KNOWN, d, 1), nn.GELU(), nn.Conv2d(d, d, 1))
             nn.init.zeros_(self.truth[2].weight)
             nn.init.zeros_(self.truth[2].bias)
+        if c.cams:
+            self.cams = Cams(c.d_cell)
+        if c.w_far:
+            self.far = _mlp(c.dp + c.n_ego, c.dp, 4 * len(FAR_T) + len(NEXT) + 2 + len(LIGHT) + 1)
+        if c.w_man:
+            self.man = _mlp(c.dp + c.n_ego, c.dp, len(LAT) + len(LON) + 4)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -496,6 +562,56 @@ class HAct2(nn.Module):
             vis = vis.reshape(m, 1, len(HEIGHTS), n).float()
             x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.nx, c.ny)
         return self.emb(x), vis.reshape(m, len(HEIGHTS), c.nx, c.ny)[:, :1]
+
+    def from_cams(self, t: dict, b: int, p: Tensor, z: Tensor) -> tuple[Tensor, Tensor]:
+        """Places ``p`` [P, N, 2] (each in the frame of the car when its camera looked) at heights ``z`` [N], asked of all cameras of their scene: ``t`` = tiles ``cells`` [P, d_cell, 26, 64], ``ok`` [P, 26, 64] = patches that
+        carry a picture, ``rig`` [P, 12], ``scene`` [P] in 0 .. b - 1 -> what they show [B, d_cell, N], seen by at least one [B, N]. Any number of cameras, in any order; one that does not see a place has no say there."""
+        with torch.autocast(p.device.type, enabled=False):
+            g, vis = project(p, z, t["rig"].float())
+            ok, at = t["ok"][:, None].float(), g[:, None]
+            take = lambda x: F.grid_sample(x, at, mode="bilinear", padding_mode="border", align_corners=False)[:, :, 0]
+            part = take(ok)[:, 0]
+            x, vis = take(t["cells"].float() * ok) / part[:, None].clamp_min(1e-3), vis & (part >= 0.5)
+            w = torch.exp(self.cams.weigh(torch.cat([x.transpose(1, 2), g.abs()], -1))[..., 0].clamp(-8, 8)) * vis
+            s = w.new_zeros(b, w.shape[1]).index_add(0, t["scene"], w)
+            return x.new_zeros(b, x.shape[1], x.shape[2]).index_add(0, t["scene"], x * w[:, None]) / s[:, None].clamp_min(1e-6), s > 0
+
+    def look_set(self, t: dict, m: int, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
+        """:meth:`look` for ``m`` views of the world, each by any number of cameras: ``t`` as in :meth:`from_cams` (``scene`` = which view) with ``pose`` [P, 3] = where the car stood when that camera looked."""
+        c, xy = self.cfg, self.cell_xy.reshape(-1, 2)
+        with torch.autocast(t["cells"].device.type, enabled=False):
+            p = into(t["pose"].float(), xy if f is None else into(f[t["scene"]], xy))
+            n = p.shape[1]
+            x, vis = self.from_cams(t, m, p.repeat(1, len(HEIGHTS), 1), self.h_m.repeat_interleave(n))
+            x, vis = x.reshape(m, -1, len(HEIGHTS), n), vis.reshape(m, 1, len(HEIGHTS), n).float()
+            x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.nx, c.ny)
+        return self.emb(x), vis.reshape(m, len(HEIGHTS), c.nx, c.ny)[:, :1]
+
+    def at_present(self, t: dict) -> dict:
+        """The cameras' present pictures as the goals and the plans read them: with the direction every patch looks in. ``ray_at`` = its place in the goals' table of directions (a front view of 120 degrees), ``ray`` = what lies beyond it."""
+        now = t["frame"] == 1
+        q = {k: t[k][now] for k in ("cells", "ok", "rig", "scene")}
+        with torch.autocast(q["cells"].device.type, enabled=False):
+            r = q["rig"].float()
+            d = rays(r)
+            flat = d[..., :2].norm(dim=-1).clamp_min(1e-3)
+            az, el = torch.atan2(d[..., 1], d[..., 0]), d[..., 2] / flat
+            ray = self.cams.ray(torch.cat([torch.stack([torch.sin(az), torch.cos(az), el], -1), (r[:, None, None, 9:] / 2).expand(*az.shape, 3)], -1)).permute(0, 3, 1, 2)
+        return {**q, "ray_at": torch.stack([-az * F_REF / (8 * GRID[1]), -el * F_REF / (8 * GRID[0])], -1), "ray": ray, "read": self.from_cams}
+
+    def tell(self, g: list, ego: Tensor) -> dict:
+        """What strategic and tactical say beyond their typed goals, in plain units: read off the goals they hand down."""
+        o, c = {}, self.cfg
+        if c.w_far:
+            x = self.far(torch.cat([g[2].float(), ego.float()], -1)).float()
+            f, nx, ev, li, lm = x.split([4 * len(FAR_T), len(NEXT), 2, len(LIGHT), 1], -1)
+            f, t = f.unflatten(-1, (len(FAR_T), 4)), f.new_tensor(FAR_T)
+            o.update(far_xy=f[..., :2] * 10 * t[:, None], far_v=f[..., 2] * 10, far_s=f[..., 3].clamp(-4.6, 3), next=nx, next_t=ev[:, 0] * 10, next_m=ev[:, 1], light=li, light_m=lm[:, 0])      # the two distances as log(1 + metres)
+        if c.w_man:
+            x = self.man(torch.cat([g[1].float(), ego.float()], -1)).float()
+            la, lo, six = x.split([len(LAT), len(LON), 4], -1)
+            o.update(lat=la, lon=lo, six=torch.cat([six[:, :3] * 10, six[:, 3:]], -1))
+        return o
 
     def before(self, cells: Tensor, rig: Tensor, pose: Tensor, has: Tensor, f: Tensor | None = None) -> Tensor:
         """The older pictures ``cells`` [B, n, d_cell, 26, 64] at :data:`OLDER_T`, laid on the ground map of t0 by the places ``pose`` [B, n, 3] the car recorded -> what they add to the fused map [B, d, nx, ny].
@@ -517,7 +633,7 @@ class HAct2(nn.Module):
         s = self.lift_s(flat(F.avg_pool2d(t, 2) + self.pos_s), cond, self.code_s)
         return [z.transpose(1, 2).unflatten(-1, hw), t, s.transpose(1, 2).unflatten(-1, (hw[0] // 2, hw[1] // 2))]
 
-    def imagine(self, z: list, picture: Tensor, cond: Tensor) -> tuple[list, list, list]:
+    def imagine(self, z: list, picture, cond: Tensor) -> tuple[list, list, list]:
         """Goals from the top down, then one future per level. -> maps per level [B, H, d, ...], latent goals, typed goals"""
         g, typed, up, fut = [None] * 3, [None] * 3, cond, [None] * 3
         for lv in (2, 1, 0):
@@ -528,13 +644,20 @@ class HAct2(nn.Module):
         return fut, g, typed
 
     # -- plans ----------------------------------------------------------------------------------------------------------------------------------------
-    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, truth: Tensor | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
+    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, truth: Tensor | None = None, cams: dict | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
         """cells [B, 2, d_cell, 26, 64] (0.5 s ago, now), rig [B, 2, 12], cand [B, K, 12, 2] metres every 0.5 s, base [B, K] the planner's key standardised over all plans of the scene,
         off_cmd [B, K] 1 = the plan's own shape does not follow the turn command (a rule on plan and command, no label). ``off``: levels whose say is removed. ``swap`` [B]: scenes whose imagined future is read instead. ``older``: pictures, camera, car's places and what is there, as :meth:`before` takes them.
+        ``cams``: the scene seen by a set of cameras in place of ``cells`` and ``rig`` (then None): tiles as in :meth:`from_cams` with ``frame`` [P] = 0 the picture of 0.5 s ago, 1 the present one.
         ``_f`` [B, 3]: the ground map lies there (metres ahead, left, turn) instead of in the car's frame; training lays scenes out anew with it, the reader looks at one scene in several layouts."""
         c = self.cfg
         b, k = base.shape
         cond = torch.cat([ego, nav], -1)
+        if (cams is None) != (c.cams == 0):
+            raise ValueError("a model for sets of cameras gets its pictures as such a set, and no other model does")
+        now = cells[:, 1] if cams is None else self.at_present(cams)
+        if _e is None and cams is not None:
+            pose = past_pose(ego)[cams["scene"]] * (cams["frame"] == 0)[:, None]
+            _e = self.look_set({**cams, "scene": cams["scene"] * 2 + cams["frame"], "pose": pose}, 2 * b, None if _f is None else _f.repeat_interleave(2, 0))[0].unflatten(0, (b, 2))
         if _e is None:
             pose = torch.stack([past_pose(ego), torch.zeros_like(ego)], 1)
             _e, _ = self.look(cells.flatten(0, 1), rig.flatten(0, 1), pose.flatten(0, 1), None if _f is None else _f.repeat_interleave(2, 0))
@@ -544,7 +667,7 @@ class HAct2(nn.Module):
         if (truth is None) != (c.truth == 0):
             raise ValueError("a teacher needs the map of road users, and nobody else may have it")
         z = self.states(_e, has_prev, cond, self.truth(truth) if truth is not None else None if older is None else self.before(*older, _f))
-        fut, g, typed = self.imagine(z, cells[:, 1], cond)
+        fut, g, typed = self.imagine(z, now, cond)
         maps = [at_times(fut[lv] if swap is None else fut[lv][swap], z[lv] if swap is None else z[lv][swap], CLOCK[lv], READ_T[lv]) for lv in range(3)]
         q = None
         if c.path == "driven":                                               # from here on a plan IS the drive it leads to; the plan, the measured speed and acceleration are all that goes in
@@ -567,7 +690,7 @@ class HAct2(nn.Module):
             t = typed[lv].detach()
             dg = into(torch.cat([t[:, :2], t.new_zeros(b, 1)], 1), cand[:, :, at]) / 10
             rel = torch.cat([dg, dg.norm(dim=-1, keepdim=True), (v[:, :, at:at + 1] - t[:, None, 2:3]) / 10, base[..., None].clamp(-4, 4), length[..., None] / 40, off_cmd[..., None], (cand[:, :, 7, 1:2] / 10)], -1)
-            h, r, below = self.read[lv](maps[lv], cells[:, 1], rig[:, 1], pose[:, :, i], act[:, :, i], ego, g[lv], rel, below, _f)
+            h, r, below = self.read[lv](maps[lv], now, rig[:, 1] if cams is None else None, pose[:, :, i], act[:, :, i], ego, g[lv], rel, below, _f)
             haz.append(h)
             gap += [r] if r is not None else []
             tok.append(below)
@@ -586,13 +709,16 @@ class HAct2(nn.Module):
             ep = ref_belief_ep(p_ref, prog) if "S" not in off else torch.ones_like(prog)
             com = self.comfort(tok[0].float())[..., 0] + 4.0
             u = ok[..., 1] * ok[..., 0] * (5 * ep + 5 * ok[..., 2] + 2 * torch.sigmoid(com)) / 12
-            dist = (cand[:, :, 7].float() - typed[1].detach()[:, None, :2].float()).norm(dim=-1).clamp_max(10)
+            dist = (cand[:, :, 7].float() - typed[1].detach()[:, None, :2].float()).norm(dim=-1)
+            leave, dist = (dist - FREE[0] - FREE[1] * typed[1].detach()[:, None, :2].float().norm(dim=-1)).clamp(0, 10), dist.clamp_max(10)
             if c.say == "factors":                                           # the loss's own prices, on the model's own beliefs; the planner's ranking decides between near equals
                 s = SAY_SCALE * (u - c.p_cmd * off_cmd.float() - c.p_dir * (1 - ok[..., 3]) - c.p_hum * dist + SAY_KEY * base.float())
+                if c.p_goal:
+                    s = s - SAY_SCALE * c.p_goal * leave
             else:
                 m = F.softplus(self.mix.float() + 0.0)
                 s = m[0] * base.float() + m[1] * u - m[2] * (1 - ok[..., 3]) - F.softplus(self.w_cmd(g[2].float())) * off_cmd.float() - m[3] * dist + s_res
-        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "gap": torch.cat([gap[0], gap[1][:, :, :4]], 2) if gap else None, "pose": pose, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond}
+        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "gap": torch.cat([gap[0], gap[1][:, :, :4]], 2) if gap else None, "pose": pose, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond, "leave": leave, "levels": self.tell(g, ego)}
 
     # -- training -------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -615,6 +741,128 @@ class HAct2(nn.Module):
         w = torch.exp(torch.cumsum(F.logsigmoid(-t), 2) - F.logsigmoid(-t)) * m[:, :, None, None]
         return (F.binary_cross_entropy_with_logits(x, torch.sigmoid(t), reduction="none") * w).sum() / m.sum().clamp_min(1) / len(HAZ)
 
+    def _seen(self, b: dict, f_: Tensor | None) -> tuple:
+        """The pictures of a training batch on the ground map of t0: what each frame shows [B, nf, d, nx, ny], where it sees the ground, which frames there are, and where the car stood."""
+        c, n = self.cfg, len(b["ego"])
+        nf = b["cells"].shape[1] if c.future == "imagined" else 2
+        has = b["has"][:, :nf].bool()
+        pose = b["pose"][:, :nf].clone()
+        pose[:, 0] = past_pose(b["ego"])                                     # the past place comes from the measured motion, as at inference
+        idx = has.flatten().nonzero()[:, 0]
+        parts = []
+        if c.cams:
+            t = b["cams"]
+            of = t["scene"] * 2 + t["frame"]
+            parts.append(self.look_set({**t, "scene": of, "pose": pose[:, :2].flatten(0, 1)[of]}, 2 * n, None if f_ is None else f_.repeat_interleave(2, 0)) + ((torch.arange(2 * n, device=of.device) // 2 * nf + torch.arange(2 * n, device=of.device) % 2),))
+        for f in (idx[idx % nf < 2] if not c.cams else idx[:0], idx[idx % nf >= 2]):                    # later frames are targets only: they teach the maps nothing directly, in either arm
+            with torch.set_grad_enabled(torch.is_grad_enabled() and bool(len(f)) and int(f[0]) % nf < 2):
+                parts.append(self.look(b["cells"][:, :nf].flatten(0, 1)[f], b["rig"][:, :nf].flatten(0, 1)[f], pose.flatten(0, 1)[f], None if f_ is None else f_[f // nf]) + (f,) if len(f) else None)
+        put = lambda k: sum(q[k].new_zeros(n * nf, *q[k].shape[1:]).index_copy(0, q[2], q[k]) for q in parts if q is not None).reshape(n, nf, *parts[0][k].shape[1:])
+        e, vis = put(0), put(1)
+        return e, vis, has, pose, nf
+
+    def _world(self, b: dict, o: dict, e: Tensor, vis: Tensor, has: Tensor, f_: Tensor | None, nf: int) -> dict:
+        """What needs no plan: the goals of the three levels, where road users are now and later, what later pictures show, the car's own motion, and what strategic and tactical say beyond their goals."""
+        c, lo, n, dev = self.cfg, {}, len(b["ego"]), b["ego"].device
+        # goals in plain units: the driven place, speed and stop after 2, 4 and 6 s, the times at which `score` holds the plans against them
+        for lv, j in ((0, 3), (1, 7), (2, 11)):
+            w = b["log_ok"][:, :j + 1].all(1).float()
+            lo[f"goal_{LEVELS[lv]}"] = (HAct.goal_loss(o["goal"][lv].float(), b["log_xy"], j) * w).sum() / w.sum().clamp_min(1)
+        # the world model: where road users are, now and later, and what the later frame shows
+        tb = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)
+        occ = occupancy(b["box"].float(), b["box_ok"], b["kind"], self.cell_xy)
+        fan = (self.cell_xy[..., 1].abs() < 1.8 * self.cell_xy[..., 0]).float()       # inside the camera's 120 degrees
+        fan_ = fan
+        if f_ is not None:
+            q = into(f_, self.cell_xy.reshape(-1, 2)).reshape(n, 1, 1, c.nx, c.ny, 2)
+            fan_ = (q[..., 1].abs() < 1.8 * q[..., 0]).float()
+        z, fut = o["z"], o["fut"]
+
+        def occ_loss(maps, times):
+            i = [tb.index(q) for q in times]
+            t, v = occ[:, i].float(), b["box_t"][:, i].float()
+            x = self.occ(maps.flatten(0, 1)).float().reshape(t.shape)
+            l = F.binary_cross_entropy_with_logits(x, t, pos_weight=x.new_full((3, 1, 1), 3.0), reduction="none") * fan_
+            part = b["kinds"][0].to(l) if "kinds" in b else None            # a set of scenes that does not name every kind says nothing about the others
+            return (l.sum((-1, -2)).mean(2) * v).sum() / v.sum().clamp_min(1) / fan.sum() if part is None else ((l.sum((-1, -2)) * part[None, None]).sum(2) / part.sum() * v).sum() / v.sum().clamp_min(1) / fan.sum()
+        lo["occ_now"] = 0.5 * (occ_loss(z[0][:, None], (0.0,)) + occ_loss(z[1][:, None], (0.0,)))
+        if c.future == "imagined":
+            lo["occ_O"], lo["occ_T"] = occ_loss(fut[0], (0.5, 1.0, 1.5, 2.0)), occ_loss(fut[1], (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
+            with torch.no_grad():                                            # what "nothing moves" would score at the same times (logged, not trained)
+                lo["m_occ_T_still"] = occ_loss(z[1][:, None].expand(-1, 6, -1, -1, -1), (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
+            sg = torch.cat([F.avg_pool2d(e[:, j], 2)[:, None] for j in range(nf)], 1)
+            sv = torch.cat([F.avg_pool2d(vis[:, j], 2)[:, None] for j in range(nf)], 1)
+            for lv, pairs in ((0, ((2, 1), (3, 3))), (1, ((2, 0), (3, 1), (4, 3), (5, 5))), (2, ((3, 0), (4, 1), (5, 2)))):      # (frame, step of the level)
+                fr, st = [p[0] for p in pairs], [p[1] for p in pairs]
+                tgt, w = ((e, vis) if lv < 2 else (sg, sv))
+                tgt, w = tgt[:, fr].detach().float(), w[:, fr] * has[:, fr, None, None, None]
+                pr = self.see[lv](fut[lv][:, st].flatten(0, 1)).float().reshape(tgt.shape)
+                den = (w.sum() * tgt.shape[2]).clamp_min(1)
+                lo[f"see_{LEVELS[lv]}"] = ((pr - tgt).pow(2) * w).sum() / den
+                with torch.no_grad():
+                    now = (e if lv < 2 else sg)[:, 1:2].float()
+                    lo[f"m_see_skill_{LEVELS[lv]}"] = 1 - lo[f"see_{LEVELS[lv]}"] / (((now - tgt).pow(2) * w).sum() / den).clamp_min(1e-9)
+        # against collapse, the same in both arms (the two frames of inference): spread of the embedded frames, and the car's own motion readable from the two pictures, each laid out from where it was taken
+        # (on the common map of t0 what stands still coincides, there is no motion left to read)
+        seen = has[:, :2] & (vis[:, :2].flatten(2).sum(-1) > 0)
+        tok = e[:, :2].permute(0, 1, 3, 4, 2)[seen].flatten(0, 2)
+        lo["sig"] = self.sig(tok[torch.randint(len(tok), (min(2048, len(tok)),), device=tok.device)].float())
+        with torch.no_grad():
+            lo["m_spread"] = tok.float().std(0).mean()                       # towards 0 = the maps collapse
+        if c.cams:
+            t = b["cams"]
+            w = t["frame"] == 0
+            own, _ = self.look_set({**{k: t[k][w] for k in ("cells", "ok", "rig", "scene")}, "pose": torch.zeros(int(w.sum()), 3, device=dev)}, n, f_)
+        else:
+            own, _ = self.look(b["cells"][:, 0], b["rig"][:, 0], torch.zeros(n, 3, device=dev), f_)
+        p0, w = b["pose"][:, 0].float(), has[:, 0].float()
+        o0 = into(p0, torch.zeros_like(p0[:, None, :2]))[:, 0]               # the origin of t0 as seen from the car half a second earlier
+        if f_ is not None:                                                   # both maps lie at ``f_`` in their own car's frame: the motion between them, told in the maps' frame
+            o0 = placed(f_, into(p0, into(f_, torch.zeros_like(p0[:, None, :2]))))[:, 0]
+        t = torch.cat([o0 / 10, torch.sin(-p0[:, 2:]), torch.cos(p0[:, 2:]) - 1], -1)
+        x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()
+        lo["idm"] = ((x - t).pow(2).mean(-1) * w).sum() / w.sum().clamp_min(1)
+        lo.update(self._levels(b, o["levels"]))
+        return lo
+
+    def _levels(self, b: dict, q: dict) -> dict:
+        """``far_xy`` [B, 4, 2], ``far_v``, ``far_ok`` [B, 4] at :data:`FAR_T`; ``next``, ``light``, ``lat``, ``lon`` [B] classes, -1 = not known; ``next_t`` s, ``next_m``, ``light_m`` metres; ``lat_lc`` [B] = lane changes could be told from keeping the lane."""
+        c, lo = self.cfg, {}
+
+        def named(x, y):
+            return F.cross_entropy(x, y.long().clamp_min(0), reduction="none").mul(y >= 0).sum() / (y >= 0).sum().clamp_min(1)
+
+        def right(x, y):
+            return ((x.argmax(-1) == y) & (y >= 0)).sum() / (y >= 0).sum().clamp_min(1)
+        if c.w_far:
+            t, w, (x, y, v) = x_t(q["far_xy"]), b["far_ok"].float(), (q["far_xy"], b["far_xy"].float().nan_to_num(), b["far_v"].float().nan_to_num())
+            per = ((x - y) / (10 * t[:, None])).abs().sum(-1)                # a share of the way at 10 m/s: 30 s weigh as much as 10 s
+            lo["far"] = ((per * torch.exp(-q["far_s"]) + 2 * q["far_s"] + F.smooth_l1_loss(q["far_v"] / 10, v / 10, reduction="none")) * w).sum() / w.sum().clamp_min(1)
+            ev, li = b["next"] > 0, b["light"] > 0
+            lo["next"] = named(q["next"], b["next"]) + ((F.smooth_l1_loss(q["next_t"] / 10, b["next_t"].float().nan_to_num() / 10, reduction="none") + F.smooth_l1_loss(q["next_m"], torch.log1p(b["next_m"].float().nan_to_num().clamp_min(0)), reduction="none")) * ev).sum() / ev.sum().clamp_min(1)
+            lo["light"] = named(q["light"], b["light"]) + (F.smooth_l1_loss(q["light_m"], torch.log1p(b["light_m"].float().nan_to_num().clamp_min(0)), reduction="none") * li).sum() / li.sum().clamp_min(1)
+            with torch.no_grad():
+                d = (x - y).norm(dim=-1) * w
+                lo["m_far_10s_m"], lo["m_far_30s_m"] = d[:, 0].sum() / w[:, 0].sum().clamp_min(1), d[:, 3].sum() / w[:, 3].sum().clamp_min(1)
+                lo["m_next_right"], lo["m_light_right"] = right(q["next"], b["next"]), right(q["light"], b["light"])
+        if c.w_man:
+            la = torch.cat([q["lat"][:, :3], q["lat"][:, 3:].masked_fill(~b["lat_lc"].bool()[:, None], -30.0)], -1)
+            lo["lat"], lo["lon"] = named(la, b["lat"]), named(q["lon"], b["lon"])
+            w = b["log_ok"][:, :12].all(1).float()
+            lo["six"] = (HAct.goal_loss(q["six"], b["log_xy"], 11) * w).sum() / w.sum().clamp_min(1)
+            with torch.no_grad():
+                lo["m_lat_right"], lo["m_lon_right"] = right(la, b["lat"]), right(q["lon"], b["lon"])
+        return lo
+
+    def world_loss(self, b: dict) -> dict:
+        """The losses of scenes without plans: pictures, camera, command, own motion, driven path, boxes and level labels as in :meth:`loss`; ``kinds`` [B, 3] = which kinds of road users its boxes name."""
+        c = self.cfg
+        e, vis, has, _, nf = self._seen(b, None)
+        cond = torch.cat([b["ego"], b["nav"]], -1)
+        z = self.states(e[:, :2], has[:, 0], cond)
+        fut, g, typed = self.imagine(z, self.at_present(b["cams"]) if c.cams else b["cells"][:, 1], cond)
+        return self._world(b, {"z": z, "fut": fut, "goal": typed, "g": g, "levels": self.tell(g, b["ego"])}, e, vis, has, None, nf)
+
     def loss(self, b: dict) -> dict:
         """``b``: cells [B, 6, d_cell, 26, 64] at :data:`FRAME_T` with ``has`` [B, 6], ``rig`` [B, 6, 12], ``pose`` [B, 6, 3] of the car at those times (t0 frame); nav, ego, cand, base, off_cmd as in
         :meth:`score`; ``pdms``, ``ddc`` [B, K] true scores, ``t_fail`` [B, K, 4], ``prog`` [B, K], ``ref`` [B] metres, ``com`` [B, K], ``cand_ok`` [B, K]; ``log_xy`` [B, 16, 2] driven, ``log_ok``;
@@ -625,19 +873,9 @@ class HAct2(nn.Module):
             b = mirrored(b, torch.rand(n, device=dev) < c.mirror)
         if c.turn > 0 or c.shift > 0:
             f_ = (2 * torch.rand(n, 3, device=dev) - 1) * torch.tensor([c.shift, c.shift, math.radians(c.turn)], device=dev)
-        nf = b["cells"].shape[1] if c.future == "imagined" else 2
-        has = b["has"][:, :nf].bool()
-        pose = b["pose"][:, :nf].clone()
-        pose[:, 0] = past_pose(b["ego"])                                     # the past place comes from the measured motion, as at inference
-        idx = has.flatten().nonzero()[:, 0]
-        parts = []
-        for f in (idx[idx % nf < 2], idx[idx % nf >= 2]):                    # later frames are targets only: they teach the maps nothing directly, in either arm
-            with torch.set_grad_enabled(torch.is_grad_enabled() and bool(len(f)) and int(f[0]) % nf < 2):
-                parts.append(self.look(b["cells"][:, :nf].flatten(0, 1)[f], b["rig"][:, :nf].flatten(0, 1)[f], pose.flatten(0, 1)[f], None if f_ is None else f_[f // nf]) + (f,) if len(f) else None)
-        put = lambda k: sum(q[k].new_zeros(n * nf, *q[k].shape[1:]).index_copy(0, q[2], q[k]) for q in parts if q is not None).reshape(n, nf, *parts[0][k].shape[1:])
-        e, vis = put(0), put(1)
+        e, vis, has, pose, nf = self._seen(b, f_)
         base = b["base"] * (torch.rand(n, 1, device=b["base"].device) >= c.base_drop).to(b["base"])
-        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, truth=b["truth"] if c.truth else None, _e=e[:, :2], _f=f_)
+        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, truth=b["truth"] if c.truth else None, cams=b["cams"] if c.cams else None, _e=e[:, :2], _f=f_)
         o["base"] = base
         m = b["cand_ok"].float()
         d4 = (b["cand"][:, :, 7] - b["log_xy"][:, None, 7]).norm(dim=-1).clamp_max(10) * b["log_ok"][:, 7:8].float()
@@ -672,60 +910,17 @@ class HAct2(nn.Module):
         with torch.no_grad():
             bins = (torch.arange(BINS, device=r.device) + 0.5) * BIN_M
             lo["m_ref_err_m"] = ((o["p_ref"] * bins).sum(-1) - b["ref"]).abs().mean()
-        # goals in plain units: the driven place, speed and stop after 2, 4 and 6 s, the times at which `score` holds the plans against them
-        for lv, j in ((0, 3), (1, 7), (2, 11)):
-            w = b["log_ok"][:, :j + 1].all(1).float()
-            lo[f"goal_{LEVELS[lv]}"] = (HAct.goal_loss(o["goal"][lv].float(), b["log_xy"], j) * w).sum() / w.sum().clamp_min(1)
-        # the world model: where road users are, now and later, and what the later frame shows
-        tb = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)
-        occ = occupancy(b["box"].float(), b["box_ok"], b["kind"], self.cell_xy)
-        fan = (self.cell_xy[..., 1].abs() < 1.8 * self.cell_xy[..., 0]).float()       # inside the camera's 120 degrees
-        fan_ = fan
-        if f_ is not None:
-            q = into(f_, self.cell_xy.reshape(-1, 2)).reshape(n, 1, 1, c.nx, c.ny, 2)
-            fan_ = (q[..., 1].abs() < 1.8 * q[..., 0]).float()
-        z, fut = o["z"], o["fut"]
-
-        def occ_loss(maps, times):
-            i = [tb.index(q) for q in times]
-            t, v = occ[:, i].float(), b["box_t"][:, i].float()
-            x = self.occ(maps.flatten(0, 1)).float().reshape(t.shape)
-            l = F.binary_cross_entropy_with_logits(x, t, pos_weight=x.new_full((3, 1, 1), 3.0), reduction="none") * fan_
-            return (l.sum((-1, -2)).mean(2) * v).sum() / v.sum().clamp_min(1) / fan.sum()
-        lo["occ_now"] = 0.5 * (occ_loss(z[0][:, None], (0.0,)) + occ_loss(z[1][:, None], (0.0,)))
-        if c.future == "imagined":
-            lo["occ_O"], lo["occ_T"] = occ_loss(fut[0], (0.5, 1.0, 1.5, 2.0)), occ_loss(fut[1], (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
-            with torch.no_grad():                                            # what "nothing moves" would score at the same times (logged, not trained)
-                lo["m_occ_T_still"] = occ_loss(z[1][:, None].expand(-1, 6, -1, -1, -1), (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
-            sg = torch.cat([F.avg_pool2d(e[:, j], 2)[:, None] for j in range(nf)], 1)
-            sv = torch.cat([F.avg_pool2d(vis[:, j], 2)[:, None] for j in range(nf)], 1)
-            for lv, pairs in ((0, ((2, 1), (3, 3))), (1, ((2, 0), (3, 1), (4, 3), (5, 5))), (2, ((3, 0), (4, 1), (5, 2)))):      # (frame, step of the level)
-                fr, st = [p[0] for p in pairs], [p[1] for p in pairs]
-                tgt, w = ((e, vis) if lv < 2 else (sg, sv))
-                tgt, w = tgt[:, fr].detach().float(), w[:, fr] * has[:, fr, None, None, None]
-                pr = self.see[lv](fut[lv][:, st].flatten(0, 1)).float().reshape(tgt.shape)
-                den = (w.sum() * tgt.shape[2]).clamp_min(1)
-                lo[f"see_{LEVELS[lv]}"] = ((pr - tgt).pow(2) * w).sum() / den
-                with torch.no_grad():
-                    now = (e if lv < 2 else sg)[:, 1:2].float()
-                    lo[f"m_see_skill_{LEVELS[lv]}"] = 1 - lo[f"see_{LEVELS[lv]}"] / (((now - tgt).pow(2) * w).sum() / den).clamp_min(1e-9)
-        # against collapse, the same in both arms (the two frames of inference): spread of the embedded frames, and the car's own motion readable from the two pictures, each laid out from where it was taken
-        # (on the common map of t0 what stands still coincides, there is no motion left to read)
-        seen = has[:, :2] & (vis[:, :2].flatten(2).sum(-1) > 0)
-        tok = e[:, :2].permute(0, 1, 3, 4, 2)[seen].flatten(0, 2)
-        lo["sig"] = self.sig(tok[torch.randint(len(tok), (min(2048, len(tok)),), device=tok.device)].float())
-        with torch.no_grad():
-            lo["m_spread"] = tok.float().std(0).mean()                       # towards 0 = the maps collapse
-        own, _ = self.look(b["cells"][:, 0], b["rig"][:, 0], torch.zeros_like(pose[:, 0]), f_)
-        p0, w = b["pose"][:, 0].float(), has[:, 0].float()
-        o0 = into(p0, torch.zeros_like(p0[:, None, :2]))[:, 0]               # the origin of t0 as seen from the car half a second earlier
-        if f_ is not None:                                                   # both maps lie at ``f_`` in their own car's frame: the motion between them, told in the maps' frame
-            o0 = placed(f_, into(p0, into(f_, torch.zeros_like(p0[:, None, :2]))))[:, 0]
-        t = torch.cat([o0 / 10, torch.sin(-p0[:, 2:]), torch.cos(p0[:, 2:]) - 1], -1)
-        x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()
-        lo["idm"] = ((x - t).pow(2).mean(-1) * w).sum() / w.sum().clamp_min(1)
+        lo.update(self._world(b, o, e, vis, has, f_, nf))
+        if "own" in b:                                                       # scenes that hold no plans: they teach what the levels say and what the world does next, nothing about plans
+            lo.update({("m_own_" + k[2:] if k.startswith("m_") else "own_" + k): v for k, v in self.world_loss(b["own"]).items()})
         lo["total"] = c.w_sel * lo["sel"] + c.w_haz * lo["haz"] + 0.05 * lo["com"] + 0.1 * lo["prog"] + c.w_ref * lo["ref"] + c.w_goal * sum(lo[f"goal_{q}"] for q in LEVELS) \
             + c.w_occ * (lo["occ_now"] + lo.get("occ_O", 0.0) + lo.get("occ_T", 0.0)) + c.w_jepa * sum(lo.get(f"see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["sig"] + c.w_idm * lo["idm"] + c.w_gap * lo.get("gap", 0.0)
+        far, man = (lambda p: sum(lo.get(p + q, 0.0) for q in ("far", "next", "light"))), (lambda p: sum(lo.get(p + q, 0.0) for q in ("lat", "lon", "six")))
+        if c.w_far or c.w_man:
+            lo["total"] = lo["total"] + c.w_far * far("") + c.w_man * man("")
+        if "own" in b:                                                       # a scene of theirs weighs as much as one of ours, at the same prices
+            lo["total"] = lo["total"] + len(b["own"]["ego"]) / n * (c.w_goal * sum(lo[f"own_goal_{q}"] for q in LEVELS) + c.w_occ * (lo["own_occ_now"] + lo.get("own_occ_O", 0.0) + lo.get("own_occ_T", 0.0))
+                                                                    + c.w_jepa * sum(lo.get(f"own_see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["own_sig"] + c.w_idm * lo["own_idm"] + c.w_far * far("own_") + c.w_man * man("own_"))
         lo["out"] = o
         return lo
 
@@ -733,4 +928,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "cams": c.cams if hasattr(self, "cams") else 0.0, "w_far": c.w_far if hasattr(self, "far") else 0.0, "w_man": c.w_man if hasattr(self, "man") else 0.0, "p_goal": c.p_goal, "params": sum(p.numel() for p in self.parameters())}

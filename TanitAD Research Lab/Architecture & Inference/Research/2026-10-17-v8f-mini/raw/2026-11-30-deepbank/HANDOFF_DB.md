@@ -1037,3 +1037,15 @@
 - Film: Thor /home/nvidia/hact/video (render.sh 48 6, about 4 minutes on the processor), copies on the dev box C:/Users/Admin/evidence_video/. Never into git.
 - `DRAFT_CARD_HACT2P.md` (strategic 6 to 30 s, named manoeuvres, pick tied to the tactical goal) needs the PI's yes: new outputs and losses.
 - Unchanged and running on Thor: chain_sim.sh (Zf0), chain_thin.sh (Sa0 next), open/open_trial.sh, open/open_chain.sh.
+
+## 2026-12-27T1707Z: HAct 2, joint arm Jf0: code, labels, card, poster (hold ef)
+
+* PI go 2026-12-27 15:27Z: strategic level of 6 to 30 s, both data sets, any set of cameras, a poster. Card H-HACT2-15 = `PREREG_HACT2P.md`, sealed.
+* Code: `hact2.py` (sets of cameras, words of the levels, price of the tactical goal), `hact2_train.py`, `hact2_gate.py` (profile `h2-Jf0`, new levers measured, our own set checked), `hact2_read.py` (`look`, `own`), `hact2_levels.py` (labels for navtrain scenes from the logs and the map), `hact2_own.py` (scenes of our augmented set), the rule file they use (`build_v10_labels.py`).
+* On the Thor: labels `/home/nvidia/hact/work2/lev/`, our scenes `/home/nvidia/hact/work2/own/{train,eval139}/`. 38 training clips left out because 11 held-out clips show the same speed curve as a training clip.
+* Queue: `chain_joint.sh` starts Jf0 after Sa0 is read, before the rest of Tf1. Then `joint_read.py` and `fam_joint.sh`.
+* Known limit: the planner that offers the plans reads one fixed 120 degree picture. Next lever for cameras: plans from a source without a picture.
+* Launch check rehearsed on the Thor's processor with every 25th scene, small batches and a light stand-in for the encoder: build check (all settings measured as declared), live, label, reader and restart checks pass; planted faults caught. It found two faults that would have stopped the night: sums over cameras in 16-bit numbers, and the price measurement with cameras.
+* Picture-free plans (`thor/fixed_plans.py`, 240 scenes of D, official scores): best of 149 fixed plans for the speed 94.7, of 596 95.2, best of the planner's 149 99.1. The planner cannot simply be replaced by driven paths; varied pace is tested next.
+* Poster: `poster/HAct2_poster.pdf`.
+* Deleted (own, can be made again): Thor `/home/nvidia/hact/p/` test folders tmp_old_a..d, tmp_new_a..e, tmp_gate_a, tmp_own_a, tmp_q_g, tmp_q_gate, tmp_q_levels, tmp_lab, dry, dryclock, drydvb, drynew (2.3 GB); Thor `/home/nvidia/hact/video/` working parts (0.7 GB), dev box `w14/video/*.png`. Left on the dev box: `F:/TanitAD-scratch/hact/w15/poster/prof` (browser profile of the poster render).

@@ -4,6 +4,9 @@
     hact2_read.py infer  --run DIR --pack F --cells F --out F [--off L] [--future copy|swap] [--views o,m,...]      scores of all 149 plans -> res [n, 149, 3] in the form of ``hact_read.py`` (its picks, families and official check then apply)
     hact2_read.py wm     --run DIR --pack F --cells F --out F.json                                 where road users will be: imagined maps against the model's own present map left as it is
     hact2_read.py soft   --runs DIR,DIR --packs F[,F] --cells F[,F] --out F                        what two teachers (``--truth 1``), each trained on one half of the drives, believe about the scenes of the OTHER half
+    hact2_read.py look   --run DIR --pack F --cells F --weights W --out F [--every N] [--cameras one,two,...] [--exchange]      the same with the pictures themselves, seen by other sets of cameras (:data:`SETS`); what the levels
+                                                                                                   say; with another recording's tactical goal in place of the scene's own
+    hact2_read.py own    --run DIR --pack F --weights W --out F                                    what the levels say about scenes of our own set, and how well road users and later pictures are foreseen there
     hact2_read.py table  --pack F --arms NAME=F[+F2] ... [--against NAME ...] --out F.json         points, sub-scores, command, direction and distance to the human per arm; paired differences over logs
 
 ``res`` holds score minus the standardised key in its first column, so that key plus residual is this model's score and ``hact_read.pick`` gives its pick."""
@@ -32,7 +35,7 @@ def cmd_infer(a) -> int:
     if m.cfg.truth and not a.knows:
         raise SystemExit("ZZREFUSE_infer: this model is given the true road users. It is a measuring stick (--knows), never a car")
     m = m.to("cuda")
-    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth)
+    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth, cams=m.cfg.cams > 0)
     if d.rec["tap"] != k["cells"]["tap"]:
         raise SystemExit("ZZREFUSE_infer: cells of another encoder block")
     TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
@@ -43,8 +46,111 @@ def cmd_infer(a) -> int:
     res = np.zeros((*z.shape, 3), np.float64)
     ok = np.isfinite(o["score"])
     res[..., 0][ok] = (o["score"] - np.where(np.isfinite(z), z, 0))[ok]
-    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], views=np.array(a.views), **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
+    np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], views=np.array(a.views), **{k: v for k, v in o.items() if k in ("leave", "goals") or k.startswith("say_")}, **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
     print("ZZH2_INFER", a.out, len(res), "scenes, largest change of a score", float(np.abs(res).max()))
+    return 0
+
+
+#: sets of cameras cut out of the 120 degree picture, in patches of 1.9 degrees: (first column, columns, first row, rows)
+SETS = {"one": ((0, 64, 0, 26),), "two": ((0, 34, 0, 26), (30, 34, 0, 26)), "three": ((0, 24, 0, 26), (20, 24, 0, 26), (40, 24, 0, 26)), "five": tuple((12 * i, 16, 0, 26) for i in range(5)),
+        "narrow": ((16, 32, 0, 26),), "two_of_three": ((20, 24, 0, 26), (40, 24, 0, 26))}
+
+
+class Pairs:
+    """The two pictures of inference for batches of scenes, decoded in other processes."""
+
+    def __init__(self, fr, where, batches, of=None):
+        self.fr, self.where, self.batches, self.of = fr, where, batches, of
+
+    def __len__(self):
+        return len(self.batches)
+
+    def __getitem__(self, i):
+        import torch
+        r = self.batches[i]
+        at = np.array([(s, f) for f in ((1, 0) if self.of is None else (1, 0, *range(2, self.where.shape[1]))) for s in range(len(r)) if self.where[r[s], f] >= 0])
+        return i, torch.stack([self.fr(int(self.where[r[s], f])) for s, f in at]), torch.from_numpy(at)
+
+
+def decoded(fr, where, batches, later=False):
+    import torch
+    return torch.utils.data.DataLoader(Pairs(fr, where, batches, True if later else None), batch_size=None, num_workers=6, prefetch_factor=2, multiprocessing_context="fork")
+
+
+def cmd_look(a) -> int:
+    import hact2_data as D2
+    import hact2_train as TR
+    import torch
+    m, k = TR.load_model(os.path.join(a.run, "final.pt"), a.device)
+    d = TR.Scenes(a.pack, a.cells, a.device, pictures=a.weights, stored=False, cams=m.cfg.cams > 0, limit=a.limit)
+    vit, names, fr = TR.encoder(a.weights, k["fit"]["tap"], a.device), a.cameras.split(","), D2.frames(d.items)
+    if any(n not in SETS for n in names):
+        raise SystemExit(f"ZZREFUSE_look: sets of cameras are {sorted(SETS)}")
+    if not m.cfg.cams and names != ["one"]:
+        raise SystemExit("ZZREFUSE_look: this model reads one camera")
+    rows = np.random.default_rng(0).permutation(np.arange(0, d.n, a.every))  # neighbours in a batch are other drives, as a rule
+    B = [rows[i:i + a.batch] for i in range(0, len(rows), a.batch)]
+    if len(B) > 1 and len(B[-1]) == 1:
+        B[-2:] = [np.concatenate(B[-2:])]
+    out, z = {}, R1.std64(np.load(a.pack)["key"][: d.n])
+    put = lambda n, v: out.setdefault(n, []).append(v.float().cpu().numpy())
+    with torch.inference_mode():
+        for i, im, at in decoded(lambda j: fr[j][1], d.where, B):
+            r = torch.as_tensor(B[i], device=a.device)
+            b0 = d.batch(r, None, 2)
+            for n in names:
+                b = TR.see(m, vit, b0, im, at, SETS[n])
+                for x in ([False, True] if a.exchange and n == "one" else [False]):
+                    h = m.goal[1].register_forward_hook(lambda mod, q, o: tuple(v.roll(1, 0) for v in o)) if x else None
+                    with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
+                        o = m.score(**TR.score_inputs(b))
+                    if h:
+                        h.remove()
+                    p = n + ("_x" if x else "")
+                    put(p + "_score", o["score"].float().masked_fill(~d.ok[r], float("-inf")))
+                    put(p + "_leave", o["leave"])
+                    put(p + "_goals", torch.stack(o["goal"], 1))
+                    put(p + "_ok", o["ok"])
+                    put(p + "_ep", o["ep"])
+                    for q, v in o["levels"].items():
+                        put(p + "_say_" + q, v)
+    back = np.argsort(rows)
+    out = {n: np.concatenate(v)[back] for n, v in out.items()}
+    log = d.log[rows]
+    other = np.concatenate([np.roll(log[s:s + len(q)], 1) != log[s:s + len(q)] for s, q in zip(np.cumsum([0] + [len(q) for q in B]), B)])[back]
+    res = np.zeros((*out["one_score"].shape, 3)) if "one_score" in out else None      # the form of ``infer``, so that every reader of picks takes it
+    if res is not None:
+        ok = np.isfinite(out["one_score"])
+        res[..., 0][ok] = (out["one_score"] - np.where(np.isfinite(z[rows[back]]), z[rows[back]], 0))[ok]
+        out.update(res=res, sub=np.concatenate([out["one_ok"], out["one_ep"][..., None]], -1))
+    np.savez(a.out, token=d.token[rows[back]], log=log[back], exchanged_with_other_drive=other, cameras=np.array(names), **out)
+    print("ZZH2_LOOK", a.out, len(rows), "scenes", ",".join(names), "exchange" if a.exchange else "")
+    return 0
+
+
+def cmd_own(a) -> int:
+    import hact2_train as TR
+    import torch
+    m, k = TR.load_model(os.path.join(a.run, "final.pt"), a.device)
+    d, vit = TR.Own(a.pack, a.device, a.limit), TR.encoder(a.weights, k["fit"]["tap"], a.device)
+    B, out, lo = [np.arange(i, min(i + a.batch, d.n)) for i in range(0, d.n, a.batch)], {}, []
+    if len(B) > 1 and len(B[-1]) == 1:
+        B[-2:] = [np.concatenate(B[-2:])]
+    put = lambda n, v: out.setdefault(n, []).append(v.float().cpu().numpy())
+    with torch.inference_mode(), torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
+        for i, im, at in decoded(lambda j: TR.clip_picture(*d.items[j][1][1:]), d.where, B, later=True):
+            b = TR.see(m, vit, d.batch(B[i]), im, at)
+            torch.manual_seed(0)
+            q = m.world_loss(b)
+            lo.append({n: float(v) * len(B[i]) for n, v in q.items()})
+            e, _, has, _, _ = m._seen(b, None)
+            cond = torch.cat([b["ego"], b["nav"]], -1)
+            _, g, typed = m.imagine(m.states(e[:, :2], has[:, 0], cond), m.at_present(b["cams"]) if m.cfg.cams else b["cells"][:, 1], cond)
+            put("one_goals", torch.stack(typed, 1))
+            for n, v in m.tell(g, b["ego"]).items():
+                put("one_say_" + n, v)
+    np.savez(a.out, token=d.token, log=d.log, **{n: np.concatenate(v) for n, v in out.items()}, **{"loss_" + n: np.float64(sum(q[n] for q in lo) / d.n) for n in lo[0]})
+    print("ZZH2_OWN", a.out, d.n, "scenes")
     return 0
 
 
@@ -112,7 +218,7 @@ def cmd_wm(a) -> int:
     import hact2_train as TR
     import torch
     m, _ = TR.load_model(os.path.join(a.run, "final.pt"), "cuda")
-    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth)
+    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth, cams=m.cfg.cams > 0)
     TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
     E = {}
     with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
@@ -208,6 +314,21 @@ def main(argv=None) -> int:
     p.add_argument("--future", default="own", choices=("own", "copy", "swap"))
     p.add_argument("--knows", action="store_true", help="read a model that is given the true road users; its picks are a measuring stick")
     p.add_argument("--views", default="o", help="layouts of the scene whose judgements are averaged, comma separated (hact2_train.VIEWS)")
+    p = sp.add_parser("look")
+    for f in ("run", "pack", "cells", "weights", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--every", type=int, default=1, help="only every n-th scene")
+    p.add_argument("--cameras", default="one", help="sets of cameras, comma separated (SETS)")
+    p.add_argument("--exchange", action="store_true", help="also with the tactical goal of another scene of the batch")
+    p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--device", default="cuda")
+    p = sp.add_parser("own")
+    for f in ("run", "pack", "weights", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--device", default="cuda")
     p = sp.add_parser("wm")
     for f in ("run", "pack", "cells", "out"):
         p.add_argument("--" + f, required=True)
@@ -222,7 +343,7 @@ def main(argv=None) -> int:
     p.add_argument("--by-city", action="store_true")
     p.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    return {"infer": cmd_infer, "wm": cmd_wm, "soft": cmd_soft, "table": cmd_table}[a.cmd](a)
+    return {"infer": cmd_infer, "look": cmd_look, "own": cmd_own, "wm": cmd_wm, "soft": cmd_soft, "table": cmd_table}[a.cmd](a)
 
 
 if __name__ == "__main__":
