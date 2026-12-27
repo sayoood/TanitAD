@@ -1049,3 +1049,9 @@
 * Picture-free plans (`thor/fixed_plans.py`, 240 scenes of D, official scores): best of 149 fixed plans for the speed 94.7, of 596 95.2, best of the planner's 149 99.1. The planner cannot simply be replaced by driven paths; varied pace is tested next.
 * Poster: `poster/HAct2_poster.pdf`.
 * Deleted (own, can be made again): Thor `/home/nvidia/hact/p/` test folders tmp_old_a..d, tmp_new_a..e, tmp_gate_a, tmp_own_a, tmp_q_g, tmp_q_gate, tmp_q_levels, tmp_lab, dry, dryclock, drydvb, drynew (2.3 GB); Thor `/home/nvidia/hact/video/` working parts (0.7 GB), dev box `w14/video/*.png`. Left on the dev box: `F:/TanitAD-scratch/hact/w15/poster/prof` (browser profile of the poster render).
+
+## 2026-12-27T1721Z: HAct 2, joint arm Jf0: test record repaired (hold eg)
+
+* The test record of 4ac9fd89 failed on two test files, so the starter did not queue Jf0: three text files were opened without a named encoding, and `test_hact2_levels.py` was skipped as a whole on the training python (no scipy, no shapely). Now 9 of its 22 tests run there with a stand-in for scipy's curve, held against the real one (1e-12) on the label python, where all 22 pass. All other files of ours were green.
+* `thor/start_joint.sh` queues `chain_joint.sh` only after a passed record and a dry call without refusals.
+* Picture-free plans with varied pace (`thor/fixed_plans2.py`, the same 240 scenes): best of 149 96.1, best of 596 97.0, the planner's 149 99.1. What is lost is progress (0.91 and 0.93 against 0.98). Next: plans from HAct 2's own goals (`thor/goal_plans.py`), running on the processor.

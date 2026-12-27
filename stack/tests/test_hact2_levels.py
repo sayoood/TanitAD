@@ -7,11 +7,47 @@ import math
 import os
 import pickle
 import sys
+import types
 
 import numpy as np
 import pytest
 
-pytestmark = pytest.mark.skipif(not all(importlib.util.find_spec(m) for m in ("scipy", "shapely")), reason="the labels are built with the label python, which has scipy and shapely")
+HAVE = {m: importlib.util.find_spec(m) is not None for m in ("scipy", "shapely")}
+needs_map = pytest.mark.skipif(not HAVE["shapely"], reason="the labels are built with the label python, which has shapely; the training one does not")
+
+
+class Pchip:
+    """scipy's PchipInterpolator by hand, for the training python, which has no scipy (``test_the_stand_in_is_scipys`` holds it against the real one)."""
+
+    def __init__(self, x, y):
+        self.x, self.y = np.asarray(x, float), np.asarray(y, float)
+        h, m = np.diff(self.x), np.diff(self.y) / np.diff(self.x)
+        d = np.zeros(len(self.x))
+        if len(h) == 1:
+            d[:] = m[0]
+        else:
+            w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+            same = np.sign(m[1:]) * np.sign(m[:-1]) > 0
+            d[1:-1][same] = ((w1 + w2)[same]) / (w1[same] / m[:-1][same] + w2[same] / m[1:][same])
+
+            def edge(h0, h1, m0, m1):
+                e = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1)
+                return 0.0 if np.sign(e) != np.sign(m0) else 3 * m0 if np.sign(m0) != np.sign(m1) and abs(e) > 3 * abs(m0) else e
+            d[0], d[-1] = edge(h[0], h[1], m[0], m[1]), edge(h[-1], h[-2], m[-1], m[-2])
+        self.h, self.d = h, d
+
+    def __call__(self, t):
+        t = np.asarray(t, float)
+        k = np.clip(np.searchsorted(self.x, t, side="right") - 1, 0, len(self.h) - 1)
+        h, u = self.h[k], (t - self.x[k]) / self.h[k]
+        return (2 * u ** 3 - 3 * u ** 2 + 1) * self.y[k] + (u ** 3 - 2 * u ** 2 + u) * h * self.d[k] + (3 * u ** 2 - 2 * u ** 3) * self.y[k + 1] + (u ** 3 - u ** 2) * h * self.d[k + 1]
+
+
+@pytest.fixture(autouse=True)
+def a_pchip(monkeypatch):
+    if not HAVE["scipy"]:
+        for name, m in (("scipy", types.ModuleType("scipy")), ("scipy.interpolate", types.SimpleNamespace(PchipInterpolator=Pchip))):
+            monkeypatch.setitem(sys.modules, name, m)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for d in (HERE, os.path.join(HERE, "..", "scripts")):
@@ -75,6 +111,17 @@ def one(frames, city=None, token=f"t{T0}"):
     return H.scene(H.Rec(frames), token, city)
 
 
+@pytest.mark.skipif(not HAVE["scipy"], reason="nothing to hold it against")
+def test_the_stand_in_is_scipys():
+    from scipy.interpolate import PchipInterpolator
+    g = np.random.default_rng(0)
+    for n in (2, 3, 4, 40):
+        for _ in range(20):
+            x, y = np.cumsum(g.uniform(0.2, 1.5, n)), np.round(g.normal(size=n), 1)
+            t = np.linspace(x[0], x[-1], 301)
+            assert np.abs(PchipInterpolator(x, y)(t) - Pchip(x, y)(t)).max() < 1e-12
+
+
 def test_dense_hits_the_2hz_places_and_keeps_speed():
     ts = 0.5 * np.arange(20)
     w = 0.2
@@ -125,12 +172,14 @@ def test_next_follow_needs_the_whole_band():
 
 
 @pytest.mark.parametrize("width,want", [(3.5, 3), (-3.5, 4)])
+@needs_map
 def test_lane_change_side(width, want):
     o, info = one(frames_of(*lateral(2.0, width)), two_lanes())
     assert o["lat"] == want and o["lat_lc"] and 2.0 <= info["lc"][1] <= 6.0
     assert abs(info["lc"][2][1]) == pytest.approx(1.75, abs=0.2)
 
 
+@needs_map
 def test_lane_change_outside_the_band_or_block_or_in_a_junction_is_none():
     from shapely.geometry import box
     assert one(frames_of(*lateral(-1.5, 3.5)), two_lanes())[0]["lat"] == 0           # crosses before 2 s
@@ -139,6 +188,7 @@ def test_lane_change_outside_the_band_or_block_or_in_a_junction_is_none():
     assert one(frames_of(*lateral(2.0, 3.5)), two_lanes(junction=box(0, -20, 1000, 20)))[0]["lat"] == 0
 
 
+@needs_map
 def test_lane_edge_jitter_is_no_change():
     t = 0.5 * (np.arange(100) - T0)
     y = np.where((t > 2) & (t < 5), 1.9, 1.6)
@@ -150,6 +200,7 @@ def lights_map(signal=True):
     return two_lanes(connectors={55: (7, signal, np.array([[130.0, 0.0], [150.0, 0.0]]))})
 
 
+@needs_map
 @pytest.mark.parametrize("lights,route,want,m", [([(55, True)], (100, 7), 1, 30.0), ([(55, False)], (100, 7), 2, 30.0),
                                                  ([(55, True)], (100,), 0, None), ([], (100, 7), -1, None)])
 def test_light(lights, route, want, m):
@@ -158,6 +209,7 @@ def test_light(lights, route, want, m):
     assert (o["light_m"] == pytest.approx(m, abs=0.2)) if m else np.isnan(o["light_m"])
 
 
+@needs_map
 def test_light_ahead_of_a_car_that_stops_before_it():
     v = np.interp(np.arange(100) * 0.5, [0, 10, 14, 50], [10, 10, 0, 0])             # at rest about 20 m after NOW
     o, _ = one(frames_of(*drive(v), lights=[(55, True)], route=(100, 7)), lights_map())
@@ -169,6 +221,7 @@ def write(tmp_path, name, frames):
         pickle.dump(frames, f)
 
 
+@needs_map
 def test_build_chains_stretches_and_keeps_the_pack_order(tmp_path):
     x, y, yaw, v = straight(n=120)
     all_ = frames_of(x, y, yaw, v)
@@ -190,6 +243,7 @@ def test_build_chains_stretches_and_keeps_the_pack_order(tmp_path):
     assert z["lon"][2] == 6 and z["lat"][2] == 0
 
 
+@needs_map
 def test_a_lane_only_just_entered_is_not_left_by_a_change():
     from shapely.geometry import box
     line = lambda y: np.array([[-50.0, y], [1000.0, y]])
@@ -200,6 +254,7 @@ def test_a_lane_only_just_entered_is_not_left_by_a_change():
     assert one(frames_of(*lateral(1.5, 3.5)), H.CityMap(lanes, {}, []))[0]["lat"] == 0
 
 
+@needs_map
 def test_light_of_a_standing_car_whose_place_jitters():
     x, y, yaw, v = straight(v=0.0)
     x = 100 + 0.03 * np.sin(np.arange(100) * 2.1)

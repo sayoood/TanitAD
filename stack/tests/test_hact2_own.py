@@ -129,7 +129,7 @@ def test_build_end_to_end(tmp_path):
         ck[:, 0, 0], ck[:, 1, 0] = 150.0, 300.0
         np.savez(dirs["labels"] / f"strategic_geom_{part}.npz", clip_ids=[c], clip__off=[0], clip__n=[m], horizons_s=[15.0, 30.0],
                  ck_xyh=ck, ck_valid=np.ones((m, 2), bool))
-    with lzma.open(tmp_path / "agents.jsonl.xz", "wt") as f:
+    with lzma.open(tmp_path / "agents.jsonl.xz", "wt", encoding="utf-8") as f:
         for c in clips:
             for k in range(1, 201):
                 f.write(json.dumps({"clip_id": c, "frame": k, "agents": [agent(30.0, 0.5, "1")]}, separators=(",", ":")) + "\n")
@@ -138,7 +138,7 @@ def test_build_end_to_end(tmp_path):
             "--pictures", str(dirs["pictures"]), "--ego", str(dirs["ego"]), "--agents", str(tmp_path / "agents.jsonl.xz"),
             "--extr", str(tmp_path / "extr.json")])
     z = np.load(dirs["out"] / "own_train.npz")
-    items = json.load(open(dirs["out"] / "frames.json"))["items"]
+    items = json.load(open(dirs["out"] / "frames.json", encoding="utf-8"))["items"]
     assert len(z["token"]) == 7 and z["token"][0].endswith(":10")
     assert np.load(dirs["out"] / "rig.npy").shape == (len(items), 12)
     assert [items[r][1][2] for r in z["frames"][0]] == [5, 10, 20, 30, 50, 70]
@@ -146,5 +146,5 @@ def test_build_end_to_end(tmp_path):
     assert not z["far_ok"][-1, -1]                                              # 13 s + 30 s is past the 35 s recording
     assert z["box"].shape == (7, 96, 11, 5) and z["box_ok"][0, 0].all() and np.isclose(z["box"][0, 0, 4, 0], 50.0, atol=1e-3)
     assert z["cmd"].tolist() == [1] * 7 and (z["lat"] == -1).all() and (z["light"] == -1).all() and (z["next_id"] == 0).all()
-    rep = json.load(open(dirs["out"] / "own_train_checks.json"))
+    rep = json.load(open(dirs["out"] / "own_train_checks.json", encoding="utf-8"))
     assert rep["check_path_vs_poses_m"]["max"] < 1e-3 and rep["check_far_vs_geom_30s_m"]["max"] < 1e-3
