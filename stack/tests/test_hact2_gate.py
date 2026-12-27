@@ -203,3 +203,37 @@ def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
             assert a["expect"] == b["expect"] and a["scenes"][0] > b["scenes"][1] and a["scenes"][0] <= 82977 + 56907 <= a["scenes"][1]
         a, b, z = (G.PROFILES[f"h2-{n}f{s}"] for n in "XBA")
         assert a["expect"] == b["expect"] and b["scenes"][1] < a["scenes"][0] <= 82977 + 17818 <= a["scenes"][1] < z["scenes"][0]
+
+
+@pytest.mark.parametrize("stored", (False, True))
+def test_simulated_scenes_are_known_by_their_pictures_in_either_form(tmp_path, stored):
+    """The arm that reads stored numbers of simulated scenes was refused on 2026-12-27: the check knew them only as plain pictures."""
+    for d, toks, key in (("real", ["a", "b"], "log_1"), ("sim", ["s-1", "s-2"], None)):
+        os.makedirs(tmp_path / d)
+        np.savez(tmp_path / f"{d}.npz", token=np.array(toks + (["stray"] if d == "sim" else [])))
+        json.dump({"items": [[[key or f"sim:{t}", j], ["x", "y", 0]] for t in toks for j in (-1, 0)]}, open(tmp_path / d / "frames.json", "w", encoding="utf-8"))
+        json.dump({} if stored or d == "real" else {"only_pictures": True}, open(tmp_path / d / "state.json", "w", encoding="utf-8"))
+    was = {"a": {"log": "log_1", "pos": 3}, "b": {"log": "log_1", "pos": 9}}
+    idx = G.with_simulated(was, f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}")
+    assert idx["a"] == was["a"] and idx["s-1"] == {"log": "sim:s-1", "pos": 0} and idx["s-2"]["pos"] == 0 and "stray" not in idx and set(was) == {"a", "b"}
+
+
+def test_the_pass_file_binds_the_pictures_where_no_numbers_are_stored(tmp_path):
+    """The rehearsal of 2026-12-27 ended here: a set of simulated pictures has no cells.npy."""
+    for d in ("real", "sim"):
+        os.makedirs(tmp_path / d)
+        for f in ("rig.npy", "basis.npz"):
+            (tmp_path / d / f).write_bytes(f.encode())
+        np.savez(tmp_path / f"{d}.npz", token=np.array([d]))
+        json.dump({"n": 2, "done": 2, "tap": "14", "patch_grid": "26x64", "sha": "x", **({"only_pictures": True} if d == "sim" else {})}, open(tmp_path / d / "state.json", "w", encoding="utf-8"))
+        np.savez(tmp_path / d / "basis.npz", mu=np.zeros(2), v=np.zeros(2), sd=np.ones(2))
+    np.save(tmp_path / "real" / "cells.npy", np.zeros((2, 3)))
+    for e in (".bin", ".npz"):
+        (tmp_path / f"a.pics{e}").write_bytes(b"one" + e.encode())
+    json.dump({"items": [[["sim:sim", j], ["file", str(tmp_path / "a.pics"), j + 1]] for j in (-1, 0)]}, open(tmp_path / "sim" / "frames.json", "w", encoding="utf-8"))
+    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none"))
+    x = G.data_print(a)
+    assert {"pack0", "pack1", "cells0", "rig0", "state0", "basis0", "rig1", "state1", "basis1", "frames1", "pictures1.0.bin", "pictures1.0.npz"} == set(x)
+    (tmp_path / "a.pics.bin").write_bytes(b"two.bin")                        # one changed picture file, the same size: another data set
+    y = G.data_print(a)
+    assert [k for k in x if x[k] != y[k]] == ["pictures1.0.bin"]

@@ -12,6 +12,11 @@ use() { do_ cp $1 $H/COMMIT.tmp && do_ mv $H/COMMIT.tmp $H/COMMIT; C12=$(cut -c1
 infer() { [ "${DRY:-0}" = 1 ] && { say "DRY infer $1 on $2 with $4"; return 0; }; [ -s $I/$1_$2.npz ] || do_ $PY $S/hact2_read.py infer --run $H/runs2/$1 --pack $3 --cells $4 --out $I/$1_$2.npz >> $W2/log/infer_h2.log 2>&1 || die "infer $1 $2"; }
 room() { local d; for d in "$@"; do d=$H/${d:?}; case $d in $W2/p1_[TZ]f[01]|$W2/p_r1_[TZ]f[01]|$W2/pheld_[a-zA-Z0-9]*|$H/work_nt/p2|$H/work_nt/p2_[TZ]f[01]) ;; *) die "room $d";; esac      # numbers per patch, made again by run_h2.sh or nt2_prep.sh; the list of pictures goes with them, so that a half folder is never taken for a whole one
   [ -e "$d/cells.npy" ] || continue; say "ZZSIMRUN_ROOM $d $(du -sh "$d" | cut -f1)"; [ "${DRY:-0}" = 1 ] || { echo "$(date -u +%FT%TZ) deleted $d ($(du -sh "$d" | cut -f1), made again by run_h2.sh or nt2_prep.sh)" >> $X/DELETIONS.log; rm -f "$d/state.json" "$d/cells.npy"; }; done; }
+seed() { # seed <arm> [last]: the second training seed. It steps back (its state saved, YIELD) as soon as all scenes are there, unless it is the last thing to do
+  local x=$1 rc=0 w=; use $H/COMMIT.enc; lock; [ -n "${2:-}" ] || [ "${DRY:-0}" = 1 ] || { ( until grep -qE "ZZSIM_CHAIN_(DONE|STOPPED)" $X/chain0.out; do sleep 30; done; touch $YF ) 9>&- & w=$!; }
+  do_ bash $H/run_h2.sh $x 9>&- || rc=$?; [ -z "$w" ] || { kill $w 2>/dev/null; wait $w 2>/dev/null; }; [ "${DRY:-0}" = 1 ] || rm -f $YF; free
+  case $rc in 0) [ $x = Bf1 ] || room work2/p1_Tf1 work2/p_r1_Tf1; say "ZZSIMRUN_SEED $x";; 7) say "ZZSIMRUN_ASIDE $x at $(tail -n 1 $H/runs2/$x/train.log | cut -c1-120)";; *) die "run $x";; esac; }
+rest() { [ -s $H/runs2/Tf1/ckpt.pt ] && [ ! -e $H/runs2/Tf1/final.pt ] && { need 12; seed Tf1 last; }; return 0; }      # after the long run and its reads
 need() { [ "${DRY:-0}" = 1 ] && return 0; local k=0; until [ "$(df --output=avail -BG /home | tail -n 1 | tr -dc 0-9)" -ge $1 ]; do [ $k = 0 ] && say "ZZSIMRUN_WAIT disk: $1 GB needed"; k=1; sleep 60; done; }
 [ -s $NEW ] && [ -s $H/COMMIT.enc ] && [ -s $H/run_h2.sim.sh ] && [ -s $H/nt2_bar3.sim.py ] || die "something of the new code is not there"; say "ZZSIMRUN_START new code $(cut -c1-12 $NEW)"
 if [ "${DRY:-0}" != 1 ]; then while pgrep -f "^bash $H/chain_(h2i|dose).sh" > /dev/null; do grep -qs "ZZHACT2J_ARM Tf0" $H/switch_h2i.out && room work2/p1_Tf0 work2/p_r1_Tf0; sleep 30; done; fi
@@ -23,8 +28,8 @@ room work2/p1_Tf0 work2/p_r1_Tf0 work_nt/p2 work_nt/p2_Tf0
 do_ cp $H/run_h2.sim.sh $H/run_h2.sh.tmp && do_ mv $H/run_h2.sh.tmp $H/run_h2.sh; do_ cp $H/nt2_bar3.sim.py $H/nt2_bar3.py.tmp && do_ mv $H/nt2_bar3.py.tmp $H/nt2_bar3.py
 if [ $n = Zf0 ] && [ ! -s $X/gate_reh/OK ]; then lock; q=$(do_ bash $X/gate_reh.sh $(cut -c1-12 $NEW) 2>&1 9>&- | tail -n 1); say "$(echo "$q" | cut -c1-900)"; case $q in "ZZGATEREH OK"*) echo "$q" > $X/gate_reh/OK;; esac; free; fi      # a fault of the new arm's gate shows now and not in the morning; the second seed runs either way
 # the second seed of the learning encoder (8 h) or of its twin (1.5 h), whichever ends before the scenes are ready: 21 minutes an archive from Hugging Face, 12 from the Drive
-m=$(( (66 - $(ls $X/keep/pdm0_*.done | wc -l)) * $(tail -n 40 $X/chain0.out | grep -q ZZSIM_FROM_DRIVE && echo 12 || echo 21) )); x=; [ $m -ge 420 ] && x=Tf1; [ -z "$x" ] && [ $m -ge 60 ] && x=Bf1; say "ZZSIMRUN_LEFT about $m minutes of scenes, meanwhile ${x:-nothing}"
-if [ $n = Zf0 ] && [ -n "$x" ] && [ ! -e $H/runs2/$x/final.pt ]; then use $H/COMMIT.enc; lock; do_ bash $H/run_h2.sh $x 9>&- || die "run $x"; free; [ $x = Bf1 ] || room work2/p1_Tf1 work2/p_r1_Tf1; say "ZZSIMRUN_SEED $x"; fi
+m=$(( (66 - $(ls $X/keep/pdm0_*.done | wc -l)) * $(tail -n 40 $X/chain0.out | grep -q ZZSIM_FROM_DRIVE && echo 12 || echo 21) )); x=; [ $m -ge 420 ] && x=Tf1; [ -z "$x" ] && [ $m -ge 60 ] && x=Bf1; [ -s $H/runs2/Tf1/ckpt.pt ] && [ ! -e $H/runs2/Tf1/final.pt ] && { x=; [ $m -ge 30 ] && x=Tf1; }; say "ZZSIMRUN_LEFT about $m minutes of scenes, meanwhile ${x:-nothing}"
+if [ $n = Zf0 ] && [ -n "$x" ] && [ ! -e $H/runs2/$x/final.pt ]; then seed $x; fi
 if [ "${DRY:-0}" != 1 ]; then until grep -q "ZZSIM_CHAIN_DONE" $X/chain0.out; do grep -q ZZSIM_CHAIN_STOPPED $X/chain0.out && die "the scenes' chain stopped"; sleep 60; done; fi
 use $NEW; grep -qs '"status": "PASS"' $H/gate/G-SUITE_$C12.json || die "suite record $C12"; export PYTHONPATH=$H/tree_$C12/stack
 join() { do_ $PY $S/hact2_data.py join --parts $X/keep --out $1 --cells $2 $3 $HOLD --like $W2/p1/cells.npy --keep-out $W2/pack2_d.npz,$W2/pack2_r1s0.npz --beside $W2/pack2_train.npz,$W2/pack2_x.npz; }
@@ -37,7 +42,7 @@ infer $n tr4k $W2/pack2_tr4k.npz $([ $n = Zf0 ] && echo $W2/p1_$n || echo $W2/p1
 pics $W2/pheld $W2/pheld_c --basis $W2/p1/basis.npz; infer Mf0 held $W2/pack2_held.npz $W2/pheld_c/cells.npy
 for m in $n $t; do c=$W2/pheld_c; [ $n = Zf0 ] && { c=$W2/pheld_$m; pics $W2/pheld $c --eyes $H/runs2/$m/final.pt; }; infer $m held $W2/pack2_held.npz $c/cells.npy; done; free
 if [ "${DRY:-0}" = 1 ]; then r="ZZSIMREAD $FAKE2 |"; else $PY $H/sim_read.py $n $t "$form" $W2/pack2_held.npz $W2/READ_SIM.json > $W2/READ_SIM.txt 2>&1 || { tail -n 3 $W2/READ_SIM.txt; die read; }; r=$(tail -n 1 $W2/READ_SIM.txt); say "ZZSIMRUN_BY_HEART $($PY $H/gapgen.py $t $n 2>&1 | tr '\n' '|' | cut -c1-1500)"; fi
-say "ZZSIMRUN_READ $r"; read -r _ k w _ <<< "$r"; [ "$k" = TAKEN ] || { say "ZZSIMRUN_NO_NAVTEST bar 2 does not hold"; exit 0; }
+say "ZZSIMRUN_READ $r"; read -r _ k w _ <<< "$r"; [ "$k" = TAKEN ] || { say "ZZSIMRUN_NO_NAVTEST bar 2 does not hold"; rest; exit 0; }
 if [ "${DRY:-0}" = 1 ]; then rc=${BAR3:-1}; else q=$($PY $H/nt2_bar3.py $S $n $t 2>&1); rc=$?; say "$(echo "$q" | tail -n 1 | cut -c1-900)"; fi
-[ $rc = 0 ] || { say "ZZSIMRUN_NO_NAVTEST bar 3 does not hold (rc $rc)"; exit 0; }
-[ $n = Af0 ] || room work2/p1_$n work2/p_r1_$n; room work2/pheld_c work2/pheld_$n work2/pheld_$t; need 26; lock; prep=cells; [ $n = Zf0 ] && prep="cells eyes:Zf0 eyes:Tf0"; do_ bash $H/nt2_prep.sh $prep packs 9>&- && do_ bash $H/nt2_read.sh $n $t 9>&- && say ZZSIMRUN_NAVTEST_READ || { say ZZSIMRUN_NAVTEST_STOPPED; exit 1; }
+[ $rc = 0 ] || { say "ZZSIMRUN_NO_NAVTEST bar 3 does not hold (rc $rc)"; rest; exit 0; }
+[ $n = Af0 ] || room work2/p1_$n work2/p_r1_$n; room work2/pheld_c work2/pheld_$n work2/pheld_$t; need 26; lock; prep=cells; [ $n = Zf0 ] && prep="cells eyes:Zf0 eyes:Tf0"; do_ bash $H/nt2_prep.sh $prep packs 9>&- && do_ bash $H/nt2_read.sh $n $t 9>&- && say ZZSIMRUN_NAVTEST_READ || { say ZZSIMRUN_NAVTEST_STOPPED; exit 1; }; free; rest

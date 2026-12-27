@@ -519,6 +519,16 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
     return why
 
 
+def with_simulated(index: dict, packs: str, cells: str) -> dict:
+    """``index`` (token -> drive and place in it) with the simulated scenes of these packs. They have no place in a recorded drive; their pictures carry the scene's own name, whether they are stored as pictures or as numbers per patch.
+    A scene that is in neither stays unknown, and the check stops on it."""
+    out = dict(index)
+    for p, q in zip(packs.split(","), cells.split(",")):
+        own = {k[0] for k, _ in json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"]}
+        out.update({t: {"log": "sim:" + t, "pos": 0} for t in map(str, np.load(p)["token"]) if "sim:" + t in own})
+    return out
+
+
 def relabeller():
     f = G.relabeller()
     return f
@@ -591,7 +601,13 @@ def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False
 def data_print(args) -> dict:
     files = {f"pack{i}": p for i, p in enumerate(args.packs.split(","))}
     for i, c in enumerate(args.cells.split(",")):
-        files.update({f"cells{i}": c, **{f"{k.split('.')[0]}{i}": os.path.join(os.path.dirname(c), k) for k in ("rig.npy", "state.json", "basis.npz")}})
+        d = os.path.dirname(c)
+        files.update({f"{k.split('.')[0]}{i}": os.path.join(d, k) for k in ("rig.npy", "state.json", "basis.npz")})
+        if TR.cells_record(c).get("only_pictures"):                          # no numbers per patch are stored: the list of pictures and every file they lie in stand in their place
+            own = sorted({v[1] for _, v in json.load(open(os.path.join(d, "frames.json"), encoding="utf-8"))["items"]})
+            files.update({f"frames{i}": os.path.join(d, "frames.json"), **{f"pictures{i}.{n}{e}": q + e for n, q in enumerate(own) for e in (".bin", ".npz")}})
+        else:
+            files[f"cells{i}"] = c
     files.update({"start": args.start_file} if args.start_file != "none" else {})
     files.update({"encoder": os.path.join(args.weights, "model.safetensors")} if args.weights != "none" else {})
     return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
@@ -636,7 +652,7 @@ def cmd_run(a) -> int:
     def g_clock():
         import hact_data as D
         rl, idx = relabeller(), D.token_index()
-        idx.update({t: {"log": "sim:" + t, "pos": 0} for p, q in zip(pk.split(","), ce.split(",")) if TR.cells_record(q).get("only_pictures") for t in map(str, np.load(p)["token"])})       # simulated scenes have no place in a recorded drive: their pictures carry the scene's own name
+        idx = with_simulated(idx, pk, ce)
         why, det, got = [], {}, {}
         packs, cf = pk.split(","), ce.split(",")
         for i, p in enumerate(packs):
