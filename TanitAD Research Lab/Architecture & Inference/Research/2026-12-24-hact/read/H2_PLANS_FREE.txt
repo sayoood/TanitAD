@@ -1,0 +1,44 @@
+Plans that need no picture, corrected time grid (thor/fixed_plans.py, fixed_plans2.py, goal_plans.py, pick_from.py; 2026-12-27; D; official scores; T1). MEASURED.
+== fixed
+sets 1 s {0: 20190, 1: 16496, 2: 18725, 3: 13010, 4: 8230, 5: 3871, 6: 1653}
+one set 39 s; against the stored scores 0.0
+control, the driven path itself: 94.07
+   PL {'mean': [99.21, 98.83, 99.55], 'at least 95': 0.946, "minus PL's best": [0.0, 0.0, 0.0]}
+   driven path {'mean': [94.07, 92.53, 95.33], 'at least 95': 0.562, "minus PL's best": [-5.14, -6.58, -4.0]}
+   A {'mean': [98.85, 98.37, 99.26], 'at least 95': 0.921, "minus PL's best": [-0.36, -0.84, 0.09]}
+   B {'mean': [98.82, 97.82, 99.49], 'at least 95': 0.938, "minus PL's best": [-0.39, -1.41, 0.22]}
+   C {'mean': [99.56, 99.23, 99.82], 'at least 95': 0.983, "minus PL's best": [0.35, 0.08, 0.67]}
+   PL + B {'mean': [99.63, 99.4, 99.83], 'at least 95': 0.983, "minus PL's best": [0.42, 0.23, 0.65]}
+   PL's own pick {'mean': [91.32, 89.18, 93.32], 'at least 95': 0.521, "minus PL's best": [-7.89, -9.84, -6.04]}
+   nearest plan to the driven path, m {'PL': 0.402998149394989, 'A': 0.9776242971420288, 'B': 0.6329141855239868, 'C': 0.4791855216026306}
+ZZFIXED done 326 s
+== fixed2
+scored 258 s
+   PL {'best': [99.21, 98.83, 99.55], 'minus PL': [0.0, 0.0, 0.0], 'at least 95': 0.946, "best plan's terms (no crash, on road, time gap, comfort, progress)": [1.0, 1.0, 1.0, 1.0, 0.981]}
+   B {'best': [98.82, 97.82, 99.49], 'minus PL': [-0.39, -1.41, 0.22], 'at least 95': 0.938, "best plan's terms (no crash, on road, time gap, comfort, progress)": [1.0, 0.996, 1.0, 1.0, 0.978]}
+   E {'best': [98.13, 96.73, 99.18], 'minus PL': [-1.08, -2.47, -0.04], 'at least 95': 0.921, "best plan's terms (no crash, on road, time gap, comfort, progress)": [1.0, 0.992, 1.0, 1.0, 0.967]}
+   G {'best': [99.82, 99.65, 99.95], 'minus PL': [0.6, 0.26, 0.99], 'at least 95': 0.983, "best plan's terms (no crash, on road, time gap, comfort, progress)": [1.0, 1.0, 1.0, 1.0, 0.996]}
+ZZFIXED2 done
+== goalplans
+scored 82 s 241 scenes
+   goal misses, m [0.48, 1.64, 3.39]
+   PL {'best': [99.17, 98.72, 99.56], 'minus PL': [0.0, 0.0, 0.0], 'at least 95': 0.925, 'mean plan': 50.2, "best plan's terms": [1.0, 1.0, 1.0, 1.0, 0.98]}
+   H {'best': [99.21, 98.92, 99.44], 'minus PL': [0.04, -0.41, 0.54], 'at least 95': 0.938, 'mean plan': 59.7, "best plan's terms": [1.0, 1.0, 1.0, 1.0, 0.981]}
+   E {'best': [98.93, 98.35, 99.4], 'minus PL': [-0.24, -0.75, 0.18], 'at least 95': 0.925, 'mean plan': 22.1, "best plan's terms": [1.0, 1.0, 0.996, 1.0, 0.978]}
+   H + E {'best': [99.73, 99.59, 99.84], 'minus PL': [0.56, 0.18, 0.99], 'at least 95': 0.979, 'mean plan': 40.9, "best plan's terms": [1.0, 1.0, 1.0, 1.0, 0.993]}
+   the way through the goals itself [83.39, 78.85, 87.49]
+   PL's own pick [88.22, 85.0, 91.06]
+   nearest to the driven path, m {'PL': 0.44, 'H': 0.6}
+ZZGOALPLANS done
+== pickrun
+turn rule against the stored one 1.0
+ZZPICKPLANS best of H2 99.22 mean plan 59.0
+   PL + rank {'picked': [93.56, 91.44, 95.36], 'minus adopted': [0.0, 0.0, 0.0], 'best there': 99.17, 'terms (crash, road, gap, comfort, progress)': [0.996, 0.988, 0.967, 1.0, 0.898]}
+   PL {'picked': [92.82, 90.4, 94.98], 'minus adopted': [-0.75, -2.41, 0.74], 'best there': 99.17, 'terms (crash, road, gap, comfort, progress)': [0.992, 0.983, 0.942, 1.0, 0.912]}
+   H2 {'picked': [94.01, 91.34, 96.15], 'minus adopted': [0.45, -1.69, 2.61], 'best there': 99.22, 'terms (crash, road, gap, comfort, progress)': [0.996, 0.983, 0.959, 1.0, 0.923]}
+   E {'picked': [93.66, 91.17, 95.75], 'minus adopted': [0.1, -2.5, 2.59], 'best there': 98.93, 'terms (crash, road, gap, comfort, progress)': [0.988, 0.996, 0.95, 1.0, 0.908]}
+   H2+E {'picked': [95.02, 92.82, 96.87], 'minus adopted': [1.46, -0.59, 3.61], 'best there': 99.72, 'terms (crash, road, gap, comfort, progress)': [0.996, 0.992, 0.954, 1.0, 0.939]}
+   planner alone [88.22, 85.0, 91.06]
+ZZPICKREAD done
+ZZPICKRUN_DONE
+

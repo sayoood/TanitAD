@@ -1055,3 +1055,11 @@
 * The test record of 4ac9fd89 failed on two test files, so the starter did not queue Jf0: three text files were opened without a named encoding, and `test_hact2_levels.py` was skipped as a whole on the training python (no scipy, no shapely). Now 9 of its 22 tests run there with a stand-in for scipy's curve, held against the real one (1e-12) on the label python, where all 22 pass. All other files of ours were green.
 * `thor/start_joint.sh` queues `chain_joint.sh` only after a passed record and a dry call without refusals.
 * Picture-free plans with varied pace (`thor/fixed_plans2.py`, the same 240 scenes): best of 149 96.1, best of 596 97.0, the planner's 149 99.1. What is lost is progress (0.91 and 0.93 against 0.98). Next: plans from HAct 2's own goals (`thor/goal_plans.py`), running on the processor.
+
+## 2026-12-27T1844Z: Jf0 queued; plans without a planner; my wrong time grid (hold eh)
+
+* The test record of 8d02b48e passed; `chain_joint.sh` runs on the Thor since 17:33Z and waits for the data question's arm Sa0 (chain_joint.out, prefix ZZJOINT).
+* The numbers on picture-free plans in the two sections above (94.7, 95.2, 96.1, 97.0, "progress is lost") do not hold: RETR-2026-12-27-PLANGRID-2. Corrected: `read/H2_PLANS_FREE.txt`.
+* Card H-HACT2-16 (`PREREG_HACT2Q.md`): HAct 2 without the planner. Runs on the Thor's processor since 18:41Z (`p/freerun.sh`, freerun.out: ZZFREEREAD), about 2 hours.
+* Official scores and HAct 2's scores judge every plan on its own (`thor/plan_alone.py`: differences 0.0 and 3e-8), so sets of plans can be joined afterwards.
+* Deleted on the Thor (own, can be made again, 1.3 GB): /home/nvidia/hact/p/ drylive, drynew_cams_w_far, drynew_declared_refuse, drynew_w_man_p_goal_own, dryckpt, dryfp32new_declared, drybf16new_declared, fake, Cf0, tmp_q_test_hact2_own.

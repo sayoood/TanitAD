@@ -1,12 +1,13 @@
-"""fixed2.py WORKERS: the same 240 scenes as fixed.py; plans that need no picture, now with the pace varied: shapes somebody drove at this speed, each with 0, +-0.4, +-0.8, +1.2 m/s2 on top along its own path.
+"""The eight points of a stored plan are at 0.5, 1, 1.5, 2, 3, 4, 5 and 6 s. A first version (2026-12-27 17:50Z) put them half a second apart; its numbers do not hold. Control: the driven path itself must score like a person (above 90).
+fixed2.py WORKERS: the same 240 scenes as fixed.py; plans that need no picture, now with the pace varied: shapes somebody drove at this speed, each with 0, +-0.3, +-0.7, +1.2 m/s2 on top along its own path.
 E = 149 (about 25 shapes x 6), G = 596 (about 100 x 6). Which part of the score the best plan of a set loses is printed too (share of scenes in which each term is below 1)."""
 import sys, os, json, glob, time
 import numpy as np, torch
 WK = int(sys.argv[1]); W = "/home/nvidia/hact/work2/"; sys.path[:0] = ["/home/nvidia/hact/p/tree/stack", "/home/nvidia/hact/p/tree/stack/scripts"]; torch.set_num_threads(3)
 from tanitad.refs import refcv10_labeller as RL
 import hact_data as D
-Z = np.load("/home/nvidia/hact/p/fixed.npz"); idx = Z["idx"]; N = len(idx); P = np.load(W + "pack2_d.npz"); log = P["log"]; v = P["v0"][idx]; b = np.minimum((v // 2).astype(int), 8)
-ACC = (0.0, 0.4, 0.8, 1.2, -0.4, -0.8); T = np.arange(1, 9) * 0.5
+Z = np.load("/home/nvidia/hact/p/fixed.npz"); idx = Z["idx"]; N = len(idx); P = np.load(W + "pack2_d.npz"); log = P["log"]; v = P["v0"][idx]; b = np.minimum((v // 2).astype(int), 6)
+ACC = (0.0, 0.3, 0.7, 1.2, -0.3, -0.7); T = np.array([0.5, 1, 1.5, 2, 3, 4, 5, 6])
 def paced(F, v0):
     """[K, 8, 2] -> [K x 6, 8, 2]: the same shape, driven with a little more or less push; beyond its end a path goes straight on"""
     out = []

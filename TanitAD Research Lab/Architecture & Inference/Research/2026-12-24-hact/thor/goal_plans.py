@@ -1,11 +1,12 @@
-"""goalplans.py LOOK.npz WORKERS: plans built from HAct 2's own goals (places at 2, 4, 6 s that it reads off the picture), no planner. Scenes = those of LOOK (hact2_read.py look on D), official scores, CPU.
+"""The eight points of a stored plan are at 0.5, 1, 1.5, 2, 3, 4, 5 and 6 s. A first version (2026-12-27 17:50Z) put them half a second apart; its numbers do not hold. Control: the driven path itself must score like a person (above 90).
+goalplans.py LOOK.npz WORKERS: plans built from HAct 2's own goals (places at 2, 4, 6 s that it reads off the picture), no planner. Scenes = those of LOOK (hact2_read.py look on D), official scores, CPU.
 H = 149: the way through the goals, x10 paces (-1.5 .. +1.8 m/s2 on top), x5 places across (-1.2 .. 1.2 m at 4 s), x3 bends (0.85, 1, 1.15 of the goals' way across). E = 149 fixed shapes with varied pace (fixed2.py). PL = the planner's 149."""
 import sys, os, json, glob, time
 import numpy as np, torch
 LK, WK = np.load(sys.argv[1]), int(sys.argv[2]); W = "/home/nvidia/hact/work2/"; sys.path[:0] = ["/home/nvidia/hact/p/tree/stack", "/home/nvidia/hact/p/tree/stack/scripts"]; torch.set_num_threads(3)
 from tanitad.refs import refcv10_labeller as RL
 import hact_data as D
-P = np.load(W + "pack2_d.npz"); at = {str(t): i for i, t in enumerate(P["token"])}; idx = np.array([at[str(t)] for t in LK["token"]]); N = len(idx); log, v = P["log"], P["v0"][idx].astype(float); F2 = np.load("/home/nvidia/hact/p/fixed2.npz"); T = np.arange(1, 9) * 0.5
+P = np.load(W + "pack2_d.npz"); at = {str(t): i for i, t in enumerate(P["token"])}; idx = np.array([at[str(t)] for t in LK["token"]]); N = len(idx); log, v = P["log"], P["v0"][idx].astype(float); F2 = np.load("/home/nvidia/hact/p/fixed2.npz"); T = np.array([0.5, 1, 1.5, 2, 3, 4, 5, 6])
 def way(g, v0, bend):
     """places at 0, 0.1 .. 8 s through the goals: cubic in time with the speeds at both ends of every piece; after 6 s straight on"""
     t = np.array([0.0, 2, 4, 6]); p = np.concatenate([[[0.0, 0.0]], g[:, :2] * [1, bend]]); m = np.empty((4, 2)); m[0] = [v0, 0]
@@ -23,7 +24,7 @@ def fan(g, v0):
             w = np.maximum.accumulate(np.maximum(sT + 0.5 * a * T**2, 0)); c = np.stack([np.interp(w, s, q[:, i]) + np.maximum(w - s[-1], 0) * e[i] for i in (0, 1)], -1); n_ = np.stack([np.interp(w, s, nrm[:, i]) for i in (0, 1)], -1)
             for o in (0.0, 0.6, -0.6, 1.2, -1.2): r = np.clip(w / 25.0, 0, 1); out.append(c + n_ * (o * r * r * (3 - 2 * r))[:, None])
     return np.asarray(out[:149], np.float32)
-g = LK["one_goals"].astype(float); H = np.stack([fan(a, b) for a, b in zip(g, v)]); b = np.minimum((v // 2).astype(int), max(int(k[1:]) for k in F2.files if k[0] == "E")); hu = P["human"][idx][:, :8, :2]
+g = LK["one_goals"].astype(float); H = np.stack([fan(a, b) for a, b in zip(g, v)]); b = np.minimum((v // 2).astype(int), max(int(k[1:]) for k in F2.files if k[0] == "E")); hu = P["log_xy"][idx][:, [0, 1, 2, 3, 5, 7, 9, 11]]
 need = [os.environ[k] for k in ("HACT_LABEL_PYTHON", "HACT_LABEL_CODE", "HACT_METRIC_CACHE")]
 lab = RL.OnlineLabeller(backend="pdm", workers=WK, code_dir=need[1], python=need[0], n_cand=149, max_fail_frac=0.0, min_sets_for_fail_check=1)
 meta = [{"log_name": str(log[i]), "token": str(P["token"][i]), "path": glob.glob(f"{need[2]}/{log[i]}/*/{P['token'][i]}/metric_cache.pkl")[0]} for i in idx]
