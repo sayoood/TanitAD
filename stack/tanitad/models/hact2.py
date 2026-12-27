@@ -86,6 +86,8 @@ class HAct2Config:
     eye_rank: int = 0                # how much of the picture encoder learns: small corrections of this rank to its last ``eye_blocks`` blocks (:class:`Eyes`); 0 = it stays as published
     eye_blocks: int = 0
     older: int = 0                   # how many pictures before the one of 0.5 s ago are read: none, or those of 1.0 and 1.5 s ago
+    truth: int = 0                   # 1 = a TEACHER: the ground map is told where every road user stands, how it is turned and how fast it moves (:func:`known`). A measuring stick and a source of labels, never a car: the reader refuses it unless asked
+    soft: float = 0.0                # share of the two kinds of labels that only say how it ended (when a plan fails, how far the reference gets) replaced by a teacher's beliefs about the same scene
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
     def __post_init__(self):
@@ -103,6 +105,10 @@ class HAct2Config:
             raise ValueError(f"older {self.older}: none, or the {len(OLDER_T)} pictures of {OLDER_T} s")
         if (self.eye_rank > 0) != (self.eye_blocks > 0) or self.eye_rank < 0 or self.eye_blocks < 0:
             raise ValueError("eye_rank and eye_blocks go together: both 0, or both above 0")
+        if self.truth not in (0, 1) or self.truth and (self.mirror or self.turn or self.shift or self.older):
+            raise ValueError("truth is 0 or 1, and the map of a teacher lies in the car's own frame, without older pictures")
+        if not 0 <= self.soft <= 1 or self.soft and (self.mirror or self.turn or self.shift):
+            raise ValueError("soft is a share, and a teacher judged the scene as it is, not turned or mirrored")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
 
@@ -189,6 +195,30 @@ def occupancy(box: Tensor, ok: Tensor, kind: Tensor, cells: Tensor, grow: float 
     hit = (lon.abs() <= box[..., 3:4] / 2 + slack) & (lat.abs() <= box[..., 4:5] / 2 + slack) & ok[..., None].bool()
     k = F.one_hot(kind.long().clamp(0, 2), 3).to(torch.bool)                 # [B, A, 3]
     return torch.stack([(hit & k[:, :, None, None, i, None].reshape(b, a, 1, 1)).any(1) for i in range(3)], 2).reshape(b, h, 3, nx, ny)
+
+
+N_KNOWN = 14
+
+
+@torch.no_grad()
+def known(box: Tensor, ok: Tensor, kind: Tensor, cells: Tensor) -> Tensor:
+    """What a teacher is told, for every ground cell about the road user nearest to it: ``box`` [B, A, 2, 5] now and 0.5 s later (x, y, heading, length, width), ``ok`` [B, A, 2], ``kind`` [B, A] -> [B, 14, nx, ny]:
+    its centre from the cell (tens of metres, 2), heading (cos, sin), length / 5, width / 2, speed ahead and left (tens of m/s; from the two places), kind (3), 1 when the cell lies in it, exp(-metres to it / 5),
+    1 when its speed is known. All 0 where nobody is there."""
+    nx, ny = cells.shape[:2]
+    p, now = cells.reshape(1, 1, -1, 2), box[:, :, 0]
+    d = now[:, :, None, :2] - p                                              # [B, A, N, 2]
+    c, s = torch.cos(now[..., 2])[..., None], torch.sin(now[..., 2])[..., None]
+    lon, lat = (c * d[..., 0] + s * d[..., 1]).abs() - now[..., 3:4] / 2, (-s * d[..., 0] + c * d[..., 1]).abs() - now[..., 4:5] / 2
+    gap = torch.hypot(lon.clamp_min(0), lat.clamp_min(0)).masked_fill(~ok[:, :, :1].bool(), 1e4)
+    g, i = gap.min(1)                                                        # [B, N]
+    moves = (ok[:, :, 0] & ok[:, :, 1]).float()
+    v = (box[:, :, 1, :2] - now[..., :2]) / 0.5 * moves[..., None]
+    per = torch.cat([torch.cos(now[..., 2:3]), torch.sin(now[..., 2:3]), now[..., 3:4] / 5, now[..., 4:5] / 2, v / 10, F.one_hot(kind.long().clamp(0, 2), 3).to(now), moves[..., None]], -1)      # [B, A, 10]
+    at = per.gather(1, i[..., None].expand(-1, -1, per.shape[-1]))
+    to = d.gather(1, i[:, None, :, None].expand(-1, 1, -1, 2))[:, 0] / 10
+    x = torch.cat([to, at[..., :9], (g <= 0).to(now)[..., None], torch.exp(-g / 5)[..., None], at[..., 9:]], -1) * (g < 1e3)[..., None]
+    return x.transpose(1, 2).reshape(len(box), N_KNOWN, nx, ny)
 
 
 def rect_gap(ca: Tensor, ha: Tensor, sa: Tensor, cb: Tensor, hb: Tensor, sb: Tensor) -> Tensor:
@@ -448,6 +478,10 @@ class HAct2(nn.Module):
             self.fuse_older = nn.Conv2d(c.older * d, d, 1)
         if c.eye_rank:
             self.eyes = Eyes(c.eye_rank, c.eye_blocks, c.d_cell)
+        if c.truth:                                                          # drawn last, and says nothing at the start
+            self.truth = nn.Sequential(nn.Conv2d(N_KNOWN, d, 1), nn.GELU(), nn.Conv2d(d, d, 1))
+            nn.init.zeros_(self.truth[2].weight)
+            nn.init.zeros_(self.truth[2].bias)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -494,7 +528,7 @@ class HAct2(nn.Module):
         return fut, g, typed
 
     # -- plans ----------------------------------------------------------------------------------------------------------------------------------------
-    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
+    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, truth: Tensor | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
         """cells [B, 2, d_cell, 26, 64] (0.5 s ago, now), rig [B, 2, 12], cand [B, K, 12, 2] metres every 0.5 s, base [B, K] the planner's key standardised over all plans of the scene,
         off_cmd [B, K] 1 = the plan's own shape does not follow the turn command (a rule on plan and command, no label). ``off``: levels whose say is removed. ``swap`` [B]: scenes whose imagined future is read instead. ``older``: pictures, camera, car's places and what is there, as :meth:`before` takes them.
         ``_f`` [B, 3]: the ground map lies there (metres ahead, left, turn) instead of in the car's frame; training lays scenes out anew with it, the reader looks at one scene in several layouts."""
@@ -507,7 +541,9 @@ class HAct2(nn.Module):
             _e = _e.reshape(b, 2, *_e.shape[1:])
         if (older is None) != (c.older == 0):
             raise ValueError(f"the model reads {c.older} older pictures, the scene brings {'none' if older is None else older[3].shape[1]}")
-        z = self.states(_e, has_prev, cond, None if older is None else self.before(*older, _f))
+        if (truth is None) != (c.truth == 0):
+            raise ValueError("a teacher needs the map of road users, and nobody else may have it")
+        z = self.states(_e, has_prev, cond, self.truth(truth) if truth is not None else None if older is None else self.before(*older, _f))
         fut, g, typed = self.imagine(z, cells[:, 1], cond)
         maps = [at_times(fut[lv] if swap is None else fut[lv][swap], z[lv] if swap is None else z[lv][swap], CLOCK[lv], READ_T[lv]) for lv in range(3)]
         q = None
@@ -571,6 +607,14 @@ class HAct2(nn.Module):
         l = F.binary_cross_entropy_with_logits(x, y, reduction="none") * w
         return l.sum((0, 1, 2)).sum() / m.sum().clamp_min(1) / len(HAZ)
 
+    @staticmethod
+    def hazard_soft(haz: list, soft: Tensor, m: Tensor) -> Tensor:
+        """:meth:`hazard_loss` with a teacher's word in place of how it ended: ``soft`` [B, K, 8, 4] its logits for "fails in this step, if it has come so far". Each step counts as much as the teacher believes that the plan gets there;
+        with a teacher that is sure of the true outcome both are the same number."""
+        x, t = torch.cat([haz[0], haz[1][:, :, :4]], 2), soft.float()
+        w = torch.exp(torch.cumsum(F.logsigmoid(-t), 2) - F.logsigmoid(-t)) * m[:, :, None, None]
+        return (F.binary_cross_entropy_with_logits(x, torch.sigmoid(t), reduction="none") * w).sum() / m.sum().clamp_min(1) / len(HAZ)
+
     def loss(self, b: dict) -> dict:
         """``b``: cells [B, 6, d_cell, 26, 64] at :data:`FRAME_T` with ``has`` [B, 6], ``rig`` [B, 6, 12], ``pose`` [B, 6, 3] of the car at those times (t0 frame); nav, ego, cand, base, off_cmd as in
         :meth:`score`; ``pdms``, ``ddc`` [B, K] true scores, ``t_fail`` [B, K, 4], ``prog`` [B, K], ``ref`` [B] metres, ``com`` [B, K], ``cand_ok`` [B, K]; ``log_xy`` [B, 16, 2] driven, ``log_ok``;
@@ -593,7 +637,7 @@ class HAct2(nn.Module):
         put = lambda k: sum(q[k].new_zeros(n * nf, *q[k].shape[1:]).index_copy(0, q[2], q[k]) for q in parts if q is not None).reshape(n, nf, *parts[0][k].shape[1:])
         e, vis = put(0), put(1)
         base = b["base"] * (torch.rand(n, 1, device=b["base"].device) >= c.base_drop).to(b["base"])
-        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, _e=e[:, :2], _f=f_)
+        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, truth=b["truth"] if c.truth else None, _e=e[:, :2], _f=f_)
         o["base"] = base
         m = b["cand_ok"].float()
         d4 = (b["cand"][:, :, 7] - b["log_xy"][:, None, 7]).norm(dim=-1).clamp_max(10) * b["log_ok"][:, 7:8].float()
@@ -603,6 +647,9 @@ class HAct2(nn.Module):
         with torch.no_grad():
             lo["m_pdms_miss"] = (b["pdms"].masked_fill(m == 0, -9).amax(-1) - (pi * b["pdms"]).sum(-1)).mean()
         lo["haz"] = self.hazard_loss(o["haz"], b["t_fail"], m)
+        if c.soft > 0:
+            lo["m_haz_label"], lo["m_haz_teacher"] = lo["haz"].detach(), self.hazard_soft(o["haz"], b["soft_haz"], m)
+            lo["haz"], lo["m_haz_teacher"] = (1 - c.soft) * lo["haz"] + c.soft * lo["m_haz_teacher"], lo["m_haz_teacher"].detach()
         if f_ is not None:                                                   # from here on the labels that are places lie on the moved map, too
             b = {**b, "log_xy": placed(f_, b["log_xy"].float()), "box": torch.cat([placed(f_, b["box"][..., :2].float()), b["box"][..., 2:3].float() + f_[:, None, None, 2:], b["box"][..., 3:].float()], -1)}
         if c.w_gap > 0:
@@ -620,6 +667,8 @@ class HAct2(nn.Module):
         i, f = r.floor().long(), r - r.floor()
         q = torch.log(o["p_ref"].clamp_min(1e-8))
         lo["ref"] = -((1 - f) * q.gather(1, i[:, None])[:, 0] + f * q.gather(1, (i + 1).clamp_max(BINS - 1)[:, None])[:, 0]).mean()
+        if c.soft > 0:
+            lo["ref"] = (1 - c.soft) * lo["ref"] - c.soft * (b["soft_ref"].float() * q).sum(-1).mean()
         with torch.no_grad():
             bins = (torch.arange(BINS, device=r.device) + 0.5) * BIN_M
             lo["m_ref_err_m"] = ((o["p_ref"] * bins).sum(-1) - b["ref"]).abs().mean()
@@ -684,4 +733,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift")}, "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "params": sum(p.numel() for p in self.parameters())}

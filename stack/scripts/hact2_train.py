@@ -24,8 +24,8 @@ if os.path.dirname(HERE) not in sys.path:
 from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
-PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights")      # the last two: "none", or the checkpoint a run goes on from and the folder of the encoder that learns with it
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap")
+PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file")      # the last three: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -59,6 +59,8 @@ class FitConfig:
     eye_blocks: int            # to how many of its last blocks
     eye_lr: float              # their learning rate at its highest
     start: str                 # none | the first 16 signs of the sha256 of the checkpoint whose averaged weights the run starts from
+    truth: int                 # 1 = a teacher that is given where road users are; never a car
+    soft: float                # share of the labels of how it ended that a teacher's beliefs replace
     w_gap: float               # metres a plan leaves to the nearest road user, per step
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
@@ -126,7 +128,7 @@ def cells_record(cells: str) -> dict:
 class Scenes:
     """Packed sets on the device; ``cells`` = one cell file for all packs, or one per pack. ``batch(rows, cols)`` gives what ``HAct2.loss`` reads; ``cols`` [B, K] = which plans, None = all 149."""
 
-    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True):
+    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True, truth: int = 0, soft: str = "none"):
         """``pictures``: the folder of the encoder that looks at the pictures themselves while training (:func:`see`); the stored numbers are then needed only for comparison (``stored``)."""
         zs = [np.load(p) for p in packs.split(",")]
         if older and not all("older" in z.files and z["older"].shape[1] == older for z in zs):
@@ -149,7 +151,13 @@ class Scenes:
         self.box, self.box_t, self.box_ok, self.kind = to(A["box"], torch.float16), to(A["box_t"], torch.bool), to(A["box_ok"], torch.bool), to(A["kind"], torch.int8)
         self.pose, self.off_cmd, self.ddc = to(A["pose"]), to(A["off_cmd"]), to(A["ddc"])
         self.t_fail, self.prog, self.ref = to(A["t_fail"], torch.int16), to(A["prog"]), to(A["ref"])
-        self.frames, self.older = to(A["frames"], torch.long), older
+        self.frames, self.older, self.truth, self.soft = to(A["frames"], torch.long), older, truth, None
+        self.ground = H.ground_cells(H.HAct2Config().nx, H.HAct2Config().ny).float().to(device)
+        if soft != "none":
+            with np.load(soft) as q:
+                if not np.array_equal(q["token"][:n], A["token"]) or not limit and len(q["token"]) != n:
+                    raise SystemExit("ZZREFUSE_soft: the teacher's beliefs are about other scenes")
+                self.soft = (to(q["haz"][:n], torch.float16), to(q["p_ref"][:n]))
         rows = A["frames"]
         if older:                                                          # their rows stand behind the scene's own
             O = {k: cut(np.concatenate([z[k] for z in zs])) for k in ("older", "older_pose")}
@@ -212,6 +220,10 @@ class Scenes:
             there, so = so >= 0, so.clamp_min(0)
             old = dict(cells_old=self.cell[so].float().transpose(-1, -2).reshape(len(rows), self.older, -1, 26, 64) * there[..., None, None, None], has_old=there,
                        rig_old=torch.where(there[..., None], self.rig[so], self.rig[sl[:, 1:2]]), pose_old=self.older_pose[rows])
+        if self.truth:
+            old["truth"] = H.known(self.box[rows][:, :, :2].float(), self.box_ok[rows][:, :, :2], self.kind[rows], self.ground)
+        if self.soft is not None:
+            old.update(soft_haz=take(self.soft[0]).float(), soft_ref=self.soft[1][rows])
         return dict(**old, cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc),
                     t_fail=take(self.t_fail), prog=take(self.prog), ref=self.ref[rows], com=t[..., 3], cand_ok=take(self.ok).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows],
                     box=self.box[rows], box_t=self.box_t[rows], box_ok=self.box_ok[rows], kind=self.kind[rows], terms=t)
@@ -222,7 +234,7 @@ INPUTS = ("cells", "rig", "nav", "ego", "cand", "base", "off_cmd")
 
 def score_inputs(b: dict) -> dict:
     """What inference may see of a batch: two frames (with ``older`` two more, and where the car stood then), camera, command, measured motion, plans, key, and the command rule on the plans."""
-    return dict(cells=b["cells"][:, :2], rig=b["rig"][:, :2], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]}, **({"older": tuple(b[k] for k in H.OLDER)} if "cells_old" in b else {}))
+    return dict(cells=b["cells"][:, :2], rig=b["rig"][:, :2], has_prev=b["has"][:, 0], **{k: b[k] for k in INPUTS[2:]}, **({"older": tuple(b[k] for k in H.OLDER)} if "cells_old" in b else {}), **({"truth": b["truth"]} if "truth" in b else {}))
 
 
 # ------------------------------------------------------------------------------------------------ building
@@ -240,16 +252,16 @@ def sha16(path: str) -> str:
 
 
 def go_on_from(m, c: FitConfig, start_file: str) -> None:
-    """The averaged weights of an earlier run's checkpoint become the start. The model must be the same; only the encoder's corrections may be new."""
+    """The averaged weights of an earlier run's checkpoint become the start. The model must be the same; only the encoder's corrections and a teacher's knowledge may be new."""
     if c.start == "none" or sha16(start_file) != c.start:
         raise SystemExit(f"ZZREFUSE_start: the run declares {c.start}, the file is {start_file if start_file == 'none' else sha16(start_file)}")
     k = torch.load(start_file, map_location="cpu", weights_only=False)
     own, new = {f.name: f.default for f in dataclasses.fields(H.HAct2Config)}, dataclasses.asdict(m.cfg)
-    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_")]
+    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_") and n not in ("truth", "soft")]
     if diff:
         raise SystemExit(f"ZZREFUSE_start: another model ({diff})")
     r = m.load_state_dict(k["ema"], strict=False)
-    if r.unexpected_keys or set(r.missing_keys) != {n for n in m.state_dict() if n.startswith("eyes.")}:
+    if r.unexpected_keys or set(r.missing_keys) != {n for n in m.state_dict() if n.startswith(("eyes.", "truth."))}:
         raise SystemExit(f"ZZREFUSE_start: {r}")
 
 
@@ -471,7 +483,9 @@ def run(a, observe=None) -> dict:
         torch.backends.cudnn.benchmark = True
     if (c.eye_rank > 0) != (a.weights != "none"):
         raise SystemExit("ZZREFUSE_eyes: --weights names the encoder that learns, and only then")
-    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank)
+    if (c.soft > 0) != (a.soft_file != "none"):
+        raise SystemExit("ZZREFUSE_soft: --soft-file names a teacher's beliefs, and only a run that learns from them has one")
+    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank, truth=c.truth, soft=a.soft_file)
     m, opt, ema = build(c, a.device, a.start_file, data.basis)
     if c.start != "none" and torch.load(a.start_file, map_location="cpu", weights_only=False)["cells"]["directions"] != rec["directions"]:
         raise SystemExit("ZZREFUSE_start: its patches were told in other directions")

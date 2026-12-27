@@ -558,7 +558,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(path="drawn", ahead="middle", w_gap=0.0, older=0, eye_rank=0, eye_blocks=0, eye_lr=0.0, start="none", mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(truth=0, soft=0.0, path="drawn", ahead="middle", w_gap=0.0, older=0, eye_rank=0, eye_blocks=0, eye_lr=0.0, start="none", mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 
@@ -618,10 +618,10 @@ def test_two_packs_with_their_own_cell_files_give_the_same_scenes(files, tmp_pat
             TR.Scenes(f"{tmp_path / 'p1.npz'},{tmp_path / 'p2.npz'}", f"{files[1]},{o / 'cells.npy'}", "cpu")
 
 
-@pytest.mark.parametrize("more", ({}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2)))
+@pytest.mark.parametrize("more", ({}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2), dict(truth=1)))
 def test_restart_gives_the_same_weights(files, tmp_path, more):
     c, end = TR.FitConfig.from_dict({**ARGS, **more}), []
-    d = TR.Scenes(files[0], files[1], "cpu", older=c.older)
+    d = TR.Scenes(files[0], files[1], "cpu", older=c.older, truth=c.truth)
     for split in (False, True):
         m, opt, ema = TR.build(c, "cpu")
         for s in range(4):
@@ -637,7 +637,7 @@ def test_restart_gives_the_same_weights(files, tmp_path, more):
     assert all(torch.equal(end[0][n], end[1][n]) for n in end[0])
 
 
-@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2)))
+@pytest.mark.parametrize("more", ({}, {"ahead": "corners", "w_gap": 0.2}, {"path": "driven"}, dict(mirror=0.5, turn=10.0, shift=2.0, drop=0.1), dict(older=2), dict(truth=1)))
 def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, tmp_path, more):
     args = {**ARGS, **more}
     with pytest.raises(ValueError):
@@ -646,18 +646,18 @@ def test_options_have_no_silent_values_and_the_reader_rebuilds_the_model(files, 
         TR.parser().parse_args(["--packs", "x"])
     c = TR.FitConfig.from_dict(args)
     m, opt, ema = TR.build(c, "cpu")
-    d = TR.Scenes(files[0], files[1], "cpu", limit=3, older=c.older)
-    TR.train_step(m, opt, ema, TR.Scenes(files[0], files[1], "cpu", older=c.older), c, 0)
+    d = TR.Scenes(files[0], files[1], "cpu", limit=3, older=c.older, truth=c.truth)
+    TR.train_step(m, opt, ema, TR.Scenes(files[0], files[1], "cpu", older=c.older, truth=c.truth), c, 0)
     TR.save(str(tmp_path / "f.pt"), m, None, ema, c, 1, d.rec)
     r, k = TR.load_model(str(tmp_path / "f.pt"), "cpu")
     assert r.built_levers() == m.built_levers() and k["fit"] == args
     if not more:                                                             # a run made before these options existed is read as what it is
-        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path", "mirror", "turn", "shift", "drop", "older")}}, tmp_path / "old.pt")
+        torch.save({**k, "hact2": {a: b for a, b in k["hact2"].items() if a not in ("ahead", "w_gap", "path", "mirror", "turn", "shift", "drop", "older", "truth", "soft")}}, tmp_path / "old.pt")
         assert TR.load_model(str(tmp_path / "old.pt"), "cpu")[0].built_levers() == m.built_levers()
     o = TR.infer(r, d, precision="fp32", batch=2)
     assert ("gap" in o) == ("w_gap" in more) and ("gap" not in o or o["gap"].shape == (3, 149, 8))
     assert o["score"].shape == (3, 149) and np.isneginf(o["score"][:, 100:]).all() and np.isfinite(o["score"][:, :100]).all()
-    q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older), precision="fp32", batch=4, swap=True)
+    q, f = TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older, truth=c.truth), precision="fp32", batch=4), TR.infer(r, TR.Scenes(files[0], files[1], "cpu", older=c.older, truth=c.truth), precision="fp32", batch=4, swap=True)
     assert np.allclose(q["score"][:3, :100], o["score"][:, :100], atol=1e-5) and all((np.abs(q["ok"][i] - f["ok"][i]).max() > 1e-6) for i in range(9)) and np.allclose(q["prog"], f["prog"], atol=5)
     m.load_state_dict(ema)
     assert np.allclose(TR.infer(m.eval(), d, precision="fp32", batch=3)["score"][:, :100], o["score"][:, :100], atol=1e-5)
@@ -949,3 +949,105 @@ def test_a_wrong_simulated_scene_is_refused(simulated, tmp_path):
         _archive(q, name, P, toks, logs, swap)
         with pytest.raises(SystemExit, match=why):
             D2.main(argv)
+
+
+# ---- a teacher that is given where road users are, and the one that learns from it
+def test_a_teacher_is_told_about_the_nearest_road_user():
+    xy = M.ground_cells(40, 24).float()
+    box = torch.zeros(1, 3, 2, 5)
+    box[0, 0] = torch.tensor([[10.0, 2.0, 0.0, 4.0, 2.0], [12.0, 2.0, 0.0, 4.0, 2.0]])      # drives ahead at 4 m/s
+    box[0, 1] = torch.tensor([[25.0, -6.0, 1.5708, 0.6, 0.6], [25.0, -5.0, 1.5708, 0.6, 0.6]])      # a person walks to the left at 2 m/s
+    box[0, 2] = torch.tensor([10.0, 2.0, 0.0, 9.0, 9.0])                     # not there
+    ok = torch.tensor([[[True, True], [True, False], [False, False]]])
+    x = M.known(box, ok, torch.tensor([[0, 1, 2]]), xy)
+    assert x.shape == (1, M.N_KNOWN, 40, 24)
+    at = lambda p: tuple(int(q) for q in divmod(int((xy - torch.tensor(p)).norm(dim=-1).argmin()), 24))
+    i, j = at([10.0, 2.0])
+    a = x[0, :, i, j]
+    assert torch.allclose(a[:2] * 10 + xy[i, j], torch.tensor([10.0, 2.0]), atol=1e-4) and a[2:11].tolist() == pytest.approx([1, 0, 0.8, 1.0, 0.4, 0, 1, 0, 0]) and a[11:].tolist() == pytest.approx([1, 1, 1])
+    i, j = at([25.0, -6.0])
+    a = x[0, :, i, j]
+    assert torch.allclose(a[:2] * 10 + xy[i, j], torch.tensor([25.0, -6.0]), atol=1e-4) and a[6:11].tolist() == [0, 0, 0, 1, 0] and a[13] == 0      # its speed is not known
+    assert M.known(box, ok & False, torch.tensor([[0, 1, 2]]), xy).abs().max() == 0
+
+
+def test_what_a_teacher_is_told_counts_and_nobody_else_gets_it():
+    m, b = model(truth=1).eval(), batch()
+    b["truth"] = M.known(b["box"][:, :, :2], b["box_ok"][:, :, :2], b["kind"], m.cell_xy)
+    plain = model().eval()
+    assert torch.equal(m.score(**TR.score_inputs(b))["score"], plain.score(**TR.score_inputs({k: v for k, v in b.items() if k != "truth"}))["score"])      # before it learns, a teacher is its twin
+    torch.nn.init.normal_(m.truth[2].weight, std=0.1)
+    x, y = (m.score(**TR.score_inputs({**b, "truth": q}))["score"] for q in (b["truth"], b["truth"] * 0))
+    assert not torch.equal(x, y)
+    for q, bad in ((m, {k: v for k, v in b.items() if k != "truth"}), (plain, b)):
+        with pytest.raises(ValueError):
+            q.score(**TR.score_inputs(bad))
+    for bad in (dict(truth=1, mirror=0.5), dict(truth=2), dict(soft=1.5), dict(soft=0.5, turn=5.0)):
+        with pytest.raises(ValueError):
+            M.HAct2Config(**bad)
+
+
+def test_a_sure_teacher_teaches_what_the_labels_teach_and_soft_is_the_share():
+    b, haz = batch(), [torch.randn(3, 5, 4, 4), torch.randn(3, 5, 6, 4)]
+    end = (torch.arange(8) + 1).view(1, 1, 8, 1) * 5
+    t = b["t_fail"][:, :, None]
+    sure = torch.where((t <= end) & ((t > end - 5) | (end == 5)), 30.0, -30.0)
+    assert torch.allclose(M.HAct2.hazard_soft(haz, sure, b["cand_ok"]), M.HAct2.hazard_loss(haz, b["t_fail"], b["cand_ok"]), rtol=1e-4)
+    b.update(soft_haz=torch.randn(3, 5, 8, 4), soft_ref=torch.softmax(torch.randn(3, 40), -1))
+    lo = {}
+    for s in (0.0, 0.25, 1.0):
+        torch.manual_seed(0)
+        lo[s] = model(soft=s, base_drop=0.0).eval().loss(b)
+    for k in ("haz", "ref"):
+        assert float(lo[0.25][k].detach()) == pytest.approx(0.75 * float(lo[0.0][k].detach()) + 0.25 * float(lo[1.0][k].detach()), rel=1e-5) and float(lo[0.0][k].detach()) != pytest.approx(float(lo[1.0][k].detach()), rel=1e-3)
+    assert float(lo[0.25]["m_haz_label"]) == pytest.approx(float(lo[0.0]["haz"].detach())) and float(lo[0.25]["m_haz_teacher"]) == pytest.approx(float(lo[1.0]["haz"].detach())) and lo[1.0]["m_haz_teacher"].requires_grad is False
+
+
+def test_two_teachers_judge_each_others_drives_and_a_student_learns_from_them(files, tmp_path, capsys):
+    import hact2_read as RD
+    P = {**files[2], "log": np.array(list("aabbabbab"))}
+    np.savez(files[0], **P)
+    runs = []
+    for j, own in enumerate("ab"):                                           # teacher 0 knows drive a, teacher 1 drive b
+        w = P["log"] == own
+        np.savez(tmp_path / f"h{j}.npz", **{k: v[w] if np.ndim(v) and len(v) == 9 else v for k, v in P.items()})
+        c = TR.FitConfig.from_dict({**ARGS, "truth": 1, "seed": j, "say": "factors"})
+        m, opt, ema = TR.build(c, "cpu")
+        d = TR.Scenes(str(tmp_path / f"h{j}.npz"), files[1], "cpu", truth=1)
+        assert d.n == int(w.sum())
+        TR.train_step(m, opt, ema, d, c, 0)
+        os.makedirs(tmp_path / f"r{j}")
+        TR.save(str(tmp_path / f"r{j}" / "final.pt"), m, None, ema, c, 1, d.rec)
+        json.dump({"argv": ["--packs", str(tmp_path / f"h{j}.npz")]}, open(tmp_path / f"r{j}" / "config.json", "w", encoding="utf-8"))
+        runs.append(str(tmp_path / f"r{j}"))
+    go = lambda r, out: RD.main(["soft", "--runs", ",".join(r), "--packs", files[0], "--cells", files[1], "--out", str(out), "--device", "cpu"])
+    assert go(runs, tmp_path / "s.npz") == 0
+    z = np.load(tmp_path / "s.npz")
+    assert z["by"].tolist() == [1, 1, 0, 0, 1, 0, 0, 1, 0] and z["haz"].shape == (9, 149, 8, 4) and np.allclose(z["p_ref"].sum(1), 1, atol=1e-3) and z["token"].tolist() == P["token"].tolist()
+    with pytest.raises(SystemExit):                                          # one teacher twice: half of the scenes strange to both, half to none
+        go([runs[0], runs[0]], tmp_path / "bad.npz")
+    d = TR.Scenes(files[0], files[1], "cpu", soft=str(tmp_path / "s.npz"))
+    q = d.batch(torch.tensor([3, 0]), torch.tensor([[5, 1], [2, 7]]))
+    assert np.allclose(q["soft_haz"][0, 0].numpy(), z["haz"][3, 5]) and np.allclose(q["soft_haz"][1, 1].numpy(), z["haz"][0, 7]) and np.allclose(q["soft_ref"][0].numpy(), z["p_ref"][3]) and "truth" not in q
+    c = TR.FitConfig.from_dict({**ARGS, "soft": 0.8, "say": "factors"})
+    m, opt, ema = TR.build(c, "cpu")
+    lo = TR.train_step(m, opt, ema, d, c, 0)
+    assert float(lo["haz"]) == pytest.approx(0.2 * float(lo["m_haz_label"]) + 0.8 * float(lo["m_haz_teacher"]), rel=1e-5)
+    np.savez(tmp_path / "p2.npz", **{**P, "token": P["token"][::-1]})
+    with pytest.raises(SystemExit):                                          # beliefs about other scenes
+        TR.Scenes(str(tmp_path / "p2.npz"), files[1], "cpu", soft=str(tmp_path / "s.npz"))
+    a = type("A", (), dict(run=runs[0], pack=files[0], cells=files[1], out="x", knows=False))
+    with pytest.raises(SystemExit, match="never a car"):
+        RD.cmd_infer(a)
+
+
+def test_a_teacher_goes_on_from_its_parent_with_new_knowledge_only(files, tmp_path):
+    c = TR.FitConfig.from_dict({**ARGS, "say": "factors"})
+    m, opt, ema = TR.build(c, "cpu")
+    d = TR.Scenes(files[0], files[1], "cpu")
+    TR.train_step(m, opt, ema, d, c, 0)
+    p = str(tmp_path / "parent.pt")
+    TR.save(p, m, None, ema, c, 1, d.rec)
+    for more in (dict(truth=1), dict(soft=0.8)):
+        q = TR.build(dataclasses.replace(c, start=TR.sha16(p), **more), "cpu", p)[0].state_dict()
+        assert all(torch.equal(q[k], v) for k, v in ema.items()) and all(k.startswith("truth.") for k in set(q) - set(ema)) and ("truth" in more) == bool(set(q) - set(ema))

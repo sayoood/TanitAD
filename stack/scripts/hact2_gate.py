@@ -31,7 +31,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none",
+RECIPE = {"d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none", "truth": "0", "soft": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
@@ -52,6 +52,9 @@ PROFILES.update({f"h2-{n}f{s}": {"expect": dict(RECIPE, future="imagined", say="
 PROFILES.update({f"h2-{n}f{s}": {**PROFILES[f"h2-{of}f{s}"], "max_hours": h, "scenes": (130000, 141000)} for n, of, h in (("Z", "T", 15.0), ("A", "B", 4.0)) for s in (0, 1)})
 #: X = B with the first twenty archives of simulated scenes only
 PROFILES.update({f"h2-Xf{s}": {**PROFILES[f"h2-Bf{s}"], "max_hours": 4.0, "scenes": (99000, 102000)} for s in (0, 1)})
+#: O = B that is also given where road users are, on one half of the drives (0 or 1): a teacher, never a car; I = B that learns four fifths of how a plan ends and how far the reference gets from the teacher that did not train on that drive
+PROFILES.update({f"h2-Of{s}": {"expect": dict(PROFILES[f"h2-Bf{s}"]["expect"], truth="1"), "max_hours": 1.5, "scenes": (37000, 46000)} for s in (0, 1)})
+PROFILES.update({f"h2-If{s}": {**PROFILES[f"h2-Bf{s}"], "expect": dict(PROFILES[f"h2-Bf{s}"]["expect"], soft="0.8"), "max_hours": 2.5} for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
@@ -148,15 +151,15 @@ def eyes_built(m, d, c: TR.FitConfig) -> tuple:
     return (m.eyes.a.shape[2], n - ch[0]) if ch and ch == list(range(ch[0], n)) and not torch.equal(a, b) else (0, 0)
 
 
-def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, src: tuple = ("none", "none")) -> dict:
+def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, src: tuple = ("none", "none", "none")) -> dict:
     """What a run with this configuration really does, read off built objects and real steps -- never off the configuration."""
-    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older, pictures=src[1] if c.eye_rank else "none")
+    d = TR.Scenes(packs, cells, device, limit=max(n, 3 * c.batch), older=c.older, pictures=src[1] if c.eye_rank else "none", truth=c.truth, soft=src[2] if c.soft else "none")
     bld = lambda q, dev=device: TR.build(q, dev, src[0] if q.start != "none" else "none", d.basis)
     m, opt, ema = bld(c)
     v, total = {}, TR.steps_total(d.n, c)
     init = [p.detach().cpu() for p in m.parameters()]
     same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(bld(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
-    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith("eyes.")}
+    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith(("eyes.", "truth."))}
     eq = lambda w: all(torch.equal(x, w[k]) for k, x in head.items())
     v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(torch.load(src[0], map_location="cpu", weights_only=False)["ema"]) else "neither"
     if v["start"] not in ("none", "neither") and not c.eye_rank:             # every weight comes from the file: the seed shows in the order of the scenes alone
@@ -230,6 +233,14 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
             v[what] = price(m, q, what)
         m.eval()                                                           # from here on the model as it is read: nothing left out
         o = m.score(**TR.score_inputs(q))
+        lab, tea = float(lo.get("m_haz_label", 0.0)), float(lo.get("m_haz_teacher", 0.0))
+        v["soft"] = round((float(lo["haz"]) - lab) / (tea - lab), 4) if "m_haz_teacher" in lo and abs(tea - lab) > 1e-4 else 0.0      # how far the loss lies from the labels' towards the teacher's
+        v["truth"] = 0                                                     # does what is told about road users reach the scores? (its last layer starts at 0, so it is opened by hand)
+        if hasattr(m, "truth"):
+            keep = m.truth[2].weight.clone()
+            m.truth[2].weight.add_(0.1)
+            v["truth"] = int(not torch.equal(m.score(**TR.score_inputs(q))["score"], m.score(**TR.score_inputs({**q, "truth": torch.zeros_like(q["truth"])}))["score"]))
+            m.truth[2].weight.copy_(keep)
         v["older"] = 0                                                     # how many older pictures, taken away one by one, change what the model thinks of the plans
         for j in range(q["has_old"].shape[1] if "has_old" in q else 0):
             less = q["has_old"].clone()
@@ -274,7 +285,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     return v
 
 
-ALT = dict(eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 
@@ -294,7 +305,7 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
     return why + ([] if got["_steps"] == list(CLOCKS["ROLL"]) else [f"steps rolled {got['_steps']}"])
 
 
-def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = ("none", "none")) -> tuple[dict, dict]:
+def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = ("none", "none", "none")) -> tuple[dict, dict]:
     got = measure(c, packs, cells, device, src=src)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
     miss = []
@@ -302,9 +313,9 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
     for f in dataclasses.fields(TR.FitConfig):
         if f.name == "older" and not named:
             continue                                                       # this pack names no older pictures: a model that wants them cannot be built on it (the loader refuses)
-        if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none":
+        if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none" or f.name == "soft" and not c.soft:
             continue                                                       # without the encoder's folder or a checkpoint such a run cannot be built (the trainer refuses); the profiles that have them plant all four
-        a = {**ALT, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
+        a = {**ALT, "truth": 1 - c.truth, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
         fresh = {"start": "none"} if f.name in TR.MODEL and not f.name.startswith("eye_") else {}      # a checkpoint of another model is refused by the loader, so such a fault is planted in a run from the beginning
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
@@ -519,6 +530,20 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
     return why
 
 
+def check_soft(args, swap: bool = False, slip: int = 0) -> list:
+    """The teachers' beliefs: no scene was judged by a teacher that trained on its drive, and what they believe fits how the plans of that very scene ended."""
+    P = [np.load(p) for p in args.packs.split(",")]
+    log, tf, key = (np.concatenate([p[k] for p in P]) for k in ("log", "t_fail", "key"))
+    with np.load(args.soft_file) as z:
+        by, haz, own = 1 - z["by"] if swap else z["by"], z["haz"], [z["drives0"], z["drives1"]]
+    why = [f"teacher {j} judged {n} scenes of drives it trained on" for j in (0, 1) if (n := int(np.isin(log[by == j].astype(str), own[j]).sum()))]
+    i = np.random.default_rng(4).choice(len(log), min(2000, len(log)), replace=False)
+    m = torch.from_numpy(np.isfinite(key[i])).float()
+    f = lambda j: float(H.HAct2.hazard_loss([(x := torch.from_numpy(haz[j % len(haz)].astype(np.float32)))[:, :, :4], x[:, :, 4:]], torch.from_numpy(tf[i].astype(np.int64)), m))
+    a, b = f(i + slip), f(i + 5000)
+    return why + ([] if a < 0.8 * b else [f"the beliefs fit their scenes ({a:.3f}) no better than others ({b:.3f})"])
+
+
 def with_simulated(index: dict, packs: str, cells: str) -> dict:
     """``index`` (token -> drive and place in it) with the simulated scenes of these packs. They have no place in a recorded drive; their pictures carry the scene's own name, whether they are stored as pictures or as numbers per patch.
     A scene that is in neither stays unknown, and the check stops on it."""
@@ -551,7 +576,7 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
             m.read[1].haz.weight.add_(1e-2)
             if hasattr(m, "eyes"):
                 m.eyes.b.add_(1e-2)
-    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older)
+    d = TR.Scenes(a.args.packs, a.args.cells, a.args.device, limit=8, older=m.cfg.older, truth=m.cfg.truth)
     s = [TR.infer(q, d) for q in (ref, m)]
     why = [] if all(np.array_equal(s[0][q], s[1][q]) for q in s[0]) else ["the reader's model does not give the trainer's scores"]
     if m.built_levers() != ref.built_levers():
@@ -574,10 +599,10 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     return result("G-EVAL", why)
 
 
-def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False, src: tuple = ("none", "none")) -> dict:
+def check_ckpt(c: TR.FitConfig, packs: str, cells: str, forget_opt: bool = False, src: tuple = ("none", "none", "none")) -> dict:
     """Two steps in one go against one, save, load, one: the same weights bit for bit (CPU, full precision, four scenes per step)."""
     c = dataclasses.replace(c, batch=4, k_top=3, k_rand=3, precision="fp32", warmup=2, passes=2)
-    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older, pictures=src[1]), []
+    d, end = TR.Scenes(packs, cells, "cpu", limit=10, older=c.older, pictures=src[1], truth=c.truth, soft=src[2]), []
     with tempfile.TemporaryDirectory() as td:
         for split in (False, True):
             m, opt, ema = TR.build(c, "cpu", src[0], d.basis)
@@ -609,6 +634,7 @@ def data_print(args) -> dict:
         else:
             files[f"cells{i}"] = c
     files.update({"start": args.start_file} if args.start_file != "none" else {})
+    files.update({"soft": args.soft_file} if args.soft_file != "none" else {})
     files.update({"encoder": os.path.join(args.weights, "model.safetensors")} if args.weights != "none" else {})
     return {k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}
 
@@ -625,7 +651,7 @@ def cmd_run(a) -> int:
         print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
         return 3
     a.args = TR.parser().parse_args(argv)
-    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights)
+    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file)
     E, F, t0, probe = {}, {}, time.time(), {}
 
     def do(name, fn):
@@ -672,6 +698,9 @@ def cmd_run(a) -> int:
         if c.eye_rank:
             why += check_pictures(c, a.args, idx)
             got["the pictures of a scene each half a second or more too early"] = check_pictures(c, a.args, idx, True)
+        if c.soft:
+            why += check_soft(a.args)
+            got["a teacher judges the drives it trained on"], got["the beliefs of another scene"] = check_soft(a.args, swap=True), check_soft(a.args, slip=1000)
         return result("G-CLOCK", why, det), {"planted": list(got), "caught": all(got.values()), "reasons": got}
     do("G-HYG", g_hyg)
     do("G-DVB", lambda: check_dvb(c, pk, ce, dev, src))

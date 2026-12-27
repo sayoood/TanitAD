@@ -3,6 +3,7 @@
 
     hact2_read.py infer  --run DIR --pack F --cells F --out F [--off L] [--future copy|swap] [--views o,m,...]      scores of all 149 plans -> res [n, 149, 3] in the form of ``hact_read.py`` (its picks, families and official check then apply)
     hact2_read.py wm     --run DIR --pack F --cells F --out F.json                                 where road users will be: imagined maps against the model's own present map left as it is
+    hact2_read.py soft   --runs DIR,DIR --packs F[,F] --cells F[,F] --out F                        what two teachers (``--truth 1``), each trained on one half of the drives, believe about the scenes of the OTHER half
     hact2_read.py table  --pack F --arms NAME=F[+F2] ... [--against NAME ...] --out F.json         points, sub-scores, command, direction and distance to the human per arm; paired differences over logs
 
 ``res`` holds score minus the standardised key in its first column, so that key plus residual is this model's score and ``hact_read.pick`` gives its pick."""
@@ -27,8 +28,11 @@ COLS = ("NC", "DAC", "TTC", "C", "EP")
 def cmd_infer(a) -> int:
     import hact2_train as TR
     import torch
-    m, k = TR.load_model(os.path.join(a.run, "final.pt"), "cuda")
-    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older)
+    m, k = TR.load_model(os.path.join(a.run, "final.pt"), "cpu")
+    if m.cfg.truth and not a.knows:
+        raise SystemExit("ZZREFUSE_infer: this model is given the true road users. It is a measuring stick (--knows), never a car")
+    m = m.to("cuda")
+    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth)
     if d.rec["tap"] != k["cells"]["tap"]:
         raise SystemExit("ZZREFUSE_infer: cells of another encoder block")
     TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
@@ -41,6 +45,42 @@ def cmd_infer(a) -> int:
     res[..., 0][ok] = (o["score"] - np.where(np.isfinite(z), z, 0))[ok]
     np.savez(a.out, token=d.token, res=res, sub=np.concatenate([o["ok"], o["ep"][..., None]], -1), prog=o["prog"], p_ref=o["p_ref"], views=np.array(a.views), **({"gap": o["gap"].astype(np.float16)} if "gap" in o else {}))
     print("ZZH2_INFER", a.out, len(res), "scenes, largest change of a score", float(np.abs(res).max()))
+    return 0
+
+
+def drives_of(run: str) -> set:
+    """The drives a finished run trained on, read from the packs its own record names."""
+    v = json.load(open(os.path.join(run, "config.json"), encoding="utf-8"))["argv"]
+    return {str(x) for p in v[v.index("--packs") + 1].split(",") for x in np.unique(np.load(p)["log"])}
+
+
+def cmd_soft(a) -> int:
+    """Every scene is judged by the teacher that never trained on its drive; a scene that both or neither know is refused."""
+    import hact2_train as TR
+    import torch
+    runs = a.runs.split(",")
+    d, seen = TR.Scenes(a.packs, a.cells, a.device, truth=1), [drives_of(r) for r in runs]
+    log = d.log.astype(str)
+    free = np.stack([~np.isin(log, sorted(s)) for s in seen])
+    if len(runs) != 2 or not (free.sum(0) == 1).all():
+        raise SystemExit(f"ZZREFUSE_soft: {int((free.sum(0) != 1).sum())} scenes are not strange to exactly one of the teachers")
+    by = free.argmax(0)
+    haz, ref = np.zeros((d.n, d.cand.shape[1], 8, 4), np.float16), np.zeros((d.n, 40), np.float32)
+    for j, run in enumerate(runs):
+        m, k = TR.load_model(os.path.join(run, "final.pt"), a.device)
+        if not m.cfg.truth or m.cfg.eye_rank or d.rec["tap"] != k["cells"]["tap"]:
+            raise SystemExit(f"ZZREFUSE_soft: {run} is no teacher on these numbers per patch")
+        w = np.nonzero(by == j)[0]
+        with torch.inference_mode(), torch.autocast(a.device, torch.bfloat16):
+            for i in range(0, len(w), 16):
+                o = m.score(**TR.score_inputs(d.batch(torch.as_tensor(w[i:i + 16], device=a.device), None, 2)))
+                haz[w[i:i + 16]] = torch.cat([o["haz"][0], o["haz"][1][:, :, :4]], 2).float().clamp(-30, 30).cpu().numpy()
+                ref[w[i:i + 16]] = o["p_ref"].float().cpu().numpy()
+    if not np.isfinite(haz).all() or not np.allclose(ref.sum(1), 1, atol=1e-3):
+        raise SystemExit("ZZREFUSE_soft: a belief is not a number")
+    np.savez(a.out + ".tmp.npz", token=d.token, haz=haz, p_ref=ref, by=by, teachers=np.array([TR.sha16(os.path.join(r, "final.pt")) for r in runs]), **{f"drives{j}": np.array(sorted(s)) for j, s in enumerate(seen)})
+    os.replace(a.out + ".tmp.npz", a.out)
+    print("ZZH2_SOFT", a.out, d.n, "scenes, by teacher", np.bincount(by, minlength=2).tolist())
     return 0
 
 
@@ -72,7 +112,7 @@ def cmd_wm(a) -> int:
     import hact2_train as TR
     import torch
     m, _ = TR.load_model(os.path.join(a.run, "final.pt"), "cuda")
-    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older)
+    d = TR.Scenes(a.pack, a.cells, "cuda", older=m.cfg.older, truth=m.cfg.truth)
     TR.same_eyes(m, d.rec, os.path.join(a.run, "final.pt"))
     E = {}
     with torch.inference_mode(), torch.autocast("cuda", torch.bfloat16):
@@ -166,10 +206,15 @@ def main(argv=None) -> int:
         p.add_argument("--" + f, required=True)
     p.add_argument("--off", nargs="*", default=[], choices=("O", "T", "S"))
     p.add_argument("--future", default="own", choices=("own", "copy", "swap"))
+    p.add_argument("--knows", action="store_true", help="read a model that is given the true road users; its picks are a measuring stick")
     p.add_argument("--views", default="o", help="layouts of the scene whose judgements are averaged, comma separated (hact2_train.VIEWS)")
     p = sp.add_parser("wm")
     for f in ("run", "pack", "cells", "out"):
         p.add_argument("--" + f, required=True)
+    p = sp.add_parser("soft")
+    for f in ("runs", "packs", "cells", "out"):
+        p.add_argument("--" + f, required=True)
+    p.add_argument("--device", default="cuda")
     p = sp.add_parser("table")
     p.add_argument("--pack", required=True)
     p.add_argument("--arms", nargs="+", required=True)
@@ -177,7 +222,7 @@ def main(argv=None) -> int:
     p.add_argument("--by-city", action="store_true")
     p.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    return {"infer": cmd_infer, "wm": cmd_wm, "table": cmd_table}[a.cmd](a)
+    return {"infer": cmd_infer, "wm": cmd_wm, "soft": cmd_soft, "table": cmd_table}[a.cmd](a)
 
 
 if __name__ == "__main__":

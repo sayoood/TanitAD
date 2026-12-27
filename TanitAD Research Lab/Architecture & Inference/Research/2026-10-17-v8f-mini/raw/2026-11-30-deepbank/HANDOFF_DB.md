@@ -995,3 +995,10 @@
 - Deleted on Thor: sim/gate_reh/{rw,mc,ps,live_*,s.npz} (1.6 GB, own, logged).
 - Running: Tf1 (from step 3,024) until all 66 archives are ready, then join, caches, Zf0.
 - Open question to the PI: teacher arm (H-HACT2-12), and whether it goes before the long run.
+- 2026-12-27T09:45:03Z Landed 1f97e244 (H-HACT2-11 READ, D-HACT2-SIM-5, hold dy; next letter dz). Prepared on the dev box only, nothing uploaded: F:/TanitAD-scratch/hact/w11/teach/{chain_teach.sh,teach_read.py,run_h2.teach.sh,halves.py} for H-HACT2-12 (bars tested on made-up numbers, chain checked for syntax only). On a yes: seal PREREG_HACT2L.md from the draft, whole-file run of both HAct 2 test files on Thor, land code + scripts, ship to its own tree (COMMIT.teach), suite, lay the running arm aside with YIELD as switch_fix.sh does, start chain_teach.sh as chain_dose.sh, then chain_sim.sh, which waits for it. The PI is asked whether it goes before the long run. Waiter: brcm992rb (Zf0's gate verdict, Tf1 aside, failures).
+
+## 2026-12-27T10:07:10Z teacher arm sealed and landed (hold dz)
+- PI, 2026-12-27, on adding the teacher arm's code and its two launch-check options to the repo and training it on Thor before the long run: "Yes, teacher first". Card `PREREG_HACT2L.md`.
+- Code: `hact2.py`, `hact2_train.py` (`--truth`, `--soft`, `--soft-file`), `hact2_gate.py` (their G-DVB and G-LIVE entries, profiles h2-Of0, h2-Of1, h2-If0), `hact2_read.py` (`infer --knows`, `soft`), both test files. Both whole test files pass on Thor's CPU (`tree_dev10`, byte for byte this code).
+- Thor scripts: `thor/chain_teach.sh` (runs under the name chain_dose.sh; lines ZZTEACH_, ZZTEACHREAD), `thor/teach_read.py`, `thor/halves.py`, `thor/switch_teach.sh` (lines ZZFIX_), `thor/chain_sim.sh` third version (no rehearsal of the gate when all scenes are there), `thor/run_h2.sh` with arms O and I. The commit is in COMMIT.teach; COMMIT.sim (0288f41c, for Zf0) is untouched.
+- Order on Thor: suite of this commit, Tf1 aside, teachers, bar 1, beliefs, student, bars 2 and 3 (about 4 h), then chain_sim.sh: Zf0, read, navtest once if earned, rest of Tf1.

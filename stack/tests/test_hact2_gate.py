@@ -193,7 +193,7 @@ def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
     for s in "01":
         m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
         assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
-    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAX") and len(G.START) == 16
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOI") and len(G.START) == 16
 
 
 def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
@@ -203,6 +203,25 @@ def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
             assert a["expect"] == b["expect"] and a["scenes"][0] > b["scenes"][1] and a["scenes"][0] <= 82977 + 56907 <= a["scenes"][1]
         a, b, z = (G.PROFILES[f"h2-{n}f{s}"] for n in "XBA")
         assert a["expect"] == b["expect"] and b["scenes"][1] < a["scenes"][0] <= 82977 + 17818 <= a["scenes"][1] < z["scenes"][0]
+
+
+def test_the_teacher_and_the_one_that_learns_from_it_differ_from_their_twin_only_there():
+    for s in "01":
+        b, o, i = (G.PROFILES[f"h2-{n}f{s}"] for n in "BOI")
+        assert o["expect"] == {**b["expect"], "truth": "1"} and i["expect"] == {**b["expect"], "soft": "0.8"} and i["scenes"] == b["scenes"] and o["scenes"][1] < b["scenes"][0]
+    assert all((p["expect"]["truth"], p["expect"]["soft"]) == ("0", "0.0") for n, p in G.PROFILES.items() if n[3] not in "OI")
+
+
+def test_beliefs_from_a_teacher_that_knew_the_drive_or_about_another_scene_are_named(tmp_path):
+    rg, n = np.random.default_rng(0), 6000
+    tf = np.where(rg.random((n, 6, 4)) < 0.4, 22, 255).astype(np.uint8)
+    haz = np.full((n, 6, 8, 4), -6.0, np.float16)
+    haz[:, :, 4] = np.where(tf == 22, 3.0, -6.0)                             # 2.2 s: the fifth half second
+    log, by = np.array([f"d{i % 10}" for i in range(n)]), np.arange(n) % 2
+    np.savez(tmp_path / "p.npz", log=log, t_fail=tf, key=np.zeros((n, 6)))
+    np.savez(tmp_path / "s.npz", haz=haz, by=by, drives0=np.array(["d1", "d3", "d5", "d7", "d9"]), drives1=np.array(["d0", "d2", "d4", "d6", "d8"]))
+    a = type("A", (), dict(packs=str(tmp_path / "p.npz"), soft_file=str(tmp_path / "s.npz")))
+    assert G.check_soft(a) == [] and "trained on" in G.check_soft(a, swap=True)[0] and "no better" in G.check_soft(a, slip=1000)[0]
 
 
 @pytest.mark.parametrize("stored", (False, True))
@@ -231,7 +250,7 @@ def test_the_pass_file_binds_the_pictures_where_no_numbers_are_stored(tmp_path):
     for e in (".bin", ".npz"):
         (tmp_path / f"a.pics{e}").write_bytes(b"one" + e.encode())
     json.dump({"items": [[["sim:sim", j], ["file", str(tmp_path / "a.pics"), j + 1]] for j in (-1, 0)]}, open(tmp_path / "sim" / "frames.json", "w", encoding="utf-8"))
-    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none"))
+    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none", soft_file="none"))
     x = G.data_print(a)
     assert {"pack0", "pack1", "cells0", "rig0", "state0", "basis0", "rig1", "state1", "basis1", "frames1", "pictures1.0.bin", "pictures1.0.npz"} == set(x)
     (tmp_path / "a.pics.bin").write_bytes(b"two.bin")                        # one changed picture file, the same size: another data set
