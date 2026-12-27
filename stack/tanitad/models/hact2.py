@@ -55,6 +55,10 @@ NEXT = ("follow", "turn left", "turn right", "stop")
 LIGHT = ("none", "red", "green", "yellow")
 LAT = ("keep", "turn left", "turn right", "change left", "change right")
 LON = ("HOLD", "CREEP", "STOP", "FOLLOW", "DECELERATE", "ACCELERATE", "KEEP")
+#: ``w_spread``: numbers per place of the latent space each level predicts in, fewer the farther it looks; and which later picture (place in :data:`FRAME_T`) is held against which step of O, T, S
+OWN_D = (96, 64, 32)
+SEEN_AT = (((2, 1), (3, 3)), ((2, 0), (3, 1), (4, 3), (5, 5)), ((3, 0), (4, 1), (5, 2)))
+IN_BOX = tuple(T_BOX.index(max(t, 0.0)) for t in FRAME_T)                    # where a picture's time stands in :data:`T_BOX`
 GRID = (26, 64)                                                              # patches of a picture tile: 120 degrees across at 16 / F_REF per patch; a smaller camera fills a part of it
 FREE = (1.0, 0.1)                                                            # ``p_goal``: a plan may end this far from the tactical goal at no price (metres, share of the way there): what the goal itself is off by
 
@@ -100,6 +104,7 @@ class HAct2Config:
     w_far: float = 0.0               # strategic, 6 to 30 s: places at :data:`FAR_T`, what comes next on the route, the light ahead
     w_man: float = 0.0               # tactical, 2 to 6 s: the named manoeuvre across and along, the place after 6 s
     p_goal: float = 0.0              # price per metre by which a plan ends farther from the tactical goal than :data:`FREE`, in points of the score / 100; a rule of the pick, never of the labels
+    w_spread: float = 0.0            # above 0: every level predicts in a latent space of its OWN, as H-JEPA does, not in the one space of picture features: what it makes of the later picture is its target, both sides learn; the value is the weight of the term that keeps each space spread out
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
 
     def __post_init__(self):
@@ -123,6 +128,8 @@ class HAct2Config:
             raise ValueError("soft is a share, and a teacher judged the scene as it is, not turned or mirrored")
         if not 0 <= self.cams <= 1 or self.cams and (self.mirror or self.older or self.truth):
             raise ValueError("cams is a share; a set of cameras is not mirrored, brings no older pictures and is no teacher's")
+        if self.w_spread < 0 or self.w_spread and self.future == "copy":
+            raise ValueError("w_spread is a weight, and without imagination there is nothing a level could predict in its own space")
         if self.p_goal and self.say != "factors":
             raise ValueError("p_goal is a price beside the predicted factors")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
@@ -548,6 +555,11 @@ class HAct2(nn.Module):
             self.far = _mlp(c.dp + c.n_ego, c.dp, 4 * len(FAR_T) + len(NEXT) + 2 + len(LIGHT) + 1)
         if c.w_man:
             self.man = _mlp(c.dp + c.n_ego, c.dp, len(LAT) + len(LON) + 4)
+        if c.w_spread:
+            self.space = nn.ModuleList(nn.Conv2d(d, q, 1) for q in OWN_D)   # a level's map -> its own numbers per place; the same for what it imagines and for what it makes of the later picture
+            self.keep = nn.ModuleList(nn.Conv2d(q, 3, 1) for q in OWN_D)     # those numbers must tell where road users are at that later time: a space that holds only what never changes in a scene (weather, buildings) cannot
+            for k in self.keep:
+                nn.init.constant_(k.bias, -4.0)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -790,18 +802,21 @@ class HAct2(nn.Module):
             lo["occ_O"], lo["occ_T"] = occ_loss(fut[0], (0.5, 1.0, 1.5, 2.0)), occ_loss(fut[1], (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
             with torch.no_grad():                                            # what "nothing moves" would score at the same times (logged, not trained)
                 lo["m_occ_T_still"] = occ_loss(z[1][:, None].expand(-1, 6, -1, -1, -1), (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
-            sg = torch.cat([F.avg_pool2d(e[:, j], 2)[:, None] for j in range(nf)], 1)
-            sv = torch.cat([F.avg_pool2d(vis[:, j], 2)[:, None] for j in range(nf)], 1)
-            for lv, pairs in ((0, ((2, 1), (3, 3))), (1, ((2, 0), (3, 1), (4, 3), (5, 5))), (2, ((3, 0), (4, 1), (5, 2)))):      # (frame, step of the level)
-                fr, st = [p[0] for p in pairs], [p[1] for p in pairs]
-                tgt, w = ((e, vis) if lv < 2 else (sg, sv))
-                tgt, w = tgt[:, fr].detach().float(), w[:, fr] * has[:, fr, None, None, None]
-                pr = self.see[lv](fut[lv][:, st].flatten(0, 1)).float().reshape(tgt.shape)
-                den = (w.sum() * tgt.shape[2]).clamp_min(1)
-                lo[f"see_{LEVELS[lv]}"] = ((pr - tgt).pow(2) * w).sum() / den
-                with torch.no_grad():
-                    now = (e if lv < 2 else sg)[:, 1:2].float()
-                    lo[f"m_see_skill_{LEVELS[lv]}"] = 1 - lo[f"see_{LEVELS[lv]}"] / (((now - tgt).pow(2) * w).sum() / den).clamp_min(1e-9)
+            if c.w_spread:
+                lo.update(self._own_spaces(e, vis, has, fut, occ, b))
+            else:
+                sg = torch.cat([F.avg_pool2d(e[:, j], 2)[:, None] for j in range(nf)], 1)
+                sv = torch.cat([F.avg_pool2d(vis[:, j], 2)[:, None] for j in range(nf)], 1)
+                for lv, pairs in enumerate(SEEN_AT):                             # (frame, step of the level)
+                    fr, st = [p[0] for p in pairs], [p[1] for p in pairs]
+                    tgt, w = ((e, vis) if lv < 2 else (sg, sv))
+                    tgt, w = tgt[:, fr].detach().float(), w[:, fr] * has[:, fr, None, None, None]
+                    pr = self.see[lv](fut[lv][:, st].flatten(0, 1)).float().reshape(tgt.shape)
+                    den = (w.sum() * tgt.shape[2]).clamp_min(1)
+                    lo[f"see_{LEVELS[lv]}"] = ((pr - tgt).pow(2) * w).sum() / den
+                    with torch.no_grad():
+                        now = (e if lv < 2 else sg)[:, 1:2].float()
+                        lo[f"m_see_skill_{LEVELS[lv]}"] = 1 - lo[f"see_{LEVELS[lv]}"] / (((now - tgt).pow(2) * w).sum() / den).clamp_min(1e-9)
         # against collapse, the same in both arms (the two frames of inference): spread of the embedded frames, and the car's own motion readable from the two pictures, each laid out from where it was taken
         # (on the common map of t0 what stands still coincides, there is no motion left to read)
         seen = has[:, :2] & (vis[:, :2].flatten(2).sum(-1) > 0)
@@ -823,6 +838,46 @@ class HAct2(nn.Module):
         x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()
         lo["idm"] = ((x - t).pow(2).mean(-1) * w).sum() / w.sum().clamp_min(1)
         lo.update(self._levels(b, o["levels"]))
+        return lo
+
+    def _own_spaces(self, e: Tensor, vis: Tensor, has: Tensor, fut: list, occ: Tensor, b: dict) -> dict:
+        """Every level predicts in its own latent space (H-JEPA): its target is what the level itself makes of the later picture. That picture alone goes in, not the motion or the command, so nothing but the picture can be in the target; the
+        gradient reaches both sides. Against collapse: the numbers of a place are spread out over the scenes of the batch (what a place always shows does not count), and they tell where road users are at that later time, wherever the later
+        picture sees the ground."""
+        c, lo, n = self.cfg, {}, len(e)
+        s, j = has[:, 2:].nonzero(as_tuple=True)
+        j = j + 2
+        alone = lambda x: self.states(torch.stack([x, x], 1), x.new_zeros(len(x)), x.new_zeros(len(x), c.n_ego + c.n_nav))
+        late = alone(e[s, j]) if len(s) else None
+        with torch.no_grad():                                                # what "nothing changes" would score in the same space (logged, not trained)
+            now = alone(e[:, 1])
+        part = b["kinds"][0].to(occ) if "kinds" in b else occ.new_ones(3)
+        for lv, pairs in enumerate(SEEN_AT):
+            q, down = LEVELS[lv], (lambda x: F.avg_pool2d(x, 2)) if lv == 2 else (lambda x: x)
+            step = torch.tensor([dict(pairs).get(f, -1) for f in range(len(FRAME_T))], device=s.device)
+            i = (step[j] >= 0).nonzero()[:, 0]
+            if not len(i):                                                   # no scene of this batch brings a picture this level is held against
+                lo.update({k + q: fut[lv].float().sum() * 0 for k in ("see_", "spread_", "keep_", "m_see_skill_", "m_change_", "m_spread_")})
+                continue
+            si, ji = s[i], j[i]
+            tgt, w = self.space[lv](late[lv][i]).float(), down(vis[si, ji].float())
+            pr = self.space[lv](fut[lv][si, step[ji]]).float()
+            den = (w.sum() * tgt.shape[1]).clamp_min(1)
+            lo[f"see_{q}"] = ((pr - tgt).pow(2) * w).sum() / den
+            on = (w > 0.5).float()                                           # [M, 1, h, w]
+            k = on.sum(0)
+            mid = (tgt * on).sum(0) / k.clamp_min(1)
+            tok = ((tgt - mid) * (k / (k - 1).clamp_min(1)).sqrt()).permute(0, 2, 3, 1)[(on * (k > 1))[:, 0] > 0]
+            lo[f"spread_{q}"] = self.sig(tok[torch.randint(len(tok), (min(2048, len(tok)),), device=tok.device)]) if len(tok) else tgt.sum() * 0
+            tb = torch.tensor(IN_BOX, device=s.device)[ji]
+            y, v = occ[si, tb].float(), b["box_t"][si, tb].float().view(-1, 1, 1, 1) * w
+            l = F.binary_cross_entropy_with_logits(self.keep[lv](tgt), F.max_pool2d(y, 2) if lv == 2 else y, pos_weight=y.new_full((3, 1, 1), 3.0), reduction="none") * v
+            lo[f"keep_{q}"] = (l.sum((0, 2, 3)) * part).sum() / part.sum() / v.sum().clamp_min(1)
+            with torch.no_grad():
+                still = ((self.space[lv](now[lv][si]).float() - tgt).pow(2) * w).sum() / den
+                lo[f"m_see_skill_{q}"] = 1 - lo[f"see_{q}"] / still.clamp_min(1e-9)
+                lo[f"m_change_{q}"] = still / 2 / ((tgt - mid).pow(2) * w).sum().div(den).clamp_min(1e-9)      # how much of the spread is change within a scene: towards 0 = the level holds only what never changes
+                lo[f"m_spread_{q}"] = tok.std(0).mean() if len(tok) > 1 else tok.sum() * 0
         return lo
 
     def _levels(self, b: dict, q: dict) -> dict:
@@ -915,6 +970,8 @@ class HAct2(nn.Module):
             lo.update({("m_own_" + k[2:] if k.startswith("m_") else "own_" + k): v for k, v in self.world_loss(b["own"]).items()})
         lo["total"] = c.w_sel * lo["sel"] + c.w_haz * lo["haz"] + 0.05 * lo["com"] + 0.1 * lo["prog"] + c.w_ref * lo["ref"] + c.w_goal * sum(lo[f"goal_{q}"] for q in LEVELS) \
             + c.w_occ * (lo["occ_now"] + lo.get("occ_O", 0.0) + lo.get("occ_T", 0.0)) + c.w_jepa * sum(lo.get(f"see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["sig"] + c.w_idm * lo["idm"] + c.w_gap * lo.get("gap", 0.0)
+        if c.w_spread:                                                       # the levels' own spaces: road users at the later time weigh as much as they do elsewhere
+            lo["total"] = lo["total"] + sum(w * (c.w_spread * lo[f"{p}spread_{q}"] + c.w_occ * lo[f"{p}keep_{q}"]) for p, w in (("", 1.0), *((("own_", len(b["own"]["ego"]) / n),) if "own" in b else ())) for q in LEVELS)
         far, man = (lambda p: sum(lo.get(p + q, 0.0) for q in ("far", "next", "light"))), (lambda p: sum(lo.get(p + q, 0.0) for q in ("lat", "lon", "six")))
         if c.w_far or c.w_man:
             lo["total"] = lo["total"] + c.w_far * far("") + c.w_man * man("")
@@ -928,4 +985,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "cams": c.cams if hasattr(self, "cams") else 0.0, "w_far": c.w_far if hasattr(self, "far") else 0.0, "w_man": c.w_man if hasattr(self, "man") else 0.0, "p_goal": c.p_goal, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "cams": c.cams if hasattr(self, "cams") else 0.0, "w_far": c.w_far if hasattr(self, "far") else 0.0, "w_man": c.w_man if hasattr(self, "man") else 0.0, "p_goal": c.p_goal, "w_spread": c.w_spread if hasattr(self, "space") else 0.0, "params": sum(p.numel() for p in self.parameters())}

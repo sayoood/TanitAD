@@ -26,7 +26,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 
 PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file", "levels", "own-pack")      # the last five: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
 #: ``levels``: the files of ``hact2_levels.py``, one per pack, "-" for a pack without; ``own-pack``: the scenes of our augmented set (``hact2_own.py``)
-MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft", "cams", "w_far", "w_man", "p_goal")
+MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft", "cams", "w_far", "w_man", "p_goal", "w_spread")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -67,6 +67,7 @@ class FitConfig:
     w_far: float               # strategic, 6 to 30 s: places, what comes next, the light ahead
     w_man: float               # tactical, 2 to 6 s: named manoeuvres, the place after 6 s
     p_goal: float              # price per metre of ending off the tactical goal (score / 100)
+    w_spread: float            # above 0: every level predicts in a latent space of its own; weight of the term that keeps each spread out
     own: int                   # scenes of our augmented set beside every batch
     tap: str                   # the encoder block the image cells come from; must be what the cell file holds
     seed: int
@@ -326,8 +327,9 @@ def score_inputs(b: dict) -> dict:
 
 # ------------------------------------------------------------------------------------------------ building
 def dead_by_design(name: str, c: FitConfig) -> bool:
-    """Parameters an arm does not use at all: without imagination there are no dynamics and nothing to compare with later frames; without the free say its weights have no use. They are frozen, not trained on nothing."""
-    return (c.future == "copy" and name.startswith(("wm.", "see."))) or (c.say == "factors" and name.startswith(("res.", "w_cmd.", "mix")))
+    """Parameters an arm does not use at all: without imagination there are no dynamics and nothing to compare with later frames; levels with spaces of their own do not say what a later frame shows in the common one;
+    without the free say its weights have no use. They are frozen, not trained on nothing."""
+    return (c.future == "copy" and name.startswith(("wm.", "see."))) or (c.w_spread > 0 and name.startswith("see.")) or (c.say == "factors" and name.startswith(("res.", "w_cmd.", "mix")))
 
 
 def sha16(path: str) -> str:
@@ -344,11 +346,11 @@ def go_on_from(m, c: FitConfig, start_file: str) -> None:
         raise SystemExit(f"ZZREFUSE_start: the run declares {c.start}, the file is {start_file if start_file == 'none' else sha16(start_file)}")
     k = torch.load(start_file, map_location="cpu", weights_only=False)
     own, new = {f.name: f.default for f in dataclasses.fields(H.HAct2Config)}, dataclasses.asdict(m.cfg)
-    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_") and n not in ("truth", "soft", "cams", "w_far", "w_man", "p_goal")]
+    diff = [n for n, v in {**own, **k["hact2"]}.items() if v != new[n] and not n.startswith("eye_") and n not in ("truth", "soft", "cams", "w_far", "w_man", "p_goal", "w_spread")]
     if diff:
         raise SystemExit(f"ZZREFUSE_start: another model ({diff})")
     r = m.load_state_dict(k["ema"], strict=False)
-    new = {q: {n for n in m.state_dict() if n.startswith(q)} for q in ("eyes.", "truth.", "cams.", "far.", "man.")}      # each of these the parent has as a whole or not at all
+    new = {q: {n for n in m.state_dict() if n.startswith(q)} for q in ("eyes.", "truth.", "cams.", "far.", "man.", "space.", "keep.")}      # each of these the parent has as a whole or not at all
     if r.unexpected_keys or any(n not in set().union(*new.values()) for n in r.missing_keys) or any(0 < len(v & set(r.missing_keys)) < len(v) for v in new.values()):
         raise SystemExit(f"ZZREFUSE_start: {r}")
 

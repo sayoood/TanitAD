@@ -114,6 +114,9 @@ def cmd_look(a) -> int:
                     put(p + "_ep", o["ep"])
                     for q, v in o["levels"].items():
                         put(p + "_say_" + q, v)
+                    for lv in "OTS" if a.silent and p == "one" else "":      # the same scenes with one level's say taken away
+                        with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
+                            put("one_off" + lv, m.score(**TR.score_inputs(b), off=(lv,))["score"].float().masked_fill(~d.ok[r], float("-inf")))
     back = np.argsort(rows)
     out = {n: np.concatenate(v)[back] for n, v in out.items()}
     log = d.log[rows]
@@ -323,6 +326,7 @@ def main(argv=None) -> int:
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--device", default="cuda")
+    p.add_argument("--silent", action="store_true", help="also the picks when one level says nothing, level by level")
     p = sp.add_parser("own")
     for f in ("run", "pack", "weights", "out"):
         p.add_argument("--" + f, required=True)

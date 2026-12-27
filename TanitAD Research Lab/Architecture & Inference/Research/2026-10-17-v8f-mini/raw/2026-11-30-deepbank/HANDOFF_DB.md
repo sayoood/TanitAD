@@ -1070,3 +1070,8 @@
 * The poster's row on H-JEPA said "close"; "partly" is right (`poster/HAct2_poster_v2.pdf`).
 * Card H-HACT2-18 (`PREREG_HACT2S.md`): a price on HAct 2's own doubt, chosen on R1, read once on D; both run on the Thor's processor (`p/free_r1.sh`, `p/free_d.sh`, freed.out: ZZFREEDREAD).
 * PI go, 2026-12-27: "Yes, build and run", every level in a latent space of its own, one run on the Thor after Jf0. Code and card come with hold ej; how its setting is chosen was written down before the comparison was read (`read/H2_OWN_SETTING_RULE.md`).
+
+## 2026-12-27T2157Z: every level predicts in a latent space of its own (hold ej)
+
+* PI go, 2026-12-27: "Yes, build and run", to the version in which each level gets its own latent space, one training run on the Thor. Card H-HACT2-17 (`PREREG_HACT2R.md`), option `w_spread`, profiles h2-Fj0 (recipe of Jf0) and h2-Ft0 (recipe of Tf0). Off, the model is bit for bit the one before (five kinds of model, `thor/own_ident.py`).
+* `chain_own.sh` on the Thor (prefix ZZOWN, chain_own.out) waits for Jf0's read, picks the recipe by the card's rule, then gate, training with a stop line (`own_guard.py`), reads (`space_read.py`, `own_read.py`), then the second seed Tf1 goes on.
