@@ -10,7 +10,8 @@ lock() { [ "${DRY:-0}" = 1 ] && return 0; exec 9>"$LOCKF"; flock -w 14400 9 || d
 [ -s $T ] && [ -s $H/run_h2.teach.sh ] && [ -s $H/teach_read.py ] && [ -s $H/halves.py ] && [ -s $H/PREREG_HACT2L.md.sha256 ] || die "something is not there"
 C12=$(cut -c1-12 $T); S=$H/tree_$C12/stack/scripts; [ -s $S/hact2_read.py ] || die "no tree $C12"; grep -q '"status": "PASS"' $H/gate/G-SUITE_$C12.json || die "suite record $C12"; say "ZZTEACH_START $C12"
 [ -s $W2/pack2_x.h1.npz ] || do_ $PY $H/halves.py $W2 || die halves
-lock; do_ bash $H/run_h2.teach.sh Of0 Of1 9>&- || die "teachers"
+lock; [ "${DRY:-0}" = 1 ] || rm -f "$YF"      # the long run was held back with it; from here on this chain has the machine
+do_ bash $H/run_h2.teach.sh Of0 Of1 9>&- || die "teachers"
 if [ "${DRY:-0}" = 1 ]; then r="ZZTEACHREAD bar1 $([ "${BAR1:-1}" = 1 ] && echo MET || echo NOT)"; else $PY $H/teach_read.py teachers $S > $W2/READ_TEACH1.txt 2>&1 || { tail -n 3 $W2/READ_TEACH1.txt; die "read 1"; }; r=$(tail -n 1 $W2/READ_TEACH1.txt); fi
 say "$r"; case $r in "ZZTEACHREAD bar1 MET"*) ;; "ZZTEACHREAD bar1 NOT"*) say "ZZTEACH_DONE no student"; exit 0;; *) die "read 1 says nothing";; esac
 [ -s $W2/soft_Of.npz ] || do_ env PYTHONPATH=$H/tree_$C12/stack $PY $S/hact2_read.py soft --runs $H/runs2/Of0,$H/runs2/Of1 --packs $W2/pack2_train.npz,$W2/pack2_x.npz --cells $W2/p1/cells.npy,$W2/px/cells.npy --out $W2/soft_Of.npz 9>&- || die "beliefs"

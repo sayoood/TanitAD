@@ -212,6 +212,35 @@ def test_the_teacher_and_the_one_that_learns_from_it_differ_from_their_twin_only
     assert all((p["expect"]["truth"], p["expect"]["soft"]) == ("0", "0.0") for n, p in G.PROFILES.items() if n[3] not in "OI")
 
 
+@pytest.mark.parametrize("name", ["h2-Of0", "h2-If0", "h2-Bf0"])
+def test_faults_a_teacher_rules_out_must_be_refused_by_the_model(tmp_path, monkeypatch, name):
+    """The planted faults of the two arms on made-up measurements: the model's own refusal is seen, a fault that gets built or another error is not taken for one."""
+    np.savez(tmp_path / "p.npz", older=np.zeros(1))
+    c = TR.fit_config(TR.parser().parse_args(argv(name)))
+    said = []
+
+    def built(q, *r, **k):
+        try:
+            TR.model_config(q)
+        except ValueError as e:
+            said.append(str(e))
+            raise
+        return {**dataclasses.asdict(q), "_model": dict(G.MODEL), "_steps": list(G.CLOCKS["ROLL"])}
+    monkeypatch.setattr(G, "measure", built)
+    ev, bad = G.check_dvb(c, str(tmp_path / "p.npz"), "none", "cpu")
+    assert ev["status"] == "PASS" and bad["caught"], (ev, bad)
+    assert len(said) == {"h2-Of0": 4, "h2-If0": 3, "h2-Bf0": 0}[name] and all("teacher" in s for s in said)
+    if name != "h2-Bf0":
+        monkeypatch.setattr(G, "measure", lambda q, *r, **k: {**dataclasses.asdict(q), "_model": dict(G.MODEL), "_steps": list(G.CLOCKS["ROLL"])})
+        assert any("mirror" in m and "not refused" in m for m in G.check_dvb(c, str(tmp_path / "p.npz"), "none", "cpu")[1]["missed"])
+
+        def broken(q):
+            raise ValueError("the file is not there")
+        monkeypatch.setattr(G, "measure", lambda q, *r, **k: broken(q) if q.mirror else built(q))
+        with pytest.raises(ValueError, match="not there"):
+            G.check_dvb(c, str(tmp_path / "p.npz"), "none", "cpu")
+
+
 def test_beliefs_from_a_teacher_that_knew_the_drive_or_about_another_scene_are_named(tmp_path):
     rg, n = np.random.default_rng(0), 6000
     tf = np.where(rg.random((n, 6, 4)) < 0.4, 22, 255).astype(np.uint8)

@@ -289,6 +289,9 @@ ALT = dict(soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128,
            clip=0.5, ema=0.99, precision="fp32")
 
 
+NOT_WITH = {"truth": ("mirror", "turn", "shift", "older"), "soft": ("mirror", "turn", "shift")}      # what the model refuses beside a teacher's map or a teacher's beliefs; its refusals name the teacher
+
+
 def compare(declared: TR.FitConfig, got: dict) -> list:
     why = []
     for f in dataclasses.fields(TR.FitConfig):
@@ -319,6 +322,14 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
         fresh = {"start": "none"} if f.name in TR.MODEL and not f.name.startswith("eye_") else {}      # a checkpoint of another model is refused by the loader, so such a fault is planted in a run from the beginning
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
+        if any(getattr(c, k) and f.name in v for k, v in NOT_WITH.items()):   # such a run cannot be built: the refusal is what must be seen, by name, and nothing else counts for it
+            try:
+                measure(dataclasses.replace(c, **{f.name: a}, **fresh), packs, cells, device, 100, src)
+                miss.append(f"{f.name} built as {a} beside a teacher was not refused")
+            except ValueError as e:
+                if "teacher" not in str(e):
+                    raise
+            continue
         if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}, **fresh), packs, cells, device, 100, src))):
             miss.append(f"{f.name} built as {a} was not seen")
     if not any(w.startswith("tap:") for w in compare(dataclasses.replace(c, tap="x"), got)):
