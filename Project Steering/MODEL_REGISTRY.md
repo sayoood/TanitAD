@@ -6434,3 +6434,18 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Size** | 414 M weights: planner 103.8 M, DINOv3-L 303.1 M frozen, HAct 7.5 M trainable. Above the 300 M aim. |
 | **Location** | Thor `/home/nvidia/hact/runs/{PL0,PL1}/final.pt` (sha256 4c5a0c93…, a46b5780…). Devkit rows: Thor `/home/nvidia/hact/work_nt/official/`. Not on HF. |
 | **Next** | `H-HACT-IMAGINE-1`; needs the PI's go. |
+
+## 32. HAct 2 Tf0 — ground map and world model on three clocks, adopted plan scorer on the refcv10 planner (H-HACT2-1, H-HACT2-9) [NAVSIM navtest · 1 training x 2 inference seeds · READ 2026-12-27: BAR 4 PASS]
+
+### HAct 2 Tf0 — ■ TRAINED (launch-gate PASS, commit 1b5ed285), ADOPTED as plan scorer in place of PL (section 31)
+
+| | |
+|---|---|
+| **Status** | ■ Read once on navtest, 2026-12-27, cards `PREREG_HACT2.md` (sealed e168bd8e…) and `PREREG_HACT2I.md`. Adopted. |
+| **Result (MEASURED, NAVSIM v1.1 PDMS, official devkit, open loop, non-reactive; 12,146 scenes, 136 logs)** | **92.12** (92.13 / 92.11, inference seeds 0 / 1). Minus PL **+2.37 [+1.84, +2.92]**, minus the planner **+7.00 [+5.98, +8.01]** (paired log bootstrap, B 2,000). NC 99.11, DAC 98.20, TTC 96.44, EP 87.50, C 100. Goal 95: 2.88 short. On D (8,424 scenes) 94.17, on R1 95.78. |
+| **Families** (against the logged human) | STRATEGIC turn command followed in turns +8.6 / +9.1 points over PL, end point 0.36 m closer than PL, 0.31 to 0.32 m further off than the planner. LONGITUDINAL speed error 0.14 m/s smaller than PL, 0.15 to 0.16 larger than the planner; room to the road user ahead smaller than PL (nearest gap -0.27 m). LATERAL better than PL in all four rows, worse than the planner in cross-track (0.09 to 0.10 m), yaw rate, curvature. TACTICAL lateral manoeuvre +1.5 points over PL. |
+| **Design** | Planner of section 27 frozen, 149 plans. DINOv3 ViT-L up to block 14 with learned corrections of rank 32 in its last 8 blocks; pictures now and 0.5 s ago; ground map 40 x 24; world model per level (operative 0.5 s, tactical 1 s, strategic 2 s steps); the levels speak only through predicted parts of the score. 82,977 recorded scenes, 3 + 2 passes, batch 32. |
+| **Limits** | One training seed. That imagining the future or having three levels causes the gain is not shown (`RESULTS_HACT2B.md`). Open loop. |
+| **Size** | 293 M weights: planner 103.8 M, encoder up to block 14 177 M, HAct 2 with corrections 11.7 M. Under the 300 M aim. |
+| **Location** | Thor `/home/nvidia/hact/runs2/Tf0/final.pt` (sha256 ebe40420…), second copy on the dev box. Not on HF. Devkit rows: Thor `/home/nvidia/hact/work_nt/official2/`. |
+| **Next** | `H-HACT2-11`, `H-HACT2-10` (simulated scenes); progress. |
