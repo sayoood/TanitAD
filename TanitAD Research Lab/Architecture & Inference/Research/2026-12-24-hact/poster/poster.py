@@ -127,7 +127,7 @@ data = table(["What learns", "navtrain: 82,977 scenes of 989 recordings", "Our a
 jepa = table(["JEPA world models", "HAct 2", "Fit"], [
     ["Predict the features of what comes next, not its pixels", "Every level predicts later ground maps and is compared with the features of the later picture", "same"],
     ["Keep the features from collapsing. LeJEPA [1]: a spread term, no teacher", "The same spread term, plus own motion read from two maps. The target passes no gradient; no slow copy of the encoder", "close"],
-    ["Several levels, each looking further ahead, goals from the top down. H-JEPA [2], hierarchical planning [3]", "Clocks of 0.5, 1 and 2 s; goals go from strategic to tactical to operative. All levels start from one ground map", "close"],
+    ["Several levels, each looking further ahead, goals from the top down. H-JEPA [2], hierarchical planning [3]", "Clocks of 0.5, 1 and 2 s; goals go from strategic to tactical to operative. All levels are compared with one feature space, as in [3]; in H-JEPA each level has its own. A version with own spaces is being built", "partly"],
     ["Predict under an action. V-JEPA 2-AC [4]", "The prediction gets the goal and the own motion. A plan enters where it reads the imagined map", "different"],
     ["Plan by searching for actions that reach a goal in feature space [3, 4]", "149 ready plans are scored; no search", "different"],
     ["Learn without labels", "Road users, dangers and words are taught with labels", "different"]], [40, 48, 12])

@@ -1063,3 +1063,10 @@
 * Card H-HACT2-16 (`PREREG_HACT2Q.md`): HAct 2 without the planner. Runs on the Thor's processor since 18:41Z (`p/freerun.sh`, freerun.out: ZZFREEREAD), about 2 hours.
 * Official scores and HAct 2's scores judge every plan on its own (`thor/plan_alone.py`: differences 0.0 and 3e-8), so sets of plans can be joined afterwards.
 * Deleted on the Thor (own, can be made again, 1.3 GB): /home/nvidia/hact/p/ drylive, drynew_cams_w_far, drynew_declared_refuse, drynew_w_man_p_goal_own, dryckpt, dryfp32new_declared, drybf16new_declared, fake, Cf0, tmp_q_test_hact2_own.
+
+## 2026-12-27T2134Z: HAct 2 does not need the planner (hold ei); the arm with own latent spaces is being built
+
+* H-HACT2-16 READ: 7,943 scenes, planner not needed +0.07 [-0.42, +0.59], not better without it; more progress, less care, worse above 10 m/s (`RESULTS_HACT2Q.md`). Follow-up on R1 (four families, a price on HAct 2's own doubt) runs on the Thor's processor (`p/free_r1.sh`, freer1.out: ZZFREER1READ).
+* The poster's row on H-JEPA said "close"; "partly" is right (`poster/HAct2_poster_v2.pdf`).
+* Card H-HACT2-18 (`PREREG_HACT2S.md`): a price on HAct 2's own doubt, chosen on R1, read once on D; both run on the Thor's processor (`p/free_r1.sh`, `p/free_d.sh`, freed.out: ZZFREEDREAD).
+* PI go, 2026-12-27: "Yes, build and run", every level in a latent space of its own, one run on the Thor after Jf0. Code and card come with hold ej; how its setting is chosen was written down before the comparison was read (`read/H2_OWN_SETTING_RULE.md`).
