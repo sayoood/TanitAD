@@ -1075,3 +1075,11 @@
 
 * PI go, 2026-12-27: "Yes, build and run", to the version in which each level gets its own latent space, one training run on the Thor. Card H-HACT2-17 (`PREREG_HACT2R.md`), option `w_spread`, profiles h2-Fj0 (recipe of Jf0) and h2-Ft0 (recipe of Tf0). Off, the model is bit for bit the one before (five kinds of model, `thor/own_ident.py`).
 * `chain_own.sh` on the Thor (prefix ZZOWN, chain_own.out) waits for Jf0's read, picks the recipe by the card's rule, then gate, training with a stop line (`own_guard.py`), reads (`space_read.py`, `own_read.py`), then the second seed Tf1 goes on.
+
+## 2026-12-27T2351Z: a price on HAct 2's own doubt brings the care back (hold ek)
+
+* Deleted on the Thor, own test data, results banked in `read/H2_OWN_CHECK.txt`, 22:05Z: `/home/nvidia/hact/q/{mut, small.pt, dry*, reads_J, reads_T, fake, tmp_*}`, 5.8 GB in all. Kept: `q/tree`, the output files.
+* 22:18Z: `chain_own.sh` started detached on the Thor, commit 06556e16, suite record PASS (own 9, repo-wide 31), no refusal for Fj0 or Ft0. The build check was repeated on the processor with `w_spread` 0.002: as declared for both recipes. Its two folders (`q/dry[JT]new_declared`) deleted afterwards.
+* 23:46Z: H-HACT2-18 read on D: CARE IS BACK: YES, BETTER: NO (`RESULTS_HACT2S.md`). First try of the R1 read stopped because a numpy string went to the scorer's older Python; `free_r1.py`, `free_d.py` pass `str(...)` now, the stored scores and the marks are the same.
+* Owed: one navtest read of the planner-free form with Tf0. Its numbers per patch (`work_nt/p2_Tf0/cells.npy`) were deleted after the last read; `chain_sim.sh` makes them again if Zf0 earns its own read, else about 20 minutes of the graphics card are needed (PI).
+* Running, processor only: `p/pick_r1.py` (ways to pick from the stored scores on R1: larger price, mean over near plans, distance from own goals). Its choice is read on D under a card of its own.

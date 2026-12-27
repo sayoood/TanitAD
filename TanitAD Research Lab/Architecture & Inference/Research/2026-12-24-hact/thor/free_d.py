@@ -38,7 +38,7 @@ else:
     same = [float(np.isclose(plan[a], old["plans"][:, on.index(b)], atol=1e-3).all((1, 2)).mean()) for a, b in (("adopted", "adopted"), ("F 0", "F"), ("PL 0", "PL, no ranking"))]; print("control, the picks of card H-HACT2-16 repeated", [round(x, 4) for x in same])
     names = list(plan); K = np.stack([plan[k] for k in names], 1); mc = os.environ["HACT_METRIC_CACHE"]
     lab = RL.OnlineLabeller(backend="pdm", workers=8, code_dir=os.environ["HACT_LABEL_CODE"], python=os.environ["HACT_LABEL_PYTHON"], n_cand=len(names), max_fail_frac=0.0, min_sets_for_fail_check=1)
-    Y = np.concatenate([lab.label([{"log_name": log[q], "token": str(P["token"][q]), "path": glob.glob(f"{mc}/{log[q]}/*/{P['token'][q]}/metric_cache.pkl")[0]} for q in range(i, min(N, i + 400))], K[i:i + 400].astype(np.float64))[0] for i in range(0, N, 400)]); lab.close()
+    Y = np.concatenate([lab.label([{"log_name": str(log[q]), "token": str(P["token"][q]), "path": glob.glob(f"{mc}/{log[q]}/*/{P['token'][q]}/metric_cache.pkl")[0]} for q in range(i, min(N, i + 400))], K[i:i + 400].astype(np.float64))[0] for i in range(0, N, 400)]); lab.close()
     sc = 100 * Y[..., 0] * Y[..., 1] * (5 * Y[..., 4] + 5 * Y[..., 2] + 2 * Y[..., 3]) / 12; np.savez(Q + "freed_read.npz", names=np.array(names), plans=K, terms=Y)
     seen = np.zeros(N, bool)
     for f in ("pickplans.npz", "fixed.npz"): seen[np.load(Q + f)["idx"]] = True

@@ -43,7 +43,7 @@ else:
         for c in PRICES: plan[f"{k} {c:g}"] = pl[r, (S[k + "_score"].astype(float) - M.SAY_SCALE * c * doubt(k)).argmax(1)]
     names = list(plan); K = np.stack([plan[k] for k in names], 1); mc = os.environ["HACT_METRIC_CACHE"]
     lab = RL.OnlineLabeller(backend="pdm", workers=8, code_dir=os.environ["HACT_LABEL_CODE"], python=os.environ["HACT_LABEL_PYTHON"], n_cand=len(names), max_fail_frac=0.0, min_sets_for_fail_check=1)
-    Y = np.concatenate([lab.label([{"log_name": log[q], "token": str(P["token"][q]), "path": glob.glob(f"{mc}/{log[q]}/*/{P['token'][q]}/metric_cache.pkl")[0]} for q in range(i, min(N, i + 400))], K[i:i + 400].astype(np.float64))[0] for i in range(0, N, 400)]); lab.close()
+    Y = np.concatenate([lab.label([{"log_name": str(log[q]), "token": str(P["token"][q]), "path": glob.glob(f"{mc}/{log[q]}/*/{P['token'][q]}/metric_cache.pkl")[0]} for q in range(i, min(N, i + 400))], K[i:i + 400].astype(np.float64))[0] for i in range(0, N, 400)]); lab.close()
     sc = 100 * Y[..., 0] * Y[..., 1] * (5 * Y[..., 4] + 5 * Y[..., 2] + 2 * Y[..., 3]) / 12; np.savez(Q + "freer1_read.npz", names=np.array(names), plans=K, terms=Y)
     u, g = np.unique(log, return_inverse=True); n = np.bincount(g); B = np.random.default_rng(0).integers(0, len(u), (2000, len(u)))
     ci = lambda x: [round(float(q), 2) for q in (x.mean(), *np.quantile(np.bincount(g, x)[B].sum(1) / n[B].sum(1), (0.025, 0.975)))]
