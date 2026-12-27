@@ -1,0 +1,65 @@
+# all whole moments outside Las Vegas (open_scan.py, open_look.py)
+test recordings 147 in more than one archive 0
+{'train': 25163, 'x': 57814, 'r2': 2353, 'tr4k': 4011}
+whole 193031 held-back drives 18389 trained 29319 no route 18153 | drives also in the test set: 0 moments there 0 of them trained on 0
+trained on: share by city & kind
+  sg-one-north               trained   10286 | logs  82 | standing on 0.00 | moving, within 1 m of keeping on 0.02, 1-3 m 0.20, 3-8 m 0.57, over 8 m 0.21 | turn over 15 deg 0.46 | in the official list 10286
+  sg-one-north               free      28081 | logs  92 | standing on 0.23 | moving, within 1 m of keeping on 0.11, 1-3 m 0.25, 3-8 m 0.34, over 8 m 0.07 | turn over 15 deg 0.17 | in the official list 716
+  us-ma-boston               trained   11637 | logs 209 | standing on 0.00 | moving, within 1 m of keeping on 0.03, 1-3 m 0.13, 3-8 m 0.38, over 8 m 0.46 | turn over 15 deg 0.31 | in the official list 11637
+  us-ma-boston               free      63672 | logs 229 | standing on 0.31 | moving, within 1 m of keeping on 0.14, 1-3 m 0.23, 3-8 m 0.20, over 8 m 0.13 | turn over 15 deg 0.07 | in the official list 738
+  us-pa-pittsburgh-hazelwood trained    7396 | logs  85 | standing on 0.00 | moving, within 1 m of keeping on 0.02, 1-3 m 0.19, 3-8 m 0.40, over 8 m 0.39 | turn over 15 deg 0.29 | in the official list 7396
+  us-pa-pittsburgh-hazelwood free      34734 | logs  96 | standing on 0.31 | moving, within 1 m of keeping on 0.10, 1-3 m 0.22, 3-8 m 0.22, over 8 m 0.16 | turn over 15 deg 0.10 | in the official list 345
+# chosen (open_pick.py)
+{
+ "chosen": 63135,
+ "recordings": 417,
+ "pictures": 348501,
+ "by city": {
+  "one-north": {
+   "A": 11654,
+   "B": 2713,
+   "C": 1009,
+   "trained on": 11114,
+   "free": 28081
+  },
+  "ma-boston": {
+   "A": 20715,
+   "B": 6145,
+   "C": 3131,
+   "trained on": 12210,
+   "free": 63672
+  },
+  "pa-pittsburgh-hazelwood": {
+   "A": 13171,
+   "B": 3025,
+   "C": 1572,
+   "trained on": 10473,
+   "free": 34734
+  }
+ },
+ "held-back or used among them": 0,
+ "sha256": "136dfcae1a0c3869"
+}
+# rehearsal without a download (reh.sh)
+case 1 [ZZTHINREAD MOMENTS COUNT | moments +0.55 [+0.20, +0.90] | recordings x | [0.55,0.2,0.9]] -> ZZOPEN_START 2026-12-27T00:00:00Z ZZTHINREAD MOMENTS COUNT | moments +0.55 [+0.20, +0.90] | recordi
+case 2 [ZZTHINREAD BETWEEN | moments +0.30 | r | [0.3,0.1,0.5]] -> ZZOPEN_NOT_STARTED 2026-12-27T00:00:00Z ZZTHINREAD BETWEEN | moments +0.30 | r
+case 3 [ZZTHINREAD ONLY RECORDINGS COUNT | moments +0.10 | r | [0.1,-0.1,0.3]] -> ZZOPEN_NOT_STARTED 2026-12-27T00:00:00Z ZZTHINREAD ONLY RECORDINGS COUNT | moments +0.10 | r
+case 4 [ZZTHIN_FAIL gate refused | [0.55,0.2,0.9]] -> ZZOPEN_NOT_STARTED 2026-12-27T00:00:00Z ZZTHIN_FAIL gate refused
+case 5 [ZZTHINREAD MOMENTS COUNT | moments +0.35 | r | [0.35,0.1,0.6]] -> ZZOPEN_FAIL the test's numbers do not reach the mark
+case 6 [ZZTHINREAD MOMENTS COUNT | moments +0.45 | r | [0.45,-0.1,0.9]] -> ZZOPEN_FAIL the test's numbers do not reach the mark
+2026-12-27T14:26:59Z ZZOPEN_AGAIN cam_900 1: ZZOPEN_FAIL cam_900 checksum or size
+2026-12-27T14:26:59Z ZZOPEN_CUT cam_901 recordings 1 pictures 0/1 missing 0 in 0 recordings, broken 0, 0.00 GB kept of 0.00 in 0 s
+2026-12-27T14:27:00Z ZZOPEN_CUT cam_902 recordings 3 pictures 282/808 missing 0 in 0 recordings, broken 0, 0.07 GB kept of 0.19 in 1 s
+2026-12-27T14:27:03Z ZZOPEN_FAIL cam_900 was not fetched
+2026-12-27T14:27:03Z ZZOPEN_NONE cam_901
+2026-12-27T14:27:06Z ZZEXPORT_DONE tokens=58 missing=0 sha256=2fb5f499c0cc7997485
+2026-12-27T14:27:52Z ZZBANK_DONE tokens=58 frames=94
+2026-12-27T14:27:52Z ZZCACHE_DONE rows=58 in 4 parts
+2026-12-27T14:27:52Z ZZSIM_PREP_DONE cam_902
+2026-12-27T14:27:52Z ZZOPEN_TEST_PREP cam_902 58 moments in 49 s
+2026-12-27T14:27:52Z ZZOPEN_TEST_END
+# the 58 moments against the stored ones (reh_cmp.py)
+moments 58 same stored checksum 58 | pictures equal byte for byte 58 | recording name equal 58 | camera rig equal 58
+scoring caches 58 stored for 58
+reference drive equal 58 road users at every time equal 58 of 58
+measured car state, route and command equal 58 of 58

@@ -1023,3 +1023,10 @@
 - Road: edge read finely from the stored numbers, picks +0.01 [-0.10, +0.12]; card M closed before sealing.
 - `chain_thin.sh` (log chain_thin.out, prefix ZZTHIN) waits for the long run: after ZZSIMRUN_TRAINED it sets YIELD so that the rest of Tf1 waits, after chain_sim.sh has ended it checks and trains Sa0 (sim/thin_gate, runs2/Sa0), reads (work2/READ_THIN.txt, line ZZTHINREAD) and lets Tf1 go on.
 - Further recorded moments: 146,309 outside Las Vegas; archives openscene-v1.1/openscene_sensor_trainval_camera_0 .. 199.tgz, 1,242 GB. Not fetched; needs the PI's OK.
+- 2026-12-27T14:17:49Z PI, on the question whether the OpenScene training pictures may be downloaded from Hugging Face onto the Thor if the night's test (H-HACT2-14) reaches its pass mark: "Yes". Covers only MOMENTS COUNT; "between" needs a new question.
+
+## 2026-12-27T14:29:54Z download of further moments armed (hold ed)
+- PI, 2026-12-27: yes to the OpenScene pictures onto the Thor if the night's test reaches its mark (GO_OPENSCENE_20261227.txt). "Between" is not covered.
+- Thor /home/nvidia/hact/open: `open_chain.sh` (chain.out, ZZOPEN) waits for ZZTHINREAD and starts only on MOMENTS COUNT; `open_trial.sh` (trial.out, ZZOPEN_TRIAL) runs the planner step on 58 stored scenes as soon as the lock is free; without its OK the chain stops at its first planner step.
+- 200 archives, 1,242 GB streamed, about 32 h; 348,501 pictures (about 73 GB) pass the disk, about 18 GB stay in open/keep. The disk has 26 GB: before the end about 15 GB must be made free (candidates: sim/keep if the simulated scenes bring nothing, thin packs, px after its last use).
+- Still to do for training on them: `join` cuts everything after 4 s (right for simulated scenes, wrong for these), so it needs an option for recorded scenes; a gate profile with the new scene count; a card.
