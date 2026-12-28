@@ -1199,3 +1199,10 @@
 
 * The test record of 2d4d2beb was red in one repository-wide test (`test_text_encoding_is_explicit`): three lines of the new test files opened text without naming the encoding. All of HAct 2's own tests were green in it. Fixed; no line of the model, the trainer, the reader or the launch check changed.
 * `COMMIT.six` moves to this commit; its test record runs again.
+
+## 2026-12-28T1655Z: six cameras: judge, run script, download gap (hold fc)
+
+* **Gap:** `open_chain2.sh` stops fetching when the 417 recordings of the new moments are found; the six-camera arm needs the side pictures of 1,135 recordings. `open/around_rest.sh` (runs, waits) fetches every archive that has no `around/NAME.json` afterwards and ends with `ZZREST_DONE`.
+* **Run:** `six/chain_six.sh` runs detached (log `chain_six.out`): waits for `chain_own3.sh` and `ZZREST_DONE`, then lists, launch check, training of Vf0, reads, judge, families. Commit `8feae46f70b4`, test record PASS.
+* **Rehearsal:** `six/six_gate_reh.sh` waits for `ZZOWN_SPACES`, then runs the whole launch check on some thousand real scenes (log `six/reh.out`, records in `gate/reh_six` only). It must fail for the count of scenes alone; it gives seconds per step.
+* **Reading of the card's words:** `PREREG_HACT2X_READING.md`, written before any number.
