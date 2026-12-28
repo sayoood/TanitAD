@@ -1176,3 +1176,9 @@
 * The packs' boxes end at x = -12 m. The build adds the rest (-45 to -12 m) in the list of side pictures (`hact2_around.py list`, fields `rear_*`); `box` of the packs stays bit for bit.
 * Part A of the build (side pictures, calibration) stands: geometry within 0.34 px, F0 within 0.02 degrees of today's picture, boxes sit on road users in 12 scenes (`x/sheet_around.jpg` on the Thor). Part B (model, trainer, launch check) is being written.
 * Disk: 12 GB free at 14:15Z, the main download waits for 13. `work_nt/p2_Tf0` (7.4 GB) goes when the navtest reading without the planner is through.
+
+## 2026-12-28T1452Z: simulated scenes read (hold ey)
+
+* `RESULTS_HACT2Y.md`: DRIVES BY WHAT IT SEES: YES. The PI's question of 2026-12-28 has both halves answered: no copy (+24.7 on recordings, +21.2 off them), leans on the driver's braking by 1.8 points (card H-HACT2-22, marks 3 and 5 fail).
+* Ft0 (own spaces, H-HACT2-17) trains since 14:43Z (`runs2/Ft0`, about 5.6 s per step at step 50), pauses after 30 minutes for the download's planner step.
+* Navtest without the planner: 60 % scored at 14:50Z.
