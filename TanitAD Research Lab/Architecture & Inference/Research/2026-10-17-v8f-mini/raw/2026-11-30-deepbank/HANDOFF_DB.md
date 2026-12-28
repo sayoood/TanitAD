@@ -1132,3 +1132,9 @@
 
 * PI, 2026-12-28 ~07:30Z: "Yes" (the 16 GB of simulated scenes on the Thor). `sim/keep/pdm0_*.{pics.bin,pics.npz,pack.npz}`, 198 files, 16,239 MB, deleted at 07:32Z and logged in `sim/DELETIONS.log`; the lists `*.json` (9 MB) stay. No process, waiting script or command line named them. `work2/pack2_s.npz` and `pack2_e.npz` have no pictures behind them now. Free 41 GB, enough for the whole download.
 * PI, 2026-12-28 ~07:40Z: "Yes" to "May I use the Thor's graphics card for about 20 minutes after Jf0 to run this navtest reading". File `GO_FREENT_20261228.txt`. Queued: `p/free_nt_gpu.sh` (log `p/free_nt_gpu.out`), under the machine's lock right after Jf0's own reads, with the code of `tree_1b5ed2857ee7` as on 2026-12-26 (then 809 s); needs 13 GB free. `p/free_nt.sh Tf0` (waiting since 00:06Z) then scores on the processor and reads the card H-HACT2-20 (log `p/nt_free_Tf0.out`, reading `p/nt_Tf0_read.out`). Rehearsed: waits while Jf0 trains, does not start on a busy card, ends after one run, names a failure.
+
+## 2026-12-28T0946Z: card on copying the own motion is sealed (hold er)
+
+* PI, 2026-12-28 ~09:35Z: "Can we extend the camera setup for HAct 2 to at least 4 cameras, can we also proove and assure that our system is not mimicing the ego data and just predicting ego motion data as trajectory".
+* `PREREG_HACT2W.md` (H-HACT2-22, sha256 6df18ebf...), sealed 09:42Z, before any of its numbers was read. Runs on the Thor's processor since 09:43Z: `p/ego_run.sh` (log `p/ego_run.out`, parts `p/ego/`), scorer parts restarted by `p/ego_score.sh` (the first call handed the worker numpy text, which its Python cannot read). Then `ego_copy.py read`.
+* Cameras, MEASURED on D (`thor/cam_need.py`, `thor/cam_size.py`): the picture HAct 2 gets is cut from three cameras (front, front left, front right) to 120 degrees; the three see 174. Road users outside the 120 degrees cost the picks 0.30 points [0.13, 0.50], inside 1.43 [0.93, 2.03].
