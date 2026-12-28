@@ -1091,3 +1091,9 @@
 * `free_nt.sh` clears `work_nt/p2_Tf0` and `work_nt/p2` cells after use (logged in `sim/DELETIONS.log`), because the next training needs the room.
 * Zf0 trained to step 8,742 at 23:55Z; `chain_sim.sh` reads it now.
 * Deleted on the Thor, own rehearsal files: `p/ntr1_Bf0_0.npz`, `p/ntknown.out` (1 MB).
+
+## 2026-12-28T0016Z: it judges its own plans as well as the planner's (hold em)
+
+* Diagnosis `thor/own_know.py`, raw `read/H2_OWN_KNOW.{txt,json}`: training on own plans has little to repair, no go is asked for.
+* Room on the Thor: 12.6 GB free while Zf0's numbers per patch are made; after `chain_sim.sh` clears them about 23.7 GB, but its navtest step waits for 26. My own test copies (`p/tree`, `q/tree`, `tree_dev10`, `q/tmp_b_*`, `q/t_out`, `work2/pheldx_c/cells.npy`, `video/imgs.npy`, about 4 GB) would make the room; the automatic check blocked their deletion, so it is a question to the PI. Nothing was deleted, and my stuck waiting loop (process 700246) was left as it is.
+* `p/free_nt.sh` (queued before) removes the four files `work_nt/p2{,_Tf0}/{cells.npy,state.json}` by full name after use and logs it.

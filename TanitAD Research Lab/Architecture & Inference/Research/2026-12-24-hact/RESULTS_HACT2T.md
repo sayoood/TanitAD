@@ -47,4 +47,19 @@ HAct 2's own goals lie 0.46, 1.61 and 3.50 m from the human at 2, 4, 6 s on D: n
 
 * The tie stays off. The planner-free form of H-HACT2-18 stands as it is, with its distance from the human's path as its known price.
 * B gets a mark of its own in the card for the one navtest reading that H-HACT2-18 owes (`PREREG_HACT2U.md`).
-* Every form in this line moves the score by less than half a point. The lever left on these plans is training on them: no plan of this kind was ever in HAct 2's training. It needs the PI's go.
+* Every form in this line moves the score by less than half a point. The lever named in the earlier cards, training on such plans, was checked for its promise first: section 5 says it has little. No training is asked for.
+
+## 5. Would training on its own plans help? (diagnosis, no card, nothing chosen)
+
+The earlier cards name it as the lever left, because no plan of this kind was ever in HAct 2's training. If that hurt, HAct 2 would judge them worse than the planner's. MEASURED on the 474 scenes of D that all these tests leave out, every one of the 447 plans scored by the official scorer, Bf0, no ranking (`read/H2_OWN_KNOW.{txt,json}`, `thor/own_know.py`):
+
+| | plans through its own goals (149) | the planner's (149) | fixed shapes (149) |
+|---|---|---|---|
+| order of plans by no collision / on the road / time to collision (AUC) | 0.968 / 0.981 / 0.957 | 0.956 / 0.993 / 0.949 | 0.955 / 0.990 / 0.949 |
+| no collision among the 16 it likes best: said, true | 99.7 %, 99.0 % | 99.5 %, 99.0 % | 94.2 %, 92.6 % |
+| on the road: said, true | 99.2 %, 98.8 % | 98.7 %, 98.1 % | 95.2 %, 93.9 % |
+| time to collision: said, true | 97.5 %, 95.9 % | 97.1 %, 95.7 % | 87.2 %, 85.2 % |
+| score of the pick | 94.7 [93.5, 95.8] | 93.8 [92.3, 95.2] | 92.4 [90.4, 94.2] |
+| best plan there is | 99.2 | 99.2 | 98.5 |
+
+It judges its own plans as well as the planner's, and is over-sure of its favourites by the same 0.4 to 1.7 points in both. So training on them has little to repair, and about 3.5 hours of labels and 2.5 hours of the graphics card are not asked for. **What separates the pick (94.6 from all 447) from the best plan (99.8) is what HAct 2 does not know about the scene, not where the plans come from.** The arms already queued work on that: more scenes (Zf0, Sa0), longer horizons and labels (Jf0), a latent space per level.
