@@ -1156,3 +1156,11 @@
 * `RESULTS_HACT2W.md`, `read/EGO_TF0.txt`, `read/EGO_LEAN.txt`: card H-HACT2-22 is read in full. Marks 1, 2, 4 pass; 3 and 5 fail as written, with both models. Without acceleration and yaw rate the picks lose 1.77 points, 57 % of it where the driver brakes, mostly in the distance to others.
 * Next lever: hide the own motion in a share of the training scenes (acceleration and yaw rate always, speed in half). New trainer option and a training: the PI was asked on 2026-12-28 together with the six cameras; no answer yet.
 * Running: Jf0 (step 4,800 of 5,186 at 12:05Z), simulated scenes H-HACT2-24 (encoder at 1,320 of 1,821 pictures per part), the download (24 of 200 archives cut, waiting for the graphics card after Jf0).
+
+## 2026-12-28T1345Z: joint arm read (hold ev)
+
+* `RESULTS_HACT2P.md`: `ZZJOINTREAD A:FAIL B:pass C:pass D:pass E:FAIL F:pass`. Tf0 stays, no navtest read with Jf0. The families and the losses are in `read/H2_FAMILIES_R1_JF0.txt`, `read/H2_LIMITS_JF0.txt`.
+* The reading stopped once for want of `work2/p_r1/frames.json`; made by `thor/mk_frames_r1.py`. Keep that file: every arm that reads its own pictures needs it on R1.
+* `chain_own3.sh` runs now (log `chain_own.out`, first try in `chain_own.try1.out`): arm Ft0 on Tf0's recipe, because mark A failed. It gives way to the download's planner step (`WANT_OPEN`, 27 archives, about 4,000 moments).
+* Running on the processor: navtest without the planner (`p/nt_free_Tf0.out`, about 15:00Z plus the official scoring), simulated scenes (`p/y/y_run.out`). `work_nt/p2_Tf0` (7.4 GB) can go when the first of them is read.
+* The six-camera draft now leaves the augmented set out and hides the own motion with a learned "not given" value. The PI was asked; no answer yet.

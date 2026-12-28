@@ -35,6 +35,8 @@ So 0.30 points is the most these failures can give back on this benchmark. Camer
 * **Cameras:** F0, L0, R0 at full width, L1, R1, B0: six cameras, closed to 4 degrees per seam. In training a random set of them, from one to six, so one set of weights serves any car. Jf0's form already takes any number of cameras with their calibration; it has never seen one to the side or the rear.
 * **Ground map:** today 2 to 94 m ahead and 23 m to each side. New: 30 m behind to 94 m ahead.
 * **Labels:** road users all around are in the recorded boxes already.
+* **Recipe (2026-12-28, after `RESULTS_HACT2P.md`):** Tf0's recipe + the levels up to 30 s + the camera sets, WITHOUT our augmented set. The joint arm Jf0 passed the camera mark but cost 0.32 points with all three additions together; leaving one out here answers half of what costs them.
+* **Own motion hidden (new option, needs the PI's go; card H-HACT2-22, "What follows a fail"):** in half of the training scenes acceleration and yaw rate are hidden, in a quarter the speed too, by a "not given" value the model learns, never by a 0, which would claim a car that neither brakes nor turns. HAct 2 loses 1.8 points without the two today, 57 % of it where the driver brakes (`RESULTS_HACT2W.md`).
 * **The planner** keeps its fixed 120 degree picture. With HAct 2's own plans (card H-HACT2-20) it drops out and the whole system takes any cameras.
 
 ## 4. Data
@@ -49,7 +51,8 @@ Navtest needs the same cameras of the test recordings, a download of its own (32
 2. **Sees around:** average precision for road users outside the 120 degrees at least 80 % of that inside, at the same distance; the map 2 s ahead better there than "nothing moves".
 3. **Any car:** the same weights with one, three, four and six cameras: each loses at most 0.5 points against six.
 4. **One fails:** any single camera missing: above the planner's own pick.
-5. Reported: the 40 scenes of section 2, lane changes, four families on R1, every separated-worse row.
+5. **Drives by the picture:** marks 3 and 5 of card H-HACT2-22 read again: without acceleration and yaw rate the picks lose at most 1.0 point (lower end), the 4 s goal follows a false speed by at most half.
+6. Reported: the 40 scenes of section 2, lane changes, four families on R1, every separated-worse row.
 
 ## 6. Expectation, written now
 
