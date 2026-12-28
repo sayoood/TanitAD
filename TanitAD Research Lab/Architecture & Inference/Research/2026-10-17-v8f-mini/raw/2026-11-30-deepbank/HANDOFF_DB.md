@@ -1083,3 +1083,11 @@
 * 23:46Z: H-HACT2-18 read on D: CARE IS BACK: YES, BETTER: NO (`RESULTS_HACT2S.md`). First try of the R1 read stopped because a numpy string went to the scorer's older Python; `free_r1.py`, `free_d.py` pass `str(...)` now, the stored scores and the marks are the same.
 * Owed: one navtest read of the planner-free form with Tf0. Its numbers per patch (`work_nt/p2_Tf0/cells.npy`) were deleted after the last read; `chain_sim.sh` makes them again if Zf0 earns its own read, else about 20 minutes of the graphics card are needed (PI).
 * Running, processor only: `p/pick_r1.py` (ways to pick from the stored scores on R1: larger price, mean over near plans, distance from own goals). Its choice is read on D under a card of its own.
+
+## 2026-12-28T0006Z: tying the pick to its own goals costs score (hold el)
+
+* H-HACT2-19 read on D: both marks missed (`RESULTS_HACT2T.md`). My first count of the distance from the human held the plan at 4 s against the human at 3 s; found before the choice, `thor/pick_far.py` has the right times.
+* H-HACT2-20 sealed 00:02Z. `p/free_nt.sh Tf0` waits detached on the Thor (processor only) until `work_nt/p2_Tf0/cells.npy` is complete; `chain_sim.sh` makes it if Zf0 earns its own navtest read. If Zf0 does not, about 20 minutes of the graphics card are needed and that is a question to the PI. Rehearsed: seams equal to the earlier read, reader gives 92.118 and 85.115 again, adopted picks of 48 scenes 100 %.
+* `free_nt.sh` clears `work_nt/p2_Tf0` and `work_nt/p2` cells after use (logged in `sim/DELETIONS.log`), because the next training needs the room.
+* Zf0 trained to step 8,742 at 23:55Z; `chain_sim.sh` reads it now.
+* Deleted on the Thor, own rehearsal files: `p/ntr1_Bf0_0.npz`, `p/ntknown.out` (1 MB).
