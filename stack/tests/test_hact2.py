@@ -558,7 +558,7 @@ def test_the_packs_spline_is_the_models():
 
 
 # ---- trainer
-ARGS = dict(around=0.0, back=0, hide=0.0, w_spread=0.0, cams=0.0, w_far=0.0, w_man=0.0, p_goal=0.0, own=0, truth=0, soft=0.0, path="drawn", ahead="middle", w_gap=0.0, older=0, eye_rank=0, eye_blocks=0, eye_lr=0.0, start="none", mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
+ARGS = dict(k_free=0, around=0.0, back=0, hide=0.0, w_spread=0.0, cams=0.0, w_far=0.0, w_man=0.0, p_goal=0.0, own=0, truth=0, soft=0.0, path="drawn", ahead="middle", w_gap=0.0, older=0, eye_rank=0, eye_blocks=0, eye_lr=0.0, start="none", mirror=0.0, turn=0.0, shift=0.0, drop=0.0, future="imagined", say="free", d=64, wm_depth=1, enc_depth=1, p_cmd=0.05, p_dir=0.05, p_hum=0.01, base_drop=0.5, w_sel=1.0, w_haz=0.2, w_occ=0.5, w_jepa=0.1, w_goal=0.1, w_ref=0.05, w_sig=1e-4, w_idm=0.02, tap="14", seed=0, passes=2, batch=4, k_top=3,
             k_rand=3, lr=1e-3, wd=0.01, warmup=2, clip=1.0, ema=0.99, precision="fp32")
 
 

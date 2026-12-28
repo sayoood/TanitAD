@@ -1211,3 +1211,10 @@
 
 * `DRAFT_CARD_HACT2O.md`: train HAct 2 on its own plans, the next lever to 95 beside more recorded moments. Labels 10.5 h on the processor (measured), training about 8 h. First step before sealing: goal error on training scenes against D. Needs the PI's go.
 * My test folder `/home/nvidia/hact/x/c2` on the Thor goes after this landing; the running files are in `/home/nvidia/hact/six/`.
+
+## 2026-12-28T1727Z: own plans: sealed card and code (hold fe)
+
+* `PREREG_HACT2O.md` sealed (sha256 beside it). Differs from the draft: own plans stand beside the planner's 48 instead of replacing half; 149 of 298 are kept and labelled; the goals are pushed out to the error of unseen scenes; the earlier diagnosis against the idea is quoted.
+* Code: `stack/scripts/hact2_free.py` (plans, score, join, look), `hact2_train.py --k-free --free-plans`, gate profile `h2-Tp0`, `stack/tests/test_hact2_free.py`.
+* On the Thor in `/home/nvidia/hact/free/`: `free_make.sh` (running; plans on the graphics card, then labels, some hours; ends ZZFREEMAKE_DONE), `chain_tp.sh` (waits for the plans, the test record and the end of `chain_own3.sh`; then launch check, training, looks, `free_judge.py`; ends ZZTP_DONE), log `/home/nvidia/hact/chain_tp.out`.
+* Rehearsal of the judge on stored numbers: `thor/free_reh.sh`; block tests of the run script 23 of 23.

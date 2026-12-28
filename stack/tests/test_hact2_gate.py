@@ -279,7 +279,7 @@ def test_the_pass_file_binds_the_pictures_where_no_numbers_are_stored(tmp_path):
     for e in (".bin", ".npz"):
         (tmp_path / f"a.pics{e}").write_bytes(b"one" + e.encode())
     json.dump({"items": [[["sim:sim", j], ["file", str(tmp_path / "a.pics"), j + 1]] for j in (-1, 0)]}, open(tmp_path / "sim" / "frames.json", "w", encoding="utf-8"))
-    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none", soft_file="none", levels="none", own_pack="none", around_files="none"))
+    a = type("A", (), dict(packs=f"{tmp_path / 'real.npz'},{tmp_path / 'sim.npz'}", cells=f"{tmp_path / 'real' / 'cells.npy'},{tmp_path / 'sim' / 'cells.npy'}", start_file="none", weights="none", soft_file="none", levels="none", own_pack="none", around_files="none", free_plans="none"))
     x = G.data_print(a)
     assert {"pack0", "pack1", "cells0", "rig0", "state0", "basis0", "rig1", "state1", "basis1", "frames1", "pictures1.0.bin", "pictures1.0.npz"} == set(x)
     (tmp_path / "a.pics.bin").write_bytes(b"two.bin")                        # one changed picture file, the same size: another data set

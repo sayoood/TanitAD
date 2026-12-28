@@ -626,7 +626,7 @@ def test_lists_that_are_partial_or_hold_scenes_of_d_or_r1_are_refused(tmp_path):
     (tmp_path / "c" / "rig.npy").write_bytes(b"r")
     np.save(tmp_path / "c" / "cells.npy", np.zeros((1, 2)))
     np.savez(tmp_path / "c" / "basis.npz", mu=np.zeros(2), v=np.zeros(2), sd=np.ones(2))
-    a = type("A", (), dict(packs=pk, cells=str(tmp_path / "c" / "cells.npy"), start_file="none", weights="none", soft_file="none", levels="none", own_pack="none", around_files=good))
+    a = type("A", (), dict(packs=pk, cells=str(tmp_path / "c" / "cells.npy"), start_file="none", weights="none", soft_file="none", levels="none", own_pack="none", around_files=good, free_plans="none"))
     x = G.data_print(a)
     assert x["around0"]["sha256"] == G.L.sha256_file(good) and x["around_archives"]["bytes"] == 3
     (tmp_path / "t.tar").write_bytes(b"other")                               # another archive under the same name
@@ -655,7 +655,7 @@ def test_each_new_option_has_its_planted_fault(tmp_path, monkeypatch):
 def test_the_three_options_are_measured_off_the_built_model(looking, ringed, monkeypatch):  # noqa: F811
     """The gate's own measurement on made-up data. Red with: rows read off the configuration, side tiles not appended, or ``no_ego`` not reaching the scores."""
     c = cfg(w_far=0.0, w_man=0.0)
-    src = ("none", "there", "none", "none", "none", "lists")
+    src = ("none", "there", "none", "none", "none", "lists", "none")
     run = lambda q: G.measure(q, looking[0], looking[1], "cpu", n=12, src=src)
     got = run(c)
     assert (got["back"], got["hide"], got["around"], got["cams"]) == (20, 0.5, 0.7, 0.5), {k: got[k] for k in ("back", "hide", "around", "cams")}
@@ -670,7 +670,7 @@ def test_the_three_options_are_measured_off_the_built_model(looking, ringed, mon
 def test_the_smoke_wants_a_gradient_for_the_new_weights_and_the_road_users_behind(looking, ringed, both, tmp_path):  # noqa: F811
     """The gate's smoke on made-up data. Red with: the rows behind or ``no_ego`` cut off the gradient, or the road users behind left out, and nothing said."""
     c = cfg(warmup=2, say="factors")
-    paths = {"packs": looking[0], "cells": looking[1], "out": str(tmp_path / "o"), "yield-file": str(tmp_path / "Y"), "start-file": "none", "weights": "there", "soft-file": "none", "levels": str(tmp_path / "lev.npz"), "own-pack": "none", "around-files": "lists"}
+    paths = {"packs": looking[0], "cells": looking[1], "out": str(tmp_path / "o"), "yield-file": str(tmp_path / "Y"), "start-file": "none", "weights": "there", "soft-file": "none", "levels": str(tmp_path / "lev.npz"), "own-pack": "none", "around-files": "lists", "free-plans": "none"}
     v = [q for k, x in {**paths, **{f.name.replace("_", "-"): str(getattr(c, f.name)) for f in dataclasses.fields(TR.FitConfig)}, "device": "cpu"}.items() for q in ("--" + k, x)]
     args = TR.parser().parse_args(v)
     a = argparse.Namespace(args=args, out=str(tmp_path), prof={"scenes": (0, 100), "max_hours": 1e9})

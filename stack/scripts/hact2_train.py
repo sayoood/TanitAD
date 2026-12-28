@@ -24,9 +24,9 @@ if os.path.dirname(HERE) not in sys.path:
 from tanitad.models import hact as H1  # noqa: E402
 from tanitad.models import hact2 as H  # noqa: E402
 
-PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file", "levels", "own-pack", "around-files")      # the last six: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
+PATHS = ("packs", "cells", "out", "yield-file", "start-file", "weights", "soft-file", "levels", "own-pack", "around-files", "free-plans")      # the last six: "none", or the checkpoint a run goes on from, the folder of the encoder that learns with it, and a teacher's beliefs (``hact2_read.py soft``)
 #: ``levels``: the files of ``hact2_levels.py``, one per pack, "-" for a pack without; ``own-pack``: the scenes of our augmented set (``hact2_own.py``); ``around-files``: the lists of side and rear pictures
-#: (``hact2_around.py list``), one per pack
+#: (``hact2_around.py list``), one per pack; ``free-plans``: plans made without the planner and how each of them ends (``hact2_free.py``), one file per pack
 MODEL = ("future", "say", "path", "ahead", "d", "wm_depth", "enc_depth", "p_cmd", "p_dir", "p_hum", "base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "mirror", "turn", "shift", "drop", "older", "eye_rank", "eye_blocks", "w_gap", "truth", "soft", "cams", "w_far", "w_man", "p_goal", "w_spread", "back", "hide", "around")
 
 
@@ -79,6 +79,7 @@ class FitConfig:
     batch: int
     k_top: int
     k_rand: int
+    k_free: int                # plans of HAct 2's own making beside the planner's, per scene: a third of them those it liked best, the rest drawn
     lr: float
     wd: float
     warmup: int
@@ -139,7 +140,7 @@ def cells_record(cells: str) -> dict:
 class Scenes:
     """Packed sets on the device; ``cells`` = one cell file for all packs, or one per pack. ``batch(rows, cols)`` gives what ``HAct2.loss`` reads; ``cols`` [B, K] = which plans, None = all 149."""
 
-    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True, truth: int = 0, soft: str = "none", levels: str = "none", cams: bool = False, around: str = "none", back: int = 0):
+    def __init__(self, packs: str, cells: str, device: str, limit: int = 0, older: int = 0, pictures: str = "none", stored: bool = True, truth: int = 0, soft: str = "none", levels: str = "none", cams: bool = False, around: str = "none", back: int = 0, free: str = "none"):
         """``pictures``: the folder of the encoder that looks at the pictures themselves while training (:func:`see`); the stored numbers are then needed only for comparison (``stored``)."""
         zs = [np.load(p) for p in packs.split(",")]
         if older and not all("older" in z.files and z["older"].shape[1] == older for z in zs):
@@ -174,6 +175,7 @@ class Scenes:
                 if not np.array_equal(q["token"][:n], A["token"]) or not limit and len(q["token"]) != n:
                     raise SystemExit("ZZREFUSE_soft: the teacher's beliefs are about other scenes")
                 self.soft = (to(q["haz"][:n], torch.float16), to(q["p_ref"][:n]))
+        self.free = None if free == "none" else free_plans(free.split(","), [cut_(z["token"], limit) if len(zs) == 1 else z["token"] for z in zs], A["ref"], limit, device)
         rows = A["frames"]
         if older:                                                          # their rows stand behind the scene's own
             O = {k: cut(np.concatenate([z[k] for z in zs])) for k in ("older", "older_pose")}
@@ -218,12 +220,15 @@ class Scenes:
 
     def choose(self, rows: torch.Tensor, k_top: int, k_rand: int, g: torch.Generator) -> torch.Tensor:
         """The ``k_top`` best plans by the planner's own key plus ``k_rand`` drawn from the rest it keeps."""
-        key = self.key[rows]
-        top = key.topk(k_top, -1).indices
-        r = torch.rand(key.shape, generator=g, device=key.device, dtype=torch.float64).masked_fill(~self.ok[rows], -1.0).scatter(1, top, -2.0)
-        return torch.cat([top, r.topk(k_rand, -1).indices], 1)
+        return best_and_drawn(self.key[rows], self.ok[rows], k_top, k_rand, g)
 
-    def batch(self, rows: torch.Tensor, cols: torch.Tensor | None = None, frames: int = len(H.FRAME_T)) -> dict:
+    def choose_free(self, rows: torch.Tensor, k: int, g: torch.Generator) -> torch.Tensor:
+        """``k`` plans of HAct 2's own making: a third of them the best by its own score at the time they were made, the rest drawn."""
+        key = self.free["key"][rows]
+        return best_and_drawn(key, torch.ones_like(key, dtype=torch.bool), k // 3, k - k // 3, g)
+
+    def batch(self, rows: torch.Tensor, cols: torch.Tensor | None = None, frames: int = len(H.FRAME_T), free: torch.Tensor | None = None) -> dict:
+        """``free`` [B, K]: which plans of its own making stand behind the planner's. They have no planner's ranking: theirs is 0, what a hidden ranking is, and what every plan has when HAct 2 drives without the planner."""
         take = lambda x: x[rows] if cols is None else x[rows].gather(1, cols.view(*cols.shape, *[1] * (x.dim() - 2)).expand(*cols.shape, *x.shape[2:]))
         has = self.frames[rows][:, :frames] >= 0
         sl = self.slot[rows][:, :frames].clamp_min(0)
@@ -246,13 +251,43 @@ class Scenes:
             old["cams"] = one_camera(c, rig, has)
         if self.around is not None and self.back:
             old["rear"] = self.around.rear(rows)
-        return dict(**old, cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc),
-                    t_fail=take(self.t_fail), prog=take(self.prog), ref=self.ref[rows], com=t[..., 3], cand_ok=take(self.ok).float(), log_xy=self.log_xy[rows], log_ok=self.log_ok[rows],
-                    box=self.box[rows], box_t=self.box_t[rows], box_ok=self.box_ok[rows], kind=self.kind[rows], terms=t)
+        plans = dict(cand=take(self.cand), base=take(self.base), off_cmd=take(self.off_cmd), pdms=take(self.pdms), ddc=take(self.ddc), t_fail=take(self.t_fail), prog=take(self.prog), com=t[..., 3], cand_ok=take(self.ok).float(), terms=t)
+        if free is not None:
+            f = {k: v[rows].gather(1, free.view(*free.shape, *[1] * (v.dim() - 2)).expand(*free.shape, *v.shape[2:])) for k, v in self.free.items() if k != "key"}
+            f.update(com=f["terms"][..., 3], base=torch.zeros_like(f["pdms"]), cand_ok=torch.ones_like(f["pdms"]))
+            plans = {k: torch.cat([v, f[k].to(v)], 1) for k, v in plans.items()}
+        return dict(**old, cells=c, has=has, rig=rig, pose=self.pose[rows], nav=self.nav[rows], ego=self.ego[rows], **plans, ref=self.ref[rows], log_xy=self.log_xy[rows], log_ok=self.log_ok[rows],
+                    box=self.box[rows], box_t=self.box_t[rows], box_ok=self.box_ok[rows], kind=self.kind[rows])
 
 
 def cut_(x, limit: int):
     return x[:limit] if limit else x
+
+
+def best_and_drawn(key: torch.Tensor, ok: torch.Tensor, best: int, drawn: int, g: torch.Generator) -> torch.Tensor:
+    """[B, best + drawn]: the plans with the highest ``key``, then plans drawn from the others that are ``ok``."""
+    top = key.topk(best, -1).indices
+    r = torch.rand(key.shape, generator=g, device=key.device, dtype=torch.float64).masked_fill(~ok, -1.0).scatter(1, top, -2.0)
+    return torch.cat([top, r.topk(drawn, -1).indices], 1)
+
+
+def free_plans(files: list, tokens: list, ref: np.ndarray, limit: int, device: str) -> dict:
+    """The plans of ``hact2_free.py`` and their labels, one file per pack; refused when they are about other scenes, or when the reference driver of their scores drove another distance than the pack's."""
+    if len(files) != len(tokens):
+        raise SystemExit("ZZREFUSE_free: one file of free plans per pack")
+    out = []
+    for f, tok in zip(files, tokens):
+        with np.load(f) as z:
+            if not np.array_equal(z["token"][:len(tok)], tok) or not limit and len(z["token"]) != len(tok):
+                raise SystemExit(f"ZZREFUSE_free: {f} is about other scenes")
+            out.append({k: z[k][:len(tok)] for k in ("fan", "key", "terms", "t_fail", "ddc", "prog", "ref", "off_cmd")})
+    A = {k: cut_(np.concatenate([q[k] for q in out]), limit) for k in out[0]}
+    if float(np.abs(A.pop("ref") - ref).max()) > 1e-3:
+        raise SystemExit("ZZREFUSE_free: scored against another reference driver than the pack's")
+    to = lambda x, dt=torch.float32: torch.as_tensor(np.asarray(x)).to(device, dt)
+    t = to(A["terms"])
+    cand = torch.cat([H1.resample_knots(torch.from_numpy(A["fan"][i:i + 4096].astype(np.float32))).to(device) for i in range(0, len(t), 4096)])
+    return dict(cand=cand, key=to(A["key"]), terms=t, pdms=t[..., 0] * t[..., 1] * (5 * t[..., 4] + 5 * t[..., 2] + 2 * t[..., 3]) / 12, t_fail=to(A["t_fail"], torch.int16), ddc=to(A["ddc"]), prog=to(A["prog"]), off_cmd=to(A["off_cmd"]))
 
 
 LEV = {"far_xy": torch.float32, "far_v": torch.float32, "far_ok": torch.bool, "next_id": torch.long, "next_t": torch.float32, "next_m": torch.float32, "light": torch.long, "light_m": torch.float32, "lat": torch.long, "lat_lc": torch.bool, "lon": torch.long}
@@ -674,7 +709,7 @@ def train_step(m, opt, ema, data: Scenes, c: FitConfig, step: int, observe=None,
         _ord.update(k=(data.n, c.seed, c.batch, ep), v=order(data.n, c, ep))
     rows = _ord["v"][i * c.batch:(i + 1) * c.batch].to(data.device)
     g = torch.Generator(device=data.device).manual_seed(7_919 * (step + 1) + c.seed)
-    b = data.batch(rows, data.choose(rows, c.k_top, c.k_rand, g), 2 if c.future == "copy" else len(H.FRAME_T))
+    b = data.batch(rows, data.choose(rows, c.k_top, c.k_rand, g), 2 if c.future == "copy" else len(H.FRAME_T), data.choose_free(rows, c.k_free, g) if c.k_free else None)      # drawn after the planner's plans, whose draw stays what it was
     if c.back and "rear" not in b:
         raise SystemExit("ZZREFUSE_rear: rows behind the car without the road users recorded far behind would learn an empty road")
     if c.eye_rank:                                                         # before the step's own random stream is set: building the encoder draws numbers, and it is built at the first step after every start
@@ -776,7 +811,9 @@ def run(a, observe=None) -> dict:
         raise SystemExit("ZZREFUSE_levels: --levels and --own-pack name files, and only a run that learns from them has them; both new sets of pictures need the encoder that looks while training")
     if (c.around > 0 or c.back > 0) != (a.around_files != "none"):
         raise SystemExit("ZZREFUSE_around: --around-files names the side pictures and the road users far behind, and only a run that looks around or has rows behind has them")
-    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank, truth=c.truth, soft=a.soft_file, levels=a.levels, cams=c.cams > 0, around=a.around_files, back=c.back)
+    if (c.k_free > 0) != (a.free_plans != "none") or c.k_free and (c.soft > 0 or c.k_free < 3):
+        raise SystemExit("ZZREFUSE_free: --free-plans names plans made without the planner, and only a run that learns from them (three or more per scene) has them; a teacher has no beliefs about them")
+    data = Scenes(a.packs, a.cells, a.device, older=c.older, pictures=a.weights, stored=not c.eye_rank, truth=c.truth, soft=a.soft_file, levels=a.levels, cams=c.cams > 0, around=a.around_files, back=c.back, free=a.free_plans)
     data.own = Own(a.own_pack, a.device) if c.own else None
     m, opt, ema = build(c, a.device, a.start_file, data.basis)
     if c.start != "none" and torch.load(a.start_file, map_location="cpu", weights_only=False)["cells"]["directions"] != rec["directions"]:
