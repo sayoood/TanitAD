@@ -714,7 +714,7 @@ def twin(tmp_path, tree, name, packs, cells, basis, extra):
     (tmp_path / "twin.py").write_text(TWIN, encoding="utf-8")
     out = str(tmp_path / f"{name}.pt")
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(q for q in os.environ.get("PYTHONPATH", "").split(os.pathsep) if q and not os.path.realpath(q).startswith((os.path.realpath(os.path.dirname(STACK)), os.path.realpath(BASE))))}
-    r = subprocess.run([sys.executable, str(tmp_path / "twin.py"), tree, os.path.join(STACK, "tests"), out, packs, cells, basis, json.dumps(extra)], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run([sys.executable, str(tmp_path / "twin.py"), tree, os.path.join(STACK, "tests"), out, packs, cells, basis, json.dumps(extra)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
     assert r.returncode == 0, r.stderr[-3000:]
     return torch.load(out, weights_only=False)
 

@@ -121,7 +121,7 @@ def recording(tmp, pictures=True, gap_us=500000, drop=(), names=("rec",), psi=0.
                 i = tarfile.TarInfo("cam_000/" + name)
                 i.size = len(d)
                 f.addfile(i, io.BytesIO(d))
-        with open(os.path.join(tars, "cam_000.json"), "w") as f:
+        with open(os.path.join(tars, "cam_000.json"), "w", encoding="utf-8") as f:
             json.dump({"recordings": list(names), "broken": 0}, f)
     pack = os.path.join(tmp, "pack.npz")
     np.savez(pack, token=np.array(tokens), log=np.array(list(names)), box_t=np.ones((len(names), len(D2.T_BOX)), bool))
@@ -448,7 +448,7 @@ REAL, PACKS = "/home/nvidia/hact/open/around", ["/home/nvidia/hact/work2/pack2_%
 def test_real_archives(tmp_path):
     here = set()
     for j in glob.glob(REAL + "/*.json"):
-        here |= set(json.load(open(j))["recordings"])
+        here |= set(json.load(open(j, encoding="utf-8"))["recordings"])
     rows, token = [], None
     for pack in PACKS:
         with np.load(pack) as z:

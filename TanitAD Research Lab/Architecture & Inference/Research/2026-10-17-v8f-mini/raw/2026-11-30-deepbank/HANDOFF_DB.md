@@ -1194,3 +1194,8 @@
 * `RESULTS_HACT2U.md`: P (no planner) 93.10, B (all plans) 93.32, adopted form 92.12. Both marks pass; a second program agrees. PI decision open: drive alone (P) or keep the planner's plans beside (B).
 * The encoder's numbers of the navtest pictures (`work_nt/p2_Tf0/cells.npy`, 7.4 GB) are not needed any more and go; 20 minutes of the graphics card make them again.
 * `ship_six.sh`, `suite_six.sh`: tree `2d4d2bebf72d` is on the Thor (hash checked), its test record runs.
+
+## 2026-12-28T1623Z: test files name their encoding (hold fb)
+
+* The test record of 2d4d2beb was red in one repository-wide test (`test_text_encoding_is_explicit`): three lines of the new test files opened text without naming the encoding. All of HAct 2's own tests were green in it. Fixed; no line of the model, the trainer, the reader or the launch check changed.
+* `COMMIT.six` moves to this commit; its test record runs again.
