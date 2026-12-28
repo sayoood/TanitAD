@@ -14,6 +14,9 @@ verdicts go up. From v8F: multi-step rollouts, SIGReg against collapse, inverse 
 Against learning scenes by heart (``mirror``, ``turn``, ``shift``, ``drop``; training only): on scenes it was trained on, the first model kept its distance in 99.1 % of its picks, on new drives in 95.0 %.
 
 Inference reads: two image frames, the camera, the turn command, measured ego motion, the plans and the planner's key. Labels, later frames and boxes are read by :meth:`HAct2.loss` only.
+
+Three options for a car with cameras all around (off by default, and then nothing here differs): ``back`` rows of the ground map behind the car (``nx`` stays the rows ahead); ``hide``, the share of training
+scenes whose own motion is replaced by learned "not given" numbers; ``around``, the share of training steps that see side and rear pictures as further tiles.
 """
 from __future__ import annotations
 
@@ -106,6 +109,9 @@ class HAct2Config:
     p_goal: float = 0.0              # price per metre by which a plan ends farther from the tactical goal than :data:`FREE`, in points of the score / 100; a rule of the pick, never of the labels
     w_spread: float = 0.0            # above 0: every level predicts in a latent space of its OWN, as H-JEPA does, not in the one space of picture features: what it makes of the later picture is its target, both sides learn; the value is the weight of the term that keeps each space spread out
     w_gap: float = 0.0               # how many metres a plan leaves to the nearest road user at every step (a label from the recorded boxes; at inference it is only predicted)
+    back: int = 0                    # rows of the ground map behind the car, a multiple of 4; the ``nx`` rows ahead stay where they are, after these
+    hide: float = 0.0                # share of TRAINING scenes whose own motion is hidden: in all of them acceleration and yaw rate, in half of them the speed too
+    around: float = 0.0              # share of TRAINING steps that look around: further tiles of side and rear cameras in the set (needs ``cams``)
 
     def __post_init__(self):
         if self.future not in FUTURE_MODES:
@@ -134,26 +140,48 @@ class HAct2Config:
             raise ValueError("p_goal is a price beside the predicted factors")
         if self.nx % 2 or self.ny % 2 or self.d % 32:
             raise ValueError("the strategic map halves nx and ny; d is a multiple of 32 (attention heads)")
+        if self.back < 0 or self.back % 4 or self.back and self.truth:
+            raise ValueError("back is a multiple of 4 rows, and a teacher's map has no rows behind the car")
+        if not 0 <= self.hide <= 1 or self.hide and (self.path == "driven" or self.older):
+            raise ValueError("hide is a share; a hidden motion cannot drive a plan and is given away by the places of older pictures")
+        if not 0 <= self.around <= 1 or self.around and not self.cams:
+            raise ValueError("around is a share of the steps, and side pictures join a set of cameras (cams)")
 
 
 # ---- the ground map: rows ahead with growing spacing, columns across; u in [0, nx], w in [-ny/2, ny/2]
 X0, AX, BX, AY, BY = 2.0, 1.2, 0.0275, 1.2, 0.06
 
 
-def ground_cells(nx: int, ny: int) -> Tensor:
-    """[nx, ny, 2]: the place (metres ahead, left) of every cell centre."""
+def ground_cells(nx: int, ny: int, back: int = 0) -> Tensor:
+    """[back + nx, ny, 2]: the place (metres ahead, left) of every cell centre. Row ``back`` is the nearest row ahead; the ``back`` rows before it lie behind, the farthest first, spaced as those ahead."""
     u, w = torch.arange(nx) + 0.5, torch.arange(ny) + 0.5 - ny / 2
     x, y = X0 + AX * u + BX * u * u, torch.sign(w) * (AY * w.abs() + BY * w * w)
+    if back:
+        a = torch.arange(back - 1, -1, -1) + 0.5
+        x = torch.cat([X0 - (AX * a + BX * a * a), x])
     return torch.stack(torch.meshgrid(x, y, indexing="ij"), -1)
 
 
-def ground_uv(p: Tensor, nx: int, ny: int) -> tuple[Tensor, Tensor]:
-    """Places ``p`` [..., 2] (metres) -> where ``grid_sample`` finds them in the map (column, row in -1 .. 1) and whether they lie on it."""
+def ground_uv(p: Tensor, nx: int, ny: int, back: int = 0) -> tuple[Tensor, Tensor]:
+    """Places ``p`` [..., 2] (metres) -> where ``grid_sample`` finds them in the map (column, row in -1 .. 1) and whether they lie on it. ``back``: the map has that many rows behind, before its ``nx`` rows ahead."""
     x, y = p[..., 0] - X0, p[..., 1]
-    u = (-AX + (AX * AX + 4 * BX * x.clamp_min(-AX * AX / (4 * BX) + 1e-3)).sqrt()) / (2 * BX)
+    if back:
+        u = torch.sign(x) * (-AX + (AX * AX + 4 * BX * x.abs()).sqrt()) / (2 * BX)
+    else:
+        u = (-AX + (AX * AX + 4 * BX * x.clamp_min(-AX * AX / (4 * BX) + 1e-3)).sqrt()) / (2 * BX)
     w = torch.sign(y) * (-AY + (AY * AY + 4 * BY * y.abs()).sqrt()) / (2 * BY)
-    g = torch.stack([w / (ny / 2), u / nx * 2 - 1], -1)
+    g = torch.stack([w / (ny / 2), (u + back) / (nx + back) * 2 - 1 if back else u / nx * 2 - 1], -1)
     return g.clamp(-1, 1), (g.abs() <= 1).all(-1)
+
+
+def motion_hidden(no_ego_of: Tensor) -> Tensor:
+    """[B, 2] (speed hidden, acceleration and yaw rate hidden) -> [B, 3] which of the three numbers of ``ego`` are hidden."""
+    return torch.stack([no_ego_of[:, 0], no_ego_of[:, 1], no_ego_of[:, 1]], 1).bool()
+
+
+def motion_for_places(ego: Tensor, no_ego_of: Tensor | None) -> Tensor:
+    """What geometry may know of the car's own motion: a hidden number is 0, never the true value."""
+    return ego if no_ego_of is None else torch.where(motion_hidden(no_ego_of), torch.zeros_like(ego), ego)
 
 
 def project(p: Tensor, z: Tensor, rig: Tensor) -> tuple[Tensor, Tensor]:
@@ -206,7 +234,7 @@ def mirrored(b: dict, w: Tensor) -> dict:
         v[list(i)] = -1
         return pick(x, x * v)
     return {**b, "cells": pick(b["cells"], b["cells"].flip(-1)), "rig": neg(b["rig"], 0, 4, 5, 6, 10), "pose": neg(b["pose"], 1, 2), "ego": neg(b["ego"], 2), "nav": pick(b["nav"], b["nav"][:, [2, 1, 0, 3]]),
-            "cand": neg(b["cand"], 1), "log_xy": neg(b["log_xy"], 1), "box": neg(b["box"], 1, 2),
+            "cand": neg(b["cand"], 1), "log_xy": neg(b["log_xy"], 1), "box": neg(b["box"], 1, 2), **({"rear": {**b["rear"], "box": neg(b["rear"]["box"], 1, 2)}} if "rear" in b else {}),
             **({"cells_old": pick(b["cells_old"], b["cells_old"].flip(-1)), "rig_old": neg(b["rig_old"], 0, 4, 5, 6, 10), "pose_old": neg(b["pose_old"], 1, 2)} if "cells_old" in b else {})}
 
 
@@ -390,6 +418,7 @@ class PlanRead(nn.Module):
     def __init__(self, c: HAct2Config, lv: int):
         super().__init__()
         self.t = READ_T[lv]
+        self.nx, self.ny, self.back = c.nx, c.ny, c.back
         self.ahead = AHEAD[c.ahead]
         self.n_pt = len(CAR) + len(self.ahead)
         d_pt = c.d + c.d_cell + self.n_pt + 2 + 2 + 1 + 6 + c.n_ego
@@ -418,7 +447,7 @@ class PlanRead(nn.Module):
             loc = torch.cat([car.expand(b, k, s, len(CAR), 2), ahead], -2)   # [B, K, S, P, 2] in the car's frame
             co, si = torch.cos(pose[..., 2])[..., None], torch.sin(pose[..., 2])[..., None]
             pt = torch.stack([pose[..., 0:1] + co * loc[..., 0] - si * loc[..., 1], pose[..., 1:2] + si * loc[..., 0] + co * loc[..., 1]], -1)
-            g1, on = ground_uv(pt, 40, 24)
+            g1, on = ground_uv(pt, self.nx, self.ny, self.back)
             m = F.grid_sample(maps.float().flatten(0, 1), g1.transpose(1, 2).reshape(b * s, k, N_PT, 2), mode="bilinear", padding_mode="border", align_corners=False)
             m = m.reshape(b, s, -1, k, N_PT).permute(0, 3, 1, 4, 2) * on[..., None]
             at = pt.reshape(b, -1, 2) if f is None else into(f, pt.reshape(b, -1, 2))
@@ -507,12 +536,13 @@ class HAct2(nn.Module):
         super().__init__()
         self.cfg = c = cfg
         d = c.d
-        self.register_buffer("cell_xy", ground_cells(c.nx, c.ny).float(), persistent=False)
+        rows = c.back + c.nx                                                 # of the ground map: behind, then ahead
+        self.register_buffer("cell_xy", ground_cells(c.nx, c.ny, c.back).float(), persistent=False)
         self.register_buffer("h_m", torch.tensor(HEIGHTS), persistent=False)
         self.emb = nn.Sequential(nn.Conv2d(len(HEIGHTS) * (c.d_cell + 1), 2 * d, 1), nn.GELU(), nn.Conv2d(2 * d, d, 1))
         self.no_prev = nn.Parameter(torch.zeros(d))
-        self.pos = nn.Parameter(torch.randn(d, c.nx, c.ny) * 0.02)
-        self.pos_s = nn.Parameter(torch.randn(d, c.nx // 2, c.ny // 2) * 0.02)
+        self.pos = nn.Parameter(torch.randn(d, rows, c.ny) * 0.02)
+        self.pos_s = nn.Parameter(torch.randn(d, rows // 2, c.ny // 2) * 0.02)
         d_e = c.n_ego + c.n_nav
         self.fuse = nn.Conv2d(3 * d, d, 1)
         self.enc = nn.ModuleList(Block(d, d_e, c.drop) for _ in range(c.enc_depth))
@@ -560,6 +590,23 @@ class HAct2(nn.Module):
             self.keep = nn.ModuleList(nn.Conv2d(q, 3, 1) for q in OWN_D)     # those numbers must tell where road users are at that later time: a space that holds only what never changes in a scene (weather, buildings) cannot
             for k in self.keep:
                 nn.init.constant_(k.bias, -4.0)
+        if c.hide:                                                           # "not given", in the units of ``ego``: starts at numbers no drive has, 3 m/s backwards at 4.5 m/s2 (no draw, so every other weight starts as without it)
+            self.no_ego = nn.Parameter(torch.tensor([-0.3, 1.5, 1.5]))
+
+    def motion_as_said(self, ego: Tensor, no_ego_of: Tensor | None) -> Tensor:
+        """What a network may read of the car's own motion: a hidden number is replaced by the learned "not given" one."""
+        if no_ego_of is None:
+            return ego
+        if not hasattr(self, "no_ego"):
+            raise ValueError("this model never learned to do without the car's own motion (hide is 0)")
+        return torch.where(motion_hidden(no_ego_of), self.no_ego.to(ego), ego)
+
+    def draw_hidden(self, n: int, device) -> Tensor | None:
+        """Training: which of ``n`` scenes lose their motion, [n, 2] as :meth:`score` takes it. One draw r per scene: r < hide / 2 all three numbers, r < hide acceleration and yaw rate."""
+        if not self.cfg.hide:
+            return None
+        r = torch.rand(n, device=device)
+        return torch.stack([r < self.cfg.hide / 2, r < self.cfg.hide], 1)
 
     # -- states -------------------------------------------------------------------------------------------------------------------------------------
     def look(self, cells: Tensor, rig: Tensor, pose: Tensor, f: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -572,8 +619,8 @@ class HAct2(nn.Module):
             g, vis = project(p.repeat(1, len(HEIGHTS), 1), self.h_m.repeat_interleave(n), rig.float())
             x = F.grid_sample(cells.float(), g.reshape(m, len(HEIGHTS), n, 2), mode="bilinear", padding_mode="border", align_corners=False)     # [M, d_cell, 3, N]
             vis = vis.reshape(m, 1, len(HEIGHTS), n).float()
-            x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.nx, c.ny)
-        return self.emb(x), vis.reshape(m, len(HEIGHTS), c.nx, c.ny)[:, :1]
+            x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.back + c.nx, c.ny)
+        return self.emb(x), vis.reshape(m, len(HEIGHTS), c.back + c.nx, c.ny)[:, :1]
 
     def from_cams(self, t: dict, b: int, p: Tensor, z: Tensor) -> tuple[Tensor, Tensor]:
         """Places ``p`` [P, N, 2] (each in the frame of the car when its camera looked) at heights ``z`` [N], asked of all cameras of their scene: ``t`` = tiles ``cells`` [P, d_cell, 26, 64], ``ok`` [P, 26, 64] = patches that
@@ -596,8 +643,8 @@ class HAct2(nn.Module):
             n = p.shape[1]
             x, vis = self.from_cams(t, m, p.repeat(1, len(HEIGHTS), 1), self.h_m.repeat_interleave(n))
             x, vis = x.reshape(m, -1, len(HEIGHTS), n), vis.reshape(m, 1, len(HEIGHTS), n).float()
-            x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.nx, c.ny)
-        return self.emb(x), vis.reshape(m, len(HEIGHTS), c.nx, c.ny)[:, :1]
+            x = torch.cat([x * vis, vis], 1).reshape(m, -1, c.back + c.nx, c.ny)
+        return self.emb(x), vis.reshape(m, len(HEIGHTS), c.back + c.nx, c.ny)[:, :1]
 
     def at_present(self, t: dict) -> dict:
         """The cameras' present pictures as the goals and the plans read them: with the direction every patch looks in. ``ray_at`` = its place in the goals' table of directions (a front view of 120 degrees), ``ray`` = what lies beyond it."""
@@ -636,7 +683,7 @@ class HAct2(nn.Module):
     def states(self, e: Tensor, has_prev: Tensor, cond: Tensor, more: Tensor | None = None) -> list:
         """Embedded frames ``e`` [B, 2, d, nx, ny] (0.5 s ago, now), both on the ground map of t0: what stands still coincides, what moves does not. -> maps of O, T, S"""
         a, b = e[:, 1], torch.where(has_prev[:, None, None, None].bool(), e[:, 0], self.no_prev[None, :, None, None].to(e))
-        flat, hw = (lambda x: x.flatten(2).transpose(1, 2)), (self.cfg.nx, self.cfg.ny)
+        flat, hw = (lambda x: x.flatten(2).transpose(1, 2)), (self.cfg.back + self.cfg.nx, self.cfg.ny)
         z = self.fuse(torch.cat([a, b, a - b], 1)) + self.pos
         z = flat(z if more is None else z + more)
         for k in self.enc:
@@ -656,22 +703,25 @@ class HAct2(nn.Module):
         return fut, g, typed
 
     # -- plans ----------------------------------------------------------------------------------------------------------------------------------------
-    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, truth: Tensor | None = None, cams: dict | None = None, off: tuple = (), swap: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
+    def score(self, cells: Tensor, rig: Tensor, has_prev: Tensor, nav: Tensor, ego: Tensor, cand: Tensor, base: Tensor, off_cmd: Tensor, *, older: tuple | None = None, truth: Tensor | None = None, cams: dict | None = None, off: tuple = (), swap: Tensor | None = None, no_ego_of: Tensor | None = None, _e=None, _f: Tensor | None = None) -> dict:
         """cells [B, 2, d_cell, 26, 64] (0.5 s ago, now), rig [B, 2, 12], cand [B, K, 12, 2] metres every 0.5 s, base [B, K] the planner's key standardised over all plans of the scene,
         off_cmd [B, K] 1 = the plan's own shape does not follow the turn command (a rule on plan and command, no label). ``off``: levels whose say is removed. ``swap`` [B]: scenes whose imagined future is read instead. ``older``: pictures, camera, car's places and what is there, as :meth:`before` takes them.
         ``cams``: the scene seen by a set of cameras in place of ``cells`` and ``rig`` (then None): tiles as in :meth:`from_cams` with ``frame`` [P] = 0 the picture of 0.5 s ago, 1 the present one.
-        ``_f`` [B, 3]: the ground map lies there (metres ahead, left, turn) instead of in the car's frame; training lays scenes out anew with it, the reader looks at one scene in several layouts."""
+        ``_f`` [B, 3]: the ground map lies there (metres ahead, left, turn) instead of in the car's frame; training lays scenes out anew with it, the reader looks at one scene in several layouts.
+        ``no_ego_of`` [B, 2] bool = (speed hidden, acceleration and yaw rate hidden): every network reads the learned "not given" numbers in their place, geometry reads 0, and a plan whose speed is hidden starts at
+        its own first speed. Only for a model that learned to (``hide``)."""
         c = self.cfg
         b, k = base.shape
-        cond = torch.cat([ego, nav], -1)
+        said, placing = self.motion_as_said(ego, no_ego_of), motion_for_places(ego, no_ego_of)
+        cond = torch.cat([said, nav], -1)
         if (cams is None) != (c.cams == 0):
             raise ValueError("a model for sets of cameras gets its pictures as such a set, and no other model does")
         now = cells[:, 1] if cams is None else self.at_present(cams)
         if _e is None and cams is not None:
-            pose = past_pose(ego)[cams["scene"]] * (cams["frame"] == 0)[:, None]
+            pose = past_pose(placing)[cams["scene"]] * (cams["frame"] == 0)[:, None]
             _e = self.look_set({**cams, "scene": cams["scene"] * 2 + cams["frame"], "pose": pose}, 2 * b, None if _f is None else _f.repeat_interleave(2, 0))[0].unflatten(0, (b, 2))
         if _e is None:
-            pose = torch.stack([past_pose(ego), torch.zeros_like(ego)], 1)
+            pose = torch.stack([past_pose(placing), torch.zeros_like(ego)], 1)
             _e, _ = self.look(cells.flatten(0, 1), rig.flatten(0, 1), pose.flatten(0, 1), None if _f is None else _f.repeat_interleave(2, 0))
             _e = _e.reshape(b, 2, *_e.shape[1:])
         if (older is None) != (c.older == 0):
@@ -688,7 +738,10 @@ class HAct2(nn.Module):
             cand = q[..., :2]
         d = torch.diff(cand, dim=-2, prepend=torch.zeros_like(cand[..., :1, :]))
         psi, v = (_heading(d), d.norm(dim=-1) / 0.5) if q is None else (q[..., 2], q[..., 3])
-        act = plan_actions(cand.reshape(b * k, -1, 2), (ego[:, :1] * 10.0).expand(b, k).reshape(-1)).reshape(b, k, -1, 6)
+        v0 = (ego[:, :1] * 10.0).expand(b, k)
+        if no_ego_of is not None:                                            # a hidden speed: every plan starts at the speed of its own first step
+            v0 = torch.where(no_ego_of[:, :1].bool(), d[:, :, 0].norm(dim=-1).to(v0) / 0.5, v0)
+        act = plan_actions(cand.reshape(b * k, -1, 2), v0.reshape(-1)).reshape(b, k, -1, 6)
         pose = torch.cat([cand, psi[..., None], v[..., None]], -1)
         length = d.norm(dim=-1)[:, :, :8].sum(-1)                            # metres in 4 s
         if _f is not None:                                                   # the plans on a map that lies turned and moved
@@ -702,7 +755,7 @@ class HAct2(nn.Module):
             t = typed[lv].detach()
             dg = into(torch.cat([t[:, :2], t.new_zeros(b, 1)], 1), cand[:, :, at]) / 10
             rel = torch.cat([dg, dg.norm(dim=-1, keepdim=True), (v[:, :, at:at + 1] - t[:, None, 2:3]) / 10, base[..., None].clamp(-4, 4), length[..., None] / 40, off_cmd[..., None], (cand[:, :, 7, 1:2] / 10)], -1)
-            h, r, below = self.read[lv](maps[lv], now, rig[:, 1] if cams is None else None, pose[:, :, i], act[:, :, i], ego, g[lv], rel, below, _f)
+            h, r, below = self.read[lv](maps[lv], now, rig[:, 1] if cams is None else None, pose[:, :, i], act[:, :, i], said, g[lv], rel, below, _f)
             haz.append(h)
             gap += [r] if r is not None else []
             tok.append(below)
@@ -716,7 +769,7 @@ class HAct2(nn.Module):
             if "T" in off:
                 keep[1] = keep[1] * 0
             ok = torch.exp(torch.cat(keep, 2).sum(2))                        # [B, K, 4]: chance that nothing of the kind happens
-            p_ref = torch.softmax(self.ref(torch.cat([g[2].float(), ego.float()], -1)), -1)
+            p_ref = torch.softmax(self.ref(torch.cat([g[2].float(), said.float()], -1)), -1)
             prog = length.float() * torch.sigmoid(self.along(tok[2].float())[..., 0]) * 1.05
             ep = ref_belief_ep(p_ref, prog) if "S" not in off else torch.ones_like(prog)
             com = self.comfort(tok[0].float())[..., 0] + 4.0
@@ -730,7 +783,7 @@ class HAct2(nn.Module):
             else:
                 m = F.softplus(self.mix.float() + 0.0)
                 s = m[0] * base.float() + m[1] * u - m[2] * (1 - ok[..., 3]) - F.softplus(self.w_cmd(g[2].float())) * off_cmd.float() - m[3] * dist + s_res
-        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "gap": torch.cat([gap[0], gap[1][:, :, :4]], 2) if gap else None, "pose": pose, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond, "leave": leave, "levels": self.tell(g, ego)}
+        return {"score": s, "u": u, "ok": ok, "ep": ep, "com": com, "prog": prog, "length": length, "p_ref": p_ref, "haz": haz, "gap": torch.cat([gap[0], gap[1][:, :, :4]], 2) if gap else None, "pose": pose, "res": s_res, "goal": typed, "g": g, "z": z, "fut": fut, "cond": cond, "leave": leave, "levels": self.tell(g, said)}
 
     # -- training -------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -753,13 +806,13 @@ class HAct2(nn.Module):
         w = torch.exp(torch.cumsum(F.logsigmoid(-t), 2) - F.logsigmoid(-t)) * m[:, :, None, None]
         return (F.binary_cross_entropy_with_logits(x, torch.sigmoid(t), reduction="none") * w).sum() / m.sum().clamp_min(1) / len(HAZ)
 
-    def _seen(self, b: dict, f_: Tensor | None) -> tuple:
+    def _seen(self, b: dict, f_: Tensor | None, no_ego_of: Tensor | None = None) -> tuple:
         """The pictures of a training batch on the ground map of t0: what each frame shows [B, nf, d, nx, ny], where it sees the ground, which frames there are, and where the car stood."""
         c, n = self.cfg, len(b["ego"])
         nf = b["cells"].shape[1] if c.future == "imagined" else 2
         has = b["has"][:, :nf].bool()
         pose = b["pose"][:, :nf].clone()
-        pose[:, 0] = past_pose(b["ego"])                                     # the past place comes from the measured motion, as at inference
+        pose[:, 0] = past_pose(motion_for_places(b["ego"], no_ego_of))       # the past place comes from the measured motion, as at inference
         idx = has.flatten().nonzero()[:, 0]
         parts = []
         if c.cams:
@@ -783,23 +836,44 @@ class HAct2(nn.Module):
         # the world model: where road users are, now and later, and what the later frame shows
         tb = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)
         occ = occupancy(b["box"].float(), b["box_ok"], b["kind"], self.cell_xy)
+        occ_side = occ                                                       # beside and behind: with the road users farther back than the pack records (``rear``), per cell and kind the larger of both
+        if (c.back or c.around) and "rear" in b:
+            q = b["rear"]
+            occ_side = torch.maximum(occ, occupancy(q["box"].float(), q["box_ok"], q["kind"], self.cell_xy))
         fan = (self.cell_xy[..., 1].abs() < 1.8 * self.cell_xy[..., 0]).float()       # inside the camera's 120 degrees
+        ahead = (torch.arange(c.back + c.nx, device=dev) >= c.back).float()[:, None]  # the rows ahead of the car; the front part of the map loss is these alone
+        fan = fan * ahead
         fan_ = fan
         if f_ is not None:
-            q = into(f_, self.cell_xy.reshape(-1, 2)).reshape(n, 1, 1, c.nx, c.ny, 2)
-            fan_ = (q[..., 1].abs() < 1.8 * q[..., 0]).float()
+            q = into(f_, self.cell_xy.reshape(-1, 2)).reshape(n, 1, 1, c.back + c.nx, c.ny, 2)
+            fan_ = (q[..., 1].abs() < 1.8 * q[..., 0]).float() * ahead
         z, fut = o["z"], o["fut"]
+        side = None
+        if c.back or c.around:                                               # beside and behind: cells a side picture looks towards, outside the front part
+            side = self.side_cells(b.get("cams"), n, f_, dev) * (1 - (fan_.reshape(-1, c.back + c.nx, c.ny) > 0).float())
 
-        def occ_loss(maps, times):
+        def occ_loss(maps, times, cells=None):
             i = [tb.index(q) for q in times]
-            t, v = occ[:, i].float(), b["box_t"][:, i].float()
+            t, v = (occ if cells is None else occ_side)[:, i].float(), b["box_t"][:, i].float()
             x = self.occ(maps.flatten(0, 1)).float().reshape(t.shape)
-            l = F.binary_cross_entropy_with_logits(x, t, pos_weight=x.new_full((3, 1, 1), 3.0), reduction="none") * fan_
+            l = F.binary_cross_entropy_with_logits(x, t, pos_weight=x.new_full((3, 1, 1), 3.0), reduction="none") * (fan_ if cells is None else cells[:, None, None])
             part = b["kinds"][0].to(l) if "kinds" in b else None            # a set of scenes that does not name every kind says nothing about the others
-            return (l.sum((-1, -2)).mean(2) * v).sum() / v.sum().clamp_min(1) / fan.sum() if part is None else ((l.sum((-1, -2)) * part[None, None]).sum(2) / part.sum() * v).sum() / v.sum().clamp_min(1) / fan.sum()
-        lo["occ_now"] = 0.5 * (occ_loss(z[0][:, None], (0.0,)) + occ_loss(z[1][:, None], (0.0,)))
+            per = l.sum((-1, -2)).mean(2) if part is None else (l.sum((-1, -2)) * part[None, None]).sum(2) / part.sum()
+            if cells is None:
+                return (per * v).sum() / v.sum().clamp_min(1) / fan.sum()
+            return (per * v).sum() / (v * cells.sum((-1, -2))[:, None]).sum().clamp_min(1)      # a mean over the side cells of the scenes and times that count
+
+        def both(name, maps, times):
+            front = occ_loss(maps, times)
+            if side is None:
+                return front
+            lo[f"m_side_{name}"] = occ_loss(maps, times, side)
+            return front + 0.5 * lo[f"m_side_{name}"]
+        lo["occ_now"] = 0.5 * (both("occ_now_0", z[0][:, None], (0.0,)) + both("occ_now_1", z[1][:, None], (0.0,)))
+        if side is not None:
+            lo["m_side_occ_now"] = 0.5 * (lo.pop("m_side_occ_now_0") + lo.pop("m_side_occ_now_1"))
         if c.future == "imagined":
-            lo["occ_O"], lo["occ_T"] = occ_loss(fut[0], (0.5, 1.0, 1.5, 2.0)), occ_loss(fut[1], (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
+            lo["occ_O"], lo["occ_T"] = both("occ_O", fut[0], (0.5, 1.0, 1.5, 2.0)), both("occ_T", fut[1], (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
             with torch.no_grad():                                            # what "nothing moves" would score at the same times (logged, not trained)
                 lo["m_occ_T_still"] = occ_loss(z[1][:, None].expand(-1, 6, -1, -1, -1), (1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
             if c.w_spread:
@@ -820,7 +894,12 @@ class HAct2(nn.Module):
         # against collapse, the same in both arms (the two frames of inference): spread of the embedded frames, and the car's own motion readable from the two pictures, each laid out from where it was taken
         # (on the common map of t0 what stands still coincides, there is no motion left to read)
         seen = has[:, :2] & (vis[:, :2].flatten(2).sum(-1) > 0)
-        tok = e[:, :2].permute(0, 1, 3, 4, 2)[seen].flatten(0, 2)
+        if c.back:                                                           # places are drawn from the rows ahead and from places a camera saw: rows nobody ever looks at would fill the sample
+            where = vis[:, :2, 0] > 0
+            where[:, :, c.back:] = True
+            tok = e[:, :2].permute(0, 1, 3, 4, 2)[where & seen[..., None, None]]
+        else:
+            tok = e[:, :2].permute(0, 1, 3, 4, 2)[seen].flatten(0, 2)
         lo["sig"] = self.sig(tok[torch.randint(len(tok), (min(2048, len(tok)),), device=tok.device)].float())
         with torch.no_grad():
             lo["m_spread"] = tok.float().std(0).mean()                       # towards 0 = the maps collapse
@@ -835,10 +914,29 @@ class HAct2(nn.Module):
         if f_ is not None:                                                   # both maps lie at ``f_`` in their own car's frame: the motion between them, told in the maps' frame
             o0 = placed(f_, into(p0, into(f_, torch.zeros_like(p0[:, None, :2]))))[:, 0]
         t = torch.cat([o0 / 10, torch.sin(-p0[:, 2:]), torch.cos(p0[:, 2:]) - 1], -1)
-        x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()
+        x = self.idm(torch.cat([F.avg_pool2d(self.idm_in(q[:, :, c.back:]), 4).flatten(1) for q in (own, e[:, 1])], -1)).float()      # the motion head reads the rows ahead only
         lo["idm"] = ((x - t).pow(2).mean(-1) * w).sum() / w.sum().clamp_min(1)
         lo.update(self._levels(b, o["levels"]))
         return lo
+
+    @torch.no_grad()
+    def side_cells(self, t: dict | None, n: int, f: Tensor | None, device) -> Tensor:
+        """[n, rows, ny] 1 = the cell lies in the direction a side picture of the present looks: inside the columns of that tile that carry a picture, seen from the tile's own camera. ``t`` = the set of cameras, its
+        side tiles marked ``side``; None, or no such mark, = no side picture. ``f``: the map lies there."""
+        xy = self.cell_xy.reshape(-1, 2)
+        out = torch.zeros(n, len(xy), device=device)
+        if t is None or "side" not in t:
+            return out.reshape(n, self.cfg.back + self.cfg.nx, self.cfg.ny)
+        w = ((t["frame"] == 1) & t["side"].bool()).nonzero()[:, 0]
+        if len(w):
+            rig, scene = t["rig"][w].float(), t["scene"][w]
+            p = xy.expand(len(w), -1, -1) if f is None else into(f, xy)[scene]
+            q = torch.cat([p, p.new_full((len(w), len(xy), 1), ROAD_Z)], -1) - rig[:, None, 9:]
+            q = q @ rig[:, :9].reshape(-1, 3, 3)
+            col = torch.floor(((IMG_W - 1) / 2 + F_REF * torch.atan2(q[..., 0], q[..., 2]) + 0.5) / 16).long()
+            there = t["ok"][w].any(1).gather(1, col.clamp(0, GRID[1] - 1)) & (col >= 0) & (col < GRID[1])
+            out = (out.index_add(0, scene, there.float()) > 0).float()
+        return out.reshape(n, self.cfg.back + self.cfg.nx, self.cfg.ny)
 
     def _own_spaces(self, e: Tensor, vis: Tensor, has: Tensor, fut: list, occ: Tensor, b: dict) -> dict:
         """Every level predicts in its own latent space (H-JEPA): its target is what the level itself makes of the later picture. That picture alone goes in, not the motion or the command, so nothing but the picture can be in the target; the
@@ -909,14 +1007,16 @@ class HAct2(nn.Module):
                 lo["m_lat_right"], lo["m_lon_right"] = right(la, b["lat"]), right(q["lon"], b["lon"])
         return lo
 
-    def world_loss(self, b: dict) -> dict:
-        """The losses of scenes without plans: pictures, camera, command, own motion, driven path, boxes and level labels as in :meth:`loss`; ``kinds`` [B, 3] = which kinds of road users its boxes name."""
+    def world_loss(self, b: dict, no_ego_of: Tensor | None = None) -> dict:
+        """The losses of scenes without plans: pictures, camera, command, own motion, driven path, boxes and level labels as in :meth:`loss`; ``kinds`` [B, 3] = which kinds of road users its boxes name.
+        ``no_ego_of`` as :meth:`score` takes it."""
         c = self.cfg
-        e, vis, has, _, nf = self._seen(b, None)
-        cond = torch.cat([b["ego"], b["nav"]], -1)
+        e, vis, has, _, nf = self._seen(b, None, no_ego_of)
+        said = self.motion_as_said(b["ego"], no_ego_of)
+        cond = torch.cat([said, b["nav"]], -1)
         z = self.states(e[:, :2], has[:, 0], cond)
         fut, g, typed = self.imagine(z, self.at_present(b["cams"]) if c.cams else b["cells"][:, 1], cond)
-        return self._world(b, {"z": z, "fut": fut, "goal": typed, "g": g, "levels": self.tell(g, b["ego"])}, e, vis, has, None, nf)
+        return self._world(b, {"z": z, "fut": fut, "goal": typed, "g": g, "levels": self.tell(g, said)}, e, vis, has, None, nf)
 
     def loss(self, b: dict) -> dict:
         """``b``: cells [B, 6, d_cell, 26, 64] at :data:`FRAME_T` with ``has`` [B, 6], ``rig`` [B, 6, 12], ``pose`` [B, 6, 3] of the car at those times (t0 frame); nav, ego, cand, base, off_cmd as in
@@ -928,10 +1028,13 @@ class HAct2(nn.Module):
             b = mirrored(b, torch.rand(n, device=dev) < c.mirror)
         if c.turn > 0 or c.shift > 0:
             f_ = (2 * torch.rand(n, 3, device=dev) - 1) * torch.tensor([c.shift, c.shift, math.radians(c.turn)], device=dev)
-        e, vis, has, pose, nf = self._seen(b, f_)
+        hidden = self.draw_hidden(n, dev)                                    # no draw when ``hide`` is 0
+        e, vis, has, pose, nf = self._seen(b, f_, hidden)
         base = b["base"] * (torch.rand(n, 1, device=b["base"].device) >= c.base_drop).to(b["base"])
-        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, truth=b["truth"] if c.truth else None, cams=b["cams"] if c.cams else None, _e=e[:, :2], _f=f_)
+        o = self.score(b["cells"][:, :2], b["rig"][:, :2], has[:, 0], b["nav"], b["ego"], b["cand"], base, b["off_cmd"], older=tuple(b[k] for k in OLDER) if c.older else None, truth=b["truth"] if c.truth else None, cams=b["cams"] if c.cams else None, no_ego_of=hidden, _e=e[:, :2], _f=f_)
         o["base"] = base
+        if hidden is not None:
+            o["hidden"] = hidden
         m = b["cand_ok"].float()
         d4 = (b["cand"][:, :, 7] - b["log_xy"][:, None, 7]).norm(dim=-1).clamp_max(10) * b["log_ok"][:, 7:8].float()
         y = b["pdms"] - c.p_cmd * b["off_cmd"] - c.p_dir * (1 - b["ddc"]) - c.p_hum * d4
@@ -944,7 +1047,8 @@ class HAct2(nn.Module):
             lo["m_haz_label"], lo["m_haz_teacher"] = lo["haz"].detach(), self.hazard_soft(o["haz"], b["soft_haz"], m)
             lo["haz"], lo["m_haz_teacher"] = (1 - c.soft) * lo["haz"] + c.soft * lo["m_haz_teacher"], lo["m_haz_teacher"].detach()
         if f_ is not None:                                                   # from here on the labels that are places lie on the moved map, too
-            b = {**b, "log_xy": placed(f_, b["log_xy"].float()), "box": torch.cat([placed(f_, b["box"][..., :2].float()), b["box"][..., 2:3].float() + f_[:, None, None, 2:], b["box"][..., 3:].float()], -1)}
+            moved = lambda x: torch.cat([placed(f_, x[..., :2].float()), x[..., 2:3].float() + f_[:, None, None, 2:], x[..., 3:].float()], -1)
+            b = {**b, "log_xy": placed(f_, b["log_xy"].float()), "box": moved(b["box"]), **({"rear": {**b["rear"], "box": moved(b["rear"]["box"])}} if "rear" in b else {})}
         if c.w_gap > 0:
             with torch.autocast(m.device.type, enabled=False):
                 t = room(o["pose"][:, :, :8].float(), b["box"].float(), b["box_ok"].bool())
@@ -967,7 +1071,7 @@ class HAct2(nn.Module):
             lo["m_ref_err_m"] = ((o["p_ref"] * bins).sum(-1) - b["ref"]).abs().mean()
         lo.update(self._world(b, o, e, vis, has, f_, nf))
         if "own" in b:                                                       # scenes that hold no plans: they teach what the levels say and what the world does next, nothing about plans
-            lo.update({("m_own_" + k[2:] if k.startswith("m_") else "own_" + k): v for k, v in self.world_loss(b["own"]).items()})
+            lo.update({("m_own_" + k[2:] if k.startswith("m_") else "own_" + k): v for k, v in self.world_loss(b["own"], self.draw_hidden(len(b["own"]["ego"]), dev)).items()})
         lo["total"] = c.w_sel * lo["sel"] + c.w_haz * lo["haz"] + 0.05 * lo["com"] + 0.1 * lo["prog"] + c.w_ref * lo["ref"] + c.w_goal * sum(lo[f"goal_{q}"] for q in LEVELS) \
             + c.w_occ * (lo["occ_now"] + lo.get("occ_O", 0.0) + lo.get("occ_T", 0.0)) + c.w_jepa * sum(lo.get(f"see_{q}", 0.0) for q in LEVELS) + c.w_sig * lo["sig"] + c.w_idm * lo["idm"] + c.w_gap * lo.get("gap", 0.0)
         if c.w_spread:                                                       # the levels' own spaces: road users at the later time weigh as much as they do elsewhere
@@ -985,4 +1089,4 @@ class HAct2(nn.Module):
         c = self.cfg
         return {"future": c.future, "say": c.say, "path": c.path, "ahead": c.ahead, "n_points": self.read[0].n_pt, "d": self.pos.shape[0], "dp": self.read[0].s.out_features, "grid": tuple(self.pos.shape[1:]), "enc_depth": len(self.enc), "wm_depth": [len(w.blocks) for w in self.wm],
                 "d_cell": self.emb[0].in_channels // len(HEIGHTS) - 1, "tau": c.tau, "p_cmd": c.p_cmd, "p_dir": c.p_dir, "p_hum": c.p_hum,
-                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "cams": c.cams if hasattr(self, "cams") else 0.0, "w_far": c.w_far if hasattr(self, "far") else 0.0, "w_man": c.w_man if hasattr(self, "man") else 0.0, "p_goal": c.p_goal, "w_spread": c.w_spread if hasattr(self, "space") else 0.0, "params": sum(p.numel() for p in self.parameters())}
+                **{k: getattr(c, k) for k in ("base_drop", "w_sel", "w_haz", "w_occ", "w_jepa", "w_goal", "w_ref", "w_sig", "w_idm", "w_gap", "mirror", "turn", "shift", "soft")}, "truth": int(hasattr(self, "truth")), "drop": sorted({q.p for q in self.modules() if isinstance(q, nn.Dropout)}), "older": self.fuse_older.in_channels // self.pos.shape[0] if hasattr(self, "fuse_older") else 0, "eye_rank": self.eyes.a.shape[2] if hasattr(self, "eyes") else 0, "eye_blocks": len(self.eyes.a) if hasattr(self, "eyes") else 0, "cams": c.cams if hasattr(self, "cams") else 0.0, "w_far": c.w_far if hasattr(self, "far") else 0.0, "w_man": c.w_man if hasattr(self, "man") else 0.0, "p_goal": c.p_goal, "w_spread": c.w_spread if hasattr(self, "space") else 0.0, "back": self.pos.shape[1] - c.nx, "hide": c.hide if hasattr(self, "no_ego") else 0.0, "around": c.around if hasattr(self, "cams") else 0.0, "params": sum(p.numel() for p in self.parameters())}

@@ -2,7 +2,7 @@
 """The launch gate of the HAct 2 trainer. Suite check, pass file and argv rules are ``hact_gate.py``'s (and through it ``launch_gate.py``'s); this file adds the profiles and the checks of the second version.
 
     hact2_gate.py suite  --tree T --baseline B --commit C --want-tree SHA --out DIR                 G-SUITE, CPU only, shared by all arms of one commit
-    hact2_gate.py run    --profile h2-W0 --argv-file F --tree T --commit C --want-tree SHA --suite DIR/G-SUITE.json --out DIR
+    hact2_gate.py run    --profile h2-W0 --argv-file F --tree T --commit C --want-tree SHA --suite DIR/G-SUITE.json --out DIR      (a run that looks around: also --held-out D.npz,R1.npz)
     hact2_gate.py exec   --pass-file F --argv-file F            verify, then the trainer on exactly that argv
 
 Seven checks, each also with a fault planted on purpose; a fault that is not caught FAILS the gate."""
@@ -13,7 +13,9 @@ import dataclasses
 import hashlib
 import json
 import os
+import pickle
 import sys
+import tarfile
 import tempfile
 import time
 
@@ -25,6 +27,7 @@ STACK = os.path.dirname(HERE)
 for _p in (HERE, STACK):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import hact2_around as AR  # noqa: E402
 import hact2_train as TR  # noqa: E402
 import hact_gate as G  # noqa: E402
 import launch_gate as L  # noqa: E402
@@ -32,7 +35,7 @@ from tanitad.models import hact2 as H  # noqa: E402
 from tanitad.models import vehicle as V  # noqa: E402
 
 result, CHECKS = G.result, G.CHECKS
-RECIPE = {"w-spread": "0.0", "cams": "0.0", "w-far": "0.0", "w-man": "0.0", "p-goal": "0.0", "own": "0", "d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none", "truth": "0", "soft": "0.0",
+RECIPE = {"around": "0.0", "back": "0", "hide": "0.0", "w-spread": "0.0", "cams": "0.0", "w-far": "0.0", "w-man": "0.0", "p-goal": "0.0", "own": "0", "d": "160", "wm-depth": "2", "enc-depth": "4", "p-cmd": "0.05", "p-dir": "0.05", "p-hum": "0.01", "base-drop": "0.5", "w-sel": "1.0", "w-haz": "0.2", "w-occ": "0.5", "w-jepa": "0.1", "w-goal": "0.1", "w-ref": "0.05", "w-sig": "0.0005", "w-idm": "1.0", "path": "drawn", "ahead": "middle", "w-gap": "0.0", "mirror": "0.0", "turn": "0.0", "shift": "0.0", "drop": "0.0", "older": "0", "eye-rank": "0", "eye-blocks": "0", "eye-lr": "0.0", "start": "none", "truth": "0", "soft": "0.0",
           "batch": "32", "k-top": "16", "k-rand": "32", "lr": "0.0003", "wd": "0.02", "warmup": "300", "clip": "1.0", "ema": "0.999", "precision": "bf16", "device": "cuda"}
 #: W = the world model at three clocks; C = the matched control that reads the present map at every future place; P and Q = the same pair without the levels' free correction (they speak only through what they predict; no price on the distance to the human, because no part of the score can answer it); M and N = P and Q without the planning loss (every belief is taught by its own label only); G and H = M and N that also learn the room a plan leaves; D and K = M and N on the drive the car makes of a plan, E = G on that drive; a = the 25,163 scenes of the first version, f = all training scenes
 MAP, LEFT_OUT = {"mirror": "0.5", "turn": "10.0", "shift": "2.0"}, {"drop": "0.1"}      # against learning scenes by heart: how a training scene is laid out, and values left out
@@ -62,6 +65,11 @@ PROFILES.update({f"h2-If{s}": {**PROFILES[f"h2-Bf{s}"], "expect": dict(PROFILES[
 PROFILES.update({f"h2-Jf{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[f"h2-Tf{s}"]["expect"], **{"cams": "0.5", "w-far": "0.05", "w-man": "0.05", "own": "16"}), "max_hours": 15.0} for s in (0, 1)})
 #: F = every level predicts in a latent space of its own: Fj on the recipe of J, Ft on that of T; the card's rule says which of the two runs
 PROFILES.update({f"h2-F{of.lower()}{s}": {**PROFILES[f"h2-{of}f{s}"], "expect": dict(PROFILES[f"h2-{of}f{s}"]["expect"], **{"w-spread": SPREAD}), "max_hours": h} for of, h in (("J", 16.0), ("T", 12.0)) for s in (0, 1)})
+#: V = card H-HACT2-23, arm Vf0: T with six cameras around the car, rows of the ground map behind it, its own motion hidden in part of the scenes and the levels of J (from navtrain only). It takes over the names h2-Vf0
+#: and h2-Vf1 from the arm that only left values out (``h2-V``, full size), which this gate therefore no longer starts
+PROFILES.update({f"h2-Vf{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[f"h2-Tf{s}"]["expect"], **{"around": "0.7", "back": "20", "hide": "0.5", "cams": "0.5", "w-far": "0.05", "w-man": "0.05"}), "max_hours": 26.0} for s in (0, 1)})
+#: the card's other mix of cameras, for steps that would take more than 14 s: a quarter of them with all six, three tenths with a random part, the rest with today's picture
+PROFILES.update({f"h2-Vf{s}-short": {**PROFILES[f"h2-Vf{s}"], "expect": dict(PROFILES[f"h2-Vf{s}"]["expect"], around="0.55")} for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
@@ -79,23 +87,59 @@ def terms_of(c: TR.FitConfig) -> tuple:
 
 
 OWN_TERMS = sum((WEIGHTS[k] for k in ("w_goal", "w_occ", "w_jepa", "w_sig", "w_idm", "w_far", "w_man", "w_spread")), ())      # what scenes without plans teach
-NONE = ("none",) * 5                                                       # start file, encoder, a teacher's beliefs, labels of the levels, scenes of our own set
+NONE = ("none",) * 6                                                       # start file, encoder, a teacher's beliefs, labels of the levels, scenes of our own set, lists of side pictures
 
 
 def scenes(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple, limit: int = 0, look: bool = True, **k):
     """The data as the trainer builds it for this configuration."""
-    d = TR.Scenes(packs, cells, device, limit=limit, older=c.older, pictures=src[1] if c.eye_rank and look else "none", truth=c.truth, soft=src[2] if c.soft else "none", levels=src[3] if c.w_far or c.w_man else "none", cams=c.cams > 0, **k)
+    d = TR.Scenes(packs, cells, device, limit=limit, older=c.older, pictures=src[1] if c.eye_rank and look else "none", truth=c.truth, soft=src[2] if c.soft else "none", levels=src[3] if c.w_far or c.w_man else "none", cams=c.cams > 0,
+                  around=src[5] if c.around or c.back else "none", back=c.back, **k)
     d.own = TR.Own(src[4], device, limit=200 if limit else 0) if c.own else None
     return d
+
+
+def around_seen(m, opt, ema, d, c: TR.FitConfig):
+    """``around`` off one real step that looks all around: did the side tiles of every scene that has side pictures reach the model; the shares of the three kinds of steps off the rule itself. 0 = no side tile is seen."""
+    st = next((q for q in range(400) if TR.cameras(c, q)[0] == "six"), None) if c.around else 0
+    if st is None:
+        return "no step looks all around"
+    got, ls, kept, loss = [], getattr(m, "look_set", None), [], m.loss
+    if ls is None:
+        return 0.0
+    m.look_set = lambda t, k, f=None: (got.append(int(t["side"].sum()) if "side" in t else 0), ls(t, k, f))[1]
+    m.loss = lambda q: (kept.append(q), loss(q))[1]
+    try:
+        TR.train_step(m, opt, ema, d, c, st)
+    finally:
+        del m.look_set, m.loss
+    if not got or not got[0]:
+        return 0.0
+    if c.back:                                                             # the road users far behind reach the loss: without them it is another number
+        q, two = kept[0], []
+        for z in (q, {**q, "rear": {**q["rear"], "box_ok": torch.zeros_like(q["rear"]["box_ok"])}}):
+            with torch.no_grad(), torch.random.fork_rng(devices=[]):
+                torch.manual_seed(0)
+                two.append(float(m.loss(z)["m_side_occ_now"]))
+        if two[0] == two[1]:
+            return "the road users far behind reach no loss"
+    ep, i = divmod(st, d.n // c.batch)
+    rows = TR.order(d.n, c, ep)[i * c.batch:(i + 1) * c.batch].numpy()
+    want = int((d.around.where[rows] >= 0).sum()) if d.around is not None else 0
+    kinds = [TR.cameras(c, q)[0] for q in range(6000)]
+    six, part = kinds.count("six") / len(kinds), kinds.count("part") / len(kinds)
+    if got[0] != want:
+        return f"{got[0]} side tiles seen where the scenes have {want}"
+    return c.around if abs(six - (c.around - TR.PART)) < 0.025 and abs(part - TR.PART) < 0.025 else round(six + part, 3)
 
 
 def new_levers(m, opt, ema, d, c: TR.FitConfig) -> dict:
     """``own`` and ``cams`` off one real step whose pictures are cut: how many scenes of the other set teach, at what weight, and into how many cameras each picture really went; the share of such steps off the rule itself."""
     if not c.own and not c.cams:
         return {"own": 0, "cams": 0.0}
-    st = next(q for q in range(400) if len(TR.layout(c, q)) > 2) if c.cams else 0
+    today = lambda q: TR.cameras(c, q)[0] == "today"
+    st = next(q for q in range(2000) if today(q) and len(TR.layout(c, q)) > 2) if c.cams else 0
     n, tiles, kept, wl, ls = [], [], {}, m.world_loss, getattr(m, "look_set", None)
-    m.world_loss = lambda q: (n.append(len(q["ego"])), wl(q))[1]
+    m.world_loss = lambda q, *h: (n.append(len(q["ego"])), wl(q, *h))[1]
     m.look_set = lambda t, k, f=None: (tiles.append((len(t["scene"]), len(torch.unique(t["scene"])))), ls(t, k, f))[1]
     try:
         TR.train_step(m, opt, ema, d, c, st, lambda mm, lo, q: kept.update(lo=lo))
@@ -105,7 +149,7 @@ def new_levers(m, opt, ema, d, c: TR.FitConfig) -> dict:
     part = lambda p: sum(getattr(c, w) * sum(lo.get(p + t, 0.0) for t in ts) for w, ts in WEIGHTS.items())
     fits = abs(part("") + sum(w * lo[t] for t, w in FIXED.items()) + sum(n) / c.batch * part("own_") - lo["total"]) < 2e-3 * max(1.0, abs(lo["total"]))
     v["own"] = sum(n) if fits else f"{sum(n)}, at another weight than ours"
-    share = float(np.mean([TR.layout(c, q) != TR.FULL for q in range(3000)]))
+    share = float(np.mean([TR.layout(c, q) != TR.FULL for q in range(10000) if today(q)][:3000]))
     v["cams"] = 0.0 if not hasattr(m, "cams") else c.cams if abs(share - c.cams) < 0.03 and tiles and all(a == len(TR.layout(c, st)) * b for a, b in tiles) else round(share, 3)
     return v
 
@@ -151,8 +195,9 @@ def price(m, b: dict, what: str) -> float:
     else:
         q["cand"][:, 0, 7, 1] += 4.0
     keep, m.cfg.base_drop = m.cfg.base_drop, 0.0                           # the pick must stay put; hidden rankings are measured on their own
+    hide, m.cfg.hide = m.cfg.hide, 0.0                                     # and so is the hidden motion
     v = float(m.loss(q)["sel"])
-    m.cfg.base_drop = keep
+    m.cfg.base_drop, m.cfg.hide = keep, hide
     return round(v / (4.0 if what == "p_hum" else 1.0), 5)
 
 
@@ -201,13 +246,19 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     v, total = {}, TR.steps_total(d.n, c)
     init = [p.detach().cpu() for p in m.parameters()]
     same = [s for s in range(4) if all(torch.equal(a, b) for a, b in zip(bld(dataclasses.replace(c, seed=s), "cpu")[0].parameters(), init))]
-    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith(("eyes.", "truth.", "cams.", "far.", "man.", "space.", "keep."))}
+    head = {k: x.cpu() for k, x in m.state_dict().items() if not k.startswith(("eyes.", "truth.", "cams.", "far.", "man.", "space.", "keep.", "no_ego"))}
     eq = lambda w: all(torch.equal(x, w[k]) for k, x in head.items())
-    v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(torch.load(src[0], map_location="cpu", weights_only=False)["ema"]) else "neither"
+
+    def parent():                                                          # a parent with fewer rows behind the car lies in the last rows of ``pos`` and ``pos_s``
+        k = torch.load(src[0], map_location="cpu", weights_only=False)
+        return TR.grown(k["ema"], head, c.back - k["hact2"].get("back", 0))
+    v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(parent()) else "neither"
     if v["start"] not in ("none", "neither") and not c.eye_rank:             # every weight comes from the file: the seed shows in the order of the scenes alone
         same = [s for s in same if torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=s), 0))]
     v["seed"] = same[0] if len(same) == 1 and torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=same[0]), 0)) else None
     v["d"], v["enc_depth"], v["wm_depth"] = m.pos.shape[0], len(m.enc), len(m.wm[0].blocks) if len({len(w.blocks) for w in m.wm}) == 1 else None
+    rows_ = m.pos.shape[1]                                                  # rows of the ground map as built: all of them must say the same
+    v["back"] = rows_ - MODEL["nx"] if m.cell_xy.shape[0] == rows_ == 2 * m.pos_s.shape[1] else "the maps do not have one number of rows"
     v["tap"] = d.rec["tap"]
     v["passes"] = total // (d.n // c.batch)
     peak = max(range(0, 2000), key=lambda s: TR.lr_at(s, 10 ** 6, c))
@@ -243,9 +294,11 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     m, opt, ema = bld(c)
     v.update(new_levers(m, opt, ema, d, c))
     m, opt, ema = bld(c)
+    v["around"] = around_seen(m, opt, ema, d, c) if c.around else 0.0
+    m, opt, ema = bld(c)
     nf = 2 if c.future == "copy" else len(H.FRAME_T)
     with torch.no_grad():
-        X, y, hid, laid, left = [], [], [], [], []
+        X, y, hid, laid, left, gone = [], [], [], [], [], []
         hooks = [w.register_forward_hook(lambda mod, i, o: left.append((int(((o == 0) & (i[0] != 0)).sum()), int((i[0] != 0).sum())))) for w in m.modules() if isinstance(w, torch.nn.Dropout)]
         for i in range(20 if not c.w_far + c.w_man + c.w_spread else 32):               # the weight of every term: total against the terms on 20 (32) small batches
             torch.manual_seed(i)
@@ -253,6 +306,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
             q["pdms"], q["prog"] = q["pdms"] * (0.2 + 0.05 * i), q["prog"] * (1 + 0.1 * i)
             lo = m.loss(q)
             hid += (lo["out"]["base"].abs().amax(-1) == 0).tolist()
+            gone += lo["out"]["hidden"].tolist() if "hidden" in lo["out"] else [[False, False]] * len(lo["out"]["base"])
             laid += laid_out(q, lo["out"]["pose"], c.path)
             f = {t: float(lo[t].double()) for t in lo if t != "out"}
             X.append([sum(f.get(t, 0.0) for t in ts) for ts in WEIGHTS.values()])
@@ -277,6 +331,18 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
             v[what] = price(m, q, what)
         m.eval()                                                           # from here on the model as it is read: nothing left out
         o = m.score(**TR.score_inputs(q))
+        v["hide"] = 0.0                                                    # shares of the scenes without speed and without acceleration, and do the learned numbers reach the scores?
+        g = np.array(gone, float)
+        if hasattr(m, "no_ego") or g.any():
+            all_ = torch.ones(len(q["ego"]), 2, dtype=torch.bool, device=device)
+            reach = False
+            if hasattr(m, "no_ego"):
+                a = m.score(**TR.score_inputs(q), no_ego_of=all_)["score"]
+                m.no_ego.add_(1.0)
+                reach = not torch.equal(a, m.score(**TR.score_inputs(q), no_ego_of=all_)["score"])
+                m.no_ego.sub_(1.0)
+            sv, sa = g.mean(0)
+            v["hide"] = c.hide if reach and abs(sa - c.hide) < 0.15 and abs(sv - c.hide / 2) < 0.12 else f"speed hidden in {sv:.3f}, acceleration in {sa:.3f} of the scenes, learned numbers reach the scores: {reach}"
         x = H.SAY_SCALE * (o["u"] - m.cfg.p_cmd * q["off_cmd"] - m.cfg.p_dir * (1 - o["ok"][..., 3]) - m.cfg.p_hum * (o["pose"][:, :, 7, :2].float() - o["goal"][1][:, None, :2].float()).norm(dim=-1).clamp_max(10) + H.SAY_KEY * q["base"]) - o["score"]
         y = ((o["pose"][:, :, 7, :2].float() - o["goal"][1][:, None, :2].float()).norm(dim=-1) - 1.0 - 0.1 * o["goal"][1][:, None, :2].float().norm(dim=-1)).clamp(0, 10)
         v["p_goal"] = 0.0 if c.say == "free" else round(float((x * y).sum() / (y * y).sum() / H.SAY_SCALE), 4) if float(y.max()) > 0.2 else "no plan leaves the goal, not measured"
@@ -332,11 +398,11 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
     return v
 
 
-ALT = dict(w_spread=0.004, cams=0.2, w_far=0.1, w_man=0.1, p_goal=0.02, own=8, soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
+ALT = dict(around=0.45, back=0, hide=0.0, w_spread=0.004, cams=0.2, w_far=0.1, w_man=0.1, p_goal=0.02, own=8, soft=0.4, eye_rank=8, eye_blocks=3, eye_lr=3e-4, start="none", d=128, wm_depth=1, enc_depth=3, p_cmd=0.0, p_dir=0.0, p_hum=0.02, base_drop=0.0, w_sel=0.5, w_haz=0.1, w_occ=0.25, w_jepa=0.05, w_goal=0.05, w_ref=0.1, w_sig=0.001, w_idm=0.0, w_gap=0.1, mirror=1.0, turn=5.0, shift=1.0, drop=0.3, tap="x", seed=3, passes=9, batch=16, k_top=8, k_rand=8, lr=1e-3, wd=0.0, warmup=100,
            clip=0.5, ema=0.99, precision="fp32")
 
 
-NOT_WITH = {"truth": ("mirror", "turn", "shift", "older"), "soft": ("mirror", "turn", "shift"), "cams": ("mirror", "older", "truth"), "w_spread": ("future",)}      # what the model refuses beside a teacher's map or a teacher's beliefs, or beside levels with spaces of their own; its refusals name the teacher, or imagination
+NOT_WITH = {"truth": ("mirror", "turn", "shift", "older"), "soft": ("mirror", "turn", "shift"), "cams": ("mirror", "older", "truth"), "w_spread": ("future",), "back": ("truth",), "hide": ("path", "older")}      # what the model refuses beside a teacher's map or a teacher's beliefs, or beside levels with spaces of their own; its refusals name the teacher, or imagination, or the hidden motion
 
 
 def compare(declared: TR.FitConfig, got: dict) -> list:
@@ -363,7 +429,7 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
     for f in dataclasses.fields(TR.FitConfig):
         if f.name == "older" and not named:
             continue                                                       # this pack names no older pictures: a model that wants them cannot be built on it (the loader refuses)
-        if f.name in ("cams", "w_far", "w_man", "own") and not getattr(c, f.name) or f.name == "p_goal" and c.say == "free":
+        if f.name in ("cams", "w_far", "w_man", "own", "around", "back", "hide") and not getattr(c, f.name) or f.name == "p_goal" and c.say == "free":
             continue                                                       # without the files they need the trainer refuses such a run; the free say refuses the price
         if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none" or f.name == "soft" and not c.soft:
             continue                                                       # without the encoder's folder or a checkpoint such a run cannot be built (the trainer refuses); the profiles that have them plant all four
@@ -376,7 +442,7 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
                 measure(dataclasses.replace(c, **{f.name: a}, **fresh), packs, cells, device, 100, src)
                 miss.append(f"{f.name} built as {a} beside what excludes it was not refused")
             except ValueError as e:
-                if "teacher" not in str(e) and "imagination" not in str(e):
+                if "teacher" not in str(e) and "imagination" not in str(e) and "hidden motion" not in str(e):
                     raise
             continue
         if not any(w.startswith(f.name + ":") for w in compare(c, measure(dataclasses.replace(c, **{f.name: a}, **fresh), packs, cells, device, 100, src))):
@@ -387,6 +453,33 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
 
 
 # ------------------------------------------------------------------------------------------------ G-LIVE
+def tally(m, c: TR.FitConfig, g: dict, frozen: dict) -> None:
+    """The size of the gradient of every parameter, added up in ``g`` (trained) or ``frozen``; with rows behind the car also that of those rows alone, which are new weights inside ``pos`` and ``pos_s``."""
+    for n, p in m.named_parameters():
+        d = g if p.requires_grad else frozen
+        d[n] = d.get(n, 0.0) + (float(p.grad.abs().sum()) if p.grad is not None else 0.0)
+    for n, rows in (("pos", c.back), ("pos_s", c.back // 2)):
+        if rows:
+            p = getattr(m, n)
+            k = f"{n} (the rows behind)"
+            g[k] = g.get(k, 0.0) + (float(p.grad[:, :rows].abs().sum()) if p.grad is not None else 0.0)
+
+
+def cut_off_new(m, back: int) -> None:
+    """Planted fault: the rows behind the car and the "not given" numbers take no gradient."""
+    def none_behind(rows):
+        def hook(g):
+            g = g.clone()
+            g[:, :rows] = 0
+            return g
+        return hook
+    if back:
+        m.pos.register_hook(none_behind(back))
+        m.pos_s.register_hook(none_behind(back // 2))
+    if hasattr(m, "no_ego"):
+        m.no_ego.register_hook(lambda g: g * 0)
+
+
 def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None) -> tuple[dict, str]:
     """A real-data smoke of the real loop: every loss term present and finite, every trained parameter reached by a gradient, frozen ones by none."""
     out = tempfile.mkdtemp(prefix="live_", dir=a.out)
@@ -397,10 +490,9 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
         for k, v in lo.items():
             if k != "out":
                 terms.setdefault(k, []).append(float(v.detach()))
-        for n, p in m.named_parameters():
-            d = g if p.requires_grad else frozen
-            d[n] = d.get(n, 0.0) + (float(p.grad.abs().sum()) if p.grad is not None else 0.0)
+        tally(m, c, g, frozen)
     old = H.HAct2.loss, TR.build, TR.see
+    batch_ = TR.Scenes.batch
     try:
         if mutate == "blind":                                              # the encoder looks, but learns nothing from it
             deaf = lambda r: {**r, "cells": r["cells"].detach(), **({"cams": {**r["cams"], "cells": r["cams"]["cells"].detach()}} if "cams" in r else {}), **({"own": deaf(r["own"])} if "own" in r else {})}
@@ -418,9 +510,27 @@ def live(a, c: TR.FitConfig, steps: int = LIVE_STEPS, mutate: str | None = None)
                 m.idm.forward = lambda *x: f(*x).detach()
                 return m, opt, ema
             TR.build = bld
-        r = TR.run(b, look)
+        if mutate == "norear":                                             # the road users far behind are left out of the batches
+            def bare(self, *q, **k):
+                out = batch_(self, *q, **k)
+                out.pop("rear", None)
+                return out
+            TR.Scenes.batch = bare
+        if mutate == "newdead":                                            # the new weights take no gradient
+            def cut_new(*q):
+                m, opt, ema = old[1](*q)
+                cut_off_new(m, c.back)
+                return m, opt, ema
+            TR.build = cut_new
+        try:
+            r = TR.run(b, look)
+        except SystemExit as e:
+            if mutate != "norear":
+                raise
+            return result("G-LIVE", [str(e)], {}), ""
     finally:
         H.HAct2.loss, TR.build, TR.see = old
+        TR.Scenes.batch = batch_
     why = [f"loss term {k} is absent" for k in terms_of(c) if k not in terms]
     why += [f"undeclared loss term {k}" for k in terms if k not in terms_of(c) + ("total",) and not k.startswith("m_")]
     why += [f"{k} is not finite" for k, v in terms.items() if not np.isfinite(v).all()]
@@ -487,6 +597,89 @@ def check_clock(P: dict, relabel, keys: list, index: dict) -> dict:
     if not near["share"] > 0.9:                                             # 0.974 (R2) and 0.985 (R1) measured; with the next scene's road users 0.49 and 0.68
         why.append(f"only {near['share']:.3f} of the recorded collisions have a road user at the car at that time")
     return result("G-CLOCK", why, {"driven_vs_devkit_q999_m": float(np.nanquantile(d, 0.999)), "rescored_scenes": len(i), "rescored_max_difference": dy, "collisions": near})
+
+
+def _side_of(job: tuple) -> list:
+    """One recording of :func:`check_side`: what is wrong with its scenes ``rows`` of a list, read off the recording and the archives themselves and not through the program that made the list."""
+    f, tars, items = job
+    with open(f, "rb") as h:
+        q = pickle.load(h)
+    at, why = {x["token"]: k for k, x in enumerate(q)}, []
+    for tok, where, pics, rear, cut in items:
+        k = at.get(tok)
+        if k is None:
+            why.append("a scene is not in its recording")
+            continue
+        for fr, j in ((1, k), (0, k - 1)):
+            for c, name in enumerate(AR.CAMS):
+                if where[fr, c] < 0:
+                    continue
+                path, cam, calib, tar, off, size = pics[fr, c]
+                if j < 0 or abs((q[k]["timestamp"] - q[j]["timestamp"]) / 1e6 - (0.0 if fr else 0.5)) > 0.06 or cam != c or path != str(q[j]["cams"]["CAM_" + name]["data_path"]):
+                    why.append(f"a picture is not {name} " + ("at t0" if fr else "0.5 s before"))
+                    continue
+                e = q[j]["cams"]["CAM_" + name]
+                if np.abs(np.concatenate([np.asarray(e["cam_intrinsic"], float)[[0, 1, 0, 1], [0, 1, 2, 2]], np.asarray(e["distortion"], float).ravel(), np.asarray(e["sensor2lidar_rotation"], float).ravel(), np.asarray(e["sensor2lidar_translation"], float).ravel()]) - calib).max() > 1e-9:
+                    why.append(f"the calibration is not that of {name}")
+                with open(tars[tar], "rb") as h:                            # the member's own header stands right before its bytes
+                    h.seek(off - 512)
+                    m = tarfile.TarInfo.frombuf(h.read(512), "utf-8", "surrogateescape")
+                if not m.name.endswith("/" + path) or m.size != size:
+                    why.append("the archive holds another picture at that place")
+        if cut == 0:                                                        # who stands behind at t0: straight from the recording's boxes, which are in the car's frame of that moment
+            b = np.asarray(q[k]["anns"]["gt_boxes"], float).reshape(-1, 7)[:, :2]
+            b = b[(b[:, 0] > -45) & (b[:, 0] <= -12) & (np.abs(b[:, 1]) < 30)]
+            r = rear.astype(float)
+            if len(b) != len(r) or len(b) and max(np.abs(b[:, None] - r[None]).max(-1).min(1).max(), np.abs(b[:, None] - r[None]).max(-1).min(0).max()) > 0.05:
+                why.append("the road users behind are not the recording's")
+    return why
+
+
+def check_side(files: str, packs: str, logs: str | None = None, change=None, n: int = 24, each: int = 12) -> list:
+    """Side pictures and road users behind belong to the scene, the camera and the time they claim, for ``each`` scenes of ``n`` recordings of every list. ``change``: a function that spoils a list before it is looked at."""
+    why, g, jobs = [], np.random.default_rng(6), []
+    for f, p in zip(files.split(","), packs.split(",")):
+        with np.load(f) as z, np.load(p) as P:
+            if not np.array_equal(z["token"], P["token"]):
+                why.append(f"the list {f} is not that of the pack {p}")
+                continue
+            q, log, tars = {k: z[k] for k in ("token", "where", "pic_path", "pic_cam", "pic_calib", "pic_tar", "pic_off", "pic_size", "rear_box", "rear_ok", "rear_cut")}, P["log"].astype(str), [str(x) for x in z["tars"]]
+        if change is not None:
+            q = change(q)
+        names = np.unique(log)
+        for name in g.choice(names, min(n, len(names)), replace=False):
+            rows, items = np.flatnonzero(log == name), []
+            for i in g.choice(rows, min(each, len(rows)), replace=False):
+                w = q["where"][i]
+                items.append((str(q["token"][i]), w, {(fr, c): (str(q["pic_path"][w[fr, c]]), int(q["pic_cam"][w[fr, c]]), q["pic_calib"][w[fr, c]], int(q["pic_tar"][w[fr, c]]), int(q["pic_off"][w[fr, c]]), int(q["pic_size"][w[fr, c]]))
+                                                      for fr in (0, 1) for c in range(len(AR.CAMS)) if w[fr, c] >= 0}, q["rear_box"][i][q["rear_ok"][i, :, 0], 0, :2], int(q["rear_cut"][i])))
+            jobs.append((os.path.join(logs or AR.LOGS, name + ".pkl"), tars, items))
+        if not (q["where"][:, 1] >= 0).any():
+            why.append(f"the list {f} names no picture of t0")
+    for job in jobs:
+        why += _side_of(job)
+    return sorted(set(why))
+
+
+def _early(q: dict) -> dict:
+    return {**q, "where": q["where"][:, ::-1]}
+
+
+def _turned(q: dict) -> dict:
+    return {**q, "where": q["where"][:, :, [0, 1, 3, 2, 4]]}
+
+
+def _moved(q: dict) -> dict:
+    return {**q, "pic_off": np.roll(q["pic_off"], 1), "pic_size": np.roll(q["pic_size"], 1), "pic_tar": np.roll(q["pic_tar"], 1)}
+
+
+def _front_as_rear(q: dict) -> dict:
+    b = q["rear_box"].copy()
+    b[..., 0] *= -1
+    return {**q, "rear_box": b}
+
+
+SIDE_FAULTS = {"side pictures: that of 0.5 s before as the present one": _early, "side pictures: left as right": _turned, "side pictures: the bytes of another picture": _moved, "road users behind as if they stood ahead": _front_as_rear}
 
 
 def check_older(P: dict, keys: list, index: dict) -> list:
@@ -602,7 +795,7 @@ def check_own(c: TR.FitConfig, args, P: dict | None = None) -> list:
 def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> list:
     """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file."""
     import hact2_data as D2
-    src = (args.start_file, args.weights, args.soft_file, args.levels, args.own_pack)
+    src = (args.start_file, args.weights, args.soft_file, args.levels, args.own_pack, args.around_files)
     d = scenes(c, args.packs, args.cells, args.device, src, stored=False)
     if slip:
         d.where = np.where((d.where >= 0) & (np.roll(d.where, 1, 1) >= 0), np.roll(d.where, 1, 1), d.where)
@@ -610,7 +803,7 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
     files = [(np.load(q, mmap_mode="r") if os.path.exists(q) else None, {tuple(k): i for i, (k, _) in enumerate(json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"])}) for q in args.cells.split(",")]
     n, bad, like, kinds, real = TR.steps_total(d.n, c), 0, [], set(), 0
     for k in (0, n // 2, n - 1):
-        k_, im, at = st[k]
+        k_, im, at = st[k][:3]
         im, at = im[at[:, 0] < c.batch], at[at[:, 0] < c.batch]              # the pictures of our own set are :func:`check_own`'s
         ep, i = divmod(k, d.n // c.batch)
         rows = TR.order(d.n, c, ep)[i * c.batch:(i + 1) * c.batch].numpy()
@@ -684,7 +877,7 @@ def check_eval(probe: str, a, perturb: bool = False) -> dict:
     if m.built_levers() != ref.built_levers():
         why.append("the reader builds another model")
     if m.cfg.eye_rank:                                                     # the finished run's encoder as `feats --eyes` takes it, against the trainer's own
-        t = scenes(TR.FitConfig(**k["fit"]), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack), c_batch(k))
+        t = scenes(TR.FitConfig(**k["fit"]), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack, a.args.around_files), c_batch(k))
         im, vit = TR.Steps(t, TR.FitConfig(**k["fit"]))[0][1][:4], TR.encoder(a.args.weights, k["fit"]["tap"], a.args.device)
         with torch.no_grad():
             x, y = TR.look(ref.eyes, vit, im), TR.look(m.eyes if perturb else TR.eyes_of(probe, a.args.device)[0], vit, im)
@@ -738,6 +931,15 @@ def data_print(args) -> dict:
     files.update({"start": args.start_file} if args.start_file != "none" else {})
     files.update({"soft": args.soft_file} if args.soft_file != "none" else {})
     files.update({f"levels{i}": p for i, p in enumerate(args.levels.split(",")) if p not in ("none", "-")})
+    if args.around_files != "none":                                        # the lists by checksum; the archives they point into are some 27 GB: bound by name, size and time of writing
+        lists = args.around_files.split(",")
+        files.update({f"around{i}": p for i, p in enumerate(lists)})
+        tars = []
+        for p in lists:
+            with np.load(p) as z:
+                tars += [str(x) for x in z["tars"]]
+        st = [(p, os.path.getsize(p), os.stat(p).st_mtime_ns) for p in sorted(set(tars))]
+        extra["around_archives"] = {"path": os.path.dirname(st[0][0]) if st else "", "bytes": sum(q[1] for q in st), "sha256": hashlib.sha256(json.dumps(st).encode()).hexdigest()}
     if args.own_pack != "none":                                            # the clips themselves are 366 GB: bound by name, size and time of writing
         o = TR.Own(args.own_pack, "cpu", limit=1)
         clips = sorted({v[1] for _, v in o.items})
@@ -746,6 +948,35 @@ def data_print(args) -> dict:
         files.update({"own": args.own_pack, "own_frames": TR.own_list(args.own_pack), "own_rig": os.path.join(os.path.dirname(args.own_pack), "rig.npy")})
     files.update({"encoder": os.path.join(args.weights, "model.safetensors")} if args.weights != "none" else {})
     return {**{k: {"path": f, "bytes": os.path.getsize(f), "sha256": L.sha256_file(f)} for k, f in files.items()}, **extra}
+
+
+def around_refusals(files: str, held_out: str, packs: str, back: int = 0) -> list:
+    """Why these lists of side pictures may not be trained on: rows behind the car without any list (no road users far behind), a list built without all its archives, not one list per pack, a scene of D or R1 among
+    the scenes of a list or of a training pack."""
+    if files == "none":
+        return ["rows behind the car without the road users recorded far behind (--around-files)"] if back else []
+    if not held_out or len(held_out.split(",")) < 2:
+        return ["--held-out must name the packs of D and of R1"]
+    kept = set()
+    for p in held_out.split(","):
+        with np.load(p) as z:
+            kept |= set(map(str, z["token"].tolist()))
+    why = [] if len(files.split(",")) == len(packs.split(",")) else ["one list of side pictures per pack"]
+    for f in files.split(","):
+        with np.load(f) as z:
+            if "complete" not in z.files or not bool(z["complete"]):
+                why.append(f"the list {f} is partial: archives were not there when it was built")
+            if back and "rear_box" not in z.files:
+                why.append(f"the list {f} holds no road users behind: the new rows would learn an empty road")
+            n = len(kept & set(map(str, z["token"].tolist())))
+        if n:
+            why.append(f"{n} scenes of D or R1 are in the list {f}")
+    for p in packs.split(","):
+        with np.load(p) as z:
+            n = len(kept & set(map(str, z["token"].tolist())))
+        if n:
+            why.append(f"{n} scenes of D or R1 are in the training pack {p}")
+    return why
 
 
 def cmd_run(a) -> int:
@@ -760,7 +991,11 @@ def cmd_run(a) -> int:
         print(f"ZZHACTGATE-REFUSED this gate runs from tree {tsha[:12]}, the commit's tree is {a.want_tree[:12]}")
         return 3
     a.args = TR.parser().parse_args(argv)
-    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack)
+    c, pk, ce, dev, src = TR.fit_config(a.args), a.args.packs, a.args.cells, a.args.device, (a.args.start_file, a.args.weights, a.args.soft_file, a.args.levels, a.args.own_pack, a.args.around_files)
+    why0 = around_refusals(a.args.around_files, a.held_out, pk, c.back)
+    if why0:
+        print("ZZHACTGATE-REFUSED " + " | ".join(why0))
+        return 3
     E, F, t0, probe = {}, {}, time.time(), {}
 
     def do(name, fn):
@@ -780,9 +1015,11 @@ def cmd_run(a) -> int:
 
     def g_live():
         ev, probe["p"] = live(a, c, 24 if c.eye_rank else LIVE_STEPS)
-        red = {k: live(a, c, s, k)[0]["reasons"] for k, s in (("term", 6), ("dead", 6 if c.eye_rank else 12)) + ((("blind", 4),) if c.eye_rank else ())}
+        red = {k: live(a, c, s, k)[0]["reasons"] for k, s in (("term", 6), ("dead", 6 if c.eye_rank else 12)) + ((("blind", 4),) if c.eye_rank else ()) + ((("newdead", 6),) if c.back or c.hide else ()) + ((("norear", 2),) if c.back else ())}
+        new = [f"reaches {n} (the rows behind)" for n in ("pos", "pos_s") if c.back] + ["reaches no_ego"] * bool(c.hide)
         return ev, {"planted": "the failure times dropped; a head that no loss reaches", "reasons": {k: v[:3] for k, v in red.items()},
-                    "caught": any("term haz" in x for x in red["term"]) and any("idm" in x for x in red["dead"]) and (not c.eye_rank or any("reaches eyes." in x for x in red["blind"]))}
+                    "caught": any("term haz" in x for x in red["term"]) and any("idm" in x for x in red["dead"]) and (not c.eye_rank or any("reaches eyes." in x for x in red["blind"]))
+                    and all(any(w in x for x in red["newdead"]) for w in new) and (not c.back or any("ZZREFUSE_rear" in x for x in red["norear"]))}
 
     def g_clock():
         import hact_data as D
@@ -807,6 +1044,9 @@ def cmd_run(a) -> int:
         if c.eye_rank:
             why += check_pictures(c, a.args, idx)
             got["the pictures of a scene each half a second or more too early"] = check_pictures(c, a.args, idx, True)
+        if c.around or c.back:
+            why += check_side(a.args.around_files, pk)
+            got.update({k: check_side(a.args.around_files, pk, change=f, n=6, each=6) for k, f in SIDE_FAULTS.items()})
         if c.w_far or c.w_man or c.own:
             why += check_own(c, a.args)
             if c.own:
@@ -889,12 +1129,13 @@ def main(argv=None):
     p.add_argument("--profile", required=True, choices=sorted(PROFILES))
     for f in ("argv-file", "tree", "commit", "want-tree", "suite", "out", "weights", "tap"):
         p.add_argument("--" + f, required=True)
+    p.add_argument("--held-out", default="", help="the packs of D and R1, comma separated: none of their scenes may stand in the lists of side pictures")
     p = sp.add_parser("exec")
     p.add_argument("--pass-file", required=True)
     p.add_argument("--argv-file", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "suite":
-        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2_levels", "test_hact2_own", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
+        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2x", "test_hact2_around", "test_hact2_levels", "test_hact2_own", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
         return G.cmd_suite(a)
     return {"run": cmd_run, "exec": cmd_exec}[a.cmd](a)
 

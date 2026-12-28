@@ -4,8 +4,9 @@
     hact2_read.py infer  --run DIR --pack F --cells F --out F [--off L] [--future copy|swap] [--views o,m,...]      scores of all 149 plans -> res [n, 149, 3] in the form of ``hact_read.py`` (its picks, families and official check then apply)
     hact2_read.py wm     --run DIR --pack F --cells F --out F.json                                 where road users will be: imagined maps against the model's own present map left as it is
     hact2_read.py soft   --runs DIR,DIR --packs F[,F] --cells F[,F] --out F                        what two teachers (``--truth 1``), each trained on one half of the drives, believe about the scenes of the OTHER half
-    hact2_read.py look   --run DIR --pack F --cells F --weights W --out F [--every N] [--cameras one,two,...] [--exchange]      the same with the pictures themselves, seen by other sets of cameras (:data:`SETS`); what the levels
-                                                                                                   say; with another recording's tactical goal in place of the scene's own
+    hact2_read.py look   --run DIR --pack F --cells F --weights W --out F [--every N] [--cameras one,two,...] [--exchange]      the same with the pictures themselves, seen by other sets of cameras (:data:`SETS`,
+                         [--around-files F] [--hide ayr|v|all] [--maps]            :data:`AROUND_SETS`); what the levels say; with another recording's tactical goal in place of the scene's own; with the car's own
+                                                                                   motion hidden; the road-user maps themselves
     hact2_read.py own    --run DIR --pack F --weights W --out F                                    what the levels say about scenes of our own set, and how well road users and later pictures are foreseen there
     hact2_read.py table  --pack F --arms NAME=F[+F2] ... [--against NAME ...] --out F.json         points, sub-scores, command, direction and distance to the human per arm; paired differences over logs
 
@@ -56,11 +57,18 @@ SETS = {"one": ((0, 64, 0, 26),), "two": ((0, 34, 0, 26), (30, 34, 0, 26)), "thr
         "narrow": ((16, 32, 0, 26),), "two_of_three": ((20, 24, 0, 26), (40, 24, 0, 26))}
 
 
-class Pairs:
-    """The two pictures of inference for batches of scenes, decoded in other processes."""
+#: sets of the cameras around the car, by name; only a model that learned to look around reads them (``hact2_train.ring``)
+AROUND_SETS = {"six": ("F0", "L0", "R0", "L1", "R1", "B0"), "front3": ("F0", "L0", "R0"), "four": ("F0", "L0", "R0", "B0"),
+               **{"no_" + n: tuple(q for q in ("F0", "L0", "R0", "L1", "R1", "B0") if q != n) for n in ("F0", "L0", "R0", "L1", "R1", "B0")}}
+#: ``--hide``: (speed hidden, acceleration and yaw rate hidden)
+HIDE = {"ayr": (False, True), "v": (True, False), "all": (True, True)}
 
-    def __init__(self, fr, where, batches, of=None):
-        self.fr, self.where, self.batches, self.of = fr, where, batches, of
+
+class Pairs:
+    """The two pictures of inference for batches of scenes, decoded in other processes; with ``around`` also the side pictures of the cameras ``sides``."""
+
+    def __init__(self, fr, where, batches, of=None, around=None, sides=()):
+        self.fr, self.where, self.batches, self.of, self.around, self.sides = fr, where, batches, of, around, sides
 
     def __len__(self):
         return len(self.batches)
@@ -69,25 +77,42 @@ class Pairs:
         import torch
         r = self.batches[i]
         at = np.array([(s, f) for f in ((1, 0) if self.of is None else (1, 0, *range(2, self.where.shape[1]))) for s in range(len(r)) if self.where[r[s], f] >= 0])
-        return i, torch.stack([self.fr(int(self.where[r[s], f])) for s, f in at]), torch.from_numpy(at)
+        im = torch.stack([self.fr(int(self.where[r[s], f])) for s, f in at])
+        if self.around is None:
+            return i, im, torch.from_numpy(at)
+        import hact2_train as TR
+        return i, im, torch.from_numpy(at), TR.side_pictures(self.around, r, self.sides)
 
 
-def decoded(fr, where, batches, later=False):
+def decoded(fr, where, batches, later=False, around=None, sides=(), workers: int = 6):
     import torch
-    return torch.utils.data.DataLoader(Pairs(fr, where, batches, True if later else None), batch_size=None, num_workers=6, prefetch_factor=2, multiprocessing_context="fork")
+    return torch.utils.data.DataLoader(Pairs(fr, where, batches, True if later else None, around, sides), batch_size=None, num_workers=workers, **({"prefetch_factor": 2, "multiprocessing_context": "fork"} if workers else {}))
 
 
 def cmd_look(a) -> int:
     import hact2_data as D2
     import hact2_train as TR
     import torch
+    from tanitad.models import hact2 as H
     m, k = TR.load_model(os.path.join(a.run, "final.pt"), a.device)
-    d = TR.Scenes(a.pack, a.cells, a.device, pictures=a.weights, stored=False, cams=m.cfg.cams > 0, limit=a.limit)
-    vit, names, fr = TR.encoder(a.weights, k["fit"]["tap"], a.device), a.cameras.split(","), D2.frames(d.items)
-    if any(n not in SETS for n in names):
-        raise SystemExit(f"ZZREFUSE_look: sets of cameras are {sorted(SETS)}")
+    names = a.cameras.split(",")
+    if any(n not in SETS and n not in AROUND_SETS for n in names):
+        raise SystemExit(f"ZZREFUSE_look: sets of cameras are {sorted(SETS)} and {sorted(AROUND_SETS)}")
     if not m.cfg.cams and names != ["one"]:
         raise SystemExit("ZZREFUSE_look: this model reads one camera")
+    ringed = [n for n in names if n in AROUND_SETS]
+    if ringed and not m.cfg.around:
+        raise SystemExit(f"ZZREFUSE_look: this model never looked around, it cannot read {ringed}")
+    #: name -> (pieces of the 120 degree picture, side tiles)
+    sets = {n: TR.ring(AROUND_SETS[n]) if n in AROUND_SETS else (SETS[n], ()) for n in names}
+    sides = tuple(sorted({q for _, s in sets.values() for q in s}))
+    if (a.around_files != "none") != bool(sides or a.maps and m.cfg.back):
+        raise SystemExit("ZZREFUSE_look: --around-files names the side pictures and the road users far behind: sets of cameras with side tiles need them, and --maps of a model with rows behind")
+    if a.hide and not m.cfg.hide:
+        raise SystemExit("ZZREFUSE_look: this model never learned to do without the car's own motion (--hide)")
+    d = TR.Scenes(a.pack, a.cells, a.device, pictures=a.weights, stored=False, cams=m.cfg.cams > 0, limit=a.limit, around=a.around_files, back=m.cfg.back)
+    vit, fr = TR.encoder(a.weights, k["fit"]["tap"], a.device), D2.frames(d.items)
+    hidden = (lambda n: torch.tensor(HIDE[a.hide], device=a.device).expand(n, 2)) if a.hide else (lambda n: None)
     rows = np.random.default_rng(0).permutation(np.arange(0, d.n, a.every))  # neighbours in a batch are other drives, as a rule
     B = [rows[i:i + a.batch] for i in range(0, len(rows), a.batch)]
     if len(B) > 1 and len(B[-1]) == 1:
@@ -95,15 +120,25 @@ def cmd_look(a) -> int:
     out, z = {}, R1.std64(np.load(a.pack)["key"][: d.n])
     put = lambda n, v: out.setdefault(n, []).append(v.float().cpu().numpy())
     with torch.inference_mode():
-        for i, im, at in decoded(lambda j: fr[j][1], d.where, B):
+        for i, im, at, *more in decoded(lambda j: fr[j][1], d.where, B, around=d.around, sides=sides, workers=a.workers):
             r = torch.as_tensor(B[i], device=a.device)
             b0 = d.batch(r, None, 2)
+            if a.maps:                                                     # the labels of the maps, from the pack's road users and those far behind together, now and 2 s later
+                true = H.occupancy(b0["box"].float(), b0["box_ok"], b0["kind"], m.cell_xy)
+                if "rear" in b0:
+                    q = b0["rear"]
+                    true = torch.maximum(true, H.occupancy(q["box"].float(), q["box_ok"], q["kind"], m.cell_xy))
+                for tag, j in (("now", 0), ("2s", 4)):                     # places 0 and 4 of ``hact2.T_BOX``
+                    out.setdefault("true_occ_" + tag, []).append(true[:, j].cpu().numpy().astype(bool))
+                    out.setdefault("true_there_" + tag, []).append(b0["box_t"][:, j].cpu().numpy())
             for n in names:
-                b = TR.see(m, vit, b0, im, at, SETS[n])
+                lay, mine = sets[n]
+                b = TR.see(m, vit, b0, im, at, lay, tuple(q for q in (more[0] if more else ()) if int(q[0]) in mine), d.around)
+                no_ego = hidden(len(r))
                 for x in ([False, True] if a.exchange and n == "one" else [False]):
                     h = m.goal[1].register_forward_hook(lambda mod, q, o: tuple(v.roll(1, 0) for v in o)) if x else None
                     with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
-                        o = m.score(**TR.score_inputs(b))
+                        o = m.score(**TR.score_inputs(b), no_ego_of=no_ego)
                     if h:
                         h.remove()
                     p = n + ("_x" if x else "")
@@ -114,9 +149,21 @@ def cmd_look(a) -> int:
                     put(p + "_ep", o["ep"])
                     for q, v in o["levels"].items():
                         put(p + "_say_" + q, v)
+                    if a.maps:                                             # road users on the ground, now (O) and imagined for 2 s, and which cells a camera of this set looks towards
+                        with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
+                            now, then = m.occ(o["z"][0]), m.occ(o["fut"][0][:, 3])
+                        out.setdefault(p + "_occ_now", []).append(now.float().cpu().numpy().astype(np.float16))
+                        out.setdefault(p + "_occ_2s", []).append(then.float().cpu().numpy().astype(np.float16))
+                        t = b.get("cams")
+                        if t is None:                                      # one front picture: the cells inside its 120 degrees
+                            ahead = torch.arange(m.cell_xy.shape[0], device=a.device) >= m.cfg.back
+                            seen = ((m.cell_xy[..., 1].abs() < 1.8 * m.cell_xy[..., 0]) & ahead[:, None]).expand(len(r), -1, -1)
+                        else:                                              # every present tile, front pieces and side tiles alike, by the direction its columns look
+                            seen = m.side_cells({**t, "side": torch.ones_like(t["frame"], dtype=torch.bool)}, len(r), None, a.device) > 0
+                        out.setdefault(p + "_seen", []).append(seen.cpu().numpy())
                     for lv in "OTS" if a.silent and p == "one" else "":      # the same scenes with one level's say taken away
                         with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
-                            put("one_off" + lv, m.score(**TR.score_inputs(b), off=(lv,))["score"].float().masked_fill(~d.ok[r], float("-inf")))
+                            put("one_off" + lv, m.score(**TR.score_inputs(b), off=(lv,), no_ego_of=no_ego)["score"].float().masked_fill(~d.ok[r], float("-inf")))
     back = np.argsort(rows)
     out = {n: np.concatenate(v)[back] for n, v in out.items()}
     log = d.log[rows]
@@ -126,7 +173,9 @@ def cmd_look(a) -> int:
         ok = np.isfinite(out["one_score"])
         res[..., 0][ok] = (out["one_score"] - np.where(np.isfinite(z[rows[back]]), z[rows[back]], 0))[ok]
         out.update(res=res, sub=np.concatenate([out["one_ok"], out["one_ep"][..., None]], -1))
-    np.savez(a.out, token=d.token[rows[back]], log=log[back], exchanged_with_other_drive=other, cameras=np.array(names), **out)
+    if a.maps:
+        out["cell_xy"], out["rows_behind"] = m.cell_xy.cpu().numpy(), np.array(m.cfg.back)
+    np.savez(a.out, token=d.token[rows[back]], log=log[back], exchanged_with_other_drive=other, cameras=np.array(names), hide=np.array(a.hide or "none"), **out)
     print("ZZH2_LOOK", a.out, len(rows), "scenes", ",".join(names), "exchange" if a.exchange else "")
     return 0
 
@@ -204,7 +253,7 @@ def users_later(m, b: dict) -> dict:
     import hact2_train as TR
     o = m.score(**TR.score_inputs(b))
     occ = H.occupancy(b["box"].float(), b["box_ok"], b["kind"], m.cell_xy).float()
-    fan = (m.cell_xy[..., 1].abs() < 1.8 * m.cell_xy[..., 0]).float()
+    fan = (m.cell_xy[..., 1].abs() < 1.8 * m.cell_xy[..., 0]).float() * (torch.arange(m.cell_xy.shape[0], device=m.cell_xy.device) >= m.cfg.back)[:, None]
     tb, out = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0), {}
     for lv, ts in WM_T.items():
         t, v = occ[:, [tb.index(q) for q in ts]], b["box_t"][:, [tb.index(q) for q in ts]]
@@ -323,6 +372,10 @@ def main(argv=None) -> int:
     p.add_argument("--every", type=int, default=1, help="only every n-th scene")
     p.add_argument("--cameras", default="one", help="sets of cameras, comma separated (SETS)")
     p.add_argument("--exchange", action="store_true", help="also with the tactical goal of another scene of the batch")
+    p.add_argument("--around-files", default="none", help="the lists of side and rear pictures, one per pack (hact2_around.py list)")
+    p.add_argument("--hide", default=None, choices=sorted(HIDE), help="the car's own motion hidden: acceleration and yaw rate, the speed, or all three")
+    p.add_argument("--maps", action="store_true", help="also the maps of road users, now and imagined for 2 s, for every cell")
+    p.add_argument("--workers", type=int, default=6)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--device", default="cuda")

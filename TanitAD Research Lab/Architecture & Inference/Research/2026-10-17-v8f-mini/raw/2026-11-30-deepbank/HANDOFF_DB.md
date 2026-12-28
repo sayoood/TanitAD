@@ -1182,3 +1182,9 @@
 * `RESULTS_HACT2Y.md`: DRIVES BY WHAT IT SEES: YES. The PI's question of 2026-12-28 has both halves answered: no copy (+24.7 on recordings, +21.2 off them), leans on the driver's braking by 1.8 points (card H-HACT2-22, marks 3 and 5 fail).
 * Ft0 (own spaces, H-HACT2-17) trains since 14:43Z (`runs2/Ft0`, about 5.6 s per step at step 50), pauses after 30 minutes for the download's planner step.
 * Navtest without the planner: 60 % scored at 14:50Z.
+
+## 2026-12-28T1554Z: six-camera code (hold ez)
+
+* `stack/`: hact2.py, hact2_train.py, hact2_read.py, hact2_gate.py changed, hact2_around.py new; tests hact2x and hact2_around new. The old profile `h2-Vf0` (values left out, full size, never run) gave its name to this arm.
+* `thor/run_h2.sh` writes the options of every profile, the new ones too. The arm itself is run by `chain_six.sh` (being written), after Ft0 and after both downloads are done.
+* Next on the Thor: `COMMIT.six`, `tree_<commit>`, its test record, then a rehearsal of the launch check on scenes whose side pictures are in, once the graphics card is free.
