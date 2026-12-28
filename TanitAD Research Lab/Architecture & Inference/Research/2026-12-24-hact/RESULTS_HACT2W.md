@@ -30,4 +30,29 @@ Read 2026-12-28 on the processor. Model Tf0 with the planner's plans, D = 8,424 
 
 The control asked for 98 % repeated picks and read 84 %. Cause: Tf0 learned with an encoder it adjusted itself, and the run gave it the numbers of the published encoder; the program did not call the check that refuses this (`same_eyes`). `thor/ego_copy2.py` calls it. Running since 10:03Z (`thor/ego_run2.sh`): the same exchanges with Bf0, the sister model that learned with the published encoder, and with Tf0 after its own encoder has looked at the pictures. Marks unchanged. The two exchanges with "any scene", which are there for scale, are read with Bf0 only. The numbers of the first run stand in `read/EGO_FIRST_RUN.txt` and are not used.
 
+## Reads 3 and 5 with Bf0 (control fine: 99.4 % of the picks repeat)
+
+1,168 scenes, 75 logs (`read/EGO_BF0.txt`). Bf0 is Tf0's sister: same data, same losses, the published encoder; 94.14 on D. Marks 1, 2 and 4 pass with it as well (+24.71 [+22.10, +27.59] over the echo; stops 64.2 %).
+
+| what the model is given | points | other pick |
+|---|---|---:|
+| as it is | 93.63 | |
+| the picture of a twin (another recording, same motion, same command) | **-20.23 [-23.41, -17.24]** | 72 % |
+| the picture of any scene | -37.26 [-39.83, -34.81] | 85 % |
+| the motion of any scene | -6.45 [-7.83, -5.08] | 62 % |
+| acceleration and yaw rate set to 0 | **-1.79 [-2.71, -0.85]** | 25 % |
+| speed told 20 % too high | -0.68 [-1.31, -0.07] | 22 % |
+| speed told 20 % too low | -0.26 [-0.66, +0.14] | 28 % |
+
+| 4 s goal off the echo follows | as it is, its own driver | twin's picture: the driver of the PICTURE | twin's picture: the driver whose MOTION it got |
+|---|---|---|---|
+| ahead | 0.48 [0.41, 0.54] | 0.51 [0.46, 0.56] | 0.05 [0.01, 0.09] |
+| side | 0.73 [0.68, 0.78] | 0.78 [0.72, 0.84] | 0.01 [-0.03, 0.05] |
+
+* **Mark 3 FAILS as written:** the weight of the picture's driver ahead has its lower end at 0.46, asked was 0.5. The other three parts of the mark pass. The number 0.5 was set without knowing what the model reaches with its own picture: that is 0.48. How far a driver goes in 4 s is only half foreseeable, whatever one looks at. What the read says: with equal motion the goal goes where the driver of the picture went, as fully as it does with the right picture, and not where the driver of the motion went. The mark stays failed; it is not set anew.
+* **Mark 5 FAILS:** without acceleration and yaw rate the picks lose 1.79 points (at most 1.0 was allowed, lower end). HAct 2 leans on what the driver is doing at the moment. A false speed moves the 4 s goal by 74 % [72, 76] and 77 % [75, 79] of what carrying it on would give (at most 50 %), but the pick by only 8 % [6, 11] and 17 % [13, 20]. With the planner's plans this costs little. For HAct 2 on its own plans it matters more, because they are drawn through these goals.
+* For scale: a wrong picture costs 37 points, a wrong motion 6.
+
+**What follows (card, "What follows a fail"):** hide the motion in a share of the training scenes, acceleration and yaw rate always, speed in half. That is a new option of the trainer and a training, so it needs the PI's go; it fits into the six-camera run (`DRAFT_CARD_HACT2X.md`).
+
 **Verdict so far: open.** NOT AN ECHO needs read 3 as well; DOES NOT LEAN ON THE DRIVER'S ACTION needs read 5. The strict test on 5,462 simulated scenes, where the car stands beside any recorded drive, is card H-HACT2-24 (`PREREG_HACT2Y.md`), sealed 09:54Z.

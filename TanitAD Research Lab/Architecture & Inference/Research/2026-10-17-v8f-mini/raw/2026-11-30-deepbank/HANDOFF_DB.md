@@ -1144,3 +1144,9 @@
 * `RESULTS_HACT2W.md`: marks 1, 2 and 4 of H-HACT2-22 pass. Marks 3 and 5 are read again: `p/ego_run2.sh` (log `p/ego_run2.out`), Bf0 about 10:25Z (`p/ego/run_Bf0/read.out`), Tf0 in the early afternoon (`p/ego/run_Tf0/read.out`). The first run is in `p/ego/run_v1/`.
 * `PREREG_HACT2Y.md` (H-HACT2-24) sealed 09:54Z, sha256 1784cee7...: an agent builds and starts it on the processor in `p/y/`.
 * `DRAFT_CARD_HACT2X.md` (H-HACT2-23): six cameras. `open/around.json` lists the pictures needed (1,135 recordings, 191,341 per camera, all scenes found); `open/open_cut2.py` keeps them in the download's own pass (test 6 of 6). NOT in use: the running chain still calls `open_cut.py`. With the PI's yes: `open/open_cut.py` is replaced by a two-line file that calls open_cut2 with `--around`, by `mv`, between two archives; the archives before that are fetched again.
+
+## 2026-12-28T1032Z: exchange of pictures read with Bf0; simulated scenes running (hold et)
+
+* `RESULTS_HACT2W.md`, `read/EGO_BF0.txt`: marks 1, 2, 4 pass, 3 and 5 fail as written. Tf0 follows (`p/ego_run2.out`, line `ZZEGO2_END`; its encoder is at 200 of 1,104 pictures per part at 10:31Z, 6.6 s each, so about 13:00Z).
+* H-HACT2-24: `thor/y_*.py`, `y_run.sh`, running since 10:24Z (`p/y/y_run.out`, ends with `ZZY_DONE` or `ZZEGOY_FAIL`; about 15:30Z or later, the processor is shared). Reviewed: definitions equal the packs' on 3,958 navtest scenes, camera per scene from the bank's table, own encoder checked by `same_eyes`, 20 of 20 navtest picks repeat, scorer control 0.0. The rehearsal on 30 scenes is not a result. Stored official means on the 5,462 scenes: holding the motion 32.51, planner alone 38.84 and 38.82.
+* The PI was asked on 2026-12-28 ~10:10Z for a go for the six-camera version; no answer yet. The download still keeps the front cameras only.
