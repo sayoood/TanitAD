@@ -1164,3 +1164,9 @@
 * `chain_own3.sh` runs now (log `chain_own.out`, first try in `chain_own.try1.out`): arm Ft0 on Tf0's recipe, because mark A failed. It gives way to the download's planner step (`WANT_OPEN`, 27 archives, about 4,000 moments).
 * Running on the processor: navtest without the planner (`p/nt_free_Tf0.out`, about 15:00Z plus the official scoring), simulated scenes (`p/y/y_run.out`). `work_nt/p2_Tf0` (7.4 GB) can go when the first of them is read.
 * The six-camera draft now leaves the augmented set out and hides the own motion with a learned "not given" value. The PI was asked; no answer yet.
+
+## 2026-12-28T1405Z: six cameras: go and sealed card (hold ew)
+
+* PI go (chat, 2026-12-28 ~14:00Z, `GO_SIXCAM_20261228.txt` on the Thor): one training of a six-camera HAct 2, without our own data set, own motion hidden in part of the training, about 27 GB of extra pictures. Card `PREREG_HACT2X.md`, sealed 14:03Z.
+* `open/open_cut.py` is now `thor/open_cut_w.py` (calls `open_cut2.py`, pictures into `open/around/`); the first version stands beside it as `open_cut1.py`. `open/around_back.sh` (log `around_back.out`, ends `ZZBACK_DONE`) fetches cam_000 to cam_029 again for the side pictures only.
+* Build in `/home/nvidia/hact/x/tree` after `F:/TanitAD-scratch/hact/w20/BUILD_X.md`, two parts: side pictures (`hact2_around.py`), model and trainer (`back`, `hide`, `around`). The training needs all 200 archives, so not before about 2026-12-30.
