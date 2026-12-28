@@ -1127,3 +1127,8 @@
 * Disk to come: the kept moments need about 18 GB (0.29 MB each, as the simulated scenes); fetching stops below 13 GB free. More room is needed at about half way; candidate: `sim/keep` (16.6 GB, simulated scenes, H-HACT2-9 and -10 read: no gain). PI question.
 * Swap at 07:12Z: the old script's lock waiter (`flock … thor_gpu.lock true`, started by `open_fan.sh`) outlived it and kept `open/chain.lock`; identified by command and folder, stopped by id. The new script does not hand that lock to the planner step or the keeping.
 * Jf0: step 2,200 of 5,186 at 07:12Z, 6.52 s per step, end about 12:35Z.
+
+## 2026-12-28T0736Z: the simulated scenes are deleted, the planner-free navtest reading is queued (hold eq)
+
+* PI, 2026-12-28 ~07:30Z: "Yes" (the 16 GB of simulated scenes on the Thor). `sim/keep/pdm0_*.{pics.bin,pics.npz,pack.npz}`, 198 files, 16,239 MB, deleted at 07:32Z and logged in `sim/DELETIONS.log`; the lists `*.json` (9 MB) stay. No process, waiting script or command line named them. `work2/pack2_s.npz` and `pack2_e.npz` have no pictures behind them now. Free 41 GB, enough for the whole download.
+* PI, 2026-12-28 ~07:40Z: "Yes" to "May I use the Thor's graphics card for about 20 minutes after Jf0 to run this navtest reading". File `GO_FREENT_20261228.txt`. Queued: `p/free_nt_gpu.sh` (log `p/free_nt_gpu.out`), under the machine's lock right after Jf0's own reads, with the code of `tree_1b5ed2857ee7` as on 2026-12-26 (then 809 s); needs 13 GB free. `p/free_nt.sh Tf0` (waiting since 00:06Z) then scores on the processor and reads the card H-HACT2-20 (log `p/nt_free_Tf0.out`, reading `p/nt_Tf0_read.out`). Rehearsed: waits while Jf0 trains, does not start on a busy card, ends after one run, names a failure.
