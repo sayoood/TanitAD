@@ -1097,3 +1097,12 @@
 * Diagnosis `thor/own_know.py`, raw `read/H2_OWN_KNOW.{txt,json}`: training on own plans has little to repair, no go is asked for.
 * Room on the Thor: 12.6 GB free while Zf0's numbers per patch are made; after `chain_sim.sh` clears them about 23.7 GB, but its navtest step waits for 26. My own test copies (`p/tree`, `q/tree`, `tree_dev10`, `q/tmp_b_*`, `q/t_out`, `work2/pheldx_c/cells.npy`, `video/imgs.npy`, about 4 GB) would make the room; the automatic check blocked their deletion, so it is a question to the PI. Nothing was deleted, and my stuck waiting loop (process 700246) was left as it is.
 * `p/free_nt.sh` (queued before) removes the four files `work_nt/p2{,_Tf0}/{cells.npy,state.json}` by full name after use and logs it.
+
+## 2026-12-28T0040Z: all simulated scenes bring nothing on recorded ones (hold en)
+
+* H-HACT2-10 read: claim NOT MET (`RESULTS_HACT2J.md`), Tf0 stays. No navtest read by `chain_sim.sh`, so `work_nt/p2_Tf0` is not made and `p/free_nt.sh Tf0` (H-HACT2-20) waits: it needs about 20 minutes of the graphics card and 8 GB, a question to the PI.
+* 00:34Z: `chain_sim.sh` (process 3319823, mine, all its own work done, no lock held) waited for 12 GB to go on with the second seed Tf1; stopped by its number so that the next arm could start. Tf1 goes on at the end of the chains.
+* 00:35Z: the launch check REFUSED Sa0: Ma0's command line is older than 17 options. `thor/chain_thin.sh` now names them with the values the sealed profile h2-Ma0 declares; dry call: no refusals, and the only changes against Ma0 are the scenes, their numbers and the folder. The joint chain had already begun its launch check (3 minutes); stopped it and the own chain, kept their outputs as `chain_*_first.out`, started all again in the planned order 00:37Z: Sa0, Jf0, own spaces; the conditional download is armed again. **Lesson: a queued chain's dry call has to show the refusals, not only the command line; `chain_joint.sh` and `chain_own.sh` do.**
+* The planner step for the download passed its trial: 58 of 58 stored moments made again bit for bit (`open/trial.out`).
+* Running, processor only: `p/levels_off.py` (what each level is worth in Zf0), about 2 hours; needs `work2/p1_Zf0/cells.npy`.
+* Free on the Thor: 7.6 GB. When the levels are read, `work2/p1_Zf0` (13 GB) and `work2/p_r1_Zf0` (1.3 GB) can go; deletions wait for the PI, because the automatic check blocked one.

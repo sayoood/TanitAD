@@ -9,15 +9,18 @@ rel() { [ -n "${TOK:-}" ] && $PY -c "import sys; sys.path.insert(0,'$R7CODE'); i
 argv() { $PY - "$Q/argv.json" <<PY
 import json, sys
 v = json.load(open("$H/runs2/Ma0/config.json"))["argv"]; g = lambda k: v.index(k) + 1
-v[g("--packs")] = "$W2/pack2_thin_train.npz,$W2/pack2_thin_x.npz"; v[g("--cells")] = "$W2/p1/cells.npy,$W2/px/cells.npy"; v[g("--out")] = "$H/runs2/Sa0"; json.dump(v, open(sys.argv[1], "w"))
+v[g("--packs")] = "$W2/pack2_thin_train.npz,$W2/pack2_thin_x.npz"; v[g("--cells")] = "$W2/p1/cells.npy,$W2/px/cells.npy"; v[g("--out")] = "$H/runs2/Sa0"
+# Ma0 trained before these options were there; the launch check wants every one named: the values are those its own profile declares
+sys.path[:0] = ["$S", "$T/stack"]; import hact2_gate as G
+for k, x in {**G.PROFILES["h2-Ma0"]["expect"], "start-file": "none", "weights": "none", "soft-file": "none"}.items():
+    if "--" + k not in v: v += ["--" + k, str(x)]
+json.dump(v, open(sys.argv[1], "w"))
 PY
 }
 [ -s $W2/pack2_thin_x.npz ] && [ -s $W2/pack2_thin_train.npz ] && [ -d $S ] && grep -q '"status": "PASS"' $H/gate/G-SUITE_$C12.json && [ -s $I/y3_d.npz ] && [ -s $I/Ma0_d.npz ] || die "something is not there"; argv
 export PYTHONPATH=$T/stack HACT_LABEL_PYTHON=$LPY HACT_LABEL_CODE=$R10RL_IN_PDM_CODE_DIR HACT_METRIC_CACHE=$MC OMP_NUM_THREADS=3 PYTHONDONTWRITEBYTECODE=1
-[ "${DRY:-0}" = 1 ] && { say "DRY commit $C12, argv $(cut -c1-300 $Q/argv.json)"; exit 0; }
-say "ZZTHIN_START commit $C12"; P=$(pgrep -f "^bash $H/chain_sim.sh" | head -n 1); [ -n "$P" ] || die "the long run's chain is not there"
-until grep -q "ZZSIMRUN_TRAINED" $H/chain_sim.out || ! kill -0 $P 2>/dev/null; do sleep 20; done; grep -q "ZZSIMRUN_TRAINED" $H/chain_sim.out || die "the long run's chain ended before its run"
-touch $YF; say "ZZTHIN_HOLD the second seed waits"; while kill -0 $P 2>/dev/null; do sleep 10; done; rm -f $YF; lock
+[ "${DRY:-0}" = 1 ] && { say "DRY commit $C12, argv $(cat $Q/argv.json)"; $PY -c "import sys; sys.path[:0]=['$S','$T/stack']; import json, hact2_gate as G; print('refusals', G.argv_refusals(G.PROFILES['h2-Ma0'], json.load(open('$Q/argv.json')), open('$H/TAP_H2').read().strip()))"; exit 0; }
+say "ZZTHIN_START commit $C12, second start: the long run and its reads are over"; lock
 if [ ! -e $H/runs2/Sa0/final.pt ]; then f=$Q/PASS_${C12}_h2-Ma0.json
   [ -s $f ] || { $PY $S/hact2_gate.py run --profile h2-Ma0 --argv-file $Q/argv.json --tree $T --commit $C --want-tree $(cat $H/WANT_$C12) --suite $H/gate/G-SUITE_$C12.json --out $Q --tap $(cat $H/TAP_H2) --weights $ENC > $Q/gate.log 2>&1 9>&-; say "$(grep ZZHACTGATE $Q/gate.log | tail -n 1 | cut -c1-600)"; }
   [ -s $f ] || die "gate refused"; mkdir -p $H/runs2/Sa0; $PY $S/hact2_gate.py exec --pass-file $f --argv-file $Q/argv.json >> $H/runs2/Sa0/train.log 2>&1 9>&-; [ -e $H/runs2/Sa0/final.pt ] || die "training: $(tail -n 1 $H/runs2/Sa0/train.log | cut -c1-300)"; fi
