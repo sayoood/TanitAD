@@ -1,0 +1,6 @@
+#!/bin/bash
+# the exchanges of card H-HACT2-22 again, each model with the numbers of its own encoder: Bf0 (published encoder) at once; Tf0 after its encoder has looked at the pictures
+cd /home/nvidia/hact/p; . /home/nvidia/hact/env.sh; export SC PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=; P="nice -n 12 $PY -u ego_copy2.py"; L=ego; mkdir -p $L/run_Bf0 $L/run_Tf0
+( export EGO_ARM=Bf0; for k in 0 1 2 3; do OMP_NUM_THREADS=2 $P run $k 4 > $L/run_Bf0/run$k.out 2>&1 & done; wait; [ $(cat $L/run_Bf0/run?.out | grep -c "ZZEGO_RUN done") = 4 ] && OMP_NUM_THREADS=2 $P read > $L/run_Bf0/read.out 2>&1; tail -n 1 $L/run_Bf0/read.out $L/run_Bf0/run0.out | cut -c1-200; echo ZZEGO_BF0_END ) &
+( export EGO_ARM=Tf0; for k in 0 1 2; do OMP_NUM_THREADS=2 $P eyes $k 3 > $L/run_Tf0/eyes$k.out 2>&1 & done; wait; [ $(cat $L/run_Tf0/eyes?.out | grep -c "ZZEGO_EYES done") = 3 ] && $P join > $L/run_Tf0/join.out 2>&1 || { echo "ZZEGO_FAIL eyes $(tail -qn 1 $L/run_Tf0/eyes?.out $L/run_Tf0/join.out | cut -c1-200)"; exit 1; }
+  for k in 0 1 2 3; do OMP_NUM_THREADS=2 $P run $k 4 > $L/run_Tf0/run$k.out 2>&1 & done; wait; [ $(cat $L/run_Tf0/run?.out | grep -c "ZZEGO_RUN done") = 4 ] && OMP_NUM_THREADS=2 $P read > $L/run_Tf0/read.out 2>&1; tail -n 1 $L/run_Tf0/read.out $L/run_Tf0/run0.out | cut -c1-200; echo ZZEGO_TF0_END ) & wait; echo ZZEGO2_END

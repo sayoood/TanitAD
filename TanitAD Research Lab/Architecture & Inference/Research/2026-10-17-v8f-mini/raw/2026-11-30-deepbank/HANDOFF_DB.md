@@ -1138,3 +1138,9 @@
 * PI, 2026-12-28 ~09:35Z: "Can we extend the camera setup for HAct 2 to at least 4 cameras, can we also proove and assure that our system is not mimicing the ego data and just predicting ego motion data as trajectory".
 * `PREREG_HACT2W.md` (H-HACT2-22, sha256 6df18ebf...), sealed 09:42Z, before any of its numbers was read. Runs on the Thor's processor since 09:43Z: `p/ego_run.sh` (log `p/ego_run.out`, parts `p/ego/`), scorer parts restarted by `p/ego_score.sh` (the first call handed the worker numpy text, which its Python cannot read). Then `ego_copy.py read`.
 * Cameras, MEASURED on D (`thor/cam_need.py`, `thor/cam_size.py`): the picture HAct 2 gets is cut from three cameras (front, front left, front right) to 120 degrees; the three see 174. Road users outside the 120 degrees cost the picks 0.30 points [0.13, 0.50], inside 1.43 [0.93, 2.03].
+
+## 2026-12-28T1004Z: first reads on copying the own motion; six cameras drafted (hold es)
+
+* `RESULTS_HACT2W.md`: marks 1, 2 and 4 of H-HACT2-22 pass. Marks 3 and 5 are read again: `p/ego_run2.sh` (log `p/ego_run2.out`), Bf0 about 10:25Z (`p/ego/run_Bf0/read.out`), Tf0 in the early afternoon (`p/ego/run_Tf0/read.out`). The first run is in `p/ego/run_v1/`.
+* `PREREG_HACT2Y.md` (H-HACT2-24) sealed 09:54Z, sha256 1784cee7...: an agent builds and starts it on the processor in `p/y/`.
+* `DRAFT_CARD_HACT2X.md` (H-HACT2-23): six cameras. `open/around.json` lists the pictures needed (1,135 recordings, 191,341 per camera, all scenes found); `open/open_cut2.py` keeps them in the download's own pass (test 6 of 6). NOT in use: the running chain still calls `open_cut.py`. With the PI's yes: `open/open_cut.py` is replaced by a two-line file that calls open_cut2 with `--around`, by `mv`, between two archives; the archives before that are fetched again.
