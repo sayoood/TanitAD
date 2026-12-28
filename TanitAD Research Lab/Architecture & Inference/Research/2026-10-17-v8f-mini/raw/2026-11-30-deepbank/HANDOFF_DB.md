@@ -1106,3 +1106,12 @@
 * The planner step for the download passed its trial: 58 of 58 stored moments made again bit for bit (`open/trial.out`).
 * Running, processor only: `p/levels_off.py` (what each level is worth in Zf0), about 2 hours; needs `work2/p1_Zf0/cells.npy`.
 * Free on the Thor: 7.6 GB. When the levels are read, `work2/p1_Zf0` (13 GB) and `work2/p_r1_Zf0` (1.3 GB) can go; deletions wait for the PI, because the automatic check blocked one.
+
+## 2026-12-28T0234Z: more moments of known recordings teach (hold eo)
+
+* H-HACT2-14 read (`RESULTS_HACT2N.md`): MOMENTS COUNT, +0.55 [+0.20, +0.91] on D, mark +0.4. `thin_read.py` had stopped after D because `y3_r1s0.npz` was never made; made on the processor by `p/y3_r1.py` (control: 128 of 128 picks as on the graphics card), reader run again unchanged, its last line added to `chain_thin.out` with a note.
+* `open/open_chain.sh` started 02:30Z on the PI's conditional go. It logs ZZOPEN_WAIT until 14 GB are free on the Thor (7.3 GB now), then goes on by itself.
+* Room on the Thor: nothing uses `work2/p1_Zf0` (13 GB), `work2/p_r1_Zf0`, `work2/pheld_*` any more; the PI was asked on 2026-12-28 whether they and the old test data may go, no answer yet.
+* `p/levels_off.py` stopped (mine): the table was already made on the graphics card (`work2/infer/Zf0_d_off*.npz`), now `read/H2_LEVELS_ZF0.txt`. Look into `work2/infer` before starting such a read.
+* Running: launch check of Jf0 (`chain_joint.sh`), then its training, then `chain_own.sh`. The second seed Tf1 waits.
+* Next training to propose: `DRAFT_CARD_HACT2V.md` (H-HACT2-21).

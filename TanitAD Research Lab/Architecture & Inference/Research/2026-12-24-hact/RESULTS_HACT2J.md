@@ -59,4 +59,16 @@ Learning on both kinds does not bring them together by itself; the means lie a l
 
 ## 5. Interval and scope
 
-One training seed. Two passes over more scenes are also a longer training; a gain would have been "these scenes and the longer training they bring". What each level is worth in Zf0 is being read on the processor and will be added.
+One training seed. Two passes over more scenes are also a longer training; a gain would have been "these scenes and the longer training they bring".
+
+## 6. World model and levels (D, points lost; `read/H2_LEVELS_ZF0.txt`)
+
+| D | Tf0 | Zf0 |
+|---|---|---|
+| level O is silent | 0.67 | 0.40 [0.21, 0.62] |
+| level T is silent | 9.85 | 9.61 [8.58, 10.66] |
+| level S is silent | 1.46 | 1.60 [1.29, 1.88] |
+| the present map stands in for the imagined one | 4.42 | 4.62 [3.87, 5.50] |
+| another scene's future is imagined | 25.02 | 24.58 [23.28, 25.91] |
+
+All three levels and the foreseen future count in Zf0 as they do in Tf0.
