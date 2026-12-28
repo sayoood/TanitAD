@@ -1115,3 +1115,15 @@
 * `p/levels_off.py` stopped (mine): the table was already made on the graphics card (`work2/infer/Zf0_d_off*.npz`), now `read/H2_LEVELS_ZF0.txt`. Look into `work2/infer` before starting such a read.
 * Running: launch check of Jf0 (`chain_joint.sh`), then its training, then `chain_own.sh`. The second seed Tf1 waits.
 * Next training to propose: `DRAFT_CARD_HACT2V.md` (H-HACT2-21).
+
+## 2026-12-28T0713Z: the download runs, planner step and training take turns (hold ep)
+
+* PI, 2026-12-28 ~07:00Z: "Yes, delete it" (the 19 GB of own data on the Thor). Deleted by literal path, each in `sim/DELETIONS.log`: `work2/p1_Zf0` 12,684 MB, `work2/p_r1_Zf0` 1,274, `work2/pheld_{Zf0,Tf0,c}` 558 each, `work2/pheldx_c/{cells.npy,state.json}` 1,068, `video/imgs.npy` 815, `p/tree` 461, `q/tree` 458, `tree_dev10` 458, `q/t_out` 1, 15 folders `q/tmp_b_test_*` 707. Free 7.2 GB before, 26.3 GB after. Checked before: no process or waiting script used them, `runs2/{Zf0,Tf0}/final.pt` are there, every file version of the three trees is in git.
+* The yes did not cover the 20 minutes of graphics card for the planner-free navtest reading (H-HACT2-20); not started.
+* The other `tree_*` share their files (hard links): deleting them frees 2 to 3 MB each, not 458.
+* Download: `open_chain.sh` replaced by `open/open_chain2.sh` (same condition, same steps). Fetching 13 MB/s, 6 minutes per archive, 200 archives; planner step 0.34 s per moment, about 6 hours of the graphics card in all. It asks with the file `WANT_OPEN`.
+* `chain_own.sh` (only waiting) replaced by `chain_own2.sh`: same steps; its training pauses for a planner batch (own yield file, at least 30 minutes between pauses) and goes on at the same step. Jf0's chain is untouched and does not pause.
+* Rehearsal `own_turn_rehearsal.sh` on the Thor: paused at step 16, went on, finished at 40; planner and training never at once; an archive that cannot be fetched, one without chosen moments and one that fails in preparing are skipped by name. Its first run stopped on a name `env.sh` already sets (SAMPLE); own settings are now `OC_*`.
+* Disk to come: the kept moments need about 18 GB (0.29 MB each, as the simulated scenes); fetching stops below 13 GB free. More room is needed at about half way; candidate: `sim/keep` (16.6 GB, simulated scenes, H-HACT2-9 and -10 read: no gain). PI question.
+* Swap at 07:12Z: the old script's lock waiter (`flock … thor_gpu.lock true`, started by `open_fan.sh`) outlived it and kept `open/chain.lock`; identified by command and folder, stopped by id. The new script does not hand that lock to the planner step or the keeping.
+* Jf0: step 2,200 of 5,186 at 07:12Z, 6.52 s per step, end about 12:35Z.
