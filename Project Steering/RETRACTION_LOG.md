@@ -19463,3 +19463,12 @@ carried the claim along. Second instance: the refcv9 E2 K0 chain passed an empty
 **Damage:** none to a run. The trainer, the reader, the judge of card H-HACT2-15 and the price measurement take the right points.
 **Root-cause class:** the same as RETR-2026-12-23-PLANGRID: an array's time axis assumed from its length. It was in the notes and was not looked up.
 **What found it:** the speeds of the best plans printed step by step: the planner's doubled between the fourth and the fifth point. A control would have found it at once and is now in the script: the driven path itself, through the same call, must score like a person (94.1).
+
+## RETR-2026-12-28-REARBOX (MM)
+
+**What was said (chat 2026-12-28 ~10:10Z, `DRAFT_CARD_HACT2X.md` section 2, sealed card `PREREG_HACT2X.md`):** road users outside today's 120 degree picture cost the picks of HAct 2 on D at most 0.30 points [0.13, 0.50], 0.11 of it behind the car.
+**What is true, MEASURED (`read/CAM_RECOUNT.txt`, `thor/cam_recount.py`):** 0.36 points [0.19, 0.56], 0.14 of it behind. A further 0.15 [0.08, 0.23] stands with road users the recording does not have at the decision; no camera is known to help there.
+**Cause:** the packs keep road users only up to 12 m behind the car (`hact2_data.boxes`: x > -12). One that came from further back was not in the list at the decision, and the count took the nearest one that was.
+**Damage:** the statement and its bound. No run, no mark: the maps reached from 2 m ahead until now, so no label of a trained arm needed the rest. The six-camera arm would have learned an empty road behind the car; its labels are being completed before it trains.
+**Root-cause class:** a count over a list that was cut for another purpose, read as a count over the world.
+**What found it:** the part of the build that drew the boxes into the rear pictures: cars in plain view without a box.

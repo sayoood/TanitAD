@@ -1170,3 +1170,9 @@
 * PI go (chat, 2026-12-28 ~14:00Z, `GO_SIXCAM_20261228.txt` on the Thor): one training of a six-camera HAct 2, without our own data set, own motion hidden in part of the training, about 27 GB of extra pictures. Card `PREREG_HACT2X.md`, sealed 14:03Z.
 * `open/open_cut.py` is now `thor/open_cut_w.py` (calls `open_cut2.py`, pictures into `open/around/`); the first version stands beside it as `open_cut1.py`. `open/around_back.sh` (log `around_back.out`, ends `ZZBACK_DONE`) fetches cam_000 to cam_029 again for the side pictures only.
 * Build in `/home/nvidia/hact/x/tree` after `F:/TanitAD-scratch/hact/w20/BUILD_X.md`, two parts: side pictures (`hact2_around.py`), model and trainer (`back`, `hide`, `around`). The training needs all 200 archives, so not before about 2026-12-30.
+
+## 2026-12-28T1415Z: labels behind the car (hold ex)
+
+* The packs' boxes end at x = -12 m. The build adds the rest (-45 to -12 m) in the list of side pictures (`hact2_around.py list`, fields `rear_*`); `box` of the packs stays bit for bit.
+* Part A of the build (side pictures, calibration) stands: geometry within 0.34 px, F0 within 0.02 degrees of today's picture, boxes sit on road users in 12 scenes (`x/sheet_around.jpg` on the Thor). Part B (model, trainer, launch check) is being written.
+* Disk: 12 GB free at 14:15Z, the main download waits for 13. `work_nt/p2_Tf0` (7.4 GB) goes when the navtest reading without the planner is through.
