@@ -6460,3 +6460,18 @@ The second open cost of §20 is restated here: **under readout K, the headway un
 | **Not put out** | a named manoeuvre, a route, lights, anything beyond 6 s. The turn command is an input. |
 | **Plans** | 149 stored, 117 of them carry a planner score and can be picked. |
 | **Map** | the head's number q stands for the chance q / (3 - 2 q); it means something only inside the camera's 120 degrees. |
+
+## 33. HAct 2 Tf0 with its own plans on navtest (H-HACT2-20) [NAVSIM navtest · 1 training · READ 2026-12-28: P HOLDS, B IS BETTER]
+
+The same weights as section 32 (`runs2/Tf0/final.pt`, sha256 ebe40420…), nothing trained. Official NAVSIM v1.1 devkit, 12,146 scenes, 136 logs, open loop, paired bootstrap over logs, B 2,000. Card `PREREG_HACT2U.md`, result `RESULTS_HACT2U.md`, raw `read/H2_NAVTEST_FREE.{txt,json}`, all in `TanitAD Research Lab/Architecture & Inference/Research/2026-12-24-hact/`.
+
+| | PDMS | NC | DAC | TTC | C | EP | direction | turn command |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **P: 298 own plans, no planner, price 1.2 on its doubt** | **93.10** | 99.02 | 98.23 | 96.90 | 99.93 | 89.44 | 97.09 | 94.38 |
+| **B: those and the planner's 149, no ranking of the planner, step price 0.006** (mean of 93.35 and 93.29) | **93.32** | 99.26 | 98.42 | 97.24 | 99.99 | 89.23 | 97.75 | 96.22 |
+| Tf0 as adopted (section 32) | 92.12 | 99.11 | 98.21 | 96.44 | 100 | 87.50 | 97.66 | 94.63 |
+
+* P minus adopted +0.98 [+0.55, +1.42]; B minus adopted +1.20 [+0.89, +1.55]; B minus P +0.22 [-0.04, +0.51].
+* Separated worse, P: traffic direction -0.57, comfort -0.07, all four families against the human's drive (end point 1.71 m, speed 0.72 m/s, cross-track 0.44 m, lateral manoeuvre 2.8 points). B: end point 0.62 m, speed 0.22 m/s, cross-track 0.17 m, yaw rate, curvature, lateral manoeuvre 1.3 points.
+* **Status:** the adopted form stays section 32 until the PI decides; the choice between P, B and the adopted form is a change of the architecture.
+* **Size of P:** about 189 M weights in use (encoder up to block 14 177 M, HAct 2 with corrections 11.7 M).

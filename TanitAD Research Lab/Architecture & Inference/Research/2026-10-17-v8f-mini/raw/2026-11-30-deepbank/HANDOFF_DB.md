@@ -1188,3 +1188,9 @@
 * `stack/`: hact2.py, hact2_train.py, hact2_read.py, hact2_gate.py changed, hact2_around.py new; tests hact2x and hact2_around new. The old profile `h2-Vf0` (values left out, full size, never run) gave its name to this arm.
 * `thor/run_h2.sh` writes the options of every profile, the new ones too. The arm itself is run by `chain_six.sh` (being written), after Ft0 and after both downloads are done.
 * Next on the Thor: `COMMIT.six`, `tree_<commit>`, its test record, then a rehearsal of the launch check on scenes whose side pictures are in, once the graphics card is free.
+
+## 2026-12-28T1609Z: navtest without the planner (hold fa)
+
+* `RESULTS_HACT2U.md`: P (no planner) 93.10, B (all plans) 93.32, adopted form 92.12. Both marks pass; a second program agrees. PI decision open: drive alone (P) or keep the planner's plans beside (B).
+* The encoder's numbers of the navtest pictures (`work_nt/p2_Tf0/cells.npy`, 7.4 GB) are not needed any more and go; 20 minutes of the graphics card make them again.
+* `ship_six.sh`, `suite_six.sh`: tree `2d4d2bebf72d` is on the Thor (hash checked), its test record runs.
