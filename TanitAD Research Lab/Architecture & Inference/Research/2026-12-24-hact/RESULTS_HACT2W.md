@@ -1,4 +1,4 @@
-# Result, first part, of card H-HACT2-22: HAct 2 is not a copy of its own motion on recorded scenes
+# Result of card H-HACT2-22: HAct 2 is no copy of its own motion on recorded scenes, but it leans on the driver's braking; marks 3 and 5 fail
 
 Read 2026-12-28 on the processor. Model Tf0 with the planner's plans, D = 8,424 scenes of 75 logs that no arm trained on, official NAVSIM v1.1 scorer (it repeats the stored points of every adopted pick). Paired bootstrap over logs, B 2,000, 95 %: another draw of drives, not another training run; one training seed. Tier: open loop, other traffic does not react. All numbers MEASURED (`read/EGO_FIRST_RUN.txt`).
 
@@ -53,6 +53,40 @@ The control asked for 98 % repeated picks and read 84 %. Cause: Tf0 learned with
 * **Mark 5 FAILS:** without acceleration and yaw rate the picks lose 1.79 points (at most 1.0 was allowed, lower end). HAct 2 leans on what the driver is doing at the moment. A false speed moves the 4 s goal by 74 % [72, 76] and 77 % [75, 79] of what carrying it on would give (at most 50 %), but the pick by only 8 % [6, 11] and 17 % [13, 20]. With the planner's plans this costs little. For HAct 2 on its own plans it matters more, because they are drawn through these goals.
 * For scale: a wrong picture costs 37 points, a wrong motion 6.
 
+## Reads 3 and 5 with the adopted model Tf0 (control fine: 98.8 % of the picks repeat)
+
+The same 1,168 scenes, now with Tf0's own encoder over every picture (`read/EGO_TF0.txt`). This is the reading the card asks for.
+
+| what the model is given | points | other pick |
+|---|---|---:|
+| as it is | 93.75 | |
+| the picture of a twin | **-20.23 [-23.24, -17.32]** | 72 % |
+| acceleration and yaw rate set to 0 | **-1.77 [-2.60, -0.97]** | 24 % |
+| speed told 20 % too high | -0.84 [-1.40, -0.26] | 23 % |
+| speed told 20 % too low | -0.35 [-0.90, +0.16] | 29 % |
+
+| 4 s goal off the echo follows | as it is, its own driver | twin's picture: the driver of the PICTURE | twin's picture: the driver whose MOTION it got |
+|---|---|---|---|
+| ahead | 0.48 [0.42, 0.55] | 0.53 [0.48, 0.58] | 0.05 [0.00, 0.09] |
+| side | 0.75 [0.70, 0.80] | 0.79 [0.73, 0.85] | 0.01 [-0.03, 0.05] |
+
+| mark | asked | read | |
+|---|---|---|---|
+| 3 the picture decides | picture's driver, lower ends at least 0.5; motion's driver, upper ends at most 0.2; picks lose points | **0.48** ahead, 0.73 side; 0.09 and 0.05; -20.23 | **FAIL** (ahead) |
+| 5 not led by the driver's hands and feet | without the two at least -1.0 at the lower end; goals follow a false speed by at most 0.5 | **-2.60**; **0.76 and 0.79** at the upper ends | **FAIL** (both parts) |
+
+Both models say the same, each with the numbers of its own encoder.
+
+**Where the 1.8 points go** (`thor/ego_lean.py`, `read/EGO_LEAN.txt`; written after the result was known, no mark hangs on it):
+
+* 57 % of the loss comes from the 30 % of scenes in which the driver is braking (347 scenes, -3.38 [-5.20, -1.68]). Where the car neither brakes, speeds up nor turns it loses 0.63.
+* The part of the score that falls is the distance to others (97.3 to 94.1), then no collision (98.8 to 98.2). Thirteen scenes lose more than 50 points.
+* HYPOTHESIS: HAct 2 takes the driver's braking as a sign that something is ahead, instead of seeing all of it in the picture. It fits the weak stops of read 4 (61.9 %).
+
 **What follows (card, "What follows a fail"):** hide the motion in a share of the training scenes, acceleration and yaw rate always, speed in half. That is a new option of the trainer and a training, so it needs the PI's go; it fits into the six-camera run (`DRAFT_CARD_HACT2X.md`).
 
-**Verdict so far: open.** NOT AN ECHO needs read 3 as well; DOES NOT LEAN ON THE DRIVER'S ACTION needs read 5. The strict test on 5,462 simulated scenes, where the car stands beside any recorded drive, is card H-HACT2-24 (`PREREG_HACT2Y.md`), sealed 09:54Z.
+## Verdict
+
+**The card's NOT AN ECHO is not reached, because mark 3 fails in one of its parts; DOES NOT LEAN ON THE DRIVER'S ACTION is not reached either.** What stands: HAct 2 is no copy of its own motion (+24.74 points over the best copy, and -20.23 with another picture at equal motion), and it leans on the driver's braking by 1.8 points.
+
+The strict test on 5,462 simulated scenes, where the car stands beside any recorded drive, is card H-HACT2-24 (`PREREG_HACT2Y.md`), sealed 09:54Z, running.

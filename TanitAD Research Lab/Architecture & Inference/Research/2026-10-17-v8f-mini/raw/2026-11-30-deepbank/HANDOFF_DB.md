@@ -1150,3 +1150,9 @@
 * `RESULTS_HACT2W.md`, `read/EGO_BF0.txt`: marks 1, 2, 4 pass, 3 and 5 fail as written. Tf0 follows (`p/ego_run2.out`, line `ZZEGO2_END`; its encoder is at 200 of 1,104 pictures per part at 10:31Z, 6.6 s each, so about 13:00Z).
 * H-HACT2-24: `thor/y_*.py`, `y_run.sh`, running since 10:24Z (`p/y/y_run.out`, ends with `ZZY_DONE` or `ZZEGOY_FAIL`; about 15:30Z or later, the processor is shared). Reviewed: definitions equal the packs' on 3,958 navtest scenes, camera per scene from the bank's table, own encoder checked by `same_eyes`, 20 of 20 navtest picks repeat, scorer control 0.0. The rehearsal on 30 scenes is not a result. Stored official means on the 5,462 scenes: holding the motion 32.51, planner alone 38.84 and 38.82.
 * The PI was asked on 2026-12-28 ~10:10Z for a go for the six-camera version; no answer yet. The download still keeps the front cameras only.
+
+## 2026-12-28T1207Z: reads 3 and 5 finished with the adopted model, exchange (hold eu)
+
+* `RESULTS_HACT2W.md`, `read/EGO_TF0.txt`, `read/EGO_LEAN.txt`: card H-HACT2-22 is read in full. Marks 1, 2, 4 pass; 3 and 5 fail as written, with both models. Without acceleration and yaw rate the picks lose 1.77 points, 57 % of it where the driver brakes, mostly in the distance to others.
+* Next lever: hide the own motion in a share of the training scenes (acceleration and yaw rate always, speed in half). New trainer option and a training: the PI was asked on 2026-12-28 together with the six cameras; no answer yet.
+* Running: Jf0 (step 4,800 of 5,186 at 12:05Z), simulated scenes H-HACT2-24 (encoder at 1,320 of 1,821 pictures per part), the download (24 of 200 archives cut, waiting for the graphics card after Jf0).
