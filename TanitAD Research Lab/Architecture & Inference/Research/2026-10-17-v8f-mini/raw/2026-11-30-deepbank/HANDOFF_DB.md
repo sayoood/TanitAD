@@ -1206,3 +1206,8 @@
 * **Run:** `six/chain_six.sh` runs detached (log `chain_six.out`): waits for `chain_own3.sh` and `ZZREST_DONE`, then lists, launch check, training of Vf0, reads, judge, families. Commit `8feae46f70b4`, test record PASS.
 * **Rehearsal:** `six/six_gate_reh.sh` waits for `ZZOWN_SPACES`, then runs the whole launch check on some thousand real scenes (log `six/reh.out`, records in `gate/reh_six` only). It must fail for the count of scenes alone; it gives seconds per step.
 * **Reading of the card's words:** `PREREG_HACT2X_READING.md`, written before any number.
+
+## 2026-12-28T1658Z: own plans: cost and draft card (hold fd)
+
+* `DRAFT_CARD_HACT2O.md`: train HAct 2 on its own plans, the next lever to 95 beside more recorded moments. Labels 10.5 h on the processor (measured), training about 8 h. First step before sealing: goal error on training scenes against D. Needs the PI's go.
+* My test folder `/home/nvidia/hact/x/c2` on the Thor goes after this landing; the running files are in `/home/nvidia/hact/six/`.
