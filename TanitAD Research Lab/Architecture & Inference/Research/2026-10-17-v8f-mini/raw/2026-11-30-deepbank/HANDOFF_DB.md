@@ -1240,3 +1240,9 @@
 * Next for this arm, both need a fresh yes of the PI: a navtest reading (about 20 minutes of the graphics card), a second training seed (7 hours).
 * The judge's last part stopped because `SC` was not exported; `thor/chain_tp.sh` repaired, only the reading ran again.
 * DISK ON THE THOR: 13 GB free, both downloads stand still. The six-camera run needs about 14 GB of side pictures and 10 GB of free room. Asked: 365 GB of September pictures (`data/physicalai-b1-w120-416x1024cyl`, 4,371 recordings, rebuildable from the private Hugging Face copy, 3 of 3 rebuilt bit for bit). Nothing deleted before the PI's yes. Lists: `F:/TanitAD-scratch/mm_1229/summer/DELETE_416_TRAIN.tsv`, `KEEP_416.tsv`.
+
+## 2026-12-29T1337Z: three trainings together read, closed (hold fi)
+
+* H-HACT2-26 (`RESULTS_HACT2AA.md`): -0.27 [-0.39, -0.15] against Tp0 alone. No mean of weights, no student of the three.
+* Navtest reading of Tp0, prepared, needs the PI's go: `free/mk_nt.sh` on the Thor makes `p/free_nt2.py` (price 1.6, code of commit 8f1e751356fe) from `p/free_nt.py`. It needs the encoder's numbers of Tp0 for the navtest pictures (about 14 minutes of the graphics card, 7.3 GB). Still to write before it: its card, the copy of `free_nt_gpu.sh` and `free_nt.sh` for Tp0, a control (Tp0 has no stored navtest picks; compare its R1 judgements with `work2/free/look/Tp0_r1s0.npz`).
+* Every open lever waits for disk room on the Thor (12 GB free): the rest of the download, the six cameras, the navtest reading.
