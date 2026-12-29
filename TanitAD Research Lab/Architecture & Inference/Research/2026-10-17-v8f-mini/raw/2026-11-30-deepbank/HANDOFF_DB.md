@@ -1225,3 +1225,11 @@
 * Own plans of all 82,977 training scenes labelled 2026-12-28 22:01Z; the gate's check of the finished files passes on the processor and catches the three planted faults (`thor/full_check.{sh,py}`, `thor/label_gap.py`). The rehearsal `tp_gate_reh.sh` was stopped by hand (nothing left to learn from it, it would only have delayed the real check).
 * On the Thor: `chain_own3.sh` trains the rest of the second seed Tf1 (started 00:04Z, about 2.4 h), then ends; `free/chain_tp.sh` then takes launch check and training of Tp0 (log `chain_tp.out`).
 * Download: `open/around_back.sh` done; `open/around_tail.sh` reads side and rear pictures from the end of the list, waits while less than 17 GB are free. Space comes when `work2/px` and `work2/p1` (30 GB) can go: after Tp0's training and reads.
+
+## 2026-12-29T0757Z: second seed read, own-plans training runs (hold fg)
+
+* Tf1, the second seed of Tf0's recipe: `read/H2_SECOND_SEED_TF1.txt`. -0.06 [-0.22, +0.11] on D. Read the gain of any new arm against this spread.
+* Tp0 (H-HACT2-25): launch check PASS at commit 8f1e751356fe, 04:36Z; training since 04:37Z, 4.73 s per step, 5,186 steps, two pauses for the download so far. Then looks and judge by itself (`chain_tp.out`, `work2/free/judge/READ_FREE.txt`).
+* Six cameras (H-HACT2-23): rehearsal `read/H2_SIX_GATE_REHEARSAL.json`, 9.01 s per step, 13.0 h, no blocker. The real start waits for all side pictures.
+* DISK ON THE THOR, corrected plan: `work2/px/cells.npy` and `work2/p1/cells.npy` (31 GB) must STAY until the six-camera training and its reads are done; `chain_six.sh` hands both to the trainer. The rest of the download needs about 28 GB (side pictures 14, front pictures of the new moments 14); 19 GB were free at 07:56Z after 5.9 GB of finished own files went (`sim/DELETIONS.log`), and the readers stop at 13 to 17 GB. If no more room comes: side pictures first (they are all the approved six-camera run needs), new moments later.
+* Road-map labels `/home/nvidia/data/sam3_gt_v3` (20 GB): every one of the 4,506 files equals its checksum in the private backup, and the backup's 21 parts are complete (both checked 2026-12-29). The approved second veto-RL run reads this folder. Removing it from the Thor is the PI's decision.
