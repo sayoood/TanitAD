@@ -1233,3 +1233,10 @@
 * Six cameras (H-HACT2-23): rehearsal `read/H2_SIX_GATE_REHEARSAL.json`, 9.01 s per step, 13.0 h, no blocker. The real start waits for all side pictures.
 * DISK ON THE THOR, corrected plan: `work2/px/cells.npy` and `work2/p1/cells.npy` (31 GB) must STAY until the six-camera training and its reads are done; `chain_six.sh` hands both to the trainer. The rest of the download needs about 28 GB (side pictures 14, front pictures of the new moments 14); 19 GB were free at 07:56Z after 5.9 GB of finished own files went (`sim/DELETIONS.log`), and the readers stop at 13 to 17 GB. If no more room comes: side pictures first (they are all the approved six-camera run needs), new moments later.
 * Road-map labels `/home/nvidia/data/sam3_gt_v3` (20 GB): every one of the 4,506 files equals its checksum in the private backup, and the backup's 21 parts are complete (both checked 2026-12-29). The approved second veto-RL run reads this folder. Removing it from the Thor is the PI's decision.
+
+## 2026-12-29T1329Z: own-plans training read, all marks pass (hold fh)
+
+* H-HACT2-25, arm Tp0 (`RESULTS_HACT2O.md`): driving alone +0.27 [+0.09, +0.49] on D, with all plans +0.23 [+0.07, +0.42] (the latter no larger than the distance between two seeds of the twin). Weights `runs2/Tp0/final.pt` on the Thor, sha256 7a90ead5ee7ea445, not banked yet.
+* Next for this arm, both need a fresh yes of the PI: a navtest reading (about 20 minutes of the graphics card), a second training seed (7 hours).
+* The judge's last part stopped because `SC` was not exported; `thor/chain_tp.sh` repaired, only the reading ran again.
+* DISK ON THE THOR: 13 GB free, both downloads stand still. The six-camera run needs about 14 GB of side pictures and 10 GB of free room. Asked: 365 GB of September pictures (`data/physicalai-b1-w120-416x1024cyl`, 4,371 recordings, rebuildable from the private Hugging Face copy, 3 of 3 rebuilt bit for bit). Nothing deleted before the PI's yes. Lists: `F:/TanitAD-scratch/mm_1229/summer/DELETE_416_TRAIN.tsv`, `KEEP_416.tsv`.

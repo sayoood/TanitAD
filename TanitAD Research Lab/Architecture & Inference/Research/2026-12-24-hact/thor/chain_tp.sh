@@ -41,7 +41,7 @@ RUNS=$N,Tf0; [ -e $R/Tf1/final.pt ] && RUNS=$RUNS,Tf1; export RUNS; lock
 for s in r1s0 d; do ce=$W2/$([ $s = r1s0 ] && echo p_r1 || echo p1)/cells.npy
   for r in ${RUNS//,/ }; do [ -s $O/look/${r}_$s.npz ] || $PY $S/hact2_free.py look --run $R/$r --pack $W2/pack2_$s.npz --cells $ce --weights $ENC --shapes $H/p/fixed2.npz --out $O/look/${r}_$s.npz --device cuda >> $O/look/log.out 2>&1 7>&- 9>&- || die "look $r $s: $(tail -n 1 $O/look/log.out | cut -c1-300)"
     [ -s $I/${r}_$s.npz ] || $PY $S/hact2_read.py look --run $R/$r --pack $W2/pack2_$s.npz --cells $ce --weights $ENC --out $I/${r}_$s.npz >> $O/look/log.out 2>&1 7>&- 9>&- || die "adopted form $r $s: $(tail -n 1 $O/look/log.out | cut -c1-300)"; say "ZZTP_LOOK $r $s"; done; done; free_
-export CODE=$T CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2; export PYTHONPATH=$T/stack:$S:$P0; J="nice -n 5 $PY $K/free_judge.py"
+export CODE=$T SC TREE_LAUNCH CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2; export PYTHONPATH=$T/stack:$S:$P0; J="nice -n 5 $PY $K/free_judge.py"
 sc() { nice -n 5 $LPY $S/hact2_free.py score --plans $O/judge/plans_$1.npz --pack $W2/pack2_$1.npz --metric-cache $2 --tap $H/pdm_tap --tree $TREE_LAUNCH/stack --out $O/judge/s_$1 --workers 8 >> $O/judge/log.out 2>&1; }
 { $J prep r1s0 && sc r1s0 $MCS && $J choose && $J prep d && sc d $MC && $J read; } >> $O/judge/log.out 2>&1 7>&- || die "judge: $(tail -n 2 $O/judge/log.out | cut -c1-400)"
 say "$(tail -n 1 $O/judge/READ_FREE.txt)"; say ZZTP_DONE
