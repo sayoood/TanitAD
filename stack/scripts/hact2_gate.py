@@ -187,7 +187,8 @@ def free_seen(m, opt, ema, d, c: TR.FitConfig):
         return f"{n} plans with other labels, or with a planner's ranking"
     i = same.int().argmax(-1)
     best = d.free["key"][rows].topk(n // 3, -1).values
-    if not torch.equal(d.free["key"][rows].gather(1, i[:, : n // 3]), best) or any(len(set(r.tolist())) < 0.9 * n for r in i):
+    more = (i[:, :, None] == i[:, None]).sum(-1) > same.sum(-1)            # a plan stands here more often than in the list, which itself holds exact copies: on 1 of 32 real scenes 48 plans drawn rightly were 42 different ones
+    if not torch.equal(d.free["key"][rows].gather(1, i[:, : n // 3]), best) or bool(more.any()):
         return f"{n} plans, the first third not the best, or plans twice"
     return n
 

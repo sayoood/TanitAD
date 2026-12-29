@@ -1,0 +1,35 @@
+# rehearsal of the launch check h2-Uf0 on 8,213 real scenes, commit 1f86564b295d, 2026-12-29
+ZZEVERYREH_PACK train 4075 scenes of 46 recordings, 1007 recordings are in
+ZZEVERYREH_PACK x 4138 scenes of 39 recordings, 1007 recordings are in
+2026-12-29T18:59:17Z ZZEVERYREH_RUNS
+2026-12-29T20:04:39Z ZZHACTGATE-FAIL-h2-Uf0 /home/nvidia/hact/gate/reh_every/FAIL_1f86564b295d_h2-Uf0.json G-DVB: k_free: declared 48, built 48 plans, the first third not the best, or plans twice | G-LIVE: 8213 scenes are not the profile's (75000, 90000) | G-SUITE: the suite record belongs to another commit or tree | G-SUITE: the planted fault was not caught
+   G-HYG PASS []
+   G-DVB FAIL ['k_free: declared 48, built 48 plans, the first third not the best, or plans twice']
+   G-LIVE FAIL ["8213 scenes are not the profile's (75000, 90000)"]
+   G-CLOCK PASS []
+   G-EVAL PASS []
+   G-CKPT PASS []
+   G-SUITE FAIL ['the suite record belongs to another commit or tree']
+ZZEVERYREH_READ seconds per step 8.4849 | hours for 5,186 steps 12.2 | reasons that are not the count of scenes: ['k_free: declared 48, built 48 plans, the first third not the best, or plans twice', 'the suite record belongs to another commit or tree']
+2026-12-29T20:04:39Z ZZEVERYREH_DONE after 3922 s
+
+[hact2 gate] G-HYG PASS | planted fault caught: True | [] 
+[hact2 gate] G-DVB FAIL | planted fault caught: True | ['k_free: declared 48, built 48 plans, the first third not the best, or plans twice'] 
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+ZZHACT_TRAIN start step 0/512 scenes 8213 trainable 11909007
+[hact2 gate] G-LIVE FAIL | planted fault caught: True | ["8213 scenes are not the profile's (75000, 90000)"] 
+[hact2 gate] G-CLOCK PASS | planted fault caught: True | [] 
+[hact2 gate] G-EVAL PASS | planted fault caught: True | [] 
+[hact2 gate] G-CKPT PASS | planted fault caught: True | [] 
+ZZHACTGATE-FAIL-h2-Uf0 /home/nvidia/hact/gate/reh_every/FAIL_1f86564b295d_h2-Uf0.json G-DVB: k_free: declared 48, built 48 plans, the first third not the best, or plans twice | G-LIVE: 8213 scenes are not the profile's (75000, 90000) | G-SUITE: the suite record belongs to another commit or tree | G-SUITE: the planted fault was not caught
+
+# why G-DVB refused k_free here (read 2026-12-29T20:10Z, the check's last part again on the processor)
+# the lists of own plans hold exact copies; the check asked for 43 different plans among 48
+# rehearsal scenes: 1 of 32 scenes has 42 different ones; the best third is the best in all 32, copies have the same key everywhere
+# real run's scenes (the first 200 rows, as the check reads them): 0 of 32 refused, fewest different 46
+# so the build is right and the real check passes; the check counts copies exactly from the next commit on
+# the draw on the graphics card is another one than on the processor; there Tp0's own check read the same scenes with the same draw (same seed, same options for it) and passed: PASS_8f1e751356fe_h2-Tp0.json, k_free 48

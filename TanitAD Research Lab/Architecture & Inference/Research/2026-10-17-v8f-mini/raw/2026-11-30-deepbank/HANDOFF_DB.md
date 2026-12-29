@@ -1275,3 +1275,10 @@
 * `poster/HAct2_architecture_v3_1.pdf`: the architecture document with these numbers.
 * Joined run Uf0: commit 1f86564b295d is frozen on the Thor (`COMMIT.every`); the full tests (`every/suite.out`) and the rehearsal of the launch check on 4,075 + 4,138 real scenes (`every/every_gate_reh.sh`, `every/gate_reh.out`) were started 18:58Z. When G-SUITE is PASS: `DRY=1 bash every/chain_every.sh`, then start it for good.
 * A trap of the gate on tiny made-up data: with `hide` 0 only the scenes vary between the small batches the loss weights are read from; nine scenes give 7 of 11 weights, so `w_far` and `w_man` come out wrongly. On real data they read right (Jf0, Vf0).
+
+## 2026-12-29T2010Z: the rehearsal of the joined run's launch check (hold fn)
+
+* `read/H2_GATE_REHEARSAL_UF0.txt`: on 8,213 real scenes with their side pictures every check that can pass on a part of the data passes; 8.48 s per step, so 12.2 h for 5,186 steps (limit for the full recipe: 14 s). The whole check took 65 minutes, so the training starts about an hour after the last picture.
+* One refusal was the check's own: `k_free` asked for 43 different plans among 48, and the lists hold exact copies. Read again on the real run's scenes: no refusal. Repaired in `hact2_gate.py` (`free_seen`) with a test; the joined run goes on from its frozen tree 1f86564b295d.
+* `every/chain_every.sh` runs since 19:21Z (waits for ZZREST_DONE). G-SUITE of 1f86564b295d: PASS.
+* The navtest question is with the PI: HAct 2 drives alone, yes or no.

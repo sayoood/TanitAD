@@ -298,6 +298,19 @@ def test_the_gate_counts_them_off_a_real_step(files, free, monkeypatch):  # noqa
     assert "first third" in str(run(c))
 
 
+def test_copies_in_the_list_are_no_plans_drawn_twice(files, free, tmp_path, monkeypatch):  # noqa: F811
+    """The list holds exact copies (paces and places across that end in the same path). Red with: the number of different plans asked for, as it was, or a plan that stands twice in the loss but once in the list let through."""
+    c, f = cfg(), {k: v.copy() for k, v in free[1].items()}
+    for k in ("fan", "key", "terms", "t_fail", "ddc", "prog", "off_cmd"):
+        f[k][:, 40:141] = f[k][:, 40:41]
+    np.savez(tmp_path / "copies.npz", **f)
+    run = lambda: G.measure(c, files[0], files[1], "cpu", n=9, src=("none",) * 6 + (str(tmp_path / "copies.npz"),))["k_free"]
+    assert run() == 6
+    for at, right in (([0, 1, 40, 41, 42, 145], True), ([0, 1, 143, 145, 145, 146], False)):
+        monkeypatch.setattr(TR.Scenes, "choose_free", lambda self, rows, k, g, at=at: torch.tensor(at)[None].expand(len(rows), k))
+        assert run() == 6 if right else "plans twice" in str(run())
+
+
 def test_the_number_has_its_planted_fault(files, free, monkeypatch):  # noqa: F811
     c, built = cfg(), []
 
