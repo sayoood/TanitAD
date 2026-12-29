@@ -73,7 +73,7 @@ def test_the_arms_against_learning_by_heart_differ_only_there():
     for sz in "af":
         for s in "01":
             m, r, u, a, v = (G.PROFILES[f"h2-{n}{sz}{s}"]["expect"] for n in "MRUSV")
-            assert r == {**m, **lay, **out} and u == {**r, "future": "copy"} and a == {**m, **lay} and (sz == "f" or v == {**m, **out})      # the full size of V is the arm Vf0 now
+            assert r == {**m, **lay, **out} and a == {**m, **lay} and (sz == "f" or v == {**m, **out} and u == {**r, "future": "copy"})      # the full sizes of V and U are the arms Vf0 and Uf0 now
             assert all(float(G.PROFILES[f"h2-{q}{sz}{s}"]["expect"][k]) == 0 for q in "WCPQMNGHDKE" for k in (*lay, *out))
 
 
@@ -193,7 +193,7 @@ def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
     for s in "01":
         m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
         assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
-    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith("h2-Vf")) and len(G.START) == 16
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith(("h2-Vf", "h2-Uf"))) and len(G.START) == 16
 
 
 def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():

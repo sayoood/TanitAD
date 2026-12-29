@@ -181,7 +181,13 @@ def cmd_look(a) -> int:
     m, k = TR.load_model(os.path.join(a.run, "final.pt"), a.device)
     if not m.cfg.eye_rank:
         raise SystemExit("ZZREFUSE_look: a model whose encoder learned nothing reads the stored numbers (hact2_read.py infer)")
-    d = TR.Scenes(a.pack, a.cells, a.device, pictures=a.weights, stored=False, cams=m.cfg.cams > 0, limit=a.limit)
+    c = a.cameras
+    if c not in R2.SETS and c not in R2.AROUND_SETS or c != "one" and not m.cfg.cams or c in R2.AROUND_SETS and not m.cfg.around:
+        raise SystemExit(f"ZZREFUSE_look: this model does not read the set of cameras {c}")
+    lay, sides = TR.ring(R2.AROUND_SETS[c]) if c in R2.AROUND_SETS else (R2.SETS[c], ())      # pieces of the 120 degree picture, side pictures
+    if (a.around_files != "none") != bool(sides):
+        raise SystemExit("ZZREFUSE_look: --around-files names the side pictures, which this set of cameras " + ("needs" if sides else "does not have"))
+    d = TR.Scenes(a.pack, a.cells, a.device, pictures=a.weights, stored=False, cams=m.cfg.cams > 0, limit=a.limit, around=a.around_files, back=m.cfg.back)
     vit, fr = TR.encoder(a.weights, k["fit"]["tap"], a.device), D2.frames(d.items)
     rows, v0, cmd = np.random.default_rng(0).permutation(d.n), d.ego[:, 0].cpu().numpy() * 10, d.nav.argmax(-1).cpu().numpy()
     B, out, t0 = [rows[i:i + a.batch] for i in range(0, d.n, a.batch)], {}, time.time()
@@ -189,9 +195,9 @@ def cmd_look(a) -> int:
         B[-2:] = [np.concatenate(B[-2:])]
     put = lambda n, v: out.setdefault(n, []).append(np.asarray(v))
     with torch.inference_mode():
-        for i, im, at in R2.decoded(lambda j: fr[j][1], d.where, B, workers=a.decoders):
+        for i, im, at, *more in R2.decoded(lambda j: fr[j][1], d.where, B, around=d.around, sides=tuple(sides), workers=a.decoders):
             r = torch.as_tensor(B[i], device=a.device)
-            x = TR.score_inputs(TR.see(m, vit, d.batch(r, None, 2), im, at))
+            x = TR.score_inputs(TR.see(m, vit, d.batch(r, None, 2), im, at, lay, more[0] if more else (), d.around))
 
             def score(**y):
                 with torch.autocast(a.device.split(":")[0], torch.bfloat16, enabled=a.device.startswith("cuda")):
@@ -209,7 +215,7 @@ def cmd_look(a) -> int:
                 put(n, v)
     pool.close()
     back = np.argsort(np.concatenate(B))
-    np.savez(a.out + ".part.npz", token=d.token, log=d.log, run=np.array(TR.sha16(os.path.join(a.run, "final.pt"))), **{n: np.concatenate(v)[back] for n, v in out.items()})
+    np.savez(a.out + ".part.npz", token=d.token, log=d.log, run=np.array(TR.sha16(os.path.join(a.run, "final.pt"))), cameras=np.array(c), **{n: np.concatenate(v)[back] for n, v in out.items()})
     os.replace(a.out + ".part.npz", a.out)
     print(f"ZZFREE_LOOK {a.out} {d.n} scenes {time.time() - t0:.0f} s", flush=True)
     return 0
@@ -352,6 +358,8 @@ def main(argv=None) -> int:
     p.add_argument("--batch", type=int, default=24)
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--decoders", type=int, default=6)
+    p.add_argument("--cameras", default="one", help="one set of cameras by its name in hact2_read.py: today's picture, pieces of it, or the cameras around the car")
+    p.add_argument("--around-files", default="none", help="the list of side and rear pictures of this pack (hact2_around.py list)")
     p.add_argument("--limit", type=int, default=0)
     a = ap.parse_args(argv)
     if a.cmd != "score":

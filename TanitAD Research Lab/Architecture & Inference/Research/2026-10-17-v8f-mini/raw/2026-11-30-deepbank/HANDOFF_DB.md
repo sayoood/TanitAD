@@ -1259,3 +1259,12 @@
 * The pieces are moved: 116 archives, none bad, 27.5 GB free on the Thor at 15:25Z, both readers run (55 archives of side pictures missing, 308 GB to read, about 7 hours at 12.4 MB/s; all 200 archives about 9 hours, ESTIMATED).
 * `stack/scripts/hact2_data.py join --real`: for `cam_...` archives (H-HACT2-21). Without it the join would have dropped the recorded 4 to 8 s of 63,135 moments. Tests: `test_hact2.py` (new: recorded moments keep what was recorded after 4 s), run whole on the Thor's processor (66 passed), with `test_hact2_gate.py` and `test_hact2_free.py` (three failed for want of the folder `taniteval` in the test copy; with it each passes on its own). Known now: after another test of the same process has used compute threads, `test_the_parts_come_back_in_the_packs_order` hangs, because it forks workers (seen with OMP_NUM_THREADS unset; not from this change). The full suite was not run; a training from this commit needs it anyway (`suite_tp.sh`).
 * For the pack: bring the pieces back (`F:/TanitAD-scratch/hact_open_keep`), then `join --real --parts <folder with NAME.done>`; the join itself reads only `NAME.pack.npz` and `NAME.pics.npz`, the training reads `NAME.pics.bin`.
+
+## 2026-12-29T1756Z: one arm with every part, sealed and built (hold fl)
+
+* **PI, 2026-12-29 ~17:38Z: "Yes, join them all"** (`GO_JOINED_20261229.txt` on the Thor): separate latent spaces and learning from its own plans go into the six-camera training. Card H-HACT2-28 (`PREREG_HACT2AC.md`), arm Uf0, twin Tp0. `chain_six.sh` (Vf0) was stopped while it waited; it had started nothing.
+* `thor/chain_every.sh` (on the Thor `every/`) waits for ZZREST_DONE, then gate `h2-Uf0`, training with the stop line (`own_guard.py`) and pauses for the planner step, reads, `every_read.py`. Markers ZZEVERY_*. Needs COMMIT.every, tree, WANT, G-SUITE of the landed commit.
+* `run_h2.sh` did not know Tp0 (its check against the gate is skipped on the Thor, where the script is not in the tree): repaired, all arms agree.
+* Known: in one process with other tests `test_the_parts_come_back_in_the_packs_order` hangs also with OMP_NUM_THREADS set; run it alone.
+* Beside the marks, after the training: `every_lens.py half|turned|untold` (coarser pictures, a turned camera).
+* Sent to the PI: `poster/HAct2_architecture_v3.pdf` and the film of Tp0 driving alone (`thor/film3_*`, no MP4 in git: `F:/TanitAD-scratch/mm_1229/v3/`).

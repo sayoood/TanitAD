@@ -73,6 +73,9 @@ PROFILES.update({f"h2-Vf{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[
 PROFILES.update({f"h2-Vf{s}-short": {**PROFILES[f"h2-Vf{s}"], "expect": dict(PROFILES[f"h2-Vf{s}"]["expect"], around="0.55")} for s in (0, 1)})
 #: Tp = card H-HACT2-25: T that also learns how 48 plans of HAct 2's own making end, beside the planner's 48
 PROFILES.update({f"h2-Tp{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[f"h2-Tf{s}"]["expect"], **{"k-free": "48"}), "max_hours": 13.0} for s in (0, 1)})
+#: Uf = card H-HACT2-28, the arm that has every part: V, with a latent space of its own per level (F) and 48 plans of its own making (Tp). It takes over the names h2-Uf0 and h2-Uf1 from the copy control of R (``h2-U``, full size),
+#: which this gate therefore no longer starts; ``-short`` is V's other mix of cameras
+PROFILES.update({f"h2-Uf{s}{q}": {**PROFILES[f"h2-Vf{s}{q}"], "expect": dict(PROFILES[f"h2-Vf{s}{q}"]["expect"], **{"w-spread": SPREAD, "k-free": "48"}), "max_hours": 30.0} for s in (0, 1) for q in ("", "-short")})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}

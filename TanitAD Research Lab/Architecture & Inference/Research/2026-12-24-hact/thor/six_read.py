@@ -358,7 +358,7 @@ def judge(a):
     vT, vPL = R2.values(P, twin_pick), R2.values(P, planner)
     out, verdict, worse = {"scenes": len(log), "recordings": len(np.unique(log)), "files": {k: v for k, v in vars(a).items() if k not in ("cmd",)}}, {}, []
 
-    say(f"H-HACT2-23, arm {a.name} against its twin {a.twin_name}; D: {len(log)} scenes of {len(np.unique(log))} recordings; open loop, NAVSIM v1.1 PDMS (tier: open loop, never a closed loop claim)")
+    say(f"{'H-HACT2-23' if a.name == 'Vf0' else 'the marks of H-HACT2-23'}, arm {a.name} against its twin {a.twin_name}; D: {len(log)} scenes of {len(np.unique(log))} recordings; open loop, NAVSIM v1.1 PDMS (tier: open loop, never a closed loop claim)")
     say("interval: paired bootstrap over recordings, B 2,000, seed 0, 95 %; one training seed, so it says nothing about another training run\n")
     out["rows"] = {n: rows_against(SAY_SET[n], V[n], vT, log, worse) for n in V}
 
