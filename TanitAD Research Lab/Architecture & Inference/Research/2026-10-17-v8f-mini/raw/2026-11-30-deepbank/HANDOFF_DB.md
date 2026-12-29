@@ -1268,3 +1268,10 @@
 * Known: in one process with other tests `test_the_parts_come_back_in_the_packs_order` hangs also with OMP_NUM_THREADS set; run it alone.
 * Beside the marks, after the training: `every_lens.py half|turned|untold` (coarser pictures, a turned camera).
 * Sent to the PI: `poster/HAct2_architecture_v3.pdf` and the film of Tp0 driving alone (`thor/film3_*`, no MP4 in git: `F:/TanitAD-scratch/mm_1229/v3/`).
+
+## 2026-12-29T1919Z: HAct 2 alone reads 93.47 on navtest (hold fm)
+
+* H-HACT2-27 read (`RESULTS_HACT2AB.md`, raw in `read/H2_NAVTEST_OWN*`): Tp0 alone 93.47, +0.37 [+0.12, +0.62] over Tf0 alone; with all plans 93.39, +0.07 [-0.10, +0.21]. The planner's plans add nothing measurable to Tp0 (-0.08 [-0.33, +0.19]). Question to the PI: HAct 2 drives alone, yes or no.
+* `poster/HAct2_architecture_v3_1.pdf`: the architecture document with these numbers.
+* Joined run Uf0: commit 1f86564b295d is frozen on the Thor (`COMMIT.every`); the full tests (`every/suite.out`) and the rehearsal of the launch check on 4,075 + 4,138 real scenes (`every/every_gate_reh.sh`, `every/gate_reh.out`) were started 18:58Z. When G-SUITE is PASS: `DRY=1 bash every/chain_every.sh`, then start it for good.
+* A trap of the gate on tiny made-up data: with `hide` 0 only the scenes vary between the small batches the loss weights are read from; nine scenes give 7 of 11 weights, so `w_far` and `w_man` come out wrongly. On real data they read right (Jf0, Vf0).
