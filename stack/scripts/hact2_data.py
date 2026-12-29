@@ -127,7 +127,8 @@ def rig_rows(items, site=None) -> np.ndarray:
 
 def cmd_join(a):
     """The archives of simulated scenes as one more training set: OUT.npz and, in ``--cells``, its list of pictures (no numbers per patch: only an encoder that learns can read it, or ``feats`` makes them in a folder of its own).
-    The records end 4 s after t0; what the scorer's two added frames (constant speed) say after that is taken out again: the car's own path and the road users later than 4 s count as not recorded."""
+    The records end 4 s after t0; what the scorer's two added frames (constant speed) say after that is taken out again: the car's own path and the road users later than 4 s count as not recorded.
+    ``--real``: archives of recorded moments (``cam_...``, card H-HACT2-21). Their record goes on, so nothing is taken out, and a moment keeps its own name, so that one which is also a training scene is found."""
     names = sorted(os.path.basename(p)[:-5] for q in a.parts.split(",") for p in glob.glob(q + "/*.done"))
     pick = lambda s: set(filter(None, s.split(",")))
     if not pick(a.only) | pick(a.without) <= set(names) or pick(a.only) & pick(a.without):
@@ -135,6 +136,9 @@ def cmd_join(a):
     names = [n for n in names if n not in pick(a.without) and (not a.only or n in pick(a.only))]
     if not names:
         raise SystemExit("ZZREFUSE_join: no finished archive")
+    if {n.startswith("cam_") for n in names} != {bool(a.real)}:
+        raise SystemExit("ZZREFUSE_join: recorded moments (cam_...) are joined with --real and on their own, simulated scenes without it")
+    called = (lambda n, t: t) if a.real else (lambda n, t: f"{n.split('_')[0]}-{t}")
     where, F, items = {n: q for q in a.parts.split(",") for n in names if os.path.exists(f"{q}/{n}.done")}, [], []
     for n in names:
         p = f"{where[n]}/{n}"
@@ -145,12 +149,18 @@ def cmd_join(a):
         if not all(r[i, h] >= 0 and key[r[i, h]] == (f"sim:{t}", h - 1) for i, t in enumerate(f["token"].tolist()) for h in (0, 1)) or (r[:, 2:] >= 0).any():
             raise SystemExit(f"ZZREFUSE_join {n}: a scene and its pictures do not belong together")
         f["frames"] = np.where(r >= 0, r + len(items), -1)
-        f["token"] = np.array([f"{n.split('_')[0]}-{t}" for t in f["token"].tolist()])     # a simulated scene carries the name of the real moment it starts from; so do the other rounds and our own training scene
-        items += [((f"sim:{n.split('_')[0]}-{s[4:]}", m), ("file", p + ".pics", i)) for i, (s, m) in enumerate(key)]
+        f["token"] = np.array([called(n, t) for t in f["token"].tolist()])     # a simulated scene carries the name of the real moment it starts from; so do the other rounds and our own training scene
+        items += [((f"sim:{called(n, s[4:])}", m), ("file", p + ".pics", i)) for i, (s, m) in enumerate(key)]
         F.append(f)
     A = {k: np.concatenate([f[k] for f in F]) for k in F[0]}
-    late = np.array(T_BOX) > 8
-    A["log_ok"][:, 8:], A["box_t"][:, late], A["box_ok"][:, :, late] = False, False, False
+    if a.real:
+        ok = A["log_ok"][:, 8:].all(1)
+        jump = np.linalg.norm(np.diff(A["log_xy"][:, 6:].astype(np.float64), n=2, axis=1), axis=-1).max(1)         # how much a step of 0.5 s differs from the one before: under a metre for a car, metres where a record was carried on by hand
+        if not ok.any() or np.median(jump[ok]) > 1.0:
+            raise SystemExit("ZZREFUSE_join: these records do not go on after 4 s")
+    else:
+        late = np.array(T_BOX) > 8
+        A["log_ok"][:, 8:], A["box_t"][:, late], A["box_ok"][:, :, late] = False, False, False
     if a.limit:
         A = {k: v[: a.limit] for k, v in A.items()}
     drive = lambda log: "_".join(str(log).split("_")[:2])
@@ -169,7 +179,7 @@ def cmd_join(a):
     like = json.load(open(rd("state.json"), encoding="utf-8"))
     json.dump({"n": len(items), "sha": sha, **{k: like[k] for k in ("tap", "d", "patch_grid") if k in like}, "done": len(items), "only_pictures": True}, open(os.path.join(a.cells, "state.json"), "w", encoding="utf-8"))
     np.savez(a.out, **A, frames_sha=sha)
-    print("ZZH2_JOIN", json.dumps({"archives": len(names), "scenes": len(A["token"]), "pictures": len(items), "held_out_drives": len(held), "best_plan": round(float(D.pdms(A["terms"]).max(1).mean()), 4)}))
+    print("ZZH2_JOIN", json.dumps({"archives": len(names), "record_to_s": 8 if a.real else 4, "scenes": len(A["token"]), "pictures": len(items), "held_out_drives": len(held), "best_plan": round(float(D.pdms(A["terms"]).max(1).mean()), 4)}))
 
 
 def encoder(weights: str, tap: str):
@@ -496,6 +506,7 @@ def main(argv=None) -> int:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--only", default="", help="these archives alone")
     p.add_argument("--without", default="", help="archives held back")
+    p.add_argument("--real", action="store_true", help="archives of recorded moments: the record after 4 s stays")
     a = ap.parse_args(argv)
     return {"join": cmd_join, "older": cmd_older, "frames": cmd_frames, "feats": cmd_feats, "pack": cmd_pack}[a.cmd](a) or 0
 

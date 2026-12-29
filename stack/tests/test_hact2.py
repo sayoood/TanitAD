@@ -951,6 +951,31 @@ def test_a_wrong_simulated_scene_is_refused(simulated, tmp_path):
             D2.main(argv)
 
 
+def test_recorded_moments_keep_what_was_recorded_after_4_s(simulated, looking, tmp_path):
+    """Card H-HACT2-21: archives of real drives go on after 4 s, and that is what the tactical level learns from. Without --real the join would take it out."""
+    import hact2_data as D2
+    q, P, argv = simulated
+    log = ["2021.05.12.19.36.12_veh-35_00005_00204"] * 3
+    _archive(q, "cam_000", P, ["c0", "c1", "c2"], log)
+    real = [*argv, "--only", "cam_000", "--real"]
+    assert D2.main(real) == 0
+    with np.load(tmp_path / "s.npz") as z:
+        assert z["token"].tolist() == ["c0", "c1", "c2"] and all(np.array_equal(z[k], P[k][:3]) for k in ("log_ok", "log_xy", "box_t", "box_ok", "box")) and z["log_ok"][:, 8:].all() and z["box_ok"].all()
+    keys = [tuple(k) for k, _ in json.load(open(tmp_path / "ps" / "frames.json", encoding="utf-8"))["items"]]
+    assert keys == [(f"sim:c{i}", j) for i in range(3) for j in (-1, 0)]
+    d = TR.Scenes(f"{tmp_path / 'real.npz'},{tmp_path / 's.npz'}", f"{looking[1]},{tmp_path / 'ps' / 'cells.npy'}", "cpu", pictures="there", stored=False)
+    assert d.n == 12
+    for x in (["--only", "cam_000"], ["--only", "sim_0", "--real"], ["--only", "cam_000,sim_0", "--real"], ["--only", "cam_000,sim_0"], [], ["--real"]):       # forgotten, wrongly given, or mixed
+        with pytest.raises(SystemExit, match="with --real and on their own"):
+            D2.main([*argv, *x])
+    own = str(np.load(tmp_path / "real.npz")["token"][0])
+    for name, change, toks, why in (("cam_001", {"log_xy": np.where(np.arange(16)[None, :, None] > 8, P["log_xy"] + 5, P["log_xy"])}, ["c3", "c4", "c5"], "do not go on after 4 s"), ("cam_002", {"log_ok": P["log_ok"] & (np.arange(16) < 8)}, ["c3", "c4", "c5"], "do not go on after 4 s"),
+                                    ("cam_100", {}, [own, "c4", "c5"], "twice")):                                 # a record carried on by hand, one that ends, a moment that is a training scene already
+        _archive(q, name, {**P, **change}, toks, log)
+        with pytest.raises(SystemExit, match=why):
+            D2.main([*argv, "--only", name, "--real"])
+
+
 # ---- a teacher that is given where road users are, and the one that learns from it
 def test_a_teacher_is_told_about_the_nearest_road_user():
     xy = M.ground_cells(40, 24).float()
