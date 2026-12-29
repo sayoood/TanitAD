@@ -1218,3 +1218,10 @@
 * Code: `stack/scripts/hact2_free.py` (plans, score, join, look), `hact2_train.py --k-free --free-plans`, gate profile `h2-Tp0`, `stack/tests/test_hact2_free.py`.
 * On the Thor in `/home/nvidia/hact/free/`: `free_make.sh` (running; plans on the graphics card, then labels, some hours; ends ZZFREEMAKE_DONE), `chain_tp.sh` (waits for the plans, the test record and the end of `chain_own3.sh`; then launch check, training, looks, `free_judge.py`; ends ZZTP_DONE), log `/home/nvidia/hact/chain_tp.out`.
 * Rehearsal of the judge on stored numbers: `thor/free_reh.sh`; block tests of the run script 23 of 23.
+
+## 2026-12-29T0008Z: separate spaces read, own plans labelled (hold ff)
+
+* Ft0 (H-HACT2-17) trained and read: `RESULTS_HACT2R.md`. A HOLDS, B and C pass, D fails, not adopted. Tf0 stays the model to go on from.
+* Own plans of all 82,977 training scenes labelled 2026-12-28 22:01Z; the gate's check of the finished files passes on the processor and catches the three planted faults (`thor/full_check.{sh,py}`, `thor/label_gap.py`). The rehearsal `tp_gate_reh.sh` was stopped by hand (nothing left to learn from it, it would only have delayed the real check).
+* On the Thor: `chain_own3.sh` trains the rest of the second seed Tf1 (started 00:04Z, about 2.4 h), then ends; `free/chain_tp.sh` then takes launch check and training of Tp0 (log `chain_tp.out`).
+* Download: `open/around_back.sh` done; `open/around_tail.sh` reads side and rear pictures from the end of the list, waits while less than 17 GB are free. Space comes when `work2/px` and `work2/p1` (30 GB) can go: after Tp0's training and reads.
