@@ -3,7 +3,7 @@
 #   gpu: per part, once its pictures are there (open/keep/PART_<k>.ok, written after the checksums): list -> encoder numbers -> goals and plans; asks a running training for its place (WANT_OPEN), under the machine's lock; the numbers go
 #   cpu: per part, once its plans are there: scoring records -> NAVSIM's scorer -> labels; the records go. At the end one file for the trainer, in the order of pack2_o.npz: work2/free/free_2.npz
 # Detached, resumable: every step leaves its file. DRY=1 says what is there. Needs the go file.
-. /home/nvidia/hact/env.sh > /dev/null 2>&1; W2=$H/work2; O=$H/open/new; T=${NTREE:-$H/tree_52b6e48fd5e5}/stack; S=$T/scripts; WO=$H/WANT_OPEN; GN=${GN:-8}; GO=$H/GO_NEWMOMENTS.txt; ENC=/home/nvidia/tanit-astra-research/models/dinov3_l; MODE=${1:?gpu or cpu}; cd $H || exit 1
+. /home/nvidia/hact/env.sh > /dev/null 2>&1; W2=$H/work2; O=$H/open/new; T=${NTREE:-$H/tree_cd05c178e667}/stack; S=$T/scripts; WO=$H/WANT_OPEN; GN=${GN:-8}; GO=$H/GO_NEWMOMENTS.txt; ENC=/home/nvidia/tanit-astra-research/models/dinov3_l; MODE=${1:?gpu or cpu}; cd $H || exit 1
 export PYTHONPATH=$T:$S PYTHONDONTWRITEBYTECODE=1; say() { echo "$(date -u +%FT%TZ) $*"; }; die() { say "ZZNEWPLANS_FAIL $*"; exit 1; }
 part() { ls $H/open/keep/*.done | xargs -n 1 basename | sed 's/.done//' | sort | awk -v k=$1 -v g=$GN '{a[NR]=$1} END {for (i=int(NR*k/g)+1; i<=int(NR*(k+1)/g); i++) print a[i]}' | paste -sd,; }
 [ "${2:-}" = names ] && { part $3; exit 0; }
@@ -23,6 +23,9 @@ export CUDA_VISIBLE_DEVICES=; for ((k = 0; k < GN; k++)); do G=$O/g$k; [ -s $G/f
   $PY -c "import json, sys, numpy as np; z = np.load(sys.argv[1]); t = z['token'].astype(str).tolist(); json.dump({'status': 'FIXED', 'tokens': t, 'count': len(t), 'token_log': dict(zip(t, z['log'].astype(str).tolist()))}, open(sys.argv[2], 'w'))" $G/pack.npz $G/sample.json || die "sample $k"
   grep -qs ZZMC_DONE $G/mc.out || bash $H/open/new_mc.sh $G/sample.json $G/mc ${MCN:-5} > $G/mc.out 2>&1 7>&- ; grep -q ZZMC_DONE $G/mc.out || die "records $k: $(tail -n 1 $G/mc.out | cut -c1-300)"; say "ZZNEWPLANS_RECORDS $k $(tail -n 1 $G/mc.out), $((SECONDS-t)) s"
   grep -qs ZZFREE_SCORED $G/score.out || nice -n 10 $LPY $S/hact2_free.py score --plans $G/plans_0.npz --pack $G/pack.npz --metric-cache $G/mc --tap $H/pdm_tap --tree $TREE_LAUNCH/stack --out $G/s --workers ${WK:-7} > $G/score.out 2>&1 7>&- || die "score $k: $(tail -n 1 $G/score.out | cut -c1-300)"
+  r=$($PY $H/more/ref_fix.py find $G 2>&1 | tail -n 1); case "$r" in "ZZREF_FOUND 0") ;; "ZZREF_FOUND "*) rm -rf "${G:?}/fix/mc" "${G:?}/fix/mc.work" "${G:?}/fix/s"; bash $H/open/new_mc.sh $G/fix/ref.json $G/fix/mc 1 > $G/fix/mc.out 2>&1 7>&-; grep -q ZZMC_DONE $G/fix/mc.out || die "references $k, records: $(tail -n 1 $G/fix/mc.out | cut -c1-300)"
+      nice -n 10 $LPY $S/hact2_free.py score --plans $G/fix/plans_0.npz --pack $G/fix/pack.npz --metric-cache $G/fix/mc --tap $H/pdm_tap --tree $TREE_LAUNCH/stack --out $G/fix/s --workers 2 > $G/fix/score.out 2>&1 7>&- || die "references $k, score: $(tail -n 1 $G/fix/score.out | cut -c1-300)"
+      r=$($PY $H/more/ref_fix.py apply $G 2>&1 | tail -n 1); case "$r" in ZZREF_FIXED*) say "ZZNEWPLANS_REFERENCES $k $r"; rm -rf "${G:?}/fix/mc" "${G:?}/fix/mc.work";; *) die "references $k: ${r:0:400}";; esac;; *) die "references $k: ${r:0:400}";; esac
   nice -n 10 $PY $S/hact2_free.py join --plans $G/plans_0.npz --pack $G/pack.npz --scores $G/s --out $G/free.npz --workers 5 > $G/labels.out 2>&1 7>&- || die "labels $k: $(tail -n 1 $G/labels.out | cut -c1-300)"
   rm -rf "${G:?}/mc" "${G:?}/mc.work"; say "ZZNEWPLANS_LABELS $k in $((SECONDS-t)) s: $(tail -n 1 $G/labels.out | cut -c1-300)"; done
 $PY - $O $GN $W2 <<'PY' || die "one file"

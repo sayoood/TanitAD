@@ -1300,3 +1300,10 @@
 * PI: "Yes, train it" (`GO_NEWMOMENTS.txt` on the Thor). Running: `open/new_plans.sh gpu` and `cpu` (own plans, 8 parts; Uf0 pauses for each graphics part), `more/chain_more.sh` (waits, then recipe, launch check, training, readings; `chain_more.out`), on the dev box `feed_pics.sh` (two parts of pictures at a time) and `all_pics.sh` (after ZZEVERY_TRAINED: px numbers go, all pictures come back, PICS_ALL.ok).
 * If the dev box restarts: start `feed_pics.sh` again only for the parts still missing, and `all_pics.sh`; the Thor scripts are resumable and unaffected.
 * Commit for the launch check: `COMMIT.nm` = cd05c178e667, its test record PASS (14 files).
+
+## 2026-12-30T1652Z: Uf0's first mark, the new moments' own plans (hold fr)
+
+* Uf0 alone, six cameras: 94.70 against 94.84 (Tp0), -0.14 [-0.55, +0.25], road worse: mark 1 FAILS, `more/chain_more.sh` will take Np0. Files `work2/free/judge_Uf0six`, `judge_Uf0one` (made ahead by `every/early_judge.sh`; the chain finds them). Marks 2 to 6 wait for the camera sets: `Uf0_d_sets` reads 21.7 GB of pictures and takes about 3.3 h (`thor/howfar.py`).
+* New moments: `work2/free/free_2.npz` (63,135 scenes, sha a64ea0ce, second copy `F:/TanitAD-scratch/hact_park`), equal to its eight parts (`thor/chk_free2.py`). All 178 picture archives are back on the Thor (`PICS_ALL.ok`).
+* Deleted (own, joined or re-creatable, logged in `sim/DELETIONS.log`): `work2/px/cells.npy` (18.5 GB), the parts `open/new/g0..g7` (3.6 GB). Moved: `pack2_s.npz`, `pack2_e.npz` to the dev box (F: and C: `hact_park`, sha checked).
+* Lesson: the preparation stood still for three hours because the watcher looked for failures only. `thor/watch_all.sh` now also reports standstill, and sees a long reading move by what its picture readers have read.

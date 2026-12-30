@@ -17,6 +17,7 @@ alive() { pgrep -f "^bash ([^ ]*/)?$1( |\$)" > /dev/null 2>&1; }
 real_fail() { grep "_FAIL" "$1" 2>/dev/null | grep -v "another one runs" | tail -n 1; }      # a second start that was turned away says nothing about the one that runs
 asks() { local p; [ -s "$WO" ] && p=$(cut -d' ' -f1 "$WO" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }      # a file whose writer is gone counts for nothing
 turn() { local t=0; asks || return 0; say "ZZEVERY_TURN another step goes first: $(cat "$WO" 2>/dev/null)"; while asks && [ $t -lt 10800 ]; do sleep 5; t=$((t+5)); done; say "ZZEVERY_TURN_END after $t s"; }
+yield_() { asks && { free_; turn; }; return 0; }      # between two reading steps the plan maker of the new moments gets its turn
 guard() { # while it trains: a level that collapses stops the run (the card's stop line); the download's planner step gets its turn after half an hour
   while kill -0 $1 2>/dev/null; do sleep 30; $PY $K/own_guard.py $R/$N/metrics.jsonl > $R/$N/guard.txt 2>&1
     grep -q ZZGUARD_STOP $R/$N/guard.txt && [ ! -e $R/$N/COLLAPSED ] && { cp $R/$N/guard.txt $R/$N/COLLAPSED; touch $YU; say "ZZEVERY_COLLAPSED $(tail -n 1 $R/$N/guard.txt | cut -c1-300)"; }
@@ -81,11 +82,11 @@ gate() { # gate <profile> <argv file>; leaves PASS_ or FAIL_ in the gate folder
   $PY $S/hact2_gate.py run --profile $1 --argv-file $2 --tree $T --commit $C --want-tree $WT --suite $Q/G-SUITE_$C12.json --out $Q --tap $(cat $H/TAP_H2) --weights $ENC --held-out $W2/pack2_d.npz,$W2/pack2_r1s0.npz > $Q/gate_$1.log 2>&1 9>&-
   say "$(grep ZZHACTGATE $Q/gate_$1.log | tail -n 1 | cut -c1-900)"; }
 look() { # look <pack> <out name> [flags]: the arm read on the pictures; written beside and moved, so that a half file is never taken for a whole one
-  local s=$1 o=$2; shift 2; [ -s $I/$o.npz ] && return 0; lock
+  local s=$1 o=$2; shift 2; [ -s $I/$o.npz ] && return 0; yield_; lock
   $PY $S/hact2_read.py look --run $R/$N --pack $W2/pack2_$s.npz --cells $W2/$([ $s = r1s0 ] && echo p_r1 || echo p1)/cells.npy --weights $ENC --out $I/$o.part.npz "$@" >> $W2/log/look_$N.log 2>&1 9>&- || die "look $o: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"
   mv $I/$o.part.npz $I/$o.npz; say "ZZEVERY_LOOK $o"; }
 free_look() { # free_look <pack> <out name> [flags]: the arm on its own 298 plans
-  local s=$1 o=$2; shift 2; [ -s $LK/$o.npz ] && return 0; lock
+  local s=$1 o=$2; shift 2; [ -s $LK/$o.npz ] && return 0; yield_; lock
   $PY $S/hact2_free.py look --run $R/$N --pack $W2/pack2_$s.npz --cells $W2/$([ $s = r1s0 ] && echo p_r1 || echo p1)/cells.npy --weights $ENC --shapes $H/p/fixed2.npz --out $LK/$o.npz --device cuda "$@" >> $W2/log/look_$N.log 2>&1 9>&- || die "alone $o: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"
   say "ZZEVERY_ALONE $o"; }
 alone() { # alone <name of the reading>: card H-HACT2-25's judge on it, the twin beside; processor only
@@ -185,8 +186,8 @@ look d ${N}_d_six --cameras six --maps --around-files $W2/around_d.npz
 look d ${N}_d_sets --cameras $SETS --around-files $W2/around_d.npz
 look r1s0 ${N}_r1s0_six --cameras six --around-files $W2/around_r1s0.npz
 look r1s0 ${N}one_r1s0 --cameras one
-if [ ! -s $W2/${N}_ego.npz ]; then lock; $PY $K/six_ego.py run --run $R/$N/final.pt --out $W2/${N}_ego.npz >> $W2/log/look_$N.log 2>&1 9>&- || die "exchanges: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"; say "ZZEVERY_EGO done"; fi
-if [ ! -s $W2/space_$N.npz ]; then lock; $PY $K/space_read.py make $R/$N $W2/space_$N.npz 4 >> $W2/log/look_$N.log 2>&1 9>&- || die "spaces: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"; say "ZZEVERY_SPACES done"; fi
+if [ ! -s $W2/${N}_ego.npz ]; then yield_; lock; $PY $K/six_ego.py run --run $R/$N/final.pt --out $W2/${N}_ego.npz >> $W2/log/look_$N.log 2>&1 9>&- || die "exchanges: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"; say "ZZEVERY_EGO done"; fi
+if [ ! -s $W2/space_$N.npz ]; then yield_; lock; $PY $K/space_read.py make $R/$N $W2/space_$N.npz 4 >> $W2/log/look_$N.log 2>&1 9>&- || die "spaces: $(tail -n 1 $W2/log/look_$N.log | cut -c1-300)"; say "ZZEVERY_SPACES done"; fi
 free_
 [ -s $W2/far47.npz ] || { OMP_NUM_THREADS=2 $PY $K/six_ego.py far --out $W2/far47.npz > $W2/log/far47.log 2>&1 && say "$(tail -n 1 $W2/log/far47.log)" || say "ZZEVERY_NOTE the scenes outside today's picture were not listed: $(tail -n 1 $W2/log/far47.log | cut -c1-200)"; }
 for s in d r1s0; do [ -s $I/${N}six_$s.npz ] || $PY $K/six_read.py res $I/${N}_$([ $s = d ] && echo d_six || echo r1s0_six).npz $I/${N}six_$s.npz --pack $W2/pack2_$s.npz > $W2/log/res_$N.log 2>&1 || die "pick file: $(tail -n 1 $W2/log/res_$N.log | cut -c1-300)"; done
