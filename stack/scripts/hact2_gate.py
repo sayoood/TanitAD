@@ -78,6 +78,9 @@ PROFILES.update({f"h2-Tp{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[
 PROFILES.update({f"h2-Uf{s}{q}": {**PROFILES[f"h2-Vf{s}{q}"], "expect": dict(PROFILES[f"h2-Vf{s}{q}"]["expect"], **{"w-spread": SPREAD, "k-free": "48"}), "max_hours": 30.0} for s in (0, 1) for q in ("", "-short")})
 #: Np and Nu = card H-HACT2-21: Tp and Uf with the further moments of known recordings outside Las Vegas as a third pack (front pictures only); no option differs from the twin's
 PROFILES.update({f"h2-{n}{s}": {**PROFILES[f"h2-{of}{s}"], "max_hours": h, "scenes": (138000, 146200)} for n, of, h in (("Np", "Tp", 20.0), ("Nu", "Uf", 30.0)) for s in (0, 1)})
+#: Ug = card H-HACT2-29: Uf goes on learning from the averaged weights the joined run Uf0 ended with, on the scenes of Nu (``-known``: on the scenes Uf0 had); no other option differs from Uf's
+START_UG = "f83981f0d2b2ac8d"
+PROFILES.update({f"h2-Ug{s}{q}": {**PROFILES[f"h2-{of}{s}"], "expect": dict(PROFILES[f"h2-{of}{s}"]["expect"], start=START_UG)} for s in (0, 1) for q, of in (("", "Nu"), ("-known", "Uf"))})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
@@ -294,7 +297,7 @@ def measure(c: TR.FitConfig, packs: str, cells: str, device: str, n: int = 200, 
         k = torch.load(src[0], map_location="cpu", weights_only=False)
         return TR.grown(k["ema"], head, c.back - k["hact2"].get("back", 0))
     v["start"] = "none" if eq(bld(dataclasses.replace(c, start="none"), "cpu")[0].state_dict()) else TR.sha16(src[0]) if src[0] != "none" and eq(parent()) else "neither"
-    if v["start"] not in ("none", "neither") and not c.eye_rank:             # every weight comes from the file: the seed shows in the order of the scenes alone
+    if v["start"] not in ("none", "neither") and len(same) > 1:             # every weight comes from the file: the seed shows in the order of the scenes alone
         same = [s for s in same if torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=s), 0))]
     v["seed"] = same[0] if len(same) == 1 and torch.equal(TR.order(d.n, c, 0), TR.order(d.n, dataclasses.replace(c, seed=same[0]), 0)) else None
     v["d"], v["enc_depth"], v["wm_depth"] = m.pos.shape[0], len(m.enc), len(m.wm[0].blocks) if len({len(w.blocks) for w in m.wm}) == 1 else None
@@ -464,6 +467,16 @@ def compare(declared: TR.FitConfig, got: dict) -> list:
     return why + ([] if got["_steps"] == list(CLOCKS["ROLL"]) else [f"steps rolled {got['_steps']}"])
 
 
+def from_the_beginning(name: str, c: TR.FitConfig, start_file: str) -> dict:
+    """What else changes when a fault is planted in ``name``: a checkpoint of another model is refused by the loader, so a fault in the model is planted in a run from the beginning. One in the picture encoder's corrections is
+    planted on the checkpoint, unless that brings corrections of its own (their size is then settled)."""
+    if name not in TR.MODEL or c.start == "none":
+        return {}
+    if name.startswith("eye_") and not any(k.startswith("eyes.") for k in torch.load(start_file, map_location="cpu", weights_only=False)["ema"]):
+        return {}
+    return {"start": "none"}
+
+
 def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple = NONE) -> tuple[dict, dict]:
     got = measure(c, packs, cells, device, src=src)
     ev = result("G-DVB", compare(c, got), {"built": {k: v for k, v in got.items() if k != "_model"}, "model": got["_model"]})
@@ -477,7 +490,7 @@ def check_dvb(c: TR.FitConfig, packs: str, cells: str, device: str, src: tuple =
         if f.name in ("eye_rank", "eye_blocks", "eye_lr") and not c.eye_rank or f.name == "start" and c.start == "none" or f.name == "soft" and not c.soft:
             continue                                                       # without the encoder's folder or a checkpoint such a run cannot be built (the trainer refuses); the profiles that have them plant all four
         a = {**ALT, "truth": 1 - c.truth, "older": 0 if c.older else 2, "future": "copy" if c.future == "imagined" else "imagined", "say": "free" if c.say == "factors" else "factors", "path": "drawn" if c.path == "driven" else "driven", "ahead": "middle" if c.ahead == "corners" else "corners"}[f.name]
-        fresh = {"start": "none"} if f.name in TR.MODEL and not f.name.startswith("eye_") else {}      # a checkpoint of another model is refused by the loader, so such a fault is planted in a run from the beginning
+        fresh = from_the_beginning(f.name, c, src[0])
         if f.name == "tap" or (f.name == "w_jepa" and c.future == "copy"):
             continue                                                       # the block comes from the cell file (planted below); without imagination the term does not exist
         if any(getattr(c, k) and f.name in v for k, v in NOT_WITH.items()):   # such a run cannot be built: the refusal is what must be seen, by name, and nothing else counts for it

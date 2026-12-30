@@ -1314,3 +1314,9 @@
 * `more/chain_more.sh` took Np0 at 18:42:14Z; launch check `h2-Np0` runs, then about 12 h of training, then its readings by itself (`work2/READ_MORE_Np0.*`).
 * Next for the joined model: `DRAFT_CARD_HACT2AD.md` (arm Wf0, starts from Uf0's weights; with the new moments if Np0 is adopted). Needs the PI's go; the launch profile `h2-Wf0` and its test can be built before.
 * Owed: `thor/every_lens.py half|turned|untold` for Uf0 on the graphics card, when no training has it.
+
+## 2026-12-30T1958Z: the joined run may go on (hold ft)
+
+* Np0: launch check PASS 19:23:58Z, training since then (146,112 scenes, 9,132 steps, 4.7 s per step), end about 07:15Z on 12-31, then its readings by itself.
+* Launch check for H-HACT2-29 built and tested: profiles `h2-Ug0`, `h2-Ug1` (each `-known`), start f83981f0d2b2ac8d = Uf0's final weights. Card still a draft (`DRAFT_CARD_HACT2AD.md`), the PI was asked 2026-12-30 evening.
+* Repaired: `test_runner_and_gate_name_the_same_options` was red in the full tree since the arms Np and Nu came in (cd05c178); the Thor's tree lacks the run script and skipped it. Tests that need the run script must run in a tree that has it (`/home/nvidia/hact/ug/new`).

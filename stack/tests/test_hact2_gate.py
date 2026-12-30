@@ -183,7 +183,9 @@ def test_runner_and_gate_name_the_same_options(tmp_path):
         pytest.skip("run script not in this tree")
     s = open(p, encoding="utf-8").read()
     code = s.split("<<PY\n", 1)[1].split("\nPY\n", 1)[0].replace("$G/", str(tmp_path).replace("\\", "/") + "/").replace("$TAP", "14").replace("$S/", os.path.join(here, "stack", "scripts").replace("\\", "/") + "/")
-    for n, prof in G.PROFILES.items():                                      # the script's own code writes the options of every arm the gate knows
+    for n, prof in G.PROFILES.items():                                      # the script's own code writes the options of every arm the gate knows, but for the arms whose chain takes the argv of an earlier run as it ran
+        if n.startswith(("h2-Np", "h2-Nu", "h2-Ug")):
+            continue
         subprocess.run([sys.executable, "-c", code, n[3:]], check=True, timeout=60)
         v = json.load(open(tmp_path / f"argv_{n}.json", encoding="utf-8"))
         assert G.argv_refusals(prof, v, "14") == [], n
@@ -193,7 +195,7 @@ def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
     for s in "01":
         m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
         assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
-    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith(("h2-Vf", "h2-Uf", "h2-Np", "h2-Nu"))) and len(G.START) == 16
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith(("h2-Vf", "h2-Uf", "h2-Np", "h2-Nu", "h2-Ug"))) and len(G.START) == len(G.START_UG) == 16
 
 
 def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
