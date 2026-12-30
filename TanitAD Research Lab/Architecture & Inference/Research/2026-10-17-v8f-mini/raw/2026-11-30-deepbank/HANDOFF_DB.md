@@ -1320,3 +1320,8 @@
 * Np0: launch check PASS 19:23:58Z, training since then (146,112 scenes, 9,132 steps, 4.7 s per step), end about 07:15Z on 12-31, then its readings by itself.
 * Launch check for H-HACT2-29 built and tested: profiles `h2-Ug0`, `h2-Ug1` (each `-known`), start f83981f0d2b2ac8d = Uf0's final weights. Card still a draft (`DRAFT_CARD_HACT2AD.md`), the PI was asked 2026-12-30 evening.
 * Repaired: `test_runner_and_gate_name_the_same_options` was red in the full tree since the arms Np and Nu came in (cd05c178); the Thor's tree lacks the run script and skipped it. Tests that need the run script must run in a tree that has it (`/home/nvidia/hact/ug/new`).
+
+## 2026-12-30T2036Z: the joined run may go on, second landing (hold fu)
+
+* The suite on the Thor refused cdd71207828f: `from_the_beginning` read a start file that was not given (test_hact2x red), and `test_hact2_every.py` with the two new tests passed its limit of 1,500 s. Both repaired; the new tests are now `stack/tests/test_hact2_goes_on.py` (6.5 min on 4 threads), named in the suite's list.
+* Shown red without the repair of the seed reading (mutant: None in place of 1). No run uses cdd71207828f. `COMMIT.ug` on the Thor names the commit for Ug1; its launch needs the PI's go, a sealed card and its chain.

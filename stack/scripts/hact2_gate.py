@@ -472,7 +472,7 @@ def from_the_beginning(name: str, c: TR.FitConfig, start_file: str) -> dict:
     planted on the checkpoint, unless that brings corrections of its own (their size is then settled)."""
     if name not in TR.MODEL or c.start == "none":
         return {}
-    if name.startswith("eye_") and not any(k.startswith("eyes.") for k in torch.load(start_file, map_location="cpu", weights_only=False)["ema"]):
+    if name.startswith("eye_") and (start_file == "none" or not any(k.startswith("eyes.") for k in torch.load(start_file, map_location="cpu", weights_only=False)["ema"])):
         return {}
     return {"start": "none"}
 
@@ -1243,7 +1243,7 @@ def main(argv=None):
     p.add_argument("--argv-file", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "suite":
-        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2x", "test_hact2_around", "test_hact2_levels", "test_hact2_own", "test_hact2_free", "test_hact2_every", "test_hact2_gate", "test_vehicle", "test_hact", "test_hact_train", "test_hact_navtest")
+        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2x", "test_hact2_around", "test_hact2_levels", "test_hact2_own", "test_hact2_free", "test_hact2_every", "test_hact2_goes_on", "test_hact2_gate", "test_vehicle", "test_hact", "test_hact_train", "test_hact_navtest")
         return G.cmd_suite(a)
     return {"run": cmd_run, "exec": cmd_exec}[a.cmd](a)
 
