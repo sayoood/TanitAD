@@ -6,7 +6,7 @@ D=/f/TanitAD-scratch/hact_open_keep; R=/home/nvidia/hact/open/keep; T=tanitad-th
 say() { echo "$(date -u +%FT%TZ) $*"; }; far() { timeout ${TL:-60} ssh -o ConnectTimeout=20 -o ServerAliveInterval=10 $T "$1" </dev/null; }
 mkdir -p "$D/part" || exit 1
 for ((r = 1; r <= N; r++)); do
-  L=$(far "cd $R && for f in *.done; do n=\${f%.done}; [ -s \$n.pics.bin ] && [ -s \$n.pack.npz ] && echo \$n; done") || { say "ZZHOME_AGAIN no list"; sleep 120; continue; }
+  L=$(far "cd $R && for f in *.done; do n=\${f%.done}; [ -s \$n.pics.bin ] && [ -s \$n.pack.npz ] && echo \$n; done; true") || { say "ZZHOME_AGAIN no list"; sleep 120; continue; }
   L=$(echo "$L" | head -n $LIM); GOOD=""; k=0
   for n in $L; do case "$n" in cam_[0-9][0-9][0-9]) ;; *) say "ZZHOME_FAIL name $n"; exit 1;; esac
     [ "$(df --output=avail -BG /f | tail -n 1 | tr -dc 0-9)" -ge 25 ] || { say "ZZHOME_FAIL F: is below 25 GB"; exit 1; }

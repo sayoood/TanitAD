@@ -310,6 +310,23 @@ def test_a_list_is_not_complete_while_an_archive_is_not_there(made, tmp_path):
     assert not a.complete and (a.where == -1).all() and a.rig.shape == (0, 12)
 
 
+def test_scenes_with_front_pictures_only_say_so_and_keep_the_road_users_behind(tmp_path):
+    """Red with: the flag not written, the road users left out, or such a list made by accident (archives named beside it, or none named without saying so)."""
+    pack, tars, logs = recording(str(tmp_path))
+    out, whole = str(tmp_path / "f.npz"), str(tmp_path / "w.npz")
+    A.make_list(pack, tars, whole, logs=logs)
+    rec = A.make_list(pack, "", out, logs=logs, front_only=True)
+    assert rec["front_only"] and rec["pictures found"] == 0 and rec["scenes with none of now"] == rec["scenes"]
+    with np.load(out) as f, np.load(whole) as w:
+        assert bool(f["front_only"]) and not bool(w["front_only"]) and (f["where"] == -1).all() and not len(f["tars"]) and not len(f["pic_off"])
+        assert w["rear_ok"].any() and all(np.array_equal(f[k], w[k]) for k in ("token", "rear_box", "rear_ok", "rear_kind", "rear_cut"))
+    a = A.Around(f"{whole},{out}", np.array(["t_now"]), "cpu")
+    assert (a.where >= 0).all()                                                        # a scene in both lists keeps its side pictures
+    for t, k in ((tars, True), ("", False)):
+        with pytest.raises(SystemExit, match="front pictures only"):
+            A.make_list(pack, t, out, logs=logs, front_only=k)
+
+
 def test_a_picture_missing_in_an_archive_that_is_there(tmp_path):
     pack, tars, logs = recording(str(tmp_path), drop=("B0",))                         # FAULT: the archive says nothing is broken, yet the rear pictures are not in it
     with pytest.raises(SystemExit, match="ZZREFUSE_around_incomplete"):

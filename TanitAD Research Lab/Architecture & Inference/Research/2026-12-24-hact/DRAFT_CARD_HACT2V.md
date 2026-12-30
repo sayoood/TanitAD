@@ -1,6 +1,6 @@
 # Draft card: the further moments outside Las Vegas (H-HACT2-21)
 
-DRAFT, 2026-12-28, brought up to date 2026-12-29. Not sealed, nothing trained. Sealed when the data is there and the base is fixed; the training needs the PI's go.
+Drafted 2026-12-28, sealed 2026-12-30 as `PREREG_HACT2V.md`, which holds. Nothing trained; the training needs the PI's go.
 
 ## 1. Why
 

@@ -10,7 +10,9 @@ The road users far behind the car: the packs hold them only to 12 m behind (``ha
 (each at its own time): ``rear_box`` [n, A, 11, 5], ``rear_ok`` [n, A, 11], ``rear_kind`` [n, A], ``rear_cut`` [n] (road users that did not fit, nearest first). The packs stay as they are.
 
 A list file (npz) of ``list``: ``token`` [n], ``where`` [n, 2, 5] (frame 0 = 0.5 s before, 1 = now; -1 = not there), ``tars``, per picture ``pic_tar``, ``pic_off``, ``pic_size``, ``pic_cam``, ``pic_path``,
-``pic_calib`` [P, 21] (fx fy cx cy, five distortion numbers, rotation camera -> car row by row, place in the car), and ``complete`` (False only after ``--partial``), ``counts`` (json)."""
+``pic_calib`` [P, 21] (fx fy cx cy, five distortion numbers, rotation camera -> car row by row, place in the car), and ``complete`` (False only after ``--partial``), ``counts`` (json).
+
+``list --front-only``: scenes for which no side picture was ever fetched (the further moments of card H-HACT2-21). Their list names no picture at all, says so (``front_only``), and holds the road users behind like every other."""
 from __future__ import annotations
 
 import argparse
@@ -321,10 +323,12 @@ def _recording(job: tuple) -> dict:
     return {"rows": out}
 
 
-def make_list(pack: str, tars: str, out: str, partial: bool = False, logs: str = LOGS, jobs: int = 1) -> dict:
+def make_list(pack: str, tars: str, out: str, partial: bool = False, logs: str = LOGS, jobs: int = 1, front_only: bool = False) -> dict:
+    if front_only == bool(tars):
+        raise SystemExit("ZZREFUSE_around: a list of scenes with front pictures only names no archives, every other list does")
     with np.load(pack) as z:
         token, log, box_t = [str(x) for x in z["token"].tolist()], [str(x) for x in z["log"].tolist()], z["box_t"].astype(bool)
-    paths, at, rec = archives(tars)
+    paths, at, rec = ([], {}, {"recordings": set(), "broken": 0, "unfinished": 0}) if front_only else archives(tars)
     n = len(token)
     where = np.full((n, 2, len(CAMS)), -1, np.int64)
     rear_box, rear_ok = np.zeros((n, REAR_A, len(D2.T_BOX), 5), np.float16), np.zeros((n, REAR_A, len(D2.T_BOX)), bool)
@@ -362,16 +366,16 @@ def make_list(pack: str, tars: str, out: str, partial: bool = False, logs: str =
               "scenes with none of now": int((where[:, 1] < 0).all(1).sum()), "archives": len(paths), "unfinished archives": rec["unfinished"], "broken in the archives": rec["broken"],
               "road users behind kept": users, "road users behind cut": cut, "share of road users behind cut": round(cut / max(1, users + cut), 6)}
     complete = not absent and len(lost) <= rec["broken"]
-    if not complete and not partial:
+    if not complete and not partial and not front_only:
         raise SystemExit(f"ZZREFUSE_around_incomplete: {json.dumps(counts)}")
     arr = {"token": np.array(token), "where": where, "tars": np.array(paths, dtype=str), "pic_tar": np.array(P["pic_tar"], np.int64), "pic_off": np.array(P["pic_off"], np.int64),
            "pic_size": np.array(P["pic_size"], np.int64), "pic_cam": np.array(P["pic_cam"], np.int64), "pic_path": np.array(P["pic_path"], dtype=str),
-           "pic_calib": np.array(P["pic_calib"], np.float64).reshape(-1, 21), "complete": np.array(complete), "counts": np.array(json.dumps(counts)),
+           "pic_calib": np.array(P["pic_calib"], np.float64).reshape(-1, 21), "complete": np.array(complete), "front_only": np.array(front_only), "counts": np.array(json.dumps(counts)),
            "rear_box": rear_box, "rear_ok": rear_ok, "rear_kind": rear_kind, "rear_cut": rear_cut}
     with open(out + ".part", "wb") as h:
         np.savez_compressed(h, **arr)
     os.replace(out + ".part", out)
-    return {**counts, "complete": complete}
+    return {**counts, "complete": complete, **({"front_only": True} if front_only else {})}
 
 
 def main(argv=None) -> int:
@@ -379,13 +383,14 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("list", help="which side picture belongs to which scene of a pack")
     q.add_argument("--pack", required=True)
-    q.add_argument("--tars", required=True)
+    q.add_argument("--tars", default="")
     q.add_argument("--out", required=True)
     q.add_argument("--partial", action="store_true", help="allow archives that are not there yet; the file says so")
+    q.add_argument("--front-only", action="store_true", help="scenes for which no side picture was fetched; the file says so")
     q.add_argument("--logs", default=LOGS)
     q.add_argument("--jobs", type=int, default=1, help="processes; the file is the same whatever their number")
     a = ap.parse_args(argv)
-    print("ZZAROUND_LIST_DONE", json.dumps(make_list(a.pack, a.tars, a.out, a.partial, a.logs, a.jobs)))
+    print("ZZAROUND_LIST_DONE", json.dumps(make_list(a.pack, a.tars, a.out, a.partial, a.logs, a.jobs, a.front_only)))
     return 0
 
 

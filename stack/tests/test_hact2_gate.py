@@ -193,7 +193,7 @@ def test_the_arm_whose_encoder_learns_and_its_twin_differ_only_there():
     for s in "01":
         m, t, b = (G.PROFILES[f"h2-{n}f{s}"]["expect"] for n in "MTB")
         assert b == {**m, "passes": "2", "lr": "0.0002", "start": G.START} and t == {**b, "eye-rank": "32", "eye-blocks": "8", "eye-lr": "0.0001"}
-    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith(("h2-Vf", "h2-Uf"))) and len(G.START) == 16
+    assert all(p["expect"]["eye-rank"] == "0" and p["expect"]["start"] == "none" for n, p in G.PROFILES.items() if n[3] not in "TBZAXOIJF" and not n.startswith(("h2-Vf", "h2-Uf", "h2-Np", "h2-Nu"))) and len(G.START) == 16
 
 
 def test_the_arms_with_simulated_scenes_differ_only_in_their_scenes():
@@ -303,3 +303,36 @@ def test_the_arms_whose_levels_have_spaces_of_their_own_differ_from_their_twins_
             t, u = (set(G.terms_of(TR.fit_config(TR.parser().parse_args(argv(q))))) for q in (f"h2-{n}{s}", f"h2-{of}{s}"))
             new = {f"{k}_{q}" for k in ("spread", "keep") for q in "OTS"}
             assert t - u == new | ({"own_" + q for q in new} if n == "Fj" else set()) and u < t
+
+
+def test_the_arms_with_the_further_moments_are_their_twins_with_more_scenes():
+    for s in "01":
+        for n, of in (("Np", "Tp"), ("Nu", "Uf")):
+            a, b = G.PROFILES[f"h2-{n}{s}"], G.PROFILES[f"h2-{of}{s}"]
+            assert a["expect"] == b["expect"] and a["scenes"][0] > b["scenes"][1] and a["scenes"][0] <= 82977 + 63135 <= a["scenes"][1]
+
+
+def test_the_pictures_encoded_again_are_those_with_stored_numbers_where_there_are_any():
+    """Red with: a fixed place in the batch, which in a run over several packs compares fewer than four pictures when only one pack keeps its numbers."""
+    fr = [1] * 5 + [0] * 2 + [3, 4, 5]
+    assert G.to_compare(fr, [True] * 10) == [0, 1, 9, 8] and G.to_compare(fr, [False] * 10) == [0, 1, 9, 8]
+    assert G.to_compare(fr, [j in (3, 5) for j in range(10)]) == [3, 0, 5, 9]
+
+
+def test_the_pass_file_binds_the_files_of_official_scenes_whose_numbers_are_not_kept(tmp_path, monkeypatch):
+    """Red with: only stored pictures of the form ("file", ...) bound, or a refusal of the others."""
+    import hact_data as D
+    monkeypatch.setattr(D, "v2ep", lambda t: str(tmp_path / f"{t}.pt"))
+    for t in ("a", "b"):
+        (tmp_path / f"{t}.pt").write_bytes(t.encode() * 5)
+    os.makedirs(tmp_path / "x")
+    np.savez(tmp_path / "x.npz", token=np.array(["a"]))
+    (tmp_path / "x" / "rig.npy").write_bytes(b"r")
+    np.savez(tmp_path / "x" / "basis.npz", mu=np.zeros(2), v=np.zeros(2), sd=np.ones(2))
+    json.dump({"n": 3, "done": 3, "tap": "14", "patch_grid": "26x64", "sha": "x", "only_pictures": True}, open(tmp_path / "x" / "state.json", "w", encoding="utf-8"))
+    json.dump({"items": [[["g", 0], ["v2ep", "a", 0]], [["g", 1], ["v2ep", "a", 1]], [["g", 2], ["v2ep", "b", 0]]]}, open(tmp_path / "x" / "frames.json", "w", encoding="utf-8"))
+    a = type("A", (), dict(packs=str(tmp_path / "x.npz"), cells=str(tmp_path / "x" / "cells.npy"), start_file="none", weights="none", soft_file="none", levels="none", own_pack="none", around_files="none", free_plans="none"))
+    x = G.data_print(a)
+    assert set(x) == {"pack0", "rig0", "state0", "basis0", "frames0", "scene_files0"} and x["scene_files0"]["bytes"] == 10
+    (tmp_path / "b.pt").write_bytes(b"another")
+    assert G.data_print(a)["scene_files0"]["sha256"] != x["scene_files0"]["sha256"]

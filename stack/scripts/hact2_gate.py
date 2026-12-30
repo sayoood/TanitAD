@@ -76,6 +76,8 @@ PROFILES.update({f"h2-Tp{s}": {**PROFILES[f"h2-Tf{s}"], "expect": dict(PROFILES[
 #: Uf = card H-HACT2-28, the arm that has every part: V, with a latent space of its own per level (F) and 48 plans of its own making (Tp). It takes over the names h2-Uf0 and h2-Uf1 from the copy control of R (``h2-U``, full size),
 #: which this gate therefore no longer starts; ``-short`` is V's other mix of cameras
 PROFILES.update({f"h2-Uf{s}{q}": {**PROFILES[f"h2-Vf{s}{q}"], "expect": dict(PROFILES[f"h2-Vf{s}{q}"]["expect"], **{"w-spread": SPREAD, "k-free": "48"}), "max_hours": 30.0} for s in (0, 1) for q in ("", "-short")})
+#: Np and Nu = card H-HACT2-21: Tp and Uf with the further moments of known recordings outside Las Vegas as a third pack (front pictures only); no option differs from the twin's
+PROFILES.update({f"h2-{n}{s}": {**PROFILES[f"h2-{of}{s}"], "max_hours": h, "scenes": (138000, 146200)} for n, of, h in (("Np", "Tp", 20.0), ("Nu", "Uf", 30.0)) for s in (0, 1)})
 #: what no lever sets, as literals, so that a changed default is seen
 MODEL = dict(d_cell=96, dp=256, nx=40, ny=24, n_nav=4, n_ego=3, tau=0.25)
 CLOCKS = {"SAY_SCALE": 4.5, "SAY_KEY": 0.05, "CLOCK": (0.5, 1.0, 2.0), "ROLL": (4, 6, 4), "READ_T": ((0.5, 1.0, 1.5, 2.0), (2.5, 3.0, 3.5, 4.0, 5.0, 6.0), (4.0, 6.0)), "FRAME_T": (-0.5, 0.0, 1.0, 2.0, 4.0, 6.0), "OLDER_T": (-1.0, -1.5)}
@@ -676,11 +678,17 @@ def _side_of(job: tuple) -> list:
     return why
 
 
+def front_only(z) -> bool:
+    """A list that says its scenes have front pictures only, and holds to it: no archive, no picture, no scene with one."""
+    return "front_only" in z.files and bool(z["front_only"]) and not len(z["tars"]) and not len(z["pic_off"]) and bool((z["where"] < 0).all())
+
+
 def check_side(files: str, packs: str, logs: str | None = None, change=None, n: int = 24, each: int = 12) -> list:
     """Side pictures and road users behind belong to the scene, the camera and the time they claim, for ``each`` scenes of ``n`` recordings of every list. ``change``: a function that spoils a list before it is looked at."""
     why, g, jobs = [], np.random.default_rng(6), []
     for f, p in zip(files.split(","), packs.split(",")):
         with np.load(f) as z, np.load(p) as P:
+            bare = front_only(z)
             if not np.array_equal(z["token"], P["token"]):
                 why.append(f"the list {f} is not that of the pack {p}")
                 continue
@@ -695,7 +703,7 @@ def check_side(files: str, packs: str, logs: str | None = None, change=None, n: 
                 items.append((str(q["token"][i]), w, {(fr, c): (str(q["pic_path"][w[fr, c]]), int(q["pic_cam"][w[fr, c]]), q["pic_calib"][w[fr, c]], int(q["pic_tar"][w[fr, c]]), int(q["pic_off"][w[fr, c]]), int(q["pic_size"][w[fr, c]]))
                                                       for fr in (0, 1) for c in range(len(AR.CAMS)) if w[fr, c] >= 0}, q["rear_box"][i][q["rear_ok"][i, :, 0], 0, :2], int(q["rear_cut"][i])))
             jobs.append((os.path.join(logs or AR.LOGS, name + ".pkl"), tars, items))
-        if not (q["where"][:, 1] >= 0).any():
+        if not bare and not (q["where"][:, 1] >= 0).any():
             why.append(f"the list {f} names no picture of t0")
     for job in jobs:
         why += _side_of(job)
@@ -833,6 +841,12 @@ def check_own(c: TR.FitConfig, args, P: dict | None = None) -> list:
     return why
 
 
+def to_compare(frames: list, held: list) -> list:
+    """Which four pictures of a step are encoded again: the first two present ones (frame 1) and the last two of the others; those with stored numbers (``held``) go first, since the numbers of some packs are not kept."""
+    at = range(len(frames))
+    return sorted((j for j in at if frames[j] == 1), key=lambda j: not held[j])[:2] + sorted((j for j in reversed(at) if frames[j] != 1), key=lambda j: not held[j])[:2]
+
+
 def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> list:
     """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file."""
     import hact2_data as D2
@@ -851,7 +865,7 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
         want = [(index[str(d.token[rows[s]])]["log"], index[str(d.token[rows[s]])]["pos"] + D2.STEPS[f]) for s, f in at.tolist()]
         bad += sum(d.items[d.where[rows[s], f]][0] != w for (s, f), w in zip(at.tolist(), want))
         kinds |= {f for _, f in at.tolist()}
-        t = [0, 1, len(at) - 2, len(at) - 1]                               # two present pictures and two later ones
+        t = to_compare(at[:, 1].tolist(), [any(f is not None and w in ix for f, ix in files) for w in want])
         with torch.no_grad():
             y = TR.look(m.eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
         for j, q in zip(t, y):
@@ -992,8 +1006,13 @@ def data_print(args) -> dict:
         d = os.path.dirname(c)
         files.update({f"{k.split('.')[0]}{i}": os.path.join(d, k) for k in ("rig.npy", "state.json", "basis.npz")})
         if TR.cells_record(c).get("only_pictures"):                          # no numbers per patch are stored: the list of pictures and every file they lie in stand in their place
-            own = sorted({v[1] for _, v in json.load(open(os.path.join(d, "frames.json"), encoding="utf-8"))["items"]})
+            it = [v for _, v in json.load(open(os.path.join(d, "frames.json"), encoding="utf-8"))["items"]]
+            own = sorted({v[1] for v in it if v[0] == "file"})
             files.update({f"frames{i}": os.path.join(d, "frames.json"), **{f"pictures{i}.{n}{e}": q + e for n, q in enumerate(own) for e in (".bin", ".npz")}})
+            if any(v[0] != "file" for v in it):                             # pictures in the files of the official scenes, one per scene: bound by name, size and time of writing
+                import hact_data as D
+                st = [(p, os.path.getsize(p), os.stat(p).st_mtime_ns) for p in sorted({D.v2ep(v[1]) for v in it if v[0] != "file"})]
+                extra[f"scene_files{i}"] = {"path": os.path.dirname(st[0][0]), "bytes": sum(q[1] for q in st), "sha256": hashlib.sha256(json.dumps(st).encode()).hexdigest()}
         else:
             files[f"cells{i}"] = c
     files.update({"start": args.start_file} if args.start_file != "none" else {})
@@ -1020,7 +1039,7 @@ def data_print(args) -> dict:
 
 
 def around_refusals(files: str, held_out: str, packs: str, back: int = 0) -> list:
-    """Why these lists of side pictures may not be trained on: rows behind the car without any list (no road users far behind), a list built without all its archives, not one list per pack, a scene of D or R1 among
+    """Why these lists of side pictures may not be trained on: rows behind the car without any list (no road users far behind), a list built without all its archives (but for one that says its scenes have front pictures only and names none), not one list per pack, no list with side pictures, a scene of D or R1 among
     the scenes of a list or of a training pack."""
     if files == "none":
         return ["rows behind the car without the road users recorded far behind (--around-files)"] if back else []
@@ -1031,15 +1050,19 @@ def around_refusals(files: str, held_out: str, packs: str, back: int = 0) -> lis
         with np.load(p) as z:
             kept |= set(map(str, z["token"].tolist()))
     why = [] if len(files.split(",")) == len(packs.split(",")) else ["one list of side pictures per pack"]
+    bare = []
     for f in files.split(","):
         with np.load(f) as z:
-            if "complete" not in z.files or not bool(z["complete"]):
+            bare.append(front_only(z))
+            if ("complete" not in z.files or not bool(z["complete"])) and not front_only(z):
                 why.append(f"the list {f} is partial: archives were not there when it was built")
             if back and "rear_box" not in z.files:
                 why.append(f"the list {f} holds no road users behind: the new rows would learn an empty road")
             n = len(kept & set(map(str, z["token"].tolist())))
         if n:
             why.append(f"{n} scenes of D or R1 are in the list {f}")
+    if all(bare):
+        why.append("no list names a side picture")
     for p in packs.split(","):
         with np.load(p) as z:
             n = len(kept & set(map(str, z["token"].tolist())))

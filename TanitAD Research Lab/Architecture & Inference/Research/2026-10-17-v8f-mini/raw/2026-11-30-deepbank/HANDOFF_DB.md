@@ -1282,3 +1282,10 @@
 * One refusal was the check's own: `k_free` asked for 43 different plans among 48, and the lists hold exact copies. Read again on the real run's scenes: no refusal. Repaired in `hact2_gate.py` (`free_seen`) with a test; the joined run goes on from its frozen tree 1f86564b295d.
 * `every/chain_every.sh` runs since 19:21Z (waits for ZZREST_DONE). G-SUITE of 1f86564b295d: PASS.
 * The navtest question is with the PI: HAct 2 drives alone, yes or no.
+
+## 2026-12-30T0420Z: the new moments are a training pack (hold fo)
+
+* Download ended 03:49Z: 178 archives with chosen moments, 22 without, 0 missing. All pieces lie on `F:/TanitAD-scratch/hact_open_keep` with checksums; the label packs are back on the Thor (`open/keep`), the pictures (21 GB) come back in parts (`thor/back_pics.sh`).
+* `open/new_prep.sh` ran: `work2/pack2_o.npz`, `work2/po`, `work2/lev/lev_o.npz`, `work2/around_o.npz` (front pictures only). Scoring records for the launch check: `open/new/mc_check`, union folder `work2/mc_all` (HACT_METRIC_CACHE for the launch check of Np0 or Nu0).
+* Card sealed: `PREREG_HACT2V.md`. After the PI's go: write `GO_NEWMOMENTS.txt`, start `open/new_plans.sh gpu` and `cpu` (own plans in 8 parts), then launch check and training.
+* The joined run Uf0 trains (step 1,650 of 5,186 at 04:10Z).

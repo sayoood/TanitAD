@@ -620,6 +620,15 @@ def test_lists_that_are_partial_or_hold_scenes_of_d_or_r1_are_refused(tmp_path):
     assert "partial" in G.around_refusals(lists("p.npz", ["a"], False), held, pk)[0]
     for tok in (["a", "d2"], ["r1"]):
         assert "D or R1" in G.around_refusals(lists("x.npz", tok), held, pk)[0]
+    # scenes with front pictures only: their list says so and names no picture; one that says so and names some, or keeps quiet, is refused, and so is a run without any side picture
+    def bare(name, says=True, tars=(), where=-1):
+        np.savez(tmp_path / name, token=np.array(["b"]), complete=np.array(False), front_only=np.array(says), tars=np.array(tars, dtype=str), pic_off=np.zeros(len(tars), np.int64), where=np.full((1, 2, 5), where), rear_box=np.zeros(1))
+        return str(tmp_path / name)
+    two = f"{pk},{pk}"
+    assert G.around_refusals(f"{good},{bare('b.npz')}", held, two, 20) == []
+    for name, k in (("quiet", dict(says=False)), ("tar", dict(tars=("t.tar",))), ("where", dict(where=0))):
+        assert "partial" in G.around_refusals(f"{good},{bare(name + '.npz', **k)}", held, two, 20)[0]
+    assert G.around_refusals(bare("b.npz"), held, pk, 20) == ["no list names a side picture"]
     assert "training pack" in " ".join(G.around_refusals(good, held, str(tmp_path / "d.npz")))
     os.makedirs(tmp_path / "c")
     json.dump({"n": 1, "done": 1, "tap": "14", "patch_grid": "26x64", "sha": "x"}, open(tmp_path / "c" / "state.json", "w", encoding="utf-8"))
