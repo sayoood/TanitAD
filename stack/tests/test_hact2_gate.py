@@ -336,3 +336,12 @@ def test_the_pass_file_binds_the_files_of_official_scenes_whose_numbers_are_not_
     assert set(x) == {"pack0", "rig0", "state0", "basis0", "frames0", "scene_files0"} and x["scene_files0"]["bytes"] == 10
     (tmp_path / "b.pt").write_bytes(b"another")
     assert G.data_print(a)["scene_files0"]["sha256"] != x["scene_files0"]["sha256"]
+
+
+def test_the_test_record_covers_every_test_file_of_this_model():
+    """Red with: a new test file that nobody adds to the list. Until 2026-12-30 the files of the own plans, of the joined arm and of the vehicle model were run by hand only."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = open(os.path.join(os.path.dirname(here), "scripts", "hact2_gate.py"), encoding="utf-8").read()
+    own = src[src.index("G.OWN = ("):].split(")")[0]
+    files = {f[:-3] for f in os.listdir(here) if f.startswith(("test_hact2", "test_vehicle")) and f.endswith(".py")}
+    assert files and all(f'"{f}"' in own for f in files), sorted(f for f in files if f'"{f}"' not in own)

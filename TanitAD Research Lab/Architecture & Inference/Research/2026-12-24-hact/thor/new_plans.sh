@@ -3,7 +3,7 @@
 #   gpu: per part, once its pictures are there (open/keep/PART_<k>.ok, written after the checksums): list -> encoder numbers -> goals and plans; asks a running training for its place (WANT_OPEN), under the machine's lock; the numbers go
 #   cpu: per part, once its plans are there: scoring records -> NAVSIM's scorer -> labels; the records go. At the end one file for the trainer, in the order of pack2_o.npz: work2/free/free_2.npz
 # Detached, resumable: every step leaves its file. DRY=1 says what is there. Needs the go file.
-. /home/nvidia/hact/env.sh > /dev/null 2>&1; W2=$H/work2; O=$H/open/new; T=${NTREE:-$H/tree_nf}/stack; S=$T/scripts; WO=$H/WANT_OPEN; GN=${GN:-8}; GO=$H/GO_NEWMOMENTS.txt; ENC=/home/nvidia/tanit-astra-research/models/dinov3_l; MODE=${1:?gpu or cpu}; cd $H || exit 1
+. /home/nvidia/hact/env.sh > /dev/null 2>&1; W2=$H/work2; O=$H/open/new; T=${NTREE:-$H/tree_52b6e48fd5e5}/stack; S=$T/scripts; WO=$H/WANT_OPEN; GN=${GN:-8}; GO=$H/GO_NEWMOMENTS.txt; ENC=/home/nvidia/tanit-astra-research/models/dinov3_l; MODE=${1:?gpu or cpu}; cd $H || exit 1
 export PYTHONPATH=$T:$S PYTHONDONTWRITEBYTECODE=1; say() { echo "$(date -u +%FT%TZ) $*"; }; die() { say "ZZNEWPLANS_FAIL $*"; exit 1; }
 part() { ls $H/open/keep/*.done | xargs -n 1 basename | sed 's/.done//' | sort | awk -v k=$1 -v g=$GN '{a[NR]=$1} END {for (i=int(NR*k/g)+1; i<=int(NR*(k+1)/g); i++) print a[i]}' | paste -sd,; }
 [ "${2:-}" = names ] && { part $3; exit 0; }

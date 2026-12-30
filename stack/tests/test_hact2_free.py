@@ -3,6 +3,8 @@ import argparse
 import dataclasses
 import json
 import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -251,7 +253,13 @@ def test_the_parts_come_back_in_the_packs_order(files, tmp_path):  # noqa: F811
     np.savez(tmp_path / "plans.npz", **{k: f[k] for k in ("token", "fan", "key", "which", "goals", "made_by")})
     os.makedirs(tmp_path / "s")
     part = lambda name, r: np.savez(tmp_path / "s" / name, row=r, **{c: f[c][r] for c in F.COLS})
-    run = lambda: F.main(["join", "--plans", str(tmp_path / "plans.npz"), "--pack", str(tmp_path / "pack.npz"), "--scores", str(tmp_path / "s"), "--out", str(tmp_path / "j.npz"), "--workers", "1"])
+
+    def run():                                                               # a process of its own, as in real use: the join forks its workers, and a fork of a process whose torch threads already ran (the tests before this one) never comes back
+        q = subprocess.run([sys.executable, F.__file__, "join", "--plans", str(tmp_path / "plans.npz"), "--pack", str(tmp_path / "pack.npz"), "--scores", str(tmp_path / "s"), "--out", str(tmp_path / "j.npz"), "--workers", "1"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=120)
+        if q.returncode:
+            raise SystemExit(q.stderr[-2000:])
+        return 0
     part("part_000000.npz", o[:5])
     with pytest.raises(SystemExit, match="5 of 9"):
         run()

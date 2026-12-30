@@ -1289,3 +1289,8 @@
 * `open/new_prep.sh` ran: `work2/pack2_o.npz`, `work2/po`, `work2/lev/lev_o.npz`, `work2/around_o.npz` (front pictures only). Scoring records for the launch check: `open/new/mc_check`, union folder `work2/mc_all` (HACT_METRIC_CACHE for the launch check of Np0 or Nu0).
 * Card sealed: `PREREG_HACT2V.md`. After the PI's go: write `GO_NEWMOMENTS.txt`, start `open/new_plans.sh gpu` and `cpu` (own plans in 8 parts), then launch check and training.
 * The joined run Uf0 trains (step 1,650 of 5,186 at 04:10Z).
+
+## 2026-12-30T0502Z: the test record covers every file (hold fp)
+
+* G-SUITE of 52b6e48f: PASS (11 files, 31 repo-wide). It left out `test_hact2_free`, `test_hact2_every`, `test_vehicle`; run by hand on that commit: 19 + 1, 8, 4 passed. From this commit on they are in the record.
+* The joined run Uf0 trains (step 2,000 of 5,186 at 05:02Z, 8.45 s per step, no level collapsing).

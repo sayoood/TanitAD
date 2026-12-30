@@ -1230,7 +1230,7 @@ def main(argv=None):
     p.add_argument("--argv-file", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "suite":
-        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2x", "test_hact2_around", "test_hact2_levels", "test_hact2_own", "test_hact2_gate", "test_hact", "test_hact_train", "test_hact_navtest")
+        G.OWN = ("test_hact2", "test_hact2p", "test_hact2s", "test_hact2x", "test_hact2_around", "test_hact2_levels", "test_hact2_own", "test_hact2_free", "test_hact2_every", "test_hact2_gate", "test_vehicle", "test_hact", "test_hact_train", "test_hact_navtest")
         return G.cmd_suite(a)
     return {"run": cmd_run, "exec": cmd_exec}[a.cmd](a)
 
