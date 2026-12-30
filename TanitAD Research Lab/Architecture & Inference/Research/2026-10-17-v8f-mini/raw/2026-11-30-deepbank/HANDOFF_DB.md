@@ -1307,3 +1307,10 @@
 * New moments: `work2/free/free_2.npz` (63,135 scenes, sha a64ea0ce, second copy `F:/TanitAD-scratch/hact_park`), equal to its eight parts (`thor/chk_free2.py`). All 178 picture archives are back on the Thor (`PICS_ALL.ok`).
 * Deleted (own, joined or re-creatable, logged in `sim/DELETIONS.log`): `work2/px/cells.npy` (18.5 GB), the parts `open/new/g0..g7` (3.6 GB). Moved: `pack2_s.npz`, `pack2_e.npz` to the dev box (F: and C: `hact_park`, sha checked).
 * Lesson: the preparation stood still for three hours because the watcher looked for failures only. `thor/watch_all.sh` now also reports standstill, and sees a long reading move by what its picture readers have read.
+
+## 2026-12-30T1847Z: the joined run read in full (hold fs)
+
+* `RESULTS_HACT2AC.md`: marks 2, 3, 5 pass, 1, 4, 6 fail. ZZEVERY_DONE 18:42:10Z, files `work2/READ_{EVERY,SIX,SPACE}_Uf0.*`, copies `read/H2_EVERY_UF0*.txt`.
+* `more/chain_more.sh` took Np0 at 18:42:14Z; launch check `h2-Np0` runs, then about 12 h of training, then its readings by itself (`work2/READ_MORE_Np0.*`).
+* Next for the joined model: `DRAFT_CARD_HACT2AD.md` (arm Wf0, starts from Uf0's weights; with the new moments if Np0 is adopted). Needs the PI's go; the launch profile `h2-Wf0` and its test can be built before.
+* Owed: `thor/every_lens.py half|turned|untold` for Uf0 on the graphics card, when no training has it.
