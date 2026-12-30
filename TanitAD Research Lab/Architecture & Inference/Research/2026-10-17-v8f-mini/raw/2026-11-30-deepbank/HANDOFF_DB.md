@@ -1294,3 +1294,9 @@
 
 * G-SUITE of 52b6e48f: PASS (11 files, 31 repo-wide). It left out `test_hact2_free`, `test_hact2_every`, `test_vehicle`; run by hand on that commit: 19 + 1, 8, 4 passed. From this commit on they are in the record.
 * The joined run Uf0 trains (step 2,000 of 5,186 at 05:02Z, 8.45 s per step, no level collapsing).
+
+## 2026-12-30T0621Z: the go for the new moments (hold fq)
+
+* PI: "Yes, train it" (`GO_NEWMOMENTS.txt` on the Thor). Running: `open/new_plans.sh gpu` and `cpu` (own plans, 8 parts; Uf0 pauses for each graphics part), `more/chain_more.sh` (waits, then recipe, launch check, training, readings; `chain_more.out`), on the dev box `feed_pics.sh` (two parts of pictures at a time) and `all_pics.sh` (after ZZEVERY_TRAINED: px numbers go, all pictures come back, PICS_ALL.ok).
+* If the dev box restarts: start `feed_pics.sh` again only for the parts still missing, and `all_pics.sh`; the Thor scripts are resumable and unaffected.
+* Commit for the launch check: `COMMIT.nm` = cd05c178e667, its test record PASS (14 files).
