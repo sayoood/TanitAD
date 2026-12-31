@@ -41,7 +41,23 @@ The rule of the card took Np0 (Tp0's recipe), because the joined run Uf0 had not
 
 The new moments come from Boston, Singapore and Pittsburgh only, and the gain sits where they come from. That is the direction the card expected; no row is separated. Kinds as in the choice of the moments (place after 4 s against keeping speed and direction: over 3 m, 1 to 3 m, under 1 m). By speed and direction: left turns +0.32 [+0.02, +0.66] better, everything else not separated.
 
-**Were the new moments themselves learned (mark 4)?** Being read: 1,000 of them drawn at random, Np0 (trained on them) against Tp0 (never saw them), processor only (`thor/new_fit.{sh,py}`). The reading will be added here as `read/H2_NEW_FIT.txt`; it changes no mark above.
+**Were the new moments themselves learned (mark 4)? Yes, and little of it carries over.** 1,000 of the 63,135 drawn at random (327 recordings), scored like D, form P, each run at its own price; paired bootstrap over recordings (MEASURED, `read/H2_NEW_FIT.txt`, `thor/new_fit.{sh,py}`, `thor/new_fit2.sh`):
+
+| 1,000 new moments | Np0, trained on them | Tp0, never saw them | difference |
+|---|---:|---:|---|
+| all | **90.33** | **84.83** | **+5.50 [+4.20, +6.86]** |
+| progress | 86.13 | 78.33 | +7.80 [+6.25, +9.31] |
+| time to collision | 97.60 | 94.90 | +2.70 [+1.36, +4.12] |
+| no collision | 99.35 | 97.75 | +1.60 [+0.62, +2.65] |
+| on the road | 95.00 | 93.40 | +1.60 [+0.64, +2.61] |
+| Pittsburgh, 295 | 87.94 | 78.85 | +9.09 [+5.96, +12.34] |
+| Boston, 475 | 92.07 | 87.10 | +4.97 [+3.71, +6.29] |
+| Singapore, 230 | 89.82 | 87.81 | +2.00 [-0.34, +4.56] |
+
+* What it gains on moments it trained on is 5.50 points; on drives it never saw it is +0.29, outside Las Vegas +0.59. About a tenth carries over (the two sets differ in difficulty, so this is a size, not an exact share).
+* The new moments are hard: Tp0 gets 84.83 on them against 94.84 on D; the best of the planner's 149 plans gets 93.31 there. 40 of the 1,000 have no plan of the planner that passes.
+* By the card, the **choice of the moments** is now the next suspect: too little learning is ruled out. The gain is there in every kind (A +5.03, B +2.90, C +11.30), so it is not one kind that was not learned.
+* It is a reading on trained moments. It says nothing about driving skill and is not to be quoted as a score.
 
 ## 3. What limits the reading
 
@@ -92,6 +108,22 @@ Full list: `read/H2_MORE_NP0_ALONE.txt`.
 ## 7. What follows
 
 1. **Tp0 stays.** Np0 is kept (`runs2/Np0`), not adopted, and not read on navtest.
-2. By the rule written before Np0 was trained, the further joined training (H-HACT2-29, arm Ug1) learns from the **known** scenes, not from the new moments: `PREREG_HACT2AD.md`, about 12 h, sealed before it started; it runs on the PI's go of 2026-12-31, "Yes, train it further".
+2. By the rule written before Np0 was trained, the further joined training (H-HACT2-29, arm Ug1) learns from the **known** scenes, not from the new moments: `PREREG_HACT2AD.md`, about 12 h, sealed before it started; the PI gave the go on 2026-12-31, "Yes, train it further". Its launch check refused the start the same day (section 8).
 3. What could settle the new moments: a second seed of Np0 and Tp0 tells whether +0.29 belongs to the data (two trainings, about 18 h, go needed). It does not make the interval over recordings narrower; more held-back recordings would, and there are none without taking them from training.
 4. The largest loss is progress, and the points lie in the order among good plans. More data moved exactly that (+0.80 progress), so the lever is not used up.
+
+## 8. The launch check refused Ug1 (2026-12-31), and why
+
+G-HYG, G-DVB, G-LIVE and G-EVAL pass; G-CKPT was still running when this was written and cannot change the refusal. **G-CLOCK: FAIL**, "the encoder at its start does not give the stored numbers (12 compared, likeness down to 0.914)". Nothing was trained.
+
+MEASURED on the processor of the Thor with the gate's own comparison (`thor/eyes_start.py`, `thor/eyes_start_control.py`):
+
+| what is compared with the stored numbers | likeness (asked at least 0.995) |
+|---|---|
+| the encoder as Uf0 left it, three steps, 12 pictures | 0.913 to 0.944 |
+| the same without what Uf0 learned | **0.9989 to 0.9994** |
+| the same with every picture one step too early (control, 4 pictures) | 0.47 to 0.66; 60 of 87 pictures named as wrong |
+
+* The part of the check assumes that a run starts with the published encoder. That held for every run so far; Ug1 is the first that goes on from a model whose encoder has learned. The encoder at the start is Uf0's own, number for number.
+* So the data and the start are right and the check does not fit this kind of run. The repair is written, not used: compare the start with the start file number for number, look at the pictures without what was learned, and plant one more fault (an encoder that is not the start file's).
+* **A changed launch check is used only on the PI's yes.** That this case was not rehearsed on the real start file before the launch is my mistake: the rehearsal covered the options only.

@@ -1332,3 +1332,9 @@
 * **Ug1 (H-HACT2-29) runs on the PI's go of 2026-12-31 "Yes, train it further" (one training, about 12 h, with its readings on D and R1):** chain started 08:11Z, launch check about 80 min, then 5,186 steps; card sealed (`PREREG_HACT2AD.md`, sha256 ec5314be...), data by the rule written before: the known 82,977 scenes, 5,186 steps, about 12 h. On the Thor: `more/chain_ug.sh` (output `chain_ug.out`, events ZZGOON_*), `more/goes_on_read.py` (rehearsed), `COMMIT.ug`, its test record PASS.
 * To take it up again after a stop: `cd /home/nvidia/hact && setsid nohup bash more/chain_ug.sh >> chain_ug.out 2>&1 < /dev/null &` (finished steps are kept). Results: `work2/READ_GOES_ON_Ug1.{json,txt}`. Watcher on the dev box: `F:/TanitAD-scratch/mm_1229/ug/watch_ug.sh`.
 * Not covered by any go: a second seed of Np0, Tp0 or Ug1, any navtest reading.
+
+## 2026-12-31T09:49Z: Ug1 refused by its launch check, the new moments' check read (hold fw)
+
+* **Ug1 (H-HACT2-29) is not training.** Its launch check refused it: G-CLOCK, the start encoder does not give the stored numbers. Cause measured (`RESULTS_HACT2V.md` section 8): the check expects the published encoder, Uf0's has learned; without what it learned the likeness is 0.9989 to 0.9994. Data and start are right.
+* **The repair is written and NOT used:** `F:/TanitAD-scratch/mm_1229/ug/gate/{hact2_gate.py,test_hact2_goes_on.py}` against 6a282e34 (`stack/scripts`, `stack/tests`). It needs the PI's yes (as on 2026-12-27). After it: land, `ship_nm.sh`, the suite, `COMMIT.ug`, start `more/chain_ug.sh` again (go file is there). About 40 min for the tests, 95 min for the launch check, 12 h training.
+* **Mark 4 of H-HACT2-21 read:** the new moments were learned (+5.50 [+4.20, +6.86] on 1,000 of them), little carries over (+0.29 on D).
