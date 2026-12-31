@@ -860,14 +860,38 @@ def to_compare(frames: list, held: list) -> list:
     return sorted((j for j in at if frames[j] == 1), key=lambda j: not held[j])[:2] + sorted((j for j in reversed(at) if frames[j] != 1), key=lambda j: not held[j])[:2]
 
 
-def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> list:
-    """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file."""
+def learned_eyes(start_file: str) -> dict:
+    """What the picture encoder of the start file has learned; empty if that run left the encoder as published."""
+    return {} if start_file == "none" else {k[5:]: v for k, v in torch.load(start_file, map_location="cpu", weights_only=False)["ema"].items() if k.startswith("eyes.")}
+
+
+def as_published(eyes, basis: str):
+    """The encoder the stored numbers were made with: nothing learned, the directions of the stored files."""
+    q = H.Eyes(eyes.a.shape[2], eyes.a.shape[0], eyes.out.shape[1], eyes.out.shape[0])
+    with np.load(basis) as z:
+        q.begin(*(torch.from_numpy(z[k]) for k in ("mu", "v", "sd")))
+    return q.to(eyes.a.device)
+
+
+def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False, foreign: bool = False) -> list:
+    """What the encoder looks at while it learns: at three steps every picture is the scene's own at the time its place in the batch says, and before anything is learned it gives the numbers of the stored file.
+    A run that goes on from one whose encoder has learned starts with that encoder, which must not give the stored numbers any more: there the start is compared with the start file number for number, and the pictures are looked at
+    without what was learned. ``foreign`` plants an encoder that is not the start file's."""
     import hact2_data as D2
     src = sources(args)
     d = scenes(c, args.packs, args.cells, args.device, src, stored=False)
     if slip:
         d.where = np.where((d.where >= 0) & (np.roll(d.where, 1, 1) >= 0), np.roll(d.where, 1, 1), d.where)
     m, st, why = TR.build(c, args.device, args.start_file, d.basis)[0], TR.Steps(d, c), []
+    eyes, own = m.eyes, learned_eyes(args.start_file)
+    if own:
+        if foreign:
+            with torch.no_grad():
+                eyes.b[0, 0, 0] += 1e-3
+        now = {k: v.cpu() for k, v in eyes.state_dict().items()}
+        if set(now) != set(own) or any(not torch.equal(now[k], v.float()) for k, v in own.items()):
+            why.append("the encoder at its start is not the one the start file holds")
+        eyes = as_published(eyes, d.basis)
     files = [(np.load(q, mmap_mode="r") if os.path.exists(q) else None, {tuple(k): i for i, (k, _) in enumerate(json.load(open(os.path.join(os.path.dirname(q), "frames.json"), encoding="utf-8"))["items"])}) for q in args.cells.split(",")]
     n, bad, like, kinds, real = TR.steps_total(d.n, c), 0, [], set(), 0
     for k in (0, n // 2, n - 1):
@@ -880,7 +904,7 @@ def check_pictures(c: TR.FitConfig, args, index: dict, slip: bool = False) -> li
         kinds |= {f for _, f in at.tolist()}
         t = to_compare(at[:, 1].tolist(), [any(f is not None and w in ix for f, ix in files) for w in want])
         with torch.no_grad():
-            y = TR.look(m.eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
+            y = TR.look(eyes, TR.encoder(args.weights, c.tap, args.device), im[t]).cpu().numpy()
         for j, q in zip(t, y):
             like += [np.corrcoef(q.ravel(), f[ix[want[j]]].astype(np.float32).ravel())[0, 1] if f is not None else 1.0 for f, ix in files if want[j] in ix][:1]
             real += any(f is not None and want[j] in ix for f, ix in files)
@@ -1149,6 +1173,8 @@ def cmd_run(a) -> int:
         if c.eye_rank:
             why += check_pictures(c, a.args, idx)
             got["the pictures of a scene each half a second or more too early"] = check_pictures(c, a.args, idx, True)
+            if learned_eyes(a.args.start_file):
+                got["an encoder that is not the start file's"] = check_pictures(c, a.args, idx, foreign=True)
         if c.around or c.back:
             why += check_side(a.args.around_files, pk)
             got.update({k: check_side(a.args.around_files, pk, change=f, n=6, each=6) for k, f in SIDE_FAULTS.items()})

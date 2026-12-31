@@ -2,6 +2,7 @@
 cannot show (the size of the encoder's corrections) is read on the real weights by ``thor/real_eyes.py``. Each test names the fault that turns it red."""
 import dataclasses
 
+import numpy as np
 import pytest
 import torch
 
@@ -50,3 +51,35 @@ def test_a_run_goes_on_from_one_that_has_every_part(looking, ringed, both, free,
     plain = str(tmp_path / "plain.pt")                                      # the parent of the arms before: no corrections of its own, so the fault stays on it
     TR.save(plain, m, None, {k: v for k, v in ema.items() if not k.startswith("eyes.")}, c, 3, d.rec)
     assert G.from_the_beginning("eye_rank", g, "none") == G.from_the_beginning("eye_rank", g, plain) == {} == G.from_the_beginning("lr", g, src[0]) == G.from_the_beginning("back", c, "none")
+
+
+def test_the_pictures_are_looked_at_without_what_the_start_file_learned(looking, tmp_path, monkeypatch):  # noqa: F811
+    """A run that goes on from one whose encoder has learned was refused by its own launch check (2026-12-31: likeness 0.914 to the stored numbers, 0.999 without what was learned). Red with: the learned encoder held against the stored
+    numbers, pictures of another time let through, or a start that is not the start file's own."""
+    import argparse
+    import hact2_data as D2
+    from test_hact2 import EYE
+    c, P = TR.FitConfig(**EYE), dict(np.load(looking[0]))
+    np.savez(looking[0], **{**P, "frames": np.array([[1 + s % 7 + q for q in D2.STEPS] for s in range(len(P["token"]))])})      # scene s stands at place 1 + s % 7 of its drive
+
+    def drawn(*a, **k):
+        d = TR.Scenes(looking[0], looking[1], "cpu", pictures="there")
+        d.own = None
+        return d
+    monkeypatch.setattr(G, "scenes", drawn)
+    d = drawn()
+    index = {str(t): {"log": "log", "pos": 1 + s % 7} for s, t in enumerate(d.token)}
+    args = argparse.Namespace(packs=looking[0], cells=looking[1], device="cpu", weights="there", start_file="none", soft_file="none", levels="none", own_pack="none", around_files="none", free_plans="none")
+    assert G.learned_eyes("none") == {} and G.check_pictures(c, args, index) == []      # an encoder that begins as published: as before
+    m = TR.build(c, "cpu", basis=looking[3])[0]
+    with torch.no_grad():
+        m.eyes.out += torch.randn(m.eyes.out.shape, generator=torch.Generator().manual_seed(1)) * m.eyes.out.std() * 0.6
+        m.eyes.b += 0.05
+    args.start_file = str(tmp_path / "learned.pt")
+    TR.save(args.start_file, m, None, {k: v.clone() for k, v in m.state_dict().items()}, c, 3, d.rec)
+    g = dataclasses.replace(c, start=TR.sha16(args.start_file), seed=1)
+    assert set(G.learned_eyes(args.start_file)) == set(m.eyes.state_dict()) and G.check_pictures(g, args, index) == []
+    assert any("another log or time" in w for w in G.check_pictures(g, args, index, True))
+    assert G.check_pictures(g, args, index, foreign=True) == ["the encoder at its start is not the one the start file holds"]
+    monkeypatch.setattr(G, "as_published", lambda eyes, basis: eyes)        # the check as it was
+    assert any("does not give the stored numbers" in w for w in G.check_pictures(g, args, index))

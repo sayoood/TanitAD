@@ -1338,3 +1338,8 @@
 * **Ug1 (H-HACT2-29) is not training.** Its launch check refused it: G-CLOCK, the start encoder does not give the stored numbers. Cause measured (`RESULTS_HACT2V.md` section 8): the check expects the published encoder, Uf0's has learned; without what it learned the likeness is 0.9989 to 0.9994. Data and start are right.
 * **The repair is written and NOT used:** `F:/TanitAD-scratch/mm_1229/ug/gate/{hact2_gate.py,test_hact2_goes_on.py}` against 6a282e34 (`stack/scripts`, `stack/tests`). It needs the PI's yes (as on 2026-12-27). After it: land, `ship_nm.sh`, the suite, `COMMIT.ug`, start `more/chain_ug.sh` again (go file is there). About 40 min for the tests, 95 min for the launch check, 12 h training.
 * **Mark 4 of H-HACT2-21 read:** the new moments were learned (+5.50 [+4.20, +6.86] on 1,000 of them), little carries over (+0.29 on D).
+
+## 2026-12-31T10:40Z: the launch check repaired on the PI's yes (hold fx)
+
+* **PI 2026-12-31 "Yes, test and use":** the repaired launch check may be tested on the Thor and, if it passes, used to start Ug1 once. In this commit: `stack/scripts/hact2_gate.py` (`learned_eyes`, `as_published`, `check_pictures`), one new test in `stack/tests/test_hact2_goes_on.py`.
+* Next: `F:/TanitAD-scratch/mm_1229/ug/ship_ug.sh <commit>`, `ug/suite_ug.sh` on the Thor, `COMMIT.ug`, then `more/chain_ug.sh` again (go file is there). Events ZZGOON_* in `chain_ug.out`.
