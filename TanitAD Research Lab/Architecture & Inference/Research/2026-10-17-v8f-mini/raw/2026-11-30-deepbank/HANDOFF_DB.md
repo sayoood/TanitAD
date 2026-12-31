@@ -1325,3 +1325,10 @@
 
 * The suite on the Thor refused cdd71207828f: `from_the_beginning` read a start file that was not given (test_hact2x red), and `test_hact2_every.py` with the two new tests passed its limit of 1,500 s. Both repaired; the new tests are now `stack/tests/test_hact2_goes_on.py` (6.5 min on 4 threads), named in the suite's list.
 * Shown red without the repair of the seed reading (mutant: None in place of 1). No run uses cdd71207828f. `COMMIT.ug` on the Thor names the commit for Ug1; its launch needs the PI's go, a sealed card and its chain.
+
+## 2026-12-31T08:16Z: the training on the new moments read, the further joined run ready (hold fv), started
+
+* **Np0 read (H-HACT2-21): alone 95.13 against Tp0's 94.84 on D, +0.29 [-0.10, +0.69]: CLAIM FAIL, ADOPT FAIL by the interval.** Progress +0.80 separated better, no term worse; outside Las Vegas +0.59 [-0.17, +1.36]. `RESULTS_HACT2V.md`, counted again by `thor/np_where.py`. Tp0 stays; no navtest reading. Whether the new moments themselves were learned: `thor/new_fit.{sh,py}`, processor only.
+* **Ug1 (H-HACT2-29) runs on the PI's go of 2026-12-31 "Yes, train it further" (one training, about 12 h, with its readings on D and R1):** chain started 08:11Z, launch check about 80 min, then 5,186 steps; card sealed (`PREREG_HACT2AD.md`, sha256 ec5314be...), data by the rule written before: the known 82,977 scenes, 5,186 steps, about 12 h. On the Thor: `more/chain_ug.sh` (output `chain_ug.out`, events ZZGOON_*), `more/goes_on_read.py` (rehearsed), `COMMIT.ug`, its test record PASS.
+* To take it up again after a stop: `cd /home/nvidia/hact && setsid nohup bash more/chain_ug.sh >> chain_ug.out 2>&1 < /dev/null &` (finished steps are kept). Results: `work2/READ_GOES_ON_Ug1.{json,txt}`. Watcher on the dev box: `F:/TanitAD-scratch/mm_1229/ug/watch_ug.sh`.
+* Not covered by any go: a second seed of Np0, Tp0 or Ug1, any navtest reading.
