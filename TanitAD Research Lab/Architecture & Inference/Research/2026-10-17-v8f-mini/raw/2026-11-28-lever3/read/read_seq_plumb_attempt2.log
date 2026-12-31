@@ -1,0 +1,20 @@
+cells I10D9K_RR50E1P30_s0 done
+cells I10D9K_RR50E1P30_s1 done
+cells I10D3K_RR50E1P30_s0 done
+cells I10D3K_RR50E1P30_s1 done
+cells I10RH_RR50E1P30_s0 done
+cells I10RH_RR50E1P30_s1 done
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\lever3\read\plumb_rh.py", line 62, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\lever3\read\plumb_rh.py", line 35, in main
+    res = AG.aged_read(st)
+  File "F:\TanitAD-scratch/rollhist/lever3/read\l3_aged.py", line 256, in aged_read
+    s = strategic(st, [A["D9K"], A["D3K"], A["RH"]], pa, A["D3K"], {r: 30 for r in A.values()}, True, log)
+  File "F:\TanitAD-scratch/rollhist/lever3/read\l3_aged.py", line 243, in strategic
+    out["pairs"][nm] = dict(strat_decide(out["pairs"][nm]["pos_30_50_80m_third_tick"], lv[Bn]), instrument=out["pairs"][nm])
+                            ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch/rollhist/lever3/read\l3_aged.py", line 169, in strat_decide
+    import rh_read as RR
+ModuleNotFoundError: No module named 'rh_read'

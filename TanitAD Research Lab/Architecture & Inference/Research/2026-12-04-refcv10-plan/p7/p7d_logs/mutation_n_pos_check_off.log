@@ -1,0 +1,30 @@
+mutation n_pos_check_off: stack/tanitad/refs/refcv10_light.py
+OLD: if self.n_pos == 0:
+NEW: if False:  # MUTATION: the n_pos == 0 refusal flipped off
+rc=1 (RED expected)
+failed tests: ['test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+......F..............................                                    [100%]
+================================== FAILURES ===================================
+_________ test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero _________
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-2975/test_store_refuses_a_wrong_md50')
+
+    def test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero(tmp_path):
+        p, md5 = _store(tmp_path, [(CLIP_A, 1, 1), (CLIP_B, 0, 1)])
+        assert R.LightStore(p, md5).n_pos == 1
+        with pytest.raises(SystemExit, match="md5 mismatch"):
+            R.LightStore(p, "1" * 32)
+        with pytest.raises(SystemExit, match="not set"):
+            R.LightStore(p, None)
+        p0, m0 = _store(tmp_path, [(CLIP_A, 0, 1), (CLIP_B, 0, 1)], "zero.npz")
+>       with pytest.raises(SystemExit, match="n_pos == 0"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_light_labels.py:157: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_r10_light_labels.py::test_store_refuses_a_wrong_md5_a_missing_md5_and_n_pos_zero
+1 failed, 36 passed in 13.38s

@@ -1,0 +1,416 @@
+{
+ "card": "ADD166",
+ "arm": "EVAL-NEAR",
+ "role": "near",
+ "seed": 0,
+ "smoke": false,
+ "target": "lead_gap (m) inside the ADD164 bin",
+ "labels": "C:/Users/Admin/wua_work/add164/EVAL-NEAR/labels/WUA_LABELS.npz",
+ "labels_sha256": "9da903b7e47b47e86e6a7062331f42a6d7f82831a7e4eceb5e42adc3de78278c",
+ "states_sha256": "169cee899baece5106ba1cb40f20ad3f4fb1df24c875408a95b4119e66a98ac3",
+ "n_probe_rows_in_bin": 2217,
+ "hyper": {
+  "hidden": 64,
+  "lams": [
+   0.01,
+   0.3
+  ],
+  "lr": 0.003,
+  "emax": 300,
+  "patience": 30
+ },
+ "cells": {
+  "L1": {
+   "mlp": {
+    "r2_full": 0.29837230006513116,
+    "r2_ego": 0.21921880951231343,
+    "delta": 0.07915349055281773,
+    "ci": [
+     -0.08700486251734078,
+     0.2697192786231947
+    ],
+    "n": 2217,
+    "n_clips": 51
+   },
+   "input_dim": 673,
+   "lin_temporal": {
+    "r2_full": 0.5481371960514105,
+    "r2_ego": 0.20715149364103103,
+    "delta": 0.3409857024103795,
+    "ci": [
+     0.2335798215117225,
+     0.45911106994840223
+    ],
+    "n": 2217,
+    "n_clips": 51
+   }
+  },
+  "L2": {
+   "mlp": {
+    "r2_full": 0.11736051181844465,
+    "r2_ego": 0.21921880951231343,
+    "delta": -0.10185829769386878,
+    "ci": [
+     -0.43844510360639394,
+     0.18739621967508607
+    ],
+    "n": 2217,
+    "n_clips": 51
+   },
+   "input_dim": 673,
+   "lin_temporal": {
+    "r2_full": 0.5182803642873828,
+    "r2_ego": 0.20715149364103103,
+    "delta": 0.31112887064635175,
+    "ci": [
+     0.17913569204586063,
+     0.4488428083065293
+    ],
+    "n": 2217,
+    "n_clips": 51
+   }
+  },
+  "L3": {
+   "mlp": {
+    "r2_full": 0.27720707123351696,
+    "r2_ego": 0.21921880951231343,
+    "delta": 0.05798826172120353,
+    "ci": [
+     -0.16511580779242474,
+     0.27945887064666625
+    ],
+    "n": 2217,
+    "n_clips": 51
+   },
+   "input_dim": 673,
+   "lin_temporal": {
+    "r2_full": 0.33629587807082206,
+    "r2_ego": 0.20715149364103103,
+    "delta": 0.12914438442979104,
+    "ci": [
+     -0.04358691765211043,
+     0.2928282064461561
+    ],
+    "n": 2217,
+    "n_clips": 51
+   }
+  },
+  "TOK-MEAN": {
+   "mlp": {
+    "r2_full": 0.027032589981327293,
+    "r2_ego": 0.21921880951231343,
+    "delta": -0.19218621953098614,
+    "ci": [
+     -0.531055999292029,
+     0.1111679857216954
+    ],
+    "n": 2217,
+    "n_clips": 51
+   },
+   "input_dim": 1313,
+   "lin_temporal": {
+    "r2_full": 0.5149080079258503,
+    "r2_ego": 0.20715149364103103,
+    "delta": 0.3077565142848193,
+    "ci": [
+     0.16847666446692042,
+     0.4413681637229228
+    ],
+    "n": 2217,
+    "n_clips": 51
+   }
+  }
+ },
+ "controls": {
+  "kR_lin_ego_r2": 0.2071514936410329
+ },
+ "fit_info": {
+  "EGO": [
+   {
+    "fold": 0,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     71
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1374
+   },
+   {
+    "fold": 1,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     6
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 847
+   },
+   {
+    "fold": 2,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     51
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1318
+   },
+   {
+    "fold": 3,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     4
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1122
+   },
+   {
+    "fold": 4,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     64
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1221
+   }
+  ],
+  "L1": [
+   {
+    "fold": 0,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     9
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1374
+   },
+   {
+    "fold": 1,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     0
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 847
+   },
+   {
+    "fold": 2,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     13
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1318
+   },
+   {
+    "fold": 3,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     3
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1122
+   },
+   {
+    "fold": 4,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     8
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1221
+   }
+  ],
+  "L2": [
+   {
+    "fold": 0,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     2
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1374
+   },
+   {
+    "fold": 1,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     0
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 847
+   },
+   {
+    "fold": 2,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     10
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1318
+   },
+   {
+    "fold": 3,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     9
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1122
+   },
+   {
+    "fold": 4,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     10
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1221
+   }
+  ],
+  "L3": [
+   {
+    "fold": 0,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     2
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1374
+   },
+   {
+    "fold": 1,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     2
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 847
+   },
+   {
+    "fold": 2,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     2
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1318
+   },
+   {
+    "fold": 3,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     64
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1122
+   },
+   {
+    "fold": 4,
+    "lam": [
+     0.01
+    ],
+    "epoch": [
+     2
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1221
+   }
+  ],
+  "TOK-MEAN": [
+   {
+    "fold": 0,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     7
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1374
+   },
+   {
+    "fold": 1,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     7
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 847
+   },
+   {
+    "fold": 2,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     13
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1318
+   },
+   {
+    "fold": 3,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     1
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1122
+   },
+   {
+    "fold": 4,
+    "lam": [
+     0.3
+    ],
+    "epoch": [
+     34
+    ],
+    "n_val_zero": 0,
+    "n_train_med": 1221
+   }
+  ]
+ },
+ "seconds": 35.6,
+ "tool_sha256": "e604d96db4f0b15ea2fc03ea064e26132386cd31529a33900518b4b45a0f6cab"
+}

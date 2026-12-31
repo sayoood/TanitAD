@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import launch_gate as L, l2_gate as G; print(len(L.PROFILES), sorted(G.profiles()))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'launch_gate'
+profiles: 
+== test_div_gate rc=0 :: V8 ok (bash -n x3; div_pod.sh vs launch_gate vs scorer1p6_pod.sh; chain + pause structure; pod-script and launch_gate mutations RED)|ZZTEST_PASS|
+== test_dose_gate rc=0 :: D5 ok (bash -n x3; dose_pod.sh vs launch_gate vs s1z_pod.sh, both DOSE_EPOCHS 2.0; no calibrate mode; S1Z's lambda only; mutations RED incl. DOSE_EPOCHS None / pod DOSE_EPOCHS dropped)|ZZTEST_PASS|
+== test_field_p7_profile rc=0 ::   mutation RED as required: launch_gate.py [out.append(f"{name}: --out {ow} already holds ckpt_last.] -> fresh_out|ZZFIELDP7PROF_PASS 542|
+== test_rep_gate rc=0 :: R5 ok|ZZTEST_PASS|
+== test_s1zsm_gate rc=0 :: G7 ok|ZZTEST_PASS|
+== test_safehead_ds rc=0 :: ok 21 [ds_ep] end to end: the gate mints PASS, verify MATCHes the argv and REFUSES a cv5 swap, the trainer refuses a mismatched token and trains (2,000 steps, cv5m) on a matching one|ZZSHDS_PASS 21|
+== test_scorer1p6_gate rc=0 :: T7 ok|ZZTEST_PASS|
+== test_scorerft_profile rc=0 ::   mutation RED as required: gate_checks.py [live = (d_ < 0.0) if role[m] == 1 else (d_ > 0.0)] -> route_real|ZZSCORERFTPROF_PASS 526|
+== test_vdac_gate rc=0 :: V11 ok (G19: head grad None/0.0 vs ego and command, control non-zero, the ego-into-head regression RED; G20: >= 64 frames, real >= the bar (0.99, A4), the pod's 0.957/0.958 mutants refused, y-flip and one-frame-shift mutants RED; launch gate + chain wiring)|ZZ
+== test_launch_gate rc=1 ::            ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^|FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Admin\\l2verify_20261202\\tree\\TanitAD Research Lab\\Architecture & Inference\\Research\\2026-09-20-refe-plan\\eval\\rls1b
+== test_vagt_gate_forecast rc=1 ::     ^^^^^^^^^^^^^^^^^^^^^^^^^^^|ModuleNotFoundError: No module named 'forecast_train'|
+== test_l2_data rc=0 :: 12 passed in 3.10s|ZZL2DATA_PASS|
+== test_l2_gate rc=0 :: 22 passed in 9.38s|ZZL2GATE_PASS|
+== test_l2_oof rc=0 :: ...                                                                      [100%]|3 passed in 7.43s|
+== test_l2_train rc=0 :: 12 passed in 8.16s|ZZL2TRAIN_PASS|

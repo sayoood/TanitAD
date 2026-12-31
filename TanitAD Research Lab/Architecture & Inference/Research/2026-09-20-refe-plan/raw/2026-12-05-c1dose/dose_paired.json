@@ -1,0 +1,224 @@
+{
+ "estimator": {
+  "kind": "paired log-cluster bootstrap",
+  "draws": 10000,
+  "seed": 20260927,
+  "logs": 136,
+  "tokens": 12146,
+  "statistic": "ratio of sums over drawn logs",
+  "interval": "95 % percentile",
+  "answers": "another draw of LOGS only (one training seed per arm)"
+ },
+ "inputs": {
+  "C1": {
+   "path": "E:/Projects/TanitAD/data/refe_navtest/score/refe_stage2_p5c_c1/refe_stage2_p5c_c1.csv",
+   "sha256": "7ae39f85d3c3dc875ccbbb43036f59b03fe953d09f47356ad134dd30e9a49d25"
+  },
+  "C1r": {
+   "path": "E:/Projects/TanitAD/data/refe_navtest/score/refe_stage2_p5c_c1r/refe_stage2_p5c_c1r.csv",
+   "sha256": "246c694142a8a41e3e74d38a0253cccde7ccf327a2bb96b2c1b53950d90a9acc"
+  },
+  "SFTC": {
+   "path": "E:/Projects/TanitAD/data/refe_navtest/score/refe_stage2_scorerft_c/refe_stage2_scorerft_c.csv",
+   "sha256": "2df7f856b46b9dc7f3540c056b15ffd2fc42a7ba39c94e0aad37d4f907f3c81f"
+  },
+  "toklog": {
+   "path": "F:/Archive/devbox-C/navsim/exp/w3_navtest_v1/inputs/navtest_inputs.json.gz",
+   "sha256": "b0dc05f3037d0daf4a3a3844f8f1a4c897aa788176b022eddf31abdf3139a990"
+  }
+ },
+ "levels": {
+  "C1": {
+   "score": [
+    92.5548,
+    91.7982,
+    93.2579
+   ],
+   "no_at_fault_collisions": [
+    98.8021,
+    98.4303,
+    99.1533
+   ],
+   "drivable_area_compliance": [
+    98.2216,
+    97.7065,
+    98.6651
+   ],
+   "time_to_collision_within_bound": [
+    95.3318,
+    94.4577,
+    96.16
+   ],
+   "ego_progress": [
+    89.7211,
+    88.8013,
+    90.5766
+   ],
+   "comfort": [
+    99.9753,
+    99.9411,
+    100.0
+   ]
+  },
+  "C1r": {
+   "score": [
+    92.6706,
+    91.9481,
+    93.3795
+   ],
+   "no_at_fault_collisions": [
+    98.8638,
+    98.4908,
+    99.2066
+   ],
+   "drivable_area_compliance": [
+    98.2793,
+    97.8535,
+    98.6641
+   ],
+   "time_to_collision_within_bound": [
+    95.5459,
+    94.6321,
+    96.4061
+   ],
+   "ego_progress": [
+    89.6641,
+    88.8066,
+    90.4935
+   ],
+   "comfort": [
+    99.9753,
+    99.9411,
+    100.0
+   ]
+  },
+  "SFTC": {
+   "score": [
+    92.6715,
+    91.9044,
+    93.4001
+   ],
+   "no_at_fault_collisions": [
+    98.8926,
+    98.5541,
+    99.2134
+   ],
+   "drivable_area_compliance": [
+    98.2463,
+    97.735,
+    98.6999
+   ],
+   "time_to_collision_within_bound": [
+    95.2906,
+    94.3504,
+    96.1747
+   ],
+   "ego_progress": [
+    89.9345,
+    89.0424,
+    90.7764
+   ],
+   "comfort": [
+    99.9918,
+    99.9723,
+    100.0
+   ]
+  }
+ },
+ "SFTC_minus_C1": {
+  "score": [
+   0.1167,
+   -0.0773,
+   0.316
+  ],
+  "no_at_fault_collisions": [
+   0.0906,
+   -0.0043,
+   0.1909
+  ],
+  "drivable_area_compliance": [
+   0.0247,
+   -0.1366,
+   0.1806
+  ],
+  "time_to_collision_within_bound": [
+   -0.0412,
+   -0.291,
+   0.1967
+  ],
+  "ego_progress": [
+   0.2134,
+   0.0182,
+   0.4171
+  ],
+  "comfort": [
+   0.0165,
+   0.0,
+   0.044
+  ]
+ },
+ "C1r_minus_C1": {
+  "score": [
+   0.1158,
+   -0.1783,
+   0.4007
+  ],
+  "no_at_fault_collisions": [
+   0.0617,
+   -0.0859,
+   0.2035
+  ],
+  "drivable_area_compliance": [
+   0.0576,
+   -0.1564,
+   0.2855
+  ],
+  "time_to_collision_within_bound": [
+   0.2141,
+   -0.0867,
+   0.4906
+  ],
+  "ego_progress": [
+   -0.057,
+   -0.3738,
+   0.26
+  ],
+  "comfort": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "SFTC_minus_C1r": {
+  "score": [
+   0.0009,
+   -0.2864,
+   0.2965
+  ],
+  "no_at_fault_collisions": [
+   0.0288,
+   -0.0989,
+   0.1607
+  ],
+  "drivable_area_compliance": [
+   -0.0329,
+   -0.2723,
+   0.1958
+  ],
+  "time_to_collision_within_bound": [
+   -0.2552,
+   -0.5448,
+   0.045
+  ],
+  "ego_progress": [
+   0.2704,
+   -0.0152,
+   0.5497
+  ],
+  "comfort": [
+   0.0165,
+   0.0,
+   0.044
+  ]
+ }
+}

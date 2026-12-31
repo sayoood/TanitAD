@@ -1,0 +1,351 @@
+{
+ "schema": "tanitad.launch_gate/1",
+ "kind": "launch-gate-token",
+ "runner": "hact_gate",
+ "verdict": "PASS",
+ "checks": {
+  "G-HYG": {
+   "check": "G-HYG",
+   "status": "PASS",
+   "reasons": [],
+   "details": {},
+   "wall_s": 0.0
+  },
+  "G-DVB": {
+   "check": "G-DVB",
+   "status": "PASS",
+   "reasons": [],
+   "details": {
+    "built": {
+     "seed": 0,
+     "shuffle_scores": 0,
+     "passes": 10,
+     "warmup": 200,
+     "precision": "bf16",
+     "batch": 32,
+     "clip": 1.0,
+     "lr": 0.0002,
+     "wd": 0.01,
+     "ema": 0.999,
+     "k_top": 16,
+     "k_rand": 16,
+     "w_lead": 0.3,
+     "w_fut": 1.0,
+     "future": "copy",
+     "base_drop": 0.5
+    },
+    "model": {
+     "d_in": 1024,
+     "grid": [
+      4,
+      10
+     ],
+     "d": 256,
+     "d_act": 64,
+     "depth": 2,
+     "heads": 4,
+     "ff": 512,
+     "k_knots": 12,
+     "h_o": 4,
+     "h_s_route": 1,
+     "h_train": [
+      6,
+      6,
+      3
+     ],
+     "n_nav": 4,
+     "n_ego": 3,
+     "lam": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "tau": 0.25,
+     "plan_init": true,
+     "future": "copy",
+     "w_sel": 1.0,
+     "w_sub": 0.2,
+     "w_fut": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "beta": [
+      0.08,
+      0.08,
+      0.08
+     ],
+     "gamma": [
+      100.0,
+      100.0,
+      100.0
+     ],
+     "act_sigreg": 0.005,
+     "w_intent": 0.1,
+     "w_lead": 0.3,
+     "base_drop": 0.5,
+     "down_detach": true,
+     "sig_proj": 256,
+     "sig_max": 2048
+    }
+   },
+   "wall_s": 26.7
+  },
+  "G-LIVE": {
+   "check": "G-LIVE",
+   "status": "PASS",
+   "reasons": [],
+   "details": {
+    "terms_first_last": {
+     "sel": [
+      0.28761,
+      0.19875
+     ],
+     "sub": [
+      0.66594,
+      0.42407
+     ],
+     "lead": [
+      1.57872,
+      1.01337
+     ],
+     "m_response": [
+      -0.00157,
+      0.03531
+     ],
+     "sig_O": [
+      815.87109,
+      668.27844
+     ],
+     "idm_O": [
+      0.23537,
+      0.13627
+     ],
+     "int_O": [
+      0.61935,
+      0.47261
+     ],
+     "sig_T": [
+      825.01086,
+      814.37421
+     ],
+     "idm_T": [
+      1.01884,
+      0.95931
+     ],
+     "asig_T": [
+      268.12439,
+      228.93704
+     ],
+     "int_T": [
+      1.4348,
+      1.04039
+     ],
+     "sig_S": [
+      290.0752,
+      267.02979
+     ],
+     "idm_S": [
+      0.99113,
+      0.94377
+     ],
+     "asig_S": [
+      119.79121,
+      113.70323
+     ],
+     "int_S": [
+      1.83544,
+      1.25461
+     ],
+     "total": [
+      382.23434,
+      346.4874
+     ]
+    },
+    "trained_tensors": 211,
+    "frozen_tensors": 101,
+    "s_per_step": 0.2071,
+    "steps": 7860,
+    "projected_hours": 0.45,
+    "smallest_gradient_sum": 3.3435214638610766e-08
+   },
+   "wall_s": 31.4
+  },
+  "G-CLOCK": {
+   "check": "G-CLOCK",
+   "status": "PASS",
+   "reasons": [],
+   "details": {
+    "stamped_frames": 199607,
+    "worst_s": 0.025420999999999694,
+    "driven_vs_devkit_q999_m": 0.07481525838375092,
+    "lead_labels": 49453,
+    "rescored_scenes": 40,
+    "rescored_max_difference": 0.0
+   },
+   "wall_s": 29.9
+  },
+  "G-EVAL": {
+   "check": "G-EVAL",
+   "status": "PASS",
+   "reasons": [],
+   "details": {
+    "largest_residual": 0.0849609375
+   },
+   "wall_s": 1.6
+  },
+  "G-CKPT": {
+   "check": "G-CKPT",
+   "status": "PASS",
+   "reasons": [],
+   "details": {
+    "tensors": 624
+   },
+   "wall_s": 10.8
+  },
+  "G-SUITE": {
+   "check": "G-SUITE",
+   "status": "PASS",
+   "reasons": [],
+   "utc": "2026-12-24T10:08:15Z"
+  }
+ },
+ "planted_faults": {
+  "G-HYG": {
+   "planted": "a configuration that takes anything",
+   "caught": true
+  },
+  "G-DVB": {
+   "planted": "each lever built with another value than declared",
+   "caught": true,
+   "missed": []
+  },
+  "G-LIVE": {
+   "planted": "the lead term dropped; an inverse-dynamics head that no loss reaches",
+   "reasons": {
+    "term": [
+     "loss term lead is absent",
+     "no gradient reaches lead.q",
+     "no gradient reaches lead.k.weight"
+    ],
+    "dead": [
+     "no gradient reaches idm.1.net.0.weight",
+     "no gradient reaches idm.1.net.0.bias",
+     "no gradient reaches idm.1.net.2.weight"
+    ]
+   },
+   "caught": true
+  },
+  "G-CLOCK": {
+   "planted": [
+    "frames one step late",
+    "driven path of the next scene",
+    "lead of the next scene",
+    "scores of the next scene"
+   ],
+   "caught": true,
+   "reasons": {
+    "frames one step late": [
+     "a frame is 0.52 s off its slot (214932 stamped frames)"
+    ],
+    "driven path of the next scene": [
+     "the driven path is 41.98 m from the devkit's human path (99.9 %)"
+    ],
+    "lead of the next scene": [
+     "the lead is not one of the scene's vehicles (off by up to 75.28 m)"
+    ],
+    "scores of the next scene": [
+     "scoring 40 scenes again gives other scores (up to 1.000)"
+    ]
+   }
+  },
+  "G-EVAL": {
+   "planted": "one changed weight",
+   "caught": true
+  },
+  "G-CKPT": {
+   "planted": "a restart that forgets the optimiser",
+   "caught": true
+  },
+  "G-SUITE": {
+   "planted": "a new red test",
+   "caught": true
+  }
+ },
+ "reasons": [],
+ "binding": {
+  "profile": "hact-B0",
+  "commit": "fe18671e6043b60d9ef18c528b9a0cb68dc4cd56",
+  "tree": "/home/nvidia/hact/tree_fe18671e6043",
+  "tree_sha256": "655b0cfcd0f46420fc9cd9e199c75067e0e471fc2939687a28d3627e2987e35d",
+  "argv": [
+   "--pack",
+   "/home/nvidia/hact/work/pack_train.npz",
+   "--feats",
+   "/home/nvidia/hact/work/feats.npy",
+   "--out",
+   "/home/nvidia/hact/runs/B0",
+   "--yield-file",
+   "/home/nvidia/hact/YIELD",
+   "--future",
+   "copy",
+   "--w-fut",
+   "1.0",
+   "--w-lead",
+   "0.3",
+   "--base-drop",
+   "0.5",
+   "--shuffle-scores",
+   "0",
+   "--seed",
+   "0",
+   "--passes",
+   "10",
+   "--batch",
+   "32",
+   "--k-top",
+   "16",
+   "--k-rand",
+   "16",
+   "--lr",
+   "0.0002",
+   "--wd",
+   "0.01",
+   "--warmup",
+   "200",
+   "--clip",
+   "1.0",
+   "--ema",
+   "0.999",
+   "--precision",
+   "bf16",
+   "--device",
+   "cuda"
+  ],
+  "argv_sha256": "b4fc66c25569d79260e996d49d1be96a5e927b6ea6e74b807de618a87117a2ae",
+  "data": {
+   "pack": {
+    "path": "/home/nvidia/hact/work/pack_train.npz",
+    "bytes": 456135547,
+    "sha256": "9d97d95755a002cebc24227d691e52fbf6afaff9114176cd0b676f2c59a53c92"
+   },
+   "feats": {
+    "path": "/home/nvidia/hact/work/feats.npy",
+    "bytes": 3536732288,
+    "sha256": "c9effcc9ad047f6dca80d24704c6937d8bc366dc22f696154d6f219673df02d8"
+   }
+  }
+ },
+ "host": {
+  "node": "thor6",
+  "platform": "Linux-6.8.12-tegra-aarch64-with-glibc2.39",
+  "python": "3.12.3",
+  "torch": "2.13.0+cu130",
+  "cuda": true,
+  "device": "NVIDIA Thor"
+ },
+ "created_utc": "2026-12-24T13:22:09Z",
+ "wall_s": 103,
+ "key_id": "5403e88250987a56",
+ "hmac_sha256": "6229df8cf56251db105940dbf8f7890d687d9b27056cf16805f9599decc40953"
+}

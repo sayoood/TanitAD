@@ -1,0 +1,7 @@
+Level 2 Amendment 2 build - MM test run 2026-12-02 ~23:45Z on a scratch export of tip 32b0a7d6 (refe + splits + code + eval + stack/tanitad) with the new refe files overlaid.
+pytest (tanitad venv, CUDA hidden, cgate 8000): test_l2_data 12, test_l2_gate 22, test_l2_oof 3, test_l2_train 12 -> 49 passed, 0 failed.
+test_l2_gate.py run as a script (G-SUITE form): 22 passed, ZZL2GATE_PASS.
+Gate scripts (python <file>): test_div_gate, test_dose_gate, test_rep_gate, test_s1zsm_gate, test_s1z_gate, test_vdac_gate, test_sft4r_gate -> rc 0, ZZTEST_PASS each.
+test_launch_gate.py: --static rc 0 ZZLG_STATIC_PASS 1184; --fp-identity-only rc 0 ZZLG_FP_IDENTITY_PASS 21; full mode rc 1 on FileNotFoundError
+  D:\Projects\TanitAD\data\refe_consistent\targets_rank1.jsonl (gate_fixture.tiny_p2_fixture -> diag_onpolicy_train.carve; D: not mounted): environmental, not this change.
+Build agent's own run (level2/build/tests, incl. test_l2_tf32.py + conftest.py): 72 passed; mutation checks red as required.

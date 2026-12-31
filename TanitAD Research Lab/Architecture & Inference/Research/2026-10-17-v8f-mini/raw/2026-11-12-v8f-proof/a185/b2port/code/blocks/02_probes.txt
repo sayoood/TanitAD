@@ -1,0 +1,22 @@
+# PROBES_B2PORT.json: {"probes": {run: sha256}, "w": {run: "<W as rendered>"}, "probe_path": {run: box-2 path}, "w_rule": "x3_of_add184", "w_parent_add184": "4.8329e-06", "w_factor": 3};
+# only the three act-cons runs have entries (the two C0 runs carry no act-cons flags). w_problems() REFUSES a placeholder, an unequal V2DB / V2DBb W, a V2DB W that is not exactly 3 x 4.8329e-06 rounded to
+# 6 significant figures (= 1.44987e-05), a V2TB W that is not ADD184's 4.8329e-06, a parent / factor / rule that differs from this file's constants.
+_PJP = CODE + "/PROBES_B2PORT.json"
+if not os.path.isfile(_PJP):
+    _PJP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PROBES_B2PORT.json")      # dev box: next to this file
+_PJ = json.load(open(_PJP)) if os.path.isfile(_PJP) else {"probes": {}, "w": {}, "probe_path": {}}
+PROBE, WSTR, PPATH = _PJ["probes"], _PJ["w"], _PJ["probe_path"]
+W_RULE, W_PARENT, W_FACTOR = _PJ.get("w_rule"), _PJ.get("w_parent_add184"), _PJ.get("w_factor")
+PARENT_W = "4.8329e-06"                       # ADD184's V2T_s0 weight (its RMS-matched rule); V2TB_s0 carries it
+FACTOR = 3
+W_V3 = "1.44987e-05"                          # ADD185's W = f"{FACTOR * float(PARENT_W):.6g}", asserted below
+assert f"{FACTOR * float(PARENT_W):.6g}" == W_V3
+_SRC_SHA_P = SRC_ARGV + "/SRC_ARGV_SHA.json"
+if not os.path.isfile(_SRC_SHA_P):
+    _SRC_SHA_P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src_argv", "SRC_ARGV_SHA.json")
+SRC_ARGV_SHA = json.load(open(_SRC_SHA_P)) if os.path.isfile(_SRC_SHA_P) else {}
+# pinned sha256 of every input the five argv read, under ROOT (box 2); verified by render() before anything runs. Equal to the pod's push_state/B_inputs.done.
+INPUT_PINS = {"inputs/v9_labels_union.npz": "c630dab018ce3b968b4c60a9ee7e1422a6cf6db3598a390e5c4a184c85314874", "inputs/lead_union.npz": "e96c2d5e315cb76e5eaf87fb303ba9de17e3ebabf873f6dbd15451c29d25bdb3",
+              "inputs/speed_union.jsonl": "fd808a26c3e87ee1d7e65ea6183d6b4112476c1002fa6b1fdbfbf3aeb9cfaf9c", "inputs/join_union.npz": "4d3d5169e0c7760c1b5f3e78eb1c9b09918486974601116ca3822705a493a597",
+              "inputs/p10/p10_prior.pt": "14a062a91078266a1b3226af91bf52b23b5238d84fe7e633323d0b0bea2703bf", "inputs/native_tracks_union.pt": "938bc57277e5b5f71bef9a9972004ce6332a377495a785c892c3759749724fc4",
+              "rh/RH_s0/ckpt_last.pt": "351bb5f26ed0e1566ac9a3dd1c94f5d8b7b5dde5888654a09b859044e56348d5", "inputs/probe/PROBE180_U2_RH_s0.pt": "03c9abe3ead900fe99713d458bebd68091f2f6bc5718bd123b1616f86b3d4f5b"}

@@ -1,0 +1,24 @@
+thor_r10rl_s3 start 2026-12-21T19:30:36Z stage=all dry=1 tree=d3e50e9a3666 ckpt=update_1422 out=/home/nvidia/r8ns/nt/thor_read/r10rl_s0
+DRY_WOULD_REFUSE ZZREFUSE_no_go_file --go-file F (live only; none given or empty)
+DRY_WOULD_REFUSE ZZREFUSE_stage2_read_missing /home/nvidia/r8ns/nt/r10rl_kit/d3e50e9a3666/stage2/read.json (stage 2's read.json: stage 3 runs only after OFFLINE-PASS, card sec. 6)
+DRY_WOULD_REFUSE ZZREFUSE_stage2_alive 3 stage-2 process(es) alive (r10rl_stage2.sh / run_r10rl_s2.sh / r10rl_probe.py): wait for it to end; the GPU flock is not FIFO
+DRY_CHECK sha256 of /home/nvidia/r8ns/nt/r10rl_kit/bridge_config_r10rl_split.json == 68bbf9b31604d476be5cbb09448706ac11f287b3152398dd9022326f06679c19
+DRY_CMD: flock -o /home/nvidia/refcv7_post/thor_gpu.lock env R10RL_S3_UNDER_LOCK=1 bash /home/nvidia/r8ns/nt/r10rl_kit/s3prep/thor_r10rl_s3.sh _inner_eq --go-file <go-file>   # blocking; GPU must have no compute app under it
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10rl_s0/stage_eq.done
+DRY_CMD: flock -o /home/nvidia/refcv7_post/thor_gpu.lock env R10RL_S3_UNDER_LOCK=1 bash /home/nvidia/r8ns/nt/r10rl_kit/s3prep/thor_r10rl_s3.sh _inner_smoke --go-file <go-file>   # blocking; GPU must have no compute app under it
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10rl_s0/stage_smoke.done
+DRY_CMD: flock -o /home/nvidia/refcv7_post/thor_gpu.lock env R10RL_S3_UNDER_LOCK=1 bash /home/nvidia/r8ns/nt/r10rl_kit/s3prep/thor_r10rl_s3.sh _inner_roll --go-file <go-file>   # blocking; GPU must have no compute app under it
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10rl_s0/stage_roll.done
+DRY_CMD: mkdir -p /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py jobs --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest --tag rrl --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/bridge_navtest/seam_R8_LEGAL_s1.npz --out /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/score_jobs.jsonl > /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/score_jobs.out 2>&1
+DRY_CMD: cp /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/score_jobs.jsonl /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/score_jobs_r10rl.jsonl
+DRY_CMD: env -u PYTHONPATH -u TANITAD_REPO -u R8_LAUNCH_TREE -u R8_EVAL_KIT -u R8_BATTERY_CODE OMP_NUM_THREADS=6 python3 /home/nvidia/navsim-thor/code/thor/thor_pool.py --jobs /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/score_jobs_r10rl.jsonl --state /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/pool_state_r10rl.json --max-jobs ${THOR_MAXJOBS:-4} > /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/pool_r10rl.out 2>&1
+DRY_ASSERT: grep -qE 'ZZPOOLENDZZ' /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/pool_r10rl.out   [else ZZFAIL_pool_not_ended]
+DRY_ASSERT: no failed-job line 'ZZ<n>-<k>=1+-' in pool_r10rl.out
+DRY_CMD: python3 /home/nvidia/r8ns/code/navtest_read/r8nt_score.py finalize --prep /home/nvidia/r8ns/navtest_read/prep --scores /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest --tag rrl --arm R8_LEGAL=/home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/bridge_navtest/seam_R8_LEGAL.npz --arm R8_LEGAL_s1=/home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/bridge_navtest/seam_R8_LEGAL_s1.npz --order-ref /home/nvidia/r8ns/navtest_read/controls/STOP_navtest.csv > /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/finalize.out 2>&1
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest/r8nt_rrl_R8_LEGAL/r8nt_rrl_R8_LEGAL.counts.json   [else ZZFAIL_counts_R8_LEGAL]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest/r8nt_rrl_R8_LEGAL/r8nt_rrl_R8_LEGAL.counts.json   [else ZZFAIL_rows12146_R8_LEGAL]
+DRY_ASSERT: grep -qE '"status": *"PASS"' /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest/r8nt_rrl_R8_LEGAL_s1/r8nt_rrl_R8_LEGAL_s1.counts.json   [else ZZFAIL_counts_R8_LEGAL_s1]
+DRY_ASSERT: grep -qE '"rows_jsonl_tokens": *12146' /home/nvidia/r8ns/nt/thor_read/r10rl_s0/navtest/rrl/scores_navtest/r8nt_rrl_R8_LEGAL_s1/r8nt_rrl_R8_LEGAL_s1.counts.json   [else ZZFAIL_rows12146_R8_LEGAL_s1]
+DRY_MARK: /home/nvidia/r8ns/nt/thor_read/r10rl_s0/stage_score.done
+ZZDRY_END would_refuse=3

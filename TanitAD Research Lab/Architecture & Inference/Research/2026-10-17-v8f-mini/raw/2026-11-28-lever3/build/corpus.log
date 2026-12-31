@@ -1,0 +1,71 @@
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\lever3\build\l3_build.py", line 264, in <module>
+    main()
+    ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\lever3\build\l3_build.py", line 260, in main
+    (cmd_tenk if a.cmd == "tenk" else cmd_corpus)(a)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "F:\TanitAD-scratch\rollhist\lever3\build\l3_build.py", line 208, in cmd_corpus
+    if not selftest():
+           ~~~~~~~~^^
+  File "F:\TanitAD-scratch\rollhist\lever3\build\l3_build.py", line 92, in selftest
+    row = repack_bytes(buf.getvalue(), d)
+  File "F:\TanitAD-scratch\rollhist\lever3\build\l3_build.py", line 66, in repack_bytes
+    back = torch.load(tmp, map_location="cpu", weights_only=True)
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\serialization.py", line 1530, in load
+    with _open_file_like(f, "rb") as opened_file:
+         ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\serialization.py", line 795, in _open_file_like
+    return _open_file(name_or_buffer, mode)
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\serialization.py", line 776, in __init__
+    super().__init__(open(name, mode))  # noqa: SIM115
+                     ~~~~^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'F:\\TanitAD-scratch\\rollhist\\lever3\\build\\selftest_clip.pt.tmp'
+2026-11-28T14:03:51Z SELFTEST {"equal_copy": true, "planted_byte": false, "dtype_change": false, "missing_key": false, "repack_dropped": true} PASS
+2026-11-28T14:04:07Z CORPUS 14512 union clips, 10000 10k, 4512 corpus to repack
+2026-11-28T14:06:41Z corpus 100 / 4512 1.53 s/clip
+2026-11-28T14:09:36Z corpus 200 / 4512 1.643 s/clip
+2026-11-28T14:16:34Z corpus 300 / 4512 2.487 s/clip
+2026-11-28T14:19:20Z corpus 400 / 4512 2.28 s/clip
+2026-11-28T14:21:21Z corpus 500 / 4512 2.067 s/clip
+2026-11-28T14:22:26Z corpus 600 / 4512 1.832 s/clip
+2026-11-28T14:23:59Z corpus 700 / 4512 1.702 s/clip
+2026-11-28T14:25:14Z corpus 800 / 4512 1.583 s/clip
+2026-11-28T14:26:33Z corpus 900 / 4512 1.495 s/clip
+2026-11-28T14:27:42Z corpus 1000 / 4512 1.414 s/clip
+2026-11-28T14:28:45Z corpus 1100 / 4512 1.344 s/clip
+2026-11-28T14:29:52Z corpus 1200 / 4512 1.287 s/clip
+2026-11-28T14:30:56Z corpus 1300 / 4512 1.237 s/clip
+2026-11-28T14:32:26Z corpus 1400 / 4512 1.213 s/clip
+2026-11-28T14:33:35Z corpus 1500 / 4512 1.178 s/clip
+2026-11-28T14:34:37Z corpus 1600 / 4512 1.143 s/clip
+2026-11-28T14:35:44Z corpus 1700 / 4512 1.115 s/clip
+2026-11-28T14:36:46Z corpus 1800 / 4512 1.088 s/clip
+2026-11-28T14:37:42Z corpus 1900 / 4512 1.06 s/clip
+2026-11-28T14:38:39Z corpus 2000 / 4512 1.036 s/clip
+2026-11-28T14:39:45Z corpus 2100 / 4512 1.018 s/clip
+2026-11-28T14:40:46Z corpus 2200 / 4512 1.0 s/clip
+2026-11-28T14:41:43Z corpus 2300 / 4512 0.981 s/clip
+2026-11-28T14:43:00Z corpus 2400 / 4512 0.972 s/clip
+2026-11-28T14:43:55Z corpus 2500 / 4512 0.955 s/clip
+2026-11-28T14:45:02Z corpus 2600 / 4512 0.944 s/clip
+2026-11-28T14:45:57Z corpus 2700 / 4512 0.929 s/clip
+2026-11-28T14:47:08Z corpus 2800 / 4512 0.921 s/clip
+2026-11-28T14:48:04Z corpus 2900 / 4512 0.909 s/clip
+2026-11-28T14:49:01Z corpus 3000 / 4512 0.898 s/clip
+2026-11-28T14:50:01Z corpus 3100 / 4512 0.888 s/clip
+2026-11-28T14:50:54Z corpus 3200 / 4512 0.877 s/clip
+2026-11-28T14:51:41Z corpus 3300 / 4512 0.865 s/clip
+2026-11-28T14:52:28Z corpus 3400 / 4512 0.853 s/clip
+2026-11-28T14:53:12Z corpus 3500 / 4512 0.841 s/clip
+2026-11-28T14:54:00Z corpus 3600 / 4512 0.831 s/clip
+2026-11-28T14:54:53Z corpus 3700 / 4512 0.823 s/clip
+2026-11-28T14:55:48Z corpus 3800 / 4512 0.816 s/clip
+2026-11-28T14:56:37Z corpus 3900 / 4512 0.808 s/clip
+2026-11-28T14:57:37Z corpus 4000 / 4512 0.802 s/clip
+2026-11-28T14:58:30Z corpus 4100 / 4512 0.796 s/clip
+2026-11-28T14:59:20Z corpus 4200 / 4512 0.789 s/clip
+2026-11-28T15:00:07Z corpus 4300 / 4512 0.781 s/clip
+2026-11-28T15:01:04Z corpus 4400 / 4512 0.777 s/clip
+2026-11-28T15:02:00Z corpus 4500 / 4512 0.772 s/clip
+2026-11-28T15:02:07Z CORPUS ALL DONE 4512

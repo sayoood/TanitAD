@@ -1,0 +1,40 @@
+mutation drv_layers_add_connector: stack/tanitad/refs/refcv10_wps_labels.py
+OLD: DRIVABLE_LAYERS = ("ROADBLOCK", "INTERSECTION", "CARPARK_AREA")
+NEW: DRIVABLE_LAYERS = ("ROADBLOCK", "ROADBLOCK_CONNECTOR", "INTERSECTION", "CARPARK_AREA")  # MUTATION: the connector polygon is drivable again
+rc=1 (RED expected)
+failed tests: ['test_layer_set_is_pdms_and_excludes_the_connector_polygon', 'test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+F..F...s.                                                                [100%]
+================================== FAILURES ===================================
+__________ test_layer_set_is_pdms_and_excludes_the_connector_polygon __________
+
+    def test_layer_set_is_pdms_and_excludes_the_connector_polygon():
+>       assert tuple(L.DRIVABLE_LAYERS) == ("ROADBLOCK", "INTERSECTION", "CARPARK_AREA")
+E       AssertionError: assert ('ROADBLOCK',...CARPARK_AREA') == ('ROADBLOCK',...CARPARK_AREA')
+E         
+E         At index 1 diff: 'ROADBLOCK_CONNECTOR' != 'INTERSECTION'
+E         Left contains one more item: 'CARPARK_AREA'
+E         Use -v to get more diff
+
+tests\test_r10_wps_drv.py:65: AssertionError
+_ test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable _
+
+    def test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable():
+        road = _rect(0, 30, -2, 2)
+        conn = _rect(0, 30, -8, 8)                                  # the connector's own polygon is wider than the lane(s) that make it up
+        lane_conn = _rect(0, 30, -2, 2)
+        a = _drv(ROADBLOCK=[road], ROADBLOCK_CONNECTOR=[conn], LANE_CONNECTOR=[lane_conn])
+>       assert int(a.sum()) == 120 * 16                             # only the ROADBLOCK
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 7680 == (120 * 16)
+E        +  where 7680 = int(np.int64(7680))
+E        +    where np.int64(7680) = <built-in method sum of numpy.ndarray object at 0x000002657AF4B1B0>()
+E        +      where <built-in method sum of numpy.ndarray object at 0x000002657AF4B1B0> = array([[False, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False],\n      ...se, False, False, ..., False, False, False],\n       [False, False, False, ..., False, False, False]], shape=(240, 128)).sum
+
+tests\test_r10_wps_drv.py:88: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps_drv.py::test_layer_set_is_pdms_and_excludes_the_connector_polygon
+FAILED tests/test_r10_wps_drv.py::test_a_roadblock_connector_polygon_extending_beyond_its_lane_connectors_is_not_drivable
+2 failed, 6 passed, 1 skipped in 5.28s

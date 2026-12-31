@@ -1,0 +1,44 @@
+diff --git a/test_l2_train.py b/test_l2_train.py
+--- a/test_l2_train.py
++++ b/test_l2_train.py
+@@ -124,3 +124,10 @@
+     with torch.no_grad():
+         next(m2.parameters()).view(-1)[0] += 1e-6
+     assert C.state_sha256(m2) != a
++
++
++if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (`python test_l2_train.py --fast`, l2_gate.SUITE) and needs rc 0 + the token on stdout
++    _rc = pytest.main(["-q", "-p", "no:cacheprovider", __file__])
++    if _rc == 0:
++        print("ZZL2TRAIN_PASS")
++    sys.exit(int(_rc))
+
+diff --git a/test_l2_data.py b/test_l2_data.py
+--- a/test_l2_data.py
++++ b/test_l2_data.py
+@@ -259,3 +259,10 @@
+     for i in range(4):                                                                 # 4 of 300 tokens flip: 98.7 % < 99 %
+         edge[i, pool.pick[i]] -= 20.0
+     assert not RP.repro_metrics(edge, pool.logits, pool.pick)["pass"]
++
++
++if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (`python test_l2_data.py --fast`, l2_gate.SUITE) and needs rc 0 + the token on stdout
++    _rc = pytest.main(["-q", "-p", "no:cacheprovider", __file__])
++    if _rc == 0:
++        print("ZZL2DATA_PASS")
++    sys.exit(int(_rc))
+
+diff --git a/test_l2_gate.py b/test_l2_gate.py
+--- a/test_l2_gate.py
++++ b/test_l2_gate.py
+@@ -200,3 +200,10 @@
+     assert G.check_eval(prof, ok, r0)["status"] == "PASS"
+     assert G.check_eval(prof, bad, r0)["status"] == "FAIL"
+     assert G.check_eval(prof, env["tmp"] / "nope", r0)["status"] == "FAIL"
++
++
++if __name__ == "__main__":      # G-SUITE runs this file AS A SCRIPT (`python test_l2_gate.py --fast`, l2_gate.SUITE) and needs rc 0 + the token on stdout
++    _rc = pytest.main(["-q", "-p", "no:cacheprovider", __file__])
++    if _rc == 0:
++        print("ZZL2GATE_PASS")
++    sys.exit(int(_rc))

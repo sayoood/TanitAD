@@ -1,0 +1,31 @@
+AMENDMENT_ACK_X2X3 ADDENDUM 3 -- B_POD build findings. Master Mind (MM 4a3d05), 2026-12-02 ~22:40Z, written BEFORE any X2 or X3 number exists
+(no A1 snapshot, A0, floor or knocked-out arm has been rolled or scored on any backend; the pod's first roll, K0-POD, waits for data).
+
+Q1 K5 CLAUSE 2 ROUTE. RUNBOOK_X2X3 step 6 runs clause 2 as `X2X3_MUTATION=wrong_token bash x2x3_roll_sample.sh ...`. That route can never
+   produce a roll, on Thor as on the pod: x2x3_roll_sample.sh exports R8_MUTATION, and run_bridge8.main exits by design
+   ("a mutation-test environment never runs a checkpoint", run_bridge8.py:104-105). Clause 2 therefore runs through pod/wrong_token_wrap.py
+   and pod/pod_roll_wt.sh. The wrapper wraps refcv8_bridge.nav_input8 in-process, after the original has validated the command. It applies
+   the bridge's own mutation line verbatim (tok = {1: 2, 2: 1}, refcv8_bridge.py:178-179), with R8_MUTATION unset, and REFUSES if no turn
+   token was swapped. The bar is unchanged: the chosen snapshot's turn-cell PDMS under the swap must be below its unmutated turn-cell PDMS.
+Q2 POD ENVIRONMENT MIRRORS (under P1 "Thor's versions"; no rule changes):
+   * Five Thor model-build inputs, placed on the pod byte-identical (sha256 matched):
+     - /home/nvidia/data/anchors/refc_anchors_6s_v0cond_alat_117.{pt,json}
+     - refcv8_train4572_eval139_extrinsics.json
+     - refcv8/nav_compliance_tau_train4572.json
+     - refcv7/map_hires_class_weights_train_100x30.json
+   * /home/nvidia/refcv8_run/launch_tree is a symlink to the copied code tree (TREE_COMMIT fb47a583); it supplies the join-defect mask json.
+   * The timm resnet101.a1_in1k HF blob, sha256 = Thor's blob name.
+   * scipy 1.18.0 (= Thor's tanitad-edge version), so that overlay_scipy's symlinks resolve.
+   * The system-python shim (pod/syspy): Thor's /usr/local/lib/python3.12/dist-packages is EMPTY. Through the shim the pod's interpreter
+     reads Ubuntu apt numpy 1.26.4 / pandas 2.1.4 / scipy 1.11.4.
+   * The navsim-cpu venv, py3.9.25 with Thor's pins.
+   pod/pod_relink.sh re-creates the container-local parts after a pod restart.
+Q3 RUNNER MECHANICS THAT CANNOT MOVE A NUMBER:
+   * r8nt_score.py jobs hard-code /usr/bin/python3; the jobs file is rewritten to the shim interpreter.
+   * thor_pool.py runs at most 3 scorers on the pod (it reads host memory, not the 50 GB cgroup).
+   * $C/x2x3 is linked to the pod kit dir.
+Q4 THOR FALLBACK (P6) PRECONDITION. /home/nvidia/refcv8_run/launch_tree is ABSENT on Thor today (ls 2026-12-02), and the refcv8 build reads its
+   join-defect mask through it. A Thor fallback roll must first restore that path the same way (a link to the launch tree, TREE_COMMIT
+   fb47a583) and pass the kit's CUDA controls.
+Q5 A0's md5 is dad4cb5b5fb316922b4e9a7e85cee8f8 (e5be9ddf, R-X2X3-MD5-1); the earlier kit constant was a typo.
+Everything else (PREREG_NT_DECIDE, PREREG_X3, R1-R14, P1-P7, L_D 84.5, estimators, outcome tables) is unchanged.

@@ -1,0 +1,44 @@
+{
+ "code/fan_dump_scr.py": {
+  "edits": [
+   "E1 required keys: the per-candidate blended key and the heads' logits MUST be in the tapped output (absent = the tap is not on the R10 model: refuse on token 1)",
+   "E2 optional keys: the e9 survivor masks and the heads' own aggregate",
+   "E3 invariant I5 call: argmax of the dumped blended key under the e9 masks == the emitted sel_idx (so the dump can carry the key the pick was made with)",
+   "E4 the I5 helper (numpy replica of refc_v3.e9_rank lives in scr_core.py, shipped beside this file)",
+   "E5 docstring: I5 and the lineage"
+  ],
+  "n_edits": 5,
+  "source": "fanhead/code/fan_dump.py",
+  "source_blob": "c5cbdbeeaa1b94bc0c18d65a2dfacb32d79764fd"
+ },
+ "pod/roll_scr.sh": {
+  "edits": [
+   "R1 kit dir",
+   "R2 env: the R10-SCR ATTRIBUTION env (arm tree + patched scorer, arm config, battery, TANITAD_R10_EVAL_RANK=blended); outputs under its own dir",
+   "R3 the dump is only defined under the blended rank key",
+   "R4 the tap file",
+   "R5 out dir",
+   "R6 gpu lock owner",
+   "R7 the tap",
+   "R8 label",
+   "R9 marker",
+   "R10 header marker doc"
+  ],
+  "n_edits": 10,
+  "source": "fanhead/pod/roll_fan.sh",
+  "source_blob": "212faa939d87cd5acdf483d20eb5fe879a308b0c"
+ },
+ "pod/roll_scr_nt.sh": {
+  "edits": [
+   "N1 env: absolute path (this file lives in the scrrw kit dir, not the r10 dir)",
+   "N2 its OWN go file (never the attribution read's)",
+   "N3 the bridge, through the tap",
+   "N4 dump record gate before the done marker",
+   "N5 gpu lock owner",
+   "N6 label"
+  ],
+  "n_edits": 6,
+  "source": "attr/pod/r10_navtest_read_attr.sh",
+  "source_blob": "465babf0d8a7bd902bca57b20114aacb4a03efe4"
+ }
+}

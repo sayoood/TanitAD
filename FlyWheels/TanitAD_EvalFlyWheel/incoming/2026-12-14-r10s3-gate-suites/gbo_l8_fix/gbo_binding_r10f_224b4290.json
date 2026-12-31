@@ -1,0 +1,943 @@
+{
+ "tool": "g_box_overfit.py",
+ "binding": true,
+ "commit": "224b4290c76e11f48bd7d65f28d0727ac774c811",
+ "candidate": "BINDING: launch commit 224b4290c76e11f48bd7d65f28d0727ac774c811 (refcv8-nt; A19 MAIN-only; NT frame set)",
+ "started_utc": "2026-12-15T06:54:05Z",
+ "prereg_md5": "594c71196cc5bbd527fee40b2cb0e3f1",
+ "prereg_md5_ok": true,
+ "frameset_md5": "bb60278ce8d763cc5151cbcc1cb32735",
+ "frameset_profile": "refcv8-nt",
+ "frameset_file": "gbo_frameset_nt.json",
+ "addendum_md5": "a9515574d356a359e08fc39dbac46d71",
+ "steps": 2000,
+ "device": "cuda",
+ "literals": {
+  "optimizer": "A13 (SPEC_REFCV7 \u00a718): the trainer's build_optimizer(model, launch args) -- --opt dd: AdamW, DD's two groups (core.encoder.* at --encoder-lr-mult x lr, the rest at --lr), --weight-decay -- at those PEAK lrs, no warm-up; clip_grad_norm_(model.parameters(), 10.0) every step; A17 (\u00a722): the peaks held through step 1,799, then a cosine decay to 0 over steps 1,800-2,000",
+  "clip": 10.0,
+  "lr_schedule": {
+   "rule": "A17",
+   "hold_peak_through_step": 1799,
+   "decay": "cosine",
+   "decay_from_step": 1800,
+   "decay_to_step": 2000,
+   "final_factor": 0.0
+  },
+  "batch": 4,
+  "seed": 0,
+  "bars": {
+   "ap2m": 0.9,
+   "prec": 0.9,
+   "rec": 0.9,
+   "count_rel": 0.1,
+   "centre_p50_m": 0.3,
+   "size_p50_m": 0.3,
+   "z_p50_m": 0.15,
+   "cls_acc": 0.9,
+   "presence_ratio": 0.25
+  },
+  "n_pos": 122,
+  "n_ign": 108
+ },
+ "launch_argv_file": "/home/nvidia/r8ns/nt/r10s3_filled/224b4290c76e/nt-r10s3f-s0.argv.json",
+ "launch_argv_file_sha256": "a4d4baf04e5f829942ddf466a79016aefe241ef91af6a8519fbccf74c8f8fdb9",
+ "launch_argv_shape": "object['argv']",
+ "launch_argv_sha256_form": "sha256(json.dumps(argv, separators=(\",\", \":\")))",
+ "launch_argv_sha256": "d5d61cb0acbae7ca81893057bc84e71ea85f600502804d6353b0492568e5ca3c",
+ "trunk_compile": false,
+ "trunk_compile_in_launch_argv": true,
+ "trunk_compile_why": "harness: the launch argv's --trunk-compile (torch.compile of the backbone call only) is dropped for G-BOX-OVERFIT -- eager numerics, no compile warm-up; the binding run decides whether the launch path needs it (Master Mind 2026-09-27)",
+ "loader": {
+  "module": "tanitad.eval.refcv6_loader",
+  "file": "/home/nvidia/r8ns/nt/launch_tree_r10s3_224b4290c76e/stack/tanitad/eval/refcv6_loader.py",
+  "file_sha256": "81c46ef18ac2cfff5fab7ddcf6c0abae7efa348ed1bb29e34a6c9fbab075742d",
+  "audit_blob": "4e823c7373d1c31aa6240306196fefcc23d7860e"
+ },
+ "sidecar": {
+  "path": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+  "sha256": "49cd78daf69f14473332261a32722a79a946697a3014ad08962798c55bab153c",
+  "content_sha256": "11f29bd271681a7fde57295924e4531198ba4c1cc97409791ba58edaa7be3c99",
+  "schema": "tanitad.vis1_sidecar/1",
+  "n_clips": 99963,
+  "n_frames": 126074,
+  "n_rows": 1143754,
+  "splits": {
+   "eval139": 139,
+   "nt": 99824
+  },
+  "sources": {
+   "eval139_from": [
+    "/home/nvidia/data/refcv8/vis1_sidecar_refcv8b1_train4572_eval139.npz",
+    "b50ab62ff7a49335cdc664a56fbfbb64c983bca6bd0563d0d7ab11e2f6e10c04"
+   ],
+   "navsim_parts": [
+    "/home/nvidia/r8ns/nt/labels/a1_joins/gathered/nt_vis1_parts.npz",
+    "dfe50a3b6802131a8c7f1bfe46f0a991"
+   ]
+  },
+  "zbuffer": {
+   "audit_source": {
+    "lines": "39-144",
+    "md5": "3721a83f6bf8b1072c7b1f987c908c0f",
+    "path": "TanitAD Research Lab/Architecture & Inference/Research/2026-09-26-box-head-audit/code/vis_zbuf.py"
+   },
+   "function_sha256": "0f6b41fbb32320d6",
+   "module_md5": "c6dec1a480febc53b741fef3045c71ed"
+  },
+  "store_scope": {
+   "half_angle_deg": 61.0,
+   "x_max_m": 61.0,
+   "x_min_m": -1.0,
+   "y_half_m": 17.0
+  },
+  "window": 8,
+  "n_stack": 3
+ },
+ "C3": {
+  "per_frame_equal": true,
+  "totals": [
+   122,
+   108
+  ],
+  "want_totals": [
+   122,
+   108
+  ],
+  "frameset_md5": "bb60278ce8d763cc5151cbcc1cb32735",
+  "frameset_md5_ok": true,
+  "mismatch": [],
+  "pass": true
+ },
+ "arms": {
+  "main": {
+   "arm": "main",
+   "rows": [
+    {
+     "step": 0,
+     "ap2m": 0.022630023570758655,
+     "prec": NaN,
+     "rec": 0.0,
+     "n_conf": 0.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.0,
+     "centre_p50_m": 1.2599206566810608,
+     "size_p50_m": 4.789602041244507,
+     "z_p50_m": 4.085291624069214,
+     "cls_acc": NaN,
+     "auroc_matched": 0.47375641243172406,
+     "presence_ece_matched_informative": 0.020641685426488213,
+     "pr_equal_gate_informative": 0.006521269679069519,
+     "pr_equal_prec_informative": 0.0,
+     "pr_equal_rec_informative": 0.0,
+     "presence": 1.2878648340702057
+    },
+    {
+     "step": 100,
+     "loss_mean_since_last": 26.283530902862548,
+     "ap2m": 0.07119707857792423,
+     "prec": NaN,
+     "rec": 0.0,
+     "n_conf": 0.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.0,
+     "centre_p50_m": 0.5985566079616547,
+     "size_p50_m": 1.3325940370559692,
+     "z_p50_m": 0.30908873677253723,
+     "cls_acc": NaN,
+     "auroc_matched": 0.6409130387580068,
+     "presence_ece_matched_informative": 0.11575906248800867,
+     "pr_equal_gate_informative": 0.22262173891067505,
+     "pr_equal_prec_informative": 0.0,
+     "pr_equal_rec_informative": 0.0,
+     "presence": 0.4346340298652649,
+     "s_per_step": 2.393264825344086,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.4919939041137695,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 200,
+     "loss_mean_since_last": 13.696711416244506,
+     "ap2m": 0.22634896353822145,
+     "prec": NaN,
+     "rec": 0.0,
+     "n_conf": 0.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.0,
+     "centre_p50_m": 0.3664027452468872,
+     "size_p50_m": 0.14959502220153809,
+     "z_p50_m": 0.2634379267692566,
+     "cls_acc": NaN,
+     "auroc_matched": 0.8924862785366665,
+     "presence_ece_matched_informative": 0.0860428343235263,
+     "pr_equal_gate_informative": 0.3781968653202057,
+     "pr_equal_prec_informative": 0.0,
+     "pr_equal_rec_informative": 0.0,
+     "presence": 0.3358171284198761,
+     "s_per_step": 2.3935228395462036,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.496650695800781,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 300,
+     "loss_mean_since_last": 8.84672989845276,
+     "ap2m": 0.5525742758358412,
+     "prec": 0.8571428571428571,
+     "rec": 0.04918032786885246,
+     "n_conf": 7.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.05737704918032787,
+     "centre_p50_m": 0.4476064145565033,
+     "size_p50_m": 0.10544505715370178,
+     "z_p50_m": 0.11409318447113037,
+     "cls_acc": 1.0,
+     "auroc_matched": 0.9689443578119403,
+     "presence_ece_matched_informative": 0.06950677983876491,
+     "pr_equal_gate_informative": 0.26435762643814087,
+     "pr_equal_prec_informative": 0.5327868852459017,
+     "pr_equal_rec_informative": 0.5327868852459017,
+     "presence": 0.23392707481980324,
+     "s_per_step": 2.392761687437693,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 400,
+     "loss_mean_since_last": 6.473406887054443,
+     "ap2m": 0.8028181689152728,
+     "prec": 0.9459459459459459,
+     "rec": 0.28688524590163933,
+     "n_conf": 37.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.30327868852459017,
+     "centre_p50_m": 0.25200796127319336,
+     "size_p50_m": 0.08451864123344421,
+     "z_p50_m": 0.11826586723327637,
+     "cls_acc": 1.0,
+     "auroc_matched": 0.9937270174803007,
+     "presence_ece_matched_informative": 0.05949681642836252,
+     "pr_equal_gate_informative": 0.3354169726371765,
+     "pr_equal_prec_informative": 0.7540983606557377,
+     "pr_equal_rec_informative": 0.7540983606557377,
+     "presence": 0.13651613146066666,
+     "s_per_step": 2.393617393374443,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 500,
+     "loss_mean_since_last": 4.944493324756622,
+     "ap2m": 0.9603050331476508,
+     "prec": 1.0,
+     "rec": 0.5491803278688525,
+     "n_conf": 67.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.5491803278688525,
+     "centre_p50_m": 0.21995077282190323,
+     "size_p50_m": 0.08247187733650208,
+     "z_p50_m": 0.14067596197128296,
+     "cls_acc": 1.0,
+     "auroc_matched": 0.9992326319637744,
+     "presence_ece_matched_informative": 0.03438121295971232,
+     "pr_equal_gate_informative": 0.2888421416282654,
+     "pr_equal_prec_informative": 0.8934426229508197,
+     "pr_equal_rec_informative": 0.8934426229508197,
+     "presence": 0.06969030015170574,
+     "s_per_step": 2.393286768436432,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 600,
+     "loss_mean_since_last": 4.203830752372742,
+     "ap2m": 0.985215128062313,
+     "prec": 1.0,
+     "rec": 0.8278688524590164,
+     "n_conf": 101.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.8278688524590164,
+     "centre_p50_m": 0.1782228723168373,
+     "size_p50_m": 0.07499384880065918,
+     "z_p50_m": 0.11883026361465454,
+     "cls_acc": 1.0,
+     "auroc_matched": 0.9999420086044734,
+     "presence_ece_matched_informative": 0.02422269775358647,
+     "pr_equal_gate_informative": 0.3371308445930481,
+     "pr_equal_prec_informative": 0.9672131147540983,
+     "pr_equal_rec_informative": 0.9672131147540983,
+     "presence": 0.029766452964395285,
+     "s_per_step": 2.3933849036693573,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 700,
+     "loss_mean_since_last": 3.4394896411895752,
+     "ap2m": 0.9930864292621006,
+     "prec": 1.0,
+     "rec": 0.9508196721311475,
+     "n_conf": 116.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9508196721311475,
+     "centre_p50_m": 0.18856992572546005,
+     "size_p50_m": 0.056508660316467285,
+     "z_p50_m": 0.13729465007781982,
+     "cls_acc": 1.0,
+     "auroc_matched": 0.9999963755377795,
+     "presence_ece_matched_informative": 0.021333331612004493,
+     "pr_equal_gate_informative": 0.38116997480392456,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.016900236951187253,
+     "s_per_step": 2.3947455845560346,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 800,
+     "loss_mean_since_last": 3.0139935326576235,
+     "ap2m": 0.9680022812881319,
+     "prec": 1.0,
+     "rec": 0.9344262295081968,
+     "n_conf": 114.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9344262295081968,
+     "centre_p50_m": 0.19900767505168915,
+     "size_p50_m": 0.07309317588806152,
+     "z_p50_m": 0.1022074818611145,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.016168494458440933,
+     "pr_equal_gate_informative": 0.27466341853141785,
+     "pr_equal_prec_informative": 0.9672131147540983,
+     "pr_equal_rec_informative": 0.9672131147540983,
+     "presence": 0.009587929351255298,
+     "s_per_step": 2.395109332203865,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 900,
+     "loss_mean_since_last": 2.82228061914444,
+     "ap2m": 0.985772673748713,
+     "prec": 1.0,
+     "rec": 0.9590163934426229,
+     "n_conf": 117.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9590163934426229,
+     "centre_p50_m": 0.14022819697856903,
+     "size_p50_m": 0.09018537402153015,
+     "z_p50_m": 0.12709102034568787,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.012920460681956382,
+     "pr_equal_gate_informative": 0.30865493416786194,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.007601737743243575,
+     "s_per_step": 2.394431459903717,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1000,
+     "loss_mean_since_last": 2.6021553468704224,
+     "ap2m": 0.9598628283099984,
+     "prec": 1.0,
+     "rec": 0.9016393442622951,
+     "n_conf": 110.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9016393442622951,
+     "centre_p50_m": 0.23764175176620483,
+     "size_p50_m": 0.12789148092269897,
+     "z_p50_m": 0.14789336919784546,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.011329922459579755,
+     "pr_equal_gate_informative": 0.20089279115200043,
+     "pr_equal_prec_informative": 0.9508196721311475,
+     "pr_equal_rec_informative": 0.9508196721311475,
+     "presence": 0.009448347496800125,
+     "s_per_step": 2.3938783555030825,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1100,
+     "loss_mean_since_last": 2.461861274242401,
+     "ap2m": 0.985385635800485,
+     "prec": 1.0,
+     "rec": 0.9344262295081968,
+     "n_conf": 114.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9344262295081968,
+     "centre_p50_m": 0.15773945301771164,
+     "size_p50_m": 0.12457233667373657,
+     "z_p50_m": 0.12400233745574951,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.009782021361846461,
+     "pr_equal_gate_informative": 0.2527664303779602,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.009832001058384776,
+     "s_per_step": 2.3934327407316727,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1200,
+     "loss_mean_since_last": 2.4963459277153017,
+     "ap2m": 0.9940059218603308,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.15926922857761383,
+     "size_p50_m": 0.05494016408920288,
+     "z_p50_m": 0.11051154136657715,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.011042075029579799,
+     "pr_equal_gate_informative": 0.29257404804229736,
+     "pr_equal_prec_informative": 0.9918032786885246,
+     "pr_equal_rec_informative": 0.9918032786885246,
+     "presence": 0.006812337785959244,
+     "s_per_step": 2.393460065126419,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1300,
+     "loss_mean_since_last": 2.1506745278835298,
+     "ap2m": 0.9942071248423707,
+     "prec": 1.0,
+     "rec": 0.9918032786885246,
+     "n_conf": 121.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9918032786885246,
+     "centre_p50_m": 0.09885683283209801,
+     "size_p50_m": 0.07903912663459778,
+     "z_p50_m": 0.10313013195991516,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.00899768891654968,
+     "pr_equal_gate_informative": 0.2292044758796692,
+     "pr_equal_prec_informative": 0.9918032786885246,
+     "pr_equal_rec_informative": 0.9918032786885246,
+     "presence": 0.0036820360110141337,
+     "s_per_step": 2.3939736694556015,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1400,
+     "loss_mean_since_last": 1.9339222133159637,
+     "ap2m": 0.986520610044151,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.15755395591259003,
+     "size_p50_m": 0.037441521883010864,
+     "z_p50_m": 0.06545710563659668,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.0077472196558405265,
+     "pr_equal_gate_informative": 0.21843186020851135,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.0025109613488893956,
+     "s_per_step": 2.393917772088732,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1500,
+     "loss_mean_since_last": 1.8294554197788238,
+     "ap2m": 0.9857861606680879,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.10622575879096985,
+     "size_p50_m": 0.03801989555358887,
+     "z_p50_m": 0.0711708664894104,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.00640597544076469,
+     "pr_equal_gate_informative": 0.18016549944877625,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.0019467069651000202,
+     "s_per_step": 2.393519467194875,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1600,
+     "loss_mean_since_last": 1.8595950520038604,
+     "ap2m": 0.9862229503116894,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.18403511494398117,
+     "size_p50_m": 0.08874619007110596,
+     "z_p50_m": 0.12027129530906677,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.00596355621617312,
+     "pr_equal_gate_informative": 0.15287210047245026,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.00157513256999664,
+     "s_per_step": 2.3932098564505577,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1700,
+     "loss_mean_since_last": 1.812533394098282,
+     "ap2m": 0.9857877504604339,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.1475425586104393,
+     "size_p50_m": 0.037280499935150146,
+     "z_p50_m": 0.10209476947784424,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.006987305211555794,
+     "pr_equal_gate_informative": 0.17549411952495575,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.0015765202115289867,
+     "s_per_step": 2.392895349194022,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1800,
+     "loss_mean_since_last": 1.6120596766471862,
+     "ap2m": 0.9851473724468299,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.09615442156791687,
+     "size_p50_m": 0.04004776477813721,
+     "z_p50_m": 0.1003577709197998,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.005032138372583415,
+     "pr_equal_gate_informative": 0.13784293830394745,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.0009273268951801583,
+     "s_per_step": 2.3925754940509796,
+     "lr_factor": 1.0,
+     "group_lrs": [
+      5e-05,
+      0.0001
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 1900,
+     "loss_mean_since_last": 1.4491206747293472,
+     "ap2m": 0.9853888182807856,
+     "prec": 1.0,
+     "rec": 0.9836065573770492,
+     "n_conf": 120.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9836065573770492,
+     "centre_p50_m": 0.10487526282668114,
+     "size_p50_m": 0.0326249897480011,
+     "z_p50_m": 0.05541396141052246,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.0049593288086260965,
+     "pr_equal_gate_informative": 0.1401904821395874,
+     "pr_equal_prec_informative": 0.9836065573770492,
+     "pr_equal_rec_informative": 0.9836065573770492,
+     "presence": 0.0008761018834775314,
+     "s_per_step": 2.39243328621513,
+     "lr_factor": 0.5,
+     "group_lrs": [
+      2.5e-05,
+      5e-05
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    },
+    {
+     "step": 2000,
+     "loss_mean_since_last": 0.7612168991565704,
+     "ap2m": 0.9931712677446122,
+     "prec": 1.0,
+     "rec": 0.9918032786885246,
+     "n_conf": 121.0,
+     "n_pos": 122.0,
+     "n_ignore": 108.0,
+     "conf_ratio": 0.9918032786885246,
+     "centre_p50_m": 0.007550065405666828,
+     "size_p50_m": 0.005822896957397461,
+     "z_p50_m": 0.0038421154022216797,
+     "cls_acc": 1.0,
+     "auroc_matched": 1.0,
+     "presence_ece_matched_informative": 0.004616369887974021,
+     "pr_equal_gate_informative": 0.18626929819583893,
+     "pr_equal_prec_informative": 0.9918032786885246,
+     "pr_equal_rec_informative": 0.9918032786885246,
+     "presence": 0.0007682632858632132,
+     "s_per_step": 2.3928191574811937,
+     "lr_factor": 0.0,
+     "group_lrs": [
+      0.0,
+      0.0
+     ],
+     "peak_mem_gb": 7.499752044677734,
+     "gpu_shared_with": []
+    }
+   ],
+   "criteria": {
+    "1": {
+     "what": "AP@2 m BEV >= 0.90",
+     "value": 0.9931712677446122,
+     "pass": true
+    },
+    "2": {
+     "what": "precision >= 0.90 AND recall >= 0.90 at the declared gate",
+     "value": [
+      1.0,
+      0.9918032786885246
+     ],
+     "pass": true
+    },
+    "3": {
+     "what": "|sum confident - 122| / 122 <= 0.10",
+     "value": [
+      121.0,
+      0.00819672131147541
+     ],
+     "pass": true
+    },
+    "4": {
+     "what": "median centre <= 0.30 m, |dl|+|dw| <= 0.30 m, |dz| <= 0.15 m (Hungarian pairs)",
+     "value": [
+      0.007550065405666828,
+      0.005822896957397461,
+      0.0038421154022216797
+     ],
+     "pass": true
+    },
+    "5": {
+     "what": "greedy-TP class accuracy >= 0.90",
+     "value": 1.0,
+     "pass": true
+    },
+    "6": {
+     "what": "loss finite every step AND presence(2000) <= 0.25 x presence(0)",
+     "value": [
+      true,
+      1.2878648340702057,
+      0.0007682632858632132,
+      0.0005965403088421721
+     ],
+     "pass": true
+    },
+    "PASS": true
+   },
+   "verdict": "PASS",
+   "n_trainable_tensors": 395,
+   "n_trainable_params": 35504751,
+   "wall_s": 4794.1,
+   "s_per_step": 2.3928191574811937,
+   "peak_mem_gb": 7.499752044677734,
+   "optimizer": {
+    "class": "AdamW",
+    "groups": [
+     {
+      "name": "encoder",
+      "lr": 5e-05,
+      "weight_decay": 0.0001,
+      "betas": [
+       0.9,
+       0.999
+      ],
+      "eps": 1e-08,
+      "n_tensors": 316
+     },
+     {
+      "name": "head",
+      "lr": 0.0001,
+      "weight_decay": 0.0001,
+      "betas": [
+       0.9,
+       0.999
+      ],
+      "eps": 1e-08,
+      "n_tensors": 592
+     }
+    ],
+    "clip": 10.0
+   },
+   "lr_schedule": {
+    "rule": "A17",
+    "hold_peak_through_step": 1799,
+    "decay": "cosine",
+    "decay_from_step": 1800,
+    "decay_to_step": 2000,
+    "final_factor": 0.0
+   }
+  }
+ },
+ "C1_C2": {
+  "C1": {
+   "ap2m": 1.0,
+   "prec": 1.0,
+   "rec": 1.0,
+   "n_conf": 122.0,
+   "pass": true
+  },
+  "C2": {
+   "auroc_matched": 0.5,
+   "pass": true
+  }
+ },
+ "C4_step0": {
+  "step": 0,
+  "ap2m": 0.022630023570758655,
+  "prec": NaN,
+  "rec": 0.0,
+  "n_conf": 0.0,
+  "n_pos": 122.0,
+  "n_ignore": 108.0,
+  "conf_ratio": 0.0,
+  "centre_p50_m": 1.2599206566810608,
+  "size_p50_m": 4.789602041244507,
+  "z_p50_m": 4.085291624069214,
+  "cls_acc": NaN,
+  "auroc_matched": 0.47375641243172406,
+  "presence_ece_matched_informative": 0.020641685426488213,
+  "pr_equal_gate_informative": 0.006521269679069519,
+  "pr_equal_prec_informative": 0.0,
+  "pr_equal_rec_informative": 0.0,
+  "presence": 1.2878648340702057
+ },
+ "dvb_mismatches": [],
+ "r10_l8": {
+  "tgp": {
+   "schema": "tanitad.refcv10_tgp/1",
+   "declared": {
+    "enabled": true,
+    "w": 0.5,
+    "t_g": 4.0,
+    "tf_start": 1.0,
+    "tf_end": 0.5,
+    "drop": 0.1,
+    "d_model": 128,
+    "seed": 0
+   },
+   "built": true,
+   "t_g": 4.0,
+   "slot": 5,
+   "n_params_head": 599428,
+   "n_layers_mod": 4,
+   "n_params_mod": 21504,
+   "sched": [
+    1.0,
+    0.5
+   ],
+   "drop": 0.1,
+   "key_prefixes": [
+    "r10_tgp.",
+    "core.decoder.r10_goal_mod.",
+    "core.decoder.r10_goal_sel."
+   ],
+   "n_cond": 11,
+   "inputs": "detached agent + BEV tokens; nav_1h; measured ego motion; g_str (detached); NO tactical-decoder tensor",
+   "eval_feed": "prediction always"
+  },
+  "hier": {
+   "schema": "tanitad.r10_hier_const/1",
+   "feed": "const",
+   "man_tf": [
+    0.5,
+    0.25
+   ],
+   "feeds": [
+    "F1",
+    "F2",
+    "F3",
+    "F3t",
+    "F4",
+    "F5",
+    "F6",
+    "F7"
+   ],
+   "table_path": "/home/nvidia/r8ns/nt/labels/r10_s3/r10_hier_const.json",
+   "table_md5": "a48c80105681d64c57d3a75f5f327b8f",
+   "table_meta": {
+    "builder": "scripts/build_r10_hier_const.py",
+    "n_goal2s_rows": 99400,
+    "n_hyp_rows": 98457,
+    "n_rows": 99400,
+    "schema": "tanitad.r10_hier_const/1",
+    "smoothing": 1.0,
+    "source": {
+     "aux": "r10_hier_aux.npz",
+     "aux_md5": "9f6c766ed09d39922059f30e7e67697a",
+     "aux_schema": "tanitad.r10_hier_aux/1",
+     "lat_variant": "a",
+     "rows": "v9_labels_nt_train.npz",
+     "rows_md5": "65bf1f62461913d05732944d51ba13c2"
+    }
+   },
+   "declared": {
+    "feed": "const",
+    "man_tf": "0.5,0.25",
+    "md5": "a48c80105681d64c57d3a75f5f327b8f"
+   }
+  },
+  "str": {
+   "schema": "tanitad.r10_str/1",
+   "declared": {
+    "enabled": true,
+    "w": 0.1,
+    "t_s": 10.0,
+    "dist_scale_m": 100.0,
+    "min_bearing_dist_m": 2.0,
+    "pooled_detached": true
+   },
+   "built": true,
+   "bypass_ctx": true,
+   "bypass_tac": false,
+   "t_s": 10.0,
+   "k_fut": 20,
+   "dist_scale_m": 100.0,
+   "min_bearing_dist_m": 2.0,
+   "new_state_dict_keys": 0,
+   "n_params_trained": 67587,
+   "input": "StrategicCtx input DETACHED (v1): the strategic loss trains the strategic modules only",
+   "reaches": "the plan ONLY through z_tac (E4 FiLM); ctx_dec stays None",
+   "labels": "/home/nvidia/r8ns/nt/labels/r10_s3/r10_str_navtrain_v1.zip",
+   "labels_md5": "18b3d237d90b68857bfe70682c237357"
+  }
+ },
+ "RESULT": "FAIL",
+ "wall_s": 4934.3
+}

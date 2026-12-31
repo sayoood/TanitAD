@@ -1,0 +1,41 @@
+{
+ "chosen": null,
+ "setting": null,
+ "calib": "table",
+ "declared_order": [
+  "(a) bf16/fp32/tf32on/b4",
+  "(b) fp32/fp32/tf32on/b4",
+  "(c) fp32/fp32/tf32off/b4",
+  "(d) fp32/fp32/tf32off/b1"
+ ],
+ "seen": {
+  "(a) bf16/fp32/tf32on/b4": {
+   "pass": false,
+   "agree": 0.97,
+   "median_max_abs": 0.05514121055603027
+  },
+  "(b) fp32/fp32/tf32on/b4": {
+   "pass": false,
+   "agree": 0.9933333333333333,
+   "median_max_abs": 0.012231409549713135
+  },
+  "(c) fp32/fp32/tf32off/b4": {
+   "pass": false,
+   "agree": 0.9933333333333333,
+   "median_max_abs": 0.012246191501617432
+  },
+  "(d) fp32/fp32/tf32off/b1": {
+   "pass": false,
+   "agree": 0.9933333333333333,
+   "median_max_abs": 0.012243568897247314
+  }
+ },
+ "trunk_unchanged": true,
+ "declared_in_run": {
+  "trunk_precision": "bf16",
+  "scorer_precision": "fp32",
+  "tf32": "on",
+  "batch": 4
+ },
+ "source": "Amendment 1 sec 2.3 + Amendment 2 sec 3: the first setting of (a)-(d) that PASSes CTRL-REPRO; none = INVALID"
+}

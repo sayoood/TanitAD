@@ -1,0 +1,31 @@
+mutation gate_live_check_unwired: stack/scripts/launch_gate.py
+OLD: reasons += wlr
+NEW: pass  # MUTATION: the R10-WPS G-LIVE reasons dropped
+rc=1 (RED expected)
+failed tests: ['test_the_gate_wires_the_live_check_into_its_reasons']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s...................................F                                 [100%]
+================================== FAILURES ===================================
+_____________ test_the_gate_wires_the_live_check_into_its_reasons _____________
+
+    def test_the_gate_wires_the_live_check_into_its_reasons():
+        import launch_gate as G
+        src = inspect.getsource(G)
+>       assert "wlr, wld = r10wps_live_reasons(launch_argv, rows)" in src and "    reasons += wlr\n" in src.replace("\r\n", "\n")
+E       assert ('wlr, wld = r10wps_live_reasons(launch_argv, rows)' in '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n' and '    reasons += wlr\n' in '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n')
+E        +  where '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n' = <built-in method replace of str object at 0x000002C30464F040>('\r\n', '\n')
+E        +    where <built-in method replace of str object at 0x000002C30464F040> = '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"""THE LAUNCH GATE -- no training step runs until this writes a PASS... print("ZZGATE-ERRORZZ", flush=True)\n        return 3\n\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n'.replace
+
+tests\test_r10_wps.py:643: AssertionError
+============================== warnings summary ===============================
+tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+  F:\p1wps_work\muttree\stack\tests\test_r10_wps.py:370: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(on["loss"] - zero["loss"]) == pytest.approx(2.5 * float(on["r10_wps"]), rel=1e-5, abs=1e-6)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_the_gate_wires_the_live_check_into_its_reasons
+1 failed, 38 passed, 1 skipped, 1 warning in 32.26s

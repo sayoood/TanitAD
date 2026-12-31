@@ -1,0 +1,13 @@
+#!/bin/bash
+# t_chain3.sh SCRIPT DRIVE_IN RELAY: t_chain2.sh and then the hand-over from the Drive folder, everything with stand-ins, in a folder of its own
+D=$(mktemp -d /home/nvidia/hact/sim/t_chain3.XXXX); H=$D; mkdir -p $D/sim/keep $D/sim/front $D/sim/run; cd $D/sim; sed "s#^S=.*#S=$D/sim; H=$D; RND=\$1; export Q=\${2:-95}; cd \$S; mkdir -p keep run front; say() { echo \"\$(date -u +%T) \$*\"; }#; s#sleep 20#sleep 0.2#; s#sleep 5#sleep 0.2#; s#sleep 30#sleep 0.2#; s#k\*120#k*0#; s#/home/nvidia/hact/chain_h2i.sh#/no/chain#" $1 > c.sh
+python3 -c "import json; json.dump([[f'pdm0_{i:03d}','p%d'%i,'h','1'] for i in range(9)] + [['pdm0_meta','p','h','1'],['pdm1_000','p','h','1']], open('sim_list.json','w'))"
+printf '%s\n' 'import sys,time,os' 'n=sys.argv[5]; bad=open("BAD").read().split() if os.path.exists("BAD") else []; c=f"run/{n}.tries"; k=int(open(c).read()) if os.path.exists(c) else 0; open(c,"w").write(str(k+1))' 'time.sleep(0.3)' 'if n in bad or (n=="pdm0_004" and k==0): print("ZZSIM_FAIL",n); sys.exit(1)' 'open(f"front/{n}.tar","w").write("x"); open(f"front/{n}.json","w").write("{}")' > sim_cut.py
+echo 'sleep 0.5; [ "$1" != pdm0_006 ] || [ -e FIX ]' > sim_prep.sh; echo 'sleep 0.4' > sim_fan.sh; echo 'rm -f front/$1.tar' > sim_keep.sh; touch keep/pdm0_000.done
+echo "== one broken fetch, one broken archive"; timeout 60 bash c.sh 0 > o1; echo rc $?; cat o1 | cut -c1-130; ls keep front | tr '\n' ' '; echo; most=$(grep -c . o1)
+echo "== again: only the missing one"; touch FIX; timeout 40 bash c.sh 0 > o2; echo rc $?; cut -c1-130 o2; ls keep | wc -l
+echo "== three in a row cannot be fetched"; rm keep/*; echo "pdm0_000 pdm0_001 pdm0_002" > BAD; timeout 60 bash c.sh 0 > o3; echo rc $?; cut -c1-130 o3; sleep 1; pgrep -af "$D|c.sh 0" | grep -v pgrep | head
+echo "== the Drive has 3, 5, 7, 8 (7 is damaged there)"; rm -rf keep/* front/* BAD run/*; mkdir -p gd; for i in 3 5 7 8; do head -c 200000 /dev/urandom > gd/pdm0_00$i.tar; echo "{\"sha256\": \"$(sha256sum gd/pdm0_00$i.tar | cut -c1-64)\"}" > gd/pdm0_00$i.json; done; echo '{"sha256": "00"}' > gd/pdm0_007.json; cp $2 in.sh; export SIMDIR=$D/sim
+sed 's/df -m .c | tail/df -m . | tail/; s/sleep 5;/sleep 0.3;/' $3 > relay.sh; (timeout 60 bash relay.sh $D/sim/gd "bash $D/sim/in.sh" "grep ZZSIM_CHAIN_DONE $D/sim/o4" 0.5 > r4 2>&1 &); sleep 1.5; timeout 60 bash c.sh 0 > o4; echo rc $?; cut -c1-130 o4; sleep 1; cat r4 | cut -c12-130; ls front; ls keep | wc -l
+echo "== the dev box falls silent"; rm -rf keep/* front/*; touch -d '10 minutes ago' drive.beat; timeout 60 bash c.sh 0 > o5; echo rc $?; grep -c DRIVE o5; tail -1 o5
+rm -r -- "${D:?}"; echo T_DONE

@@ -1,0 +1,33 @@
+{
+ "device": "cpu",
+ "torch": "2.11.0+cu128",
+ "threads": 4,
+ "r10_params": 81925,
+ "compute_losses_v3": {
+  "ok": false,
+  "note": "NOT RUN on this rig: the refcv8 rig builds tac_vocab v7.0 while the CI synthetic corpus labels are kin3, so compute_losses_v3 refuses before the r10 hook (a rig fact). The r10 hop is exercised by scorer_loss on the real model in tests/test_r10_scorer.py; compute_losses_v3 reaches it only in G-LIVE on Thor.",
+  "err": "RuntimeError: z_tac head/label vocabulary mismatch: lat 8 / lon 8 vs kin3 (3x3) -- the model was built with tac_vocab_version='v7.0'. The z_tac heads and the core heads MUST share one source; this check mirrors the core one because a v3 build once passed the core check and trained 8-wide z_tac heads against 3-class labels (2026-09-01)."
+ },
+ "conversion_16x149": {
+  "wall_s": 1.157,
+  "cpu_s": 1.641,
+  "per_candidate_ms": 0.4855
+ },
+ "heads_fwd_bwd_16x149_cpu_s": 0.0254,
+ "pool_roundtrip_synthetic_16x149_wall_s": 0.0059,
+ "thor_estimate_workers8": {
+  "label_wall_s_per_step": 2.55,
+  "s_per_step": 11.69,
+  "arm_hours_12478_steps": 40.5
+ },
+ "thor_estimate_workers6": {
+  "label_wall_s_per_step": 3.39,
+  "s_per_step": 12.54,
+  "arm_hours_12478_steps": 43.5
+ },
+ "thor_estimate_workers12": {
+  "label_wall_s_per_step": 1.7,
+  "s_per_step": 10.84,
+  "arm_hours_12478_steps": 37.6
+ }
+}

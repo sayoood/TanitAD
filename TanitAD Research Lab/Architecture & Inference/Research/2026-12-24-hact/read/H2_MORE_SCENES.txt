@@ -1,0 +1,40 @@
+# scenes by city
+train   25163 scenes,  305 logs, 122 drives | sg-one-n 3735 (15 %, 31 logs) us-ma-bo 4023 (16 %, 64 logs) us-nv-la 14753 (59 %, 178 logs) us-pa-pi 2652 (11 %, 32 logs)
+x       57814 scenes,  684 logs, 118 drives | sg-one-n 6551 (11 %, 51 logs) us-ma-bo 7619 (13 %, 145 logs) us-nv-la 38900 (67 %, 435 logs) us-pa-pi 4744 (8 %, 53 logs)
+d        8424 scenes,   75 logs,  26 drives | sg-one-n 547 (6 %, 4 logs) us-ma-bo 259 (3 %, 2 logs) us-nv-la 4687 (56 %, 42 logs) us-pa-pi 2931 (35 %, 27 logs)
+r1s0     2089 scenes,   30 logs,   7 drives | sg-one-n 0 (0 %, 0 logs) us-ma-bo 0 (0 %, 0 logs) us-nv-la 2089 (100 %, 30 logs) us-pa-pi 0 (0 %, 0 logs)
+r2       2353 scenes,   89 logs,  59 drives | sg-one-n 281 (12 %, 10 logs) us-ma-bo 314 (13 %, 18 logs) us-nv-la 1609 (68 %, 53 logs) us-pa-pi 149 (6 %, 8 logs)
+navtest 12146 | sg-one-n 1914 (16 %) us-ma-bo 3731 (31 %) us-nv-la 4064 (33 %) us-pa-pi 2437 (20 %)
+official training scenes with a scoring cache 103288 | in none of our packs 7445 scenes of 200 logs, of which logs we know 191
+  by city (known logs): Counter({np.str_('us-nv-las-vegas-strip'): 4937, np.str_('us-ma-boston'): 739, np.str_('sg-one-north'): 716, np.str_('us-pa-pittsburgh-hazelwood'): 345})
+  in unknown logs: 708 scenes 9 logs [('2021.05.12.19.36.12_veh-35_01179_01278', 5), ('2021.05.12.22.00.38_veh-35_00005_00118', 6), ('2021.05.12.22.28.35_veh-35_00126_00339', 56), ('2021.05.12.22.28.35_veh-35_00350_00568', 40)]
+d Counter({np.str_('us-nv-las-vegas-strip'): 4687, np.str_('us-pa-pittsburgh-hazelwood'): 2931, np.str_('sg-one-north'): 547, np.str_('us-ma-boston'): 259})
+r1s0 Counter({np.str_('us-nv-las-vegas-strip'): 2089})
+# what more recordings brought by city
+sg-one-north                   547 scenes,  4 logs | logs trained on  31 ->  82 (1.40 doublings) | Ma0 89.90 Mf0 90.58 Bf0 90.84 Tf0 90.50 best plan 96.64 | Mf0 - Ma0 +0.68 [-0.45, +1.17] = 0.49 a doubling | Bf0 - Ma0 +0.94 [+0.27, +1.50] | EP +1.23 [+0.04, +1.74]
+us-ma-boston                   259 scenes,  2 logs | logs trained on  64 -> 209 (1.71 doublings) | Ma0 91.74 Mf0 93.50 Bf0 93.84 Tf0 94.12 best plan 99.09 | Mf0 - Ma0 +1.76 [+1.46, +3.75] = 1.03 a doubling | Bf0 - Ma0 +2.10 [+1.91, +3.34] | EP +1.29 [+1.19, +1.95]
+us-nv-las-vegas-strip         4687 scenes, 42 logs | logs trained on 178 -> 613 (1.78 doublings) | Ma0 94.44 Mf0 95.54 Bf0 95.82 Tf0 95.94 best plan 99.70 | Mf0 - Ma0 +1.10 [+0.63, +1.57] = 0.62 a doubling | Bf0 - Ma0 +1.38 [+0.87, +1.93] | EP +0.72 [+0.24, +1.18]
+us-pa-pittsburgh-hazelwood    2931 scenes, 27 logs | logs trained on  32 ->  85 (1.41 doublings) | Ma0 90.98 Mf0 91.44 Bf0 92.09 Tf0 92.03 best plan 98.71 | Mf0 - Ma0 +0.45 [-0.48, +1.36] = 0.32 a doubling | Bf0 - Ma0 +1.11 [+0.25, +1.93] | EP +0.46 [-0.36, +1.17]
+D with navtest's share of the cities: Ma0 92.20 Mf0 93.31 Bf0 93.68 Tf0 93.74 Xf0 93.71 | as it is: Ma0 92.86 Mf0 93.73 Bf0 94.14 Tf0 94.17 Xf0 94.18
+Tf0 on D against navtest (stored table): sg-one-n 90.50 / 89.68 us-ma-bo 94.12 / 90.61 us-nv-la 95.94 / 95.35 us-pa-pi 92.03 / 90.94
+# further moments
+recordings 1310 moments 723019 | in the official training list 103288 | we train on 82977 | whole (1.5 s before, 4 s after), not in the list, not in the drives held back 547710
+  logs not in the list at all: 118
+  sg-one-north                 new  27942 (we train on 10286; 93 logs) | from the nearest scene we train on: under 2 m 52 %, 2-10 m 34 %, over 10 m 13 % | standing (<0.5 m/s) 27 %, over 5 m/s 44 %
+  us-ma-boston                 new  71060 (we train on 11642; 253 logs) | from the nearest scene we train on: under 2 m 60 %, 2-10 m 27 %, over 10 m 12 % | standing (<0.5 m/s) 33 %, over 5 m/s 51 %
+  us-nv-las-vegas-strip        new 403945 (we train on 53653; 746 logs) | from the nearest scene we train on: under 2 m 92 %, 2-10 m 5 %, over 10 m 2 % | standing (<0.5 m/s) 46 %, over 5 m/s 35 %
+  us-pa-pittsburgh-hazelwood   new  44763 (we train on  7396; 113 logs) | from the nearest scene we train on: under 2 m 63 %, 2-10 m 30 %, over 10 m 7 % | standing (<0.5 m/s) 34 %, over 5 m/s 46 %
+# nearness
+further moments counted here: 146309
+Bf0 minus the small set's Ma0, by the nearest trained scene BEFORE (rows) and AFTER (columns)
+  before  0- 2 m, 6087 scenes, Ma0 93.70: after 0-2: 6087, +1.24 [+0.81, +1.71]
+  before  2- 5 m,  600 scenes, Ma0 91.52: after 0-2: 334, +1.95 [-0.05, +4.18] | after 2-5: 266, +1.56 [-0.85, +4.02]
+  before  5-20 m,  534 scenes, Ma0 90.82: after 0-2: 266, +0.01 [-1.33, +1.64] | after 2-5: 84, +2.26 [-1.58, +6.25] | after 5-20: 184, -2.01 [-7.21, +1.57]
+  before 20-61 m, 1203 scenes, Ma0 90.19: after 0-2: 465, +1.18 [+0.09, +2.61] | after 2-5: 160, +1.56 [-1.10, +4.79] | after 5-20: 278, +2.06 [-0.67, +4.41] | after 20-61: 300, +3.12 [+0.86, +5.06]
+Bf0 by the nearest trained scene now: 0-2 m: 7152 scenes, 94.76, over the planner +6.53 [+5.24, +8.03] | 2-5 m: 510 scenes, 91.11, over the planner +6.41 [+4.34, +8.81] | 5-20 m: 462 scenes, 88.24, over the planner +4.10 [+1.19, +7.11] | 20-61 m: 300 scenes, 93.36, over the planner +6.57 [+3.75, +10.17]
+  sg-one-north                 over 2 m from a trained scene: small set 58 %, full set 37 %, with the further moments 22 % | over 5 m: 52, 29, 17 %
+  us-ma-boston                 over 2 m from a trained scene: small set 38 %, full set 22 %, with the further moments 2 % | over 5 m: 22, 8, 0 %
+  us-nv-las-vegas-strip        over 2 m from a trained scene: small set 13 %, full set 8 %, with the further moments 8 % | over 5 m: 9, 5, 5 %
+  us-pa-pittsburgh-hazelwood   over 2 m from a trained scene: small set 45 %, full set 22 %, with the further moments 1 % | over 5 m: 33, 11, 0 %
+# the thin set
+{"scenes": 25163, "from": {"train": 7754, "x": 17409}, "recordings": 983, "of": 989, "small set's": 305, "scenes per recording, median": 15.0, "cities": {"sg-one-north": [3735, 3735], "us-ma-boston": [4023, 4023], "us-nv-las-vegas-strip": [14753, 14753], "us-pa-pittsburgh-hazelwood": [2652, 2652]}, "also in the small set": 7754, "sha256 of the tokens": "7462e04426220f43"}

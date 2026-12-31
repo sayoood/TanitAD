@@ -1,0 +1,40 @@
+patterns: 48 args
+zerograd_gate v1  ckpt=/home/nvidia/r8ns/nt/runs/nt-r10wps-s0/ckpt.pt
+  registered=842  with-state-entry=839  trained=821  case(a) no-state=3  case(b) zero-state=18  opt-step-max=21500
+  naming: param_names  unique=True  n_alignments=1
+  allowed    id 328  a_no_state   core.decoder.r8_rc_gate                  numel=1  (by core.decoder.r8_rc_gate)
+  allowed    id 498  a_no_state   core.decoder.r8_rc_to_cond.weight        numel=1536  (by core\.decoder\.r8_rc_to_cond(\..+)?)
+  allowed    id 499  a_no_state   core.decoder.r8_rc_to_cond.bias          numel=384  (by core\.decoder\.r8_rc_to_cond(\..+)?)
+  allowed    id 729  b_zero_state _map_hires.refine.inp.0.weight           numel=2048  (by _map_hires\.refine\.inp\.0(\..+)?)
+  allowed    id 730  b_zero_state _map_hires.refine.inp.1.weight           numel=32  (by _map_hires\.refine\.inp\.1(\..+)?)
+  allowed    id 731  b_zero_state _map_hires.refine.inp.1.bias             numel=32  (by _map_hires\.refine\.inp\.1(\..+)?)
+  allowed    id 732  b_zero_state _map_hires.refine.conv1.weight           numel=9216  (by _map_hires\.refine\.conv1(\..+)?)
+  allowed    id 733  b_zero_state _map_hires.refine.norm1.weight           numel=32  (by _map_hires\.refine\.norm1(\..+)?)
+  allowed    id 734  b_zero_state _map_hires.refine.norm1.bias             numel=32  (by _map_hires\.refine\.norm1(\..+)?)
+  allowed    id 735  b_zero_state _map_hires.refine.conv2.weight           numel=9216  (by _map_hires\.refine\.conv2(\..+)?)
+  allowed    id 736  b_zero_state _map_hires.refine.norm2.weight           numel=32  (by _map_hires\.refine\.norm2(\..+)?)
+  allowed    id 737  b_zero_state _map_hires.refine.norm2.bias             numel=32  (by _map_hires\.refine\.norm2(\..+)?)
+  allowed    id 738  b_zero_state _map_hires.refine.cls.weight             numel=256  (by _map_hires\.refine\.cls(\..+)?)
+  allowed    id 739  b_zero_state _map_hires.refine.cls.bias               numel=8  (by _map_hires\.refine\.cls(\..+)?)
+  allowed    id 740  b_zero_state _map_hires.near.lift.unobserved          numel=32  (by _map_hires\.near\.lift(\..+)?)
+  allowed    id 741  b_zero_state _map_hires.near.lift.proj.weight         numel=65536  (by _map_hires\.near\.lift(\..+)?)
+  allowed    id 742  b_zero_state _map_hires.near.lift.proj.bias           numel=32  (by _map_hires\.near\.lift(\..+)?)
+  allowed    id 743  b_zero_state _map_hires.near_refine.0.c1.weight       numel=9216  (by _map_hires\.near_refine\.0\.c1(\..+)?)
+  allowed    id 744  b_zero_state _map_hires.near_refine.0.n1.weight       numel=32  (by _map_hires\.near_refine\.0\.n1(\..+)?)
+  allowed    id 745  b_zero_state _map_hires.near_refine.0.n1.bias         numel=32  (by _map_hires\.near_refine\.0\.n1(\..+)?)
+  allowed    id 746  b_zero_state _map_hires.near_refine.0.c2.weight       numel=9216  (by _map_hires\.near_refine\.0\.c2(\..+)?)
+  WARN unused --allow pattern (matched no offender): 'core\\.strategic\\.gru(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'core\\.strategic\\.proj(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'nav_to_str(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'str_goal_head(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'gstr_embed(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'gstr_film(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'core\\.decoder\\.ctx_to_cond(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'core\\.route_head(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'core\\.decoder\\.lat_to_anchor(\\..+)?'
+  WARN unused --allow pattern (matched no offender): 'core\\.decoder\\.lon_to_anchor(\\..+)?'
+  WARN unused --allow pattern (matched no offender): '_map_hires\\.near\\.lift\\.proj(\\..+)?'
+  untrained numel (not allowed): 0..0   allowed: 106953..106953
+  info: 20 trained parameters got grads in only part of the run (see --json-out info.partial_grad)
+VERDICT: PASS
+ZZZGSTOP-DONE rc=0

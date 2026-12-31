@@ -1,0 +1,52 @@
++ C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I F:/TanitAD-scratch/rollhist/lever3/kit/rh_evidence.py --ue-evidence F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/dscale10k/gate/evidence_UE_s1.json --gsuite F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/rollhist/gsuite_result_rh.json --commit 97fe0a56767320dbc5f4b823d67fb07a3209a745 --out C:/Users/Admin/lever3/runs/T6_s1/gate/evidence_T6_s1.json
+ZZ RH-EVIDENCE WRITTEN
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 1949, in writestr
+    dest.write(data)
+    ~~~~~~~~~~^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 1252, in write
+    self._fileobj.write(data)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\lever3\kit\dscale10k_merge.py", line 170, in write_npz_deterministic
+    zf.writestr(zi, b.getvalue())
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 1948, in writestr
+    with self.open(zinfo, mode='w') as dest:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 1289, in close
+    self._zipfile.start_dir = self._fileobj.tell()
+                              ~~~~~~~~~~~~~~~~~~^^
+ValueError: I/O operation on closed file.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1550, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1543, in main
+    bad = mint(a)
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1379, in mint
+    mb, union_md5 = c_merge_problems(a.merge_record)
+                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 723, in c_merge_problems
+    M.merge_v9(inp["v9_corpus"], inp["v9_tenk"], ids, s("v9_labels_union.npz"))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\lever3\kit\dscale10k_merge.py", line 257, in merge_v9
+    write_npz_deterministic(out_npz, out)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\lever3\kit\dscale10k_merge.py", line 159, in write_npz_deterministic
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 1428, in __exit__
+    self.close()
+    ~~~~~~~~~~^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\zipfile\__init__.py", line 2005, in close
+    self.fp.seek(self.start_dir)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+ValueError: I/O operation on closed file.

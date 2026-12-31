@@ -1,0 +1,115 @@
+the marks of H-HACT2-23, arm Uf0 against its twin Tp0; D: 8424 scenes of 75 recordings; open loop, NAVSIM v1.1 PDMS (tier: open loop, never a closed loop claim)
+interval: paired bootstrap over recordings, B 2,000, seed 0, 95 %; one training seed, so it says nothing about another training run
+
+== 1 costs nothing: Tp0 94.20, six cameras 93.95, difference -0.26 [-0.51, -0.00] (passes at least -0.2, lower end at least -0.5)
+   NC     99.23 against   99.21: +0.02 [-0.12, +0.17]
+   DAC    99.10 against   99.23: -0.13 [-0.34, +0.07]
+   TTC    97.12 against   97.06: +0.06 [-0.23, +0.35]
+   C     100.00 against  100.00: +0.00 [+0.00, +0.00]
+   EP     89.85 against   90.38: -0.53 [-0.74, -0.29]  SEPARATED WORSE
+   -> FAIL
+
+== 3 any car: each set loses at most 0.5 points against six (93.95); the mean decides, the interval stands beside
+   today's picture        94.07; loses -0.12 [-0.28, +0.03]
+   three at full width    93.99; loses -0.04 [-0.19, +0.10]
+   F0 L0 R0 B0            93.98; loses -0.04 [-0.15, +0.07]
+   -> pass
+
+== 4 one fails: every case above the planner's own pick (87.74), lower end above 0
+   without F0             87.15; above the planner -0.59 [-2.09, +0.60]
+   without L0             93.32; above the planner +5.58 [+4.42, +6.82]
+   without R0             93.75; above the planner +6.01 [+4.85, +7.31]
+   without L1             93.98; above the planner +6.23 [+5.08, +7.56]
+   without R1             93.93; above the planner +6.19 [+4.99, +7.51]
+   without B0             93.89; above the planner +6.15 [+4.98, +7.48]
+   -> FAIL
+
+== 2 sees around: average precision (AP) of 'a road user stands here now', cells a camera looks towards, pooled over all scenes. Beside and behind = over 60 degrees off the front, distance from the car
+   THE MARK: one question per cell, does a vehicle, a person or a bicycle stand here; AP per band, mean over the three bands. Cones, barriers and other objects are no road users here.
+   3 to 10 m, vehicle and person or bicycle cells with a road user / cells: front 39,507/404,352, side and behind 77,857/633,884; AP front 0.965, side and behind 0.942; 2 s imagined 0.827, nothing moves 0.469
+   10 to 20 m, vehicle and person or bicycle cells with a road user / cells: front 113,299/926,640, side and behind 154,377/1,799,477; AP front 0.937, side and behind 0.857; 2 s imagined 0.733, nothing moves 0.477
+   20 to 30 m, vehicle and person or bicycle cells with a road user / cells: front 118,824/1,162,512, side and behind 106,909/1,468,649; AP front 0.825, side and behind 0.720; 2 s imagined 0.611, nothing moves 0.451
+   road users of now per band (vehicle, person or bicycle, other object; one per scene it stands in):
+     front            3 to 10 m: 2,732, 1,139, 6,296 | 10 to 20 m: 9,988, 6,054, 18,086 | 20 to 30 m: 12,514, 7,752, 20,358
+     side and behind  3 to 10 m: 6,280, 3,556, 13,143 | 10 to 20 m: 14,149, 9,938, 23,882 | 20 to 30 m: 15,270, 8,681, 23,730
+   THE MARK: front 0.909, side and behind 0.839, share of the front 0.923 [0.915, 0.932] (passes at 0.8); 2 s imagined 0.724 against nothing moves 0.466: +0.258 [+0.237, +0.277] (passes with the lower end above 0) -> pass
+   other reading, a question for vehicles and one for persons and bicycles, mean of the two: front 0.763, side and behind 0.687, share of the front 0.899 [0.876, 0.923] (passes at 0.8); 2 s imagined 0.582 against nothing moves 0.406: +0.175 [+0.151, +0.194] (passes with the lower end above 0) -> pass
+   other reading, one question, other objects count too: front 0.894, side and behind 0.820, share of the front 0.917 [0.909, 0.925] (passes at 0.8); 2 s imagined 0.729 against nothing moves 0.530: +0.199 [+0.179, +0.216] (passes with the lower end above 0) -> pass
+   beside, other objects alone: front 0.741, side and behind 0.618, share of the front 0.834 [0.811, 0.853] (passes at 0.8); 2 s imagined 0.634 against nothing moves 0.711: -0.077 [-0.097, -0.059] (passes with the lower end above 0) -> FAIL
+   note: 'nothing moves' answers only yes or no per cell, the imagined map grades its answer; AP favours a graded answer
+
+== 5 drives by the picture: 1168 scenes of 75 recordings, the scenes and twins of card H-HACT2-22
+   control: the run as it is repeats the pick of the reading with six cameras in 99.4 % (at least 98 %)
+   as it is                       93.40 points
+   picture of a twin              74.06 points; minus as it is -19.34 [-22.17, -16.40]; other pick 71 %; 4 s goal moved 2.72 m
+   no acceleration, no yaw rate   93.27 points; minus as it is -0.13 [-0.58, +0.27]; other pick 17 %; 4 s goal moved 1.22 m
+   speed +20 %                    93.44 points; minus as it is +0.04 [-0.33, +0.39]; other pick 19 %; 4 s goal moved 2.63 m
+   speed -20 %                    93.03 points; minus as it is -0.37 [-0.81, +0.05]; other pick 23 %; 4 s goal moved 2.72 m
+   speed +20 %: 4 s goal follows by 0.649 [0.622, 0.677] (upper end at most 0.5); pick follows by 0.057
+   speed -20 %: 4 s goal follows by 0.703 [0.678, 0.726] (upper end at most 0.5); pick follows by 0.115
+   BUILT: the two conditions the card's row names (without the two: pass; false speed: FAIL); the card lists the exchange of pictures under 'no marks'
+   no mark, ahead: goal's weight on the PICTURE's driver +0.55 [+0.50, +0.60] (0.53 in Tf0), on the driver whose MOTION it got +0.04 [-0.01, +0.08]
+   no mark, side: goal's weight on the PICTURE's driver +0.81 [+0.75, +0.87], on the driver whose MOTION it got +0.03 [-0.02, +0.07]
+   other reading ('marks 3 and 5 of H-HACT2-22 again' as two marks): mark 3 of that card would pass, so this mark would FAIL
+   -> FAIL
+
+== reported beside, no marks
+   stops picked, of 349 scenes where the driver stops: Uf0, six cameras 66.5 % [61.6, 71.4]; Tp0 61.3 % [56.0, 66.9]; planner alone 72.5 % [67.7, 77.5]
+   scenes in which Tp0's pick hit or came too close to a road user outside today's picture; points of D's mean lost in them:
+     the card's list (from the pack's road users; card: 40 scenes, at most 0.30 points): 40 scenes; Tp0 0.302, six cameras 0.229, today's picture 0.240; six minus twin there +0.07 [+0.03, +0.12]
+     the recount that also looks in the recording (cam_recount.py: 47 scenes, 0.36 points): 47 scenes; Tp0 0.327, six cameras 0.264, today's picture 0.258; six minus twin there +0.06 [+0.02, +0.11]
+   levels against the blind table (turn command and speed, no picture), six cameras:
+   == levels on D: 8424 scenes, 75 recordings
+      place at 10 s, n 8303: off by 8.8 m; table 21.1, same speed straight on 31.7; model minus table -12.26 [-13.11, -11.39]
+      place at 15 s, n 8203: off by 17.1 m; table 36.7, same speed straight on 54.0; model minus table -19.53 [-21.05, -17.98]
+      place at 20 s, n 8079: off by 26.9 m; table 52.0, same speed straight on 75.1; model minus table -25.14 [-27.60, -22.73]
+      place at 30 s, n 7761: off by 48.2 m; table 81.5, same speed straight on 118.3; model minus table -33.32 [-37.21, -29.49]
+      next: n 8167, right 65.6 %, table 47.8 %, difference +17.78 [+14.15, +20.88]; mean over names 63.0 against 41.6, difference +21.48 [+17.84, +24.57]; per name {'follow': (64.9, 46.3, 2049), 'turn left': (63.6, 48.0, 1683), 'turn right': (52.4, 11.5, 1083), 'stop': (71.3, 60.4, 3352)}
+      lat: n 8401, right 93.6 %, table 85.2 %, difference +8.37 [+6.96, +9.86]; mean over names 53.2 against 32.8, difference +20.44 [+18.38, +22.52]; per name {'keep': (96.8, 97.4, 6908), 'turn left': (83.3, 25.2, 928), 'turn right': (86.0, 41.2, 471), 'change left': (0.0, 0.0, 62), 'change right': (0.0, 0.0, 32)}
+      lon: n 8408, right 72.6 %, table 49.3 %, difference +23.33 [+20.87, +25.50]; mean over names 70.0 against 37.1, difference +32.88 [+30.46, +35.06]; per name {'HOLD': (78.8, 0.0, 307), 'CREEP': (69.6, 52.2, 573), 'STOP': (56.6, 41.3, 745), 'FOLLOW': (63.3, 0.0, 919), 'DECELERATE': (61.4, 28.3, 1230), 'ACCELERATE': (81.3, 70.6, 1926), 'KEEP': (79.1, 67.7, 2708)}
+      light: n 7313, right 89.2 %, table 73.3 %, difference +15.89 [+12.23, +19.18]; mean over names 73.8 against 37.6, difference +36.23 [+30.74, +40.86]; per name {'none': (97.9, 95.4, 5369), 'red': (69.7, 17.3, 1390), 'green': (53.8, 0.0, 554)}
+   lane changes: 0 of 94 said right (0 of 94 in Jf0); 'change' said in 0 scenes
+   how far behind is seen (AP of now; share of cells with a road user in brackets, the AP of a blind answer):
+     beside  vehicle            3 to 10 m: 0.943 (0.1059, 353,808 cells) | 10 to 20 m: 0.822 (0.0449, 1,010,880 cells) | 20 to 30 m: 0.627 (0.0322, 454,896 cells) | 30 to 34 m: no road user
+     beside  person or bicycle  3 to 10 m: 0.678 (0.0143, 353,808 cells) | 10 to 20 m: 0.507 (0.0098, 1,010,880 cells) | 20 to 30 m: 0.270 (0.0032, 454,896 cells) | 30 to 34 m: no road user
+     behind  vehicle            3 to 10 m: 0.963 (0.1228, 280,076 cells) | 10 to 20 m: 0.907 (0.1164, 788,597 cells) | 20 to 30 m: 0.763 (0.0801, 1,013,753 cells) | 30 to 34 m: 0.639 (0.0671, 386,957 cells)
+     behind  person or bicycle  3 to 10 m: 0.607 (0.0057, 280,076 cells) | 10 to 20 m: 0.517 (0.0108, 788,597 cells) | 20 to 30 m: 0.387 (0.0102, 1,013,753 cells) | 30 to 34 m: 0.299 (0.0099, 386,957 cells)
+   the four families on R1 and the rows on room to the road user ahead: READ_FAM files of the chain, not here
+
+== every row separated worse than Tp0, every set of cameras and every term (zero = share of scenes scored 0, human_m = metres from the driver at 4 s: higher is worse)
+   six cameras              EP            89.85 against    90.38: -0.53 [-0.74, -0.29]
+   six cameras              PDMS          93.95 against    94.20: -0.26 [-0.51, -0.00]
+   six cameras              command       93.72 against    94.17: -0.45 [-0.86, -0.04]
+   today's picture          EP            90.00 against    90.38: -0.38 [-0.60, -0.13]
+   today's picture          command       93.75 against    94.17: -0.41 [-0.80, -0.04]
+   three at full width      EP            89.95 against    90.38: -0.44 [-0.65, -0.20]
+   three at full width      command       93.72 against    94.17: -0.45 [-0.86, -0.07]
+   F0 L0 R0 B0              EP            89.95 against    90.38: -0.43 [-0.64, -0.20]
+   F0 L0 R0 B0              command       93.69 against    94.17: -0.48 [-0.84, -0.13]
+   without F0               NC            97.34 against    99.21: -1.87 [-2.38, -1.36]
+   without F0               DAC           95.05 against    99.23: -4.18 [-6.00, -2.66]
+   without F0               TTC           93.59 against    97.06: -3.47 [-4.34, -2.57]
+   without F0               EP            82.83 against    90.38: -7.55 [-9.37, -6.07]
+   without F0               PDMS          87.15 against    94.20: -7.05 [-8.89, -5.53]
+   without F0               zero           7.23 against     1.53: +5.70 [+4.14, +7.57]
+   without F0               direction     94.57 against    97.86: -3.29 [-5.25, -1.73]
+   without F0               human_m        2.21 against     2.12: +0.09 [+0.00, +0.17]
+   without L0               DAC           98.68 against    99.23: -0.55 [-0.84, -0.29]
+   without L0               EP            89.19 against    90.38: -1.19 [-1.54, -0.86]
+   without L0               PDMS          93.32 against    94.20: -0.88 [-1.23, -0.57]
+   without L0               zero           2.14 against     1.53: +0.61 [+0.31, +0.93]
+   without L0               command       93.41 against    94.17: -0.75 [-1.20, -0.31]
+   without R0               DAC           98.99 against    99.23: -0.24 [-0.48, -0.01]
+   without R0               EP            89.68 against    90.38: -0.71 [-1.00, -0.44]
+   without R0               PDMS          93.75 against    94.20: -0.46 [-0.76, -0.18]
+   without R0               zero           1.79 against     1.53: +0.26 [+0.01, +0.55]
+   without L1               EP            89.91 against    90.38: -0.47 [-0.68, -0.23]
+   without L1               command       93.65 against    94.17: -0.51 [-0.86, -0.16]
+   without R1               EP            89.84 against    90.38: -0.55 [-0.76, -0.32]
+   without R1               PDMS          93.93 against    94.20: -0.27 [-0.52, -0.03]
+   without R1               command       93.62 against    94.17: -0.55 [-0.96, -0.14]
+   without B0               EP            89.85 against    90.38: -0.53 [-0.74, -0.32]
+   without B0               PDMS          93.89 against    94.20: -0.31 [-0.56, -0.06]
+   without B0               command       93.72 against    94.17: -0.45 [-0.86, -0.04]
+
+ZZSIXREAD 1:FAIL 2:pass 3:pass 4:FAIL 5:FAIL | SIX CAMERAS WORK: NO | DOES NOT LEAN ON THE DRIVER'S ACTION: NO | ADOPT: NO

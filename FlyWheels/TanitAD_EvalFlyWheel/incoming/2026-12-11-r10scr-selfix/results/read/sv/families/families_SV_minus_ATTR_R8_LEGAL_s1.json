@@ -1,0 +1,269 @@
+{
+ "_label": "R10-SCR (sv) minus attr (blended) navtest R8_LEGAL_s1 step 21837 (B_POD)",
+ "direction": "SV_R8_LEGAL_s1 - ATTR_R8_LEGAL_s1",
+ "n_tokens": 12146,
+ "n_log_clusters": 136,
+ "tier": "NavSim v1 open loop, single query per scene (the families' T1 stamp is the harness tier of a model-own plan)",
+ "dt_s": 0.5,
+ "seam_a": "C:\\Users\\Admin\\r10attr_dev\\WA\\r10read\\r10scr_attr\\navtest\\ra\\bridge_navtest\\seam_R8_LEGAL_s1.npz",
+ "seam_b": "C:\\Users\\Admin\\r10attr_dev\\WA_selfix\\sv\\r10read\\r10scr_selfix_sv\\navtest\\sv\\bridge_navtest\\seam_R8_LEGAL_s1.npz",
+ "means": {
+  "ATTR_R8_LEGAL_s1": {
+   "ade_m": 0.724385,
+   "fde_m": 1.764776,
+   "LON_speed_mae_mps": 0.414013,
+   "LON_along_mae_m": 0.596054,
+   "LON_accel_mae_mps2": 0.339408,
+   "LAT_cross_mae_m": 0.263488,
+   "LAT_heading_mae_deg": 2.047416,
+   "LAT_yaw_rate_mae_radps": 0.033473,
+   "TAC_traj_lat_correct": 0.935452,
+   "TAC_traj_lon_correct": 0.824304,
+   "LAT_curvature_mae_1pm": 0.011271,
+   "LAT_yaw_rate_mae_masked_radps": 0.033473
+  },
+  "SV_R8_LEGAL_s1": {
+   "ade_m": 0.72525,
+   "fde_m": 1.766923,
+   "LON_speed_mae_mps": 0.414151,
+   "LON_along_mae_m": 0.596127,
+   "LON_accel_mae_mps2": 0.339551,
+   "LAT_cross_mae_m": 0.264479,
+   "LAT_heading_mae_deg": 2.05831,
+   "LAT_yaw_rate_mae_radps": 0.033563,
+   "TAC_traj_lat_correct": 0.935287,
+   "TAC_traj_lon_correct": 0.824304,
+   "LAT_curvature_mae_1pm": 0.011294,
+   "LAT_yaw_rate_mae_masked_radps": 0.033563
+  }
+ },
+ "paired": {
+  "direction": "SV_R8_LEGAL_s1 - ATTR_R8_LEGAL_s1",
+  "tier": "T1 minus T1",
+  "estimator": "paired_episode_cluster_bootstrap",
+  "yaw_rate_cell": "LAT_yaw_rate_mae_radps = per-window mean of |yaw_rate_pred - yaw_rate_gt| (rad/s) over the step PAIRS where pred.pair_valid AND gt.pair_valid (four_families' own mask, as in four_families.lateral); NaN for a window with no valid pair, dropped and counted as n_dropped_nonfinite. Masked since 2026-09-26; before that it averaged EVERY pair, including steps with no path tangent.",
+  "families": {
+   "ADE": {
+    "ade_m": {
+     "delta": 0.0009,
+     "lo": 0.0003,
+     "hi": 0.0016,
+     "ci95": 0.0006,
+     "p_delta_gt0": 1.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "fde_m": {
+     "delta": 0.0021,
+     "lo": 0.0008,
+     "hi": 0.0038,
+     "ci95": 0.0015,
+     "p_delta_gt0": 0.9995,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    }
+   },
+   "longitudinal": {
+    "LON_speed_mae_mps": {
+     "delta": 0.0001,
+     "lo": -0.0002,
+     "hi": 0.0005,
+     "ci95": 0.0004,
+     "p_delta_gt0": 0.7595,
+     "separated": false,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LON_along_mae_m": {
+     "delta": 0.0001,
+     "lo": -0.0002,
+     "hi": 0.0003,
+     "ci95": 0.0002,
+     "p_delta_gt0": 0.7295,
+     "separated": false,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LON_accel_mae_mps2": {
+     "delta": 0.000144,
+     "lo": 5e-06,
+     "hi": 0.000334,
+     "ci95": 0.000165,
+     "p_delta_gt0": 0.979,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "display_dp": 6,
+     "display_note": "rendered at 6 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+     "n_dropped_nonfinite": 0
+    }
+   },
+   "lateral": {
+    "LAT_cross_mae_m": {
+     "delta": 0.001,
+     "lo": 0.0003,
+     "hi": 0.0019,
+     "ci95": 0.0008,
+     "p_delta_gt0": 1.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LAT_heading_mae_deg": {
+     "delta": 0.0109,
+     "lo": 0.0025,
+     "hi": 0.0214,
+     "ci95": 0.0095,
+     "p_delta_gt0": 0.9965,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12103,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 43
+    },
+    "LAT_yaw_rate_mae_radps": {
+     "delta": 9e-05,
+     "lo": 2e-05,
+     "hi": 0.00018,
+     "ci95": 8e-05,
+     "p_delta_gt0": 0.9985,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11964,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "display_dp": 5,
+     "display_note": "rendered at 5 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+     "n_dropped_nonfinite": 182
+    },
+    "LAT_curvature_mae_1pm": {
+     "delta": 2.3e-05,
+     "lo": 2e-06,
+     "hi": 5.2e-05,
+     "ci95": 2.5e-05,
+     "p_delta_gt0": 0.9885,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11964,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "display_dp": 6,
+     "display_note": "rendered at 6 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+     "n_dropped_nonfinite": 182
+    },
+    "LAT_yaw_rate_mae_masked_radps": {
+     "delta": 9e-05,
+     "lo": 2e-05,
+     "hi": 0.00018,
+     "ci95": 8e-05,
+     "p_delta_gt0": 0.9985,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11964,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "display_dp": 5,
+     "display_note": "rendered at 5 dp, not the usual 4: at 4 dp the printed interval would have contradicted separated=True. The extra digits are a RENDERING fix, not extra precision \u2014 the estimator and the separation test are unchanged.",
+     "n_dropped_nonfinite": 182
+    }
+   },
+   "tactical": {
+    "TAC_traj_lat_correct": {
+     "delta": -0.0002,
+     "lo": -0.0004,
+     "hi": 0.0,
+     "ci95": 0.0002,
+     "p_delta_gt0": 0.0,
+     "separated": false,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "TAC_traj_lon_correct": {
+     "delta": 0.0,
+     "lo": -0.0003,
+     "hi": 0.0003,
+     "ci95": 0.0003,
+     "p_delta_gt0": 0.4115,
+     "separated": false,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    }
+   }
+  }
+ },
+ "unavailable": {
+  "strategic": {
+   "status": "UNAVAILABLE",
+   "n": 12146,
+   "reason": "NavSim scores no strategic decision and the refcv8 NavSim bridge exports no strategic output; the PhysicalAI battery carries the strategic family"
+  },
+  "longitudinal.distance_keeping": {
+   "status": "UNAVAILABLE",
+   "n": 12146,
+   "reason": "no lead-agent track on the NavSim bridge (taniteval/adapters/navsim.py lead_block); a WORK ITEM, not a pass"
+  }
+ },
+ "controls": {
+  "P1_self_pair_zero": true,
+  "P2_human_analytic": {
+   "errors": {
+    "ade_m": 0.0,
+    "fde_m": 0.0,
+    "LON_speed_mae_mps": 0.0,
+    "LON_along_mae_m": 0.0,
+    "LON_accel_mae_mps2": 0.0,
+    "LAT_cross_mae_m": 0.0,
+    "LAT_heading_mae_deg": 0.0,
+    "LAT_yaw_rate_mae_radps": 0.0,
+    "LAT_curvature_mae_1pm": 0.0,
+    "LAT_yaw_rate_mae_masked_radps": 0.0
+   },
+   "agreements": {
+    "TAC_traj_lat_correct": 1.0,
+    "TAC_traj_lon_correct": 1.0
+   },
+   "pass": true
+  },
+  "P3_same_gt": true,
+  "all_pass": true
+ },
+ "status": "OK"
+}

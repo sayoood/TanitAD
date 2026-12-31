@@ -1,0 +1,1235 @@
+{
+ "all three against Tp0 alone": {
+  "NC": [
+   0.166,
+   0.065,
+   0.277
+  ],
+  "DAC": [
+   0.059,
+   -0.068,
+   0.195
+  ],
+  "TTC": [
+   0.356,
+   0.198,
+   0.515
+  ],
+  "C": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "EP": [
+   -1.136,
+   -1.318,
+   -0.968
+  ],
+  "PDMS": [
+   -0.268,
+   -0.389,
+   -0.154
+  ],
+  "direction": [
+   0.047,
+   -0.062,
+   0.163
+  ]
+ },
+ "Tf0 and Tf1 together against their mean alone": {
+  "NC": [
+   0.22,
+   0.1,
+   0.349
+  ],
+  "DAC": [
+   0.148,
+   0.021,
+   0.288
+  ],
+  "TTC": [
+   0.487,
+   0.3,
+   0.672
+  ],
+  "C": [
+   -0.018,
+   -0.046,
+   0.0
+  ],
+  "EP": [
+   -0.995,
+   -1.205,
+   -0.791
+  ],
+  "PDMS": [
+   -0.098,
+   -0.282,
+   0.078
+  ],
+  "direction": [
+   0.107,
+   -0.027,
+   0.255
+  ]
+ },
+ "all three against Tp0's best form (B with its own goal plans)": {
+  "NC": [
+   0.071,
+   -0.045,
+   0.187
+  ],
+  "DAC": [
+   -0.012,
+   -0.142,
+   0.123
+  ],
+  "TTC": [
+   0.083,
+   -0.103,
+   0.291
+  ],
+  "C": [
+   0.0,
+   -0.032,
+   0.036
+  ],
+  "EP": [
+   -1.218,
+   -1.543,
+   -0.923
+  ],
+  "PDMS": [
+   -0.47,
+   -0.684,
+   -0.274
+  ],
+  "direction": [
+   -0.19,
+   -0.386,
+   -0.008
+  ]
+ },
+ "Tp0 alone here against its best form": {
+  "NC": [
+   -0.095,
+   -0.195,
+   -0.012
+  ],
+  "DAC": [
+   -0.071,
+   -0.268,
+   0.1
+  ],
+  "TTC": [
+   -0.273,
+   -0.468,
+   -0.076
+  ],
+  "C": [
+   0.0,
+   -0.032,
+   0.036
+  ],
+  "EP": [
+   -0.082,
+   -0.343,
+   0.158
+  ],
+  "PDMS": [
+   -0.202,
+   -0.421,
+   0.009
+  ],
+  "direction": [
+   -0.237,
+   -0.457,
+   -0.057
+  ]
+ },
+ "families": {
+  "all three against Tp0 alone": {
+   "STRATEGIC": {
+    "status": "PARTIAL",
+    "n": 2089,
+    "n_scored": 2089,
+    "n_no_logged_future": 0,
+    "n_no_command": 0,
+    "n_logs": 30,
+    "n_turn_active": 645,
+    "command_counts": {
+     "LEFT": 483,
+     "STRAIGHT": 1444,
+     "RIGHT": 162
+    },
+    "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+    "estimator": "the reader's paired log-cluster bootstrap (`taniteval/adapters/navsim_ci.py`, B 2000, seed 0, alpha 0.05): 'would another draw of LOGS say this?' only; training variance (RL-s1) and inference variance (the two seeds) are not measured by it; REPORT-ONLY, no clause of the card reads these cells",
+    "paused": false,
+    "metrics": {
+     "s_dec_adherent_turn_active": {
+      "status": "OK",
+      "delta": -0.0062,
+      "lo": -0.016,
+      "hi": 0.0,
+      "width": 0.016,
+      "n_clusters": 17,
+      "n_units": 645,
+      "separated_better": false,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "fraction of turn-active tokens",
+      "n": 645,
+      "direction": "delta > 0: the RL arm is higher (better)",
+      "base_mean": 0.9751937984496124,
+      "rl_mean": 0.9689922480620154
+     },
+     "s_goal_endpoint_error_m": {
+      "status": "OK",
+      "delta": 0.296,
+      "lo": 0.2038,
+      "hi": 0.3687,
+      "width": 0.16490000000000002,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": true,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "m",
+      "n": 2089,
+      "direction": "delta > 0: the RL arm is closer to the logged future (smaller error)",
+      "base_mean_error": 8.35394050498886,
+      "rl_mean_error": 8.057935181217351
+     }
+    },
+    "descriptive": {
+     "s_goal_lateral_offset_m": {
+      "status": "OK",
+      "delta": -0.0883,
+      "lo": -0.1481,
+      "hi": -0.0371,
+      "width": 0.11100000000000002,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "m (+ = toward the commanded side)",
+      "n": 2089,
+      "separated": true,
+      "direction": "rl - base; descriptive, no better / worse reading",
+      "base_mean": 1.9529010737182797,
+      "rl_mean": 1.864566764062987
+     },
+     "s_goal_route_progress_token_ratio": {
+      "status": "OK",
+      "delta": -0.0391,
+      "lo": -0.0501,
+      "hi": -0.0262,
+      "width": 0.023899999999999998,
+      "n_clusters": 30,
+      "n_units": 2026,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "plan arc / logged arc",
+      "n": 2026,
+      "separated": true,
+      "direction": "rl - base; descriptive, no better / worse reading",
+      "base_mean": 1.4673421191254172,
+      "rl_mean": 1.428217534565222
+     },
+     "route_progress_ratio_of_sums": {
+      "base": 1.460727464544779,
+      "rl": 1.4372643532880787,
+      "note": "REFe's headline form (ratio of sums over the scored tokens); a point value, no interval"
+     }
+    },
+    "human_ceiling": {
+     "s_dec_turn_active_adherence": 0.8465116279069768,
+     "n": 645,
+     "note": "the logged human future labelled by the same labeller; the command is a route intent, so this is not 1.0 in general"
+    },
+    "note": "delta > 0 means the RL arm's adherence is higher / its error smaller; REPORT-ONLY, no clause of the card reads this family; the signed lateral offset and the route-progress ratio have no better / worse direction and are descriptive",
+    "s_goal_heading_err_rad": {
+     "status": "UNAVAILABLE",
+     "reason": "UNAVAILABLE: the dump holds the pick's plan as xy only (feat_plan [8,2]); the instrument's S_GOAL heading error needs the plan's own heading (the A7-repaired last heading of the NAVSIM seam)",
+     "n": 2089
+    }
+   },
+   "LONGITUDINAL": {
+    "status": "COMPUTED",
+    "n": 2089,
+    "metrics": {
+     "target_speed_error": {
+      "status": "OK",
+      "delta": 0.0661,
+      "lo": 0.0072,
+      "hi": 0.1173,
+      "width": 0.1101,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": true,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "m/s",
+      "base_mean_error": 3.947264952641894,
+      "rl_mean_error": 3.8811176262865503
+     }
+    },
+    "distance_keeping": {
+     "status": "COMPUTED",
+     "n": 2089,
+     "n_cache_read": 2089,
+     "n_scored": 2089,
+     "n_logs": 30,
+     "n_truncated_agent_lists": 348,
+     "lead_counts": {
+      "slice_has_lead": 1427,
+      "n_no_lead_on_slice_rule": 662,
+      "base_has_lead": 1469,
+      "rl_has_lead": 1458,
+      "slice_has_lead_but_base_lost_it": 56,
+      "slice_has_lead_but_rl_lost_it": 59
+     },
+     "situation_counts": {
+      "a_steady": 76,
+      "b_braking": 161,
+      "c_stopped_queue": 366,
+      "d_cut_in": 507,
+      "e_leaving": 214,
+      "f_unlabelled": 103
+     },
+     "tier": "T1-family, NAVSIM v1.1 non-reactive open loop: the plan is the model's own, the agents are the LOGGED tracks (they do not react to the plan)",
+     "estimator": "the reader's paired log-cluster bootstrap (`taniteval/adapters/navsim_ci.py`, B 2000, seed 0, alpha 0.05): 'would another draw of LOGS say this?' only; training variance (RL-s1) and inference variance (the two seeds) are not measured by it; REPORT-ONLY, no clause of the card reads these cells",
+     "slices": {
+      "all_lead_tokens": {
+       "n": 1427,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.3279,
+         "lo": 0.241,
+         "hi": 0.4029,
+         "width": 0.1619,
+         "n_clusters": 28,
+         "n_units": 1364,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 1364,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 1371,
+         "n_rl": 1368,
+         "n_human": 1390,
+         "base_mean": 9.551977873171893,
+         "rl_mean": 9.903404666048752,
+         "human_mean": 12.449319699976526
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.075,
+         "lo": 0.0477,
+         "hi": 0.0991,
+         "width": 0.051399999999999994,
+         "n_clusters": 28,
+         "n_units": 1291,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 1291,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 1298,
+         "n_rl": 1295,
+         "n_human": 1317,
+         "base_mean": 3.3123374594119195,
+         "rl_mean": 3.3892381103692344,
+         "human_mean": 4.130899881769668
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.2553,
+         "lo": 0.1053,
+         "hi": 0.3742,
+         "width": 0.2689,
+         "n_clusters": 28,
+         "n_units": 1364,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 1364,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 1371,
+         "n_rl": 1368,
+         "n_human": 1390,
+         "base_mean": 7.132600973566915,
+         "rl_mean": 7.354826904528027,
+         "human_mean": 13.113342091537673
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.0818,
+         "lo": 0.0342,
+         "hi": 0.1241,
+         "width": 0.08990000000000001,
+         "n_clusters": 28,
+         "n_units": 1004,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 1004,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 1018,
+         "n_rl": 1017,
+         "n_human": 1052,
+         "base_mean": 4.411100190369493,
+         "rl_mean": 4.502149030050223,
+         "human_mean": 5.043719976424409
+        }
+       }
+      },
+      "a_steady": {
+       "n": 76,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.4576,
+         "lo": 0.2321,
+         "hi": 0.7171,
+         "width": 0.485,
+         "n_clusters": 11,
+         "n_units": 76,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 76,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 76,
+         "n_rl": 76,
+         "n_human": 76,
+         "base_mean": 9.416378571654334,
+         "rl_mean": 9.873941205855308,
+         "human_mean": 13.210379308627395
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.0945,
+         "lo": 0.0351,
+         "hi": 0.1331,
+         "width": 0.098,
+         "n_clusters": 10,
+         "n_units": 74,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 74,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 74,
+         "n_rl": 74,
+         "n_human": 74,
+         "base_mean": 1.8988865925791907,
+         "rl_mean": 1.993399561220728,
+         "human_mean": 2.797745194238965
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.7617,
+         "lo": 0.1081,
+         "hi": 1.1719,
+         "width": 1.0637999999999999,
+         "n_clusters": 11,
+         "n_units": 76,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 76,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 76,
+         "n_rl": 76,
+         "n_human": 76,
+         "base_mean": 4.766747864199471,
+         "rl_mean": 5.5284044456843295,
+         "human_mean": 12.232586996685006
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.1628,
+         "lo": 0.0188,
+         "hi": 0.2809,
+         "width": 0.2621,
+         "n_clusters": 11,
+         "n_units": 75,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 75,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 75,
+         "n_rl": 75,
+         "n_human": 76,
+         "base_mean": 3.7345692256464584,
+         "rl_mean": 3.8973970514223324,
+         "human_mean": 3.7022598139420397
+        }
+       }
+      },
+      "b_braking": {
+       "n": 161,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.583,
+         "lo": 0.4487,
+         "hi": 0.7551,
+         "width": 0.3064,
+         "n_clusters": 16,
+         "n_units": 159,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 159,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 159,
+         "n_rl": 159,
+         "n_human": 159,
+         "base_mean": 7.384448310524808,
+         "rl_mean": 7.96740188033265,
+         "human_mean": 9.426658323039614
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.102,
+         "lo": 0.0781,
+         "hi": 0.1256,
+         "width": 0.04749999999999999,
+         "n_clusters": 16,
+         "n_units": 158,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 158,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 158,
+         "n_rl": 158,
+         "n_human": 158,
+         "base_mean": 1.5262153190142789,
+         "rl_mean": 1.6281822228958904,
+         "human_mean": 1.8548029390456986
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.1744,
+         "lo": 0.1149,
+         "hi": 0.2323,
+         "width": 0.1174,
+         "n_clusters": 16,
+         "n_units": 159,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 159,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 159,
+         "n_rl": 159,
+         "n_human": 159,
+         "base_mean": 3.0113210012175715,
+         "rl_mean": 3.185729096527395,
+         "human_mean": 5.278756969763028
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.1232,
+         "lo": 0.0733,
+         "hi": 0.1827,
+         "width": 0.1094,
+         "n_clusters": 15,
+         "n_units": 156,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 156,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 156,
+         "n_rl": 157,
+         "n_human": 158,
+         "base_mean": 3.865605686690242,
+         "rl_mean": 4.0319302520123985,
+         "human_mean": 4.081819160622558
+        }
+       }
+      },
+      "c_stopped_queue": {
+       "n": 366,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.2162,
+         "lo": 0.1314,
+         "hi": 0.3121,
+         "width": 0.1807,
+         "n_clusters": 25,
+         "n_units": 354,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 354,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 354,
+         "n_rl": 355,
+         "n_human": 355,
+         "base_mean": 7.735476773773412,
+         "rl_mean": 8.026188680348403,
+         "human_mean": 9.20072305959229
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.0385,
+         "lo": 0.0162,
+         "hi": 0.0615,
+         "width": 0.0453,
+         "n_clusters": 25,
+         "n_units": 351,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 351,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 351,
+         "n_rl": 352,
+         "n_human": 352,
+         "base_mean": 2.9698308278040395,
+         "rl_mean": 3.0229456163668207,
+         "human_mean": 3.25280784206503
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.0856,
+         "lo": -0.0842,
+         "hi": 0.2943,
+         "width": 0.3785,
+         "n_clusters": 25,
+         "n_units": 354,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 354,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 354,
+         "n_rl": 355,
+         "n_human": 355,
+         "base_mean": 7.496028436459023,
+         "rl_mean": 7.64480987453862,
+         "human_mean": 8.40035747165555
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.1205,
+         "lo": 0.0696,
+         "hi": 0.1792,
+         "width": 0.1096,
+         "n_clusters": 23,
+         "n_units": 233,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 233,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 233,
+         "n_rl": 234,
+         "n_human": 249,
+         "base_mean": 4.559712030578222,
+         "rl_mean": 4.707299202550589,
+         "human_mean": 5.483617913588809
+        }
+       }
+      },
+      "d_cut_in": {
+       "n": 507,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.2867,
+         "lo": 0.1618,
+         "hi": 0.4358,
+         "width": 0.274,
+         "n_clusters": 25,
+         "n_units": 466,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 466,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 471,
+         "n_rl": 469,
+         "n_human": 491,
+         "base_mean": 11.095535039947082,
+         "rl_mean": 11.442865816969503,
+         "human_mean": 13.841495170132879
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.0881,
+         "lo": 0.0586,
+         "hi": 0.1231,
+         "width": 0.0645,
+         "n_clusters": 25,
+         "n_units": 452,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 452,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 457,
+         "n_rl": 455,
+         "n_human": 477,
+         "base_mean": 3.820332784575923,
+         "rl_mean": 3.8995236492967447,
+         "human_mean": 4.496514021422254
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.359,
+         "lo": 0.0269,
+         "hi": 0.6851,
+         "width": 0.6582,
+         "n_clusters": 25,
+         "n_units": 466,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 466,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 471,
+         "n_rl": 469,
+         "n_human": 491,
+         "base_mean": 10.034919997725769,
+         "rl_mean": 10.358530276814474,
+         "human_mean": 14.697529345298483
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.0398,
+         "lo": -0.0136,
+         "hi": 0.0931,
+         "width": 0.1067,
+         "n_clusters": 23,
+         "n_units": 258,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 258,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 270,
+         "n_rl": 267,
+         "n_human": 283,
+         "base_mean": 5.036209887018918,
+         "rl_mean": 5.055800829987908,
+         "human_mean": 5.97157380685406
+        }
+       }
+      },
+      "e_leaving": {
+       "n": 214,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.1124,
+         "lo": -0.1725,
+         "hi": 0.3667,
+         "width": 0.5392,
+         "n_clusters": 21,
+         "n_units": 206,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 206,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 208,
+         "n_rl": 206,
+         "n_human": 206,
+         "base_mean": 11.488824834719768,
+         "rl_mean": 11.534703554571827,
+         "human_mean": 16.10030965379689
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.0277,
+         "lo": -0.0829,
+         "hi": 0.1132,
+         "width": 0.1961,
+         "n_clusters": 21,
+         "n_units": 155,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 155,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 157,
+         "n_rl": 155,
+         "n_human": 155,
+         "base_mean": 6.421319526338452,
+         "rl_mean": 6.506547221046247,
+         "human_mean": 9.404272393474297
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.1055,
+         "lo": -0.1409,
+         "hi": 0.4286,
+         "width": 0.5695,
+         "n_clusters": 21,
+         "n_units": 206,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 206,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 208,
+         "n_rl": 206,
+         "n_human": 206,
+         "base_mean": 6.23317935291959,
+         "rl_mean": 6.1079541125717975,
+         "human_mean": 25.91109985503396
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.0054,
+         "lo": -0.0846,
+         "hi": 0.089,
+         "width": 0.17359999999999998,
+         "n_clusters": 21,
+         "n_units": 181,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 181,
+         "separated": false,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 182,
+         "n_rl": 183,
+         "n_human": 183,
+         "base_mean": 4.7929376541894015,
+         "rl_mean": 4.811764642609611,
+         "human_mean": 5.493532742596305
+        }
+       }
+      },
+      "f_unlabelled": {
+       "n": 103,
+       "underpowered": false,
+       "metrics": {
+        "headway_min_m": {
+         "status": "OK",
+         "delta": 0.8399,
+         "lo": 0.386,
+         "hi": 1.3811,
+         "width": 0.9951,
+         "n_clusters": 12,
+         "n_units": 103,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "m",
+         "n": 103,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 103,
+         "n_rl": 103,
+         "n_human": 103,
+         "base_mean": 8.271439455795301,
+         "rl_mean": 9.111370588472056,
+         "human_mean": 13.81196387160894
+        },
+        "time_gap_min_s": {
+         "status": "OK",
+         "delta": 0.1596,
+         "lo": 0.0638,
+         "hi": 0.2972,
+         "width": 0.23340000000000002,
+         "n_clusters": 12,
+         "n_units": 101,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 101,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 101,
+         "n_rl": 101,
+         "n_human": 101,
+         "base_mean": 1.2010349041188486,
+         "rl_mean": 1.3606342329402603,
+         "human_mean": 1.9090630290487884
+        },
+        "min_ttc_s": {
+         "status": "OK",
+         "delta": 0.4198,
+         "lo": 0.1647,
+         "hi": 0.8101,
+         "width": 0.6454,
+         "n_clusters": 12,
+         "n_units": 103,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 103,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 103,
+         "n_rl": 103,
+         "n_human": 103,
+         "base_mean": 2.5357317188823574,
+         "rl_mean": 2.9555028028882284,
+         "human_mean": 8.953846176511753
+        },
+        "tg2_s": {
+         "status": "OK",
+         "delta": 0.1124,
+         "lo": 0.0769,
+         "hi": 0.146,
+         "width": 0.0691,
+         "n_clusters": 12,
+         "n_units": 101,
+         "n_boot": 2000,
+         "seed": 0,
+         "alpha": 0.05,
+         "unit": "s",
+         "n": 101,
+         "separated": true,
+         "direction": "rl - base; descriptive, no better / worse reading",
+         "n_base": 102,
+         "n_rl": 101,
+         "n_human": 103,
+         "base_mean": 3.0673391084968324,
+         "rl_mean": 3.1822571340325454,
+         "human_mean": 3.0971019635153634
+        }
+       }
+      }
+     },
+     "note": "delta = rl - base on the tokens where BOTH picks have the metric; descriptive (the card names no better / worse direction for headway or time gap); the human's value on the same tokens is the reference; n < 50 is UNDERPOWERED and decides nothing"
+    },
+    "note": "delta > 0 means the RL arm's error is smaller",
+    "human_plan": "gt_future: the dump's logged human future (the export's human_future_poses, x y of [8, 3], ego rear-axle frame, 0.5 s knots; the frame check compares it with the NAVSIM log), on the tokens where gt_future_present holds in both arms"
+   },
+   "LATERAL": {
+    "status": "COMPUTED",
+    "n": 2089,
+    "metrics": {
+     "cross_track_error": {
+      "status": "OK",
+      "delta": 0.0973,
+      "lo": 0.0595,
+      "hi": 0.1449,
+      "width": 0.0854,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": true,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "m",
+      "base_mean_error": 2.2265251352640267,
+      "rl_mean_error": 2.1292362573820403
+     },
+     "heading_error": {
+      "status": "OK",
+      "delta": -0.1507,
+      "lo": -0.7498,
+      "hi": 0.3565,
+      "width": 1.1063,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": false,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "deg",
+      "base_mean_error": 26.418654270614073,
+      "rl_mean_error": 26.56936916439812
+     },
+     "yaw_rate_error": {
+      "status": "OK",
+      "delta": 0.0015,
+      "lo": 0.0004,
+      "hi": 0.0026,
+      "width": 0.0021999999999999997,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": true,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "rad/s",
+      "base_mean_error": 0.05942243697133794,
+      "rl_mean_error": 0.05791668360831888
+     },
+     "curvature_error": {
+      "status": "OK",
+      "delta": -0.0004,
+      "lo": -0.0009,
+      "hi": 0.0002,
+      "width": 0.0011,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": false,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "1/m",
+      "base_mean_error": 0.021722954214603372,
+      "rl_mean_error": 0.02207803944133626
+     }
+    },
+    "note": "delta > 0 means the RL arm's error is smaller; yaw rate and curvature masked on segments < 0.25 m",
+    "human_plan": "gt_future: the dump's logged human future (the export's human_future_poses, x y of [8, 3], ego rear-axle frame, 0.5 s knots; the frame check compares it with the NAVSIM log), on the tokens where gt_future_present holds in both arms"
+   },
+   "TACTICAL": {
+    "status": "COMPUTED",
+    "n": 2089,
+    "metrics": {
+     "lateral_decision": {
+      "status": "OK",
+      "delta": 1.101,
+      "lo": 0.35,
+      "hi": 1.9652,
+      "width": 1.6152000000000002,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": true,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "points of accuracy",
+      "base_accuracy": 86.59645763523217,
+      "rl_accuracy": 87.69746290090953,
+      "confusion_rows_executed_cols_selected": {
+       "base": [
+        [
+         177,
+         9,
+         0
+        ],
+        [
+         72,
+         1176,
+         192
+        ],
+        [
+         0,
+         7,
+         456
+        ]
+       ],
+       "rl": [
+        [
+         177,
+         9,
+         0
+        ],
+        [
+         69,
+         1199,
+         172
+        ],
+        [
+         0,
+         7,
+         456
+        ]
+       ]
+      }
+     },
+     "longitudinal_decision": {
+      "status": "OK",
+      "delta": 0.0479,
+      "lo": -0.1794,
+      "hi": 0.2451,
+      "width": 0.4245,
+      "n_clusters": 30,
+      "n_units": 2089,
+      "separated_better": false,
+      "separated_worse": false,
+      "n_boot": 2000,
+      "seed": 0,
+      "alpha": 0.05,
+      "unit": "points of accuracy",
+      "base_accuracy": 98.03733843944471,
+      "rl_accuracy": 98.08520823360459,
+      "confusion_rows_executed_cols_selected": {
+       "base": [
+        [
+         129,
+         14
+        ],
+        [
+         27,
+         1919
+        ]
+       ],
+       "rl": [
+        [
+         130,
+         13
+        ],
+        [
+         27,
+         1919
+        ]
+       ]
+      }
+     }
+    },
+    "note": "delta > 0 means the RL arm's pick matches the executed manoeuvre more often; thresholds are sealed in PREREG_R10RL v2.1",
+    "human_plan": "gt_future: the dump's logged human future (the export's human_future_poses, x y of [8, 3], ego rear-axle frame, 0.5 s knots; the frame check compares it with the NAVSIM log), on the tokens where gt_future_present holds in both arms"
+   }
+  }
+ },
+ "marks": {
+  "1 TOGETHER IS BETTER": false,
+  "2 THE RECIPE ITSELF": false,
+  "3 WORTH CARRYING ON": false
+ },
+ "control": {
+  "Tp0|P": 1.0,
+  "Tp0|B": 1.0,
+  "Tf0|P": 1.0,
+  "Tf0|B": 1.0,
+  "Tf1|P": 1.0,
+  "Tf1|B": 1.0
+ },
+ "price": {
+  "all three": 2.6,
+  "Tf0 and Tf1": 4.5,
+  "Tp0": 0.9,
+  "Tf0": 3.4,
+  "Tf1": 0.9
+ },
+ "table": {
+  "all three": {
+   "0.0": 95.49733455056149,
+   "0.3": 95.7956644904819,
+   "0.6": 95.728016571007,
+   "0.9": 95.76724614226993,
+   "1.2": 95.8452507362509,
+   "1.6": 95.81010401681677,
+   "2.0": 95.91393324938691,
+   "2.6": 95.93041316328656,
+   "3.4": 95.88536949418409,
+   "4.5": 95.73151615757548
+  },
+  "Tf0 and Tf1": {
+   "0.0": 95.60543812700811,
+   "0.3": 95.63803753062301,
+   "0.6": 95.61588553524824,
+   "0.9": 95.67191623364107,
+   "1.2": 95.79165902696711,
+   "1.6": 95.79799723909083,
+   "2.0": 95.83881761387136,
+   "2.6": 95.8620014366102,
+   "3.4": 95.88434893583803,
+   "4.5": 95.88632888233612
+  },
+  "Tp0": {
+   "0.0": 95.54089003246862,
+   "0.3": 95.73443299235197,
+   "0.6": 95.77630466884243,
+   "0.9": 95.79232288249584,
+   "1.2": 95.7528875008028,
+   "1.6": 95.73555189883746,
+   "2.0": 95.73174860938916,
+   "2.6": 95.6837862324031,
+   "3.4": 95.70817720880295,
+   "4.5": 95.74966121637947
+  },
+  "Tf0": {
+   "0.0": 95.5833148027562,
+   "0.3": 95.6467427673552,
+   "0.6": 95.53962545851326,
+   "0.9": 95.58891361614668,
+   "1.2": 95.74687736352911,
+   "1.6": 95.74707654202709,
+   "2.0": 95.74309610548451,
+   "2.6": 95.75945091691955,
+   "3.4": 95.80488450467368,
+   "4.5": 95.77607937883546
+  },
+  "Tf1": {
+   "0.0": 95.32639674268138,
+   "0.3": 95.57755684998116,
+   "0.6": 95.68318761154018,
+   "0.9": 95.806499242483,
+   "1.2": 95.67106957448543,
+   "1.6": 95.65593889689015,
+   "2.0": 95.68206934876251,
+   "2.6": 95.64927480657153,
+   "3.4": 95.64303522886452,
+   "4.5": 95.70533843588863
+  }
+ }
+}

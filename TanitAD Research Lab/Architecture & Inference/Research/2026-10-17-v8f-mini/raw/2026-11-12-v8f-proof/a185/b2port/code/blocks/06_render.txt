@@ -1,0 +1,85 @@
+def inputs_problems(check_sha=True):
+    """Every pinned input exists on box 2 and hashes to its pin (the pod's push_state values); the cache manifest is the pod's, byte for byte."""
+    bad = []
+    for rel, h in INPUT_PINS.items():
+        f = f"{ROOT}/{rel}"
+        if not os.path.isfile(f):
+            bad.append("missing " + rel)
+        elif check_sha and sha_f(f) != h:
+            bad.append("sha256 differs " + rel)
+    if not os.path.isfile(CACHE_MANIFEST):
+        bad.append("missing cache manifest")
+    elif sha_f(CACHE_MANIFEST) != CACHE_MANIFEST_SHA:
+        bad.append("cache manifest sha256 differs from the pod's")
+    return bad
+
+
+def render():
+    bad, man, _ = tree_state()
+    if bad:
+        stop(f"tree_a184 differs from its expected tree: {bad[:5]}")
+    wb = w_problems_now()
+    if wb:
+        stop(f"W is not the card's: {wb}")
+    need = {r for r in NAMES if SPEC[r]["c1"]}
+    if not (need <= set(PROBE) and need <= set(WSTR) and need <= set(PPATH)):
+        stop(f"PROBES_B2PORT.json lacks run keys {sorted(need - (set(PROBE) & set(WSTR) & set(PPATH)))}")
+    ip = inputs_problems()
+    if ip:
+        stop(f"inputs: {ip}")
+    os.makedirs(RUN + "/argv", exist_ok=True)
+    rec = {"tree_manifest_sha256": man, "runs": {}}
+    av = {}
+    for r in NAMES:
+        key = SPEC[r]["src"]
+        pod = json.load(open(f"{SRC_ARGV}/{key}.argv.json"))["argv"]
+        if argv_sha(pod) != SRC_ARGV_SHA.get(key):
+            stop(f"source argv {key} differs from its pinned sha256")
+        n = render_arm(r, pod)
+        pb = argv_problems(r, pod, n)
+        if pb:
+            stop(f"render {r}: {pb}")
+        json.dump({"run": r, "arm": SPEC[r]["arm"], "base": "RH_s0", "source": key, "argv": n}, open(f"{RUN}/argv/{r}.argv.json", "w"), indent=1)
+        av[r] = n
+        rec["runs"][r] = {"argv_sha256": argv_sha(n), "pod_source": key, "pod_argv_sha256": argv_sha(pod), "differing_tokens_are_paths_only": True,
+                          "n_path_tokens": len(token_diff(pod, n))}
+    cd = card_diff_problems(av)
+    if cd:
+        stop(f"card argv-diff controls: {cd}")
+    json.dump(rec, open(RUN + "/B2_RENDER.json", "w"), indent=1)
+    say(f"rendered {len(NAMES)} argv (token diff to the pod argv = paths only); tree manifest {man[:12]}")
+
+
+def cache_check(sample=150):
+    """Every manifest row has its clip file with the manifest size (10k rows: the row's bytes; corpus rows: repack.src_bytes, the cache_full file); md5 of a deterministic sample of `sample` rows."""
+    import hashlib as _h
+    rows = [json.loads(x) for x in open(CACHE_MANIFEST, encoding="utf-8") if x.strip()]
+    if len(rows) != 14512:
+        stop(f"cache manifest has {len(rows)} rows, not 14512")
+    bad = []
+    for x in rows:
+        f = f"{CACHE_DIR}/train/{x['file']}"
+        want = x["bytes"] if x["repack"]["part"] == "10k" else x["repack"]["src_bytes"]
+        if not os.path.isfile(f) or os.path.getsize(f) != want:
+            bad.append(x["clip"])
+    if bad:
+        stop(f"cache_check: {len(bad)} clips missing or of the wrong size, first {bad[:3]}")
+    k = max(1, len(rows) // sample)
+    for x in rows[::k]:
+        h = _h.md5()
+        with open(f"{CACHE_DIR}/train/{x['file']}", "rb") as fh:
+            for b in iter(lambda: fh.read(1 << 22), b""):
+                h.update(b)
+        want = x["md5"] if x["repack"]["part"] == "10k" else x["repack"]["src_md5"]
+        if h.hexdigest() != want:
+            stop(f"cache_check: md5 of {x['clip']} differs from the manifest")
+    say(f"cache_check ok: {len(rows)} rows by size, {len(rows[::k])} by md5")
+
+
+def w_equal_bad(w_a, w_b):
+    """V2DB_s0 and V2DBb_s0 carry ONE W (one lever, two seeds): the built W of V2DB_s0 over that of V2DBb_s0 is exactly 1 (relative 1e-9)."""
+    if not (finite(w_a) and finite(w_b)) or w_a <= 0 or w_b <= 0:
+        return f"built W not finite/positive: {w_a} {w_b}"
+    return None if abs(w_a / w_b - 1.0) < 1e-9 else f"built W of V2DB_s0 {w_a} != built W of V2DBb_s0 {w_b}"
+
+

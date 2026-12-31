@@ -1,0 +1,538 @@
+{
+ "schema": "tanitad.r10_s3_warm_rehearsal/1",
+ "arm": "f",
+ "ckpt": "C:\\Users\\Admin\\s3rehearse\\a1\\ckpt.pt",
+ "ckpt_md5": "ab27768c25eddeea4c0d39d15589a89d",
+ "a1_step": 12478,
+ "argv_departures": {
+  "synthetic": [
+   "--anchors",
+   "--agent-rig-extrinsics",
+   "--map-hires-class-weights",
+   "--r10-hier-const"
+  ],
+  "sentinel_unread": [
+   "--v2-cache",
+   "--v7-labels",
+   "--eval-cache",
+   "--eval-labels",
+   "--speed-max-sidecar-v6-eval",
+   "--speed-max-sidecar-v6",
+   "--agent-join",
+   "--map-gt-root",
+   "--join3d",
+   "--vis1-sidecar",
+   "--clip-clock-sidecar",
+   "--init-from",
+   "--r8-v9-labels",
+   "--r8-v9-labels-eval",
+   "--nt-token-table",
+   "--r10-str-labels"
+  ],
+  "to_repo": [
+   "--nav-compliance-tau-file",
+   "--join-defect-masks",
+   "--nt-heldout"
+  ],
+  "dropped": [
+   "--trunk-compile"
+  ],
+  "added": [
+   "--device cpu",
+   "--no-trunk-pretrained"
+  ]
+ },
+ "synthetic": {
+  "r10_hier_const": true,
+  "anchors": true,
+  "extrinsics": true,
+  "class_weights": true,
+  "batch": true
+ },
+ "dirs": {
+  "workdir": "C:\\Users\\Admin\\s3rehearse\\out\\_rehearsal_inputs_f"
+ },
+ "build_s": 2.5,
+ "n_params_built": 101219115,
+ "warm": {
+  "admitted": [
+   "r10_tgp"
+  ],
+  "preamble": {
+   "ema_resume": true,
+   "map_dose_ctl": false
+  },
+  "needs_warm_restart": true,
+  "carried_groups_before": {
+   "r10_tgp": false
+  },
+  "proposed_fix_applied": false,
+  "reopened_declared": [
+   "core.strategic.gru",
+   "core.strategic.proj",
+   "nav_to_str",
+   "str_goal_head",
+   "gstr_embed",
+   "gstr_film"
+  ],
+  "warm_resume_s": 0.05,
+  "warm_record": {
+   "schema": "tanitad.refcv10_s3_resume/1",
+   "admitted": [
+    "r10_tgp"
+   ],
+   "n_new_keys": 60,
+   "n_new_keys_by_lever": {
+    "r10_tgp": 60
+   },
+   "optimizer": "re-keyed by position; new + re-opened params fresh (lazy Adam state)",
+   "ema": "new tensors from live init; re-opened tensors from the loaded checkpoint values"
+  },
+  "a_bit_exact": {
+   "n_a1_tensors": 1165,
+   "n_bit_equal": 1165,
+   "max_abs_diff": 0.0,
+   "mismatch": []
+  },
+  "b_missing_keys": {
+   "n_new_keys": 60,
+   "declared_prefixes": {
+    "r10_tgp": [
+     "r10_tgp.",
+     "core.decoder.r10_goal_mod.",
+     "core.decoder.r10_goal_sel."
+    ]
+   },
+   "per_prefix": {
+    "core.decoder.r10_goal_mod.": {
+     "n_keys": 8,
+     "n_params": 21504
+    },
+    "core.decoder.r10_goal_sel.": {
+     "n_keys": 1,
+     "n_params": 1
+    },
+    "r10_tgp.": {
+     "n_keys": 51,
+     "n_params": 599428
+    }
+   },
+   "n_new_param_numel": 620933,
+   "n_new_buffer_numel": 0,
+   "all_inside_declared_union": true,
+   "keys_sample": [
+    "core.decoder.r10_goal_mod.proj.0.bias",
+    "core.decoder.r10_goal_mod.proj.0.weight",
+    "core.decoder.r10_goal_mod.proj.1.bias",
+    "core.decoder.r10_goal_mod.proj.1.weight",
+    "core.decoder.r10_goal_mod.proj.2.bias",
+    "core.decoder.r10_goal_mod.proj.2.weight"
+   ]
+  },
+  "c_strategic": {
+   "n_keys": 14,
+   "per_prefix": {
+    "core.strategic.": 6,
+    "str_goal_head.": 2,
+    "gstr_embed.": 2,
+    "gstr_film.": 2,
+    "nav_to_str.": 2
+   },
+   "n_in_new_keys": 0,
+   "n_bit_equal_to_a1": 14,
+   "trainable_params": 4150787,
+   "n_param_tensors_in_a1_optimizer": 0,
+   "n_param_tensors_built": 14
+  },
+  "d_optimizer": {
+   "n_a1_params": 822,
+   "n_a1_with_state": 819,
+   "exp_avg_equal": 819,
+   "exp_avg_sq_equal": 819,
+   "step_equal": 819,
+   "a1_steps": [
+    12478
+   ],
+   "n_new_params": 86,
+   "new_params_with_state": [],
+   "group_hyperparams_equal_a1": true,
+   "n_opt_state_total": 819
+  },
+  "e_ema": {
+   "n_a1_shadow": 1035,
+   "n_a1_shadow_bit_equal_after_load": 1035,
+   "added": [
+    "core.decoder.r10_goal_mod.proj.0.weight",
+    "core.decoder.r10_goal_mod.proj.0.bias",
+    "core.decoder.r10_goal_mod.proj.1.weight",
+    "core.decoder.r10_goal_mod.proj.1.bias",
+    "core.decoder.r10_goal_mod.proj.2.weight",
+    "core.decoder.r10_goal_mod.proj.2.bias",
+    "core.decoder.r10_goal_mod.proj.3.weight",
+    "core.decoder.r10_goal_mod.proj.3.bias",
+    "core.decoder.r10_goal_sel.gamma",
+    "r10_tgp.query",
+    "r10_tgp.agent_in.weight",
+    "r10_tgp.agent_in.bias",
+    "r10_tgp.bev_in.weight",
+    "r10_tgp.bev_in.bias",
+    "r10_tgp.cond_in.weight",
+    "r10_tgp.cond_in.bias",
+    "r10_tgp.layers.0.film.proj.weight",
+    "r10_tgp.layers.0.film.proj.bias",
+    "r10_tgp.layers.0.n1.weight",
+    "r10_tgp.layers.0.n1.bias",
+    "r10_tgp.layers.0.n2.weight",
+    "r10_tgp.layers.0.n2.bias",
+    "r10_tgp.layers.0.n3.weight",
+    "r10_tgp.layers.0.n3.bias",
+    "r10_tgp.layers.0.self_attn.in_proj_weight",
+    "r10_tgp.layers.0.self_attn.in_proj_bias",
+    "r10_tgp.layers.0.self_attn.out_proj.weight",
+    "r10_tgp.layers.0.self_attn.out_proj.bias",
+    "r10_tgp.layers.0.cross_attn.in_proj_weight",
+    "r10_tgp.layers.0.cross_attn.in_proj_bias",
+    "r10_tgp.layers.0.cross_attn.out_proj.weight",
+    "r10_tgp.layers.0.cross_attn.out_proj.bias",
+    "r10_tgp.layers.0.ff.0.weight",
+    "r10_tgp.layers.0.ff.0.bias",
+    "r10_tgp.layers.0.ff.2.weight",
+    "r10_tgp.layers.0.ff.2.bias",
+    "r10_tgp.layers.1.film.proj.weight",
+    "r10_tgp.layers.1.film.proj.bias",
+    "r10_tgp.layers.1.n1.weight",
+    "r10_tgp.layers.1.n1.bias",
+    "r10_tgp.layers.1.n2.weight",
+    "r10_tgp.layers.1.n2.bias",
+    "r10_tgp.layers.1.n3.weight",
+    "r10_tgp.layers.1.n3.bias",
+    "r10_tgp.layers.1.self_attn.in_proj_weight",
+    "r10_tgp.layers.1.self_attn.in_proj_bias",
+    "r10_tgp.layers.1.self_attn.out_proj.weight",
+    "r10_tgp.layers.1.self_attn.out_proj.bias",
+    "r10_tgp.layers.1.cross_attn.in_proj_weight",
+    "r10_tgp.layers.1.cross_attn.in_proj_bias",
+    "r10_tgp.layers.1.cross_attn.out_proj.weight",
+    "r10_tgp.layers.1.cross_attn.out_proj.bias",
+    "r10_tgp.layers.1.ff.0.weight",
+    "r10_tgp.layers.1.ff.0.bias",
+    "r10_tgp.layers.1.ff.2.weight",
+    "r10_tgp.layers.1.ff.2.bias",
+    "r10_tgp.norm.weight",
+    "r10_tgp.norm.bias",
+    "r10_tgp.out.weight",
+    "r10_tgp.out.bias",
+    "core.strategic.gru.weight_ih_l0",
+    "core.strategic.gru.weight_hh_l0",
+    "core.strategic.gru.bias_ih_l0",
+    "core.strategic.gru.bias_hh_l0",
+    "core.strategic.proj.weight",
+    "core.strategic.proj.bias",
+    "str_goal_head.weight",
+    "str_goal_head.bias",
+    "gstr_embed.weight",
+    "gstr_embed.bias",
+    "gstr_film.weight",
+    "gstr_film.bias",
+    "nav_to_str.weight",
+    "nav_to_str.bias"
+   ],
+   "n_added": 74,
+   "n_added_declared_new_keys": 60,
+   "n_added_reopened_strategic": 14,
+   "added_equals_every_live_tensor_missing_from_a1_shadow": true,
+   "n_added_equal_live_fresh": 74,
+   "num_updates": 12478,
+   "a1_num_updates": 12478,
+   "n_shadow_after": 1109
+  },
+  "reseed": {
+   "reseed": 1,
+   "step_unchanged": 12478,
+   "seed_unchanged": 0,
+   "perm_head_baseline_sha": "dc15a50c59e50b5b",
+   "perm_head_reseeded_sha": "8307b3e9c5eb8fd8",
+   "perm_differs": true,
+   "second_call_deterministic": true,
+   "stamp": {
+    "schema": "tanitad.r10_s3_run/1",
+    "scheme": "resumable-epoch-sampler/1",
+    "r10_reseed": 1,
+    "from_seed": 0,
+    "from_epoch": 2,
+    "from_batch": 54,
+    "epoch": 2,
+    "skip_batches": 0,
+    "perm_head_sha256_16": {
+     "checkpoint": "dc15a50c59e50b5b",
+     "reseeded": "8307b3e9c5eb8fd8"
+    },
+    "covers": "data order + noise draws; NOT initialisation (A1's weights are inherited)"
+   },
+   "sampler_after": {
+    "seed": 1,
+    "epoch": 2,
+    "skip_batches": 0
+   },
+   "a1_ckpt_has_rng_state": false,
+   "refusals": {
+    "equal_seed": {
+     "refused": true,
+     "by": "SystemExit",
+     "names_the_cause": true,
+     "missing_needles": [],
+     "message": "[r10-s3] --r10-reseed 0 REFUSED: equals the checkpoint's seed -- the data order would not change"
+    },
+    "plain_resume": {
+     "refused": true,
+     "by": "SystemExit",
+     "names_the_cause": true,
+     "missing_needles": [],
+     "message": "[r10-s3] --r10-reseed 1 REFUSED: this launch is a plain resume, not a warm restart. A reseed is declared once, at the warm restart, and recorded; resume the S3 run without the flag"
+    },
+    "fresh_start": {
+     "refused": true,
+     "by": "SystemExit",
+     "names_the_cause": true,
+     "missing_needles": [],
+     "message": "[r10-s3] --r10-reseed 1 REFUSED: there is no checkpoint to restart from (a fresh start has no order to replace)"
+    },
+    "already_reseeded": {
+     "refused": true,
+     "by": "SystemExit",
+     "names_the_cause": true,
+     "missing_needles": [],
+     "message": "[r10-s3] --r10-reseed 1 REFUSED: the checkpoint already records reseed 1"
+    }
+   },
+   "r8_gen": {
+    "build_seed": 20261004,
+    "reseeded_seed": 4850008607571231613,
+    "first_draw_at_N": 0.12917006015777588,
+    "first_draw_at_build_seed": 0.6196727752685547,
+    "differs_from_build_seed": true
+   },
+   "global_streams": {
+    "deterministic_in_N": true,
+    "differs_for_other_N": true,
+    "path": "seed_global_streams (ckpt has no rng)"
+   },
+   "dedicated_r8_gen_touched_by_reseed": true
+  },
+  "red_arms": {
+   "delete_one_a1_key": {
+    "key": "core.decoder.adaln.0.scale_shift_mlp.1.bias",
+    "refused": true,
+    "by": "SystemExit",
+    "names_the_cause": true,
+    "missing_needles": [],
+    "message": "[r10-s3] warm restart REFUSED: unexpected keys [], missing keys outside the declared union ['core.decoder.adaln.0.scale_shift_mlp.1.bias'] (only the groups of ['r10_tgp'] may be absent from A1's ckpt.pt)"
+   },
+   "add_one_undeclared_key": {
+    "key": "core.decoder.undeclared_probe.weight",
+    "refused": true,
+    "by": "SystemExit",
+    "names_the_cause": true,
+    "missing_needles": [],
+    "message": "[r10-s3] warm restart REFUSED: unexpected keys ['core.decoder.undeclared_probe.weight'], missing keys outside the declared union [] (only the groups of ['r10_tgp'] may be absent from A1's ckpt.pt)"
+   },
+   "half_warm_one_tgp_key": {
+    "key": "core.decoder.r10_goal_mod.proj.0.bias",
+    "needs_warm_restart": false,
+    "refused": true,
+    "by": "RuntimeError",
+    "names_the_cause": true,
+    "missing_needles": [],
+    "message": "Error(s) in loading state_dict for RefCV3Model:\n\tMissing key(s) in state_dict: \"core.decoder.r10_goal_mod.proj.0.weight\", \"core.decoder.r10_goal_mod.proj.1.weight\", \"core.decoder.r10_goal_mod.proj.1.bias\", \"core.decoder.r10_goal_mod.proj.2.weight\", \"core.decod"
+   },
+   "control_untouched_state": {
+    "needs_warm_restart": true
+   }
+  }
+ },
+ "step": {
+  "batch_size": 1,
+  "image_hw": [
+   128,
+   576
+  ],
+  "forward_s": 28.8,
+  "backward_s": 218.0,
+  "loss": 263.61407470703125,
+  "terms": {
+   "loss": 263.61407470703125,
+   "traj": 0.8584467172622681,
+   "cls": 0.002282027155160904,
+   "law": 0.0032499581575393677,
+   "route": 1.1088433265686035,
+   "lat": 8.94353199005127,
+   "lon": 2.7750256061553955,
+   "lat_tac": 21.40302276611328,
+   "lon_tac": 0.6405543088912964,
+   "anchor_acc": 1.0,
+   "slot_valid_frac": 1.0,
+   "goal_tac": 11.708605766296387,
+   "goal2s_err_m": 4.366117477416992,
+   "sel_v3": 5.117103099822998,
+   "goal_gate": 0.2687634229660034,
+   "goal_score_absmean": 4.587991714477539,
+   "cascade": 2.256300687789917,
+   "agent": 107.19287872314453,
+   "agent_presence": 0.640747606754303,
+   "agent_cls": 9.728200912475586,
+   "agent_centre": 3.2155849933624268,
+   "agent_size": 20.46146011352539,
+   "agent_yaw": 1.7347009181976318,
+   "agent_layer0": 33.300418853759766,
+   "agent_presence_layer0": 0.789445698261261,
+   "agent_layer1": 37.47102355957031,
+   "agent_presence_layer1": 0.6705104112625122,
+   "agent_layer2": 36.42144012451172,
+   "agent_presence_layer2": 0.640747606754303,
+   "tac_v6": 0.35812821984291077,
+   "tacv6_goal_bce": 0.15142422914505005,
+   "tacv6_goal_conf_bce": 0.08035606145858765,
+   "tacv6_lat_ce": 12.252704620361328,
+   "tacv6_lon_ce": 1.79800283908844,
+   "tacv6_total_weighted": 0.35812821984291077,
+   "tacv6_n_scene_mean": 780.0,
+   "box3d": 114.48713684082031,
+   "box3d_presence": 1.0318273305892944,
+   "box3d_cls": 9.999917984008789,
+   "box3d_centre": 0.9972935318946838,
+   "box3d_size": 23.241167068481445,
+   "box3d_yaw": 1.6815977096557617,
+   "box3d_rates": 0.0,
+   "box3d_occ": 4.223414634907385e-06,
+   "box3d_z": 0.0,
+   "box3d_h": 0.0,
+   "box3d_layer0": 38.89401626586914,
+   "box3d_presence_layer0": 1.2196592092514038,
+   "box3d_layer1": 37.60947799682617,
+   "box3d_presence_layer1": 1.0654151439666748,
+   "box3d_layer2": 37.983638763427734,
+   "box3d_presence_layer2": 1.0318273305892944,
+   "map_hires": 5.390258312225342,
+   "r10_tgp_nll": 39.57347106933594,
+   "r10_tgp": 39.57347106933594,
+   "r10_tgp_tf_frac": 1.0,
+   "r10_tgp_valid_frac": 0.0,
+   "r10_man_tf_frac": 0.0,
+   "r10_str": 0.4823806881904602,
+   "r10_str_bearing": 0.17958450317382812,
+   "r10_str_dist": 0.3027961850166321,
+   "r8_total": 1.4166057109832764,
+   "r8": 1.4166057109832764,
+   "r8_v9_cons": 0.40078863501548767,
+   "r8_v9_mae_lat_c": 0.264340877532959,
+   "r8_v9_mae_lon_c": 0.5220184922218323,
+   "r8_v9_mae_speed": 0.4037085175514221,
+   "r8_cons": 0.048470139503479004,
+   "r8_alloc_l1": 0.8837155103683472,
+   "r8_sat": 3.3609325885772705,
+   "r8_subscore": 0.3486679494380951,
+   "r8_emit_frac": 1.0
+  },
+  "n_terms": 72,
+  "nonfinite_terms": [],
+  "groups": {
+   "tgp_head": {
+    "n_tensors": 51,
+    "n_params": 599428,
+    "grad_abs_sum": 65269.484089016914,
+    "n_tensors_with_grad": 51,
+    "zero_grad_tensors": []
+   },
+   "goal_mod": {
+    "n_tensors": 8,
+    "n_params": 21504,
+    "grad_abs_sum": 0.0,
+    "n_tensors_with_grad": 0,
+    "zero_grad_tensors": [
+     "core.decoder.r10_goal_mod.proj.0.bias",
+     "core.decoder.r10_goal_mod.proj.0.weight",
+     "core.decoder.r10_goal_mod.proj.1.bias",
+     "core.decoder.r10_goal_mod.proj.1.weight",
+     "core.decoder.r10_goal_mod.proj.2.bias",
+     "core.decoder.r10_goal_mod.proj.2.weight",
+     "core.decoder.r10_goal_mod.proj.3.bias",
+     "core.decoder.r10_goal_mod.proj.3.weight"
+    ]
+   },
+   "goal_sel": {
+    "n_tensors": 1,
+    "n_params": 1,
+    "grad_abs_sum": 0.0,
+    "n_tensors_with_grad": 0,
+    "zero_grad_tensors": [
+     "core.decoder.r10_goal_sel.gamma"
+    ]
+   },
+   "strategic_reopened": {
+    "n_tensors": 14,
+    "n_params": 4150787,
+    "grad_abs_sum": 2431.498902797699,
+    "n_tensors_with_grad": 12,
+    "zero_grad_tensors": [
+     "gstr_embed.bias",
+     "gstr_embed.weight"
+    ]
+   },
+   "phi_tac": {
+    "n_tensors": 24,
+    "n_params": 2101504,
+    "grad_abs_sum": 23148.710525989532,
+    "n_tensors_with_grad": 24,
+    "zero_grad_tensors": []
+   },
+   "encoder": {
+    "n_tensors": 316,
+    "n_params": 58231872,
+    "grad_abs_sum": 328057.1549463272,
+    "n_tensors_with_grad": 316,
+    "zero_grad_tensors": []
+   }
+  },
+  "uplink_probe": {
+   "n_phi_outputs": 1,
+   "planner_requires_grad": true,
+   "planner_abs": 0.0,
+   "control_abs": 6188.200900426106,
+   "n_control_params": 178
+  },
+  "l8_terms_to_encoder_abs": 0.0,
+  "total_loss_to_encoder_abs": 328057.1549463272,
+  "control_exact_zero_in_f": {
+   "planner_to_phi_tac": 0.0,
+   "goal_mod_grad": 0.0,
+   "goal_sel_grad": 0.0,
+   "l8_to_encoder": 0.0
+  },
+  "small_build": {
+   "image_hw": [
+    128,
+    576
+   ],
+   "map_hires_extent_m": [
+    60.0,
+    16.0
+   ],
+   "loaded_from_full_size_state": true,
+   "size_dependent_tensors_kept_from_the_small_build": [
+    "_perception.box_dec.mem_pos",
+    "core.agent_head.mem_pos"
+   ],
+   "n_state_tensors": 1225,
+   "full_size_image_hw": [
+    416,
+    1024
+   ],
+   "full_size_map_extent_m": [
+    100,
+    30
+   ]
+  }
+ },
+ "verdict": "PASS",
+ "total_s": 255.7
+}

@@ -1,0 +1,252 @@
+{
+ "arms": {
+  "nav_swap": {
+   "arm": "nav_swap",
+   "b1": {
+    "bad_keys": [
+     "bank",
+     "in::nav_cmd",
+     "out::anchor_traj",
+     "out::sel_idx",
+     "out::sel_score_v3",
+     "out::traj",
+     "pick"
+    ],
+    "exact": false,
+    "internal_max_dev": {
+     "smp::agent_pad": 0.0,
+     "smp::agent_pos": 0.0,
+     "smp::agents": 0.0,
+     "smp::bev": 0.0,
+     "smp::cand_src": 27.0,
+     "smp::cond": 2.1580482721328735,
+     "smp::eps": 0.0,
+     "smp::kv": 0.0,
+     "smp::prior0": 0.0,
+     "smp::prior1": 0.0,
+     "smp::prior2": 0.0,
+     "smp::steps": 0.0,
+     "smp::t_noise": 0.0,
+     "smp::v": 0.0,
+     "smp::v_ms": 0.0,
+     "smp::x0_n": 2.0
+    },
+    "internal_n_tokens_off": {
+     "smp::cand_src": 8,
+     "smp::cond": 8,
+     "smp::x0_n": 8
+    },
+    "max_dev": {
+     "bank": 102.63326358795166,
+     "in::ego_n_past": 0.0,
+     "in::ego_window": 0.0,
+     "in::frames": 0.0,
+     "in::nav_cmd": 1.0,
+     "in::perception_grid": 0.0,
+     "in::perception_valid": 0.0,
+     "in::r8_nav": 0.0,
+     "in::steps": 0.0,
+     "in::v0": 0.0,
+     "in::v_max_ms": 0.0,
+     "in::v_max_valid": 0.0,
+     "out::anchor_traj": 68.08497428894043,
+     "out::ceil_keep": 0.0,
+     "out::r8_emit_keep": 0.0,
+     "out::reach_keep": 0.0,
+     "out::sel_idx": 1.0,
+     "out::sel_score_v3": 9.991680055856705,
+     "out::traj": 6.784576416015625,
+     "pick": "inf"
+    },
+    "n_keys": 20,
+    "n_tokens_off": {
+     "bank": 8,
+     "in::nav_cmd": 8,
+     "out::anchor_traj": 8,
+     "out::sel_idx": 5,
+     "out::sel_score_v3": 8,
+     "out::traj": 8,
+     "pick": 5
+    },
+    "pick_agree": 0.375
+   },
+   "n_tokens": 8,
+   "provenance": {
+    "eval_mode": true,
+    "legal_stamp": true
+   },
+   "raised": null,
+   "verdict": "FAIL"
+  },
+  "no_legal": {
+   "arm": "no_legal",
+   "b1": null,
+   "n_tokens": 8,
+   "provenance": {
+    "eval_mode": true,
+    "legal_stamp": false
+   },
+   "raised": "RlTrainError: [r10-rl-data] model._r8_legal_row is not True: refusing an eval forward without the LEGAL stamp",
+   "verdict": "FAIL"
+  },
+  "train_mode": {
+   "arm": "train_mode",
+   "b1": null,
+   "n_tokens": 8,
+   "provenance": {
+    "eval_mode": false,
+    "legal_stamp": true
+   },
+   "raised": "RlTrainError: [r10-rl-train] the model is in train mode: the LEGAL rows and the deployed ladder exist only in eval mode",
+   "verdict": "FAIL"
+  }
+ },
+ "arms_red": {
+  "nav_swap": true,
+  "no_legal": true,
+  "train_mode": true
+ },
+ "batch16": {
+  "batch": 16,
+  "inputs": {
+   "bad_keys": [],
+   "exact": true,
+   "internal_max_dev": {},
+   "internal_n_tokens_off": {},
+   "max_dev": {
+    "in::ego_n_past": 0.0,
+    "in::ego_window": 0.0,
+    "in::frames": 0.0,
+    "in::nav_cmd": 0.0,
+    "in::perception_grid": 0.0,
+    "in::perception_valid": 0.0,
+    "in::r8_nav": 0.0,
+    "in::steps": 0.0,
+    "in::v0": 0.0,
+    "in::v_max_ms": 0.0,
+    "in::v_max_valid": 0.0
+   },
+   "n_keys": 11,
+   "n_tokens_off": {}
+  },
+  "outputs_recorded": {
+   "barred": false,
+   "internal_max_dev": {
+    "smp::agent_pad": 0.0,
+    "smp::agent_pos": 3.4332275390625e-05,
+    "smp::agents": 6.768852472305298e-06,
+    "smp::bev": 0.00447845458984375,
+    "smp::cand_src": 32.0,
+    "smp::cond": 0.001672983169555664,
+    "smp::eps": 6.078580379486084,
+    "smp::kv": 1.430511474609375e-05,
+    "smp::prior0": 0.0,
+    "smp::prior1": 0.0,
+    "smp::prior2": 0.0,
+    "smp::steps": 0.0,
+    "smp::t_noise": 0.0,
+    "smp::v": 0.0,
+    "smp::v_ms": 0.0,
+    "smp::x0_n": 2.0
+   },
+   "internal_n_tokens_off": {
+    "smp::agent_pos": 64,
+    "smp::agents": 64,
+    "smp::bev": 64,
+    "smp::cand_src": 64,
+    "smp::cond": 64,
+    "smp::eps": 64,
+    "smp::kv": 64,
+    "smp::x0_n": 64
+   },
+   "max_dev": {
+    "bank": 97.98980712890625,
+    "out::anchor_traj": 52.943076610565186,
+    "out::ceil_keep": 0.0,
+    "out::r8_emit_keep": 0.0,
+    "out::reach_keep": 0.0,
+    "out::sel_idx": 1.0,
+    "out::sel_score_v3": 11.184865057468414,
+    "out::traj": 3.633739471435547,
+    "pick": "inf"
+   },
+   "pick_agree": 0.90625
+  },
+  "raised": null
+ },
+ "main": {
+  "arm": "none",
+  "b1": {
+   "bad_keys": [],
+   "exact": true,
+   "internal_max_dev": {
+    "smp::agent_pad": 0.0,
+    "smp::agent_pos": 0.0,
+    "smp::agents": 0.0,
+    "smp::bev": 0.0,
+    "smp::cand_src": 0.0,
+    "smp::cond": 0.0,
+    "smp::eps": 0.0,
+    "smp::kv": 0.0,
+    "smp::prior0": 0.0,
+    "smp::prior1": 0.0,
+    "smp::prior2": 0.0,
+    "smp::steps": 0.0,
+    "smp::t_noise": 0.0,
+    "smp::v": 0.0,
+    "smp::v_ms": 0.0,
+    "smp::x0_n": 0.0
+   },
+   "internal_n_tokens_off": {},
+   "max_dev": {
+    "bank": 0.0,
+    "in::ego_n_past": 0.0,
+    "in::ego_window": 0.0,
+    "in::frames": 0.0,
+    "in::nav_cmd": 0.0,
+    "in::perception_grid": 0.0,
+    "in::perception_valid": 0.0,
+    "in::r8_nav": 0.0,
+    "in::steps": 0.0,
+    "in::v0": 0.0,
+    "in::v_max_ms": 0.0,
+    "in::v_max_valid": 0.0,
+    "out::anchor_traj": 0.0,
+    "out::ceil_keep": 0.0,
+    "out::r8_emit_keep": 0.0,
+    "out::reach_keep": 0.0,
+    "out::sel_idx": 0.0,
+    "out::sel_score_v3": 0.0,
+    "out::traj": 0.0,
+    "pick": 0.0
+   },
+   "n_keys": 20,
+   "n_tokens_off": {},
+   "pick_agree": 1.0
+  },
+  "n_tokens": 64,
+  "provenance": {
+   "eval_mode": true,
+   "legal_stamp": true
+  },
+  "raised": null,
+  "verdict": "PASS"
+ },
+ "main_ok": true,
+ "n_tokens": 64,
+ "problems": [],
+ "provenance": {
+  "device": "cuda",
+  "init_md5": "d5401cb34d28b39d70a5f5bfb3658a7f",
+  "probe_sidecar_sha256": "bac2686f6173c33d02f9af0a3899f8892e5f40e05c004f82d3b559bdbdf20800",
+  "trainer_argv_sha256": "e54405900f5b0f3db271e811fdfc4fcf92346ab13d8fa6ca0c3a9f22533b73b4"
+ },
+ "schema": "r10rl-ktrl/1",
+ "tokens_sha256": "b1379f0bd4099fa2f582a2369a946aab6dc1bd01b02c5f33e5e65253afd7f4ac",
+ "tolerance": {
+  "batch1": "bit-identical: every input and output, max abs deviation exactly 0.0, on all 64 tokens",
+  "batch16_inputs": "bit-identical per item (they do not depend on the batch size)",
+  "batch16_outputs": "RECORDED, NOT BARRED (WPB_TRAINER_PLAN 1.4: start noise is drawn per batch, not per scene seed)"
+ },
+ "verdict": "PASS"
+}

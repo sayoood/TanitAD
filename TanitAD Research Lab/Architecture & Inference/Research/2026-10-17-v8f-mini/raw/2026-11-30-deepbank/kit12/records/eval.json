@@ -1,0 +1,105 @@
+{
+ "item": "eval",
+ "pass": true,
+ "problems": [],
+ "record": {
+  "BS_s0": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/kit12/tmp/bs_records_work/BS_s0_init.pt",
+   "ckpt_sha256": "f2fde9e687a22d9e0166386ca720b71c64b4e1d4f0b449455ba6d2167e513f4b",
+   "built_from": {
+    "n_params": 7477152,
+    "n_head_params": 262657,
+    "fresh_keys": [
+     "along_head.0.bias",
+     "along_head.0.weight",
+     "along_head.2.bias",
+     "along_head.2.weight"
+    ],
+    "t6_ckpt": "C:/Users/Admin/lever3/runs/T6_s0/train/ckpt_last.pt",
+    "t6_ckpt_sha256": "cf58e435ca4e87baa57e4f8b7dbb950a334109d27cb3920bf54350eac535dc38"
+   },
+   "strict_load_ok": true,
+   "cfg_equal_built": true,
+   "n_params": 7477152,
+   "expected_n_params": 7477152,
+   "n_along_head_keys": 4,
+   "n_along_head_params": 262657,
+   "along_head_in_ckpt_cfg": "on",
+   "n_state_mismatch_after_load": 0,
+   "n_windows": 2399,
+   "n_episodes": 141,
+   "grid_sha256": "659c3b65e364ea5de87a4e17d076eba5645df95cdcf39d8abc08caab1b2d594c",
+   "bank_recorded_grid_sha256": "659c3b65e364ea5de87a4e17d076eba5645df95cdcf39d8abc08caab1b2d594c"
+  },
+  "BS_s1": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/kit12/tmp/bs_records_work/BS_s1_init.pt",
+   "ckpt_sha256": "863f8dfd2ae55c160ca809481f9393ca5ac156a5a455759bf2a5d3a67a9688fa",
+   "built_from": {
+    "n_params": 7477152,
+    "n_head_params": 262657,
+    "fresh_keys": [
+     "along_head.0.bias",
+     "along_head.0.weight",
+     "along_head.2.bias",
+     "along_head.2.weight"
+    ],
+    "t6_ckpt": "C:/Users/Admin/lever3/runs/T6_s1/train/ckpt_last.pt",
+    "t6_ckpt_sha256": "6116957552581b880be1ec55e4ef0278ab3360ec35cfeb9c2bcfd70c254a826b"
+   },
+   "strict_load_ok": true,
+   "cfg_equal_built": true,
+   "n_params": 7477152,
+   "expected_n_params": 7477152,
+   "n_along_head_keys": 4,
+   "n_along_head_params": 262657,
+   "along_head_in_ckpt_cfg": "on",
+   "n_state_mismatch_after_load": 0,
+   "n_windows": 2399,
+   "n_episodes": 141,
+   "grid_sha256": "659c3b65e364ea5de87a4e17d076eba5645df95cdcf39d8abc08caab1b2d594c",
+   "bank_recorded_grid_sha256": "659c3b65e364ea5de87a4e17d076eba5645df95cdcf39d8abc08caab1b2d594c"
+  }
+ },
+ "regression": [
+  {
+   "arm": "eval_cfg_differs",
+   "red": true,
+   "problems": [
+    "the eval loader's cfg differs from the trainer's built cfg"
+   ]
+  },
+  {
+   "arm": "eval_grid_one_window_dropped",
+   "red": true,
+   "problems": [
+    "eval grid reads 2398 windows / 141 episodes, expected 2399 / 141",
+    "the eval grid bytes differ from the grid recorded in the bank of record"
+   ]
+  },
+  {
+   "arm": "state_dict_missing_one_key",
+   "red": true,
+   "problems": [
+    "strict load refused a state dict with a missing key"
+   ]
+  },
+  {
+   "arm": "state_dict_without_along_head_refused",
+   "red": true,
+   "problems": [
+    "strict load refused a state dict without the along head"
+   ]
+  },
+  {
+   "arm": "eval_model_without_along_head",
+   "red": true,
+   "problems": [
+    "eval model has 7214495 parameters, expected 7477152",
+    "the eval model does not carry the along head on top of T6's 7,214,495 parameters"
+   ]
+  }
+ ],
+ "tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_bs",
+ "tree_manifest_sha256": "b9ea204628c3ad5717d477239295115efafc8c1cecb9c52138400e7aae72f525",
+ "at": "2026-12-10T19:43:53Z"
+}

@@ -1,0 +1,230 @@
+--- a/stack/tanitad/models/v8f_mini.py
++++ b/stack/tanitad/models/v8f_mini.py
+@@ -157,7 +157,7 @@
+ WM_AUX_OUT = 3
+ WM_AUX_HUBER_DELTA = 0.1                   # in gap / 30 (= 3 m) and rate / 10 (= 1 m/s) units: the card names a Huber and no delta; this is the builder's choice, a module constant, pinned by a test
+ WM_AUX_KEY_PREFIXES = ("wm.aux_heads.",)
+-WM_AUX_CFG_FIELDS = ("wm_aux", "w_wm_aux")  # the cfg fields the export strips (the pinned model class has neither)
++WM_AUX_CFG_FIELDS = ("wm_aux", "w_wm_aux", "wm_aux_ctx")  # the cfg fields the export strips (the pinned model class has none of them)
+ WM_AUX_BATCH_KEYS = ("wmaux_pres", "wmaux_bce_m", "wmaux_gap", "wmaux_near", "wmaux_rate", "wmaux_rate_ok")      # the label tensors [B, hmax] the trainer's ``wmaux_stage`` attaches (equal to ``v8f_mini_data.WM_AUX_BATCH_KEYS``)
+ #: every state-dict key a declared lever may ADD to an older checkpoint's key set (load_init_ckpt: EXACTLY these may be fresh)
+ NEW_LEVER_KEY_PREFIXES = LEVEL_KEY_PREFIXES + LEAD_KEY_PREFIXES + AUX_KEY_PREFIXES + ("e_stok.",) + WM_AUX_KEY_PREFIXES      # PREREG_V8F_OTBAND adds the strategic-token embedding
+@@ -253,6 +253,7 @@
+     aux_cond: str = "add"              # PREREG_LEVELHEAD_A2 (`--aux-cond`): how O reads the head outputs: add (e_level / e_lead ADDED to the ego token, zero-init) | token (ONE extra conditioning token, replaces both additive paths)
+     wm_aux: str = "off"                # PREREG_V8F_PROOF_ADD174 (`--wm-aux`): off = nothing built, no RNG drawn (every earlier arm, bit for bit); lead30 = the per-level auxiliary heads on the encoded and imagined WM states (WM_AUX_MODES)
+     w_wm_aux: float = 0.0              # PREREG_V8F_PROOF_ADD174 (`--w-wm-aux`): the weight of the auxiliary term in the total. Must be > 0 with lead30 and exactly 0.0 with off (checked by the launch gate); fixed by the card's step-0 rule, never tuned
++    wm_aux_ctx: int = 0                # PREREG_V8F_PROOF_ADD177 (`--wm-aux-ctx`): 0 = the auxiliary reads the imagined states of the level loss's own free run (context = the predictor's, 3), the current build; 1 = a second free run at context 1 (the readers' form). Refused with wm_aux off
+     w_level: float = 0.0               # PREREG_V8F_LEVEL (`--w-level`): the weight of Huber(v_hat, logged speed) in the total. Must be > 0 with the head on and exactly 0.0 with it off (checked by the launch gate: a head with no loss, or a weight with no head, is refused)
+ 
+     @property
+@@ -294,6 +295,10 @@
+             raise ValueError(f"wm_aux must be one of {WM_AUX_MODES}, got {self.wm_aux!r}")
+         if not (math.isfinite(self.w_wm_aux) and self.w_wm_aux >= 0.0):
+             raise ValueError(f"w_wm_aux must be a finite number >= 0, got {self.w_wm_aux!r}")
++        if self.wm_aux_ctx not in (0, 1):
++            raise ValueError(f"wm_aux_ctx must be 0 or 1, got {self.wm_aux_ctx!r}")
++        if self.wm_aux_ctx != 0 and self.wm_aux == "off":
++            raise ValueError("wm_aux_ctx 1 with wm_aux off: a lever that is declared and does nothing")
+         if self.hmax < self.hist + self.max_age_s:
+             raise ValueError("hmax must cover hist + max_age_s")
+         if self.window_start != -1 and not 0 <= self.window_start <= self.hist - 1:
+@@ -756,6 +761,7 @@
+                 torch.manual_seed((torch.initial_seed() * 1_000_003 + 101) % (2 ** 63 - 1))
+                 self.enc1 = LevelEncoder(cfg.wm_dim, cfg.wm_dim, 128, K)
+         self.aux_heads = None
++        self.aux_ctx = int(cfg.wm_aux_ctx)                                    # PREREG_V8F_PROOF_ADD177: the context of the auxiliary's own free run (0 = the level loss's run is reused)
+         self._fmap = {}
+         if cfg.wm_aux == "lead30":                                             # PREREG_V8F_PROOF_ADD174: built after everything else (enc1 included), on a private stream: an arm with the heads draws every other parameter, batch, swap and SIGReg projection as the same arm without them
+             with torch.random.fork_rng(devices=[]):
+@@ -887,7 +893,10 @@
+             enc_c.append(torch.stack([b_, g_, r_]))
+             cnt[0] = cnt[0] + n_
+             c = st.cfg[lv - 1]
+-            if c.rollout_k > 1:
++            if self.aux_ctx == 1:                                                       # PREREG_V8F_PROOF_ADD177: the readers' form -- a second free run at context 1 (the level loss keeps its own context-3 run); a k = 1 level is the same run in both forms
++                k, stride = (int(c.rollout_k), int(c.rollout_stride)) if c.rollout_k > 1 else (1, 1)
++                pred = st.rollout_loss(lv, z, enc.idm_target[0] if lv == 1 else enc.act[lv - 1], k, stride, False, context=1)["pred"]
++            elif c.rollout_k > 1:
+                 pred, k, stride = preds[lv], int(c.rollout_k), int(c.rollout_stride)
+             else:
+                 ro = st.rollout_loss(lv, z, enc.idm_target[0] if lv == 1 else enc.act[lv - 1], 1, 1, False)
+@@ -910,6 +919,12 @@
+         if self.aux_heads is None:
+             return res
+         calls = [{"enc": 0, "imag": 0} for _ in self.aux_heads]
++        ctxlog, phase, orig_roll = {"loss": {}, "aux": {}}, {"p": "loss"}, self.stack.rollout            # PREREG_V8F_PROOF_ADD177: the context every ``rollout`` call received, read from the BUILT loss (the pattern of built_rollout)
++
++        def wrapped(level, z0, actions, *, context=1):
++            ctxlog[phase["p"]].setdefault(int(level), []).append(int(context))
++            return orig_roll(level, z0, actions, context=context)
++        self.stack.rollout = wrapped
+         hooks = [m.register_forward_hook(lambda _m, i, _o, _l=l: calls[_l].__setitem__("imag" if i[0].dim() == 4 else "enc", calls[_l]["imag" if i[0].dim() == 4 else "enc"] + 1)) for l, m in enumerate(self.aux_heads)]
+         F_ = int(n_frames)
+         g = torch.Generator().manual_seed(3)
+@@ -927,14 +942,18 @@
+                 a = torch.randn(batch, F_ - 1, c1.action_dim).to(dev)
+                 self.eval()
+                 cap: dict = {}
++                phase["p"] = "loss"
+                 self.stack.loss(z1, a, capture=cap)
++                phase["p"] = "aux"
+                 self.aux_terms(cap["enc"], cap["pred"], lab, F_)
+         finally:
++            del self.stack.rollout
+             self.train(was)
+             for h in hooks:
+                 h.remove()
+         res["enc_calls"], res["imag_calls"] = [c["enc"] for c in calls], [c["imag"] for c in calls]
+         res["out_features"], res["in_features"] = [int(m.out_features) for m in self.aux_heads], [int(m.in_features) for m in self.aux_heads]
++        res["loss_ctx"], res["aux_ctx"] = [ctxlog["loss"].get(l, []) for l in (1, 2, 3)], [ctxlog["aux"].get(l, []) for l in (1, 2, 3)]      # per level: the contexts handed to ``rollout`` by the level loss and by the auxiliary
+         return res
+ 
+     def forward_mean(self, am: Tensor, act: Tensor) -> dict:
+@@ -1483,6 +1502,8 @@
+             hd = self.wm.aux_heads
+             lv["wm_aux"] = "lead30" if (len(hd) == 3 and all(int(h.out_features) == WM_AUX_OUT and int(h.in_features) == cfg.wm_dim for h in hd)) else "malformed"
+             lv["w_wm_aux"], lv["wm_aux_heads"] = cfg.w_wm_aux, len(hd)
++            if self.wm.aux_ctx != 0:                                          # PREREG_V8F_PROOF_ADD177: present ONLY when moved (a ctx-0 model keeps its key set); the gate's reader is WMAux.built_aux's context log
++                lv["wm_aux_ctx"] = int(self.wm.aux_ctx)
+         if self.lvl_head is not None:                                     # PREREG_V8F_LEVEL: present ONLY with the head built (a flag-off model keeps its key set); the gate reads built.get("level_head", "off")
+             lv["level_head"], lv["w_level"] = "on", cfg.w_level
+             if self.e_level is not None:                                   # PREREG_LEVELHEAD_A2: absent under --aux-cond token (the additive path is not built)
+--- a/stack/scripts/v8f_mini_train.py
++++ b/stack/scripts/v8f_mini_train.py
+@@ -146,6 +146,8 @@
+     # (WMAux.built_aux: a forward-hook count while the loss runs, never the config); `cfg:w_wm_aux` = the BUILT config's weight, whose measured share of the total is read by wm_aux_probe (G-LIVE). argv -> make_config -> the BUILT model
+     # -> declared_vs_built (bad_wm_aux) -> wm_aux_probe -> `wmaux_stage(b, WL)` BEFORE the ego stages in the loop -> V8FMini.loss (ONE total line). Both flags are named in EVERY arm of the card (off / 0.0 included).
+     "wm_aux": "lever:wm_aux", "w_wm_aux": "cfg:w_wm_aux",
++    # PREREG_V8F_PROOF_ADD177 (AXC1): `lever:wm_aux_ctx` = built_levers().get("wm_aux_ctx", 0) AND the context the BUILT loss's rollout calls received, per level, in the level loss and in the auxiliary (WMAux.built_aux: a wrapper on `rollout`, never the config) -> bad_wm_aux -> wm_aux_probe's ctx probe
++    "wm_aux_ctx": "lever:wm_aux_ctx",
+     "t_stok_dir": "data:stok", "t_stok_shuffle": "data:stok", "freeze": "lever:frozen", "v10_md5": "data:v10_md5",
+ }
+ 
+@@ -351,6 +353,9 @@
+                     help="PREREG_V8F_PROOF_ADD174: off (default) = nothing is built and no RNG is drawn = every earlier arm, bit for bit. lead30 = one Linear(128, 3) head per world-model level (presence of a lead within 30 m, gap / 30, gap rate / 10 m/s) "
+                          "on the ENCODED states and on the IMAGINED (free-run) states, trained from the --lead-train labels (privileged: the ego's future path and the agent boxes; labels only) with --w-wm-aux x (0.5 L_enc + 0.5 L_imag); gradients "
+                          "reach the predictor through the imagined states. The heads are never read by the planner and are stripped from the evaluated checkpoint. Needs --wm a|b and --w-wm-aux > 0")
++    ap.add_argument("--wm-aux-ctx", dest="wm_aux_ctx", type=int, choices=(0, 1), default=0,
++                    help="PREREG_V8F_PROOF_ADD177: the context of the auxiliary's imagined states. 0 (default) = the states of the level loss's own free run (context 3), every earlier arm bit for bit; 1 = a second free run at context 1, the readers' form "
++                         "(the level loss keeps its own run). Needs --wm-aux lead30 and at least one --wm-rollout-k above 1")
+     ap.add_argument("--w-wm-aux", dest="w_wm_aux", type=float, default=0.0,
+                     help="PREREG_V8F_PROOF_ADD174: the weight of the auxiliary term in the total. 0.0 (default) with --wm-aux off; must be > 0 with lead30 (a head with no loss is refused) and exactly 0.0 with off (a weight with no head is refused). "
+                          "The value is fixed by the card's rule (step 0: w_wm_aux x term = 0.25 x w_wm x the world model's term, selfcheck.json wm_aux_probe.w_wm_aux_for_quarter_wm_share), written into the argv and never tuned")
+@@ -464,6 +469,7 @@
+                            level_head=a.level_head, w_level=a.w_level,
+                            wm_aux=a.wm_aux,                                                   # PREREG_V8F_PROOF_ADD174: the ONE line that applies --wm-aux (a mutation replaces it)
+                            w_wm_aux=a.w_wm_aux,
++                           wm_aux_ctx=a.wm_aux_ctx,                                           # PREREG_V8F_PROOF_ADD177: the ONE line that applies --wm-aux-ctx (a mutation replaces it)
+                            lead_head=a.lead_head, w_lead=a.w_lead, aux_cond=a.aux_cond,
+                            w_op=a.w_op, w_tac_traj=a.w_tac_traj,                      # PREREG_V8F_OTBAND: the lines that apply the band levers (a mutation deletes them)
+                            stok_dim=(D.stok_dim_of(a.t_stok_dir) if a.t_stok_dir else 0))
+@@ -861,7 +867,7 @@
+ #: PREREG_V8F_MRATE: every other lever a WM-only argv must leave at its parser default (the readers, heads and planner are frozen and never run: a lever on them is declared and does nothing)
+ WM_ONLY_DEFAULT_DESTS = ("navonly", "no_consistency", "cons_absent", "code_mix", "o_interface", "w_acc", "launch_intent_w", "level_head", "w_level", "lead_head", "w_lead", "aux_cond", "detach_upper",
+                          "ego_perturb_p", "ego_perturb_yawrate_std", "dagger_p", "dagger_bank", "dagger_bank_sha256", "ego_perturb_with_dagger", "recover_p", "recover_dev_bank", "recover_dev_bank_sha256",
+-                         "encoder", "lora_lr", "frames_root", "accum", "enc_ckpt", "window_start", "w_op", "w_tac_traj", "t_stok_dir", "t_stok_shuffle", "freeze", "v10_md5", "wm_aux", "w_wm_aux")
++                         "encoder", "lora_lr", "frames_root", "accum", "enc_ckpt", "window_start", "w_op", "w_tac_traj", "t_stok_dir", "t_stok_shuffle", "freeze", "v10_md5", "wm_aux", "w_wm_aux", "wm_aux_ctx")
+ 
+ 
+ def is_wm_param(name: str) -> bool:
+@@ -1690,6 +1696,11 @@
+     got = built.get("wm_aux", "off")
+     if got != dc:
+         bad.append(f"lever wm_aux: declared {dc} but built {got}")
++    wc = int(a.wm_aux_ctx)                                                                           # PREREG_V8F_PROOF_ADD177
++    if built.get("wm_aux_ctx", 0) != wc:
++        bad.append(f"lever wm_aux_ctx: declared {wc} but built {built.get('wm_aux_ctx', 0)}")
++    if wc != 0 and dc == "off":
++        bad.append(f"lever wm_aux_ctx: declared {wc} with --wm-aux off: a lever that is declared and does nothing")
+     if abs(float(model.cfg.w_wm_aux) - w) > 1e-12:
+         bad.append(f"cfg.w_wm_aux: declared {w} but built {model.cfg.w_wm_aux}")
+     stray = sorted(k for k in model.state_dict() if k.startswith(M.WM_AUX_KEY_PREFIXES))
+@@ -1710,6 +1721,17 @@
+     if a.encoder != "cache":
+         bad.append("lever wm_aux: lead30 is declared for --encoder cache only")
+     ba = model.wm.built_aux(cfg.hmax)
++    ks_built = [int(c_.rollout_k) for c_ in model.wm.stack.cfg]
++    if wc == 1 and all(k_ == 1 for k_ in ks_built):
++        bad.append("lever wm_aux_ctx: 1 declared with every rollout_k 1: there is no re-roll to change -- a lever that is declared and does nothing")
++    pctx = [int(p_.pos.shape[0]) for p_ in model.wm.stack.predictors]
++    for i in range(3):                                                                              # PREREG_V8F_PROOF_ADD177: the contexts the BUILT loss's rollout calls received, per level
++        if wc == 1 and ba["aux_ctx"][i] != [1]:
++            bad.append(f"lever wm_aux_ctx: 1 declared but the auxiliary's free run at level {i + 1} received context {ba['aux_ctx'][i]} (exactly [1] required)")
++        if wc == 0 and ks_built[i] > 1 and ba["aux_ctx"][i] != []:
++            bad.append(f"lever wm_aux_ctx: 0 declared but the auxiliary makes its own free run at level {i + 1} (contexts {ba['aux_ctx'][i]})")
++        if ks_built[i] > 1 and ba["loss_ctx"][i] != [pctx[i]]:
++            bad.append(f"lever wm_aux_ctx: the level loss's own free run at level {i + 1} received context {ba['loss_ctx'][i]} (the predictor's {pctx[i]} required)")
+     if ba["heads"] != 3 or any(o != M.WM_AUX_OUT or i != cfg.wm_dim for o, i in zip(ba["out_features"], ba["in_features"])):
+         bad.append(f"lever wm_aux: lead30 declares one Linear({cfg.wm_dim}, {M.WM_AUX_OUT}) head per level (3) but the built model holds {ba['heads']} (out {ba['out_features']}, in {ba['in_features']})")
+     for i in range(ba["heads"]):
+@@ -2495,6 +2517,7 @@
+         h.remove()
+     ks = sorted(k for k in o_full if k != "_keys_read" and torch.is_tensor(o_full[k]))
+     i2_equal = sorted(o_full) == sorted(o_strip) and all(torch.equal(o_full[k], o_strip[k]) for k in ks)
++    ctxp = wm_aux_ctx_probe(m, batch) if cfg.wm_aux_ctx == 1 else None                            # PREREG_V8F_PROOF_ADD177 (R3 c1, c2): ctx-1 arms only (a ctx-0 record keeps its key set)
+     res = {"w_wm_aux_declared": W, "probe_n_bce": n_b, "probe_n_near": n_g, "probe_n_rate": n_r, "unmasked_enc_bce_gap_rate": [float(x) for x in cnt[0]], "unmasked_imag_bce_gap_rate": [float(x) for x in cnt[1]], **step0,
+            "term": term_w["wmaux"], "components": {k: term_w[k] for k in ("wmaux_bce", "wmaux_gap", "wmaux_rate")}, "total_w": t_w, "total_0": t_0, "contribution": t_w - t_0, "w_x_term": W * term_w["wmaux"],
+            "measured_weight_in_total": (t_w - t_0) / term_w["wmaux"] if term_w["wmaux"] > 0.0 else None,
+@@ -2523,10 +2546,52 @@
+         raise AssertionError(f"wm_aux probe: at w_wm_aux 0 the heads' gradient is {res['head_grad_at_w0']} and the predictor's gradient difference {res['predictor_grad_diff_w0_repeat']}, not EXACTLY 0.0")
+     if term_n["wmaux"] != 0.0 or res["control_allmasked_total_diff"] != 0.0 or res["control_allmasked_head_grad_diff"] != 0.0 or res["control_allmasked_predictor_grad_diff"] != 0.0:
+         raise AssertionError(f"wm_aux probe: an ALL-MASKED label batch must read exactly 0.0 (term {term_n['wmaux']}, total diff {res['control_allmasked_total_diff']}, head grad diff {res['control_allmasked_head_grad_diff']}, predictor grad diff {res['control_allmasked_predictor_grad_diff']}): the mask is not what selects the entries")
++    if ctxp is not None:
++        res["ctx_probe"] = ctxp
++        if ctxp["c1_reach111_term_diff"] != 0.0:
++            raise AssertionError(f"wm_aux ctx probe: at reach (1, 1, 1) the two forms must give the same term exactly (difference {ctxp['c1_reach111_term_diff']!r}): the switch changes more than the context")
++        if ctxp["c2_h0_diff_per_level"] != [0.0, 0.0, 0.0]:
++            raise AssertionError(f"wm_aux ctx probe: the first imagined step must be bit-identical between the two forms at every level (differences {ctxp['c2_h0_diff_per_level']}): the switch changes more than the history")
++        if not (ctxp["c2_later_diff_per_level"][0] or 0.0) > 0.0:
++            raise AssertionError(f"wm_aux ctx probe: steps h >= 1 at level 1 do not differ between the two forms (difference {ctxp['c2_later_diff_per_level'][0]!r}): the auxiliary does not read a context-1 run")
+     res["pass"] = True
+     return res
+ 
+ 
++def wm_aux_ctx_probe(m, batch) -> dict:
++    """PREREG_V8F_PROOF_ADD177 section 4 (R3 c1, c2), read from the BUILT loss of the copy ``m`` on the probe batch. A forward hook on each head records the IMAGINED states (4-D inputs) the auxiliary hands it, once with the auxiliary's
++    context set to 0 (the level loss's own run) and once to 1 (the re-roll), same seeds, same batch. c2: the first imagined step (h = 0) of every level differs by EXACTLY 0.0 and the later steps (h >= 1) by > 0 at level 1.
++    c1: on a copy at reach (1, 1, 1) the auxiliary term of the two forms differs by EXACTLY 0.0 (a one-step rollout has a one-state history in both)."""
++    wm, saved = m.wm, m.wm.aux_ctx
++
++    def run(mm, ctx):
++        mm.wm.aux_ctx = ctx
++        got = {}
++        hooks = [h_.register_forward_hook(lambda _m, i, _o, _l=l: got.__setitem__(_l, i[0].detach().clone()) if i[0].dim() == 4 else None) for l, h_ in enumerate(mm.wm.aux_heads)]
++        try:
++            with torch.no_grad():
++                torch.manual_seed(20261105)
++                out = mm.loss(dict(batch), p_gt=0.5, gen=torch.Generator().manual_seed(11))
++        finally:
++            for h_ in hooks:
++                h_.remove()
++        return got, float(out["terms"]["wmaux"])
++    try:
++        g0, t0 = run(m, 0)
++        g1, t1 = run(m, 1)
++        mc = copy.deepcopy(m)
++        for c_ in mc.wm.stack.cfg:
++            c_.rollout_k = 1
++        _, c0 = run(mc, 0)
++        _, c1 = run(mc, 1)
++    finally:
++        wm.aux_ctx = saved
++    h0 = [float((g0[l][:, :, 0] - g1[l][:, :, 0]).abs().max()) for l in range(3)]
++    later = [float((g0[l][:, :, 1:] - g1[l][:, :, 1:]).abs().max()) if g0[l].shape[2] > 1 else None for l in range(3)]
++    return {"c1_reach111_term_diff": abs(c1 - c0), "c1_terms_ctx0_ctx1": [c0, c1], "c2_h0_diff_per_level": h0, "c2_later_diff_per_level": later, "term_ctx0_vs_ctx1_at_launch_reach": [t0, t1],
++            "imagined_shapes": [list(g0[l].shape) for l in range(3)]}
++
++
+ def level_head_probe(model, batch, cfg, rtol: float = 1e-3) -> dict:
+     """G-LIVE for PREREG_V8F_LEVEL, read from the BUILT model's own ``loss`` on the real probe batch (a COPY; the zero-init e_level and O's zero-init head are woken on the copy so every path carries signal). With the head off
+     nothing runs: {"level": "off"} (the default run is the pre-change run).
+@@ -3691,6 +3756,9 @@
+         levers["wm_strides_readback"] = wm_strides_readback(a, cfg, model)
+     if wm_ladder_named(a):                                              # PREREG_V8F_LADDER: lever-NAMED launches only (a flag-off selfcheck.json keeps its key set): declared vs the BUILT measurements
+         levers["wm_ladder_readback"] = wm_ladder_readback(a, cfg, model, info)
++    if a.wm_aux_ctx != 0:                                               # PREREG_V8F_PROOF_ADD177: lever-ON launches only (a ctx-0 selfcheck.json keeps its key set): the contexts the BUILT loss's rollout calls received
++        bax = model.wm.built_aux(cfg.hmax)
++        levers["wm_aux_ctx_readback"] = {"declared": int(a.wm_aux_ctx), "aux_ctx": bax["aux_ctx"], "loss_ctx": bax["loss_ctx"], "rollout_k": [int(c_.rollout_k) for c_ in model.wm.stack.cfg]}
+     if a.wm_only:                                                      # WM-only arms only (a flag-off run record keeps its key set)
+         levers["wm_only"] = {"wm_only": True, "wm_k": a.wm_k, "n_trainable": int(sum(p.numel() for p in model.parameters() if p.requires_grad)), "n_wm": int(sum(p.numel() for n, p in model.named_parameters() if is_wm_param(n))),
+                              "init": info.get("wm_only")}

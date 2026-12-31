@@ -1,0 +1,24 @@
+mutation census_patch_deleted: stack/scripts/refc_v3_train.py
+OLD: _cen8 = _r10l.patch_census(_cen8, _r10l_stats)
+NEW: pass  # MUTATION: the census patch deleted (TL_RED stays masked off)
+rc=1 (RED expected)
+failed tests: ['test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+......................F..............                                    [100%]
+================================== FAILURES ===================================
+___ test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop ___
+
+    def test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop():
+        src = inspect.getsource(T.train)
+        i_cen = src.index("_cen8 = r8train.v9_goal_census(")
+        i_att = src.index("_r10l.attach_dataset(ds, args,")
+>       i_pat = src.index("_cen8 = _r10l.patch_census(_cen8, _r10l_stats)")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+tests\test_r10_light_labels.py:325: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_light_labels.py::test_the_trainer_derives_the_mask_AFTER_the_patch_and_carries_every_hop
+1 failed, 36 passed in 13.72s

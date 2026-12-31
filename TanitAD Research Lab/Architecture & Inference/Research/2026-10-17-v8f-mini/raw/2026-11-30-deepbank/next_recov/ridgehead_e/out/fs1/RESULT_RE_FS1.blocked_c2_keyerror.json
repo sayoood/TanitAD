@@ -1,0 +1,1369 @@
+{
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30 + fresh RR50E1, readout K, CPU, logged frames; no T2 claim",
+ "prereg": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/PREREG_RE_FITSEED.md",
+ "rules_and_names": "PREREG_RIDGEHEAD_E.md (re_read.py functions, unedited)",
+ "bar_m": 1.0,
+ "F_card_m": 0.248,
+ "estimator": "episode-cluster bootstrap over episodes (clip_index), B 2000, rng seed 0, 95 % percentile, seeds pooled; episode question only (H-ESTIM-SEED-1)",
+ "evidence_class": "MEASURED, fs1_read.py",
+ "arm": "RE' = seed 0 at fold rng 1 (out/fs1) + RE's seed 1 (out/t1)",
+ "seed1_controls_from": "RESULT_RE.json (all pass)",
+ "RE_name_unchanged": "UNRESOLVED",
+ "controls": {
+  "P0": {
+   "pass": true
+  },
+  "C1": {
+   "pass": true,
+   "rw_roll_sha_ok": true,
+   "note": "same child code path as RE (rw_roll.py sha256 unchanged); RE's full-grid identity run (C1 of RESULT_RE.json) covers it"
+  },
+  "C2": {
+   "pass": false,
+   "runs": {
+    "aged_s0": {
+     "PASS": false,
+     "problem": "KeyError('RGE')"
+    },
+    "fresh_s0": {
+     "PASS": false,
+     "problem": "KeyError('RGE')"
+    }
+   }
+  },
+  "C3": {
+   "pass": true,
+   "lambda": 100000.0,
+   "fold_rng": 1,
+   "C3_fit": {
+    "n_train_clips_selection": 141,
+    "shared_clip_ids_with_eval": {
+     "eval_grid_0": 0,
+     "eval_grid_1": 0
+    },
+    "disjoint": true,
+    "sign_max_abs_y_minus_logged_minus_own": 0.0,
+    "sign_ok": true,
+    "sign_tol": 1e-05,
+    "sign_vs_recorded_dv": 0.0,
+    "recording_mode": {
+     "aged": "identity",
+     "fresh": "identity"
+    },
+    "recording_n_bad": {
+     "aged": 0,
+     "fresh": 0
+    },
+    "recordings_used_BS_own_head": true,
+    "coverage": {
+     "aged": {
+      "windows": 1271,
+      "windows_with_all_ticks": 1271,
+      "expected_windows": 1271
+     },
+     "fresh": {
+      "windows": 2399,
+      "windows_with_all_ticks": 2399,
+      "expected_windows": 2399
+     }
+    },
+    "every_window_has_a_row": true,
+    "tick0_keys_equal_RW_fit_rows": true,
+    "a_clip_is_never_split_across_folds": true
+   },
+   "vs_RE_readout": {
+    "max_abs_w_diff": 0.03924447298068183,
+    "mu_sd_b_equal": true,
+    "re_lambda": 10000.0
+   }
+  },
+  "C4": {
+   "pass": true,
+   "primary": {
+    "aged_s0": {
+     "n_arm": 1271,
+     "equal_to_BS": true,
+     "equal_to_RW": true
+    },
+    "fresh_s0": {
+     "n_arm": 2399,
+     "equal_to_BS": true,
+     "equal_to_RW": true
+    }
+   }
+  },
+  "C5": {
+   "pass": true,
+   "rollouts": {
+    "aged_s0": {
+     "diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1P30_s0/ticks/readout_log_I10RGE_RR50E1P30_s0.json",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1P30_s0/ticks/readout_log_I10BS_RR50E1P30_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 24,
+       "flag": "--rule-log",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1P30_s0/ticks/rule_log_I10RGE_RR50E1P30_s0.npz",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1P30_s0/ticks/rule_log_I10BS_RR50E1P30_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 29,
+       "flag": "--tag",
+       "rw": "I10RGE_RR50E1P30_s0_m10_causal_heads",
+       "bs": "I10BS_RR50E1P30_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 39,
+       "flag": "--out-dir",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1P30_s0",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1P30_s0",
+       "ok": true
+      },
+      {
+       "pos": 51,
+       "flag": "--dump-ticks",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1P30_s0/ticks",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1P30_s0/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    },
+    "fresh_s0": {
+     "diffs": [
+      {
+       "pos": 18,
+       "flag": "--readout-log",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1_s0/ticks/readout_log_I10RGE_RR50E1_s0.json",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1_s0/ticks/readout_log_I10BS_RR50E1_s0.json",
+       "ok": true
+      },
+      {
+       "pos": 22,
+       "flag": "--rule-log",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1_s0/ticks/rule_log_I10RGE_RR50E1_s0.npz",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1_s0/ticks/rule_log_I10BS_RR50E1_s0.npz",
+       "ok": true
+      },
+      {
+       "pos": 27,
+       "flag": "--tag",
+       "rw": "I10RGE_RR50E1_s0_m10_causal_heads",
+       "bs": "I10BS_RR50E1_s0_m10_causal_heads",
+       "ok": true
+      },
+      {
+       "pos": 37,
+       "flag": "--out-dir",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1_s0",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1_s0",
+       "ok": true
+      },
+      {
+       "pos": 49,
+       "flag": "--dump-ticks",
+       "rw": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1/I10RGE_RR50E1_s0/ticks",
+       "bs": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/bsr/out/t1/I10BS_RR50E1_s0/ticks",
+       "ok": true
+      }
+     ],
+     "violations": [],
+     "PASS": true
+    }
+   }
+  }
+ },
+ "controls_all_pass": false,
+ "D_E": {
+  "D": 0.27467890743224604,
+  "ci95": [
+   -0.21333161060434117,
+   0.7886734465044563
+  ],
+  "per_seed_D": [
+   0.057689030806041604,
+   0.4916687840584506
+  ],
+  "n_windows_per_seed": [
+   1254,
+   1254
+  ],
+  "n_episodes": 141
+ },
+ "D_F": {
+  "D": 0.25170343587883365,
+  "ci95": [
+   -0.0031652002065314885,
+   0.5181167407467824
+  ],
+  "per_seed_D": [
+   0.4787186380032043,
+   0.02468823375446295
+  ],
+  "n_windows_per_seed": [
+   1254,
+   1254
+  ],
+  "n_episodes": 141
+ },
+ "D_T": {
+  "D": -0.8229855371201827,
+  "ci95": [
+   -1.5815508483222231,
+   -0.04978601618919957
+  ],
+  "per_seed_D": [
+   -0.9738231665524155,
+   -0.6721479076879501
+  ],
+  "n_windows_per_seed": [
+   1254,
+   1254
+  ],
+  "n_episodes": 141
+ },
+ "fresh_non_inferior": false,
+ "bar_clears": false,
+ "d_e_lowers_part": false,
+ "name": "BLOCKED",
+ "meaning_committed": "PREREG_RE_FITSEED.md: reported beside RE; RE's own name stays as read",
+ "fresh_guard": {
+  "status": "WORSE-CELLS-LISTED",
+  "pair": "fresh:RE_minus_BS",
+  "n_cells_read": 9,
+  "worse_cells": [
+   {
+    "cell": "LONGITUDINAL:speed_mae_mps",
+    "D": 0.11006614160123226,
+    "interval": [
+     0.03633646740363788,
+     0.19333002940877034
+    ],
+    "per_seed": [
+     0.15789801226492295,
+     0.062234270937541566
+    ],
+    "F": 0.015502856314334679,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "LONGITUDINAL:along_mae_m",
+    "D": 0.42171963475092256,
+    "interval": [
+     0.18052426907103564,
+     0.6823799202583526
+    ],
+    "per_seed": [
+     0.5990425570216747,
+     0.24439671248017042
+    ],
+    "F": 0.06051164475423132,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "HEADWAY:U",
+    "D": 0.04359430604982206,
+    "interval": [
+     0.023256791246527884,
+     0.06592594401539806
+    ],
+    "per_seed": [
+     0.03914590747330961,
+     0.04804270462633452
+    ],
+    "F": 0.00889679715302491,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "TACTICAL:ade_tac_m",
+    "D": 0.45665727947226775,
+    "interval": [
+     0.16262504007958734,
+     0.7762167122214064
+    ],
+    "per_seed": [
+     0.6636430791027049,
+     0.24967147984183058
+    ],
+    "F": 0.09224996036852762,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "STRATEGIC:pos_30.0m",
+    "D": 0.18728042043112328,
+    "interval": [
+     0.09248703989324013,
+     0.2841907530246066
+    ],
+    "per_seed": [
+     0.24137858257067463,
+     0.13320565715062876
+    ],
+    "F": 0.04500004178439854,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "STRATEGIC:pos_50.0m",
+    "D": 0.1967376538131096,
+    "interval": [
+     0.0716995151833809,
+     0.3164952608345453
+    ],
+    "per_seed": [
+     0.30784031663585354,
+     0.08573164402457421
+    ],
+    "F": 0.07170106642880736,
+    "verdict": "WORSE"
+   },
+   {
+    "cell": "STRATEGIC:pos_80.0m",
+    "D": 0.20892668766409622,
+    "interval": [
+     0.04453732579355573,
+     0.3691111240334158
+    ],
+    "per_seed": [
+     0.3610062159756389,
+     0.0568471593525535
+    ],
+    "F": 0.1696031617684426,
+    "verdict": "WORSE"
+   }
+  ],
+  "straddle_or_uncomputable_listed_apart": [],
+  "strategic_fresh": {
+   "family": "WORSE",
+   "cells": [
+    {
+     "D": 0.18728042043112328,
+     "interval": [
+      0.09248703989324013,
+      0.2841907530246066
+     ],
+     "per_seed": [
+      0.24137858257067463,
+      0.13320565715062876
+     ],
+     "F": 0.04500004178439854,
+     "verdict": "WORSE",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": false,
+     "arc_m": 30.0,
+     "instrument_verdict": "WORSE"
+    },
+    {
+     "D": 0.1967376538131096,
+     "interval": [
+      0.0716995151833809,
+      0.3164952608345453
+     ],
+     "per_seed": [
+      0.30784031663585354,
+      0.08573164402457421
+     ],
+     "F": 0.07170106642880736,
+     "verdict": "WORSE",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": false,
+     "arc_m": 50.0,
+     "instrument_verdict": "WORSE"
+    },
+    {
+     "D": 0.20892668766409622,
+     "interval": [
+      0.04453732579355573,
+      0.3691111240334158
+     ],
+     "per_seed": [
+      0.3610062159756389,
+      0.0568471593525535
+     ],
+     "F": 0.1696031617684426,
+     "verdict": "WORSE",
+     "straddles_floor": false,
+     "straddle_sign_verdict": null,
+     "seeds_opposite_beyond_floor": false,
+     "arc_m": 80.0,
+     "instrument_verdict": "WORSE"
+    }
+   ]
+  },
+  "families_fresh": {
+   "LONGITUDINAL": "WORSE",
+   "LATERAL": "MIXED",
+   "TACTICAL": "WORSE",
+   "STRATEGIC": "NOT-READ-HERE"
+  },
+  "note": "reported with every name; estimator: episode-cluster bootstrap, seeds pooled; a separated cell answers the episode question only (H-ESTIM-SEED-1)"
+ },
+ "beside_names_nothing": {
+  "note": "names nothing",
+  "RE1_minus_RE_aged_part": {
+   "D": -0.12029957398636178,
+   "ci95": [
+    -0.3617963339568772,
+    0.11452390354796807
+   ],
+   "per_seed_D": [
+    -0.24059914797272353,
+    0.0
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "RE1_minus_RE_fresh_part": {
+   "D": -0.1662695434385796,
+   "ci95": [
+    -0.2696389159696069,
+    -0.0591249244302291
+   ],
+   "per_seed_D": [
+    -0.3325390868771592,
+    0.0
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "RE1_minus_BS_aged_part": {
+   "D": -0.4719904743792563,
+   "ci95": [
+    -1.1396472621046383,
+    0.22470440675438524
+   ],
+   "per_seed_D": [
+    -0.5033243450748335,
+    -0.4406566036836789
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "RE1_minus_BS_aged_along_excess": {
+   "D": -0.7236939102580898,
+   "ci95": [
+    -1.2919552351827872,
+    -0.15690983332920058
+   ],
+   "per_seed_D": [
+    -0.9820429830780378,
+    -0.4653448374381419
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "RE1_minus_T9r": {
+   "ra": {
+    "D_RT": {
+     "D": -0.8229855371201827,
+     "ci95": [
+      -1.5815508483222231,
+      -0.04978601618919957
+     ],
+     "per_seed_D": [
+      -0.9738231665524155,
+      -0.6721479076879501
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "D_BS_T9r": {
+     "D": -0.3509950627409265,
+     "ci95": [
+      -0.520652982609135,
+      -0.1629686586560379
+     ],
+     "per_seed_D": [
+      -0.470498821477582,
+      -0.2314913040042711
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "D_RE_BS": {
+     "D": -0.4719904743792563,
+     "ci95": [
+      -1.1396472621046383,
+      0.22470440675438524
+     ],
+     "per_seed_D": [
+      -0.5033243450748335,
+      -0.4406566036836789
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "additivity_residual_m": 1.1102230246251565e-16,
+    "bar_m": 1.0,
+    "F_card_m": 0.248,
+    "clears_bar": false
+   },
+   "ex_a": {
+    "D_RT": {
+     "D": -1.0871233866316157,
+     "ci95": [
+      -1.7061288634568046,
+      -0.4662002630269587
+     ],
+     "per_seed_D": [
+      -1.4492412232212537,
+      -0.725005550041978
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "D_BS_T9r": {
+     "D": -0.363429476373526,
+     "ci95": [
+      -0.5214207005277296,
+      -0.19407271306349647
+     ],
+     "per_seed_D": [
+      -0.467198240143216,
+      -0.259660712603836
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "D_RE_BS": {
+     "D": -0.7236939102580898,
+     "ci95": [
+      -1.2919552351827872,
+      -0.15690983332920058
+     ],
+     "per_seed_D": [
+      -0.9820429830780378,
+      -0.4653448374381419
+     ],
+     "n_windows_per_seed": [
+      1254,
+      1254
+     ],
+     "n_episodes": 141
+    },
+    "additivity_residual_m": 2.220446049250313e-16,
+    "bar_m": 1.0,
+    "F_card_m": 0.248,
+    "clears_bar": false
+   },
+   "note": "names nothing except through the bar clause of the primary (`ra`)"
+  },
+  "RE1_minus_RW_aged_along_excess": {
+   "D": 0.050266800536418875,
+   "ci95": [
+    -0.3662865844100822,
+    0.4726630389997193
+   ],
+   "per_seed_D": [
+    -0.38125609978301905,
+    0.4817897008558568
+   ],
+   "n_windows_per_seed": [
+    1254,
+    1254
+   ],
+   "n_episodes": 141
+  },
+  "readout_on_eval_first_calls_s0": {
+   "lambda": 100000.0,
+   "lambdas": [
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    100.0,
+    1000.0,
+    10000.0,
+    100000.0,
+    1000000.0
+   ],
+   "oof_skill_by_lambda": [
+    -0.2590491966211701,
+    -0.1971445317738323,
+    -0.142927284242939,
+    -0.08865707910889586,
+    -0.028152268238193834,
+    0.02534950550131254,
+    0.06512223020048313,
+    0.0720313956618035,
+    0.05024323649194917
+   ],
+   "b": 0.5777875080336727,
+   "train_oof_skill": 0.0720313956618035,
+   "train_fold_skills": [
+    0.0022309064163393844,
+    0.06883962398850951,
+    0.12757851227217976,
+    0.10384981842238161,
+    0.07610721579469848
+   ],
+   "n_rows_by_form": {
+    "aged": 3813,
+    "fresh": 7197
+   },
+   "train_in_sample_by_form": {
+    "aged": {
+     "n": 3813,
+     "in_sample_skill": 0.18650355459344792,
+     "mean_y": 1.1281288368002151,
+     "mean_pred": 0.6391785020489368
+    },
+    "fresh": {
+     "n": 7197,
+     "in_sample_skill": -0.07206709395154909,
+     "mean_y": 0.28621442388933127,
+     "mean_pred": 0.5452623086200001
+    }
+   },
+   "aged": {
+    "n": 1271,
+    "g": 0.02366593691825359,
+    "pearson": 0.2529204585455705,
+    "skill": -0.03299278808778716,
+    "median_abs_dv_hat": 0.43241825699806213,
+    "median_abs_dv": 1.3858671188354492,
+    "mean_dv_hat": 0.36995715760763015,
+    "mean_y": -0.5832745347026937
+   },
+   "fresh": {
+    "n": 2399,
+    "g": null,
+    "pearson": null,
+    "skill": null,
+    "median_abs_dv_hat": 0.4360869824886322,
+    "median_abs_dv": 0.0,
+    "mean_dv_hat": 0.37341070934677145,
+    "mean_y": 0.0
+   }
+  },
+  "four_families_RE1_minus_BS_and_RE1_minus_RW": {
+   "start_utc": "2026-12-20T07:42:52Z",
+   "note": "BESIDE ONLY; names nothing; pairs RE' - BS, RE' - RW (RE' = seed 0 at fold rng 1 + RE's seed 1); floor = spread of T9r over seeds 0,1",
+   "rge_roots": {
+    "0": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/fs1/t1",
+    "1": "F:/TanitAD-scratch/rollhist/deepbank/next_recov/ridgehead_e/out/t1"
+   },
+   "aged_engine": {
+    "engine_controls_pass": false,
+    "pairs": null,
+    "aged_strategic_all_pass": true,
+    "fresh_strategic_families": {
+     "fresh:RE_minus_BS": "WORSE",
+     "fresh:RE_minus_RW": "MIXED"
+    },
+    "fresh_strategic_all_pass": true,
+    "fresh_strategic_cells": {
+     "fresh:RE_minus_BS": [
+      {
+       "D": 0.18728042043112328,
+       "interval": [
+        0.09248703989324013,
+        0.2841907530246066
+       ],
+       "per_seed": [
+        0.24137858257067463,
+        0.13320565715062876
+       ],
+       "F": 0.04500004178439854,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 30.0,
+       "instrument_verdict": "WORSE"
+      },
+      {
+       "D": 0.1967376538131096,
+       "interval": [
+        0.0716995151833809,
+        0.3164952608345453
+       ],
+       "per_seed": [
+        0.30784031663585354,
+        0.08573164402457421
+       ],
+       "F": 0.07170106642880736,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 50.0,
+       "instrument_verdict": "WORSE"
+      },
+      {
+       "D": 0.20892668766409622,
+       "interval": [
+        0.04453732579355573,
+        0.3691111240334158
+       ],
+       "per_seed": [
+        0.3610062159756389,
+        0.0568471593525535
+       ],
+       "F": 0.1696031617684426,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 80.0,
+       "instrument_verdict": "WORSE"
+      }
+     ],
+     "fresh:RE_minus_RW": [
+      {
+       "D": 0.16683515358647313,
+       "interval": [
+        0.08555879323624958,
+        0.25492361202788955
+       ],
+       "per_seed": [
+        0.18494433011227188,
+        0.14873380974948303
+       ],
+       "F": 0.11651349379411702,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 30.0,
+       "instrument_verdict": "WORSE"
+      },
+      {
+       "D": 0.18285279701597199,
+       "interval": [
+        0.07404943780036466,
+        0.2941929742156599
+       ],
+       "per_seed": [
+        0.21969308599063034,
+        0.14602853252542614
+       ],
+       "F": 0.22651775335206104,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": true,
+       "straddle_sign_verdict": "WORSE",
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 50.0,
+       "instrument_verdict": "WORSE"
+      },
+      {
+       "D": 0.26797910095653765,
+       "interval": [
+        0.12808575688079443,
+        0.41421457308333215
+       ],
+       "per_seed": [
+        0.2983848936949602,
+        0.23757330821811518
+       ],
+       "F": 0.07294315611437874,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "arc_m": 80.0,
+       "instrument_verdict": "WORSE"
+      }
+     ]
+    }
+   },
+   "frozen_status": {
+    "hw_fresh": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "q3_fresh": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "hw_aged": {
+     "rc": 0,
+     "accepted": true,
+     "why": "exit 0"
+    },
+    "q3_aged": {
+     "rc": 2,
+     "accepted": true,
+     "why": "beside-only aged read: q1 (eval-141 window count) fails by construction on the 1,271-window grid; every other control PASS"
+    }
+   },
+   "frozen_decide": {
+    "fresh:RE_minus_BS": {
+     "A": "RGE_RR50E1",
+     "B": "BS_RR50E1",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": 0.11006614160123226,
+       "interval": [
+        0.03633646740363788,
+        0.19333002940877034
+       ],
+       "per_seed": [
+        0.15789801226492295,
+        0.062234270937541566
+       ],
+       "F": 0.015502856314334679,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 0.42171963475092256,
+       "interval": [
+        0.18052426907103564,
+        0.6823799202583526
+       ],
+       "per_seed": [
+        0.5990425570216747,
+        0.24439671248017042
+       ],
+       "F": 0.06051164475423132,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.04359430604982206,
+       "interval": [
+        0.023256791246527884,
+        0.06592594401539806
+       ],
+       "per_seed": [
+        0.03914590747330961,
+        0.04804270462633452
+       ],
+       "F": 0.00889679715302491,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -0.09265563659860528,
+       "interval": [
+        -0.25599622943238287,
+        0.14575460278861083
+       ],
+       "per_seed": [
+        0.006296075031864832,
+        -0.19160734822907538
+       ],
+       "F": 0.0884948175352025,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": -1.6208600906882125,
+       "interval": [
+        -2.2378048316616614,
+        -1.1250143065346403
+       ],
+       "per_seed": [
+        -1.4613912023205569,
+        -1.7803289790558678
+       ],
+       "F": 0.09263104331395855,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": 0.45665727947226775,
+       "interval": [
+        0.16262504007958734,
+        0.7762167122214064
+       ],
+       "per_seed": [
+        0.6636430791027049,
+        0.24967147984183058
+       ],
+       "F": 0.09224996036852762,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "WORSE",
+      "LATERAL": "MIXED",
+      "TACTICAL": "WORSE",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.00778816199376947,
+       "A_lo": -0.0006355275935972139,
+       "A_hi": 0.020738276068742522,
+       "d_s": [
+        0.003115264797507788,
+        0.012461059190031152
+       ]
+      },
+      "F": {
+       "D": -0.09190031152647975,
+       "A_lo": -0.13467255194560696,
+       "A_hi": -0.053226330339691576,
+       "d_s": [
+        -0.07320872274143302,
+        -0.11059190031152648
+       ]
+      }
+     }
+    },
+    "fresh:RE_minus_RW": {
+     "A": "RGE_RR50E1",
+     "B": "RGW_RR50E1",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": 0.09911343805937368,
+       "interval": [
+        0.056666976481966363,
+        0.15358774961461305
+       ],
+       "per_seed": [
+        0.12422298917605044,
+        0.07400388694269693
+       ],
+       "F": 0.06094749540836264,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 0.3812272788417267,
+       "interval": [
+        0.20446876284022852,
+        0.5724441395389065
+       ],
+       "per_seed": [
+        0.513882206412664,
+        0.24857235127078936
+       ],
+       "F": 0.14984763415386126,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.030249110320284697,
+       "interval": [
+        0.01699396370075586,
+        0.04365954808352874
+       ],
+       "per_seed": [
+        0.030249110320284697,
+        0.030249110320284697
+       ],
+       "F": 0.01779359430604982,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -0.052032342721228655,
+       "interval": [
+        -0.11048283659108307,
+        0.015000311286885809
+       ],
+       "per_seed": [
+        -0.041501582259615026,
+        -0.06256310318284228
+       ],
+       "F": 0.21057855963644956,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": -0.9405815599881572,
+       "interval": [
+        -1.5685402843420744,
+        -0.47528173028324827
+       ],
+       "per_seed": [
+        -1.2588079566108705,
+        -0.6223551633654438
+       ],
+       "F": 0.3548539050686541,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": 0.4640613907240014,
+       "interval": [
+        0.2567194908386769,
+        0.697741185460184
+       ],
+       "per_seed": [
+        0.6156170175467052,
+        0.3125057639012976
+       ],
+       "F": 0.20311030598399338,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "WORSE",
+      "LATERAL": "MIXED",
+      "TACTICAL": "WORSE",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.006230529595015576,
+       "A_lo": 0.001545643162953601,
+       "A_hi": 0.012668846423087562,
+       "d_s": [
+        0.004672897196261682,
+        0.00778816199376947
+       ]
+      },
+      "F": {
+       "D": -0.03582554517133956,
+       "A_lo": -0.0632009413682064,
+       "A_hi": -0.013596136491876156,
+       "d_s": [
+        -0.0514018691588785,
+        -0.020249221183800622
+       ]
+      }
+     }
+    },
+    "aged:RE_minus_BS": {
+     "A": "RGE_RR50E1P30",
+     "B": "BS_RR50E1P30",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": 0.1005217363191523,
+       "interval": [
+        -0.08687345412645742,
+        0.31350597375172184
+       ],
+       "per_seed": [
+        0.14734310566553438,
+        0.05370036697277023
+       ],
+       "F": 0.018525503295123258,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 0.19203406361762262,
+       "interval": [
+        -0.598824436490664,
+        1.0860416701063236
+       ],
+       "per_seed": [
+        0.3987441161194211,
+        -0.014675988884175865
+       ],
+       "F": 0.009389840031547081,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": true,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.06428571428571428,
+       "interval": [
+        -0.00965791979693925,
+        0.1479527041245791
+       ],
+       "per_seed": [
+        0.06785714285714285,
+        0.060714285714285714
+       ],
+       "F": 0.06785714285714295,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -2.898472848192991,
+       "interval": [
+        -5.619414550254324,
+        -1.1337305322552773
+       ],
+       "per_seed": [
+        -1.5618828035855568,
+        -4.235062892800425
+       ],
+       "F": 2.4151009527235434,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": -7.631968953504165,
+       "interval": [
+        -9.331318738877108,
+        -6.110912072067612
+       ],
+       "per_seed": [
+        -7.80400914531555,
+        -7.459928761692781
+       ],
+       "F": 1.9441314664785772,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": 0.6897549544243471,
+       "interval": [
+        -0.25391305501688766,
+        1.7982106473741857
+       ],
+       "per_seed": [
+        1.1199081935055397,
+        0.2596017153431545
+       ],
+       "F": 0.1881582959427277,
+       "verdict": "NOT-SEPARATED",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "NOT-SEPARATED",
+      "LATERAL": "BETTER",
+      "TACTICAL": "NOT-SEPARATED",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.016923076923076923,
+       "A_lo": 0.0025377506024714144,
+       "A_hi": 0.04329889729614184,
+       "d_s": [
+        0.027692307692307693,
+        0.006153846153846154
+       ]
+      },
+      "F": {
+       "D": -0.18307692307692308,
+       "A_lo": -0.28292712348258164,
+       "A_hi": -0.09323723678157111,
+       "d_s": [
+        -0.23384615384615384,
+        -0.13230769230769232
+       ]
+      }
+     }
+    },
+    "aged:RE_minus_RW": {
+     "A": "RGE_RR50E1P30",
+     "B": "RGW_RR50E1P30",
+     "cells": {
+      "LONGITUDINAL:speed_mae_mps": {
+       "D": 0.34031988844036465,
+       "interval": [
+        0.18980265176964015,
+        0.4771402235953749
+       ],
+       "per_seed": [
+        0.31900128637416497,
+        0.36163849050656427
+       ],
+       "F": 0.11775443953004094,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LONGITUDINAL:along_mae_m": {
+       "D": 1.0817647176129133,
+       "interval": [
+        0.47898401524270134,
+        1.6424947743720253
+       ],
+       "per_seed": [
+        0.9964968644243994,
+        1.167032570801427
+       ],
+       "F": 0.5933456514121715,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "HEADWAY:U": {
+       "D": 0.075,
+       "interval": [
+        0.01071294307816054,
+        0.14698835422194498
+       ],
+       "per_seed": [
+        0.07857142857142857,
+        0.07142857142857142
+       ],
+       "F": 0.06785714285714284,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:heading_mae_deg": {
+       "D": -0.9919973897281886,
+       "interval": [
+        -1.6976630204518246,
+        -0.5624156203419245
+       ],
+       "per_seed": [
+        -1.2749100850748318,
+        -0.7090846943815454
+       ],
+       "F": 0.8838840980813707,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "LATERAL:yaw_rate_mae_degps": {
+       "D": -4.290531543505569,
+       "interval": [
+        -6.100345921788269,
+        -2.6024174988757647
+       ],
+       "per_seed": [
+        -5.640021342464718,
+        -2.94104174454642
+       ],
+       "F": 3.355420468455222,
+       "verdict": "BETTER",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      },
+      "TACTICAL:ade_tac_m": {
+       "D": 1.6813770197830589,
+       "interval": [
+        1.0686674192351313,
+        2.3717850039401998
+       ],
+       "per_seed": [
+        1.8140497237937303,
+        1.5487043157723874
+       ],
+       "F": 0.406802774198308,
+       "verdict": "WORSE",
+       "straddles_floor": false,
+       "straddle_sign_verdict": null,
+       "seeds_opposite_beyond_floor": false,
+       "floor_source": "spread of the B arm (D3K) over seeds 0,1"
+      }
+     },
+     "families": {
+      "LONGITUDINAL": "WORSE",
+      "LATERAL": "BETTER",
+      "TACTICAL": "WORSE",
+      "STRATEGIC": "NOT-READ-HERE"
+     },
+     "beside": {
+      "C": {
+       "D": 0.013846153846153848,
+       "A_lo": -0.0135541266283507,
+       "A_hi": 0.052773348328528626,
+       "d_s": [
+        0.036923076923076927,
+        -0.009230769230769232
+       ]
+      },
+      "F": {
+       "D": -0.12615384615384614,
+       "A_lo": -0.2635531287252574,
+       "A_hi": -0.009968457806675246,
+       "d_s": [
+        -0.2246153846153846,
+        -0.027692307692307693
+       ]
+      }
+     }
+    }
+   },
+   "end_utc": "2026-12-20T07:43:56Z"
+  }
+ },
+ "wall_s": 4.2
+}

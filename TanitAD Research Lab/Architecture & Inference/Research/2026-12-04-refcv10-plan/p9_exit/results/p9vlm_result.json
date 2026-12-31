@@ -1,0 +1,112 @@
+{
+ "n_events": 2112,
+ "V0": {
+  "records": 4224,
+  "records_expected": 4224,
+  "frac": 1.0,
+  "mass_median": 0.99998,
+  "pass": true,
+  "throughput_stop_note": "check run_main.log for 'THROUGHPUT STOP' (grep -c) : must be 0",
+  "throughput_stop_count": 0
+ },
+ "V1": {
+  "n": 45,
+  "rate": 0.24444444444444444,
+  "ci95": [
+   0.13043478260869565,
+   0.3695652173913043
+  ],
+  "pass": false
+ },
+ "V2": {
+  "n": 1727,
+  "rate": 0.0671685002895194,
+  "ci95": [
+   0.054333810766109096,
+   0.08134257505656882
+  ],
+  "pass": true
+ },
+ "V3": {
+  "train_clips_with_exit": 115,
+  "pass": true
+ },
+ "V4": {
+  "outside_clips_with_exit": 27,
+  "outside_clips": 239,
+  "pass": false
+ },
+ "V5": {
+  "n": 45,
+  "rate": 0.06666666666666667,
+  "ci95": [
+   0.0,
+   0.15555555555555556
+  ],
+  "pass": false,
+  "RED_if_fail": "the call is not read from the pixels; every other bar is void",
+  "clause_a_shuffle_le_0.25": true,
+  "clause_b_threshold_V1_minus_0.25": -0.005555555555555564,
+  "clause_b_met": false
+ },
+ "ARM_PASS": false,
+ "diagnostics": {
+  "auc_pexit_pos_vs_neg": 0.7669690535932574,
+  "side_agreement_on_exit_calls": 0.6211180124223602,
+  "calls_on_unlabeled": {
+   "n": 45,
+   "rate": 0.15555555555555556,
+   "ci95": [
+    0.046511627906976744,
+    0.2765957446808511
+   ]
+  },
+  "letter_order_flip_share": 0.46827651515151514,
+  "noq_call_rate": {
+   "n": 300,
+   "rate": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "diagnostics_extra": {
+  "main_argmax_counts_EXITL_EXITR_NONE_UNSURE": [
+   5,
+   156,
+   1951,
+   0
+  ],
+  "vlm_side_counts_on_exit_calls_L_R": [
+   5,
+   156
+  ],
+  "event_side_counts_all_L_R": [
+   973,
+   1139
+  ],
+  "train_exit_events": 134,
+  "outside_exit_events": 27,
+  "shuffle_neg_call_rate_post_hoc": {
+   "n": 255,
+   "rate": 0.0824
+  },
+  "mean_p_exit_POS_main": 0.4614,
+  "mean_p_exit_NEG_main": 0.2592,
+  "mean_p_exit_POS_shuffle": 0.2973,
+  "noq_note": "noq call rate 1.0 is a tie-break artefact: letters-only, canonical means ~0.25 each (EXIT_L 0.2567, EXIT_R 0.2433, NONE 0.2433, UNSURE 0.2567); argmax counts 168 EXIT_L / 132 EXIT_R; read as letter-position bias, not an exit call"
+ },
+ "seal_sha256": "dac2093fd4237f1b8745994a60f05c6ad64ed7dbdcdf9cfb04fb1a55381c13ca",
+ "seal_verified": true,
+ "evidence_class": "MEASURED (ours; label-quality evaluation, not a driving eval); estimator = clip-cluster bootstrap, 2000 reps, seed 20261207, answers: another draw of CLIPS",
+ "code_md5": {
+  "p9vlm_events.py": "9ca1a766778c78cf246444008d28661e",
+  "p9vlm_frames.py": "472b069989c08ebe5ce64f8a1764b0da",
+  "p9vlm_lib.py": "b73a54f3e298f671440ff3c6a0a6dd4c",
+  "p9vlm_run.py": "6ea1611b0ed662e33e7fdeed3b60327b",
+  "pod_chunk.sh": "2ec778be1dc57f9f331ef77b7948230e",
+  "p9vlm_score.py": "207c9780f34ca8cd29ca6e8378ef0889"
+ },
+ "verdict": "ARM MISS (V1, V4, V5 fail); V5 RED as sealed => every other bar void"
+}

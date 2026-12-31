@@ -1,0 +1,17 @@
+{
+ "note": "R10-RL in-run probe: the BRIDGE argv of r10rl_probe.py (MM 2026-12-16, D-R10RL-THORWIRE-1). Read by r10rl_inrun_probe.read_sidecar for the base dump, the row-9 knots, KT-RL and every in-run probe; the probe-code dir (--r10-rl-probe-code) is the launch tree's stack/scripts. Thor paths. --inputs is the FULL A1 inputs file (99,824 tokens): the stage-0 pool file covers 0 of the 1,000 probe tokens and 86 of the 410 row-9 clips. --config is A1's bridge config + --r10-rl-split (thor_kit/make_split_bridge_config.py, sha256 68bbf9b3...): it rebuilds the SPLIT model the trainer's EMA checkpoint holds (split_load_test.py PASS on Thor 2026-12-16); the base dump overrides it with the unsplit A1X-C config. Label flags (--label-*, --pdm-code-dir, --metric-cache) are NOT here: they come from the trainer argv. Fixed flags (--ckpt --out --tokens-file --mode --chains --full-fan --parity-n) are appended LAST by build_cmd and cannot be changed here.",
+ "argv": [
+  "--bridge-code", "/home/nvidia/r8ns/code/pkg/code",
+  "--config", "/home/nvidia/r8ns/nt/r10rl_kit/bridge_config_r10rl_split.json",
+  "--inputs", "/home/nvidia/r8ns/nt/inputs/a1_inputs.json.gz",
+  "--bank1", "/home/nvidia/r8ns/nt/v2ep_a1",
+  "--bank1-kind", "v2ep",
+  "--v2ep-manifest", "/home/nvidia/r8ns/nt/MANIFEST_A1.jsonl",
+  "--v2ep-rigs", "/home/nvidia/r8ns/nt/RIGS_A1.json",
+  "--logs-root", "/home/nvidia/r8ns/navtrain/navsim_logs/trainval",
+  "--road-plane", "/home/nvidia/r8ns/nt/r10rl_tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json",
+  "--arm", "R8_LEGAL",
+  "--device", "cuda",
+  "--go-file", "/home/nvidia/r8ns/nt/GO_R10RL_PILOT_20261216.txt"
+ ]
+}

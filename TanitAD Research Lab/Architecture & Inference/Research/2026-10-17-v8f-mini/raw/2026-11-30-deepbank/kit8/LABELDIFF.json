@@ -1,0 +1,966 @@
+{
+ "tanitad/data/v8f_recovery.py": [
+  [
+   "const DT",
+   "same",
+   22,
+   22
+  ],
+  [
+   "const H",
+   "same",
+   23,
+   23
+  ],
+  [
+   "const A_MAX",
+   "same",
+   24,
+   24
+  ],
+  [
+   "const KAPPA_MAX",
+   "same",
+   25,
+   25
+  ],
+  [
+   "const MU_KAMM",
+   "same",
+   26,
+   26
+  ],
+  [
+   "const G_MPS2",
+   "same",
+   27,
+   27
+  ],
+  [
+   "const MIN_SPEED",
+   "same",
+   28,
+   28
+  ],
+  [
+   "const MARGIN",
+   "same",
+   29,
+   29
+  ],
+  [
+   "const A_LIM",
+   "same",
+   30,
+   30
+  ],
+  [
+   "const K_LIM",
+   "same",
+   31,
+   31
+  ],
+  [
+   "const F_LIM",
+   "same",
+   32,
+   32
+  ],
+  [
+   "const LADDER",
+   "same",
+   33,
+   33
+  ],
+  [
+   "const N_HERMITE",
+   "same",
+   34,
+   34
+  ],
+  [
+   "const STOP_STEP_M",
+   "same",
+   35,
+   35
+  ],
+  [
+   "const STATUS_EMITTED",
+   "same",
+   37,
+   37
+  ],
+  [
+   "const STATUS_IDENTITY",
+   "same",
+   38,
+   38
+  ],
+  [
+   "const REFUSALS",
+   "same",
+   39,
+   39
+  ],
+  [
+   "def to_ego",
+   "same",
+   43,
+   43
+  ],
+  [
+   "def human_label",
+   "same",
+   51,
+   51
+  ],
+  [
+   "def controls",
+   "same",
+   62,
+   62
+  ],
+  [
+   "def violations",
+   "same",
+   82,
+   82
+  ],
+  [
+   "def label_speed",
+   "same",
+   98,
+   98
+  ],
+  [
+   "def _polyline",
+   "same",
+   114,
+   114
+  ],
+  [
+   "def _at_arc",
+   "same",
+   120,
+   120
+  ],
+  [
+   "def _tangent_at",
+   "same",
+   125,
+   125
+  ],
+  [
+   "def _hermite",
+   "same",
+   146,
+   146
+  ],
+  [
+   "def recovery_label",
+   "same",
+   156,
+   156
+  ],
+  [
+   "def label_ignore_offset",
+   "same",
+   229,
+   229
+  ],
+  [
+   "def gate_violation_count",
+   "same",
+   242,
+   242
+  ],
+  [
+   "const DAGGER_LABELS",
+   "DIFF",
+   249,
+   249
+  ],
+  [
+   "const EMITTED",
+   "same",
+   250,
+   250
+  ],
+  [
+   "const _OK",
+   "same",
+   251,
+   251
+  ],
+  [
+   "const SPEED_STATUSES",
+   "same",
+   252,
+   252
+  ],
+  [
+   "def arc_from_label",
+   "same",
+   255,
+   255
+  ],
+  [
+   "const A_LABEL",
+   "same",
+   263,
+   263
+  ],
+  [
+   "def label_steps",
+   "same",
+   266,
+   266
+  ],
+  [
+   "def speed_label",
+   "same",
+   287,
+   287
+  ],
+  [
+   "def label_bank",
+   "same",
+   333,
+   333
+  ],
+  [
+   "def speed_census",
+   "same",
+   378,
+   378
+  ],
+  [
+   "const T_B",
+   "ONLY_IN_RECOV",
+   0,
+   421
+  ],
+  [
+   "const KIN_TB_MIN",
+   "ONLY_IN_RECOV",
+   0,
+   422
+  ],
+  [
+   "const KIN_TB_MAX",
+   "ONLY_IN_RECOV",
+   0,
+   423
+  ],
+  [
+   "const LD_MIN",
+   "ONLY_IN_RECOV",
+   0,
+   424
+  ],
+  [
+   "const LD_GAIN",
+   "ONLY_IN_RECOV",
+   0,
+   425
+  ],
+  [
+   "const MERGE_LAT_M",
+   "ONLY_IN_RECOV",
+   0,
+   426
+  ],
+  [
+   "const MERGE_HEAD_RAD",
+   "ONLY_IN_RECOV",
+   0,
+   427
+  ],
+  [
+   "const MERGE_SPEED_MS",
+   "ONLY_IN_RECOV",
+   0,
+   428
+  ],
+  [
+   "const H_SUB",
+   "ONLY_IN_RECOV",
+   0,
+   429
+  ],
+  [
+   "const T_END",
+   "ONLY_IN_RECOV",
+   0,
+   430
+  ],
+  [
+   "const IDENT_TOL",
+   "ONLY_IN_RECOV",
+   0,
+   431
+  ],
+  [
+   "const SUB_PER_STEP",
+   "ONLY_IN_RECOV",
+   0,
+   432
+  ],
+  [
+   "const KIN_REFUSALS",
+   "ONLY_IN_RECOV",
+   0,
+   433
+  ],
+  [
+   "const KIN_STATUSES",
+   "ONLY_IN_RECOV",
+   0,
+   434
+  ],
+  [
+   "def check_kin_tb",
+   "ONLY_IN_RECOV",
+   0,
+   438
+  ],
+  [
+   "def _wrap",
+   "ONLY_IN_RECOV",
+   0,
+   448
+  ],
+  [
+   "def _closest",
+   "ONLY_IN_RECOV",
+   0,
+   452
+  ],
+  [
+   "def _point_at",
+   "ONLY_IN_RECOV",
+   0,
+   483
+  ],
+  [
+   "def ref_start",
+   "ONLY_IN_RECOV",
+   0,
+   492
+  ],
+  [
+   "def kin_label",
+   "ONLY_IN_RECOV",
+   0,
+   503
+  ],
+  [
+   "def kin_label_bank",
+   "ONLY_IN_RECOV",
+   0,
+   607
+  ],
+  [
+   "def kin_census",
+   "ONLY_IN_RECOV",
+   0,
+   660
+  ],
+  [
+   "const RECOV_REASONS",
+   "ONLY_IN_RECOV",
+   0,
+   692
+  ],
+  [
+   "const LABELLED_KINDS",
+   "ONLY_IN_RECOV",
+   0,
+   693
+  ],
+  [
+   "const RECOV_STATUSES",
+   "ONLY_IN_RECOV",
+   0,
+   694
+  ],
+  [
+   "def recov_label_bank",
+   "ONLY_IN_RECOV",
+   0,
+   697
+  ],
+  [
+   "def recov_census",
+   "ONLY_IN_RECOV",
+   0,
+   727
+  ]
+ ],
+ "tanitad/data/v8f_dagger.py": [
+  [
+   "const OFF_ROUTE_LAT_M",
+   "same",
+   38,
+   38
+  ],
+  [
+   "const OFF_ROUTE_HEAD_DEG",
+   "same",
+   39,
+   39
+  ],
+  [
+   "const ARC_TIE_M",
+   "same",
+   40,
+   40
+  ],
+  [
+   "const END_EDGE_ROWS",
+   "same",
+   41,
+   41
+  ],
+  [
+   "const COVERAGE_MIN",
+   "same",
+   42,
+   42
+  ],
+  [
+   "const TICKS",
+   "same",
+   43,
+   43
+  ],
+  [
+   "const REPLAN_STEPS",
+   "same",
+   44,
+   44
+  ],
+  [
+   "const ROLLOUT",
+   "same",
+   46,
+   46
+  ],
+  [
+   "const REASONS",
+   "same",
+   47,
+   47
+  ],
+  [
+   "const (OK, OFF_LAT, OFF_HEAD, END_EDGE, NONFINITE)",
+   "same",
+   48,
+   48
+  ],
+  [
+   "const SCHEMA",
+   "same",
+   49,
+   49
+  ],
+  [
+   "const (REBUILT, KEPT, RECORD)",
+   "same",
+   51,
+   51
+  ],
+  [
+   "const LABELS_RE_EXPRESSED",
+   "same",
+   52,
+   52
+  ],
+  [
+   "const NAV_REBUILD_INVALID",
+   "same",
+   56,
+   56
+  ],
+  [
+   "const DAGGER_DEFAULTS",
+   "same",
+   57,
+   57
+  ],
+  [
+   "def constants",
+   "same",
+   60,
+   68
+  ],
+  [
+   "const DAGGER_MODES",
+   "ONLY_IN_RECOV",
+   0,
+   60
+  ],
+  [
+   "const DAGGER_BASES",
+   "ONLY_IN_RECOV",
+   0,
+   63
+  ],
+  [
+   "const DEFAULT_BASE",
+   "ONLY_IN_RECOV",
+   0,
+   64
+  ],
+  [
+   "const DEFAULT_MODE",
+   "ONLY_IN_RECOV",
+   0,
+   65
+  ],
+  [
+   "def canon",
+   "same",
+   68,
+   76
+  ],
+  [
+   "def _jsonable",
+   "same",
+   72,
+   80
+  ],
+  [
+   "def sha256_bytes",
+   "same",
+   84,
+   92
+  ],
+  [
+   "def sha256_file",
+   "same",
+   88,
+   96
+  ],
+  [
+   "def constants_sha256",
+   "same",
+   98,
+   106
+  ],
+  [
+   "def windows_sha256",
+   "same",
+   102,
+   110
+  ],
+  [
+   "class BankRefused (header)",
+   "same",
+   109,
+   117
+  ],
+  [
+   "def wrap",
+   "same",
+   114,
+   122
+  ],
+  [
+   "class Match (header)",
+   "same",
+   118,
+   126
+  ],
+  [
+   "def match_route",
+   "same",
+   125,
+   133
+  ],
+  [
+   "def reanchor_rows",
+   "same",
+   163,
+   171
+  ],
+  [
+   "def reanchor",
+   "same",
+   177,
+   185
+  ],
+  [
+   "def rc_frame_change",
+   "same",
+   183,
+   191
+  ],
+  [
+   "def _save_npz_det",
+   "same",
+   195,
+   203
+  ],
+  [
+   "const RECORD_FIELDS",
+   "same",
+   205,
+   213
+  ],
+  [
+   "def save_shard",
+   "same",
+   209,
+   217
+  ],
+  [
+   "def load_shard",
+   "same",
+   221,
+   229
+  ],
+  [
+   "def content_sha256",
+   "same",
+   228,
+   236
+  ],
+  [
+   "def check_train_only",
+   "same",
+   237,
+   245
+  ],
+  [
+   "class DaggerBank (header)",
+   "same",
+   254,
+   262
+  ],
+  [
+   "def DaggerBank.__init__",
+   "DIFF",
+   258,
+   266
+  ],
+  [
+   "def DaggerBank._index",
+   "same",
+   275,
+   285
+  ],
+  [
+   "def DaggerBank.attach_recovery",
+   "DIFF",
+   285,
+   295
+  ],
+  [
+   "def DaggerBank.label_kind",
+   "DIFF",
+   297,
+   320
+  ],
+  [
+   "def DaggerBank.n",
+   "same",
+   302,
+   325
+  ],
+  [
+   "def DaggerBank.hmax",
+   "same",
+   306,
+   329
+  ],
+  [
+   "def DaggerBank.reason_counts",
+   "same",
+   309,
+   332
+  ],
+  [
+   "def DaggerBank.candidates",
+   "same",
+   313,
+   336
+  ],
+  [
+   "def DaggerBank.pick",
+   "same",
+   323,
+   346
+  ],
+  [
+   "def DaggerBank.gather",
+   "DIFF",
+   331,
+   354
+  ],
+  [
+   "def DaggerBank.coverage",
+   "same",
+   342,
+   367
+  ],
+  [
+   "def DaggerBank.check_on_policy",
+   "same",
+   351,
+   376
+  ],
+  [
+   "def DaggerBank.check_train_only",
+   "same",
+   358,
+   383
+  ],
+  [
+   "def DaggerBank.load",
+   "same",
+   367,
+   392
+  ],
+  [
+   "const KB4_CASES",
+   "same",
+   403,
+   428
+  ],
+  [
+   "const KB5_TOL_M",
+   "same",
+   404,
+   429
+  ],
+  [
+   "def _kb4_straight",
+   "same",
+   407,
+   432
+  ],
+  [
+   "def kb4_cases",
+   "same",
+   413,
+   438
+  ],
+  [
+   "def kb4_record",
+   "same",
+   461,
+   486
+  ],
+  [
+   "def kb4_combine",
+   "same",
+   467,
+   492
+  ],
+  [
+   "def _rel_all",
+   "same",
+   474,
+   499
+  ],
+  [
+   "def kb5_measure",
+   "same",
+   481,
+   506
+  ],
+  [
+   "def kb5_pass",
+   "same",
+   516,
+   541
+  ],
+  [
+   "const _KB5_MAX",
+   "same",
+   527,
+   552
+  ],
+  [
+   "const KB5_SAMPLE",
+   "same",
+   528,
+   553
+  ],
+  [
+   "const KB5_MEASURED_ON",
+   "same",
+   529,
+   554
+  ],
+  [
+   "class Kb5Accumulator (header)",
+   "same",
+   532,
+   557
+  ],
+  [
+   "def Kb5Accumulator.__init__",
+   "same",
+   535,
+   560
+  ],
+  [
+   "def Kb5Accumulator.update",
+   "same",
+   540,
+   565
+  ],
+  [
+   "def Kb5Accumulator.record",
+   "same",
+   553,
+   578
+  ],
+  [
+   "def kb5_combine",
+   "same",
+   559,
+   584
+  ],
+  [
+   "def swap_rows",
+   "DIFF",
+   570,
+   595
+  ],
+  [
+   "def swap_item",
+   "DIFF",
+   625,
+   660
+  ],
+  [
+   "def readout_token",
+   "same",
+   641,
+   676
+  ],
+  [
+   "const _TOKEN_RE",
+   "same",
+   656,
+   691
+  ],
+  [
+   "def parse_readout_token",
+   "same",
+   659,
+   694
+  ],
+  [
+   "class DaggerSwap (header)",
+   "same",
+   672,
+   723
+  ],
+  [
+   "def DaggerSwap.__init__",
+   "DIFF",
+   683,
+   734
+  ],
+  [
+   "def DaggerSwap.active",
+   "same",
+   689,
+   742
+  ],
+  [
+   "def DaggerSwap.built_levers",
+   "DIFF",
+   692,
+   745
+  ],
+  [
+   "def DaggerSwap.law_problems",
+   "DIFF",
+   701,
+   755
+  ],
+  [
+   "def append_rows",
+   "ONLY_IN_RECOV",
+   0,
+   707
+  ],
+  [
+   "def DaggerSwap.problems",
+   "DIFF",
+   709,
+   769
+  ],
+  [
+   "def DaggerSwap.eligible",
+   "same",
+   722,
+   786
+  ],
+  [
+   "def DaggerSwap._seed_of",
+   "same",
+   730,
+   794
+  ],
+  [
+   "def DaggerSwap.apply",
+   "DIFF",
+   733,
+   797
+  ],
+  [
+   "const LABEL_CACHE_VERSION",
+   "ONLY_IN_RECOV",
+   0,
+   846
+  ],
+  [
+   "const LABEL_CACHE_FIELDS",
+   "ONLY_IN_RECOV",
+   0,
+   847
+  ],
+  [
+   "const LABEL_CACHE_KINDS",
+   "ONLY_IN_RECOV",
+   0,
+   848
+  ],
+  [
+   "def _hash_array",
+   "ONLY_IN_RECOV",
+   0,
+   851
+  ],
+  [
+   "def label_cache_identity",
+   "ONLY_IN_RECOV",
+   0,
+   857
+  ],
+  [
+   "def _cache_arrays_sha256",
+   "ONLY_IN_RECOV",
+   0,
+   882
+  ],
+  [
+   "def write_label_cache",
+   "ONLY_IN_RECOV",
+   0,
+   890
+  ],
+  [
+   "def read_label_cache",
+   "ONLY_IN_RECOV",
+   0,
+   911
+  ]
+ ]
+}

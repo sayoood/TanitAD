@@ -1,0 +1,89 @@
+def per_net(fn, X, y, mid, ci):
+    """AM1: fit per network (each seed's rows alone: PCA-64 + model inside GroupKFold by clip), the out-of-fold predictions concatenated back in row order."""
+    pred = np.empty_like(y)
+    for m in np.unique(mid):
+        s = mid == m
+        pred[s] = fn(X[s], y[s], ci[s], m)
+    return pred
+
+
+def pooled(y, p, ci):
+    return {"r2": r2(y, p), "ci": boot_r2(y, p, ci)}
+
+
+def shuf_net(X, y, ci):
+    """C1 for one network: targets permuted across windows within each fold, train and test separately; returns (pred, permuted test target)."""
+    rng = np.random.default_rng(SEED)
+    pred, ys = np.empty_like(y), np.empty_like(y)
+    for tr, te in GroupKFold(n_splits=5).split(X, y, ci):
+        ytr, yte = y[tr][rng.permutation(len(tr))], y[te][rng.permutation(len(te))]
+        p = PCA(n_components=min(NPC, len(tr), X.shape[1]), svd_solver="full", random_state=0).fit(X[tr])
+        m = hgb().fit(p.transform(X[tr]), ytr)
+        pred[te], ys[te] = m.predict(p.transform(X[te])), yte
+    return pred, ys
+
+
+def probe(X, Y, ci, mid, c3):
+    res = {"n_windows": int(len(X)), "n_clips": int(len(np.unique(ci))), "feature_dim": int(X.shape[1]), "n_networks": int(len(np.unique(mid))),
+           "target_sd": {t: float(Y[t].std()) for t in TARGETS}, "amendment": "PREREG_REPR_PROBE_AM1.md: per network fit, pooled scoring"}
+    ctl = {"C3": c3}
+    # C4: constant features (0), per network, pooled score
+    c4 = {}
+    for t in TARGETS:
+        p = per_net(lambda Xs, ys, cs, m: oof(hgb, np.zeros_like(Xs), ys, cs, pca=False), X, Y[t], mid, ci)
+        c4[t] = r2(Y[t], p)
+    ctl["C4"] = {"r2": c4, "pass": all(v <= 0.01 for v in c4.values())}
+    # C2: z-scored e_psi planted in the largest-sd column of EACH network, before that network's PCA
+    zpsi = (Y[M_T] - Y[M_T].mean()) / Y[M_T].std()
+    cols = {}
+    def plant_fit(Xs, ys, cs, m):
+        s = mid == m
+        col = int(np.argmax(Xs.std(0)))
+        cols[int(m)] = {"column": col, "column_sd": float(Xs[:, col].std())}
+        return oof(hgb, Xs, zpsi[s], cs, plant=(col, zpsi[s]))
+    pp = per_net(plant_fit, X, zpsi, mid, ci)
+    ctl["C2"] = {"per_network": cols, "r2": r2(zpsi, pp), "pass": r2(zpsi, pp) >= 0.90, "note": "target = z-scored e_psi; planted per network before its PCA"}
+    # C1: shuffled, per network, scored pooled against the permuted targets
+    c1 = {}
+    for t in TARGETS:
+        pr, ys_ = np.empty_like(Y[t]), np.empty_like(Y[t])
+        for m in np.unique(mid):
+            s = mid == m
+            pr[s], ys_[s] = shuf_net(X[s], Y[t][s], ci[s])
+        c1[t] = pooled(ys_, pr, ci)
+    c1["pass"] = all(c1[t]["ci"][1] <= 0.05 for t in TARGETS)
+    ctl["C1"] = c1
+    res["controls"] = ctl
+    # primary: per network, pooled score
+    P = {t: per_net(lambda Xs, ys, cs, m: oof(hgb, Xs, ys, cs), X, Y[t], mid, ci) for t in TARGETS}
+    res["F"] = {t: pooled(Y[t], P[t], ci) for t in TARGETS}
+    # beside (name nothing): per-seed R2 with intervals; the old single-regressor pooled fit; Ridge per network
+    res["per_seed_beside"] = {}
+    for m in np.unique(mid):
+        s = mid == m
+        res["per_seed_beside"][str(int(m))] = {"n_windows": int(s.sum()), "F": {t: pooled(Y[t][s], P[t][s], ci[s]) for t in TARGETS}}
+    res["old_single_regressor_beside"] = fit_set(X, Y, ci)
+    PR = {t: per_net(lambda Xs, ys, cs, m: oof(ridge, Xs, ys, cs), X, Y[t], mid, ci) for t in TARGETS}
+    res["F_ridge_beside"] = {t: pooled(Y[t], PR[t], ci) for t in TARGETS}
+    ok = all(v["pass"] is True for v in ctl.values())
+    M, lo = res["F"][M_T]["r2"], res["F"][M_T]["ci"][0]
+    c1up = c1[M_T]["ci"][1]
+    if not ok:
+        name = "BLOCKED"
+    elif M < 0.20:
+        name = "REPR-BLIND"
+    elif lo <= c1up:
+        name = "REPR-UNRESOLVED"                        # AM1 section 2: counts as REPR-BLIND in the outcome map; every report states it is unresolved
+    elif M >= 0.50:
+        name = "REPR-CARRIES"
+    else:
+        name = "REPR-PARTIAL"
+    def side(v):
+        return "CARRIES" if v >= 0.50 else ("PARTIAL" if v >= 0.20 else "BLIND")
+    sides = {k: side(v["F"][M_T]["r2"]) for k, v in res["per_seed_beside"].items()}
+    res.update({"M": M, "M_target": M_T, "M_ci": res["F"][M_T]["ci"], "M_fraction_of_oracle": M / ORACLE_M, "controls_pass": ok, "name": name,
+                "per_seed_sides": sides, "seeds_straddle_boundary": len(set(sides.values())) > 1,
+                "failing_controls": [k for k, v in ctl.items() if v.get("pass") is False]})
+    return res
+
+

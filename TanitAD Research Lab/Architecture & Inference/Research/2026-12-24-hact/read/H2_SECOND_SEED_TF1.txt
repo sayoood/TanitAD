@@ -1,0 +1,16 @@
+Second training run (seed 1) of the adopted recipe Tf0, arm Tf1, final.pt sha256 16de476939c02118..., 5,186 steps.
+MEASURED on the Thor 2026-12-29 03:44Z, picks from work2/infer/{Tf0,Tf1}_{d,r1s0}.npz (own encoder of each run), scores of pack2_{d,r1s0}.npz.
+Adopted form (149 plans of the outside planner, adopted pick rule). Tier: open loop, one plan per scene, 4 s, PDMS terms.
+Interval: paired, 4,000 draws of recordings, 95 %.
+
+D, 8,424 held-back scenes, 75 recordings: Tf0 94.17, Tf1 94.11, Tf1 - Tf0 -0.06 [-0.22, +0.11]; same pick in 91.0 % of scenes
+   no collision +0.07 [-0.03, +0.19]; on the road -0.07 [-0.20, +0.04]; time to collision -0.15 [-0.30, +0.00]; comfort 0; progress +0.06 [-0.10, +0.24]
+R1, 2,089 scenes, 30 recordings (price choice set): Tf0 95.78, Tf1 95.66, -0.12 [-0.37, +0.12]; same pick 92.4 %
+   no collision -0.19 [-0.43, +0.00]; on the road +0.05 [+0.00, +0.17]; time to collision -0.14 [-0.49, +0.19]; comfort 0; progress -0.14 [-0.35, +0.09]
+
+Use: the distance between two trainings of one recipe on D is about 0.06 points in the adopted form. The own-spaces arm Ft0 (-0.05) sits inside it.
+The full families of Tf1 are not computed here; Tf1 is a measure of run-to-run spread, not a candidate.
+
+Six-camera launch-check rehearsal (arm Vf0, 8,020 scenes), 02:46Z to 03:43Z: G-HYG, G-DVB, G-EVAL, G-CKPT, G-SUITE PASS; 9.01 s per step, 13.0 h projected.
+FAIL as expected for the count of scenes, and G-CLOCK 0.122 m (limit 0.10): 32 of the 47 scenes above 0.10 m in pack2_train.npz sit in two recordings that the sample holds
+(2021.10.05.06.31.40_veh-52, 2021.10.05.08.11.15_veh-50). Same numbers for the same scenes; the full pack reads 0.0748 m and passes. The real check uses the full packs.

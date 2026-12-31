@@ -1,0 +1,30 @@
+== MUTATE=count
+
+    def test_only3_draws_only_tick3():
+        c, _ = run_swap(bank("only3"))
+>       assert c.get(3, 0) > 0 and set(c) == {3}
+E       assert (0 > 0)
+E        +  where 0 = <built-in method get of dict object at 0x000001AC1D66BC80>(3, 0)
+E        +    where <built-in method get of dict object at 0x000001AC1D66BC80> = {}.get
+
+test_db_kreach.py:101: AssertionError
+=========================== short test summary info ===========================
+FAILED test_db_kreach.py::test_count_ticks_pure - assert {1: 1, 2: 1} == {1: ...
+FAILED test_db_kreach.py::test_count_mode_draws_tick3 - assert (0 > 0)
+FAILED test_db_kreach.py::test_only3_draws_only_tick3 - assert (0 > 0)
+3 failed, 5 passed in 1.77s
+== MUTATE=mask
+________________ test_drop3_reads_exactly_zero_and_verdict_red ________________
+
+    def test_drop3_reads_exactly_zero_and_verdict_red():
+        c, _ = run_swap(bank("drop3"))
+>       assert c.get(3, 0) == 0 and sum(c.values()) > 0
+E       assert (285 == 0)
+E        +  where 285 = <built-in method get of dict object at 0x000002544C5F3D40>(3, 0)
+E        +    where <built-in method get of dict object at 0x000002544C5F3D40> = {2: 397, 3: 285, 1: 278}.get
+
+test_db_kreach.py:107: AssertionError
+=========================== short test summary info ===========================
+FAILED test_db_kreach.py::test_masks - assert (not np.True_)
+FAILED test_db_kreach.py::test_drop3_reads_exactly_zero_and_verdict_red - ass...
+2 failed, 6 passed in 1.79s

@@ -1,0 +1,7 @@
+# HANDOFF_EP2_FINISH (2026-12-06)
+E-P2 banked and read. Files (all under C:/Users/Admin/ep23_work/): EP2_READ.md, README.md (landed blob + appended "## Results"; the landed README had no Results section, so the diff is a pure append of lines 67-87), results/ (EP2_RESULT.json, SMOKE_CHECK.json, pod_ep2.out, ep2_read_rerun.out, ep2_score.out, gt_agents_navtest.npz.census.json, ep2_scores/<arm>/{csv,rows.jsonl,counts.json,thor.json}; all sha256 verified vs pod).
+Landing: copy EP2_READ.md and the new results files into the package ep23/ and replace README.md (base tip 27e709ab).
+Headline: seed-mean PDMS delta -1.4514 (s0 -1.5186 [-2.1915,-0.9047], s1 -1.3843 [-2.0470,-0.7720]); rule gives "wiring (supports P3)" but oracle is separated WORSE on NC/DAC/TTC/EP both seeds -> to the PI.
+Pending: sensitivity arm (presence 0.3) is ROLLING on the pod (roll_sens, started 07:46Z, python pid on the GPU; chain pod_ep2b.sh); its read uses fixed ep2b_read.py; result out/EP2B_RESULT.json.
+Pod deletions (literal paths): x23/navtest/ep2or/scores_navtest/_shards 45,891,795 B; out/cpu_smoke_on.out 886 B; ep3/a1feat_test.npz 1,393,390,114 B; ep3/a1feat_train.npz 479,301,154 B; ep3/dinofeat_test.npz 696,889,692 B; ep3/dinofeat_train.npz 239,717,724 B (EP3_RESULT.json sha1 75b7098e matches the landed one).
+Kept on pod: roll_full0/1 (54 MB each, seams; not on the delete list), roll_smoke_*, roll_sens*, ep3/a1_bridge_*, labels/pix npz, code, logs.

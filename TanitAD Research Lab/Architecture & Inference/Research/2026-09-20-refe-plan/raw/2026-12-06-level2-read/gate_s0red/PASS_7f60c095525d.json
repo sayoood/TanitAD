@@ -1,0 +1,133 @@
+{
+ "binding": {
+  "argv": [
+   "--index",
+   "E:/Projects/TanitAD-artifacts/level2/build/index_l2/index_l2.csv",
+   "--ckpt",
+   "F:/safehead_cache/ckpt/C1/model_final.pt",
+   "--ckpt-sha256",
+   "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4",
+   "--calib-table",
+   "F:/vdactrk_meta/calib_table_564.json",
+   "--calib",
+   "table",
+   "--out",
+   "F:/l2_run/runs/l2_seed0",
+   "--seed",
+   "0",
+   "--arms",
+   "s0,red",
+   "--steps",
+   "2000",
+   "--lr",
+   "5e-05",
+   "--warmup",
+   "50",
+   "--weight-decay",
+   "0.01",
+   "--batch",
+   "8",
+   "--gamma",
+   "2.0",
+   "--save-steps",
+   "0,250,500,1000,2000",
+   "--red-seed",
+   "20261127",
+   "--trunk-precision",
+   "fp32",
+   "--scorer-precision",
+   "fp32",
+   "--tf32",
+   "on",
+   "--io-threads",
+   "6",
+   "--device",
+   "cuda"
+  ],
+  "argv_sha256": "a3e6b3dd9d935f1361dc80d4de11421639e33c37e597fc377f6f8115b0a82fce",
+  "commit": "7f60c095525dddf73b401ee3da4785f5685e9704",
+  "data": {
+   "--calib-table": {
+    "bytes": 2336659,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "F:/vdactrk_meta/calib_table_564.json",
+    "sha256": "772c00abfd5070f7f6ecb648e45e7d422a3aeb3c5112ab12c43bbe5eb4a8ab6f"
+   },
+   "--ckpt": {
+    "bytes": 1288515000,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "F:/safehead_cache/ckpt/C1/model_final.pt",
+    "sha256": "f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4"
+   },
+   "--index": {
+    "bytes": 4296136,
+    "kind": "file",
+    "method": "sha256-v1",
+    "path": "E:/Projects/TanitAD-artifacts/level2/build/index_l2/index_l2.csv",
+    "sha256": "55b07a8ec41e91f3d51a38b86660f65f96c053867887259ff6ee6106ce1a326e"
+   }
+  },
+  "data_sha256": "e52cd70f45e737d45b8d3956257b262d9d75f94ad5f41461ee239181fdc8c2b0",
+  "gate_inputs": {},
+  "profile": "refe_l2_s0red",
+  "trainer": "refe/l2_train.py",
+  "tree_sha256": "bb3e81a22d402ddb44d4f74ab417964284ede148bd2bfa7c1db0e4063772d984"
+ },
+ "checks": {
+  "G-CKPT": {
+   "evidence_sha256": "a7f215fa257e84fb8d701d44cf7b3480ff80d7b0ddda54d86668aad200379d2b",
+   "finished_utc": "2026-12-04T01:08:40Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-CLOCK": {
+   "evidence_sha256": "63f2fe022208775b0ce995d3a76d058da63d51d6fd4e6a0748e6a354a055dacc",
+   "finished_utc": "2026-12-04T01:11:17Z",
+   "na_reason": "the label cache is fixed and sealed by sha256 (--index): there is no label clock",
+   "reasons": [
+    "the label cache is fixed and sealed by sha256 (--index): there is no label clock"
+   ],
+   "status": "PASS"
+  },
+  "G-DVB": {
+   "evidence_sha256": "213f1db1fd4bc73a173ea46da739a96799dcb3c1dbc623b50a0c80359e270f4d",
+   "finished_utc": "2026-12-03T23:06:28Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-EVAL": {
+   "evidence_sha256": "72c86e50188997870bb1c6386f4f77228bdabe704f7952975f80d224f3d0b588",
+   "finished_utc": "2026-12-03T23:37:05Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-HYG": {
+   "evidence_sha256": "de1536aeaecbcd1e7a611ad00a84e687d96fc76dae60559a40e2db764e1506bd",
+   "finished_utc": "2026-12-03T23:05:02Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-LIVE": {
+   "evidence_sha256": "eb1cdc7ae2765dec4f67bb41f2720fd135d470b5d67af1a4a47510e7f60cf1ea",
+   "finished_utc": "2026-12-03T23:37:05Z",
+   "reasons": [],
+   "status": "PASS"
+  },
+  "G-SUITE": {
+   "evidence_sha256": "09bc50bb658464de3550241aad94f5f9da8b9276cf0a824fe436c07a2dad296f",
+   "finished_utc": "2026-12-04T01:11:17Z",
+   "reasons": [],
+   "status": "PASS"
+  }
+ },
+ "created_utc": "2026-12-04T01:12:03Z",
+ "gate_sha256": "ba83879c7f93ad8c7563debde14502d88d429eb9f7afbb4dc1a03564ff8ab7a6",
+ "hmac_sha256": "45dbe58c6b0394eb8c40116490be9d780d4a857c085416405ca3355f0b30b148",
+ "key_id": "6b36c01410e73017",
+ "kind": "launch-gate-token",
+ "reasons": [],
+ "schema": "tanitad.launch_gate/1",
+ "verdict": "PASS"
+}

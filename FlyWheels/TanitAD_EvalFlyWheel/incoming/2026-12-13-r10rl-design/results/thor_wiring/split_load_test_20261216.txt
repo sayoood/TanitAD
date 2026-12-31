@@ -1,0 +1,10 @@
+# split_load_test.py on Thor 2026-12-16 (CPU, launch_tree_r10s3_3a8ce812c275 + FlyWheels suites; summary lines of mm_split_load_test.log, the full log holds the model repr)
+STEP 1-control-unsplit: OK loaded
+STEP 2-build-split: OK (RefCV3Model(
+  split build: missing 32 unexpected 0; split flag None
+  missing sample: ['core.decoder.rl_rank.layer.agent_gate', 'core.decoder.rl_rank.layer.norm_q.weight', 'core.decoder.rl_rank.layer.norm_q.bias', 'core.decoder.rl_rank.layer.cross.in_proj_weight', 'core.decoder.rl_rank.layer.cross.in_proj_bias', 'core.decoder.rl_rank.layer.cross.out_proj.weight']
+STEP 3a-warm-start: OK done
+  verify_warm_start problems: 0 []
+STEP 3-load-split-ckpt-split-cfg: OK loaded strict + seam checks
+STEP 4-REGRESSION-split-ckpt-unsplit-cfg (must FAIL): FAIL RuntimeError: Error(s) in loading state_dict for RefCV3Model:
+ZZSPLITLOAD-PASS control=True split=True regression_failed=True warm_start_problems=0

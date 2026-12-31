@@ -1,0 +1,9 @@
+def selfcheck_all():
+    """One at a time on CPU (box 2 safe mode: 4 threads)."""
+    for r in NAMES:
+        if os.path.isfile(f"{RUN}/done/selfcheck_{r}.done"):
+            continue
+        rc = sc_run(r)
+        step(f"selfcheck_{r}", lambda r=r, rc=rc: selfcheck(r, rc))
+
+

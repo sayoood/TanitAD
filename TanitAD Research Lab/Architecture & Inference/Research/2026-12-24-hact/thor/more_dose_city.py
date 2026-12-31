@@ -1,0 +1,12 @@
+"""dose_city.py: what more recorded drives brought, city by city: arms on 25,163 scenes (Ma0) against 82,977 (Mf0 same recipe; Bf0, Tf0 adopted recipe), D and the 2,353 scenes of r2 if read. And what D says when its cities count as they do on navtest. Stored picks, exploratory."""
+import os, sys
+import numpy as np
+H = "/home/nvidia/hact"; T0 = f"{H}/tree_96356c468156/stack"; sys.path[:0] = [T0, T0 + "/scripts"]
+import hact_read as R1, hact2_read as R2
+z = np.load(f"{H}/work2/pack2_d.npz"); P = {k: z[k] for k in ("token", "log", "key", "terms", "ddc", "off_cmd", "cmd", "fan", "log_xy", "log_ok")}; log, c = P["log"].astype(str), z["city"].astype(str); LG = {"sg-one-north": (31, 82, 4 + 10 + 51), "us-ma-boston": (64, 209, 0), "us-nv-las-vegas-strip": (178, 613, 0), "us-pa-pittsburgh-hazelwood": (32, 85, 0)}; W = {"sg-one-north": 1914, "us-ma-boston": 3731, "us-nv-las-vegas-strip": 4064, "us-pa-pittsburgh-hazelwood": 2437}
+V = {a: R2.values(P, R1.pick(P["key"], np.load(f"{H}/work2/infer/{a}_d.npz")["res"])) for a in ("Ma0", "Mf0", "Bf0", "Tf0", "Xf0") if os.path.exists(f"{H}/work2/infer/{a}_d.npz")}; t = P["terms"].astype(float); fin = np.isfinite(P["key"]); best = np.where(fin, 100 * t[..., 0] * t[..., 1] * (5 * t[..., 2] + 5 * t[..., 4] + 2 * t[..., 3]) / 12, -1).max(1); K = ("NC", "DAC", "TTC", "EP")
+for q in sorted(W):
+    m = c == q; f = lambda a, b, k="PDMS": "%+.2f [%+.2f, %+.2f]" % tuple(R2.boot((V[a][k] - V[b][k])[m], log[m])); d = np.log2(LG[q][1] / LG[q][0])
+    print("%-28s %5d scenes, %2d logs | logs trained on %3d -> %3d (%.2f doublings) | Ma0 %.2f Mf0 %.2f Bf0 %.2f Tf0 %.2f best plan %.2f | Mf0 - Ma0 %s = %.2f a doubling | Bf0 - Ma0 %s | EP %s" % (q, m.sum(), len(set(log[m])), *LG[q][:2], d, *(V[a]["PDMS"][m].mean() for a in ("Ma0", "Mf0", "Bf0", "Tf0")), best[m].mean(), f("Mf0", "Ma0"), (V["Mf0"]["PDMS"] - V["Ma0"]["PDMS"])[m].mean() / d, f("Bf0", "Ma0"), f("Mf0", "Ma0", "EP")))
+w = sum(W.values()); print("D with navtest's share of the cities:", " ".join("%s %.2f" % (a, sum(W[q] / w * V[a]["PDMS"][c == q].mean() for q in W)) for a in V), "| as it is:", " ".join("%s %.2f" % (a, V[a]["PDMS"].mean()) for a in V)); NT = {"sg-one-north": 89.68, "us-ma-boston": 90.61, "us-nv-las-vegas-strip": 95.35, "us-pa-pittsburgh-hazelwood": 90.94}
+print("Tf0 on D against navtest (stored table):", " ".join("%s %.2f / %.2f" % (q[:8], V["Tf0"]["PDMS"][c == q].mean(), NT[q]) for q in sorted(W)))

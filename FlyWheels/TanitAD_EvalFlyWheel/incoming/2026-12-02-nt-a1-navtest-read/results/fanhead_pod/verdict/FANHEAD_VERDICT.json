@@ -1,0 +1,302 @@
+{
+ "prereg": "PREREG_A1_FAN_HEADROOM.md",
+ "prereg_sha256_prefix": "713edb4c",
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop; an ORACLE selection is not a deployable result: H is a ceiling, never a capability claim",
+ "thresholds": {
+  "HEADROOM": "H >= 8.0",
+  "PARTIAL": "3.0 <= H < 8.0",
+  "NO-HEADROOM": "H < 3.0"
+ },
+ "estimator": "navsim_log_cluster_bootstrap over the sample's logs (B 2000, seed 0), per seed; the question answered is 'would another draw of LOGS give this H', blind to training / inference variance",
+ "n_sample_tokens": 2089,
+ "n_sample_logs": 30,
+ "seeds": {
+  "s0": {
+   "n_tokens": 2089,
+   "H": 9.9736,
+   "interval": {
+    "status": "OK",
+    "H": 9.9736,
+    "lo": 8.0922,
+    "hi": 11.9101,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "outcome_this_seed": "HEADROOM"
+  },
+  "s1": {
+   "n_tokens": 2089,
+   "H": 10.1997,
+   "interval": {
+    "status": "OK",
+    "H": 10.1997,
+    "lo": 8.2078,
+    "hi": 12.1699,
+    "n_clusters": 30,
+    "n_boot": 2000,
+    "seed": 0,
+    "estimator": "navsim_log_cluster_bootstrap"
+   },
+   "outcome_this_seed": "HEADROOM"
+  }
+ },
+ "controls": {
+  "K1_s0": {
+   "n_pass": 2089,
+   "n_expected": 2089,
+   "n_fan_tokens": 2089,
+   "n_absent_in_seam": 0,
+   "n_pose_fail": 0,
+   "n_knot_fail": 0,
+   "max_abs_pose_diff": 0.0,
+   "tol": 1e-05,
+   "mutate": false,
+   "pass": true
+  },
+  "K1_MUT_s0": {
+   "n_pass": 0,
+   "n_expected": 2089,
+   "n_fan_tokens": 2089,
+   "n_absent_in_seam": 0,
+   "n_pose_fail": 2089,
+   "n_knot_fail": 2089,
+   "max_abs_pose_diff": 11.816154479980469,
+   "tol": 1e-05,
+   "mutate": true,
+   "pass": true,
+   "must_fail": true
+  },
+  "K2_s0": {
+   "n": 2089,
+   "n_missing_in_harness": 0,
+   "frac_within_1e-3": 1.0,
+   "mean_abs_diff_x100": 8.651959072164026e-07,
+   "max_abs_diff": 2.9782158406099768e-08,
+   "bars": {
+    "frac": 0.98,
+    "mean_abs_x100": 0.5
+   },
+   "pass": true
+  },
+  "K3_s0": {
+   "fan_shape": [
+    2089,
+    149,
+    8,
+    2
+   ],
+   "fan_finite": true,
+   "sub_scores_finite_149": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true
+  },
+  "K4_s0": {
+   "n_violations": 0,
+   "sel_idx_in_range": true,
+   "pass": true
+  },
+  "K1_s1": {
+   "n_pass": 2089,
+   "n_expected": 2089,
+   "n_fan_tokens": 2089,
+   "n_absent_in_seam": 0,
+   "n_pose_fail": 0,
+   "n_knot_fail": 0,
+   "max_abs_pose_diff": 0.0,
+   "tol": 1e-05,
+   "mutate": false,
+   "pass": true
+  },
+  "K1_MUT_s1": {
+   "n_pass": 0,
+   "n_expected": 2089,
+   "n_fan_tokens": 2089,
+   "n_absent_in_seam": 0,
+   "n_pose_fail": 2089,
+   "n_knot_fail": 2089,
+   "max_abs_pose_diff": 13.627874374389648,
+   "tol": 1e-05,
+   "mutate": true,
+   "pass": true,
+   "must_fail": true
+  },
+  "K2_s1": {
+   "n": 2089,
+   "n_missing_in_harness": 0,
+   "frac_within_1e-3": 1.0,
+   "mean_abs_diff_x100": 8.5299487875163e-07,
+   "max_abs_diff": 2.9794990363818386e-08,
+   "bars": {
+    "frac": 0.98,
+    "mean_abs_x100": 0.5
+   },
+   "pass": true
+  },
+  "K3_s1": {
+   "fan_shape": [
+    2089,
+    149,
+    8,
+    2
+   ],
+   "fan_finite": true,
+   "sub_scores_finite_149": {
+    "nc": true,
+    "dac": true,
+    "ep": true,
+    "ttc": true,
+    "c": true,
+    "ddc": true,
+    "pdms": true
+   },
+   "pass": true
+  },
+  "K4_s1": {
+   "n_violations": 0,
+   "sel_idx_in_range": true,
+   "pass": true
+  },
+  "K5": {
+   "expected_n": 2089,
+   "n_sample": 2089,
+   "seeds": {
+    "s0": {
+     "fan": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "seam": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "scores": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "harness": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     }
+    },
+    "s1": {
+     "fan": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "seam": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "scores": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     },
+     "harness": {
+      "n": 2089,
+      "equals_sample": true,
+      "missing": 0,
+      "unexpected": 0
+     }
+    }
+   },
+   "pass": true
+  }
+ },
+ "beside": {
+  "s0": {
+   "per_subscore_gap_oracle_minus_own_x100": {
+    "nc": 2.6807,
+    "dac": 2.0105,
+    "ep": 12.0171,
+    "ttc": 8.5687,
+    "c": 0.0,
+    "pdms": 9.9736
+   },
+   "frac_own_is_oracle_value": 0.409765,
+   "frac_own_is_oracle_index": 0.037817,
+   "mean_pdms_x100": {
+    "own": 89.6729,
+    "oracle": 99.6465,
+    "uniform_random_candidate": 53.4135
+   },
+   "sel_score_vs_pdms_spearman_within_token": {
+    "n_tokens_defined": 2089,
+    "n_tokens": 2089,
+    "mean": 0.4986865306883603,
+    "median": 0.5457437711531425
+   },
+   "oracle_seam": {
+    "path": "/home/nvidia/r8ns/nt/x2x3/fanhead/verdict/seam_ORACLE_R8_LEGAL.npz",
+    "arm": "ORACLE_R8_LEGAL",
+    "n": 2089,
+    "sha256": "947c869f6688ba7831fd05fb8e08f25d0dc320f1de738be8cfeb132ed9831862"
+   }
+  },
+  "s1": {
+   "per_subscore_gap_oracle_minus_own_x100": {
+    "nc": 2.5132,
+    "dac": 2.3935,
+    "ep": 12.3204,
+    "ttc": 8.5208,
+    "c": 0.0,
+    "pdms": 10.1997
+   },
+   "frac_own_is_oracle_value": 0.403542,
+   "frac_own_is_oracle_index": 0.035902,
+   "mean_pdms_x100": {
+    "own": 89.4606,
+    "oracle": 99.6603,
+    "uniform_random_candidate": 53.4379
+   },
+   "sel_score_vs_pdms_spearman_within_token": {
+    "n_tokens_defined": 2089,
+    "n_tokens": 2089,
+    "mean": 0.4991689005773643,
+    "median": 0.5504861716942816
+   },
+   "oracle_seam": {
+    "path": "/home/nvidia/r8ns/nt/x2x3/fanhead/verdict/seam_ORACLE_R8_LEGAL_s1.npz",
+    "arm": "ORACLE_R8_LEGAL_s1",
+    "n": 2089,
+    "sha256": "ae6062b28b97a46f0f4bf8780a2e6f1502b07d9c872031cd74aae3019d4d1bd7"
+   }
+  }
+ },
+ "controls_all_pass": true,
+ "H_two_seed_mean": 10.0867,
+ "F_H_inference_floor": 0.2261,
+ "seed_outcomes_agree": true,
+ "outcome": "HEADROOM",
+ "outcome_if_controls_had_passed_UNADMISSIBLE": null,
+ "families": "NOT PRODUCED HERE: run paired_families_navsim.py on seam_ORACLE_<arm>.npz (seam-b) vs the own seam (seam-a) per seed; STRATEGIC and distance-keeping read UNAVAILABLE with the reason, as in X2 (see pod_fanhead.sh)",
+ "inputs_sha256": {
+  "sample_inputs": "798fa299ace246ae10b23e23ecbf94ff470dec47f4acbe84456be41f65ca1f8e",
+  "fan_s0": "38c0c7404e03f2b25c1e98b8aec0ae9592e00752a5bb73adaa02cefbaa83f151",
+  "fan_s1": "317a8f9e2d66e1266a2fbca61db2e1580b0718cebd2162459cd5159e1d302919",
+  "seam_s0": "b76f22167b75aed6581f71aec2a8f683e02e8928eb03edbb0a0d05cb395e7c21",
+  "seam_s1": "1356e7908caf0cd5fa9d5587dcd7aab40b399e6e5fd2ea92fa4eabceb8c60c6a"
+ }
+}

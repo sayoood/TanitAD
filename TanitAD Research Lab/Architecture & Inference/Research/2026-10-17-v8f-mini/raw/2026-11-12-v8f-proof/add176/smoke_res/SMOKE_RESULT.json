@@ -1,0 +1,104 @@
+{
+ "started_wall_s": 8822.3,
+ "clips": {
+  "corpus": 50,
+  "10k": 50
+ },
+ "stage": {
+  "ok": 100,
+  "fail": [],
+  "wall_s": 107.8,
+  "bytes": 1345800292,
+  "MB_per_s": 12.48,
+  "mp4_MB_mean": 13.05
+ },
+ "build": {
+  "rc": 0,
+  "wall_s": 2663.4,
+  "clips_per_h": 135.2,
+  "v2ep_MB_mean": 36.43
+ },
+ "c1": {
+  "PASS": false,
+  "stop_before_gpu_stage": true,
+  "per_source": {
+   "corpus": {
+    "clips": 50,
+    "clips_unequal": 50,
+    "rows": 5046,
+    "max_abs": 0.25,
+    "rel_l2": 0.025632544987784767,
+    "unequal_fraction": 0.26222418302399175,
+    "exact": false
+   },
+   "10k": {
+    "clips": 50,
+    "clips_unequal": 50,
+    "rows": 5041,
+    "max_abs": 0.25,
+    "rel_l2": 0.023146042702390172,
+    "unequal_fraction": 0.22934924343043295,
+    "exact": false
+   }
+  }
+ },
+ "encode_E0": {
+  "frames": 10087,
+  "fps": 69.61,
+  "encode_s": 144.91,
+  "gpu_held_s": 214.8
+ },
+ "encode_E1_s0": {
+  "frames": 10087,
+  "fps": 72.97,
+  "encode_s": 138.24,
+  "gpu_held_s": 208.2
+ },
+ "E1_s0_vs_cache_union_informational": {
+  "corpus": {
+   "clips": 50,
+   "clips_unequal": 50,
+   "rows": 5046,
+   "max_abs": 1.9375,
+   "rel_l2": 0.3752927442516822,
+   "unequal_fraction": 0.9235183915400194,
+   "exact": false
+  },
+  "10k": {
+   "clips": 50,
+   "clips_unequal": 50,
+   "rows": 5041,
+   "max_abs": 1.5,
+   "rel_l2": 0.39914822426760344,
+   "unequal_fraction": 0.9276399442539922,
+   "exact": false
+  }
+ },
+ "int_manifest": {
+  "manifest": "/workspace/v8proof/add176/smoke/cache_int/train/manifest.jsonl",
+  "manifest_sha256": "72a58fb597b08ee030fe2b97b8ebb49a8865d554d66ceb936466d785310a6982",
+  "n_rows": 14512,
+  "n_replaced": 100,
+  "hybrid": true,
+  "finished": "2026-12-06T03:21:46Z"
+ },
+ "c5_100_clips": {
+  "manifest": {
+   "ok": true,
+   "problems": [],
+   "n": 14512
+  },
+  "n": 100,
+  "failed": [],
+  "md5_mismatch": [],
+  "pool_unchanged": 0,
+  "skipped_symlinks": 0,
+  "PASS": true
+ },
+ "train50": {
+  "rc": 0,
+  "gpu_held_s": 292.2,
+  "wall_s": 7491.1,
+  "log_tail": "/workspace/v8proof/tree_b2/stack/scripts/v8f_mini_train.py:3896: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\nConsider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)\n  \"sec\": time.time() - t0, **{k: float(v) for k, v in T.items()}}\n[50/50] ade 1.952 total 21.125 p_gt 0.20\nDONE {\"steps\": 50, \"arm\": \"M2b\", \"seed\": 0, \"seconds\": 10.592419147491455}\n"
+ }
+}

@@ -1,0 +1,22 @@
+PYT=C:/Users/Admin/venvs/tanitad/Scripts/python.exe; RUN=F:/vdactrk_run; OUT=F:/vdactrk_run/confirm; TIP=E:/Projects/TanitAD-artifacts/vdactrk/confirm/tip; VR=E:/Projects/TanitAD-artifacts/vdactrk/build/b45/raw/2026-11-28-vdactrk/vdt_read.py; export CUDA_VISIBLE_DEVICES=-1
+PK="TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan"; NT=E:/Projects/TanitAD-artifacts/scorer_gym_20261107/p5c_next/propscore
+# 0. pre-flight (the chain is finished: markers CHAIN.DONE; memory gate: free commit >= 5,500 MB, one harness process at a time)
+[ -f $RUN/markers/CHAIN.DONE ] && [ -f $RUN/nt.npz ] && [ -f $RUN/hc40_cal.json ] || { echo "chain not finished: need $RUN/{markers/CHAIN.DONE,nt.npz,hc40_cal.json}"; exit 2; }
+powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1024"   # MB; below 5500 do not start the harness
+# 0b. tip export (read-only on the mirror; ~1.6 GB on E:; delete after the run). Skip if $TIP already exists:
+mkdir -p $TIP; git -C C:/Users/Admin/tanitad-push -c core.autocrlf=false archive origin/agent/arch-inf-20260803 stack/tanitad taniteval "$PK/eval" "$PK/refe" "$PK/raw/2026-11-12-instruments/fam_ci" "$PK/raw/2026-11-28-datascale/run_fam_chain_ds.sh" | tar -x -C $TIP --exclude=taniteval/results
+# 1. vdt_read read (provisional outcome + vdt_picks.npz).  --g0-json / --dump2 are NOT produced by this stage: supply them from the B2/B3 gate outputs or the card's G0 / CTRL-DET controls read PENDING.
+$PYT $VR read --pk "$TIP/$PK" --dump $RUN/nt.npz --table "$NT/full_C1_s*of2.jsonl" --cal $RUN/hc40_cal.json --trk-npz E:/Projects/TanitAD-artifacts/trkscore/work/trk_c1/trk_c1.npz --out-dir $RUN/read   # + --g0-json <..> --dump2 <..>
+# 2. seams (VT's picks -> seam rows from C1's planned-proposal dump)
+$PYT E:/Projects/TanitAD-artifacts/vdactrk/confirm/vdt_confirm.py seams --picks $RUN/read/vdt_picks.npz --out $OUT
+# 3. harness chain: SMOKE=50 first, then the full run (CPU, <= 2 scoring processes; 12,146 tokens x 3 arms: hours, UNVERIFIED cost)
+SMOKE=50 bash "$TIP/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/2026-11-28-datascale/run_fam_chain_ds.sh" $OUT $TIP VT VTr          # if seams_info.json says vtr_absent, the second label is VT0:  ... VT VT0
+bash "$TIP/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/raw/2026-11-28-datascale/run_fam_chain_ds.sh" $OUT $TIP VT VTr
+# 4. selection quality (TACTICAL, blocking): seconds on CPU
+$PYT E:/Projects/TanitAD-artifacts/vdactrk/confirm/vdt_confirm.py selq --dir $OUT --fam fam --tip $TIP        # smoke: add  --smoke --fam fam_smoke50
+# 5. confirm: CTRL-T + four families -> CONFIRM.json, harness_vt.csv, harness_vtr.csv, families_for_vdt.json
+$PYT E:/Projects/TanitAD-artifacts/vdactrk/confirm/vdt_confirm.py confirm --dir $OUT --fam fam --tip $TIP --out $OUT
+# 6. the final verdict
+$PYT $VR confirm --read $RUN/read/READ_VDT.json --table "$NT/full_C1_s*of2.jsonl" --csv-vt $OUT/harness_vt.csv --csv-vtr $OUT/harness_vtr.csv --families $OUT/families_for_vdt.json --out-dir $RUN/verdict
+#    (if a file above carries the .PARTIAL suffix the run was a subset or incomplete: do NOT pass it; vdt_read would read missing tokens as a FAILED CTRL-T)
+# 7. delete own temp by literal path when verified: $TIP (re-creatable git export), $OUT/fam/plans (re-creatable)

@@ -1,0 +1,71 @@
+def post_sharing(msg):
+    try:
+        open(RUN + "/SHARING.log", "a").write(f"{time.strftime('%FT%TZ', time.gmtime())} b2 ADD185 port: {msg}\n")
+    except OSError:
+        pass
+
+
+def gpu_mem_used_mib():
+    try:
+        o = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=30).stdout
+        return int(o.split()[0])
+    except Exception:
+        return None
+
+
+def attempt_book(name, t0, t1, rc, note=""):
+    """ONE line per GPU attempt: seconds are realised whether the attempt finished, was aborted, or was killed by a reboot (the tick below also writes the running total to the ledger every 10 s)."""
+    with open(RUN + "/ATTEMPTS.jsonl", "a") as f:
+        f.write(json.dumps({"unit": name, "start": time.strftime("%FT%TZ", time.gmtime(t0)), "end": time.strftime("%FT%TZ", time.gmtime(t1)), "sec": round(t1 - t0, 1), "rc": rc, "note": note,
+                            "peak_mem_used_mib": PEAK["mib"]}) + "\n")
+
+
+def gpu_job(name, args, log, on_tick):
+    """No pod lock, no PRIORITY file: the box-2 busy file is held by main(); a job starts only when the GPU memory in use is <= GPU_IDLE_MIB (the PI's desktop apps hold ~1.4-1.9 GB).
+    Peak VRAM is sampled every 2 s. A STOP.txt or an on_tick reason terminates the trainer (it resumes from ckpt_last.pt on the next start). Returns (rc | 'ABORT:<why>', gpu_seconds)."""
+    while True:
+        if stop_requested():
+            sys.exit(1)
+        m = gpu_mem_used_mib()
+        if m is not None and m <= GPU_IDLE_MIB:
+            break
+        say(f"{name}: GPU memory in use {m} MiB (idle bar {GPU_IDLE_MIB}); waiting")
+        time.sleep(120)
+    PEAK.update(base=m, mib=m, n=0)
+    done = threading.Event()
+
+    def sampler():
+        while not done.is_set():
+            v = gpu_mem_used_mib()
+            if v is not None:
+                PEAK["n"] += 1
+                PEAK["mib"] = max(PEAK["mib"] or 0, v)
+            done.wait(2.0)
+    th = threading.Thread(target=sampler, daemon=True)
+    t0 = time.time()
+    say(f"{name}: GPU start (memory in use before: {m} MiB)")
+    post_sharing(f"{name} GPU start")
+    abort = None
+    th.start()
+    with open(log, "a") as fh:
+        p = spawn(args, env_of(False), fh)
+        while p.poll() is None:
+            time.sleep(10)
+            why = on_tick(time.time() - t0) if not abort else None
+            if stop_requested() or why:
+                abort = why or "STOP.txt present"
+                p.terminate()
+                try:
+                    p.wait(60)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+                break
+    done.set()
+    th.join(5)
+    t1 = time.time()
+    attempt_book(name, t0, t1, p.returncode, abort or "")
+    post_sharing(f"{name} GPU end rc {p.returncode}, {t1 - t0:.0f} s")
+    return ("ABORT:" + abort if abort else p.returncode), t1 - t0
+
+

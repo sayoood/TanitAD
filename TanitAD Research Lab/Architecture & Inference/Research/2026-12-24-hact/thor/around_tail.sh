@@ -1,0 +1,13 @@
+#!/bin/bash
+# around_tail.sh: a third reader of the approved download, from the END of the list towards the main download: side and rear pictures only, for the six-camera arm (the main download needs about 38 more hours alone, measured 24 GB per hour on 2026-12-28).
+# Writes into tail/ and moves a finished archive into around/ (never over a file that is there), so it never shares a .part file with the other readers. Asks for more free disk than they do, so it waits first. Stops two archives before the main download, or when that has ended.
+. /home/nvidia/hact/env.sh; O=$H/open; export NTR; URL=https://huggingface.co/datasets/OpenDriveLab/OpenScene/resolve/main; cd $O && mkdir -p around tail || exit 1; say() { echo "$(date -u +%FT%TZ) $*"; }; free() { df --output=avail -BG /home | tail -n 1 | tr -dc 0-9; }
+exec 8> tail/lock; flock -n 8 || { say "ZZTAIL_FAIL another one runs"; exit 1; }; [ -s $H/GO_SIXCAM_20261228.txt ] || { say ZZTAIL_NO_GO; exit 2; }; echo '{}' > tail/none.json; FLOOR=${FLOOR:-17}
+at() { ls run/*.cut.out 2>/dev/null | sed 's/.*cam_//; s/\.cut\.out//' | sort | tail -n 1; }      # the archive the main download is reading
+until grep -qE "ZZBACK_(DONE|FAIL another)" around_back.out || [ "${DRY:-0}" = 1 ]; do sleep 60; done      # the line carries two readers (12 MB/s in all, measured with three), so this one waits for the end of around_back.sh
+mapfile -t A < <(python3 -c "import json; [print(*x) for x in reversed(json.load(open('open_list.json')))]"); say "ZZTAIL_START ${#A[@]} archives, the main download reads cam_$(at)"; [ "${DRY:-0}" = 1 ] && { echo "first ${A[0]}"; exit 0; }
+for a in "${A[@]}"; do read -r n p h z <<< "$a"; [ -s around/$n.json ] && continue; [ -e front/ALL ] && { say "ZZTAIL_ENDS the main download has all recordings"; break; }; [ $((10#${n#cam_})) -le $((10#$(at) + 2)) ] && break
+  w=0; until [ "$(free)" -ge $FLOOR ]; do [ $w = 0 ] && say "ZZTAIL_WAIT disk $(free) GB"; w=1; sleep 60; done
+  for k in 1 2 3; do nice -n 12 $PY -u open_cut2.py $URL/$p $h $z tail $n tail/none.json --jobs 8 --around around.json --around-dir tail/side > tail/$n.out 2>&1 8>&- && break; say "ZZTAIL_AGAIN $n $k: $(tail -n 1 tail/$n.out | cut -c1-160)"; sleep $((k*120)); done
+  rm -f tail/$n.tar tail/$n.json; if [ -s tail/side/$n.json ]; then mv -n tail/side/$n.tar around/$n.tar && mv -n tail/side/$n.json around/$n.json; say "$(grep ZZOPEN_AROUND tail/$n.out | tail -n 1), $(grep -oE 'in [0-9]+ s' tail/$n.out | tail -n 1), free $(free) GB"; else say "ZZTAIL_FAIL $n"; fi; done
+say "ZZTAIL_DONE $(ls around/*.json | wc -l) archives with side and rear pictures"

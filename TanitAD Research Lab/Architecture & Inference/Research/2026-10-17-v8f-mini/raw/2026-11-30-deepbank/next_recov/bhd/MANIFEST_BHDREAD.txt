@@ -1,0 +1,13 @@
+MANIFEST_BHDREAD (2026-12-10). All files under F:/TanitAD-scratch/rollhist/deepbank/next_recov/bhd/ ; single copy (F: only, nothing staged, committed or pushed; the MM lands it).
+bhd_roll.py            rollouts + argv rule (T9r vs dose T9 argv; BHD vs T9r; blind; C5 from disk)       [single copy]
+bhd_read.py            the read: P0, C1, C2-C5, primary D_HD, names, secondary r_K / head name, conditional blinds, beside   [single copy]
+bhd_engine.py          four families BHD - T9r (beside), port of l2b_engine.py                              [single copy]
+run_bhd_read.py/.cmd   the driver (the MM launches the .cmd via kit10/launch_wmi.py)                         [single copy]
+test_bhd_read.py       48 tests, whole file green (pytest_run.log)                                           [single copy]
+run_bhd_mutants.py, run_mutants.cmd   48 mutants (running detached; MUTANTS_RESULT_BHD.txt, mutants_run.rc)  [single copy]
+diag/dvhat_replay.py   unchanged copy of l2b/diag/dvhat_replay.py (sha256 d4e3b819...)                       [copy; original in l2b/diag]
+ARGV_DIFF.json         argv rule record (16 pass), rewritten by the driver
+PORT_CHECK_L2B.json, C3_map_check_T9_s0.json   test evidence
+HANDOFF_READ_BHD.md, BRIEF_READ_BHD.md, pytest_run.log
+Outputs the driver will make: RESULT_BHD.json, BESIDE_FAMILIES.json, BHD_SEQ.json, BHD.done, C1_T9R.json, run_bhd_read.out/.rc, diag/DVHAT_BHD_s*.json, replay/REC_T9r_s*.npz, replay/REC_BHD_s*.npz, out/t1/*
+Deleted (own temp, logged in deepbank/DELETIONS.log): bhd/out/smoke, bhd/tmp/{bt,parts,refactor*,check_patterns,portcheck_probe}.py, bhd/__pycache__

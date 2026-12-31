@@ -1,0 +1,44 @@
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+............................F...............s........................... [ 92%]
+..................                                                       [100%]
+================================== FAILURES ===================================
+_______ test_default_model_is_the_saved_pre_amendment_model_bit_for_bit _______
+
+world = {'root': 'C:\\Users\\Admin\\v8proof_a186_drive\\a197\\bt_fix\\syn_ws0', 'J': {'clip': array(['syn-train-000', 'syn-tra...  True,
+        True,  True,  True,  True,  True,  True,  True,  True,  True,
+        True,  True,  True]), ...}}, ...}
+
+    @needs_ref_model
+    def test_default_model_is_the_saved_pre_amendment_model_bit_for_bit(world):
+        """Same seed, same config fields: identical state_dict, identical forward_infer, identical built_levers except the three keys this amendment adds (hist, hmax, window_start)."""
+        J, store = world["J"], world["store"]
+        for hist in (4, 10):
+            old_f = {f.name for f in dataclasses.fields(REF_M.V8FMiniConfig)}
+            new_f = {f.name for f in dataclasses.fields(M.V8FMiniConfig)}
+>           assert new_f - old_f == {"window_start", "code_mix", "o_interface", "w_acc", "launch_intent_w"} and old_f <= new_f      # code_mix: PREREG_V8F_MIXO, o_interface: PREREG_V8F_FLAT, launch_intent_w: PREREG_V8F_LAUNCH_INTENT (widened from {"window_start"}; the pin's intent -- additions only -- is unchanged)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: assert ({'aux_cond', ...terface', ...} == {'code_mix', ...window_start'}
+E             
+E             Extra items in the left set:
+E             'lead_head'
+E             'level_head'
+E             'w_lead'
+E             'o_speed_feat_clamp'
+E             'w_level'
+E             'aux_cond'
+E             Use -v to get more diff)
+
+tests\test_v8f_window_start.py:211: AssertionError
+============================== warnings summary ===============================
+tests/test_v8f_o_speed_clamp.py::test_the_checkpoint_round_trip_keeps_the_bound_and_rebuilds_the_identical_model
+  C:\Users\Admin\v8proof_a186_drive\a197\tree\stack\scripts\v8f_mini_train.py:2853: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    "sec": time.time() - t0, **{k: float(v) for k, v in T.items()}}
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_v8f_window_start.py::test_default_model_is_the_saved_pre_amendment_model_bit_for_bit
+SKIPPED [1] tests\test_v8f_window_start.py:343: box 2's train manifest is not on this disk
+1 failed, 232 passed, 1 skipped, 1 warning in 254.12s (0:04:14)
+rc=1

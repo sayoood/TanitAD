@@ -1,0 +1,224 @@
+{
+ "clean_d1": {
+  "predictor_grad_diff_per_level": [
+   3.863156318664551,
+   2.994433879852295,
+   4.131759166717529
+  ],
+  "head_grad_diff_per_level": [
+   0.09272052347660065,
+   0.04841580241918564,
+   0.06531663984060287
+  ],
+  "ctx_probe": {
+   "c1_reach111_term_diff": 0.0,
+   "c1_terms_ctx0_ctx1": [
+    0.7612756490707397,
+    0.7612756490707397
+   ],
+   "c2_h0_diff_per_level": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "c2_later_diff_per_level": [
+    1.0125973224639893,
+    0.9266338348388672,
+    0.4758462905883789
+   ],
+   "term_ctx0_vs_ctx1_at_launch_reach": [
+    0.7632381319999695,
+    0.758397102355957
+   ],
+   "imagined_shapes": [
+    [
+     16,
+     15,
+     10,
+     128
+    ],
+    [
+     16,
+     7,
+     7,
+     128
+    ],
+    [
+     16,
+     3,
+     3,
+     128
+    ]
+   ]
+  },
+  "ctx_readback": {
+   "declared": 1,
+   "aux_ctx": [
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "loss_ctx": [
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ]
+   ],
+   "rollout_k": [
+    10,
+    7,
+    3
+   ]
+  },
+  "depth_readback": {
+   "declared": 1,
+   "imag_reduction": [
+    [
+     "bal"
+    ],
+    [
+     "bal"
+    ],
+    [
+     "bal"
+    ]
+   ],
+   "rollout_k": [
+    10,
+    7,
+    3
+   ]
+  },
+  "measured_weight": 0.049997673649490655,
+  "D1c_and_other_controls_exact_zero": {
+   "head_grad_at_w0": 0.0,
+   "predictor_grad_diff_w0_repeat": 0.0,
+   "control_allmasked_term": 0.0,
+   "control_allmasked_total_diff": 0.0,
+   "control_allmasked_head_grad_diff": 0.0,
+   "control_allmasked_predictor_grad_diff": 0.0
+  },
+  "depth_probe": {
+   "d1a_equal_depth_integer_diff": 0.0,
+   "d1b_reach1_term_diff": 0.0,
+   "d1b_terms_bal_flat": [
+    0.7612756490707397,
+    0.7612756490707397
+   ],
+   "d2_term_balanced_flat": [
+    0.758397102355957,
+    0.7591367959976196
+   ],
+   "d2_term_diff_balanced_minus_flat": -0.0007396936416625977,
+   "d2_deepest_share_balanced": 0.12911683320999146,
+   "d2_deepest_share_flat": 0.11148726940155029,
+   "d2_per_depth_weight_balanced": [
+    0.05000000447034836,
+    0.05000000447034836,
+    0.05000000447034836,
+    0.04999999701976776,
+    0.04999999701976776,
+    0.05000000447034836,
+    0.05000000447034836,
+    0.05000000447034836,
+    0.05000000447034836,
+    0.05000000447034836
+   ],
+   "d2_per_depth_weight_flat": [
+    0.05663932114839554,
+    0.05497711896896362,
+    0.05348961800336838,
+    0.05248381197452545,
+    0.051171012222766876,
+    0.0504721999168396,
+    0.048635296523571014,
+    0.04644898325204849,
+    0.04426267370581627,
+    0.04141996055841446
+   ],
+   "deepest_depth": 10
+  }
+ },
+ "D3_m1_trainer_selfcheck": {
+  "rc": 1,
+  "needle": "wm_aux depth probe D2: on the real probe batch the balanced term equals the flat term exactly",
+  "red": true,
+  "refused_at_dvb": true,
+  "tail": "ZZDVB-REFUSEDZZ wm-aux: wm_aux depth probe D2: on the real probe batch the balanced term equals the flat term exactly: the reduction does not weight the depths\n"
+ },
+ "D3_m2_trainer_selfcheck": {
+  "rc": 1,
+  "needle": "lever wm_aux_depth_bal: declared 1 but built 0",
+  "red": true,
+  "refused_at_dvb": true,
+  "tail": "ZZDVB-REFUSEDZZ declared-vs-built: lever wm_aux_depth_bal: declared 1 but built 0; lever wm_aux_depth_bal: 1 declared but the built loss's imagined-state reduction at level 1 was ['flat'] (exactly ['bal'] required); lever wm_aux_depth_bal: 1 declared but the built loss's imagined-state reduction at level 2 was ['flat'] (exactly ['bal'] required); lever wm_aux_depth_bal: 1 declared but the built loss's imagined-state reduction at level 3 was ['flat'] (exactly ['bal'] required)\n"
+ },
+ "D3_m3_trainer_selfcheck": {
+  "rc": 1,
+  "needle": "EXACTLY 0.0 = the imagined state is detached",
+  "red": true,
+  "refused_at_dvb": true,
+  "tail": "ZZDVB-REFUSEDZZ wm-aux: wm_aux probe: the predictor of a level receives no gradient from the term through the imagined states (per-level gradient differences [0.0, 0.0, 0.0]; EXACTLY 0.0 = the imagined state is detached)\n"
+ },
+ "p2prime_synthetic": {
+  "n_tensors": 282,
+  "all_bit_identical": true,
+  "keys_equal": true,
+  "levers_live_dvb_probe_equal": true,
+  "steps": 20,
+  "arms": [
+   "c1 (AXC1 form)",
+   "d1 (flag absent)",
+   "d1 (--wm-aux-depth-bal 0)"
+  ]
+ },
+ "p2prime_regression_depth_bal_1": {
+  "n_differing_tensors": 252,
+  "of": 282
+ },
+ "D1a_model_level_equal_counts": {
+  "balanced": 0.20531314611434937,
+  "flat": 0.20531314611434937,
+  "diff": 0.0
+ },
+ "D2_mask_rule": {
+  "entries_per_depth": [
+   15,
+   14,
+   13,
+   12,
+   11,
+   10,
+   9,
+   8,
+   7,
+   6
+  ],
+  "flat_depth10_weight": 0.05714285714285714,
+  "balanced_depth10_weight": 0.1
+ },
+ "r2_model_level_balanced": {
+  "aux_grad_abs_sum_per_predictor": [
+   68.7352057993412,
+   105.3446323312819,
+   59.47258769161999
+  ]
+ },
+ "i1_export_d1": {
+  "i1_bitwise": true,
+  "pinned_load_stripped": true,
+  "unstripped_fails": true,
+  "cfg_fields_stripped": true
+ }
+}

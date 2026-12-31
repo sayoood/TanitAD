@@ -1,0 +1,1328 @@
+{
+ "_label": "R10-SCR attr minus A1X-C navtest R8_LEGAL_s1 step 21837",
+ "direction": "R10SCR_attr - A1XC",
+ "tier": "T1-family, NAVSIM v1.1 open loop: the plan / TGP is the model's own, the human log is the reference (not a closed loop)",
+ "estimator": "taniteval.ci.paired_episode_cluster_bootstrap, B - A on identical tokens and identical resampled LOGS (cluster = log_name), the estimator paired_families_navsim.py uses. It answers 'another draw of LOGS' only; training variance (H-ESTIM-SEED-1) and inference variance are not measured: a separated interval is necessary, not sufficient, for a lever claim.",
+ "seam_a": "C:/Users/Admin/r10read_dev/a1xc_w/navtest/x4c/navtest/xc/bridge_navtest/seam_R8_LEGAL_s1.npz",
+ "seam_b": "C:/Users/Admin/r10attr_dev/WA/r10read/r10scr_attr/navtest/ra/bridge_navtest/seam_R8_LEGAL_s1.npz",
+ "n_seam_tokens_common": 12146,
+ "families": {
+  "strategic": {
+   "s_dec_adherent": {
+    "status": "OK",
+    "delta": 0.0042,
+    "lo": -0.0002,
+    "hi": 0.0086,
+    "ci95": 0.0044,
+    "p_delta_gt0": 0.9585,
+    "separated": false,
+    "reducer": "mean",
+    "n_windows": 4076,
+    "n_episodes": 113,
+    "n_boot": 2000,
+    "estimator": "paired_episode_cluster_bootstrap",
+    "n_dropped_nonfinite": 8070
+   },
+   "s_goal_endpoint_error_m": {
+    "status": "OK",
+    "delta": -0.017,
+    "lo": -0.0301,
+    "hi": -0.0049,
+    "ci95": 0.0126,
+    "p_delta_gt0": 0.001,
+    "separated": true,
+    "reducer": "mean",
+    "n_windows": 12146,
+    "n_episodes": 136,
+    "n_boot": 2000,
+    "estimator": "paired_episode_cluster_bootstrap",
+    "n_dropped_nonfinite": 0
+   },
+   "s_goal_heading_err_rad": {
+    "status": "OK",
+    "delta": -0.001,
+    "lo": -0.002,
+    "hi": -0.0001,
+    "ci95": 0.0009,
+    "p_delta_gt0": 0.0175,
+    "separated": true,
+    "reducer": "mean",
+    "n_windows": 12146,
+    "n_episodes": 136,
+    "n_boot": 2000,
+    "estimator": "paired_episode_cluster_bootstrap",
+    "n_dropped_nonfinite": 0
+   },
+   "s_goal_lateral_offset_m": {
+    "status": "OK",
+    "delta": -0.0176,
+    "lo": -0.0279,
+    "hi": -0.0076,
+    "ci95": 0.0101,
+    "p_delta_gt0": 0.0,
+    "separated": true,
+    "reducer": "mean",
+    "n_windows": 12146,
+    "n_episodes": 136,
+    "n_boot": 2000,
+    "estimator": "paired_episode_cluster_bootstrap",
+    "n_dropped_nonfinite": 0
+   },
+   "s_goal_route_progress_token_ratio": {
+    "status": "OK",
+    "delta": 0.0008,
+    "lo": -0.0012,
+    "hi": 0.0028,
+    "ci95": 0.002,
+    "p_delta_gt0": 0.775,
+    "separated": false,
+    "reducer": "mean",
+    "n_windows": 11946,
+    "n_episodes": 136,
+    "n_boot": 2000,
+    "estimator": "paired_episode_cluster_bootstrap",
+    "n_dropped_nonfinite": 200
+   },
+   "_refe_native_paired": {
+    "S_DEC": {
+     "all_tokens": {
+      "n": 12146.0,
+      "n_logs": 136,
+      "accuracy_delta": {
+       "point": 0.001070311213568253,
+       "ci95": [
+        -0.0014573282938850133,
+        0.0035118756328647647
+       ],
+       "separated": false
+      },
+      "kappa_delta": {
+       "point": 0.002424280775664367,
+       "ci95": [
+        -0.0023829158412630087,
+        0.007013084087480264
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      }
+     },
+     "turn_active": {
+      "n": 4076.0,
+      "n_logs": 113,
+      "accuracy_delta": {
+       "point": 0.004170755642787046,
+       "ci95": [
+        -0.00023906716294136554,
+        0.008811956511825963
+       ],
+       "separated": false
+      },
+      "kappa_delta": {
+       "point": 0.006957802055621576,
+       "ci95": [
+        -0.0005530611516187886,
+        0.014745907635852828
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      }
+     },
+     "per_class": {
+      "LEFT": {
+       "point": 0.0059976009596161535,
+       "ci95": [
+        0.0008333073241781108,
+        0.011463642678364914
+       ],
+       "separated": true
+      },
+      "STRAIGHT": {
+       "point": -0.0004956629491945477,
+       "ci95": [
+        -0.0033032988882470064,
+        0.0023953906162382708
+       ],
+       "separated": false
+      },
+      "RIGHT": {
+       "point": 0.0012698412698412698,
+       "ci95": [
+        -0.006476528412033661,
+        0.00863812187885246
+       ],
+       "separated": false
+      }
+     }
+    },
+    "S_GOAL": {
+     "LEFT": {
+      "n": 2501,
+      "n_logs": 96,
+      "endpoint_error_m": {
+       "point": -0.06306486039759562,
+       "ci95": [
+        -0.09974305773169487,
+        -0.02996620670516152
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": -0.003822211849799584,
+       "ci95": [
+        -0.007002681499282766,
+        -0.0009579172089212867
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": -0.0031166485045388548,
+       "ci95": [
+        -0.005207778805094826,
+        -0.0011880638933353972
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.0634008814804725,
+       "ci95": [
+        -0.10387964244706849,
+        -0.02499827049435191
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": -0.04120245418761992,
+       "ci95": [
+        -0.07204297733270876,
+        -0.013221589740999386
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      }
+     },
+     "STRAIGHT": {
+      "n": 8070,
+      "n_logs": 134,
+      "endpoint_error_m": {
+       "point": -0.0014137904098214804,
+       "ci95": [
+        -0.014956611315571305,
+        0.01248194667962755
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": -8.473278322577299e-05,
+       "ci95": [
+        -0.0006923519744402932,
+        0.0005091481756293321
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": 0.0016042384203508453,
+       "ci95": [
+        0.0007767664343945157,
+        0.0024376095927303608
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.006774588203400531,
+       "ci95": [
+        -0.013256905214424514,
+        -0.000597202288052911
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": 0.0002863777113075172,
+       "ci95": [
+        -0.006468874573908813,
+        0.007400017632157979
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      }
+     },
+     "RIGHT": {
+      "n": 1575,
+      "n_logs": 93,
+      "endpoint_error_m": {
+       "point": -0.02371784459434534,
+       "ci95": [
+        -0.06257026564201447,
+        0.015061063547536033
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": -0.001555483330732882,
+       "ci95": [
+        -0.005037553805786789,
+        0.0019243027669303553
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": -0.002249831132768332,
+       "ci95": [
+        -0.004437055230947245,
+        0.00011599821919179007
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.0006173610829541334,
+       "ci95": [
+        -0.04192275899532645,
+        0.041799824461023226
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": -0.008163024300449129,
+       "ci95": [
+        -0.04142162943398447,
+        0.027265843875592246
+       ],
+       "separated": false,
+       "n_undefined_resamples": 0
+      }
+     },
+     "TURN_ACTIVE": {
+      "n": 4076,
+      "n_logs": 113,
+      "endpoint_error_m": {
+       "point": -0.047860849138978256,
+       "ci95": [
+        -0.07377153015910712,
+        -0.023773662458964444
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "endpoint_heading_err_rad": {
+       "point": -0.0029463292645370565,
+       "ci95": [
+        -0.005499884435638198,
+        -0.000510193780771853
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "route_progress_ratio": {
+       "point": -0.0028078725596674126,
+       "ci95": [
+        -0.004449253790985092,
+        -0.0012272364080754803
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "lateral_offset_m": {
+       "point": -0.03914081165071506,
+       "ci95": [
+        -0.06881317124807619,
+        -0.010954774273959073
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      },
+      "abs_lateral_offset_m": {
+       "point": -0.028435746122777772,
+       "ci95": [
+        -0.04970308146741828,
+        -0.007944984777881584
+       ],
+       "separated": true,
+       "n_undefined_resamples": 0
+      }
+     }
+    },
+    "_direction": "R10SCR_attr - A1XC, REFe's own estimator (B 10,000 / seed 20260927 by default)"
+   }
+  }
+ },
+ "unavailable": {
+  "tactical_goal_setting": {
+   "status": "UNAVAILABLE",
+   "n": 12146,
+   "reason": "TGP missing: A1XC: the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet; R10SCR_attr: the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet",
+   "arm_cells": {
+    "A1XC": {
+     "status": "UNAVAILABLE",
+     "n": 12146,
+     "reason": "the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet"
+    },
+    "R10SCR_attr": {
+     "status": "UNAVAILABLE",
+     "n": 12146,
+     "reason": "the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet"
+    }
+   }
+  }
+ },
+ "controls": {
+  "P1_self_pair_zero": {
+   "n_rows": 5,
+   "max_abs": 0.0,
+   "all_zero": true
+  },
+  "P2_human_analytic": {
+   "errors": {
+    "s_goal_endpoint_error_m": 0.0,
+    "s_goal_heading_err_rad": 0.0,
+    "s_goal_lateral_offset_m": 0.0
+   },
+   "pass": true,
+   "route_progress_ratio_min_max": [
+    1.0,
+    1.0
+   ],
+   "tgp_err_of_human_pose_max": 0.0
+  },
+  "P3_same_tokens": {
+   "n": 12146,
+   "pass": true
+  },
+  "P4_shuffled_pairing_reads_nonzero": {
+   "n_rows": 5,
+   "max_abs": 13.5567,
+   "all_zero": false,
+   "pass": true
+  },
+  "all_pass": true
+ },
+ "n_tokens": 12146,
+ "n_logs": 136,
+ "arms": {
+  "A1XC": {
+   "strategic": {
+    "status": "OK",
+    "n_tokens": 12146,
+    "turn_active_n": 4076,
+    "arm": {
+     "s_dec_adherent": {
+      "status": "OK",
+      "mean": 0.8957,
+      "lo": 0.8714,
+      "hi": 0.9158,
+      "ci95": 0.0222,
+      "se": 0.0113,
+      "reducer": "mean",
+      "n_windows": 4076,
+      "n_episodes": 113,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_endpoint_error_m": {
+      "status": "OK",
+      "mean": 1.7818,
+      "lo": 1.7084,
+      "hi": 1.8615,
+      "ci95": 0.0766,
+      "se": 0.0381,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_heading_err_rad": {
+      "status": "OK",
+      "mean": 0.0617,
+      "lo": 0.0543,
+      "hi": 0.069,
+      "ci95": 0.0073,
+      "se": 0.0037,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_lateral_offset_m": {
+      "status": "OK",
+      "mean": -0.0113,
+      "lo": -0.0566,
+      "hi": 0.0344,
+      "ci95": 0.0455,
+      "se": 0.0228,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_route_progress_token_ratio": {
+      "status": "OK",
+      "mean": 1.0376,
+      "lo": 1.027,
+      "hi": 1.05,
+      "ci95": 0.0115,
+      "se": 0.0057,
+      "reducer": "mean",
+      "n_windows": 11946,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     }
+    },
+    "refe_native": {
+     "S_DEC": {
+      "all_tokens": {
+       "n": 12146,
+       "n_logs": 136,
+       "accuracy": {
+        "point": 0.8946155112794335,
+        "ci95": [
+         0.8766559205353801,
+         0.9118936298706027
+        ]
+       },
+       "kappa": {
+        "point": 0.796258244007188,
+        "ci95": [
+         0.766966760297713,
+         0.8254364822923491
+        ],
+        "n_undefined_resamples": 0
+       },
+       "confusion_command_rows_plan_cols": [
+        [
+         2290.0,
+         209.0,
+         2.0
+        ],
+        [
+         418.0,
+         7215.0,
+         437.0
+        ],
+        [
+         5.0,
+         209.0,
+         1361.0
+        ]
+       ],
+       "rows": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "cols": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "per_command_recall": {
+        "LEFT": 0.9156337465013994,
+        "STRAIGHT": 0.8940520446096655,
+        "RIGHT": 0.8641269841269841
+       },
+       "per_command_n": {
+        "LEFT": 2501.0,
+        "STRAIGHT": 8070.0,
+        "RIGHT": 1575.0
+       }
+      },
+      "turn_active": {
+       "n": 4076,
+       "n_logs": 113,
+       "accuracy": {
+        "point": 0.8957311089303238,
+        "ci95": [
+         0.8716938262493171,
+         0.9150802687682899
+        ]
+       },
+       "kappa": {
+        "point": 0.8015069112215799,
+        "ci95": [
+         0.7585687694001579,
+         0.8366843046424767
+        ],
+        "n_undefined_resamples": 0
+       },
+       "confusion_command_rows_plan_cols": [
+        [
+         2290.0,
+         209.0,
+         2.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         5.0,
+         209.0,
+         1361.0
+        ]
+       ],
+       "rows": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "cols": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "per_command_recall": {
+        "LEFT": 0.9156337465013994,
+        "STRAIGHT": null,
+        "RIGHT": 0.8641269841269841
+       },
+       "per_command_n": {
+        "LEFT": 2501.0,
+        "STRAIGHT": 0.0,
+        "RIGHT": 1575.0
+       }
+      },
+      "per_class": {
+       "LEFT": {
+        "n": 2501,
+        "n_logs": 96,
+        "adherence": {
+         "point": 0.9156337465013994,
+         "ci95": [
+          0.8915755603007263,
+          0.9376580989637081
+         ]
+        },
+        "executed_direction_counts": [
+         2290.0,
+         209.0,
+         2.0
+        ]
+       },
+       "STRAIGHT": {
+        "n": 8070,
+        "n_logs": 134,
+        "adherence": {
+         "point": 0.8940520446096655,
+         "ci95": [
+          0.8628274318545794,
+          0.9205134696396832
+         ]
+        },
+        "executed_direction_counts": [
+         418.0,
+         7215.0,
+         437.0
+        ]
+       },
+       "RIGHT": {
+        "n": 1575,
+        "n_logs": 93,
+        "adherence": {
+         "point": 0.8641269841269841,
+         "ci95": [
+          0.8250749969318121,
+          0.8964036817657607
+         ]
+        },
+        "executed_direction_counts": [
+         5.0,
+         209.0,
+         1361.0
+        ]
+       }
+      }
+     },
+     "S_GOAL": {
+      "LEFT": {
+       "n": 2501,
+       "n_logs": 96,
+       "endpoint_error_m": {
+        "point": 2.034192732092585,
+        "ci95": [
+         1.8522906285231997,
+         2.2294163784844505
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.11587605091037052,
+        "ci95": [
+         0.10117422963269929,
+         0.13227936561245493
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0140147018625092,
+        "ci95": [
+         1.002257499802595,
+         1.0262491093668014
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.07830301544873565,
+        "ci95": [
+         -0.07778080286046125,
+         0.23506821460699226
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.230494815352058,
+        "ci95": [
+         1.077655197021291,
+         1.3985403917590313
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.0556901078557075,
+        "n_defined": 2485,
+        "n_excluded_gt_arc_below_min": 16,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "STRAIGHT": {
+       "n": 8070,
+       "n_logs": 134,
+       "endpoint_error_m": {
+        "point": 1.6582261188704228,
+        "ci95": [
+         1.5927251057249903,
+         1.7238210575451287
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.030427928375419615,
+        "ci95": [
+         0.026925097633909434,
+         0.03404506556239558
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 0.9939621893590478,
+        "ci95": [
+         0.9890250226338219,
+         0.9990738273542912
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": -0.04747858657028594,
+        "ci95": [
+         -0.0848734520650943,
+         -0.009957204309829059
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 0.34454871979837576,
+        "ci95": [
+         0.3052516610023385,
+         0.38577579224876296
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.0279223916368447,
+        "n_defined": 7902,
+        "n_excluded_gt_arc_below_min": 168,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "RIGHT": {
+       "n": 1575,
+       "n_logs": 93,
+       "endpoint_error_m": {
+        "point": 2.0140032076868364,
+        "ci95": [
+         1.8540746575988452,
+         2.195839037791662
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.13627915466981091,
+        "ci95": [
+         0.12197131867737016,
+         0.15042095004901976
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0071686958969608,
+        "ci95": [
+         0.9922522611396357,
+         1.0214823587582091
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.03181745433403299,
+        "ci95": [
+         -0.14986448346033543,
+         0.1959659783404809
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.1648880912724777,
+        "ci95": [
+         1.0694450073320005,
+         1.2745478712044893
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.058087608319766,
+        "n_defined": 1559,
+        "n_excluded_gt_arc_below_min": 16,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "TURN_ACTIVE": {
+       "n": 4076,
+       "n_logs": 113,
+       "endpoint_error_m": {
+        "point": 2.0263913334323655,
+        "ci95": [
+         1.8830765748111506,
+         2.187028346559397
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.12375997839347125,
+        "ci95": [
+         0.11076940058417499,
+         0.13727208409632408
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0115760313542153,
+        "ci95": [
+         1.0017111451659675,
+         1.0221499090029813
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.06034061143606227,
+        "ci95": [
+         -0.0704785791772695,
+         0.18186908070217897
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.2051438363468225,
+        "ci95": [
+         1.090598238634064,
+         1.332567408433484
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.0566143668130437,
+        "n_defined": 4044,
+        "n_excluded_gt_arc_below_min": 32,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      }
+     },
+     "estimator": "paired log-cluster bootstrap over the navtest logs, 10,000 resamples, 95 %, seed 20260927: the resample stream of proxy_eval.boot (command_adherence.resample_weights), arm and base on identical tokens and identical resamples; per-token means = resampled sum / resampled count, route-progress = resampled sum of plan arc / resampled sum of logged arc. It answers 'another draw of LOGS'; training variance (one seed per arm, H-ESTIM-SEED-1) is unmeasured; inference is deterministic. A separated interval is necessary, not sufficient, for a lever claim.",
+     "authority": "NONE. STRATEGIC is a REPORTED family (PI 2026-11-16: not paused). It is not a decision bar and carries no authority over any PREREG; PREREG_P5C froze its bars before the ruling. Quote it only with the estimator and n."
+    }
+   },
+   "tgp": {
+    "status": "UNAVAILABLE",
+    "n": 12146,
+    "reason": "the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet"
+   }
+  },
+  "R10SCR_attr": {
+   "strategic": {
+    "status": "OK",
+    "n_tokens": 12146,
+    "turn_active_n": 4076,
+    "arm": {
+     "s_dec_adherent": {
+      "status": "OK",
+      "mean": 0.8999,
+      "lo": 0.8768,
+      "hi": 0.9191,
+      "ci95": 0.0211,
+      "se": 0.0106,
+      "reducer": "mean",
+      "n_windows": 4076,
+      "n_episodes": 113,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_endpoint_error_m": {
+      "status": "OK",
+      "mean": 1.7648,
+      "lo": 1.691,
+      "hi": 1.8447,
+      "ci95": 0.0768,
+      "se": 0.0385,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_heading_err_rad": {
+      "status": "OK",
+      "mean": 0.0607,
+      "lo": 0.0535,
+      "hi": 0.068,
+      "ci95": 0.0072,
+      "se": 0.0037,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_lateral_offset_m": {
+      "status": "OK",
+      "mean": -0.0289,
+      "lo": -0.0723,
+      "hi": 0.0118,
+      "ci95": 0.0421,
+      "se": 0.0211,
+      "reducer": "mean",
+      "n_windows": 12146,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     },
+     "s_goal_route_progress_token_ratio": {
+      "status": "OK",
+      "mean": 1.0384,
+      "lo": 1.028,
+      "hi": 1.0504,
+      "ci95": 0.0112,
+      "se": 0.0057,
+      "reducer": "mean",
+      "n_windows": 11946,
+      "n_episodes": 136,
+      "n_boot": 2000,
+      "estimator": "episode_cluster_bootstrap"
+     }
+    },
+    "refe_native": {
+     "S_DEC": {
+      "all_tokens": {
+       "n": 12146,
+       "n_logs": 136,
+       "accuracy": {
+        "point": 0.8956858224930018,
+        "ci95": [
+         0.878225652617953,
+         0.9124143042680558
+        ]
+       },
+       "kappa": {
+        "point": 0.7986825247828524,
+        "ci95": [
+         0.770068390385952,
+         0.8264333379264098
+        ],
+        "n_undefined_resamples": 0
+       },
+       "confusion_command_rows_plan_cols": [
+        [
+         2305.0,
+         193.0,
+         3.0
+        ],
+        [
+         418.0,
+         7211.0,
+         441.0
+        ],
+        [
+         6.0,
+         206.0,
+         1363.0
+        ]
+       ],
+       "rows": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "cols": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "per_command_recall": {
+        "LEFT": 0.9216313474610156,
+        "STRAIGHT": 0.8935563816604709,
+        "RIGHT": 0.8653968253968254
+       },
+       "per_command_n": {
+        "LEFT": 2501.0,
+        "STRAIGHT": 8070.0,
+        "RIGHT": 1575.0
+       }
+      },
+      "turn_active": {
+       "n": 4076,
+       "n_logs": 113,
+       "accuracy": {
+        "point": 0.8999018645731109,
+        "ci95": [
+         0.8774092634907446,
+         0.9184197773454682
+        ]
+       },
+       "kappa": {
+        "point": 0.8084647132772015,
+        "ci95": [
+         0.7673208522328153,
+         0.8427086849898536
+        ],
+        "n_undefined_resamples": 0
+       },
+       "confusion_command_rows_plan_cols": [
+        [
+         2305.0,
+         193.0,
+         3.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         6.0,
+         206.0,
+         1363.0
+        ]
+       ],
+       "rows": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "cols": [
+        "LEFT",
+        "STRAIGHT",
+        "RIGHT"
+       ],
+       "per_command_recall": {
+        "LEFT": 0.9216313474610156,
+        "STRAIGHT": null,
+        "RIGHT": 0.8653968253968254
+       },
+       "per_command_n": {
+        "LEFT": 2501.0,
+        "STRAIGHT": 0.0,
+        "RIGHT": 1575.0
+       }
+      },
+      "per_class": {
+       "LEFT": {
+        "n": 2501,
+        "n_logs": 96,
+        "adherence": {
+         "point": 0.9216313474610156,
+         "ci95": [
+          0.8984857495260233,
+          0.9434809313058437
+         ]
+        },
+        "executed_direction_counts": [
+         2305.0,
+         193.0,
+         3.0
+        ]
+       },
+       "STRAIGHT": {
+        "n": 8070,
+        "n_logs": 134,
+        "adherence": {
+         "point": 0.8935563816604709,
+         "ci95": [
+          0.8637220672280578,
+          0.9194053294504297
+         ]
+        },
+        "executed_direction_counts": [
+         418.0,
+         7211.0,
+         441.0
+        ]
+       },
+       "RIGHT": {
+        "n": 1575,
+        "n_logs": 93,
+        "adherence": {
+         "point": 0.8653968253968254,
+         "ci95": [
+          0.8265093684941013,
+          0.8968074556492484
+         ]
+        },
+        "executed_direction_counts": [
+         6.0,
+         206.0,
+         1363.0
+        ]
+       }
+      }
+     },
+     "S_GOAL": {
+      "LEFT": {
+       "n": 2501,
+       "n_logs": 96,
+       "endpoint_error_m": {
+        "point": 1.9711278716949896,
+        "ci95": [
+         1.7938488932493653,
+         2.1630985000792573
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.11205383906057094,
+        "ci95": [
+         0.09770383531912953,
+         0.1280663897502509
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0108980533579703,
+        "ci95": [
+         0.999941179276143,
+         1.0222134221400274
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.014902133968263146,
+        "ci95": [
+         -0.1291780225520622,
+         0.15951236684080805
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.1892923611644381,
+        "ci95": [
+         1.0425547212565351,
+         1.3551100847528696
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.052117199590986,
+        "n_defined": 2485,
+        "n_excluded_gt_arc_below_min": 16,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "STRAIGHT": {
+       "n": 8070,
+       "n_logs": 134,
+       "endpoint_error_m": {
+        "point": 1.6568123284606013,
+        "ci95": [
+         1.5914461327371099,
+         1.7226834865480019
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.030343195592193842,
+        "ci95": [
+         0.026949103174716646,
+         0.03387588871417431
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 0.9955664277793986,
+        "ci95": [
+         0.9905541367672303,
+         1.000712955489565
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": -0.05425317477368647,
+        "ci95": [
+         -0.09150355115232568,
+         -0.016616072476566338
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 0.3448350975096833,
+        "ci95": [
+         0.30742085874353997,
+         0.3843931111087148
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.0305064591378406,
+        "n_defined": 7902,
+        "n_excluded_gt_arc_below_min": 168,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "RIGHT": {
+       "n": 1575,
+       "n_logs": 93,
+       "endpoint_error_m": {
+        "point": 1.990285363092491,
+        "ci95": [
+         1.8196747200226262,
+         2.1787065444631306
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.13472367133907803,
+        "ci95": [
+         0.11909815122268078,
+         0.15034894661932188
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0049188647641925,
+        "ci95": [
+         0.9905559322385683,
+         1.0187284722358594
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.031200093251078857,
+        "ci95": [
+         -0.1403543228210588,
+         0.1884610358660467
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.1567250669720286,
+        "ci95": [
+         1.0554316579904115,
+         1.2757522343296817
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.0565732840291706,
+        "n_defined": 1559,
+        "n_excluded_gt_arc_below_min": 16,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      },
+      "TURN_ACTIVE": {
+       "n": 4076,
+       "n_logs": 113,
+       "endpoint_error_m": {
+        "point": 1.9785304842933873,
+        "ci95": [
+         1.8358285436854351,
+         2.141605539699902
+        ],
+        "n_undefined_resamples": 0
+       },
+       "endpoint_heading_err_rad": {
+        "point": 0.12081364912893419,
+        "ci95": [
+         0.10761823672933402,
+         0.1345554029254269
+        ],
+        "n_undefined_resamples": 0
+       },
+       "route_progress_ratio": {
+        "point": 1.0087681587945478,
+        "ci95": [
+         0.9997036393903338,
+         1.0183503412025299
+        ],
+        "n_undefined_resamples": 0
+       },
+       "lateral_offset_m": {
+        "point": 0.021199799785347213,
+        "ci95": [
+         -0.10158404307640703,
+         0.13432516135486397
+        ],
+        "n_undefined_resamples": 0
+       },
+       "abs_lateral_offset_m": {
+        "point": 1.1767080902240448,
+        "ci95": [
+         1.0625713337958522,
+         1.3048587532984781
+        ],
+        "n_undefined_resamples": 0
+       },
+       "descriptive_mean_token_ratio": {
+        "mean_per_token_ratio": 1.053835062014114,
+        "n_defined": 4044,
+        "n_excluded_gt_arc_below_min": 32,
+        "min_gt_arc_m": 1.0,
+        "descriptive_only": true
+       }
+      }
+     },
+     "estimator": "paired log-cluster bootstrap over the navtest logs, 10,000 resamples, 95 %, seed 20260927: the resample stream of proxy_eval.boot (command_adherence.resample_weights), arm and base on identical tokens and identical resamples; per-token means = resampled sum / resampled count, route-progress = resampled sum of plan arc / resampled sum of logged arc. It answers 'another draw of LOGS'; training variance (one seed per arm, H-ESTIM-SEED-1) is unmeasured; inference is deterministic. A separated interval is necessary, not sufficient, for a lever claim.",
+     "authority": "NONE. STRATEGIC is a REPORTED family (PI 2026-11-16: not paused). It is not a decision bar and carries no authority over any PREREG; PREREG_P5C froze its bars before the ruling. Quote it only with the estimator and n."
+    }
+   },
+   "tgp": {
+    "status": "UNAVAILABLE",
+    "n": 12146,
+    "reason": "the seam carries no TGP field (looked for: tgp_xy, r10_tgp_mu); the TGP head is WP2 (module) and WP7 (wiring), so no checkpoint emits it yet"
+   }
+  }
+ },
+ "strategic_human_ceiling": {
+  "s_dec_turn_active_adherence": 0.8810107948969578,
+  "n": 4076,
+  "note": "the logged human future labelled by the same labeller; not 1.0 in general (the command is a route intent, not the executed manoeuvre)"
+ },
+ "families_reported": [
+  "strategic"
+ ],
+ "status": "OK"
+}

@@ -1,0 +1,88 @@
+{
+ "mode": "knockout",
+ "n_gates": 4,
+ "gates_before": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.08065172284841537
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   -0.05261005833745003
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   -0.02182672917842865
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.054111625999212265
+  ]
+ },
+ "gates_after": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.0
+  ]
+ },
+ "ckpt": "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt",
+ "x3_knockout_flag": "on",
+ "expect_layers": 4,
+ "gates_at_end": {
+  "core.decoder.layers.0.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.1.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.2.bev_wp.gate": [
+   0.0
+  ],
+  "core.decoder.layers.3.bev_wp.gate": [
+   0.0
+  ]
+ },
+ "rc": 0,
+ "wall_s": 5036.4,
+ "bridge_argv": [
+  "--split",
+  "navtest",
+  "--arms",
+  "R8_LEGAL,R8_LEGAL_s1",
+  "--inputs",
+  "/home/nvidia/r8ns/navtest/inputs/navtest_inputs.json.gz",
+  "--speed",
+  "/home/nvidia/r8ns/code/tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/speed_limits_navtest.json.gz",
+  "--bank1",
+  "/home/nvidia/r8ns/navtest/frame_bank",
+  "--bank1-kind",
+  "navtest",
+  "--logs-root",
+  "/home/nvidia/r8ns/navtest/nsdata/openscene/navsim_logs/test",
+  "--road-plane",
+  "/home/nvidia/r8ns/code/tree/FlyWheels/TanitAD_EvalFlyWheel/incoming/2026-09-23-refcv6-standard-tests/navsim/raw/inputs/road_plane_navhard_warmup_logs.json",
+  "--ckpt",
+  "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt",
+  "--config",
+  "/home/nvidia/r8ns/ckpt/config.json",
+  "--ckpt-md5",
+  "b4364029b68f29a33eeb4aebbbbd002b",
+  "--label",
+  "RESULT (x2x3 navtest read r8knock knock=on, Thor CUDA)",
+  "--device",
+  "cuda",
+  "--precision",
+  "auto",
+  "--threads",
+  "6",
+  "--out",
+  "/home/nvidia/r8ns/nt/x2x3/navtest/r8knock/bridge_navtest",
+  "--gpu-lock-token",
+  "x2x3-r8knock:1405281:f51d32187c60"
+ ],
+ "tool": "gate_knockout.py"
+}

@@ -1,0 +1,185 @@
+--- diag/vagt_dump.before_route.py	2026-12-02 23:18:34.000000000 +0100
++++ vagt_dump.py	2026-12-02 23:19:20.000000000 +0100
+@@ -37,11 +37,18 @@
+   device cuda (trainer ctx is bf16-autocast; the planner's tap precision is UNVERIFIED): ctx: max|tap - trainer| <= 2**-7 * max|trainer ctx| (one bf16 rounding, eps 2**-8, doubled for the two
+     paths); head fields: max|diff| <= 2**-5 * max(1, max|reference field|) (about 8 bf16 roundings across qsa + 2 CrossBlocks + heads) and yaw_vec <= 2**-5 absolute; shapes equal.
+   Anything else FAILS and the dump refuses (rc 5).  Values are fixed here; they are not tuned after a real read.
++AMENDMENT 2026-12-02 (MM, before any VAGT head output was read): ROUTE CHANGE, tap -> trainer function.  In the REAL sources (NavtestSource, Hc40Source) the heads are fed
++`VT.visual_ctx(planner.model, img, cal)` under torch.no_grad() + the trainer amp (exactly RealTrainerCtx.__call__), on the exact `img` passed to planner.infer, `cal` from VT.CalibTable(--calib);
++the scene_proj hook value is kept only as "ctx_tap" and its max |ctx_tap - ctx| per log is recorded in <log>.report.json as a DIAGNOSTIC (it decides nothing).  Tolerances (CTX_REL_BF16,
++FIELD_REL_BF16) UNCHANGED.  Reason (MEASURED 2026-12-02): CTRL-CTX FAILED on cuda (ctx max|tap - trainer| 0.1977, max|ctx| ~1.4, F:/vagt_run/ctrlctx.json) while on cpu/fp32 the planner image and
++tap ctx equal the trainer's EXACTLY (diag/ctx_diag_cpu.json): the cause is precision (the trainer computes ctx under bf16 autocast, the planner's own forward does not).  RUNMETA.json records
++head_input_route; a resume with a different route is refused.  CTRL-CTX now tests the route the dump actually uses.
+ Exit codes: 0 done, 2 refused, 3 C1 sha mismatch, 4 CTRL-PLAN not bit-identical, 1 other failure.
+ """
+ from __future__ import annotations
+ 
+ import argparse
++import contextlib
+ import hashlib
+ import importlib.util
+ import json
+@@ -291,11 +298,35 @@
+     return str(r.parent if r.name == "refe" else r)
+ 
+ 
+-class NavtestSource:
++class _TrainerRouteMixin:
++    """the head-input context by the TRAINER's function (amendment 2026-12-02): VT.visual_ctx under no_grad + the trainer amp (as RealTrainerCtx.__call__)."""
++    amp = None                                                  # set by the driver (dump_set / _cmd_ctrlctx)
++    calib_path = None
++    HEAD_INPUT_ROUTE = "trainer_visual_ctx_on_planner_model"
++
++    def _setup_trainer_route(self, planner):
++        _, VT, _ = _boot()
++        cams = tuple(planner.model.cfg.cameras)
++        self.VT, self._calib = VT, None
++        psc = bool(getattr(planner, "per_sample_calib", False))
++        if psc and not self.calib_path:
++            raise Refused("the checkpoint was trained per-sample-calibrated and --calib is not named")
++        if self.calib_path:
++            self._calib = VT.CalibTable(self.calib_path, cams)
++
++    def _trainer_ctx(self, log, img, device):
++        import torch
++        cal = torch.from_numpy(self._calib.get(log))[None].to(device) if self._calib is not None else None
++        with torch.no_grad(), (self.amp or contextlib.nullcontext)():
++            return self.VT.visual_ctx(self.planner.model, img, cal)
++
++
++class NavtestSource(_TrainerRouteMixin):
+     """navtest, nuPlan-DB route: the loop of vdt_dump.main (lines ~420-480) as a generator.  UNVERIFIED (needs the GPU box, nuPlan, C1)."""
+     name, min_tokens = "navtest", TAP_MIN_TOKENS
+ 
+-    def __init__(self, job_path, ckpt, c1_sha256, jobname):
++    def __init__(self, job_path, ckpt, c1_sha256, jobname, calib=None):
++        self.calib_path = calib
+         self.job = json.load(open(job_path, encoding="utf-8"))
+         self.cmds = json.load(open(self.job["commands"], encoding="utf-8"))
+         self.ckpt, self.c1_sha256, self.planner = ckpt, c1_sha256, None
+@@ -332,6 +363,7 @@
+         if getattr(planner.model.cfg, "nav_mode", "goal") != "command":
+             raise Refused("C1 must build in nav_mode=command")
+         self.planner = planner
++        self._setup_trainer_route(planner)
+         self._meta = {"ckpt": self.ckpt, "ckpt_sha256": got, "rule": planner.rule, "nav_mode": "command", "per_sample_calib": bool(planner.per_sample_calib), "yaw_table": job["yaw"]}
+ 
+     def meta(self):
+@@ -361,20 +393,22 @@
+             planner.goal_diag = None
+             self.cap.pop("ctx", None)
+             traj, score, k = planner.infer(ego, img)
++            ctx_tr = self._trainer_ctx(log, img, device)                      # the heads' input: the TRAINER's function, not the tap
+             p8 = np.stack([self.SEAM.to_navsim(planner.executed(traj, j).float().cpu().numpy()) for j in range(traj.shape[0])]).astype(np.float32)
+-            yield {"token": tok, "ctx": self.cap["ctx"], "s_plan": score.float().cpu().numpy().astype(np.float32), "k_ship": int(k), "props8": p8}
++            yield {"token": tok, "ctx": ctx_tr, "ctx_tap": self.cap["ctx"], "s_plan": score.float().cpu().numpy().astype(np.float32), "k_ship": int(k), "props8": p8}
+ 
+     def finish_log(self, device):
+         self.planner.model.to("cpu")
+         self.planner.device = "cpu"
+ 
+ 
+-class Hc40Source:
++class Hc40Source(_TrainerRouteMixin):
+     """HC40, metadata route (27 of 40 logs have no nuPlan DB): the loop of hc40_heads_dump.main (b6_forward.build_planner, b6_lib records / MetaFrames / calibration) as a generator.
+     UNVERIFIED (needs the GPU box and F:/vdactrk_* inputs)."""
+     name, min_tokens = "hc40", TAP_MIN_TOKENS
+ 
+-    def __init__(self, job_path, jobname):
++    def __init__(self, job_path, jobname, calib=None):
++        self.calib_path = calib
+         self.job = json.load(open(job_path, encoding="utf-8"))
+         if self.job.get("route") != "metadata":
+             raise Refused("the HC40 source reads a metadata-route job (vdactrk/hc40hook/hc40_job.py)")
+@@ -400,6 +434,7 @@
+         planner.model.scene_proj.register_forward_hook(lambda mod, a, out: self.cap.__setitem__("ctx", out.detach()))
+         self.cal = B.load_calib()
+         self.planner, self._meta = planner, meta
++        self._setup_trainer_route(planner)
+ 
+     def meta(self):
+         return {"source": "hc40", **{k: v for k, v in self._meta.items() if isinstance(v, (str, int, float, bool, type(None)))}}
+@@ -432,8 +467,9 @@
+             planner.goal_diag = None
+             self.cap.pop("ctx", None)
+             traj, score, k = planner.infer(ego, img)
++            ctx_tr = self._trainer_ctx(log, img, device)                      # the heads' input: the TRAINER's function, not the tap
+             p8 = np.stack([self.SEAM.to_navsim(planner.executed(traj, j).float().cpu().numpy()) for j in range(traj.shape[0])]).astype(np.float32)
+-            yield {"token": t, "ctx": self.cap["ctx"], "s_plan": score.float().cpu().numpy().astype(np.float32), "k_ship": int(k), "props8": p8}
++            yield {"token": t, "ctx": ctx_tr, "ctx_tap": self.cap["ctx"], "s_plan": score.float().cpu().numpy().astype(np.float32), "k_ship": int(k), "props8": p8}
+ 
+     def finish_log(self, device):
+         self.planner.model.to("cpu")
+@@ -484,6 +520,7 @@
+     if ctrlctx_report is not None or src.name != "fixture":
+         check_ctrlctx_report(ctrlctx_report, infos, prec)
+     _runmeta_check(out_dir, {"tool": TOOL, "set": src.name, "c1_sha256": c1_sha256, "precision": prec,
++                             "head_input_route": getattr(src, "HEAD_INPUT_ROUTE", "fixture_trainer_ctx") + ("_bf16amp" if prec["applied"] else "_fp32"),
+                              "heads": {n: {"file_sha256": i["file_sha256"], "state_sha256": i["state_sha256"]} for n, i in infos.items()}})
+     src.setup(device)
+     if hasattr(src, "amp"):
+@@ -508,6 +545,7 @@
+         rec = {k: [] for k in ("token", "s_plan", "k_ship", "props8")}
+         hrec = {n: {} for n in heads}
+         misses, t0, tap_shape = [], time.time(), None
++        tapdiff = 0.0
+         try:
+             for h in heads.values():
+                 h.to(device)
+@@ -516,6 +554,8 @@
+                 if ctx.dim() != 3 or ctx.shape[0] != 1 or ctx.shape[2] != S_DIM or ctx.shape[1] < src.min_tokens:
+                     raise RuntimeError(f"{r['token']}: the tap is not visual_ctx [1, P>={src.min_tokens}, {S_DIM}]: {tuple(ctx.shape)}")
+                 tap_shape = list(ctx.shape)
++                if r.get("ctx_tap") is not None:                    # DIAGNOSTIC only: decides nothing
++                    tapdiff = max(tapdiff, float((r["ctx_tap"].detach().float().cpu() - ctx.detach().float().cpu()).abs().max()))
+                 if tuple(r["s_plan"].shape) != (N_PROP, N_HEAD) or tuple(r["props8"].shape) != (N_PROP, 8, 3):
+                     raise RuntimeError(f"{r['token']}: unexpected plan shapes {r['s_plan'].shape} {r['props8'].shape}")
+                 fields = run_heads(heads, ctx, amp_use)
+@@ -558,7 +598,7 @@
+                 arrs[f"{n}__{k}"] = np.stack(v)
+         failed = require_bit_identical and not cp["pass_bit_identical"]
+         VD.save_npz_det(os.path.join(out_dir, "failed", f"{log}.npz") if failed else outp, **arrs)
+-        json.dump({"log": log, "asked": len(toks), "records": len(rec["token"]), "seconds": round(time.time() - t0, 1), "ctrl_plan": cp},
++        json.dump({"log": log, "asked": len(toks), "records": len(rec["token"]), "seconds": round(time.time() - t0, 1), "ctrl_plan": cp, "ctx_tap_vs_trainer_max_abs_diff_DIAGNOSTIC": tapdiff},
+                   open(os.path.join(out_dir, f"{log}.report.json"), "w"), indent=0)
+         print(f"ZZVAGTDUMP {log} records {len(rec['token'])}/{len(toks)} ctrl_plan_bit_identical={cp['pass_bit_identical']} {time.time() - t0:.0f} s", flush=True)
+         if failed:
+@@ -780,6 +820,7 @@
+     d.add_argument("--first-sorted", type=int, default=0, help="CTRL-DET: only the first N tokens of the sorted job token list")
+     d.add_argument("--jobname", default="vagt-dump")
+     d.add_argument("--fixture-spec")
++    d.add_argument("--calib", help="calib_table json (VT.CalibTable): the head-input ctx is the trainer's visual_ctx with this calibration")
+     d.add_argument("--ctrlctx-report", help="the PASSING report of `ctrlctx` for these heads (required for navtest / hc40)")
+     c = sub.add_parser("ctrlctx", help="CTRL-CTX: the trainer's ctx path vs the dump's tap on N=8 fixed training-pool tokens, through every head")
+     c.add_argument("--set", required=True, choices=("navtest", "hc40", "fixture"))
+@@ -888,7 +929,7 @@
+         pairs = [tuple(ln.split()) for ln in open(a.tokens, encoding="utf-8") if ln.strip()]
+         if len(pairs) != CTRLCTX_N:
+             raise Refused(f"--tokens must list exactly {CTRLCTX_N} tokens")
+-        src = NavtestSource(a.ctx_job, a.ckpt, a.c1_sha256, "vagt-ctrlctx") if a.set == "navtest" else Hc40Source(a.ctx_job, "vagt-ctrlctx")
++        src = NavtestSource(a.ctx_job, a.ckpt, a.c1_sha256, "vagt-ctrlctx", a.calib) if a.set == "navtest" else Hc40Source(a.ctx_job, "vagt-ctrlctx", a.calib)
+         jt = {t for _, tk, _ in src.logs() for t in tk}
+         if jt != {t for _, t in pairs}:
+             raise Refused("the --ctx-job tokens are not exactly the ctrlctx tokens")
+@@ -904,6 +945,7 @@
+             for h in heads.values():   # MM 2026-12-02 ~22:05Z: mirror the dump (l.512), heads on the device under the trainer's autocast. Left on cpu (_load_heads),
+                 h.to(a.device)         # the cuda-autocast ctx reached cpu weights: "mat1 and mat2 must have the same dtype, BFloat16 and Float" (21:57:02Z).
+             src.setup(a.device)
++            src.amp = amp_use
+             cache = {}
+             for lg, tk, _ in src.logs():
+                 for r in src.records(lg, tk, a.device, []):
+@@ -950,11 +992,11 @@
+     elif a.set == "navtest":
+         if not (a.job and a.ckpt and a.c1_sha256):
+             raise Refused("navtest needs --job --ckpt --c1-sha256")
+-        src = NavtestSource(a.job, a.ckpt, a.c1_sha256, a.jobname)
++        src = NavtestSource(a.job, a.ckpt, a.c1_sha256, a.jobname, a.calib)
+     else:
+         if not a.job:
+             raise Refused("hc40 needs --job")
+-        src = Hc40Source(a.job, a.jobname)
++        src = Hc40Source(a.job, a.jobname, a.calib)
+     refs = (None, None)
+     if a.set == "navtest":
+         a.ref_props = a.ref_props or NT_REF_PROPS

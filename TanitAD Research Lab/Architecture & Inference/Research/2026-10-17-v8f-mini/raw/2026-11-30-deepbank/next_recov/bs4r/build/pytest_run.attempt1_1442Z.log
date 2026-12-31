@@ -1,0 +1,37 @@
+.......................................................F................ [ 85%]
+............                                                             [100%]
+================================== FAILURES ===================================
+_____ test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain ______
+
+tmp_path = WindowsPath('C:/Users/Admin/deepbank/bs4r_bt/full/test_driver_refuses_to_roll_bs0')
+
+    def test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain(tmp_path):
+        runs, chain = tmp_path / "runs", tmp_path / "bs4_chain.rc"
+        for a in ("BS4_s0", "BS4_s1"):
+            (runs / a / "train").mkdir(parents=True)
+        (runs / "BS4_s0" / "ARM_DONE").write_text("x")
+        (runs / "BS4_s0" / "train" / "ckpt_last.pt").write_text("x")             # s1 has neither
+        args = _seq_args(tmp_path, runs, chain)
+        rc = RUN.main(args)
+        done = (tmp_path / "BS4.done").read_text().replace("\\", "/")
+        assert rc == 1 and "STOP_WAITED_OUT_ARMS" in done and "BS4_s1/ARM_DONE" in done and "bs4_chain.rc" in done
+        seq = json.loads((tmp_path / "BS4_SEQ.json").read_text())
+        assert not [s for s in seq["steps"] if s["step"].startswith(("roll_BS", "replay_BS", "dvhat", "blind", "engine", "read"))]
+        assert [s for s in seq["steps"] if s["step"] == "P0" and s["pass"]] and [s for s in seq["steps"] if s["step"] == "argv_diff_start" and s["pass"]]
+        assert not [s for s in seq["steps"] if "T9r" in s["step"]]                                          # T9r is reused in place: the driver has no T9r rollout or replay step at all
+        assert [s for s in seq["steps"] if s["step"] == "c1" and s.get("skipped")]                          # C1 (no BS4 data needed) ran before the wait
+>       assert not os.path.exists(RL.T1 + "/I10BS4_RR50E1P30_s0")
+E       AssertionError: assert not True
+E        +  where True = <built-in function _path_exists>(('F:/TanitAD-scratch/rollhist/deepbank/next_recov/bs4r/out/t1' + '/I10BS4_RR50E1P30_s0'))
+E        +    where <built-in function _path_exists> = <module 'ntpath' (frozen)>.exists
+E        +      where <module 'ntpath' (frozen)> = os.path
+E        +    and   'F:/TanitAD-scratch/rollhist/deepbank/next_recov/bs4r/out/t1' = RL.T1
+
+test_bs4_read.py:985: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-12-13T14:42:07Z 2026-12-13T14:42:07Z start (free 99.0 GiB, waited 0 s): C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I F:/TanitAD-scratch/rollhist/deepbank/next_recov/bs4r/bs4_roll.py --diff
+2026-12-13T14:42:12Z waiting for ARM_DONE and the checkpoint of BS4_s0, BS4_s1 and C:\Users\Admin\deepbank\bs4r_bt\full\test_driver_refuses_to_roll_bs0\bs4_chain.rc reading RC 0
+2026-12-13T14:42:13Z ZZ BS4-SEQ STOP_WAITED_OUT_ARMS C:\Users\Admin\deepbank\bs4r_bt\full\test_driver_refuses_to_roll_bs0\runs/BS4_s1/ARM_DONE,C:\Users\Admin\deepbank\bs4r_bt\full\test_driver_refuses_to_roll_bs0\runs/BS4_s1/train/ckpt_last.pt,C:\Users\Admin\deepbank\bs4r_bt\full\test_driver_refuses_to_roll_bs0\bs4_chain.rc ZZ
+=========================== short test summary info ===========================
+FAILED test_bs4_read.py::test_driver_refuses_to_roll_bs_without_both_arm_done_and_the_chain
+1 failed, 83 passed in 98.84s (0:01:38)

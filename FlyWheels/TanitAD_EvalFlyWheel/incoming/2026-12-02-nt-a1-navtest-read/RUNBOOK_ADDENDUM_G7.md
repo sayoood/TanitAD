@@ -1,0 +1,6 @@
+## ADDENDUM G7 (control K5: R8_BLIND on the navtrain sample) -- STATIC ANSWER: YES, accepted, no wrapper needed (not run; Thor untouched)
+1. `run_bridge8.py` takes `--split` as a free string and checks the arm only against `B.ARMS8` (`:76-77`, `:116-119`); `R8_BLIND` is in `ARMS8` (`refcv8_bridge.py:80`) and templates to `R6_BLIND` with equal frames/nav (`:93`, `_template` `:96-103`). Arm and split never meet.
+2. `--split navtrain` only changes three navtest-only branches (`run_bridge8.py:139`, `:214`); `R8_BLIND` skips the cv_standin branch (`:216`) and its grey comes from `bank1.mean_px` (`:169`), which `BankNavtest416` (`refcv6_bridge.py:246`) carries: the same bank the LEGAL arms read on the sample.
+3. `x2x3_roll_sample.sh a1blind <ckpt_ema_<chosen>.pt> R8_BLIND` therefore needs no edit; its post-gate (2,089 rows, 0 stand-ins) is arm-independent. Score with `x2x3_score_sample.sh a1blind R8_BLIND`.
+4. Known risk, to read at runtime: the first execution is the first time `R8_BLIND` meets this bank (prior BLIND rows exist only on the warmup split). Any `ZZREFUSE_*` = STOP and report; do not substitute an arm.
+5. `x2_read.py read --sample-inputs .. --sample-blind <a1blind csv>` checks "BLIND < STOP 67.57" (`K5_blind_below_STOP`); a failing K5 writes `STOPPED_CONTROL_FAILED` and no verdict.

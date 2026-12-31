@@ -1,0 +1,58 @@
+........................................................................ [ 16%]
+........................................................................ [ 32%]
+........................................................................ [ 49%]
+........................................................................ [ 65%]
+........................................................................ [ 82%]
+....................FFF................................................. [ 98%]
+......                                                                   [100%]
+================================== FAILURES ===================================
+__________________ test_derived_files_are_exactly_a_rebuild ___________________
+
+    def test_derived_files_are_exactly_a_rebuild():
+        r = sh([sys.executable, "-I", os.path.join(CODE, "build_thor_s3_scripts.py"), "--inc", C.INC, "--out", C.KIT, "--check"])
+>       assert r.returncode == 0 and "ZZBUILD OK" in r.stdout, r.stdout + r.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "C:\Users\Admin\r10reach_fix_1220\tree\FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-13-r10s3-thor-read\code\build_thor_s3_scripts.py", line 267, in <module>
+E             sys.exit(main())
+E                      ~~~~^^
+E           File "C:\Users\Admin\r10reach_fix_1220\tree\FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-13-r10s3-thor-read\code\build_thor_s3_scripts.py", line 249, in main
+E             built = build(a.inc)
+E           File "C:\Users\Admin\r10reach_fix_1220\tree\FlyWheels\TanitAD_EvalFlyWheel\incoming\2026-12-13-r10s3-thor-read\code\build_thor_s3_scripts.py", line 224, in build
+E             raw = open(os.path.join(inc, src), "rb").read()
+E                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E         FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Admin\\r10reach_fix_1220\\tree\\FlyWheels\\TanitAD_EvalFlyWheel\\incoming\\2026-12-13-thor-sample-reads/thor/thor_xtac.sh'
+E         
+E       assert (1 == 0)
+E        +  where 1 = CompletedProcess(args=['C:\\Users\\Admin\\venvs\\tanitad\\Scripts\\python.exe', '-I', 'C:\\Users\\Admin\\r10reach_fix_...x_1220\\\\tree\\\\FlyWheels\\\\TanitAD_EvalFlyWheel\\\\incoming\\\\2026-12-13-thor-sample-reads/thor/thor_xtac.sh\'\n').returncode
+
+tests\test_s3_kit.py:31: AssertionError
+______________ test_RED_a_hand_edit_of_a_derived_file_is_caught _______________
+
+tmp_path = WindowsPath('C:/Users/Admin/r10reach_fix_1220/bt_kit3c/test_RED_a_hand_edit_of_a_deri0')
+
+    def test_RED_a_hand_edit_of_a_derived_file_is_caught(tmp_path):
+        for f in DERIVED:
+            os.makedirs(tmp_path / "thor", exist_ok=True)
+            (tmp_path / "thor" / f).write_bytes(open(os.path.join(THOR, f), "rb").read())
+        (tmp_path / "thor" / "thor_s3_nt.sh").write_bytes(open(os.path.join(THOR, "thor_s3_nt.sh"), "rb").read() + b"# hand edit\n")
+        r = sh([sys.executable, "-I", os.path.join(CODE, "build_thor_s3_scripts.py"), "--inc", C.INC, "--out", str(tmp_path), "--check"])
+>       assert r.returncode == 1 and "DIFFERS thor/thor_s3_nt.sh" in r.stdout
+E       AssertionError: assert (1 == 1 and 'DIFFERS thor/thor_s3_nt.sh' in '')
+E        +  where 1 = CompletedProcess(args=['C:\\Users\\Admin\\venvs\\tanitad\\Scripts\\python.exe', '-I', 'C:\\Users\\Admin\\r10reach_fix_...x_1220\\\\tree\\\\FlyWheels\\\\TanitAD_EvalFlyWheel\\\\incoming\\\\2026-12-13-thor-sample-reads/thor/thor_xtac.sh\'\n').returncode
+E        +  and   '' = CompletedProcess(args=['C:\\Users\\Admin\\venvs\\tanitad\\Scripts\\python.exe', '-I', 'C:\\Users\\Admin\\r10reach_fix_...x_1220\\\\tree\\\\FlyWheels\\\\TanitAD_EvalFlyWheel\\\\incoming\\\\2026-12-13-thor-sample-reads/thor/thor_xtac.sh\'\n').stdout
+
+tests\test_s3_kit.py:40: AssertionError
+__________________ test_RED_a_moved_source_aborts_the_build ___________________
+
+tmp_path = WindowsPath('C:/Users/Admin/r10reach_fix_1220/bt_kit3c/test_RED_a_moved_source_aborts0')
+
+    def test_RED_a_moved_source_aborts_the_build(tmp_path):
+        inc = tmp_path / "inc"
+        for rel in ("2026-12-13-thor-navtest-read/thor", "2026-12-13-thor-sample-reads/thor", "2026-12-06-a1xc-read/pod"):
+            os.makedirs(inc / rel)
+>           for f in os.listdir(os.path.join(C.INC, rel)):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           FileNotFoundError: [WinError 3] Das System kann den angegebenen Pfad nicht finden: 'C:\\Users\\Admin\\r10reach_fix_1220\\tree\\FlyWheels\\TanitAD_EvalFlyWheel\\incoming\\2026-12-13-thor-sample-reads/thor'
+
+tests\test_s3_kit.py:47: FileNotFoundError
+3 failed, 435 passed in 1340.40s (0:22:20)

@@ -1,0 +1,18 @@
+472a473,477
+>     # famext hook (additive; absent flags = the original behaviour, byte for byte): DISTANCE KEEPING + STRATEGIC beside the verdict, in X2_FAMEXT.json
+>     r.add_argument("--famext-cache-dir", default="")
+>     r.add_argument("--famext-arm", action="append", default=[], help="NAME=seam.npz (repeatable)")
+>     r.add_argument("--famext-base", default="", help="NAME=seam.npz")
+>     r.add_argument("--famext-layout", default="nested")
+498a504,514
+>     if a.cmd == "read" and a.famext_cache_dir:
+>         import famext_read as _FR                          # famext_read.py sits beside this file (code/)
+>         arms = dict(x.split("=", 1) for x in a.famext_arm)
+>         bn = ""
+>         if a.famext_base:
+>             bn, bp = a.famext_base.split("=", 1)
+>             arms[bn] = bp
+>         fx = _FR.run(a.inputs, arms, bn, a.famext_cache_dir, a.famext_layout)
+>         fp = os.path.join(a.out_dir, "X2_FAMEXT.json")
+>         json.dump(fx, open(fp, "w", encoding="utf-8"), indent=1, default=_FR._j)
+>         print(json.dumps({"famext": fx.get("status"), "out": fp}))

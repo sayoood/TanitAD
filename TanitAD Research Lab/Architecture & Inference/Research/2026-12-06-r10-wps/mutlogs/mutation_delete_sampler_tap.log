@@ -1,0 +1,392 @@
+mutation delete_sampler_tap: stack/tanitad/models/refc_bev_coupling.py
+OLD: self._wps_tap.add(self._wps_layer, sampled, pos)
+NEW: pass  # MUTATION: the sampler no longer hands its feature to the tap
+rc=1 (RED expected)
+failed tests: ['test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk', 'test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical', 'test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one', 'test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev', 'test_RED_a_detached_sample_loses_the_bev_gradient', 'test_RED_a_deleted_source_call_goes_RED_by_needle', 'test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses', 'test_the_valid_waypoint_count_equals_the_oracle_count']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s................FFFF.FF..FF.........                                 [100%]
+================================== FAILURES ===================================
+_ test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk _
+
+    def test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk():
+        m, cfg = _build()
+        W.attach(m, _args())
+>       L_ = _losses(m, _batch(cfg))
+             ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:354: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+_ test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical _
+
+    def test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical():
+        m, cfg = _build()
+        W.attach(m, _args(w=2.5))
+        bt = _batch(cfg)
+        sd = copy.deepcopy(m.state_dict())
+>       on = _losses(m, bt)
+             ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:366: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+_ test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one _
+
+    def test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one():
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        names = [W.KEY_PREFIX + "0.inp.weight", W.KEY_PREFIX + "1.out.bias"]
+        m._w_r10_wps = 0.0
+>       g0 = _grads(_losses(m, bt)["loss"], m, names)
+                    ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:382: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+_ test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev _
+
+    def test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev():
+        m, cfg = _build()
+        W.attach(m, _args())
+>       L_ = _losses(m, _batch(cfg, labelled=(False, False)))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:392: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+______________ test_RED_a_detached_sample_loses_the_bev_gradient ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002E67D1C6060>
+
+    def test_RED_a_detached_sample_loses_the_bev_gradient(monkeypatch):
+        m, cfg = _build()
+        W.attach(m, _args())
+        real = W.Tap.add
+        monkeypatch.setattr(W.Tap, "add", lambda self, layer, sampled, pos: real(self, layer, sampled.detach(), pos))
+        with pytest.raises(AssertionError, match="gradient on"):
+>           _assert_live(_losses(m, _batch(cfg)), m)
+                         ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:412: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+______________ test_RED_a_deleted_source_call_goes_RED_by_needle ______________
+
+    def test_RED_a_deleted_source_call_goes_RED_by_needle():
+        src = inspect.getsource(T.compute_losses_v3)
+        needle = "_r10w.loss_term(model, out, batch, device, extra)"
+        assert needle in src and "loss = loss + _r10w_term" in src and "_r10w.begin(model)" in src
+        assert needle not in "\n".join(ln for ln in src.splitlines() if needle not in ln)
+>       assert "self._wps_tap.add(self._wps_layer, sampled, pos)" in inspect.getsource(bevc.BEVWaypointSampler.forward)
+E       AssertionError: assert 'self._wps_tap.add(self._wps_layer, sampled, pos)' in '    def forward(self, queries: Tensor, wp: Tensor, bev: Tensor | None) -> Tensor:\n        if not self.cfg.enable or ..., d, N]\n        out = self.output_proj(out.permute(0, 2, 1).contiguous())\n        return queries + self.gate * out\n'
+E        +  where '    def forward(self, queries: Tensor, wp: Tensor, bev: Tensor | None) -> Tensor:\n        if not self.cfg.enable or ..., d, N]\n        out = self.output_proj(out.permute(0, 2, 1).contiguous())\n        return queries + self.gate * out\n' = <function getsource at 0x000002E636A7B560>(<function BEVWaypointSampler.forward at 0x000002E67CBB0040>)
+E        +    where <function getsource at 0x000002E636A7B560> = inspect.getsource
+E        +    and   <function BEVWaypointSampler.forward at 0x000002E67CBB0040> = <class 'tanitad.models.refc_bev_coupling.BEVWaypointSampler'>.forward
+E        +      where <class 'tanitad.models.refc_bev_coupling.BEVWaypointSampler'> = bevc.BEVWaypointSampler
+
+tests\test_r10_wps.py:420: AssertionError
+__ test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses __
+
+    def test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses():
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+>       with pytest.raises(SystemExit, match="dataset hook"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'dataset hook'
+E         Actual message: '[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise'
+
+tests\test_r10_wps.py:450: AssertionError
+____________ test_the_valid_waypoint_count_equals_the_oracle_count ____________
+
+    def test_the_valid_waypoint_count_equals_the_oracle_count():
+        """The loss' valid set is exactly {inside the grid, <= 4 s, labelled}: recount it from the tapped positions with the pure-python oracle."""
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        seen = {}
+        real = W.Tap.add
+    
+        def spy(self, layer, sampled, pos):
+            seen.setdefault(layer, []).append(pos.detach().clone())
+            real(self, layer, sampled, pos)
+        W.Tap.add = spy
+        try:
+>           L_ = _losses(m, bt)
+                 ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:469: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+model = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+out = {'pooled': tensor([[0.0070, 0.2665, 0.0699,  ..., 0.0111, 0.0943, 0.0238],
+        [0.0189, 0.1773, 0.0473,  ..., 0.04...      [0.0000, 0.0000, 0.0000, 0.0000],
+          [0.0000, 0.0000, 0.0000, 0.0000]]]], grad_fn=<SelectBackward0>), ...}
+batch = {'frames': tensor([[[[[0.0863, 0.1294, 0.3059,  ..., 0.6510, 0.7725, 0.4353],
+           [0.5176, 0.6157, 0.8078,  ......       [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.],
+         [0., 0.]]]), ...}
+device = 'cpu'
+extra = {'tac_label_v7': 1.0, 'tac_label_rows': 1.0, 'goal_tac': tensor(14.5730, grad_fn=<DivBackward0>), 'goal2s_err_m': tensor(9.9481), ...}
+
+    def loss_term(model, out: dict, batch: dict, device, extra: dict):
+        """The weighted term, or `None` (heads not built, or an EVAL forward: training-only). Called by `compute_losses_v3`; the heads are called HERE and nowhere else. Every missing input
+        REFUSES (never skips): no tapped sample, no batch key, a label grid that is not the sampler's."""
+        heads = _heads(model)
+        if heads is None or not model.training:
+            return None
+        tap = getattr(model, TAP_ATTR, None)
+        items = [] if tap is None else tap.take()
+        if not items:
+>           raise SystemExit("[r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise")
+E           SystemExit: [r10-wps] the heads are built but the training forward tapped no `bev_wp` sample: the sampler never ran (no BEV reached the decoder?) -- nothing to supervise
+
+tanitad\refs\refcv10_wps.py:310: SystemExit
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk
+FAILED tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev
+FAILED tests/test_r10_wps.py::test_RED_a_detached_sample_loses_the_bev_gradient
+FAILED tests/test_r10_wps.py::test_RED_a_deleted_source_call_goes_RED_by_needle
+FAILED tests/test_r10_wps.py::test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses
+FAILED tests/test_r10_wps.py::test_the_valid_waypoint_count_equals_the_oracle_count
+8 failed, 31 passed, 1 skipped in 27.55s

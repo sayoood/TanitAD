@@ -1,0 +1,52 @@
+{
+ "schema": "r10_reach_attr-1",
+ "arm": "r10scr",
+ "env_rank_at_start": "blended",
+ "ckpt": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/ckpt_ema_21837.pt",
+ "config": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/config.json",
+ "expect_tree": "/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr",
+ "part": "arm_read_checks_default_mode",
+ "checks": [
+  {
+   "name": "tree_is_arm_tree",
+   "ok": true,
+   "detail": "tanitad at '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr/stack/tanitad/__init__.py', want under '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr/stack/'"
+  },
+  {
+   "name": "config_declares",
+   "ok": true,
+   "detail": "config.json[r10_scorer]={\"schema\": \"tanitad.refcv10_scorer/1\", \"declared\": {\"enabled\": true, \"hidden\": 256, \"w\": 1.0, \"seed\": 0, \"backend\": \"pdm\", \"n_terms\": 5}, \"built\": true, \"n_para"
+  },
+  {
+   "name": "heads_built",
+   "ok": true,
+   "detail": "core.decoder.r10_scr present, n_params=172037, state_dict keys=6"
+  },
+  {
+   "name": "eval_mode",
+   "ok": true,
+   "detail": "model.training=False"
+  },
+  {
+   "name": "decoder_emits",
+   "ok": true,
+   "detail": "decoder module source emits out['r10_term_logits'] = _r10_logits"
+  },
+  {
+   "name": "selector_wired",
+   "ok": true,
+   "detail": "model module source calls _r10s.selection_override(out, blended, self.training)"
+  },
+  {
+   "name": "selector_reads_heads",
+   "ok": true,
+   "detail": "eval returns heads' score=True, train returns blended unchanged=True, no heads -> identity=True"
+  },
+  {
+   "name": "eval_override_used",
+   "ok": true,
+   "detail": "sources={\"--agent-join\": \"recorded override\", \"--join3d\": \"recorded override\"}, overrides_file='/workspace/r8ns/code/batt_r10_r10scr_3ef9b2a93ecb/refcv8_eval_remap_devbox.json', want '/workspace/r8ns/code/batt_r10_r10scr_3ef9b2a93ecb/refcv8_eval_remap_devbox.json'"
+  }
+ ],
+ "verdict": "PASS"
+}

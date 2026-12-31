@@ -1,0 +1,391 @@
+{
+ "id": "X3",
+ "prereg": "PREREG_X3.md sha256 147f8abfd0344e05baff5dc655d7ed3a545f6ed56963a77580693d675ee21ece",
+ "tier": "T1-family, NAVSIM v1.1 PDMS, non-reactive open loop, B_POD (RunPod A5000 roll + pod CPU scorer)",
+ "estimator": {
+  "name": "paired_navsim_log_cluster_bootstrap",
+  "B": 2000,
+  "seed": 0,
+  "cluster": "log_name",
+  "sensitivity": "nuplan_drive",
+  "n_tokens": 12146,
+  "n_logs": 136,
+  "answers": "another draw of LOGS; inference = F; training = NOT answered (one seed per arm)"
+ },
+ "controls": {
+  "X3-C2_record_r8off": {
+   "pass": true,
+   "mode": "observe",
+   "flag": "off",
+   "rc": 0,
+   "ckpt": "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt",
+   "gates_before": [
+    0.08065172284841537,
+    -0.05261005833745003,
+    -0.02182672917842865,
+    0.054111625999212265
+   ],
+   "gates_after": [
+    0.08065172284841537,
+    -0.05261005833745003,
+    -0.02182672917842865,
+    0.054111625999212265
+   ],
+   "gates_at_end": [
+    0.08065172284841537,
+    -0.05261005833745003,
+    -0.02182672917842865,
+    0.054111625999212265
+   ]
+  },
+  "X3-C2_record_r8knock": {
+   "pass": true,
+   "mode": "knockout",
+   "flag": "on",
+   "rc": 0,
+   "ckpt": "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt",
+   "gates_before": [
+    0.08065172284841537,
+    -0.05261005833745003,
+    -0.02182672917842865,
+    0.054111625999212265
+   ],
+   "gates_after": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gates_at_end": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "X3-C2_record_a1knock": {
+   "pass": true,
+   "mode": "knockout",
+   "flag": "on",
+   "rc": 0,
+   "ckpt": "/home/nvidia/r8ns/nt/runs/nt-a1-s0/ckpt_ema_12478.pt",
+   "gates_before": [
+    0.07417785376310349,
+    -0.05071702226996422,
+    -0.023780524730682373,
+    0.05606488883495331
+   ],
+   "gates_after": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gates_at_end": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "X3-C2_r8_same_checkpoint": {
+   "pass": true,
+   "r8off_ckpt": "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt",
+   "r8knock_ckpt": "/home/nvidia/r8ns/ckpt/ckpt_ema_48852.pt"
+  },
+  "X3-C4_self_pair_r8knock": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "X3-C4_self_pair_a1knock": {
+   "pass": true,
+   "delta_x100": 0.0,
+   "log_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "X3-C5_count_guards": {
+   "pass": true,
+   "guards": {
+    "r8off_s0": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/r8off/scores_navtest/r8nt_r8off_R8_LEGAL/r8nt_r8off_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "r8off_s1": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/r8off/scores_navtest/r8nt_r8off_R8_LEGAL_s1/r8nt_r8off_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "r8knock_s0": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/r8knock/scores_navtest/r8nt_r8knock_R8_LEGAL/r8nt_r8knock_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "r8knock_s1": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/r8knock/scores_navtest/r8nt_r8knock_R8_LEGAL_s1/r8nt_r8knock_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "a1off_s0": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL/r8nt_a1_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "a1off_s1": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1/scores_navtest/r8nt_a1_R8_LEGAL_s1/r8nt_a1_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    },
+    "a1knock_s0": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1knock/scores_navtest/r8nt_a1knock_R8_LEGAL/r8nt_a1knock_R8_LEGAL.counts.json",
+     "status": "PASS"
+    },
+    "a1knock_s1": {
+     "counts_json": "E:/Projects/TanitAD-artifacts/mm/x2pod/navtest/workspace/r8ns/nt/x2x3/navtest/a1knock/scores_navtest/r8nt_a1knock_R8_LEGAL_s1/r8nt_a1knock_R8_LEGAL_s1.counts.json",
+     "status": "PASS"
+    }
+   }
+  }
+ },
+ "controls_all_pass": true,
+ "PDMS": {
+  "r8off": {
+   "s0": 57.8219,
+   "s1": 57.8588
+  },
+  "r8knock": {
+   "s0": 43.704,
+   "s1": 43.9357
+  },
+  "a1off": {
+   "s0": 83.3449,
+   "s1": 83.2153
+  },
+  "a1knock": {
+   "s0": 60.2589,
+   "s1": 59.5562
+  }
+ },
+ "PDMS_seed_mean": {
+  "r8off": 57.8404,
+  "r8knock": 43.8199,
+  "a1off": 83.2801,
+  "a1knock": 59.9076
+ },
+ "F_per_off_arm": {
+  "r8off": 0.0369,
+  "a1off": 0.1296
+ },
+ "F": 0.0832,
+ "T": 0.5,
+ "status": "OK",
+ "per_checkpoint": {
+  "refcv8": {
+   "cost_x100": 14.0205,
+   "cost_per_seed": {
+    "s0": 14.1179,
+    "s1": 13.9231
+   },
+   "paired_off_minus_knock": {
+    "s0": {
+     "delta_x100": 14.1179,
+     "wins": 6397,
+     "ties": 3790,
+     "losses": 1959,
+     "n": 12146,
+     "log_name": {
+      "lo": 12.0531,
+      "hi": 16.1095,
+      "n_clusters": 136
+     },
+     "nuplan_drive": {
+      "lo": 12.0001,
+      "hi": 16.3157,
+      "n_clusters": 44
+     },
+     "excludes_0_above": true,
+     "excludes_0_below": false
+    },
+    "s1": {
+     "delta_x100": 13.9232,
+     "wins": 6409,
+     "ties": 3778,
+     "losses": 1959,
+     "n": 12146,
+     "log_name": {
+      "lo": 11.7651,
+      "hi": 16.0025,
+      "n_clusters": 136
+     },
+     "nuplan_drive": {
+      "lo": 11.6645,
+      "hi": 16.3485,
+      "n_clusters": 44
+     },
+     "excludes_0_above": true,
+     "excludes_0_below": false
+    }
+   },
+   "separated": true,
+   "outcome": "LOAD-BEARING",
+   "outcome_T_per_checkpoint_beside": "LOAD-BEARING",
+   "x3_outcome_function_beside": "COST_SEPARATED_LOADBEARING",
+   "sub_scores_x100_beside": {
+    "NC": {
+     "r8off": {
+      "s0": 85.3038,
+      "s1": 85.3409
+     },
+     "r8knock": {
+      "s0": 84.1059,
+      "s1": 84.3035
+     }
+    },
+    "DAC": {
+     "r8off": {
+      "s0": 76.7331,
+      "s1": 76.6014
+     },
+     "r8knock": {
+      "s0": 64.9679,
+      "s1": 65.3795
+     }
+    },
+    "TTC": {
+     "r8off": {
+      "s0": 77.1612,
+      "s1": 77.3341
+     },
+     "r8knock": {
+      "s0": 77.9269,
+      "s1": 77.9598
+     }
+    },
+    "EP": {
+     "r8off": {
+      "s0": 52.0433,
+      "s1": 52.0393
+     },
+     "r8knock": {
+      "s0": 30.4966,
+      "s1": 30.7426
+     }
+    },
+    "C": {
+     "r8off": {
+      "s0": 99.5225,
+      "s1": 99.5636
+     },
+     "r8knock": {
+      "s0": 99.8765,
+      "s1": 99.8847
+     }
+    }
+   }
+  },
+  "A1": {
+   "cost_x100": 23.3725,
+   "cost_per_seed": {
+    "s0": 23.086,
+    "s1": 23.6591
+   },
+   "paired_off_minus_knock": {
+    "s0": {
+     "delta_x100": 23.086,
+     "wins": 6997,
+     "ties": 3071,
+     "losses": 2078,
+     "n": 12146,
+     "log_name": {
+      "lo": 20.8399,
+      "hi": 25.4312,
+      "n_clusters": 136
+     },
+     "nuplan_drive": {
+      "lo": 19.8608,
+      "hi": 25.8281,
+      "n_clusters": 44
+     },
+     "excludes_0_above": true,
+     "excludes_0_below": false
+    },
+    "s1": {
+     "delta_x100": 23.6591,
+     "wins": 7056,
+     "ties": 3031,
+     "losses": 2059,
+     "n": 12146,
+     "log_name": {
+      "lo": 21.5921,
+      "hi": 25.9411,
+      "n_clusters": 136
+     },
+     "nuplan_drive": {
+      "lo": 20.5894,
+      "hi": 26.3528,
+      "n_clusters": 44
+     },
+     "excludes_0_above": true,
+     "excludes_0_below": false
+    }
+   },
+   "separated": true,
+   "outcome": "LOAD-BEARING",
+   "outcome_T_per_checkpoint_beside": "LOAD-BEARING",
+   "x3_outcome_function_beside": "COST_SEPARATED_LOADBEARING",
+   "sub_scores_x100_beside": {
+    "NC": {
+     "a1off": {
+      "s0": 96.9537,
+      "s1": 96.8179
+     },
+     "a1knock": {
+      "s0": 92.5819,
+      "s1": 92.4749
+     }
+    },
+    "DAC": {
+     "a1off": {
+      "s0": 93.0265,
+      "s1": 93.0594
+     },
+     "a1knock": {
+      "s0": 71.4392,
+      "s1": 70.9122
+     }
+    },
+    "TTC": {
+     "a1off": {
+      "s0": 91.5528,
+      "s1": 91.4787
+     },
+     "a1knock": {
+      "s0": 83.4843,
+      "s1": 83.0479
+     }
+    },
+    "EP": {
+     "a1off": {
+      "s0": 78.6498,
+      "s1": 78.4673
+     },
+     "a1knock": {
+      "s0": 56.9321,
+      "s1": 56.4278
+     }
+    },
+    "C": {
+     "a1off": {
+      "s0": 100.0,
+      "s1": 100.0
+     },
+     "a1knock": {
+      "s0": 99.9918,
+      "s1": 100.0
+     }
+    }
+   }
+  }
+ },
+ "joint": "AGREE: LOAD-BEARING"
+}

@@ -1,0 +1,5 @@
+# (name, arm, base, seed, c1, r1, level, source argv key)  -- the run order of the brief; the source is the POD argv this run must reproduce with box-2 paths only
+RUNS = [("C0R0B_s0", "C0R0B", 0, 0, 0, 0, 2, "C0R0_s0"), ("V2DB_s0", "V2DB", 0, 0, 1, 0, 2, "V2D_s0"), ("C0R0Bb_s0", "C0R0Bb", 0, 100, 0, 0, 2, "C0R0b_s0"),
+        ("V2DBb_s0", "V2DBb", 0, 100, 1, 0, 2, "V2Db_s0"), ("V2TB_s0", "V2TB", 0, 0, 1, 0, 2, "V2T_s0")]
+NAMES = [r[0] for r in RUNS]
+SPEC = {r[0]: dict(arm=r[1], base=r[2], seed=r[3], c1=bool(r[4]), r1=bool(r[5]), level=r[6], src=r[7]) for r in RUNS}

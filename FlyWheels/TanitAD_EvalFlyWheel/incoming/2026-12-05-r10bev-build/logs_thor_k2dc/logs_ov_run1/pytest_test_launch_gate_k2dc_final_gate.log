@@ -1,0 +1,17 @@
+............F..                                                          [100%]
+=================================== FAILURES ===================================
+_______________ test_job_model_wraps_judge_dvb_in_the_attachment _______________
+
+    def test_job_model_wraps_judge_dvb_in_the_attachment():
+        """REACHABILITY (the 'built, tested, unreachable from its caller' class): the gate's G-DVB call is inside the context manager."""
+        src = (ROOT / "scripts" / "launch_gate.py").read_text(encoding="utf-8")
+        m = re.search(r"with dose_ctl_for_dvb\(T, model, args\) as _dc_att:[^\n]*\n\s+reasons, det = judge_dvb\(D, model, args, parser, argv",
+                      src)
+>       assert m, "job_model's G-DVB call is no longer wrapped by dose_ctl_for_dvb"
+E       AssertionError: job_model's G-DVB call is no longer wrapped by dose_ctl_for_dvb
+E       assert None
+
+tests/test_launch_gate_k2dc_final_gate.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_launch_gate_k2dc_final_gate.py::test_job_model_wraps_judge_dvb_in_the_attachment
+1 failed, 14 passed in 0.39s

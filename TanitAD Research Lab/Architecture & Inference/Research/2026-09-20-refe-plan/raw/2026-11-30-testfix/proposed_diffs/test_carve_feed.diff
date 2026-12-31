@@ -1,0 +1,13 @@
+--- a/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe/test_carve_feed.py
++++ b/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe/test_carve_feed.py
+@@ -298,8 +298,9 @@
+     steps = lambda r: [s for s in r["rec"]["steps"] if s["phase"] == 2]          # noqa: E731
+     if ok_run(R["peeled"]) and ok_run(R["dflt"]):
+         a, b = R["peeled"], R["dflt"]
++        _nomem = lambda rows: [r for r in rows if r.get("event") not in ("preflight_mem", "preflight_mem_fail")]          # noqa: E731  HB_MEMORY.md: allocator READINGS the pre-B8 trainer never wrote (same exclusion as test_aux_s1_wiring.py:289)
+         check(bad, "E_id_DEFAULT_vs_the_PRE_B8_trainer_every_logged_row_and_saved_tensor_identical_max_diff_EXACTLY_0.0",
+-              lambda: strip_volatile(a["rows"]["sft.jsonl"]) == strip_volatile(b["rows"]["sft.jsonl"]) and strip_volatile(a["rows"]["preflight.jsonl"]) == strip_volatile(b["rows"]["preflight.jsonl"])
++              lambda: strip_volatile(a["rows"]["sft.jsonl"]) == strip_volatile(b["rows"]["sft.jsonl"]) and strip_volatile(_nomem(a["rows"]["preflight.jsonl"])) == strip_volatile(_nomem(b["rows"]["preflight.jsonl"]))
+               and tensors_equal(a["A"], b["A"]) == 0.0 and tensors_equal(a["B"], b["B"]) == 0.0 and strip_volatile(a["pass_json"]["gates"]) == strip_volatile(b["pass_json"]["gates"]))
+         check(bad, "E_id_the_default_data_event_has_no_epo_con_carve_block_and_G7_has_no_carve_field", lambda: "epo_con_carve" not in data_of(b) and "carve_logs" not in b["pass_json"]["gates"]["G7_heldout_disjoint"])
+         if ok_run(R["expl"]):

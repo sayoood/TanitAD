@@ -1,0 +1,22 @@
+import json
+R = "/home/nvidia/r8ns/nt/runs/nt-r10bev-s0/metrics.jsonl"; d = []
+for l in open(R, encoding="utf-8", errors="replace"):
+    try: r = json.loads(l)
+    except ValueError: continue
+    if "dcb_share_read" in r: d.append((r["step"], round(r["dcb_share_read"], 4), r.get("dcb_w_eff"), r.get("dcb_clamped")))
+print(d); v = [x[1] for x in d[2:]]; print("mean after 2:", round(sum(v) / len(v), 4), "n", len(v))
+"r10_bev_sem": 1.59267 
+"step": 12500 "dcb_w_before": 19.8 "dcb_w_eff": 16.5 "dcb_share_read": -0.022093241818938823 "dcb_share_pred": -0.01949692690430526 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 1.02163 
+"step": 13000 "dcb_w_before": 16.5 "dcb_w_eff": 16.653961684771247 "dcb_share_read": 0.09876044045650359 "dcb_share_pred": 0.10000000000000003 "dcb_clamped": 0.0 "dcb_target": 0.1 "r10_bev_sem": 0.83457 
+"step": 13500 "dcb_w_before": 16.653961684771247 "dcb_w_eff": 16.5 "dcb_share_read": 0.102781924383316 "dcb_share_pred": 0.101395877497282 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.84924 
+"step": 14000 "dcb_w_before": 16.5 "dcb_w_eff": 16.5 "dcb_share_read": 0.1054796958371161 "dcb_share_pred": 0.10547969583711608 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.76071 
+"step": 14500 "dcb_w_before": 16.5 "dcb_w_eff": 16.5 "dcb_share_read": 0.10473647377378142 "dcb_share_pred": 0.10473647377378142 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.82884 
+"step": 15000 "dcb_w_before": 16.5 "dcb_w_eff": 23.1 "dcb_share_read": -0.015342136490618568 "dcb_share_pred": -0.014391015102488443 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.85352 
+"step": 15500 "dcb_w_before": 23.1 "dcb_w_eff": 23.1 "dcb_share_read": 0.09380012028884363 "dcb_share_pred": 0.09380012028884363 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.73222 
+"step": 16000 "dcb_w_before": 23.1 "dcb_w_eff": 23.1 "dcb_share_read": 0.06234341171686954 "dcb_share_pred": 0.06234341171686954 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.80807 
+"step": 16500 "dcb_w_before": 23.1 "dcb_w_eff": 23.1 "dcb_share_read": 0.05287718077066272 "dcb_share_pred": 0.05287718077066272 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.89181 
+"step": 17000 "dcb_w_before": 23.1 "dcb_w_eff": 16.5 "dcb_share_read": 0.36758559332121876 "dcb_share_pred": 0.22203367018306194 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.68426 
+"step": 17500 "dcb_w_before": 16.5 "dcb_w_eff": 16.5 "dcb_share_read": 0.1847433399623584 "dcb_share_pred": 0.1847433399623584 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.69514 
+"step": 18000 "dcb_w_before": 16.5 "dcb_w_eff": 23.1 "dcb_share_read": -0.002817252200505162 "dcb_share_pred": 0.015135156631406186 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.83342 
+"step": 18500 "dcb_w_before": 23.1 "dcb_w_eff": 16.5 "dcb_share_read": 0.45947359164233237 "dcb_share_pred": 0.3065235795760776 "dcb_clamped": 1.0 "dcb_target": 0.1 "r10_bev_sem": 0.56979 
+"step": 19000 "dcb_w_before": 16.5 "dcb_w_eff": 16.5 "dcb_share_read": 0.2487070954865291 "dcb_share_pred": 0.24870709548652906 "dcb_clamped": 1.0 "dcb_target": 0.1

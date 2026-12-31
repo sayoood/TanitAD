@@ -1,0 +1,23 @@
+cgate: free commit 7759 MB, floor 4000 MB, ok 1/3
+cgate: free commit 7756 MB, floor 4000 MB, ok 2/3
+cgate: free commit 7862 MB, floor 4000 MB, ok 3/3
+PASS all absent -> ADOPT-CANDIDATE with CTRL-J-T and FAMILIES pending  {'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold, X fails P1; not final until the pending items pass', 'pending': ['CTRL-J-T', 'FAMILIES']}
+PASS all absent: evidence is PROVISIONAL
+PASS CSV mismatch -> INVALID, why CTRL-J-T failed  {'outcome': 'INVALID', 'why': 'CTRL-J-T failed', 'pending': []}
+PASS one family missing -> UNNAMED naming the missing row  {'outcome': 'UNNAMED', 'why': 'families fail (missing or separated worse on a binding component): no §6 outcome names this; reported as such', 'pending': [], 'families_rows': ['MISSING:VT.STRATEGIC']}
+PASS a binding component separated worse -> UNNAMED naming it  {'outcome': 'UNNAMED', 'why': 'families fail (missing or separated worse on a binding component): no §6 outcome names this; reported as such', 'pending': [], 'families_rows': ['WORSE:VT.LATERAL.fam_ci.b']}
+PASS worse on a command-adherence component -> UNNAMED  {'outcome': 'UNNAMED', 'why': 'families fail (missing or separated worse on a binding component): no §6 outcome names this; reported as such', 'pending': [], 'families_rows': ['WORSE:VT.TACTICAL.command_adherence.adh']}
+PASS worse on a STRATEGIC component -> UNNAMED (strategic in full)  {'outcome': 'UNNAMED', 'why': 'families fail (missing or separated worse on a binding component): no §6 outcome names this; reported as such', 'pending': [], 'families_rows': ['WORSE:VT.STRATEGIC.s2']}
+PASS all pass -> ADOPT  {'outcome': 'ADOPT', 'why': 'P1, P2, G, R hold, X fails P1, CTRL-J-T PASS, four families present and none worse', 'pending': [], 'note': "J replaces an ADOPTED single only if paired J - single has CI-lo > 0 (paired_vs); deploying is the PI's call"}
+PASS ADOPT output: sha256 of read, picks, csv and families files recorded
+PASS output file written and parses
+PASS CSV pass, families absent -> ADOPT-CANDIDATE, FAMILIES pending  {'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold, X fails P1; not final until the pending items pass', 'pending': ['FAMILIES']}
+PASS families pass, CSV absent -> ADOPT-CANDIDATE, CTRL-J-T pending  {'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold, X fails P1; not final until the pending items pass', 'pending': ['CTRL-J-T']}
+PASS families on a 50-token window never decide (PENDING, not ADOPT)  {'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold, X fails P1; not final until the pending items pass', 'pending': ['FAMILIES']}
+PASS a rehearsal window never decides  {'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold, X fails P1; not final until the pending items pass', 'pending': ['FAMILIES']}
+PASS stored bars decide precedence: P2 fail stays SHORT over a families failure  {'outcome': 'SHORT', 'why': 'P1 and G hold, P2 fails', 'next_arm': 'VAGT FORECAST-LIMITED arm (t0 and t0-0.5 s) composed with VT, own card', 'pending': []}
+PASS stored parents_blocked is honoured -> BLOCKED
+PASS a READ json lacking parents_blocked is REFUSED (fail loud, not defaulted)
+PASS cmd text names seams, run_fam_chain_ds.sh, the harness CSV and finalize
+
+18 / 18 PASS, 0 FAIL

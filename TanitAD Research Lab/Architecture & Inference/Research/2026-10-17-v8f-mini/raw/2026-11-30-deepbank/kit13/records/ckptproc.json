@@ -1,0 +1,77 @@
+{
+ "item": "ckptproc",
+ "pass": true,
+ "problems": [],
+ "record": {
+  "BS4_s0": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/kit13/tmp/bs_records_work/BS4_s0_init.pt",
+   "ckpt_sha256": "23e9fe7ceba864e6a3ec30dc0b684e2b9a5a0560ce9aea4cc2f076f5f8d88f95",
+   "n_tensors": 280,
+   "step": 3000,
+   "keys": [
+    "argv_sha",
+    "arm",
+    "batch_in_epoch",
+    "cfg",
+    "cfg_tuple_fields",
+    "cons_mu",
+    "cons_sd",
+    "dagger",
+    "dagger_totals",
+    "ego_perturb",
+    "ego_totals",
+    "epoch"
+   ],
+   "problems": [],
+   "n_along_head_keys": 4
+  },
+  "BS4_s1": {
+   "ckpt": "F:/TanitAD-scratch/rollhist/deepbank/kit13/tmp/bs_records_work/BS4_s1_init.pt",
+   "ckpt_sha256": "892a6841a3aff568723b1041cb0d0c932f442cc190de361129b1ddc79181ac37",
+   "n_tensors": 280,
+   "step": 3000,
+   "keys": [
+    "argv_sha",
+    "arm",
+    "batch_in_epoch",
+    "cfg",
+    "cfg_tuple_fields",
+    "cons_mu",
+    "cons_sd",
+    "dagger",
+    "dagger_totals",
+    "ego_perturb",
+    "ego_totals",
+    "epoch"
+   ],
+   "problems": [],
+   "n_along_head_keys": 4
+  }
+ },
+ "regression": [
+  {
+   "arm": "one_along_head_element_changed_after_load",
+   "red": true,
+   "problems": [
+    "tensor along_head.0.weight differs after save/load"
+   ]
+  },
+  {
+   "arm": "one_element_changed_after_load",
+   "red": true,
+   "problems": [
+    "tensor pos differs after save/load"
+   ]
+  },
+  {
+   "arm": "cfg_changed_after_load",
+   "red": true,
+   "problems": [
+    "cfg differs after save/load"
+   ]
+  }
+ ],
+ "tree": "F:/TanitAD-scratch/rollhist/deepbank/tree_bs",
+ "tree_manifest_sha256": "b9ea204628c3ad5717d477239295115efafc8c1cecb9c52138400e7aae72f525",
+ "at": "2026-12-12T22:43:19Z"
+}

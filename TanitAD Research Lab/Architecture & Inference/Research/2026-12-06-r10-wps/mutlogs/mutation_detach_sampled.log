@@ -1,0 +1,650 @@
+mutation detach_sampled: stack/tanitad/refs/refcv10_wps.py
+OLD: logits = heads[li](sampled.permute(0, 2, 3, 1).float())
+NEW: logits = heads[li](sampled.detach().permute(0, 2, 3, 1).float())  # MUTATION: the head reads a detached copy
+rc=1 (RED expected)
+failed tests: ['test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk', 'test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical', 'test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one', 'test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev', 'test_RED_a_detached_sample_loses_the_bev_gradient', 'test_the_valid_waypoint_count_equals_the_oracle_count']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s................FFFF.F....F.........                                 [100%]
+================================== FAILURES ===================================
+_ test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk _
+
+    def test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk():
+        m, cfg = _build()
+        W.attach(m, _args())
+>       L_ = _losses(m, _batch(cfg))
+             ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:354: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+_ test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical _
+
+    def test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical():
+        m, cfg = _build()
+        W.attach(m, _args(w=2.5))
+        bt = _batch(cfg)
+        sd = copy.deepcopy(m.state_dict())
+>       on = _losses(m, bt)
+             ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:366: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+_ test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one _
+
+    def test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one():
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        names = [W.KEY_PREFIX + "0.inp.weight", W.KEY_PREFIX + "1.out.bias"]
+        m._w_r10_wps = 0.0
+>       g0 = _grads(_losses(m, bt)["loss"], m, names)
+                    ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:382: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+_ test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev _
+
+    def test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev():
+        m, cfg = _build()
+        W.attach(m, _args())
+>       L_ = _losses(m, _batch(cfg, labelled=(False, False)))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:392: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+______________ test_RED_a_detached_sample_loses_the_bev_gradient ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001D825886650>
+
+    def test_RED_a_detached_sample_loses_the_bev_gradient(monkeypatch):
+        m, cfg = _build()
+        W.attach(m, _args())
+        real = W.Tap.add
+        monkeypatch.setattr(W.Tap, "add", lambda self, layer, sampled, pos: real(self, layer, sampled.detach(), pos))
+        with pytest.raises(AssertionError, match="gradient on"):
+>           _assert_live(_losses(m, _batch(cfg)), m)
+                         ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:412: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+____________ test_the_valid_waypoint_count_equals_the_oracle_count ____________
+
+    def test_the_valid_waypoint_count_equals_the_oracle_count():
+        """The loss' valid set is exactly {inside the grid, <= 4 s, labelled}: recount it from the tapped positions with the pure-python oracle."""
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        seen = {}
+        real = W.Tap.add
+    
+        def spy(self, layer, sampled, pos):
+            seen.setdefault(layer, []).append(pos.detach().clone())
+            real(self, layer, sampled, pos)
+        W.Tap.add = spy
+        try:
+>           L_ = _losses(m, bt)
+                 ^^^^^^^^^^^^^^
+
+tests\test_r10_wps.py:469: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_r10_wps.py:125: in _losses
+    return T.compute_losses_v3(model, batch, "cpu", mode="diffusion")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts\refc_v3_train.py:7174: in compute_losses_v3
+    _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tanitad\refs\refcv10_wps.py:333: in loss_term
+    a["drv"] = a["drv"] + (bce(logits[..., 0], lb["drivable"], reduction="none") * m).sum()
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+input = tensor([[[ 0.2442,  0.0638,  0.1978,  0.0604,  0.0583,  0.0919,  0.0560,
+           0.0813],
+         [ 0.2371,  0.078...       [ 0.1682,  0.0523,  0.1797,  0.0920,  0.0583,  0.0919,  0.0560,
+           0.0813]]], grad_fn=<SelectBackward0>)
+target = tensor([[[0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [1., 1., 1., 1., 1., 1.],
+         [1.,...1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.],
+         [1., 1., 1., 1., 1., 1.],
+         [0., 0., 0., 0., 0., 0.]]])
+weight = None, size_average = None, reduce = None, reduction = 'none'
+pos_weight = None
+
+    def binary_cross_entropy_with_logits(
+        input: Tensor,
+        target: Tensor,
+        weight: Optional[Tensor] = None,
+        size_average: Optional[bool] = None,
+        reduce: Optional[bool] = None,
+        reduction: str = "mean",
+        pos_weight: Optional[Tensor] = None,
+    ) -> Tensor:
+        r"""Compute Binary Cross Entropy between target and input logits.
+    
+        See :class:`~torch.nn.BCEWithLogitsLoss` for details.
+    
+        Args:
+            input: Tensor of arbitrary shape as unnormalized scores (often referred to as logits).
+            target: Tensor of the same shape as input with values between 0 and 1
+            weight (Tensor, optional): a manual rescaling weight. If provided, the dimension
+               of weight supports :ref:`broadcasting to a common shape <broadcasting-semantics>`
+               with respect to the input (and target) shape.
+            size_average (bool, optional): Deprecated (see :attr:`reduction`).
+            reduce (bool, optional): Deprecated (see :attr:`reduction`).
+            reduction (str, optional): Specifies the reduction to apply to the output:
+                ``'none'`` | ``'mean'`` | ``'sum'``. ``'none'``: no reduction will be applied,
+                ``'mean'``: the sum of the output will be divided by the number of
+                elements in the output, ``'sum'``: the output will be summed. Note: :attr:`size_average`
+                and :attr:`reduce` are in the process of being deprecated, and in the meantime,
+                specifying either of those two args will override :attr:`reduction`. Default: ``'mean'``
+            pos_weight (Tensor, optional): a weight of positive examples to be broadcasted with target.
+                Must be a tensor with equal size along the class dimension to the number of classes.
+                Pay close attention to PyTorch's broadcasting semantics in order to achieve the desired
+                operations. For a target of size [B, C, H, W] (where B is batch size) pos_weight of
+                size [B, C, H, W] will apply different pos_weights to each element of the batch or
+                [C, H, W] the same pos_weights across the batch. To apply the same positive weight
+                along all spatial dimensions for a 2D multi-class target [C, H, W] use: [C, 1, 1].
+                Default: ``None``
+    
+        Examples::
+    
+             >>> input = torch.randn(3, requires_grad=True)
+             >>> target = torch.empty(3).random_(2)
+             >>> loss = F.binary_cross_entropy_with_logits(input, target)
+             >>> loss.backward()
+        """
+        if has_torch_function_variadic(input, target, weight, pos_weight):
+            return handle_torch_function(
+                binary_cross_entropy_with_logits,
+                (input, target, weight, pos_weight),
+                input,
+                target,
+                weight=weight,
+                size_average=size_average,
+                reduce=reduce,
+                reduction=reduction,
+                pos_weight=pos_weight,
+            )
+        if size_average is not None or reduce is not None:
+            reduction_enum = _Reduction.legacy_get_enum(size_average, reduce)
+        else:
+            reduction_enum = _Reduction.get_enum(reduction)
+    
+        if not (target.size() == input.size()):
+>           raise ValueError(
+                f"Target size ({target.size()}) must be the same as input size ({input.size()})"
+            )
+E           ValueError: Target size (torch.Size([2, 20, 6])) must be the same as input size (torch.Size([2, 20, 8]))
+
+C:\Users\Admin\venvs\tanitad\Lib\site-packages\torch\nn\functional.py:3638: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk
+FAILED tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev
+FAILED tests/test_r10_wps.py::test_RED_a_detached_sample_loses_the_bev_gradient
+FAILED tests/test_r10_wps.py::test_the_valid_waypoint_count_equals_the_oracle_count
+6 failed, 33 passed, 1 skipped in 31.10s

@@ -1,0 +1,1012 @@
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/scripts/refc_v3_train.py r10rl_wpa/tree/stack/scripts/refc_v3_train.py
+--- r10rl_wpa/orig_cmp/stack/scripts/refc_v3_train.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/scripts/refc_v3_train.py	2026-12-15 15:41:19.992627700 +0100
+@@ -640,6 +640,9 @@
+     _rp_mode = str(getattr(args, "residual_prior", _kp.RESIDUAL_PRIOR_OFF)
+                    or _kp.RESIDUAL_PRIOR_OFF)
+     cfg.core.decoder.residual_prior = _kp.check_mode(_rp_mode)
++    # ---- R10-RL WP-A1: the gen / rank split of the last decoder layer, pinned onto the CONFIG (a declared DecoderConfig field) so the
++    # eval loader and the box harness replay it from argv through this very helper. OFF (flag absent): the field keeps its default False.
++    cfg.core.decoder.r10_rl_split = bool(getattr(args, "r10_rl_split", False))
+     if _rp_mode != _kp.RESIDUAL_PRIOR_OFF and not bool(
+             getattr(args, "ego_history", False)):
+         raise SystemExit(
+@@ -14188,6 +14191,10 @@
+                          "survivors by the navsim_v1 aggregate. Needs --refcv8 and --w-r10-scorer > 0.")
+     g8.add_argument("--w-r10-scorer", type=float, default=0.0, help="R10-SCR BCE weight; REQUIRED > 0 with --online-pdm-scorer. Default 0.0 = the zero-default invariant")
+     g8.add_argument("--r10-scorer-hidden", type=int, default=256, help="R10-SCR head width (stamped, read back by G-DVB)")
++    g8.add_argument("--r10-rl-split", action="store_true",
++                    help="R10-RL WP-A1: split the decoder's LAST layer into a `gen` copy (the original names; emits the plan; the RL-trained part) and a FROZEN "
++                         "`rank` copy (`core.decoder.rl_rank.*`; emits the confidence and the query the ranking reads). Needs --f3-per-layer. Default OFF = "
++                         "the unsplit model, bit for bit. A checkpoint trained with it carries the `rl_rank.*` keys, so the loader must be given the flag.")
+     g8.add_argument("--r10-label-backend", choices=("pdm", "synthetic"), default="pdm",
+                     help="R10-SCR labeller: the real NAVSIM v1.1 PDM scorer, or a deterministic analytic CONTROL (tests / CPU smokes; the r10scr profile forbids it)")
+     g8.add_argument("--r10-metric-cache", type=str, default=None,
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/refs/refc.py r10rl_wpa/tree/stack/tanitad/refs/refc.py
+--- r10rl_wpa/orig_cmp/stack/tanitad/refs/refc.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/tanitad/refs/refc.py	2026-12-15 15:40:59.088691200 +0100
+@@ -138,6 +138,7 @@
+ 
+ from __future__ import annotations
+ 
++import copy
+ import math
+ from dataclasses import dataclass, field
+ 
+@@ -623,6 +624,14 @@
+     # identity, stamped in config.json and re-checked at eval and at resume.
+     p10_prior_path: str = ""
+     p10_prior_sha256: str = ""
++    # ---- R10-RL WP-A1 (PI 2026-12-15 "Yes allow it"): THE GEN / RANK SPLIT OF THE LAST DECODER LAYER ---------
++    # OFF (the DEFAULT) builds nothing and runs no new branch: state_dict keys, shapes and every emitted tensor are
++    # bit-identical to the unsplit model. ON: the last layer (`layers.L`, `adaln.L`, the L-th `r8_mod` slot) exists twice. The
++    # ORIGINAL names are the `gen` copy (they emit the plan through `cascade.control_heads.L` and are what R10-RL trains);
++    # a deep copy under `rl_rank.*` is the `rank` copy (frozen at the warm start): it emits the confidence
++    # (`cascade.conf_heads.L`) and the per-candidate query `_r8_last_q` that the ranking / scorer heads read. Needs the F3
++    # cascade (`control_heads.L` is the plan head). Read the stamp back with `RefCDecoder.rl_split_stamp()`.
++    r10_rl_split: bool = False
+ 
+ 
+ @strict_fields
+@@ -2112,6 +2121,8 @@
+         self.r8_rc_to_cond: nn.Linear | None = None
+         self.r8_rc_gate: nn.Parameter | None = None
+         self.r8_gen = None
++        #: R10-RL WP-A1: the frozen `rank` copy of the last layer (`rl_rank.layer`, `.adaln`, `.r8_proj`); None = NOT split.
++        self.rl_rank: nn.ModuleDict | None = None
+         self._r8_phi: Tensor | None = None
+         self._r8_last_q: Tensor | None = None
+         #: refcv8: the base-candidate count while an EXTENDED fan is decoded (None = not extended). The decoder then
+@@ -2171,6 +2182,56 @@
+                     "F3: `_decode_ctrl` emits the CASCADE's last stage (DD's per-layer heads); "
+                     "control_head(q) runs only when self.cascade is None")
+ 
++    # ---- R10-RL WP-A1: the gen / rank split of the last decoder layer ---------------------------------------- #
++    def build_rl_split(self) -> int:
++        """Build (or complete) the `rank` copy of the last layer; returns the number of NEW parameters (0 if already built).
++
++        Called by ``RefCV3Model.__init__`` after every attach that owns a per-layer slot (`attach_refcv8` calls it again when
++        it creates ``r8_mod`` after the first build), so the build is driven by ``cfg.r10_rl_split`` alone -- the eval loader and the
++        box harness reach it through the same config pin, with no attach call of their own. A deep copy consumes no RNG.
++        The copy starts equal to the original; a checkpoint's own weights arrive by the strict load (or `refcv10_rl_resume`)."""
++        if not bool(getattr(self.cfg, "r10_rl_split", False)):
++            return 0
++        if self.cascade is None:
++            raise ValueError("[r10-rl] r10_rl_split needs the F3 cascade (--f3-per-layer): the plan is emitted by "
++                             "`cascade.control_heads[-1]`; without it there is no last-layer plan head to train")
++        last = len(self.layers) - 1
++        before = 0 if self.rl_rank is None else sum(p.numel() for p in self.rl_rank.parameters())
++        if self.rl_rank is None:
++            self.rl_rank = nn.ModuleDict()
++        if "layer" not in self.rl_rank:
++            self.rl_rank["layer"] = copy.deepcopy(self.layers[last])
++        if self.adaln is not None and "adaln" not in self.rl_rank:
++            self.rl_rank["adaln"] = copy.deepcopy(self.adaln[last])
++        if self.r8_mod is not None and "r8_proj" not in self.rl_rank:
++            self.rl_rank["r8_proj"] = copy.deepcopy(self.r8_mod.proj[last])
++        return sum(p.numel() for p in self.rl_rank.parameters()) - before
++
++    def rl_split_stamp(self) -> dict | None:
++        """What a checkpoint says about the split (None = unsplit). Exported in the sampler telemetry only when ON."""
++        if self.rl_rank is None:
++            return None
++        return {"r10_rl_split": True, "last_layer": len(self.layers) - 1, "rank_modules": sorted(self.rl_rank.keys()),
++                "rank_params": int(sum(p.numel() for p in self.rl_rank.parameters()))}
++
++    def _rl_rank_pass(self, q_in: Tensor, kv: Tensor, cond: Tensor, agents, agent_pad, index, bev, x: Tensor,
++                      te3: Tensor | None) -> Tensor:
++        """The `rank` copy of the last layer on the SAME input the `gen` copy read: layer -> r8 slot -> goal slot -> adaln."""
++        rr = self.rl_rank
++        q = rr["layer"](q_in, kv, cond, agents, agent_pad, index, bev, x)
++        if self._r8_phi is not None:
++            q = self._rl_rank_r8(q)
++        if getattr(self, "_r10_goal", None) is not None:
++            q = self._r10_goal_apply(len(self.layers) - 1, q, x)
++        if self.adaln is not None and te3 is not None:
++            q = rr["adaln"](q, te3)
++        return q
++
++    def _rl_rank_r8(self, q: Tensor) -> Tensor:
++        """`PerCandidateModulation.forward` for the rank copy's own slot (same arithmetic, same op order)."""
++        g, b = self.rl_rank["r8_proj"](self._r8_phi.to(q.dtype)).chunk(2, dim=-1)
++        return q * (1.0 + g) + b
++
+     def anchor_control_seq(self, batch: int, dtype: torch.dtype) -> Tensor:
+         """``[B, N, S, 2]`` — the anchor vocabulary as a per-slot control
+         SEQUENCE, which is the state the sampler denoises.
+@@ -2536,7 +2597,10 @@
+         #: EVERY step before the forward (`refc_v3_train.py:10572`), so training is unchanged.
+         self.r8_emit_live = int(getattr(r8cfg, 'emit_start', 0) or 0) <= 0
+         mods = [self.r8_mod, self.r8_sel, self.r8_rc_to_cond] + ([self.r8_sub] if self.r8_sub is not None else [])
+-        return int(sum(p.numel() for m in mods for p in m.parameters())) + 1
++        _n_r8 = int(sum(p.numel() for m in mods for p in m.parameters())) + 1
++        if self.rl_rank is not None:          # R10-RL WP-A1: the rank copy of the last r8_mod slot (r8_mod did not exist at the first build)
++            self.build_rl_split()
++        return _n_r8
+ 
+     def _r8_extend(self, bank: Tensor, v_ms: Tensor | None, r8: dict, prior, dtype) -> dict:
+         """refcv8 WP-B: tag the base fan, append the ALLOCATED candidates (top-k hypotheses, proportional to p)
+@@ -2845,9 +2909,15 @@
+             # address for BOTH couplings -- the agent slots (WP-B / coupling
+             # (2), through `index`) and the BEV map (coupling (1), through
+             # `waypoints`).
+-            q = layer(q, kv, cond, agents, agent_pad, index, bev, x_est)
+-            if self._r8_phi is not None:          # refcv8 WP-B: zero-init per-candidate modulation
+-                q = self.r8_mod(_li, q, self._r8_phi)
++            if self.rl_rank is not None and _li == len(self.layers) - 1:
++                # R10-RL WP-A1: the classifier surface reads the FROZEN rank copy, so training the gen copy cannot move it
++                q = self.rl_rank["layer"](q, kv, cond, agents, agent_pad, index, bev, x_est)
++                if self._r8_phi is not None:
++                    q = self._rl_rank_r8(q)
++            else:
++                q = layer(q, kv, cond, agents, agent_pad, index, bev, x_est)
++                if self._r8_phi is not None:          # refcv8 WP-B: zero-init per-candidate modulation
++                    q = self.r8_mod(_li, q, self._r8_phi)
+             if getattr(self, "_r10_goal", None) is not None:      # refcv10 L8-A: zero-init per-candidate goal modulation
+                 q = self._r10_goal_apply(_li, q, x_est)
+         conf = self.conf_head(q).squeeze(-1)                  # [B, N]
+@@ -2905,6 +2975,7 @@
+         confs: list[Tensor] = []
+         dus: list[Tensor] = []
+         for i, layer in enumerate(self.layers):
++            _q_in = q                              # R10-RL WP-A1: the input both copies of the last layer read
+             q = layer(q, kv, cond, agents, agent_pad, index, bev, x_path)
+             if self._r8_phi is not None:          # refcv8 WP-B: before F4's time AdaLN (DESIGN sec. 3.1)
+                 q = self.r8_mod(i, q, self._r8_phi)
+@@ -2917,10 +2988,19 @@
+             # conditioning of the input.
+             if self.adaln is not None:
+                 q = self.adaln[i](q, te3)
++            _q_rank = q
++            if self.rl_rank is not None and i == len(self.layers) - 1:
++                # R10-RL WP-A1: `q` (the original names) is the GEN copy and emits the plan; the FROZEN rank copy runs the same
++                # input and emits the confidence and the query the ranking reads.
++                _q_rank = self._rl_rank_pass(_q_in, kv, cond, agents, agent_pad, index, bev, x_path, te3)
+             if self.r8_cfg is not None and i == len(self.layers) - 1:
+-                self._r8_last_q = q                # refcv8 X1h: the emitting pass's per-candidate query
++                self._r8_last_q = _q_rank          # refcv8 X1h: the emitting pass's per-candidate query (R10-RL: the rank copy's)
+             if self.cascade is not None:
+-                c_i, du_i = self.cascade.emit(i, q)
++                if _q_rank is q:
++                    c_i, du_i = self.cascade.emit(i, q)
++                else:
++                    c_i = self.cascade.conf_heads[i](_q_rank).squeeze(-1)                        # rank copy -> confidence
++                    du_i = self.cascade.control_heads[i](q).reshape(q.shape[0], q.shape[1], self.n_steps, 2)   # gen copy -> plan
+                 confs.append(c_i)
+                 dus.append(du_i)
+                 # F3 — DD detaches the trajectory handed to the next stage
+@@ -3223,6 +3303,8 @@
+         # and the `sel_tele` dump, and a key that appears on every run is a key
+         # a reader stops reading. With all nine off the dict is the pre-refcv6
+         # dict, key for key.
++        if self.rl_rank is not None:
++            tele["r10_rl_split"] = self.rl_split_stamp()
+         if rv6.any_on:
+             tele["refcv6"] = _rv6.flag_stamp(rv6)
+             tele["refcv6_pairs"] = [[None if a is None else int(a),
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/refs/refc_v3.py r10rl_wpa/tree/stack/tanitad/refs/refc_v3.py
+--- r10rl_wpa/orig_cmp/stack/tanitad/refs/refc_v3.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/tanitad/refs/refc_v3.py	2026-12-15 15:41:19.995631300 +0100
+@@ -1662,6 +1662,10 @@
+         _r9 = getattr(cfg, "refcv9", None)
+         if _r9 is not None and _r9.enable:
+             self.enable_refcv9(_r9)
++        # R10-RL WP-A1: the gen / rank split of the decoder's last layer, driven by `cfg.core.decoder.r10_rl_split` alone (default False: nothing
++        # is built). AFTER refcv8 (its `r8_mod` slot is copied too) and consuming no RNG (a deep copy), so every other parameter's init is unchanged.
++        if bool(getattr(cfg.core.decoder, "r10_rl_split", False)):
++            self.core.decoder.build_rl_split()
+         # ⛔⛔ refcv7 RESTART FREEZE: LAST, after every module exists (BYPASS_DECLARATIONS).
+         # Consumes no RNG, so every parameter's init is exactly what it was before.
+         self._bypass_declared = declare_bypassed_by_flag(self)
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl.py r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl.py
+--- r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl.py	1970-01-01 01:00:00.000000000 +0100
++++ r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl.py	2026-12-15 15:42:09.752616800 +0100
+@@ -0,0 +1,106 @@
++"""R10-RL WP-A1 -- the TRAINABLE LIST of the gen / rank split (list part only; the loss, KL, advantage and halt state are later packages).
++
++The model (``refc.py``, ``DecoderConfig.r10_rl_split``, flag ``--r10-rl-split``, default OFF) carries the decoder's last layer twice:
++
++* ``gen``  -- the ORIGINAL names: ``layers.L``, ``adaln.L``, the ``L``-th ``r8_mod`` slot and ``cascade.control_heads.L``. It emits the plan. THIS is what R10-RL trains.
++* ``rank`` -- the deep copy under ``rl_rank.*`` (frozen at the warm start). It emits the confidence (``cascade.conf_heads.L``) and the per-candidate query the
++  ranking and the scorer heads read (``_r8_last_q``), and it is the last layer of the classifier pass.
++
++``L`` is the last decoder layer (3 on A1X-C, which has 4 layers; 1 on the tiny CPU rig). Everything else -- trunk, BEV, agents, tactical heads, layers 0 to L-1,
++``time_mlp``, ``conf_heads``, ``r8_sel``, the scorer heads -- stays frozen. ``time_mlp`` is NOT in the list although the design text names it "through
++``adaln.3``": it also feeds the input of layers 0..L-1 and so the rank copy; training it would move the ranking. (``adaln.L`` takes its output as an INPUT.)
++
++DESIGN_R10RL sec. 3, "how the gate sees it": the optimiser must hold EXACTLY these tensors; the zero-gradient gate lists only what the optimiser holds, so a frozen
++tensor is invisible to it -- :func:`check_trainable` compares the SET of trainable names with the literal list instead (G-DVB entry, WP-C).
++"""
++from __future__ import annotations
++
++#: the name templates of the gen copy, relative to the model (``RefCV3Model``); ``{L}`` = the last decoder layer index
++GEN_PREFIX_TEMPLATES = (
++    "core.decoder.layers.{L}.",
++    "core.decoder.adaln.{L}.",
++    "core.decoder.r8_mod.proj.{L}.",
++    "core.decoder.cascade.control_heads.{L}.",
++)
++#: the rank copy lives under this prefix (``layer``, ``adaln``, ``r8_proj``)
++RANK_PREFIX = "core.decoder.rl_rank."
++
++
++class RlSplitError(ValueError):
++    pass
++
++
++def _decoder(model):
++    core = getattr(model, "core", model)
++    return core.decoder
++
++
++def last_layer_index(model) -> int:
++    return len(_decoder(model).layers) - 1
++
++
++def is_split(model) -> bool:
++    return getattr(_decoder(model), "rl_rank", None) is not None
++
++
++def _require_split(model) -> int:
++    if not is_split(model):
++        raise RlSplitError("[r10-rl] the model is not split (--r10-rl-split off): there is no gen / rank to list")
++    return last_layer_index(model)
++
++
++def gen_tensor_names(model) -> tuple:
++    """EXACTLY the gen tensors (parameters, by state_dict name), sorted. Raises on an unsplit model or when a template matches nothing
++    (a template that matches no tensor would silently shrink the list)."""
++    last = _require_split(model)
++    names = [n for n, _ in model.named_parameters()]
++    out: list = []
++    for tpl in GEN_PREFIX_TEMPLATES:
++        pre = tpl.format(L=last)
++        hit = [n for n in names if n.startswith(pre)]
++        if tpl.startswith("core.decoder.adaln") and _decoder(model).adaln is None:
++            continue
++        if tpl.startswith("core.decoder.r8_mod") and _decoder(model).r8_mod is None:
++            continue
++        if not hit:
++            raise RlSplitError(f"[r10-rl] gen template {pre!r} matches no parameter of the built model")
++        out += hit
++    return tuple(sorted(set(out)))
++
++
++def rank_tensor_names(model) -> tuple:
++    _require_split(model)
++    return tuple(sorted(n for n, _ in model.named_parameters() if n.startswith(RANK_PREFIX)))
++
++
++def freeze_all_but_gen(model) -> tuple:
++    """``requires_grad`` True on exactly the gen tensors, False on every other parameter; returns the gen names."""
++    gen = gen_tensor_names(model)
++    gs = set(gen)
++    for n, p in model.named_parameters():
++        p.requires_grad_(n in gs)
++    return gen
++
++
++def trainable_names(model) -> tuple:
++    return tuple(sorted(n for n, p in model.named_parameters() if p.requires_grad))
++
++
++def optimizer_names(model, optimizer) -> tuple:
++    """The names of the parameters an optimiser holds (by identity), sorted."""
++    held = {id(p) for g in optimizer.param_groups for p in g["params"]}
++    return tuple(sorted(n for n, p in model.named_parameters() if id(p) in held))
++
++
++def check_trainable(names, model, literal=None) -> list:
++    """Compare a set of trainable names (the optimiser's, or ``trainable_names(model)``) with the literal gen list.
++    Returns the mismatch lines ([] = identical). ``literal=None`` -> :func:`gen_tensor_names` of the built model; pass the pinned tuple to compare against a
++    LITERAL. A list missing one gen tensor, or a trainable tensor outside it, is a mismatch."""
++    want = set(gen_tensor_names(model) if literal is None else literal)
++    got = set(names)
++    out = []
++    for n in sorted(want - got):
++        out.append(f"gen tensor NOT trainable: {n}")
++    for n in sorted(got - want):
++        out.append(f"trainable tensor outside the gen list: {n}")
++    return out
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl_resume.py r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl_resume.py
+--- r10rl_wpa/orig_cmp/stack/tanitad/refs/refcv10_rl_resume.py	1970-01-01 01:00:00.000000000 +0100
++++ r10rl_wpa/tree/stack/tanitad/refs/refcv10_rl_resume.py	2026-12-15 17:15:52.259244200 +0100
+@@ -0,0 +1,66 @@
++"""R10-RL WP-A1 -- the WARM START of the gen / rank split from an UNSPLIT checkpoint (A1X-C type).
++
++An unsplit state_dict holds the last layer once, under ``core.decoder.layers.L.*``, ``adaln.L.*``, ``r8_mod.proj.L.*``. The split model holds it twice: the
++original names are ``gen`` and ``core.decoder.rl_rank.{layer,adaln,r8_proj}.*`` is ``rank``. Both are filled with the ORIGINAL weights, exactly (a tensor copy, no
++arithmetic), so the split model at step 0 reproduces the unsplit model's plans AND confidences bit for bit.
++
++``rank_pairs`` is the one mapping (rank key <- unsplit key); :func:`warm_start` loads the unsplit state with the original names, then copies each pair.
++"""
++from __future__ import annotations
++
++import re
++
++import torch
++
++DEC = "core.decoder."
++
++
++def last_layer_index_from_keys(keys) -> int:
++    idx = [int(m.group(1)) for k in keys for m in [re.match(re.escape(DEC) + r"layers\.(\d+)\.", k)] if m]
++    if not idx:
++        raise ValueError("[r10-rl-resume] no core.decoder.layers.<i>.* key in the state_dict: not a refc build")
++    return max(idx)
++
++
++def rank_pairs(keys) -> list:
++    """``[(rank_key, source_key), ...]`` for the unsplit key set (sorted by rank key). The source of every rank tensor is the original last-layer tensor."""
++    keys = list(keys)
++    last = last_layer_index_from_keys(keys)
++    rules = ((f"{DEC}layers.{last}.", f"{DEC}rl_rank.layer."),
++             (f"{DEC}adaln.{last}.", f"{DEC}rl_rank.adaln."),
++             (f"{DEC}r8_mod.proj.{last}.", f"{DEC}rl_rank.r8_proj."))
++    out = []
++    for k in keys:
++        for src_pre, dst_pre in rules:
++            if k.startswith(src_pre):
++                out.append((dst_pre + k[len(src_pre):], k))
++    return sorted(out)
++
++
++def warm_start(model, unsplit_sd: dict) -> dict:
++    """Load ``unsplit_sd`` (an UNSPLIT state_dict) into the SPLIT ``model``: the original names strictly (every unsplit key must exist in the model with the
++    same shape), then every rank tensor from its original. Returns ``{"n_loaded", "n_rank", "rank_keys"}``; raises if the model's keys outside the unsplit set
++    are not exactly the rank keys (so a missing rank tensor, or an extra one, is loud)."""
++    pairs = rank_pairs(unsplit_sd.keys())
++    rank_keys = [r for r, _ in pairs]
++    res = model.load_state_dict(unsplit_sd, strict=False)
++    if list(res.unexpected_keys):
++        raise ValueError(f"[r10-rl-resume] the unsplit state_dict has keys the model does not: {sorted(res.unexpected_keys)[:6]}")
++    if sorted(res.missing_keys) != sorted(rank_keys):
++        raise ValueError("[r10-rl-resume] the model's keys outside the unsplit state_dict are not exactly the rank keys: "
++                         f"missing-only-in-state {sorted(set(res.missing_keys) - set(rank_keys))[:6]}, "
++                         f"rank keys already in the state {sorted(set(rank_keys) - set(res.missing_keys))[:6]}")
++    params = {**dict(model.named_buffers()), **dict(model.named_parameters())}      # a layer's buffers are rank tensors too
++    for rk, sk in pairs:
++        dst = params[rk]
++        with torch.no_grad():
++            dst.copy_(unsplit_sd[sk])
++    return {"n_loaded": len(unsplit_sd), "n_rank": len(pairs), "rank_keys": rank_keys}
++
++
++def verify_warm_start(model, unsplit_sd: dict) -> list:
++    """Independent check after :func:`warm_start`: every original tensor and every rank tensor equals its source EXACTLY. Returns the offending keys."""
++    cur = model.state_dict()
++    bad = [k for k in unsplit_sd if not torch.equal(cur[k], unsplit_sd[k])]
++    bad += [r for r, s in rank_pairs(unsplit_sd.keys()) if not torch.equal(cur[r], unsplit_sd[s])]
++    return bad
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tanitad/train/declared_vs_built.py r10rl_wpa/tree/stack/tanitad/train/declared_vs_built.py
+--- r10rl_wpa/orig_cmp/stack/tanitad/train/declared_vs_built.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/tanitad/train/declared_vs_built.py	2026-12-15 15:41:19.993634500 +0100
+@@ -778,6 +778,18 @@
+     register(dest, "built", fn)
+ 
+ 
++def _c_r10_rl_split(m, a):
++    """R10-RL WP-A1: ``--r10-rl-split`` equals what the decoder BUILT -- the config field, the `rl_rank` module and its stamp."""
++    d = _dec(m)
++    want = bool(_a(a, "r10_rl_split", False))
++    out = _eq("r10_rl_split", want, bool(getattr(d.cfg, "r10_rl_split", False)), "core.decoder.cfg.r10_rl_split")
++    out += _eq("r10_rl_split", want, getattr(d, "rl_rank", None) is not None, "core.decoder.rl_rank is not None (the rank copy was built)")
++    return out
++
++
++register("r10_rl_split", "built", _c_r10_rl_split)
++
++
+ # -- trunk --
+ _b("trunk", _c_trunk)
+ _b("trunk_name", _timm_cfg("trunk_name", "model_name", lambda a: str(_a(a, "trunk_name"))))
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tests/_r10rl_digest.py r10rl_wpa/tree/stack/tests/_r10rl_digest.py
+--- r10rl_wpa/orig_cmp/stack/tests/_r10rl_digest.py	1970-01-01 01:00:00.000000000 +0100
++++ r10rl_wpa/tree/stack/tests/_r10rl_digest.py	2026-12-15 15:43:45.594730200 +0100
+@@ -0,0 +1,40 @@
++"""R10-RL WP-A1 test helper (no repo imports): the tiny refcv8 rig's forward, opened, and a sha256 over every tensor of its output."""
++from __future__ import annotations
++
++import hashlib
++
++import torch
++
++
++def open_model(m, seed=0):
++    """`test_ddv2_refcv10._open`: force the zero-init conditioning open (r8_mod +0.05, control heads re-drawn non-zero)."""
++    dec = m.core.decoder
++    g = torch.Generator().manual_seed(seed)
++    with torch.no_grad():
++        for p in dec.r8_mod.parameters():
++            p.add_(0.05)
++        for h in dec.cascade.control_heads:
++            h.weight.copy_(torch.randn(h.weight.shape, generator=g) * 0.02)
++    m.eval()
++
++
++def tensors_of(out: dict) -> dict:
++    return {k: v for k, v in sorted(out.items()) if isinstance(v, torch.Tensor)}
++
++
++def digest(out: dict) -> str:
++    h = hashlib.sha256()
++    for k, v in tensors_of(out).items():
++        h.update(k.encode())
++        h.update(str(tuple(v.shape)).encode())
++        h.update(v.detach().contiguous().to(torch.float64).numpy().tobytes() if v.is_floating_point() else v.detach().contiguous().numpy().tobytes())
++    return h.hexdigest()
++
++
++def rig_forward(R, T, seed=2, steps=None, **build_kw):
++    cfg, m = R.build(T, True, n_alloc=8, **build_kw)
++    open_model(m)
++    bt = R.batch(cfg)
++    kw = {} if steps is None else {}
++    out = R.forward(cfg, m, bt)
++    return cfg, m, bt, out
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tests/_refcv8_rig.py r10rl_wpa/tree/stack/tests/_refcv8_rig.py
+--- r10rl_wpa/orig_cmp/stack/tests/_refcv8_rig.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/tests/_refcv8_rig.py	2026-12-15 15:41:28.036463300 +0100
+@@ -59,13 +59,13 @@
+     return torch.cartesian_prod(torch.tensor(A_LON), torch.tensor(A_LAT))     # 20 anchors incl. (0, 0)
+ 
+ 
+-def build(T, refcv8: bool, seed: int = 0, vmax: bool = False, **r8kw):
++def build(T, refcv8: bool, seed: int = 0, vmax: bool = False, extra_argv=(), **r8kw):
+     """``vmax``: + the refcv6 4-way set-speed channel (`max_speed_onehot_v6`) and the inference-only ceiling filter
+     (`speed_ceiling_filter`), as --max-speed-input-v6 --speed-ceiling-filter build them (X3)."""
+     from tanitad.refs.refc_agents import AgentSeamConfig
+     argv = ["--arm", "hier", "--sampler", "ddim", "--anchor-v0-conditioned", "--anchor-control-units", "alat",
+             "--n-anchors", str(len(A_LON) * len(A_LAT)), "--ego-history", "--residual-prior", "ha0_ext_pose",
+-            "--out", "_r8_rig_unused"] + F1_F6
++            "--out", "_r8_rig_unused"] + F1_F6 + list(extra_argv)   # extra_argv: R10-RL WP-A1 (--r10-rl-split); () = the original argv
+     args = T.build_parser().parse_args(argv)
+     cfg = T._pin_trainer_cfg(T.v3.refc_v3_smoke_config(True), args)
+     cfg.tac_vocab_version = "v7.0"
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tests/test_declared_vs_built.py r10rl_wpa/tree/stack/tests/test_declared_vs_built.py
+--- r10rl_wpa/orig_cmp/stack/tests/test_declared_vs_built.py	2026-12-15 15:37:02.000000000 +0100
++++ r10rl_wpa/tree/stack/tests/test_declared_vs_built.py	2026-12-15 15:49:36.363226900 +0100
+@@ -320,7 +320,7 @@
+     assert dvb.REGISTRY["r9_map_banded_near_m"].kind == "built"      # E1-NEAR20 (+1: map_banded_flag.dvb_near_m, the near-band end)
+     # refcv9 T1v: --r9-hist-supervise-geom ("built": bev_warp_flag.dvb_check_hist_geom) (+1)
+     assert dvb.REGISTRY["r9_hist_supervise_geom"].kind == "built"
+-    assert len(dvb.REGISTRY) == 392   # refcv10 S3 WP8: +16 (listed by diffing the registry of this tree against the tip's 376: r10_tgp / r10_tgp_t / r10_tgp_tf / r10_tgp_drop / r10_man_tf / r10_strategic_tac / r10_hier_feed / uplink_grad (`built`: r10_tgp r10_tgp_t r10_tgp_tf r10_tgp_drop r10_man_tf r10_strategic_tac r10_hier_feed uplink_grad), w_r10_tgp / w_r10_str (`loss`), r10_hier_const / r10_hier_const_md5 / r10_str_labels / r10_str_labels_md5 / r10_reseed / stop_at_step (`elsewhere`)) on 376. Earlier: refcv9 PR (joint progress residual): +3 `built` (r9_prog_joint / r9_prog_ztac_grad / r9_prog_scalar_only, registered by refcv9_progress.register_dvb_levers) on 373. Earlier: refcv10 P4 dose: +5 (r10_dose_terms / r10_dose_band / r10_dose_every / r10_dose_w_hi / r10_dose_damping, all `built`, registered by r10_dose_wire.register_dvb_levers) on 368. Earlier: refcv10 P7(b)+(c) R10-REDHOLD: +3 (r10_redhold_labels `built`, r10_redhold_oversample `built`, r10_redhold_labels_md5 `elsewhere`, registered by refcv10_redhold.register_dvb_levers) on 365. Earlier: refcv10 P1 R10-WPS: +4 (r10_wps `built`, w_r10_wps `loss`, r10_wps_labels / r10_wps_labels_md5 `elsewhere`, registered by refcv10_wps.register_dvb_levers) on 361. Earlier: refcv10 P7(d): +2 (r10_light_labels `built`, r10_light_labels_md5 `elsewhere`, registered by refcv10_light.register_dvb_levers) on 359. R10 STACK MERGE (R10-SCR + R10-BEV on the tip): 342 + 9 (SCR) + 4 (BEV head) + 4 (BEV dose controller) = 359. Components: [SCR] refcv10 R10-SCR (+9, registered by refcv10_scorer._register_dvb: online_pdm_scorer / r10_scorer_hidden / r10_label_backend / r10_label_workers `built`, w_r10_scorer `loss`, r10_metric_cache / r10_pdm_code_dir / r10_label_python / r10_label_timeout `elsewhere`) on 342; FAM-1 (+3: r9_map_hires_detach_trunk `built`, w_trunk_l2sp `loss`, r9_trunk_l2sp_ref `built`, registered by fam1_levers) on 339; refcv9 F1 (+3: r9_map_fpn / r9_map_pv_aux `built`, w_map_pv_aux `loss`, registered by map_f1_flag) on 336; map-hires trunk grad scale (+1: map_hires_trunk_grad_scale, `built`, registered by map_trunk_gs) on 335; K2DC (+4: map_hires_share_target / _every / _group / map_hires_w_bounds, `built`, registered by map_dose_ctl) on 331; E1-M3N20L64 (+1: r9_map_own_enc_lift64) on 330; T1v (+1: r9_hist_supervise_geom) on 329; E1-NEAR20 (+1: r9_map_banded_near_m) on 328; T1h (+1: r9_bev_warp_supervise_hist), T1h-INIT (+1: r9_bev_warp_fuse_init) and T1h-FILL (+1: r9_bev_warp_fill_only) on 325; B3 (+4) and C2 (+1) on 300; C8 (+2) and C3 (+2); C4 (+4) and C6 (+5), merged by the MM; T1 (+3); C5-REST (+1: r9_box_layers); C5-S8B (+1: r9_box_s8_horizon); C5-PFQ (+1: r9_box_perframe_queries); C10 (+1: r9_photometric)  || [BEV] refcv10 R10-BEV dose controller (+4: r10_bev_share_target / _every / _group / r10_bev_w_bounds, `built`, registered by bev_dose_ctl) on 346; refcv10 R10-BEV (+4, registered by refcv10_bevsem.register_dvb_levers: r10_bev_sem `built`, w_r10_bev_sem `loss`, r10_bev_labels / r10_bev_labels_md5 `elsewhere`) on 342 -- if R10-SCR (+9) lands too the pin is 359; FAM-1 (+3: r9_map_hires_detach_trunk `built`, w_trunk_l2sp `loss`, r9_trunk_l2sp_ref `built`, registered by fam1_levers) on 339; refcv9 F1 (+3: r9_map_fpn / r9_map_pv_aux `built`, w_map_pv_aux `loss`, registered by map_f1_flag) on 336; map-hires trunk grad scale (+1: map_hires_trunk_grad_scale, `built`, registered by map_trunk_gs) on 335; K2DC (+4: map_hires_share_target / _every / _group / map_hires_w_bounds, `built`, registered by map_dose_ctl) on 331; E1-M3N20L64 (+1: r9_map_own_enc_lift64) on 330; T1v (+1: r9_hist_supervise_geom) on 329; E1-NEAR20 (+1: r9_map_banded_near_m) on 328; T1h (+1: r9_bev_warp_supervise_hist), T1h-INIT (+1: r9_bev_warp_fuse_init) and T1h-FILL (+1: r9_bev_warp_fill_only) on 325; B3 (+4) and C2 (+1) on 300; C8 (+2) and C3 (+2); C4 (+4) and C6 (+5), merged by the MM; T1 (+3); C5-REST (+1: r9_box_layers); C5-S8B (+1: r9_box_s8_horizon); C5-PFQ (+1: r9_box_perframe_queries); C10 (+1: r9_photometric)
++    assert len(dvb.REGISTRY) == 393   # R10-RL WP-A1: +1 (r10_rl_split `built`, registered in declared_vs_built.py: the gen / rank split of the last decoder layer) on 392. Earlier: refcv10 S3 WP8: +16 (listed by diffing the registry of this tree against the tip's 376: r10_tgp / r10_tgp_t / r10_tgp_tf / r10_tgp_drop / r10_man_tf / r10_strategic_tac / r10_hier_feed / uplink_grad (`built`: r10_tgp r10_tgp_t r10_tgp_tf r10_tgp_drop r10_man_tf r10_strategic_tac r10_hier_feed uplink_grad), w_r10_tgp / w_r10_str (`loss`), r10_hier_const / r10_hier_const_md5 / r10_str_labels / r10_str_labels_md5 / r10_reseed / stop_at_step (`elsewhere`)) on 376. Earlier: refcv9 PR (joint progress residual): +3 `built` (r9_prog_joint / r9_prog_ztac_grad / r9_prog_scalar_only, registered by refcv9_progress.register_dvb_levers) on 373. Earlier: refcv10 P4 dose: +5 (r10_dose_terms / r10_dose_band / r10_dose_every / r10_dose_w_hi / r10_dose_damping, all `built`, registered by r10_dose_wire.register_dvb_levers) on 368. Earlier: refcv10 P7(b)+(c) R10-REDHOLD: +3 (r10_redhold_labels `built`, r10_redhold_oversample `built`, r10_redhold_labels_md5 `elsewhere`, registered by refcv10_redhold.register_dvb_levers) on 365. Earlier: refcv10 P1 R10-WPS: +4 (r10_wps `built`, w_r10_wps `loss`, r10_wps_labels / r10_wps_labels_md5 `elsewhere`, registered by refcv10_wps.register_dvb_levers) on 361. Earlier: refcv10 P7(d): +2 (r10_light_labels `built`, r10_light_labels_md5 `elsewhere`, registered by refcv10_light.register_dvb_levers) on 359. R10 STACK MERGE (R10-SCR + R10-BEV on the tip): 342 + 9 (SCR) + 4 (BEV head) + 4 (BEV dose controller) = 359. Components: [SCR] refcv10 R10-SCR (+9, registered by refcv10_scorer._register_dvb: online_pdm_scorer / r10_scorer_hidden / r10_label_backend / r10_label_workers `built`, w_r10_scorer `loss`, r10_metric_cache / r10_pdm_code_dir / r10_label_python / r10_label_timeout `elsewhere`) on 342; FAM-1 (+3: r9_map_hires_detach_trunk `built`, w_trunk_l2sp `loss`, r9_trunk_l2sp_ref `built`, registered by fam1_levers) on 339; refcv9 F1 (+3: r9_map_fpn / r9_map_pv_aux `built`, w_map_pv_aux `loss`, registered by map_f1_flag) on 336; map-hires trunk grad scale (+1: map_hires_trunk_grad_scale, `built`, registered by map_trunk_gs) on 335; K2DC (+4: map_hires_share_target / _every / _group / map_hires_w_bounds, `built`, registered by map_dose_ctl) on 331; E1-M3N20L64 (+1: r9_map_own_enc_lift64) on 330; T1v (+1: r9_hist_supervise_geom) on 329; E1-NEAR20 (+1: r9_map_banded_near_m) on 328; T1h (+1: r9_bev_warp_supervise_hist), T1h-INIT (+1: r9_bev_warp_fuse_init) and T1h-FILL (+1: r9_bev_warp_fill_only) on 325; B3 (+4) and C2 (+1) on 300; C8 (+2) and C3 (+2); C4 (+4) and C6 (+5), merged by the MM; T1 (+3); C5-REST (+1: r9_box_layers); C5-S8B (+1: r9_box_s8_horizon); C5-PFQ (+1: r9_box_perframe_queries); C10 (+1: r9_photometric)  || [BEV] refcv10 R10-BEV dose controller (+4: r10_bev_share_target / _every / _group / r10_bev_w_bounds, `built`, registered by bev_dose_ctl) on 346; refcv10 R10-BEV (+4, registered by refcv10_bevsem.register_dvb_levers: r10_bev_sem `built`, w_r10_bev_sem `loss`, r10_bev_labels / r10_bev_labels_md5 `elsewhere`) on 342 -- if R10-SCR (+9) lands too the pin is 359; FAM-1 (+3: r9_map_hires_detach_trunk `built`, w_trunk_l2sp `loss`, r9_trunk_l2sp_ref `built`, registered by fam1_levers) on 339; refcv9 F1 (+3: r9_map_fpn / r9_map_pv_aux `built`, w_map_pv_aux `loss`, registered by map_f1_flag) on 336; map-hires trunk grad scale (+1: map_hires_trunk_grad_scale, `built`, registered by map_trunk_gs) on 335; K2DC (+4: map_hires_share_target / _every / _group / map_hires_w_bounds, `built`, registered by map_dose_ctl) on 331; E1-M3N20L64 (+1: r9_map_own_enc_lift64) on 330; T1v (+1: r9_hist_supervise_geom) on 329; E1-NEAR20 (+1: r9_map_banded_near_m) on 328; T1h (+1: r9_bev_warp_supervise_hist), T1h-INIT (+1: r9_bev_warp_fuse_init) and T1h-FILL (+1: r9_bev_warp_fill_only) on 325; B3 (+4) and C2 (+1) on 300; C8 (+2) and C3 (+2); C4 (+4) and C6 (+5), merged by the MM; T1 (+3); C5-REST (+1: r9_box_layers); C5-S8B (+1: r9_box_s8_horizon); C5-PFQ (+1: r9_box_perframe_queries); C10 (+1: r9_photometric)
+     # refcv9 F1: --r9-map-fpn / --r9-map-pv-aux ("built": map_f1_flag.dvb_check_fpn / dvb_check_pv), --w-map-pv-aux ("loss": map_f1_flag.dvb_check_w) (+3)
+     assert dvb.REGISTRY["r9_map_fpn"].kind == "built" and dvb.REGISTRY["r9_map_pv_aux"].kind == "built"
+     assert dvb.REGISTRY["w_map_pv_aux"].kind == "loss"
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' r10rl_wpa/orig_cmp/stack/tests/test_refcv10_rl_split.py r10rl_wpa/tree/stack/tests/test_refcv10_rl_split.py
+--- r10rl_wpa/orig_cmp/stack/tests/test_refcv10_rl_split.py	1970-01-01 01:00:00.000000000 +0100
++++ r10rl_wpa/tree/stack/tests/test_refcv10_rl_split.py	2026-12-15 17:13:15.797689900 +0100
+@@ -0,0 +1,531 @@
++"""R10-RL WP-A1: the gen / rank split of the decoder's last layer (`--r10-rl-split`, `DecoderConfig.r10_rl_split`, default OFF), its warm start
++(`refcv10_rl_resume`), its trainable list (`refcv10_rl`) and its replay by the eval loader.  CPU only, on a REAL `RefCV3Model` (the tiny refcv8 rig of
++`test_ddv2_refcv10.py`; its decoder has 2 layers, so L = 1 here and 3 on A1X-C).  RUN AS A WHOLE FILE (module fixtures).
++
++* default OFF is a no-op: the forward's output digest equals a LITERAL taken from the unmodified tree at 9887c2a1, and the state_dict is the old one;
++* parity: split ON + warm start from the unsplit weights reproduces every output tensor (plans AND confidences) bit for bit, and a control
++  (the split model BEFORE the warm start) does not;
++* reachability / isolation: one backward of a loss on the emitted plan reaches every gen tensor; three named frozen tensors read exactly 0.0; with ONE sampler
++  pass fixed, perturbing only gen moves the plan and not the confidence / ranking query, perturbing only rank moves the confidence and not the plan;
++* the trainable list: the optimiser's names equal the literal list; a list missing one gen tensor fails the check;
++* loader: a split checkpoint + its config is rebuilt and strict-loaded by `refcv7_loader.build_model`;
++* MUTATIONS (a COPY of the source is exec'd in a subprocess; the same checks must go RED, and the unmutated control must be GREEN).
++"""
++from __future__ import annotations
++
++import copy
++import json
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++import torch
++
++STACK = Path(__file__).resolve().parents[1]
++REPO = STACK.parent
++for _p in (str(STACK), str(STACK / "scripts"), str(STACK / "tests")):
++    if _p not in sys.path:
++        sys.path.insert(0, _p)
++
++#: sha256 of every output tensor of the rig's opened forward on the UNMODIFIED tree, per (machine, torch version): floating point is bit-identical on one
++#: machine and torch build but NOT across them (MM 2026-12-15: Thor's aarch64 / torch 2.13 differs from the dev box's x86 / torch 2.11). Each entry was
++#: measured twice on the unmodified tree (dev box: git 9887c2a1; Thor: git 4cb9ee52, same refc build); 408 state keys, 14,767,695 params on both.
++GOLDEN_DIGESTS = {
++    ("AMD64", "2.11.0+cu128"): "e18d0a67b8518cfcb1159c16b8670b4e7d3bd79c77a11bdab52ecda552739c60",
++    ("aarch64", "2.13.0+cu130"): "702915b0e9ff02d68579a59c85370b01fc1eef8f8a5c4bfda568a36a19a958d0",
++}
++GOLDEN_NSTATE, GOLDEN_NPARAM = 408, 14767695
++#: the gen list of the tiny rig (L = 1): 27 tensors -- layers.1 (21), adaln.1 (2), r8_mod.proj.1 (2), cascade.control_heads.1 (2)
++LITERAL_GEN = (
++    "core.decoder.adaln.1.scale_shift_mlp.1.bias", "core.decoder.adaln.1.scale_shift_mlp.1.weight",
++    "core.decoder.cascade.control_heads.1.bias", "core.decoder.cascade.control_heads.1.weight",
++    "core.decoder.layers.1.agent_gate",
++    "core.decoder.layers.1.cross.in_proj_bias", "core.decoder.layers.1.cross.in_proj_weight",
++    "core.decoder.layers.1.cross.out_proj.bias", "core.decoder.layers.1.cross.out_proj.weight",
++    "core.decoder.layers.1.cross_agent.in_proj_bias", "core.decoder.layers.1.cross_agent.in_proj_weight",
++    "core.decoder.layers.1.cross_agent.out_proj.bias", "core.decoder.layers.1.cross_agent.out_proj.weight",
++    "core.decoder.layers.1.film.to_scale_shift.bias", "core.decoder.layers.1.film.to_scale_shift.weight",
++    "core.decoder.layers.1.mlp.0.bias", "core.decoder.layers.1.mlp.0.weight",
++    "core.decoder.layers.1.mlp.2.bias", "core.decoder.layers.1.mlp.2.weight",
++    "core.decoder.layers.1.norm_a.bias", "core.decoder.layers.1.norm_a.weight",
++    "core.decoder.layers.1.norm_f.bias", "core.decoder.layers.1.norm_f.weight",
++    "core.decoder.layers.1.norm_q.bias", "core.decoder.layers.1.norm_q.weight",
++    "core.decoder.r8_mod.proj.1.bias", "core.decoder.r8_mod.proj.1.weight",
++)
++RANK_EXTRA_PARAMS = 18209          # MEASURED: sum(split) - sum(unsplit) on the tiny rig (25 rank tensors)
++SPLIT = ["--r10-rl-split"]
++NAMED_FROZEN = ("core.decoder.layers.0.mlp.2.weight", "core.decoder.rl_rank.layer.mlp.2.weight")      # a layer-(L-1) tensor, a rank tensor
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# the checks (shared by the pytest tests and the mutation subprocess): each returns the list of FAILURE lines, [] = green                      #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def _mods():
++    import _refcv8_rig as R
++    import _r10rl_digest as D
++    return R, D, R.trainer()
++
++
++def _perturb(m, seed=5, scale=0.02, names=None):
++    g = torch.Generator().manual_seed(seed)
++    with torch.no_grad():
++        for n, p in m.named_parameters():
++            d = scale * torch.randn(p.shape, generator=g)         # drawn for EVERY parameter, so the stream does not depend on `names`
++            if names is None or n in names:
++                p.add_(d)
++
++
++def check_noop() -> list:
++    R, D, T = _mods()
++    from tanitad.refs import refc, refc_v3 as v3
++    cfg, m, bt, out = D.rig_forward(R, T)
++    f = []
++    import platform
++    key = (platform.machine(), torch.__version__)
++    golden = GOLDEN_DIGESTS.get(key)
++    if golden is None:
++        f.append(f"no golden digest for {key}: measure one on the UNMODIFIED tree on this machine and add it to GOLDEN_DIGESTS (never from a split tree)")
++    elif D.digest(out) != golden:
++        f.append(f"the OFF forward digest differs from the unmodified tree's on {key}")
++    if len(m.state_dict()) != GOLDEN_NSTATE or sum(p.numel() for p in m.parameters()) != GOLDEN_NPARAM:
++        f.append("the OFF state_dict / parameter count differs from the unmodified tree's")
++    if any("rl_rank" in k for k in m.state_dict()) or m.core.decoder.rl_rank is not None or m.core.decoder.rl_split_stamp() is not None:
++        f.append("the OFF model carries a rank copy")
++    if refc.DecoderConfig().r10_rl_split is not False or v3.refc_v3_smoke_config(True).core.decoder.r10_rl_split is not False:
++        f.append("DecoderConfig.r10_rl_split defaults to ON")
++    if T.build_parser().parse_args(["--arm", "hier", "--out", "_x"]).r10_rl_split is not False:
++        f.append("--r10-rl-split defaults to ON")
++    return f
++
++
++def _warm_models(R, D, T):
++    from tanitad.refs import refcv10_rl_resume as RR
++    cfg, U = R.build(T, True, n_alloc=8)
++    D.open_model(U)
++    _perturb(U, seed=5)                                       # the unsplit "A1X-C": weights unlike the fresh init, so a skipped copy cannot hide
++    usd = {k: v.clone() for k, v in U.state_dict().items()}
++    cfg, S = R.build(T, True, n_alloc=8, extra_argv=SPLIT)
++    D.open_model(S)
++    bt = R.batch(cfg)
++    fresh = R.forward(cfg, S, bt)                             # the control: split, NOT warm-started
++    rep = RR.warm_start(S, usd)
++    return cfg, U, S, usd, bt, fresh, rep
++
++
++def check_parity() -> list:
++    R, D, T = _mods()
++    cfg, U, S, usd, bt, fresh, rep = _warm_models(R, D, T)
++    oU, oS = R.forward(cfg, U, bt), R.forward(cfg, S, bt)
++    bad = [k for k, v in D.tensors_of(oU).items() if k not in oS or not torch.equal(v, oS[k])]
++    f = [f"output {k} differs between the unsplit model and the warm-started split model" for k in bad]
++    if D.digest(oU) != D.digest(oS):
++        f.append("digest differs")
++    return f
++
++
++def _pass_state(R, D, S, cfg, bt):
++    from tanitad.rl import ddv2_refcv10 as V
++    dec = S.core.decoder
++    with V.capture_sampler_inputs(dec) as recs:
++        R.forward(cfg, S, bt)
++    return V, dec, recs[0]
++
++
++def _one_pass(V, dec, r, x_n, t):
++    lay = V.Layout.full_of(r)
++    sink = []
++    with torch.no_grad(), V.bind_state(dec, r, lay) as bound:
++        x0 = V.make_x0_fn(dec, r, bound, sink=sink)(x_n, t)
++    return x0, sink[0][0], sink[0][1]
++
++
++def check_isolation() -> list:
++    """ONE sampler pass on a FIXED input: gen-only perturbation moves the plan and NOT the confidence / ranking query; rank-only the reverse."""
++    R, D, T = _mods()
++    from tanitad.refs import refcv10_rl as RL
++    cfg, S = R.build(T, True, n_alloc=8, extra_argv=SPLIT)
++    D.open_model(S)
++    _perturb(S, seed=7)
++    bt = R.batch(cfg)
++    V, dec, r = _pass_state(R, D, S, cfg, bt)
++    lay = V.Layout.full_of(r)
++    x_n = V._start(dec, r, lay)
++    x0, conf, lq = _one_pass(V, dec, r, x_n, 10)
++    gen, rank = set(RL.gen_tensor_names(S)), set(RL.rank_tensor_names(S))
++    f = []
++    base = {n: p.detach().clone() for n, p in S.named_parameters()}
++
++    def restore():
++        with torch.no_grad():
++            for n, p in S.named_parameters():
++                p.copy_(base[n])
++
++    _perturb(S, seed=11, scale=0.05, names=gen)
++    x0g, cg, lg = _one_pass(V, dec, r, x_n, 10)
++    if not torch.equal(cg, conf):
++        f.append("the confidence MOVED when only gen weights were perturbed")
++    if not torch.equal(lg, lq):
++        f.append("the ranking query (_r8_last_q) MOVED when only gen weights were perturbed")
++    if torch.equal(x0g, x0):
++        f.append("CONTROL: the plan did not move when gen weights were perturbed")
++    restore()
++    _perturb(S, seed=13, scale=0.05, names=rank)
++    x0r, cr, lr = _one_pass(V, dec, r, x_n, 10)
++    if not torch.equal(x0r, x0):
++        f.append("the plan MOVED when only rank weights were perturbed")
++    if torch.equal(cr, conf):
++        f.append("CONTROL: the confidence did not move when rank weights were perturbed")
++    restore()
++    x0b, cb, lb = _one_pass(V, dec, r, x_n, 10)
++    if not (torch.equal(x0b, x0) and torch.equal(cb, conf) and torch.equal(lb, lq)):
++        f.append("CONTROL: restoring the weights did not restore the pass")
++    return f
++
++
++CHECKS = {"noop": check_noop, "parity": check_parity, "isolation": check_isolation}
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# the mutation subprocess                                                                                                                     #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def _install_mutant(modname: str, path: Path, old: str, new: str) -> None:
++    text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
++    assert text.count(old) == 1, f"{path.name}: the mutated line moved ({text.count(old)} hits): {old!r}"
++    mod = type(sys)(modname)
++    mod.__file__ = str(path)
++    mod.__package__ = modname.rpartition(".")[0]
++    sys.modules[modname] = mod
++    exec(compile(text.replace(old, new), str(path), "exec"), mod.__dict__)
++    if "." in modname:
++        setattr(sys.modules[modname.rpartition(".")[0]], modname.rpartition(".")[2], mod)
++
++
++def _main(spec: dict) -> None:
++    import tanitad.refs                                                      # noqa: F401  (the parent packages first)
++    import tanitad.models                                                    # noqa: F401
++    for ms in spec["mutations"]:
++        _install_mutant(ms["module"], STACK / ms["path"], ms["old"], ms["new"])
++    print("RESULT:" + json.dumps(CHECKS[spec["check"]]()))
++
++
++MUT_CONF = {"module": "tanitad.refs.refc", "path": "tanitad/refs/refc.py",
++            "old": "c_i = self.cascade.conf_heads[i](_q_rank).squeeze(-1)", "new": "c_i = self.cascade.conf_heads[i](q).squeeze(-1)"}
++MUT_SKIP = {"module": "tanitad.refs.refcv10_rl_resume", "path": "tanitad/refs/refcv10_rl_resume.py",
++            "old": "            dst.copy_(unsplit_sd[sk])",
++            "new": "            if not rk.endswith('layer.mlp.2.bias'):\n                dst.copy_(unsplit_sd[sk])"}
++MUT_DEFAULT_ARGV = {"module": "refc_v3_train", "path": "scripts/refc_v3_train.py",
++                    "old": 'g8.add_argument("--r10-rl-split", action="store_true",',
++                    "new": 'g8.add_argument("--r10-rl-split", action="store_true", default=True,'}
++MUT_DEFAULT_CFG = {"module": "tanitad.refs.refc", "path": "tanitad/refs/refc.py",
++                   "old": "    r10_rl_split: bool = False", "new": "    r10_rl_split: bool = True"}
++
++
++def _run(check: str, mutations: list) -> list:
++    # the inherited PYTHONPATH stays AFTER ours (MM 2026-12-15: on Thor pytest lives only in a side folder on PYTHONPATH; replacing it broke the runner)
++    _pp = [str(STACK), str(STACK / "scripts"), str(STACK / "tests")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])
++    env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", OPENBLAS_NUM_THREADS="1", PYTHONPATH=os.pathsep.join(_pp))
++    p = subprocess.run([sys.executable, str(Path(__file__).resolve()), json.dumps({"check": check, "mutations": mutations})],
++                       capture_output=True, text=True, env=env, timeout=1500, encoding="utf-8", errors="replace")
++    lines = [ln for ln in p.stdout.splitlines() if ln.startswith("RESULT:")]
++    assert lines, f"the mutation runner printed no RESULT (rc {p.returncode}):\n{p.stderr[-3000:]}"
++    return json.loads(lines[-1][len("RESULT:"):])
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# fixtures                                                                                                                                    #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++@pytest.fixture(scope="module")
++def rig():
++    R, D, T = _mods()
++    cfg, U, S, usd, bt, fresh, rep = _warm_models(R, D, T)
++    return dict(R=R, D=D, T=T, cfg=cfg, U=U, S=S, usd=usd, bt=bt, fresh=fresh, rep=rep)
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 1. default OFF is a no-op                                                                                                                   #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def test_default_off_is_a_noop_against_the_unmodified_trees_literals():
++    assert check_noop() == []
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 2. the split: structure, warm start, parity                                                                                                 #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def test_the_split_adds_exactly_the_rank_keys_and_stamps_itself(rig):
++    S, U = rig["S"], rig["U"]
++    extra = sorted(set(S.state_dict()) - set(U.state_dict()))
++    assert set(U.state_dict()) <= set(S.state_dict())                                       # every unsplit key survives under its own name
++    assert len(extra) == 25 and all(k.startswith("core.decoder.rl_rank.") for k in extra)
++    n = sum(p.numel() for p in S.parameters()) - sum(p.numel() for p in U.parameters())
++    assert n == RANK_EXTRA_PARAMS == sum(p.numel() for k, p in S.named_parameters() if k.startswith("core.decoder.rl_rank."))
++    st = S.core.decoder.rl_split_stamp()
++    assert st == {"r10_rl_split": True, "last_layer": 1, "rank_modules": ["adaln", "layer", "r8_proj"], "rank_params": RANK_EXTRA_PARAMS}
++    assert S.core.decoder.cfg.r10_rl_split is True and U.core.decoder.cfg.r10_rl_split is False and U.core.decoder.rl_rank is None
++
++
++def test_the_split_without_the_cascade_is_refused():
++    R, D, T = _mods()
++    from tanitad.refs import refc
++    cfg, m = R.build(T, True, n_alloc=8)
++    dec = m.core.decoder
++    dec.cfg.r10_rl_split = True
++    dec.cascade = None
++    with pytest.raises(ValueError, match="needs the F3 cascade"):
++        dec.build_rl_split()
++
++
++def test_warm_start_fills_both_copies_with_the_original_weights_exactly(rig):
++    from tanitad.refs import refcv10_rl_resume as RR
++    S, usd, rep = rig["S"], rig["usd"], rig["rep"]
++    assert rep["n_rank"] == 25 and rep["n_loaded"] == len(usd) == GOLDEN_NSTATE
++    assert RR.verify_warm_start(S, usd) == []
++    cur = S.state_dict()
++    for rk, sk in RR.rank_pairs(usd.keys()):
++        assert torch.equal(cur[rk], cur[sk]) and torch.equal(cur[rk], usd[sk])              # rank == gen == the original, bit for bit
++
++
++def test_rank_pairs_on_a_four_layer_key_set_follow_the_last_index_literally():
++    from tanitad.refs import refcv10_rl_resume as RR
++    keys = [f"core.decoder.layers.{i}.mlp.0.weight" for i in range(4)] + ["core.decoder.layers.2.mlp.0.bias", "core.decoder.adaln.3.scale_shift_mlp.1.bias",
++            "core.decoder.adaln.2.scale_shift_mlp.1.bias", "core.decoder.r8_mod.proj.3.weight", "core.decoder.r8_mod.proj.0.weight",
++            "core.decoder.cascade.control_heads.3.weight", "core.decoder.traj_proj.weight"]
++    assert RR.last_layer_index_from_keys(keys) == 3
++    assert RR.rank_pairs(keys) == [("core.decoder.rl_rank.adaln.scale_shift_mlp.1.bias", "core.decoder.adaln.3.scale_shift_mlp.1.bias"),
++                                   ("core.decoder.rl_rank.layer.mlp.0.weight", "core.decoder.layers.3.mlp.0.weight"),
++                                   ("core.decoder.rl_rank.r8_proj.weight", "core.decoder.r8_mod.proj.3.weight")]
++
++
++def test_parity_the_warm_started_split_model_reproduces_plans_and_confidences_bit_for_bit(rig):
++    R, D, cfg, U, S, bt = rig["R"], rig["D"], rig["cfg"], rig["U"], rig["S"], rig["bt"]
++    oU, oS = R.forward(cfg, U, bt), R.forward(cfg, S, bt)
++    names = sorted(D.tensors_of(oU))
++    assert {"anchor_traj", "u0_hat", "refined_logits", "sel_score", "anchor_logits"} <= set(names)       # plans AND confidences are in the comparison
++    assert [k for k in names if not torch.equal(oU[k], oS[k])] == []
++    assert D.digest(oU) == D.digest(oS)
++    assert torch.equal(oU["anchor_traj"], oS["anchor_traj"]) and torch.equal(oU["refined_logits"], oS["refined_logits"])
++    assert S.core.decoder._rv6_layer_u0 and all(torch.equal(a, b) for a, b in zip(U.core.decoder._rv6_layer_conf, S.core.decoder._rv6_layer_conf))
++
++
++def test_parity_control_the_split_model_before_the_warm_start_does_not_match(rig):
++    R, D, cfg, U, bt, fresh = rig["R"], rig["D"], rig["cfg"], rig["U"], rig["bt"], rig["fresh"]
++    oU = R.forward(cfg, U, bt)
++    assert D.digest(fresh) != D.digest(oU)                                                  # the parity above is not vacuous
++
++
++def test_the_ddv2_chain_redrive_is_still_exact_on_the_split_model(rig):
++    """The DDv2 binding re-drives `_decode_ctrl` pass by pass: parity_report must stay 0.0 on the split build."""
++    R, D, cfg, S, bt = rig["R"], rig["D"], rig["cfg"], rig["S"], rig["bt"]
++    V, dec, r = _pass_state(R, D, S, cfg, bt)
++    rep = V.parity_report(dec, r)
++    assert rep["ok"] and rep["n_wrong"] == 0 and rep["max_abs"] == 0.0
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 3. reachability and isolation                                                                                                               #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def _backward(R, cfg, m, bt):
++    m.eval()
++    torch.manual_seed(2)
++    ph = bt["pose_hist"]
++    for p in m.parameters():
++        p.grad = None
++    with torch.enable_grad():
++        m.core.set_ego_window(ph, int(ph.shape[1]))
++        out = m(bt["frames"], nav_cmd=bt["nav_cmd"], v0=bt["v0"], steps=cfg.core.decoder.diffusion_steps)
++        (out["u0_hat"].pow(2).sum() + out["anchor_traj"].pow(2).sum()).backward()
++
++
++def _g(m, name) -> float:
++    p = dict(m.named_parameters())[name]
++    return 0.0 if p.grad is None else float(p.grad.abs().sum())
++
++
++def _trunk_name(m) -> str:
++    return next(n for n, p in m.named_parameters() if n.startswith("core.encoder.") and p.dim() >= 2)
++
++
++def test_reachability_every_gen_tensor_takes_a_nonzero_gradient_and_three_frozen_ones_read_exactly_zero(rig):
++    from tanitad.refs import refcv10_rl as RL
++    R, cfg, bt = rig["R"], rig["cfg"], rig["bt"]
++    m = copy.deepcopy(rig["S"])
++    gen = RL.freeze_all_but_gen(m)                                                          # what the trainer does: only gen is live
++    assert gen == LITERAL_GEN
++    _backward(R, cfg, m, bt)
++    assert [n for n in gen if not _g(m, n) > 0.0] == []                                     # EVERY gen tensor
++    trunk = _trunk_name(m)
++    for n in (trunk,) + NAMED_FROZEN:                                                       # one trunk, one layer-(L-1), one rank tensor
++        assert _g(m, n) == 0.0, n
++    assert sum(1 for p in m.parameters() if p.grad is not None) == len(gen)
++
++
++def test_reachability_the_zero_of_layers_below_and_of_rank_is_structural_not_just_requires_grad(rig):
++    """With EVERY parameter live (requires_grad True), layers 0..L-1 (the per-layer query detach) and the rank copy (a parallel branch no emitted plan reads)
++    still read exactly 0.0; the TRUNK does not (kv feeds the last layer): freezing it is what keeps it at 0.0, which is why the trainable-list check exists."""
++    R, cfg, bt = rig["R"], rig["cfg"], rig["bt"]
++    m = copy.deepcopy(rig["S"])
++    for p in m.parameters():
++        p.requires_grad_(True)
++    _backward(R, cfg, m, bt)
++    for n in NAMED_FROZEN:
++        assert _g(m, n) == 0.0, n
++    assert _g(m, "core.decoder.layers.1.mlp.2.weight") > 0.0                                # the control: the gen layer is live
++    assert _g(m, _trunk_name(m)) > 0.0                                                      # MEASURED: reachable through kv, so it must be frozen explicitly
++
++
++def test_isolation_one_pass_gen_moves_the_plan_not_the_confidence_and_rank_the_reverse():
++    assert check_isolation() == []
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 4. the trainable list                                                                                                                        #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def test_the_gen_list_is_the_literal_and_the_optimiser_holds_exactly_it(rig):
++    from tanitad.refs import refcv10_rl as RL
++    m = copy.deepcopy(rig["S"])
++    assert RL.gen_tensor_names(m) == LITERAL_GEN and len(LITERAL_GEN) == 27
++    assert not set(RL.rank_tensor_names(m)) & set(LITERAL_GEN) and len(RL.rank_tensor_names(m)) == 25
++    RL.freeze_all_but_gen(m)
++    opt = torch.optim.AdamW([p for p in m.parameters() if p.requires_grad], lr=1e-4)
++    assert RL.optimizer_names(m, opt) == LITERAL_GEN
++    assert RL.check_trainable(RL.optimizer_names(m, opt), m, LITERAL_GEN) == []
++    assert RL.check_trainable(RL.trainable_names(m), m) == []
++
++
++def test_a_list_missing_one_gen_tensor_fails_the_check_and_so_does_an_extra_one(rig):
++    from tanitad.refs import refcv10_rl as RL
++    m = copy.deepcopy(rig["S"])
++    RL.freeze_all_but_gen(m)
++    missing = "core.decoder.layers.1.film.to_scale_shift.bias"
++    dict(m.named_parameters())[missing].requires_grad_(False)
++    opt = torch.optim.AdamW([p for p in m.parameters() if p.requires_grad], lr=1e-4)
++    assert RL.check_trainable(RL.optimizer_names(m, opt), m, LITERAL_GEN) == ["gen tensor NOT trainable: " + missing]
++    dict(m.named_parameters())[missing].requires_grad_(True)
++    extra = "core.decoder.rl_rank.layer.mlp.2.weight"
++    dict(m.named_parameters())[extra].requires_grad_(True)
++    assert RL.check_trainable(RL.trainable_names(m), m, LITERAL_GEN) == ["trainable tensor outside the gen list: " + extra]
++
++
++def test_the_list_of_an_unsplit_model_is_refused(rig):
++    from tanitad.refs import refcv10_rl as RL
++    with pytest.raises(RL.RlSplitError):
++        RL.gen_tensor_names(rig["U"])
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 5. save -> rebuild from config -> strict load -> equal outputs (the rig), and the real eval loader                                          #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def test_a_saved_split_checkpoint_strict_loads_into_a_config_built_split_model_with_equal_outputs(rig, tmp_path):
++    R, D, T, cfg, S, bt = rig["R"], rig["D"], rig["T"], rig["cfg"], rig["S"], rig["bt"]
++    ck = tmp_path / "split.pt"
++    torch.save({"model": S.state_dict(), "step": 0}, ck)
++    cfg2, S2 = R.build(T, True, n_alloc=8, seed=3, extra_argv=SPLIT)                       # another init: only the checkpoint can make it equal
++    D.open_model(S2, seed=9)
++    res = S2.load_state_dict(torch.load(ck, map_location="cpu", weights_only=False)["model"], strict=True)
++    assert not res.missing_keys and not res.unexpected_keys
++    assert D.digest(R.forward(cfg, S, bt)) == D.digest(R.forward(cfg2, S2, bt))
++    cfg3, U3 = R.build(T, True, n_alloc=8)                                                  # the unsplit build must REFUSE a split checkpoint (strict)
++    with pytest.raises(RuntimeError, match="rl_rank"):
++        U3.load_state_dict(torch.load(ck, map_location="cpu", weights_only=False)["model"], strict=True)
++
++
++TRAINER_PATH = STACK / "scripts" / "refc_v3_train.py"
++
++
++def _loader_arm(T, d: Path, extra: list):
++    import test_refcv7_eval_loader as EL                                                   # (inside: the mutation runner must import NO repo module at load time)
++    import launch_gate as LG
++    d.mkdir(parents=True, exist_ok=True)
++    EL._synth_inputs(d)
++    argv = EL._argv(d) + list(extra)
++    cap = LG.run_trainer_until(T, LG.set_flag(argv, "--trunk-compile", None), "model")
++    mt, at = cap["model"], cap["args"]
++    ck = d / "ckpt.pt"
++    torch.save({"model": mt.state_dict(), "step": 0}, ck)
++    from test_refcv7_loader_aux_stamp import trainer_map_stamp, trainer_perception_stamp
++    cfgd = EL._record(T, argv, refcv6_perception=trainer_perception_stamp(T, mt, at), map_hires=trainer_map_stamp(mt, at))
++    return ck, cfgd, mt
++
++
++def test_the_eval_loader_rebuilds_and_strict_loads_a_split_checkpoint_from_its_config(tmp_path, monkeypatch):
++    import test_refcv7_eval_loader as EL
++    T = EL._load_module("refc_v3_train_r10rl_split_loader_ref", TRAINER_PATH)
++    for k in ("REFCV7_REPO", "REFCV7_KIT", "REFCV7_REMAP_OVERRIDES", "REFCV6_REMAP_OVERRIDES"):
++        monkeypatch.delenv(k, raising=False)
++    monkeypatch.setenv("REFCV6_REPO", str(REPO))
++    ck, cfgd, mt = _loader_arm(T, tmp_path / "on", SPLIT)
++    assert mt.core.decoder.rl_rank is not None and any(k.startswith("core.decoder.rl_rank.") for k in torch.load(ck, weights_only=False)["model"])
++    L = EL._load_module("refcv7_loader_r10rl_split_under_test", EL.LOADER_PATH)
++    m, _c, _a, rec = L.build_model(cfgd, str(ck), device="cpu", strict=True, remap={})
++    assert rec["declared_vs_built"]["mismatches"] == [] and rec["state_dict"]["missing"] == [] and rec["state_dict"]["unexpected"] == []
++    assert m.core.decoder.rl_rank is not None and m.core.decoder.cfg.r10_rl_split is True
++    sd0, sd1 = mt.state_dict(), m.state_dict()
++    assert sorted(sd0) == sorted(sd1) and all(torch.equal(sd0[k].cpu(), sd1[k].cpu()) for k in sd0)
++    from tanitad.refs import refc_v3 as v3
++    assert rec["param_breakdown"]["rebuilt"] == {k: int(v) for k, v in v3.param_breakdown_v3(mt).items()}      # the loader's build has the trainer's exact capacity ledger (rank copy inside `core`)
++    # CONTROL: the same loader on an UNSPLIT checkpoint builds no rank copy
++    ck0, cfg0, mt0 = _loader_arm(T, tmp_path / "off", [])
++    m0, _c0, _a0, rec0 = L.build_model(cfg0, str(ck0), device="cpu", strict=True, remap={})
++    assert rec0["declared_vs_built"]["mismatches"] == [] and m0.core.decoder.rl_rank is None
++    # the split checkpoint is NOT loadable by a config that lacks the flag (strict)
++    cfg_noflag = dict(cfgd)
++    cfg_noflag["argv"] = [a for a in cfgd["argv"] if a != "--r10-rl-split"]
++    with pytest.raises((RuntimeError, SystemExit)):
++        L.build_model(cfg_noflag, str(ck), device="cpu", strict=True, remap={})
++
++
++def test_the_box_harness_replay_builds_the_split_from_the_same_config_pin(tmp_path_factory):
++    """`g_box_overfit.TrainerAdapter._build_model` goes through `_pin_trainer_cfg` too: no attach call of its own, G-DVB clean, the same keys, every other init unchanged."""
++    import test_g_box_overfit_near_lift as NL
++    import launch_gate as LG
++    import test_g_box_overfit_r10scr_build as BR
++    d = tmp_path_factory.mktemp("gbo_r10rl_split")
++    NL._synth_inputs(d)
++    base = NL._argv(d) + BR.REFCV8
++    T = NL._load("refc_v3_train_r10rl_split_gbo_ref", TRAINER_PATH)
++    G = NL._load("g_box_overfit_r10rl_split_t", STACK / "scripts" / "g_box_overfit.py")
++    m_on, ad_on = NL._harness_model(G, T, base + SPLIT)
++    assert ad_on.dvb_mismatches == [] and m_on.core.decoder.rl_rank is not None
++    G2 = NL._load("g_box_overfit_r10rl_split_off_t", STACK / "scripts" / "g_box_overfit.py")
++    T2 = NL._load("refc_v3_train_r10rl_split_gbo_ref2", TRAINER_PATH)
++    m_off, ad_off = NL._harness_model(G2, T2, base)
++    assert ad_off.dvb_mismatches == [] and m_off.core.decoder.rl_rank is None
++    d_on, d_off = LG.state_digests(m_on.state_dict()), LG.state_digests(m_off.state_dict())
++    extra = sorted(set(d_on) - set(d_off))
++    assert extra and all(k.startswith("core.decoder.rl_rank.") for k in extra) and sorted(set(d_off) - set(d_on)) == []
++    assert [k for k in d_off if d_on[k] != d_off[k]] == []                                  # the deep copy draws no RNG: every other parameter is bit-identical
++    sd = m_on.state_dict()
++    for k in extra:                                                                        # and the fresh rank copy starts EQUAL to its gen original
++        assert torch.equal(sd[k], sd[k.replace("core.decoder.rl_rank.layer.", "core.decoder.layers.%d." % (len(m_on.core.decoder.layers) - 1))
++                                     .replace("core.decoder.rl_rank.adaln.", "core.decoder.adaln.%d." % (len(m_on.core.decoder.layers) - 1))
++                                     .replace("core.decoder.rl_rank.r8_proj.", "core.decoder.r8_mod.proj.%d." % (len(m_on.core.decoder.layers) - 1))])
++
++
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++# 6. MUTATIONS                                                                                                                                 #
++# ----------------------------------------------------------------------------------------------------------------------------------------- #
++def test_mutation_control_the_unmutated_runner_is_green():
++    assert _run("isolation", []) == [] and _run("parity", []) == [] and _run("noop", []) == []
++
++
++def test_MUTATION_the_confidence_reattached_to_the_gen_copy_turns_isolation_RED():
++    f = _run("isolation", [MUT_CONF])
++    assert "the confidence MOVED when only gen weights were perturbed" in f
++    assert "CONTROL: the confidence did not move when rank weights were perturbed" in f
++
++
++def test_MUTATION_a_warm_start_skipping_one_tensor_turns_parity_RED():
++    f = _run("parity", [MUT_SKIP])
++    assert f and any("differs" in x for x in f)
++
++
++def test_MUTATION_the_flag_defaulting_to_on_turns_the_noop_check_RED_on_both_defaults():
++    f = _run("noop", [MUT_DEFAULT_ARGV])
++    assert "--r10-rl-split defaults to ON" in f and any(x.startswith("the OFF forward digest differs from the unmodified tree's") for x in f)
++    g = _run("noop", [MUT_DEFAULT_CFG])
++    assert "DecoderConfig.r10_rl_split defaults to ON" in g
++
++
++if __name__ == "__main__":
++    _main(json.loads(sys.argv[1]))

@@ -1,0 +1,13 @@
+== forecast_head tests (B-F2)
+............                                                             [100%]
+12 passed in 2.86s
+== MUTANT (ego term dropped): the W_ego gradient test must be RED
+E        +  where False = ego_grad_ok(MutantNoEgo(\n  (qsa_n): LayerNorm((32,), eps=1e-05, elementwise_affine=True)\n  (qsa): MultiheadAttention(\n    (out_pro...fut): Linear(in_features=32, out_features=24, bias=True)\n  (w_ego): Linear(in_features=3, out_features=32, bias=True)\n))
+
+tests\test_forecast_head.py:179: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_forecast_head.py::test_w_ego_gradient_nonzero - AssertionEr...
+1 failed, 11 deselected in 2.55s
+== hist_frames tests (B-F1)
+..................                                                       [100%]
+18 passed in 3.81s

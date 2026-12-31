@@ -1,0 +1,153 @@
+68a69
+> ALONG_SUP_CODES = ("any", "own")         # PREREG_L2_BSM: which swapped rows carry it: any = every row (B-s), own = only the rows where O read T's OWN code in that loss call
+141a143
+>     "along_sup_code": "alongsup:along_sup_code",     # PREREG_L2_BSM: any (default) = B-s bit for bit; own = the term counts only rows where O read T's own code (bad_along_sup; AlongSupCode.built_levers() carries it at own)
+224a227,229
+>     ap.add_argument("--along-sup-code", dest="along_sup_code", choices=ALONG_SUP_CODES, default="any",
+>                     help="PREREG_L2_BSM: any (default) = B-s bit for bit; own = the along head's supervised term counts only the rows where the code O read in that loss call equals T's OWN code in that call "
+>                          "(a row with no T label reads T's own code and stays in). Needs --w-along-sup > 0, a p_gt schedule that is not constant 0, --o-interface full, --code-mix whole (refused otherwise)")
+1009a1015
+> WM_ONLY_DEFAULT_DESTS = WM_ONLY_DEFAULT_DESTS + ("along_sup_code",)       # PREREG_L2_BSM: a WM-only argv leaves it at the default
+1906a1913,1967
+> class AlongSupCode(AlongSup):
+>     """PREREG_L2_BSM (--along-sup-code own): ``AlongSup`` whose row mask is ``ok AND own_row``. ``own_row[b]`` is True iff the code O READ in that loss call equals T's OWN code in the same call in every entry.
+>     Both are captured on the LIVE model by instance-attribute wrappers on ``run_t`` (T's own code = ``model._code_pred(output)``) and ``run_o`` (its ``code`` argument), attached in ``attach`` and removed in ``detach``;
+>     exactly one capture of each per loss call, or ``add`` raises. A row with no T label reads T's own code (stays in). ``last_tf`` = swapped rows the mask removed in the last ``add``."""
+> 
+>     def __init__(self, w, windows, code="own"):
+>         super().__init__(w, windows)
+>         self.code, self.cap_own, self.cap_read, self.last_tf, self.model = str(code), [], [], 0, None
+> 
+>     def attach(self, model):
+>         super().attach(model)
+>         self.model = model
+>         run_t0, run_o0 = model.run_t, model.run_o
+> 
+>         def run_t(*a, **k):
+>             o = run_t0(*a, **k)
+>             self.cap_own.append(model._code_pred(o).detach().clone())        # T's own code IN THIS CALL
+>             return o
+> 
+>         def run_o(*a, **k):
+>             self.cap_read.append((k["code"] if "code" in k else a[5]).detach().clone())      # the code argument O is handed (run_o(b, adapt, last_o, ck_o, ck_ok, code))
+>             return run_o0(*a, **k)
+>         model.run_t, model.run_o = run_t, run_o
+>         return self
+> 
+>     def detach(self):
+>         if self.model is not None:
+>             for n in ("run_t", "run_o"):
+>                 if n in self.model.__dict__:
+>                     delattr(self.model, n)
+>             self.model = None
+>         super().detach()
+> 
+>     def clear(self):
+>         super().clear()
+>         self.cap_own.clear()
+>         self.cap_read.clear()
+> 
+>     def own_row(self):
+>         """[B] bool: the code O read equals T's own code in every entry. Exactly one capture of each, else the unique marker."""
+>         if len(self.cap_own) != 1 or len(self.cap_read) != 1:
+>             raise RuntimeError(f"ZZALONGSUPCODE-NOT-REACHEDZZ T's own code was captured {len(self.cap_own)} times and O's read {len(self.cap_read)} times in the loss (expected exactly 1 each): the mask cannot be built")
+>         return (self.cap_read[0] == self.cap_own[0]).all(-1)
+> 
+>     def add(self, T, y, ok):
+>         own = self.own_row().to(ok.device)
+>         self.last_tf = int((ok & ~own).sum())                                  # swapped rows the mask removes
+>         self.cap_own.clear()
+>         self.cap_read.clear()
+>         return super().add(T, y, ok & own)
+> 
+>     def built_levers(self):
+>         return {**super().built_levers(), "along_sup_code": self.code}
+> 
+> 
+1909a1971,1972
+>     if w != 0.0 and getattr(a, "along_sup_code", "any") == "own":                        # PREREG_L2_BSM: the masked stage; at any the stage is B-s's own class
+>         return AlongSupCode(w, getattr(a, "along_sup_windows", "swap"), "own")
+1920a1984,1985
+>     if getattr(a, "along_sup_code", "any") not in ALONG_SUP_CODES:
+>         return [f"--along-sup-code {getattr(a, 'along_sup_code', None)!r} is not one of {ALONG_SUP_CODES}"]
+1925a1991,1992
+>         if getattr(a, "along_sup_code", "any") != "any":
+>             bad.append(f"--along-sup-code {a.along_sup_code} declared with --w-along-sup 0: a lever that is declared and does nothing")
+1943a2011,2020
+>     code = getattr(a, "along_sup_code", "any")                                       # PREREG_L2_BSM
+>     if got.get("along_sup_code", "any") != code:
+>         bad.append(f"lever along_sup_code: declared {code} but built {got.get('along_sup_code', 'any')}")
+>     if code == "own":
+>         if getattr(a, "p_gt_start", 1.0) == 0.0 and getattr(a, "p_gt_end", 0.2) == 0.0:
+>             bad.append("--along-sup-code own with a p_gt schedule constant at 0: O is never teacher-forced, so every row reads T's own code and the mask removes nothing (a lever that is declared and does nothing)")
+>         if getattr(a, "o_interface", "full") == "cut":
+>             bad.append("--along-sup-code own with --o-interface cut: O reads zeros for the code, so the code O read is not T's own or the label (the mask is undefined): refused")
+>         if getattr(a, "code_mix", "whole") == "kind":
+>             bad.append("--along-sup-code own with --code-mix kind: O reads a per-unit mix of T's own and the label code, so 'O read T's own code' is not a row property (the mask is undefined): refused")
+1946a2024,2073
+> def along_sup_code_probe(model, batch, cfg, p_gt: float = 0.5, tries: int = 6, tol: float = 1e-6) -> dict:
+>     """G-LIVE for PREREG_L2_BSM (C2): a teacher-forced forward of a COPY of the BUILT model (no gradient, its own generators) at ``p_gt`` with the real ``AlongSupCode`` wrappers attached. Requires, over ``tries`` draws:
+>     every labelled row reads EXACTLY T's own code or EXACTLY the label code (``model._code_gt``); the mask is True exactly on the own rows and the unlabelled rows; at least one row of each kind;
+>     and the masked term equals the masked mean recomputed by hand to ``tol``. Any miss is an AssertionError (the caller turns it into a refusal)."""
+>     m = copy.deepcopy(model).cpu()
+>     m.train()
+>     if getattr(m, "along_head", None) is None:
+>         raise AssertionError("along_sup_code probe: the model has no along head")
+>     has = batch["lab_t"]["has"].bool().cpu()
+>     if int(has.sum()) < 1:
+>         raise AssertionError("along_sup_code probe: no labelled window in the probe batch: own and label rows cannot be told")
+>     st = AlongSupCode(1.0, "all", "own").attach(m)
+>     n_own = n_lab = 0
+>     worst = 0.0
+>     try:
+>         for k in range(tries):
+>             st.clear()
+>             with torch.no_grad():
+>                 m._forward(batch, p_gt, True, torch.Generator().manual_seed(7919 + k))
+>                 gt = m._code_gt(batch["lab_t"]).cpu()
+>             mask = st.own_row().cpu()
+>             read, own = st.cap_read[0].cpu(), st.cap_own[0].cpu()
+>             is_lab = (read == gt).all(-1)
+>             is_own = (read == own).all(-1)
+>             if (has & (own == gt).all(-1)).any():
+>                 raise AssertionError("along_sup_code probe: T's own code equals the label code on a labelled window of the probe batch: that row's source cannot be told")
+>             if (has & ~(is_lab | is_own)).any():
+>                 raise AssertionError("along_sup_code probe: a labelled row read a code that is neither T's own nor the label code")
+>             if (~has & ~is_own).any():
+>                 raise AssertionError("along_sup_code probe: an unlabelled row did not read T's own code")
+>             expect = ~has | (is_own & ~is_lab)
+>             if not torch.equal(mask, expect):
+>                 raise AssertionError(f"along_sup_code probe: the mask is not True exactly on the own and unlabelled rows ({int((mask != expect).sum())} rows differ)")
+>             n_own += int((has & mask).sum())
+>             n_lab += int((has & ~mask).sum())
+>             y = torch.randn(has.shape[0], generator=torch.Generator().manual_seed(31 + k))
+>             dv = st.cap[0].detach().reshape(-1).float().cpu()
+>             per = torch.nn.functional.smooth_l1_loss(dv, y, reduction="none")
+>             term = along_sup_term(st.cap[0].detach().cpu(), y, torch.ones_like(mask) & mask)
+>             hand = per.double()[mask].sum() / float(max(int(mask.sum()), 1))                    # the hand recomputation, in float64
+>             worst = max(worst, abs(float(term) - float(hand)))
+>             if abs(float(term) - float(hand)) > tol:
+>                 raise AssertionError(f"along_sup_code probe: the masked term {float(term)} differs from the hand-recomputed masked mean {float(hand)} by more than {tol}")
+>     finally:
+>         st.detach()
+>     if n_own < 1 or n_lab < 1:
+>         raise AssertionError(f"along_sup_code probe: need at least one labelled row of each kind at p_gt {p_gt}, saw own {n_own}, label {n_lab} in {tries} draws")
+>     return {"p_gt": p_gt, "n_labelled": int(has.sum()), "n_own_rows": n_own, "n_label_rows": n_lab, "max_abs_term_diff": worst, "tol": tol}
+> 
+> 
+3902a4030,4034
+>         if asup is not None and getattr(asup, "code", "any") == "own":         # PREREG_L2_BSM (C2): lever-ON arms only
+>             try:
+>                 ascp = along_sup_code_probe(model, probe, cfg)    # PREREG_L2_BSM: G-LIVE on the stage's own wrappers: every labelled row reads own or the label code, the mask is exactly the own + unlabelled rows, the term equals the hand recomputation
+>             except (AssertionError, ValueError) as e:
+>                 raise SystemExit(f"ZZDVB-REFUSEDZZ along-sup-code: {e}")
+3957a4090,4091
+>     if asup is not None and getattr(asup, "code", "any") == "own":       # PREREG_L2_BSM: lever-ON arms only (a flag-off selfcheck.json keeps its key set)
+>         sc["along_sup_code_probe"] = ascp
+3988a4123
+>     asup_tf = {"n": 0}                                             # PREREG_L2_BSM: swapped rows the mask removed since the last log line (stays 0 at --along-sup-code any)
+4132a4268
+>                     asup_tf["n"] += int(getattr(asup, "last_tf", 0))     # PREREG_L2_BSM
+4174a4311,4312
+>                     rec["along_sup_tf"] = asup_tf["n"]                  # PREREG_L2_BSM: 0 at any
+>                     asup_tf["n"] = 0

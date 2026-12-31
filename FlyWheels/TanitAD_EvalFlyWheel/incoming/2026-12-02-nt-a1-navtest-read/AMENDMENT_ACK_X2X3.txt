@@ -1,0 +1,30 @@
+AMENDMENT_ACK_X2X3 -- Master Mind (MM 4a3d05) rulings for the X2 / X3 reads, written 2026-12-02 BEFORE any X2 or X3 number exists.
+No A1 snapshot, A0 or knocked-out arm has been rolled or scored on any split; Thor is training E3 (r9e3-K2DC02).
+
+PI go (chat, 2026-12-02 ~19:35Z, verbatim): "Go, first free GPU"
+  for X2 = the navtest read of nt-a1-s0 (A1) and theta_DEC (A0) under PREREG_NT_DECIDE (+ AMENDMENT1, AMENDMENT_ACK_NT.txt: L_D = 84.5), and
+  for X3 = the inference-only bev_wp gate knockout under PREREG_X3.md (this folder).
+Register: D-REFC-DDGAP-1 (the gap analysis that asked for both), D-X2X3-FREEZE (this file).
+
+PREREG_X3.md is FROZEN: sha256 147f8abfd0344e05baff5dc655d7ed3a545f6ed56963a77580693d675ee21ece (the commit that lands this file is the freezing commit).
+
+R1 ORDER. X2 and X3 run first in Thor's first free slot: after E3's done-marker (/home/nvidia/r8ns/r9e3/runs/r9e3-K2DC02/summary.json, "done": true),
+   before the E3 final read (HANDOFF_E3READ.md). The PI's words "first free GPU" decide this; the dev-box GPU is REFe's queue and holds no navtest bank.
+
+R2 THE MISSING ROW OF PREREG_NT_DECIDE sec. 4.1. The table has no row for "P >= L_D but the paired A1 - A0 interval is NOT above 0 at log_name AND
+   at nuplan_drive". Ruling: that outcome is reported as **DATA NOT SHOWN**. The DATA clause fails as written, no DATA claim is made, the sec. 4.2 split
+   is reported beside, and the next step is a PI decision (no automatic lever). It is NOT re-labelled BOTH or SENSORS/BACKBONE.
+
+R3 RAW SNAPSHOTS are read, as PREREG_NT_DECIDE sec. 5 requires ("EMA and RAW ... all are read"); RAW is reported beside and never chosen.
+
+R4 BOUNDARY BAND. If sec. 4.3 triggers (|P - 84.5| <= 1.0 or |P - 75.0| <= 1.0), A1r must be trained (~31 Thor-h ESTIMATED from nt-a1-s0's run).
+   That training needs its own PI go, asked at that moment; until A1r is read the verdict is "BAND: A1r pending" and nothing else is claimed.
+
+R5 X3's A1 arm uses the EMA snapshot that X2's sec. 5 selection chooses. X3's refcv8 arm uses the banked A-R8-NS1 rows as its OFF partner only if
+   control X3-C3 (identity) passes; else the OFF arm is re-rolled in the same wrapper.
+
+R6 BLOCKERS THAT STOP THE READ, as written in PREREG_NT_DECIDE sec. 6: every control must read its known value. Before the read, two build gaps close:
+   G4 (the dev-box three-arm paired log-cluster reader that writes the verdict JSON) and G7 (control K5: the bridge must accept the R8_BLIND arm on the
+   navtrain split). If K5 cannot read its known value on Thor, the run STOPS and no verdict is written.
+
+R7 Nothing in PREREG_NT_DECIDE or PREREG_X3 is changed by this file except where it fills R2's missing row; every other line binds as written.

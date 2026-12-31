@@ -1,0 +1,625 @@
+{
+ "tier": "T1-kin/hb0.2 (kinematic rollout on the model's own actions; logged frames; the lead does not react): diagnostic, never driving performance",
+ "evidence": "MEASURED (ours)",
+ "B": 2000,
+ "estimator": "paired episode-cluster bootstrap pooled over the two bases (RH_s0, RH_s1), B 2,000, rng 0; family cells two-level (seeds = bases, then episodes)",
+ "controls": {
+  "q3_engine_all_pass": true,
+  "strategic_all_pass": true,
+  "headway_all_pass": true,
+  "eval_caches": {
+   "E0": {
+    "ok": true,
+    "problems": [],
+    "rel_l2_vs_source": 0.0,
+    "exact": true,
+    "file": "C:/Users/Admin/v8proof_reads_a176/fam/pull/cache_E0.ADD176_EVAL_CACHE.json"
+   },
+   "E1_s0": {
+    "ok": true,
+    "problems": [],
+    "rel_l2_vs_source": 0.3917084872641438,
+    "exact": false,
+    "file": "C:/Users/Admin/v8proof_reads_a176/fam/pull/cache_E1_s0.ADD176_EVAL_CACHE.json"
+   }
+  },
+  "ALL": true
+ },
+ "pairs": {
+  "INT-CTLr": {
+   "family_cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "D": 0.0051,
+     "interval": [
+      -0.0045,
+      0.0158
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.029,
+     "beyond_floor": false
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "D": 0.0096,
+     "interval": [
+      -0.012,
+      0.0327
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0582,
+     "beyond_floor": false
+    },
+    "LATERAL:cross_mae_m": {
+     "D": -0.006,
+     "interval": [
+      -0.0238,
+      0.013
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0145,
+     "beyond_floor": false
+    },
+    "LATERAL:heading_mae_deg": {
+     "D": -0.0573,
+     "interval": [
+      -0.1526,
+      0.0175
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.1192,
+     "beyond_floor": false
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "D": 0.0048,
+     "interval": [
+      -0.0004,
+      0.0102
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0027,
+     "beyond_floor": true
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "D": 0.2173,
+     "interval": [
+      0.0182,
+      0.4343
+     ],
+     "separated_worse": true,
+     "separated_better": false,
+     "floor_D": -0.1631,
+     "beyond_floor": true
+    },
+    "TACTICAL:lon_err_rate": {
+     "D": 0.0096,
+     "interval": [
+      -0.0085,
+      0.0286
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0017,
+     "beyond_floor": true
+    },
+    "TACTICAL:lat_err_rate": {
+     "D": -0.0002,
+     "interval": [
+      -0.0083,
+      0.0075
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": false
+    },
+    "TACTICAL:joint_err_rate": {
+     "D": 0.0063,
+     "interval": [
+      -0.0098,
+      0.0225
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": true
+    },
+    "TACTICAL:ade_tac_m": {
+     "D": 0.0028,
+     "interval": [
+      -0.0307,
+      0.0373
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0684,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "D": -0.00290338802802033,
+     "interval": [
+      -0.09917567352051154,
+      0.10163695930928482
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.06155153446468224,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "D": 0.020426470623409167,
+     "interval": [
+      -0.1388363558561787,
+      0.18486486139706687
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.048141740891118785,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "D": 0.19687407988633987,
+     "interval": [
+      -0.12571778188945384,
+      0.5193201047530913
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.08760674120142967,
+     "beyond_floor": true
+    }
+   },
+   "headway_cells": {
+    "U": {
+     "D": 0.002669039145907474,
+     "interval": [
+      -0.006579494923664533,
+      0.012655785519949602
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0035587188612099642,
+     "beyond_floor": false
+    },
+    "C": {
+     "D": -0.000778816199376947,
+     "interval": [
+      -0.007338799544257765,
+      0.005325096982396034
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.004672897196261682,
+     "beyond_floor": false
+    },
+    "F": {
+     "D": 0.006230529595015576,
+     "interval": [
+      -0.005361018184798671,
+      0.020020906408264406
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.00778816199376947,
+     "beyond_floor": false
+    }
+   },
+   "role": "PRIMARY (AM1)"
+  },
+  "INT-CTL": {
+   "family_cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "D": 0.0053,
+     "interval": [
+      -0.0048,
+      0.0159
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.029,
+     "beyond_floor": false
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "D": 0.0077,
+     "interval": [
+      -0.0135,
+      0.0312
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0582,
+     "beyond_floor": false
+    },
+    "LATERAL:cross_mae_m": {
+     "D": -0.0006,
+     "interval": [
+      -0.0193,
+      0.0191
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0145,
+     "beyond_floor": false
+    },
+    "LATERAL:heading_mae_deg": {
+     "D": -0.0515,
+     "interval": [
+      -0.1228,
+      0.02
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.1192,
+     "beyond_floor": false
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "D": 0.0029,
+     "interval": [
+      -0.0021,
+      0.0081
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0027,
+     "beyond_floor": true
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "D": 0.1296,
+     "interval": [
+      -0.0629,
+      0.3351
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.1631,
+     "beyond_floor": false
+    },
+    "TACTICAL:lon_err_rate": {
+     "D": 0.0083,
+     "interval": [
+      -0.0056,
+      0.0231
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0017,
+     "beyond_floor": true
+    },
+    "TACTICAL:lat_err_rate": {
+     "D": -0.0023,
+     "interval": [
+      -0.0096,
+      0.0046
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": false
+    },
+    "TACTICAL:joint_err_rate": {
+     "D": 0.0023,
+     "interval": [
+      -0.0108,
+      0.0154
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": false
+    },
+    "TACTICAL:ade_tac_m": {
+     "D": 0.0071,
+     "interval": [
+      -0.0291,
+      0.0437
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0684,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "D": -0.03772673143960683,
+     "interval": [
+      -0.14276146480203358,
+      0.06367052770131611
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.06155153446468224,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "D": -0.03322580169304277,
+     "interval": [
+      -0.20880592129413283,
+      0.13905067608195903
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.048141740891118785,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "D": 0.08178882865458063,
+     "interval": [
+      -0.21528107007029793,
+      0.3946762194612074
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.08760674120142967,
+     "beyond_floor": false
+    }
+   },
+   "headway_cells": {
+    "U": {
+     "D": 0.005338078291814947,
+     "interval": [
+      0.0,
+      0.011242486535724098
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0035587188612099642,
+     "beyond_floor": true
+    },
+    "C": {
+     "D": -0.001557632398753894,
+     "interval": [
+      -0.010219424918444618,
+      0.004781091982726687
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.004672897196261682,
+     "beyond_floor": false
+    },
+    "F": {
+     "D": 0.0038940809968847348,
+     "interval": [
+      -0.010461803426350821,
+      0.020298635850124907
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.00778816199376947,
+     "beyond_floor": false
+    }
+   },
+   "role": "beside (decides nothing)",
+   "separated_worse": [],
+   "separated_better": []
+  },
+  "CTLr-CTL": {
+   "family_cells": {
+    "LONGITUDINAL:speed_mae_mps": {
+     "D": 0.0002,
+     "interval": [
+      -0.004,
+      0.0043
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.029,
+     "beyond_floor": false
+    },
+    "LONGITUDINAL:along_mae_m": {
+     "D": -0.0018,
+     "interval": [
+      -0.0114,
+      0.0072
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0582,
+     "beyond_floor": false
+    },
+    "LATERAL:cross_mae_m": {
+     "D": 0.0053,
+     "interval": [
+      -0.0039,
+      0.0163
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0145,
+     "beyond_floor": false
+    },
+    "LATERAL:heading_mae_deg": {
+     "D": 0.008,
+     "interval": [
+      -0.0437,
+      0.0718
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.1192,
+     "beyond_floor": false
+    },
+    "LATERAL:curvature_mae_1pm": {
+     "D": -0.0014,
+     "interval": [
+      -0.0044,
+      0.0011
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0027,
+     "beyond_floor": false
+    },
+    "LATERAL:yaw_rate_mae_degps": {
+     "D": -0.0801,
+     "interval": [
+      -0.1887,
+      0.013
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.1631,
+     "beyond_floor": false
+    },
+    "TACTICAL:lon_err_rate": {
+     "D": -0.0013,
+     "interval": [
+      -0.0079,
+      0.0056
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0017,
+     "beyond_floor": false
+    },
+    "TACTICAL:lat_err_rate": {
+     "D": -0.0021,
+     "interval": [
+      -0.0071,
+      0.0025
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": false
+    },
+    "TACTICAL:joint_err_rate": {
+     "D": -0.004,
+     "interval": [
+      -0.0098,
+      0.0015
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0038,
+     "beyond_floor": true
+    },
+    "TACTICAL:ade_tac_m": {
+     "D": 0.0043,
+     "interval": [
+      -0.0115,
+      0.0208
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.0684,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_30m_tick3": {
+     "D": -0.034823343411586494,
+     "interval": [
+      -0.0894035678401506,
+      0.01831303133679602
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.06155153446468224,
+     "beyond_floor": false
+    },
+    "STRATEGIC:pos_50m_tick3": {
+     "D": -0.053285134032442824,
+     "interval": [
+      -0.14402779184675055,
+      0.03963718813346636
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.048141740891118785,
+     "beyond_floor": true
+    },
+    "STRATEGIC:pos_80m_tick3": {
+     "D": -0.11508525123175924,
+     "interval": [
+      -0.29456418227709674,
+      0.0769186993042752
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.08760674120142967,
+     "beyond_floor": true
+    }
+   },
+   "headway_cells": {
+    "U": {
+     "D": 0.0026690391459074734,
+     "interval": [
+      -0.0036423977050064685,
+      0.010872775805441886
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": 0.0035587188612099642,
+     "beyond_floor": false
+    },
+    "C": {
+     "D": -0.000778816199376947,
+     "interval": [
+      -0.003721123481541453,
+      0.0022606793161601083
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.004672897196261682,
+     "beyond_floor": false
+    },
+    "F": {
+     "D": -0.002336448598130841,
+     "interval": [
+      -0.008197434304104826,
+      0.002233252168991489
+     ],
+     "separated_worse": false,
+     "separated_better": false,
+     "floor_D": -0.00778816199376947,
+     "beyond_floor": false
+    }
+   },
+   "role": "beside (decides nothing)",
+   "separated_worse": [],
+   "separated_better": []
+  }
+ },
+ "gaps": [
+  "headway / time-gap (LONGITUDINAL distance keeping) is read by headway_read_r2.py in reads_acfam.sh, not here; this file carries the four family cell tables of bar 3",
+  "mechanism read (T0, ADD155 A1 probe of the lead gap at L2/L3, INT vs CTLr, 30-60 m bin; names nothing) is NOT in this assemble"
+ ],
+ "name": {
+  "name": "INT-COSTS",
+  "name_if_controls_ok": "INT-COSTS",
+  "controls_ok": true,
+  "separated_worse_cells": [
+   "LATERAL:yaw_rate_mae_degps"
+  ],
+  "separated_worse_family_cells": [
+   "LATERAL:yaw_rate_mae_degps"
+  ],
+  "separated_worse_headway_cells": [],
+  "U_or_C_separated_better_beyond_floor": [],
+  "U_or_C_separated_better_but_not_beyond_floor": [],
+  "name_if_headway_not_in_worse_test": "INT-COSTS"
+ },
+ "floor": {
+  "family": {
+   "LONGITUDINAL:speed_mae_mps": -0.029,
+   "LONGITUDINAL:along_mae_m": -0.0582,
+   "LATERAL:cross_mae_m": 0.0145,
+   "LATERAL:heading_mae_deg": 0.1192,
+   "LATERAL:curvature_mae_1pm": -0.0027,
+   "LATERAL:yaw_rate_mae_degps": -0.1631,
+   "TACTICAL:lon_err_rate": 0.0017,
+   "TACTICAL:lat_err_rate": -0.0038,
+   "TACTICAL:joint_err_rate": -0.0038,
+   "TACTICAL:ade_tac_m": -0.0684,
+   "STRATEGIC:pos_30m_tick3": -0.06155153446468224,
+   "STRATEGIC:pos_50m_tick3": -0.048141740891118785,
+   "STRATEGIC:pos_80m_tick3": 0.08760674120142967
+  },
+  "headway": {
+   "U": 0.0035587188612099642,
+   "C": -0.004672897196261682,
+   "F": -0.00778816199376947
+  },
+  "pair": "CTLb - CTL, base RH_s0, seed 0 (ADD156 banked dumps)"
+ }
+}

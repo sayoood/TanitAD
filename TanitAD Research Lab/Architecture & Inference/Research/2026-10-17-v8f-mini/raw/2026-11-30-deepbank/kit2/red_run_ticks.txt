@@ -1,0 +1,32 @@
+...FF.....                                                               [100%]
+================================== FAILURES ===================================
+____________________ test_ticks_check_refuses_and_accepts _____________________
+
+db = <module 'chk_db' from 'F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_mutant/dscale10k_check_db.py'>
+
+    def test_ticks_check_refuses_and_accepts(db):
+>       assert db.t6_ticks_problems("x", "T6", {"common": {"generator": {}}})                 # no ticks key (lever 3's bank)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert []
+E        +  where [] = <function t6_ticks_problems at 0x0000029DFD088D60>('x', 'T6', {'common': {'generator': {}}})
+E        +    where <function t6_ticks_problems at 0x0000029DFD088D60> = <module 'chk_db' from 'F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_mutant/dscale10k_check_db.py'>.t6_ticks_problems
+
+test_db_gate.py:83: AssertionError
+____________ test_ticks_check_reads_the_file_and_skips_other_kinds ____________
+
+db = <module 'chk_db' from 'F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_mutant/dscale10k_check_db.py'>
+tmp_path = WindowsPath('F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_gate_basetemp2/test_ticks_check_reads_the_fil0')
+
+    def test_ticks_check_reads_the_file_and_skips_other_kinds(db, tmp_path):
+        (tmp_path / "bank.json").write_text(json.dumps({"common": {"ticks": [1, 2]}}))
+>       assert db.t6_ticks_problems(str(tmp_path), "T6")
+E       AssertionError: assert []
+E        +  where [] = <function t6_ticks_problems at 0x0000029DFD088D60>('F:\\TanitAD-scratch\\rollhist\\deepbank\\kit2\\tmp_gate_basetemp2\\test_ticks_check_reads_the_fil0', 'T6')
+E        +    where <function t6_ticks_problems at 0x0000029DFD088D60> = <module 'chk_db' from 'F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_mutant/dscale10k_check_db.py'>.t6_ticks_problems
+E        +    and   'F:\\TanitAD-scratch\\rollhist\\deepbank\\kit2\\tmp_gate_basetemp2\\test_ticks_check_reads_the_fil0' = str(WindowsPath('F:/TanitAD-scratch/rollhist/deepbank/kit2/tmp_gate_basetemp2/test_ticks_check_reads_the_fil0'))
+
+test_db_gate.py:95: AssertionError
+=========================== short test summary info ===========================
+FAILED test_db_gate.py::test_ticks_check_refuses_and_accepts - AssertionError...
+FAILED test_db_gate.py::test_ticks_check_reads_the_file_and_skips_other_kinds
+2 failed, 8 passed in 3.78s

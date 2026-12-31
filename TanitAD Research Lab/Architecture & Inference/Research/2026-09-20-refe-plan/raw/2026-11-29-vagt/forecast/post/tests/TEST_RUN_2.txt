@@ -1,0 +1,67 @@
+cgate: free commit 10712 MB, floor 8000 MB, ok 1/3
+cgate: free commit 10671 MB, floor 8000 MB, ok 2/3
+cgate: free commit 10728 MB, floor 8000 MB, ok 3/3
+PASS stage: heads, done.json, argv copied into the runner's f0/f1/frep layout  {'f0': {'from': 'E:\\Projects\\TanitAD-artifacts\\vagt\\forecast\\post\\tests\\_scratch\\fcst_run\\train_s0', 'head_sha256': '6c611ae8dc8f8c90cc2d1062fb7aa588f9a4ade8f6a6d7bb1aea12d9a388206b'}, 'f1': {'from': 'E:\\Projects\\TanitAD-artifacts\\vagt\\forecast\\post\\tests\\_scratch\\fcst_run\\train_s1', 'head_sha256': '80affe40e46ba35a45e9bf0d0e833ff08ec5bad8ea51a385c1df4da01d1d907b'}, 'frep': {'from': 'E:\\Projects\\TanitAD-artifacts\\vagt\\forecast\\post\\tests\\_scratch\\fcst_run\\train_rep', 'head_sha256': '1172817c936842351006815b59802e28844103a9add50fededfa16ecd97c686a'}}
+PASS stage: idempotent (second run ok, nothing overwritten)
+PASS stage: nothing written under the chain's run dir (no f0/ZG_f0 there)
+PASS REGRESSION stage: a head whose sha256 != done.json is refused
+PASS REGRESSION stage: a missing ZG marker is refused (zero-grad gate not passed)
+PASS stage: a differing staged copy is never overwritten
+PASS tau0: writes TAU0.txt
+PASS REGRESSION tau0: a CAL-NULL VAGT calibration is refused
+PASS parents: ok parents -> no blocker
+PASS REGRESSION parents: VAGT INVALID blocks
+PASS REGRESSION parents: VAGT CAL-NULL and VT CAL-NULL both block
+PASS grid spec: 3 heads x 10 taus, committed grid, MF-T, fut mode
+PASS hc40 spec: VA-F, VA-F-r, VA-F-SHIST at F taus, VA-TRK3 at tau*_0 (raw dump), CAL-NULL head's arm absent
+PASS REGRESSION mk_fspec: no tau*_F0 -> hc40 / navtest specs refused
+PASS navtest spec: calib = the VAGT registered calib, calib_f_sha256 recorded, no VA-F-REP when FR is None
+PASS taus: tau*_F0/F1/FR equal an independent application of VAGT's tau rule on the READY tokens  ({'F0': 0.2, 'F1': 0.05, 'FR': 0.6}, {'F0': 0.2, 'F1': 0.05, 'FR': 0.6})
+PASS taus: population is the ready tokens (n = 160), CTRL-MONO (ii) PASS for every head
+PASS REGRESSION taus: a non-monotone head makes CTRL-MONO (ii) FAIL
+PASS REGRESSION taus: bits that do not cover exactly the ready tokens are refused
+PASS taus: a ready list that does not match the grid bits is refused
+PASS build: status OK, navtest allowed, R*_JF named, sha256 + sidecar written  OK
+PASS build: R*_JF and the HC40 joint gains equal calib_d7.calibrate_d7 (unchanged core) on the same bits  ('agg32', 'agg32')
+PASS build: every sec-5 arm has a gain on the ready tokens + C1 ship PDMS + an OOS-stratum block
+PASS build: population n = 240 all / 160 ready / 80 fallback
+PASS CTRL-HIST-SHUF PASS when SHIST gain < 0.5 x VA-F's and its velocity error is higher  {'pass': True, 'gain_shist': -1.1945062857817925, 'gain_f0': 18.041231743278576, 'half_gain_f0': 9.020615871639288, 'gain_clause': True, 'vel_err_shist': 2.0, 'vel_err_f0': 1.0, 'vel_clause': True}
+PASS build: paired VA-F - VA-F-REP reported (sec 11 input)
+PASS REGRESSION build: SHIST == VA-F -> CTRL-HIST-SHUF FAIL -> INVALID, navtest NOT allowed  INVALID (a sec 6 HC40 control failed)
+PASS REGRESSION build: SHIST velocity error NOT higher -> FAIL (the gain clause alone is not enough)
+PASS build: quality absent -> CTRL-HIST-SHUF PENDING, navtest not allowed (absent is never PASS)
+PASS REGRESSION build: a failing inherited (parent) control -> INVALID
+PASS REGRESSION build: a bits arm built at a tau other than tau*_F0 is refused
+PASS build: VA-F with no HC40 gain under either ranking -> CAL-NULL-F (step 4), navtest not allowed  CAL-NULL-F (step 4: neither ranking has a VA-F HC40 gain > 1e-9 at tau*_F0)
+PASS build: no tau*_F0 -> CAL-NULL-F recorded (a result, not a crash), R* None
+PASS build: VDAC-TRK CAL-NULL -> BLOCKED
+PASS read_f: J_F, J_F-r, J_F-REP arms, bars P1 P2 G R H, forecast ladder outcome, seam picks with VT / VT_r aliases  ADOPT-CANDIDATE
+PASS read_f: J_F PDMS gain and H = paired J_F - J_F-REP equal an independent computation
+PASS read_f: paired J_F - J (D7) and the 5 missing-history rows are reported
+PASS REGRESSION read_f: VA-F-REP identical to VA-F -> paired difference exactly 0 -> H FAILS ('NOT ATTRIBUTED TO HISTORY' when P1 holds)
+PASS REGRESSION read_f: a wrong registered sha256 is refused
+PASS REGRESSION read_f: navtest bits built under another CALIB_F are refused
+PASS REGRESSION read_f: a VA-F arm built at a tau other than CALIB_F's tau*_F0 is refused
+PASS REGRESSION read_f: a CALIB_F that is INVALID / not navtest-allowed is never read
+PASS REGRESSION read_f: CALIB_F.json whose sidecar disagrees is refused
+PASS REGRESSION read_f: VT calibration differing from the one CALIB_F used is refused
+PASS ladder: all pass -> ADOPT
+PASS ladder: ADOPT preference: paired J_F - J CI-lo <= 0 keeps the better arm
+PASS ladder: CTRL-T / families absent -> ADOPT-CANDIDATE, pending named
+PASS ladder: controls pending caps at ADOPT-CANDIDATE
+PASS ladder: R fails -> SINGLE-SEED; P2 fails -> SHORT; P1 fails + G ok -> UNNAMED
+PASS ladder: G fails on DAC alone -> ADVERSE, VT is the limiter; on EP -> ADVERSE, agent head (sec 11)
+PASS ladder: J_F CI-hi < 0 -> ADVERSE
+PASS ladder: INVALID has precedence over everything (control False; CTRL-T False); BLOCKED next
+PASS ladder: families fail at the ADOPT point -> UNNAMED naming the rows
+PASS ladder: attribution label only where P1 holds; H false -> NOT ATTRIBUTED TO HISTORY
+PASS next_arm: history unused + TRK3 not better -> full-pool then LoRA; BELOW not claimed
+PASS next_arm: history unused + VA-TRK3 gain > VA-F's -> explicit tracking
+PASS next_arm: VA-F >= A0 and history used -> KINEMATIC-LEVEL (context-conditioned forecaster)
+PASS next_arm: history used, VA-F < A0 -> BELOW-KINEMATIC
+PASS finalize: CTRL-T / families absent -> PROVISIONAL, pending named  {'attribution_label': 'NOT ATTRIBUTED TO HISTORY', 'goal_status': {'c1_plus_J': 109.44983040990616, 'goal': 94.55, 'needed': 1.995199999999997, 'reached': True}, 'pending': ['CTRL-T', 'FAMILIES', 'CONTROLS'], 'H': False, 'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold; not final until the pending items pass'}
+PASS REGRESSION finalize: a harness CSV that differs from the table at J_F's picks -> CTRL-T FAIL -> INVALID  {'attribution_label': 'NOT ATTRIBUTED TO HISTORY', 'goal_status': {'c1_plus_J': 109.44983040990616, 'goal': 94.55, 'needed': 1.995199999999997, 'reached': True}, 'pending': ['CONTROLS'], 'H': False, 'outcome': 'INVALID', 'why': 'CTRL-T failed', 'next': 'fix and re-run that step; no bar moves'}
+PASS finalize: CSV equal + four families present -> the read's own ladder outcome, MEASURED, sha256 of every input  {'attribution_label': 'NOT ATTRIBUTED TO HISTORY', 'goal_status': {'c1_plus_J': 109.44983040990616, 'goal': 94.55, 'needed': 1.995199999999997, 'reached': True}, 'pending': ['CONTROLS'], 'H': False, 'outcome': 'ADOPT-CANDIDATE', 'why': 'P1, P2, G, R hold; not final until the pending items pass'}
+PASS REGRESSION finalize: a binding family component separated worse is never ADOPT
+
+62/62 PASS

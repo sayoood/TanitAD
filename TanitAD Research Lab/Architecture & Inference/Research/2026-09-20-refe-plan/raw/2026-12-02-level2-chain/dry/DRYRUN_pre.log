@@ -1,0 +1,27 @@
+[2026-12-02T16:18:38Z] PRE start pid 3107330 DRY=1 RUN=E:/Projects/TanitAD-artifacts/level2/chain/dry/run PRE need 10670 MB (est 9700 x1.1 + reserve 0)
+[2026-12-02T16:18:38Z] DRY: rehearsing on the existing export C:/Users/Admin/l2chain_verify (no export)
+[2026-12-02T16:18:39Z] START: commit 33cb00aa98055e78b242b40afe1e5843c04f5698
+[2026-12-02T16:18:39Z] check (a) PASS: PREREG_LEVEL2 sha256 fb33a40a0e5a1985
+[2026-12-02T16:18:39Z] check (a) PASS: AMENDMENT_1_LEVEL2 sha256 2b0dbad6d7ba78d2
+[2026-12-02T16:18:39Z] check (b) PASS: ZZL2_B_OK 69 profiles; refe_l2_s0:mintable=True:runner=l2, refe_l2_s1:mintable=True:runner=l2, refe_l2_red:mintable=True:runner=l2, refe_l2_s0red:mintable=True:runner=l2
+[2026-12-02T16:18:40Z] check (c) PASS: l2_gate.py + 6 scripts byte-identical to level2/build
+[2026-12-02T16:18:46Z] check (d) PASS: ZZL2_PATHS_OK 7760 npz, 31040 frames present
+[2026-12-02T16:18:46Z] DRY: START would write START_PRE.DONE
+[2026-12-02T16:18:46Z] sequencer marker E:/Projects/TanitAD-artifacts/mm/seq/after_shuf_seq.DONE: absent -> the real chain would wait (poll 120 s)
+[2026-12-02T16:18:46Z] GPU lock now: {"job": "vdactrk-dump", "pid": 52264, "host": "FREEDOM2035", "acquired": "2026-12-02T17:18:30+0100"} | chain_active mark: absent | brake inputs/HOLD_PRE: absent
+[2026-12-02T16:18:47Z] memgate pre_repro: commit free 10731 MB (need >= 10670 on 3 consecutive checks)
+[2026-12-02T16:18:47Z] DRY: l2_repro.py --help rc 0 (4 lines name --trunk-precision)
+DRY WOULD RUN: take_lock pre_repro   # holder now: {"job": "vdactrk-dump", "pid": 52264, "host": "FREEDOM2035", "acquired": "2026-1
+DRY WOULD RUN: (cd C:/Users/Admin/l2chain_verify/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe && C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe l2_repro.py --index E:/Projects/TanitAD-artifacts/level2/build/index_l2/index_l2.csv --ckpt F:/safehead_cache/ckpt/C1/model_final.pt --ckpt-sha256 f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4 --calib-table F:/vdactrk_meta/calib_table_564.json --calib table --trunk-precision bf16 --scorer-precision fp32 --n-tokens 300 --batch 4 --device cuda --sweep --also-per-source 50 --out E:/Projects/TanitAD-artifacts/level2/chain/dry/run/controls/ctrl_repro.json > E:/Projects/TanitAD-artifacts/level2/chain/dry/run/logs/repro.log)   # rc 0 PASS / 3 FAIL; then release_lock; then l2_argv_tool.py precision E:/Projects/TanitAD-artifacts/level2/chain/dry/run/controls/ctrl_repro.json E:/Projects/TanitAD-artifacts/level2/chain/dry/run/inputs/PRECISION.json -> REPRO.DONE | REPRO.FAILED
+DRY WOULD RUN: release_lock
+[2026-12-02T16:18:48Z] DRY: precision pick on SYNTHETIC 'a_pass': rc 0 -> ZZL2_PRECISION_OK bf16 fp32 (declared setting a)
+[2026-12-02T16:18:48Z] DRY: precision pick on SYNTHETIC 'a_fail_b_pass': rc 0 -> ZZL2_PRECISION_OK fp32 fp32 (first declared setting that passes)
+[2026-12-02T16:18:48Z] DRY: precision pick on SYNTHETIC 'none': rc 3 -> ZZL2_PRECISION_NONE {"bf16/fp32": {"pass": false, "agree": 0.5, "median_max_abs": 0.5}, "fp32/fp32": {"pass": false, "agree": 0.5, "median_max_abs": 0.5}}
+[2026-12-02T16:18:49Z] memgate pre_pass: commit free 10709 MB (need >= 10670 on 3 consecutive checks)
+[2026-12-02T16:18:49Z] DRY: l2_controls.py pass --help rc 0 (2 lines name --calib-table)
+DRY WOULD RUN: take_lock pre_pass    # taken AFTER release_lock of the repro stage
+DRY WOULD RUN: (cd C:/Users/Admin/l2chain_verify/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe && C:/Users/Admin/venvs/driverl-eval/Scripts/python.exe l2_controls.py pass --index E:/Projects/TanitAD-artifacts/level2/build/index_l2/index_l2.csv --ckpt F:/safehead_cache/ckpt/C1/model_final.pt --ckpt-sha256 f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4 --calib-table F:/vdactrk_meta/calib_table_564.json --calib table --device cuda --out E:/Projects/TanitAD-artifacts/level2/chain/dry/run/controls/ctrl_pass_real.json > E:/Projects/TanitAD-artifacts/level2/chain/dry/run/logs/ctrl_pass.log)   # rc 0 PASS / 3 FAIL; then release_lock -> PASS_CTRL.DONE | PASS_CTRL.FAILED
+DRY WOULD RUN: release_lock
+[2026-12-02T16:18:50Z] DRY: bash -n l2_pre.sh rc 0
+[2026-12-02T16:18:50Z] DRY: bash -n l2_env.sh rc 0
+[2026-12-02T16:18:50Z] DRY complete: nothing run on the GPU, no lock taken

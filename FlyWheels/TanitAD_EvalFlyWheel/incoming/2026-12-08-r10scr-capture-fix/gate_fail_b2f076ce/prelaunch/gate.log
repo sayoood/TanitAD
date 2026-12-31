@@ -1,0 +1,21 @@
+[gate] profile r10scr | commit b2f076ce7d25 | tree /home/nvidia/r8ns/nt/launch_tree_r10scr_b2f076ce7d25
+[gate] job smoke (G-LIVE, G-CKPT) -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/logs/job_smoke.log
+[gate] job model (G-HYG, G-DVB, G-EVAL) -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/logs/job_model.log
+[gate] job clock (G-CLOCK) -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/logs/job_clock.log
+[gate] job suite (G-SUITE) -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/logs/job_suite.log
+[gate] job record (G-MAP-OVERFIT, G-BOX-OVERFIT) -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/logs/job_record.log
+[gate]   G-HYG    PASS
+[gate]   G-DVB    FAIL
+[gate]   G-LIVE   PASS
+[gate]   G-CLOCK  PASS
+[gate]   G-EVAL   FAIL
+[gate]   G-CKPT   PASS
+[gate]   G-SUITE  PASS
+[gate]   G-SUITE-PINNED PASS
+[gate]   G-MAP-OVERFIT PASS
+[gate]   G-BOX-OVERFIT PASS
+[gate]   - G-DVB FAIL: declared_vs_built: 5 mismatch(es): --online-pdm-scorer: declared True but BUILT False (read from core.decoder.r10_scr is not None) | --r10-scorer-hidden: declared 'readable' but BUILT "AttributeError: 'AnchoredDiffusionDecoder' object has no attribute 'r10_scr'" (read from G-DVB reader) 
+[gate]   - G-EVAL FAIL: the eval loader's STRICT load failed: Error(s) in loading state_dict for RefCV3Model:
+	Missing key(s) in state_dict: "core.decoder.r10_scr.mlp.0.weight", "core.decoder.r10_scr.mlp.0.bias", "core.decoder.r10_scr.mlp.2.weight", "core.decoder.r10_scr.mlp.2.bias", "core.decoder.r10_scr.mlp.
+[gate] verdict FAIL -> /home/nvidia/r8ns/nt/gate_b2f076ce7d25_nt-r10scr-s0/FAIL_b2f076ce7d25.json
+ZZGATE-FAIL-b2f076ce7d25ZZ

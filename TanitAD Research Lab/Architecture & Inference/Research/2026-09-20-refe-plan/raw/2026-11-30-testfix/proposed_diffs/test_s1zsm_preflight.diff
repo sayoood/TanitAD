@@ -1,0 +1,12 @@
+--- a/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe/test_s1zsm_preflight.py
++++ b/TanitAD Research Lab/Architecture & Inference/Research/2026-09-20-refe-plan/refe/test_s1zsm_preflight.py
+@@ -197,7 +197,8 @@
+ 
+ 
+ def norm(rows):
+-    return [{k: v for k, v in r.items() if k not in VOLATILE and k != "out"} for r in rows]
++    # HB_MEMORY.md: preflight_mem / preflight_mem_fail rows are allocator READINGS appended by aux_hb.MemGates; the pre-edit "tip" trainer writes none (same exclusion as test_aux_s1_wiring.py:289)
++    return [{k: v for k, v in r.items() if k not in VOLATILE and k != "out"} for r in rows if r.get("event") not in ("preflight_mem", "preflight_mem_fail")]
+ 
+ 
+ def sd_of(x):

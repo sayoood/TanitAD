@@ -1,0 +1,32 @@
+#!/bin/bash
+# DERIVED FOR A1X-C by code/build_kit_scripts.py from A1's pod/pod_roll_wt.sh (named edits only; see the EDITS table there). Do not hand-edit.
+# pod_roll_wt.sh <TAG> <CKPT> <ARMS>  -- COPY of x2x3_roll_sample.sh (e5be9ddf); ONLY changes: the env-mutation line is removed (run_bridge8 refuses any R8 mutation env, NOTES F1) and the roll entry is wrong_token_wrap.py instead of r8ns_bridge_wrap.py. K5 clause 2 on B_POD. Original: GPU rolls of ONE checkpoint on the registered navtrain sample (2,089 tokens).
+# A copy of nt_k0_bridge.sh's roll() (same wrapper, flags, config, post-gate) with the checkpoint, tag and arms as arguments.  Output:
+#   $X23/sample/<TAG>/bridge/seam_<ARM>.npz (+ READY_<ARM>).   Markers: ZZWROLLED_<TAG>_<ARM> / ZZREFUSE_<why>.
+#   e.g.  nohup setsid bash x2x3_roll_sample.sh ema1560 $A1RUN/ckpt_ema_1560.pt R8_LEGAL,R8_LEGAL_s1 > roll_ema1560.out 2>&1 < /dev/null &
+set -u
+. /workspace/r8ns/x2x3kit/a1xc/a1xc_env.sh
+x2x3_gpu_protocol "$0" "$@"
+TAG=${1:?tag}; CK=${2:?ckpt}; ARMS=${3:?arms}
+[ -s "$CK" ] || { echo ZZREFUSE_no_ckpt; exit 13; }
+export R7_GPU_LOCK=$X23/sample/$TAG/x2x3_gpu_token.lock
+D=$X23/sample/$TAG; mkdir -p $D/bridge; cd $D
+MD5=$(md5sum $CK | cut -c1-32)
+R8_TEST_CKPT=$CK R8_TEST_CONFIG=$CFG R8_TEST_DEVICE=cuda $PY $T/r8ns_cuda_controls.py $P $D/cuda_controls.json > $D/cuda_controls.log 2>&1
+[ "$($PY -c "import json;print(json.load(open('$D/cuda_controls.json')).get('K0_pass'))")" = True ] || { echo "ZZREFUSE_K0_$TAG"; exit 13; }
+DEDUP=""; [ "$($PY -c "import json;print(json.load(open('$D/cuda_controls.json')).get('KD_pass'))")" = True ] && DEDUP="--exact-dedup"
+TOK=$($PY -c "import sys; sys.path.insert(0,'$R7CODE'); import gpu_lock; print(gpu_lock.acquire('x2x3-$TAG',0,log=lambda m:None) or 'NONE')")
+[ "$TOK" != NONE ] || { echo "ZZREFUSE_token_$TAG"; exit 14; }
+$PY /workspace/r8ns/x2x3kit/wrong_token_wrap.py $P/code -- --split navtrain --arms $ARMS --inputs $SAMPLE_INP --bank1 $SAMPLE_BANK \
+    --bank1-kind navtest --logs-root $SAMPLE_LOGS --road-plane $ROAD --ckpt $CK --config $CFG --ckpt-md5 $MD5 \
+    --label "H-NT-DECIDE-1 K5-clause2 WRONG_TOKEN mutation roll, $TAG (navtrain sample; never a result)" --device cuda \
+    --precision auto --threads 6 --out $D/bridge --tokens-file $SAMPLE --gpu-lock-token $TOK $DEDUP > $D/bridge.log 2>&1
+$PY -c "import sys; sys.path.insert(0,'$R7CODE'); import gpu_lock; gpu_lock.release('$TOK')"
+for A in ${ARMS//,/ }; do
+  $PY - $D/bridge $A <<'PYEOF' || { echo "ZZREFUSE_post_gate_${TAG}_$A"; exit 17; }
+import json, os, sys
+m = json.load(open(os.path.join(sys.argv[1], f"seam_{sys.argv[2]}.manifest.json")))
+assert m.get("partial") is False and m.get("n_cv_standin_rows", 0) == 0 and m.get("n_missing", 1) == 0 and m.get("n_rows") == 2089, m
+PYEOF
+  touch $D/bridge/READY_$A; echo "ZZWROLLED_${TAG}_$A"
+done

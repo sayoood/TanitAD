@@ -1,0 +1,403 @@
+{
+ "instrument": "l2_navtest_read.py",
+ "card": "PREREG_LEVEL2.md (sha256 fb33a40a...) + AMENDMENT_1/2/3",
+ "run_stamp": "REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing",
+ "outcome": "SEPARATED-SMALL",
+ "outcome_note": "P1 and G hold; P2, R fails",
+ "next": "not adopted; next L2_s2 by these bars",
+ "outcome_precedence": [
+  "INVALID",
+  "NULL-CV",
+  "ADVERSE",
+  "NULL",
+  "SEPARATED-SMALL",
+  "ADOPT"
+ ],
+ "bars_typed_once": {
+  "P1": "CI-lo(D0) > 0",
+  "P2": "D0 >= 2*max(F, F_REFe), F = |PDMS(s0) - PDMS(s1)|, F_REFe = 0.1158",
+  "G": "none of NC, DAC, TTC, EP, C on s0 is separated worse (CI-hi(delta) < 0)",
+  "R": "D1 > 0 with no separated-adverse PDMS or sub-score on s1",
+  "FAMILIES": "all four present (LONGITUDINAL, LATERAL, TACTICAL, STRATEGIC in full), none separated worse on a binding component"
+ },
+ "tier": "T1 (NAVSIM v1.1, LQR-tracked): PDMS by table lookup at the pick on the sha-pinned banked C1 tables; CTRL-T on the pinned harness",
+ "evidence": "MEASURED (this run)",
+ "units": "PDMS and sub-scores x 100",
+ "estimator": "paired log-cluster bootstrap, 10,000 draws, seed 20260927, 95 % percentile; answers 'another draw of LOGS' only",
+ "variance": {
+  "logs": "the bootstrap (this interval)",
+  "training": "L2_s1 (R, F): a SECOND training seed; the bootstrap is blind to it",
+  "inference": "zero by CTRL-DET (the same C1 forward, bit for bit)"
+ },
+ "n_tokens": 20,
+ "n_logs": 4,
+ "steps": {
+  "s0": {
+   "step": 500,
+   "eligible": true,
+   "eligible_steps": [
+    500
+   ]
+  },
+  "s1": {
+   "step": 250,
+   "eligible": true,
+   "eligible_steps": [
+    250
+   ]
+  }
+ },
+ "switches_vs_c1": {
+  "s0": 20,
+  "s1": 20
+ },
+ "D0_s0_minus_c1": {
+  "nc": {
+   "point": 5.0,
+   "lo": -20.0,
+   "hi": 30.0
+  },
+  "dac": {
+   "point": 20.0,
+   "lo": 0.0,
+   "hi": 45.0
+  },
+  "ep": {
+   "point": -1.802718396595686,
+   "lo": -10.068121160431115,
+   "hi": 6.462684367239746
+  },
+  "ttc": {
+   "point": -10.0,
+   "lo": -20.0,
+   "hi": 0.0
+  },
+  "c": {
+   "point": 0.0,
+   "lo": -15.0,
+   "hi": 15.0
+  },
+  "ddc": {
+   "point": 0.0,
+   "lo": -20.0,
+   "hi": 20.0
+  },
+  "pdms": {
+   "point": 14.06145523316103,
+   "lo": 3.1451881628974254,
+   "hi": 22.584116034275837
+  }
+ },
+ "D1_s1_minus_c1": {
+  "nc": {
+   "point": 22.5,
+   "lo": 7.5,
+   "hi": 35.0
+  },
+  "dac": {
+   "point": 25.0,
+   "lo": 5.0,
+   "hi": 50.0
+  },
+  "ep": {
+   "point": -6.6695029363702245,
+   "lo": -22.441386534396297,
+   "hi": 10.0791255139009
+  },
+  "ttc": {
+   "point": 5.0,
+   "lo": -20.0,
+   "hi": 30.0
+  },
+  "c": {
+   "point": -25.0,
+   "lo": -40.0,
+   "hi": -10.0
+  },
+  "ddc": {
+   "point": 17.5,
+   "lo": 10.0,
+   "hi": 25.0
+  },
+  "pdms": {
+   "point": 24.451122937131718,
+   "lo": 14.252696714769774,
+   "hi": 34.64954915949365
+  }
+ },
+ "F_abs_pdms_s0_minus_s1": {
+  "point": -10.389667703970682,
+  "lo": -20.62344528057731,
+  "hi": 2.799246655141622
+ },
+ "bars": {
+  "P1": true,
+  "P2": false,
+  "P2_threshold": 20.779335407941364,
+  "F": 10.389667703970682,
+  "G": true,
+  "G_separated_adverse": [],
+  "R": false,
+  "R_separated_adverse": [
+   "c"
+  ],
+  "CI_contains_0": false,
+  "ADVERSE_CIhi_lt_0": false
+ },
+ "goal": 94.55,
+ "goal_status": "BELOW GOAL",
+ "separated_adverse_s0": [],
+ "level": {
+  "c1": {
+   "nc": {
+    "point": 60.0,
+    "lo": 50.0,
+    "hi": 72.5
+   },
+   "dac": {
+    "point": 65.0,
+    "lo": 50.0,
+    "hi": 80.0
+   },
+   "ep": {
+    "point": 51.406396806291966,
+    "lo": 46.93390906811571,
+    "hi": 53.84238012020469
+   },
+   "ttc": {
+    "point": 80.0,
+    "lo": 65.0,
+    "hi": 95.0
+   },
+   "c": {
+    "point": 95.0,
+    "lo": 85.0,
+    "hi": 100.0
+   },
+   "ddc": {
+    "point": 45.0,
+    "lo": 32.5,
+    "hi": 62.5
+   },
+   "pdms": {
+    "point": 24.323634521541994,
+    "lo": 17.43616595260634,
+    "hi": 35.396037794820884
+   }
+  },
+  "s0": {
+   "nc": {
+    "point": 65.0,
+    "lo": 50.0,
+    "hi": 80.0
+   },
+   "dac": {
+    "point": 85.0,
+    "lo": 70.0,
+    "hi": 100.0
+   },
+   "ep": {
+    "point": 49.60367840969629,
+    "lo": 39.280917687864914,
+    "hi": 59.92643913152766
+   },
+   "ttc": {
+    "point": 70.0,
+    "lo": 60.0,
+    "hi": 80.0
+   },
+   "c": {
+    "point": 95.0,
+    "lo": 85.0,
+    "hi": 100.0
+   },
+   "ddc": {
+    "point": 45.0,
+    "lo": 27.5,
+    "hi": 57.5
+   },
+   "pdms": {
+    "point": 38.38508975470302,
+    "lo": 33.89122745491617,
+    "hi": 43.17616367522669
+   }
+  },
+  "s1": {
+   "nc": {
+    "point": 82.5,
+    "lo": 62.5,
+    "hi": 100.0
+   },
+   "dac": {
+    "point": 90.0,
+    "lo": 80.0,
+    "hi": 100.0
+   },
+   "ep": {
+    "point": 44.73689386992175,
+    "lo": 31.190827374117607,
+    "hi": 58.282960365725884
+   },
+   "ttc": {
+    "point": 85.0,
+    "lo": 70.0,
+    "hi": 100.0
+   },
+   "c": {
+    "point": 70.0,
+    "lo": 60.0,
+    "hi": 90.0
+   },
+   "ddc": {
+    "point": 62.5,
+    "lo": 50.0,
+    "hi": 80.0
+   },
+   "pdms": {
+    "point": 48.77475745867371,
+    "lo": 41.62468463851772,
+    "hi": 55.496178072549
+   }
+  }
+ },
+ "controls": {
+  "CTRL-TBL-SHA": {
+   "pass": true,
+   "status": "PASS",
+   "per_shard": [
+    true,
+    true
+   ]
+  },
+  "CTRL-DET": {
+   "pass": true,
+   "status": "PASS",
+   "n": 20
+  },
+  "CTRL-IDENTITY": {
+   "pass": true,
+   "status": "PASS",
+   "detail": {
+    "n_pick_mismatch": 0,
+    "max_abs_dlogit_vs_banked": 0.0,
+    "logits_within_tol": true
+   }
+  },
+  "CTRL-PICK-RECOMPUTE": {
+   "pass": true,
+   "status": "PASS"
+  },
+  "CTRL-REPRO": {
+   "pass": null,
+   "status": "PENDING",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/controls/ctrl_repro.json"
+  },
+  "CTRL-PASS": {
+   "pass": null,
+   "status": "PENDING",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/controls/ctrl_pass_real.json"
+  },
+  "CTRL-FROZEN-seed0": {
+   "pass": null,
+   "status": "PENDING",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed0/ctrl_frozen.json"
+  },
+  "CTRL-FROZEN-seed1": {
+   "pass": null,
+   "status": "PENDING",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed1/ctrl_frozen.json"
+  },
+  "CTRL-CV-s0": {
+   "pass": true,
+   "status": "PASS",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_s0.json"
+  },
+  "CTRL-CV-s1": {
+   "pass": true,
+   "status": "PASS",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_s1.json"
+  },
+  "CTRL-CV-red": {
+   "pass": true,
+   "status": "PASS",
+   "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_red.json"
+  },
+  "CTRL-RED": {
+   "pass": true,
+   "status": "PASS",
+   "chosen_step": 0,
+   "card": "L2_red must choose step 0"
+  },
+  "CTRL-T-c": {
+   "pass": true,
+   "status": "PASS",
+   "items": {
+    "c1": {
+     "status": "OK",
+     "csv_lines": 22,
+     "max_abs_table_at_pick_vs_csv": 0.0,
+     "pass": true,
+     "csv_sha256": "3f030f12c9eb087a810fcd6623f75d35e7cdd93fe2839b73b9d82c35d8cf46f3",
+     "csv_sha_equal_pinned": true
+    },
+    "s0": {
+     "status": "OK",
+     "csv_lines": 22,
+     "max_abs_table_at_pick_vs_csv": 0.0,
+     "pass": true,
+     "csv_sha256": "1a5f0ad6df8f9240faa5391b16e8adba1746ba6225625cf43495763e5a8f4104"
+    },
+    "s1": {
+     "status": "OK",
+     "csv_lines": 22,
+     "max_abs_table_at_pick_vs_csv": 0.0,
+     "pass": true,
+     "csv_sha256": "c917840b5b2748d3b322893e27fad8b5d656cd1c1487caeb514f4db55a99998e"
+    }
+   },
+   "note": "table at the pick == pinned-harness CSV (<= 1e-6), C1 (banked pick, pinned csv sha), L2_s0, L2_s1"
+  },
+  "CTRL-T-b": {
+   "pass": null,
+   "status": "PENDING",
+   "items": {},
+   "note": "harness CSV == pass-1 tracked rows (p5c_read_prep identity) for L2_s0 and C1; pass-1 not run => PENDING"
+  },
+  "CTRL-SET": {
+   "pass": true,
+   "status": "PASS",
+   "n_tokens": 20,
+   "n_logs": 4,
+   "expected": [
+    20,
+    4
+   ]
+  }
+ },
+ "families": {
+  "families": {
+   "longitudinal": {
+    "status": "PENDING",
+    "reason": "NOT RUN: E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/navtest/out/families_l2s0/famci_L2s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)"
+   },
+   "lateral": {
+    "status": "PENDING",
+    "reason": "NOT RUN: E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/navtest/out/families_l2s0/famci_L2s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)"
+   },
+   "tactical": {
+    "status": "PENDING",
+    "reason": "NOT RUN: tactical_l2s0.json absent"
+   },
+   "strategic": {
+    "status": "PENDING",
+    "reason": "NOT RUN: strategic_L2s0_vs_C1.json absent"
+   }
+  },
+  "all_four_present": false,
+  "separated_worse_binding": [],
+  "ok": null,
+  "note": [],
+  "binding_components": "longitudinal/lateral: every component with a decidable polarity (p5c_read.entry_adverse); tactical: turn-active command-adherence accuracy; strategic: S_DEC turn-active accuracy"
+ },
+ "descriptive_harness_csv_delta": "see CTRL-T-c (CSV == table at the pick)"
+}

@@ -1,0 +1,31 @@
+L2-NAVTEST-READ s0 vs C1  stamp: REHEARSAL: FIXTURE (20 tokens, tiny REFe, fake planner, harness stand-in): decides nothing
+outcome (card 5, precedence INVALID > NULL-CV > ADVERSE > NULL > SEPARATED-SMALL > ADOPT): SEPARATED-SMALL (P1 and G hold; P2, R fails)
+next: not adopted; next L2_s2 by these bars
+tier T1; n=20 tokens, 4 logs; paired log-cluster bootstrap 10,000 draws seed 20260927 95 % percentile; MEASURED; steps s0=500 s1=250
+variance answered: logs = the bootstrap; training = L2_s1 (R, F); inference = zero by CTRL-DET
+D0 = s0 - C1 PDMS = +14.0615 [+3.1452, +22.5841]  (20 tokens switched)   D1 = s1 - C1 PDMS = +24.4511 [+14.2527, +34.6495]  (20 tokens switched)   F = |s0 - s1| = 10.3897
+levels: C1 24.3236 [17.4362, 35.3960]  s0 38.3851 [33.8912, 43.1762]  s1 48.7748 [41.6247, 55.4962]   goal 94.55: BELOW GOAL
+s0 sub-score deltas: NC +5.0000 [-20.0000, +30.0000]  DAC +20.0000 [+0.0000, +45.0000]  TTC -10.0000 [-20.0000, +0.0000]  EP -1.8027 [-10.0681, +6.4627]  C +0.0000 [-15.0000, +15.0000]  DDC +0.0000 [-20.0000, +20.0000]
+s1 sub-score deltas: NC +22.5000 [+7.5000, +35.0000]  DAC +25.0000 [+5.0000, +50.0000]  TTC +5.0000 [-20.0000, +30.0000]  EP -6.6695 [-22.4414, +10.0791]  C -25.0000 [-40.0000, -10.0000]  DDC +17.5000 [+10.0000, +25.0000]
+bars: P1 True  P2(>= 20.7793) False  G True []  R False ['c']
+family LONGITUDINAL: PENDING NOT RUN: E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/navtest/out/families_l2s0/famci_L2s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family LATERAL: PENDING NOT RUN: E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/navtest/out/families_l2s0/famci_L2s0_vs_C1.json absent (pass-1 and p5c_families are stages of the read chain)
+family TACTICAL: PENDING NOT RUN: tactical_l2s0.json absent
+family STRATEGIC: PENDING NOT RUN: strategic_L2s0_vs_C1.json absent
+families: all four present False; separated worse (binding) []; ok None
+CONTROLS: CTRL-TBL-SHA=PASS  CTRL-DET=PASS  CTRL-IDENTITY=PASS  CTRL-PICK-RECOMPUTE=PASS  CTRL-REPRO=PENDING  CTRL-PASS=PENDING  CTRL-FROZEN-seed0=PENDING  CTRL-FROZEN-seed1=PENDING  CTRL-CV-s0=PASS  CTRL-CV-s1=PASS  CTRL-CV-red=PASS  CTRL-RED=PASS  CTRL-T-c=PASS  CTRL-T-b=PENDING  CTRL-SET=PASS
+  CTRL-TBL-SHA: {"pass": true, "status": "PASS", "per_shard": [true, true]}
+  CTRL-DET: {"pass": true, "status": "PASS", "n": 20}
+  CTRL-IDENTITY: {"pass": true, "status": "PASS", "detail": {"n_pick_mismatch": 0, "max_abs_dlogit_vs_banked": 0.0, "logits_within_tol": true}}
+  CTRL-PICK-RECOMPUTE: {"pass": true, "status": "PASS"}
+  CTRL-REPRO: {"pass": null, "status": "PENDING", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/controls/ctrl_repro.json"}
+  CTRL-PASS: {"pass": null, "status": "PENDING", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/controls/ctrl_pass_real.json"}
+  CTRL-FROZEN-seed0: {"pass": null, "status": "PENDING", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed0/ctrl_frozen.json"}
+  CTRL-FROZEN-seed1: {"pass": null, "status": "PENDING", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/runs/l2_seed1/ctrl_frozen.json"}
+  CTRL-CV-s0: {"pass": true, "status": "PASS", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_s0.json"}
+  CTRL-CV-s1: {"pass": true, "status": "PASS", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_s1.json"}
+  CTRL-CV-red: {"pass": true, "status": "PASS", "file": "E:/Projects/TanitAD-artifacts/level2/navtest/dry/run/cv_select_red.json"}
+  CTRL-RED: {"pass": true, "status": "PASS", "chosen_step": 0, "card": "L2_red must choose step 0"}
+  CTRL-T-c: {"pass": true, "status": "PASS", "items": {"c1": {"status": "OK", "csv_lines": 22, "max_abs_table_at_pick_vs_csv": 0.0, "pass": true, "csv_sha256": "3f030f12c9eb087a810fcd6623f75d35e7cdd93fe2839b73b9d82c35d8cf46f3", "csv_sha_equal_pinned": true}, "s0": {"status": "OK", "csv_lines": 22, "max_abs_table_at_pick_vs_csv": 0.0, "pass": true, "csv_sha256": "1a5f0ad6df8f9240faa5391b16e8adba1746ba6225625cf43495763e5a8f4104"}, "s1": {"status": "OK", "csv_lines": 22, "max_abs_table_at_pick_vs_csv": 0.0, "p
+  CTRL-T-b: {"pass": null, "status": "PENDING", "items": {}, "note": "harness CSV == pass-1 tracked rows (p5c_read_prep identity) for L2_s0 and C1; pass-1 not run => PENDING"}
+  CTRL-SET: {"pass": true, "status": "PASS", "n_tokens": 20, "n_logs": 4, "expected": [20, 4]}

@@ -1,0 +1,18 @@
++ C:/Users/Admin/venvs/tanitad/Scripts/python.exe -I F:/TanitAD-scratch/rollhist/lever3/kit/rh_evidence.py --ue-evidence F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/dscale10k/gate/evidence_UE_s1.json --gsuite F:/TanitAD-scratch/rollhist/lever3/kit/inputs/records/rollhist/gsuite_result_rh.json --commit 97fe0a56767320dbc5f4b823d67fb07a3209a745 --out C:/Users/Admin/lever3/runs/T6_s1/gate/evidence_T6_s1.json
+ZZ RH-EVIDENCE WRITTEN
+Traceback (most recent call last):
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1550, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1543, in main
+    bad = mint(a)
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 1379, in mint
+    mb, union_md5 = c_merge_problems(a.merge_record)
+                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\deepbank\kit2\dscale10k_check_db.py", line 723, in c_merge_problems
+    M.merge_v9(inp["v9_corpus"], inp["v9_tenk"], ids, s("v9_labels_union.npz"))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\TanitAD-scratch\rollhist\lever3\kit\dscale10k_merge.py", line 232, in merge_v9
+    out[k] = np.concatenate([rc[k][idx], rt[k]], axis=0)
+             ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 22.0 MiB for an array with shape (2885910,) and data type float64

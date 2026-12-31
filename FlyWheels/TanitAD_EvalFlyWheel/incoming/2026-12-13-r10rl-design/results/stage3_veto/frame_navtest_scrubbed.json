@@ -1,0 +1,27 @@
+{
+ "dump": "/home/nvidia/r8ns/nt/r10rl_kit/s3read_01ea14c6/nav/dumps/base_s0",
+ "log_time_gaps": {
+  "max_s": 0.50039,
+  "n_tokens": 1,
+  "tol_s": 0.05,
+  "what": "tokens whose 8 future log frames are not all within tol of t0 + 0.5 k s (a missing frame); compared BY INDEX as NAVSIM builds the future"
+ },
+ "max_residual_m": 1.880426452786397e-06,
+ "mean_residual_m": 2.51111900740198e-07,
+ "n": 200,
+ "n_asked": 200,
+ "n_min": 200,
+ "n_usable_in_dump": 12146,
+ "per_token_max_m": "200 per-token values removed (scene tokens stay out of git)",
+ "schema": "r10rl-famext-frame/1",
+ "source": "the NAVSIM log frames i+1..i+8 (ego2global_translation = rear axle), ego pose at t0 from the cache",
+ "t0_offset_m": {
+  "max": 0.0,
+  "mean": 0.0,
+  "what": "log frame i translation vs the cache's rear axle at t0 (descriptive; the verdict reads the 8 future poses)"
+ },
+ "tokens_without_cache": [],
+ "tol_m": 0.1,
+ "verdict": "PASS",
+ "why": "every compared pose within tolerance"
+}

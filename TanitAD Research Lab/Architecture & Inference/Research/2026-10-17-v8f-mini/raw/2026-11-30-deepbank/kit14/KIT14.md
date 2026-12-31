@@ -1,0 +1,19 @@
+# kit14: the launch kit of BSM (B-s + the supervision mask `--along-sup-code own`; PREREG_L2_BSM; build agent, 2026-12-19)
+kit14 = kit13 (the BS4 kit, read only) re-targeted to `BSM_s0` / `BSM_s1`. CPU build; nothing launched, nothing staged, no BSM run folder created.
+## How it was generated (re-runnable: `build/rebuild.sh F:/TanitAD-scratch/rollhist/deepbank/kit14`)
+1. `build/mk_kit14.py` copies kit13's files with COUNTED regex renames (BS4->BSM, bs_->bsm_, tree_bs->tree_bsm, W 4.0->1.0, ...; counts in `tmp/rebuild_kit14.mk.log`), then copies `build/hand/*` (hand-written: `bsm_argv.py`, `bsm_tree.py`, `patch_checker_bsm.py`, `run_kit14_checks.py/.cmd`, `prelaunch_bsm.py`, `run_prelaunch_bsm.cmd`).
+2. `patch_checker_bsm.py` builds `dscale10k_check_bsm.py` from kit13's checker: the BS block is kept BYTE-IDENTICAL, a renamed copy becomes the BSM block (then edited), the wiring of kind BSM is added (29 asserted replacements).
+3. `build/edit_kit14_a.py` (chain, arm runner, records gate, suite, evidence/records, dry plumbing), `_b.py` (test_bsm_gate.py), `_c.py` (chain dry test, mutant runner, tree stand-in test), `_d.py` (.cmd files) = the hand edits, each counted/asserted.
+## What changed against kit13 (brief items 1-10)
+1. `bsm_argv.py`: BSM_sK = `runs/BS_sK/argv.json` with exactly `--out` -> `runs/BSM_sK/train` and `--along-sup-code own` appended; the BS base is verified by kit12's bs_argv (read only), every other token equal; BS / BS4 / T9 / BHD argv under a BSM name refused; selftest 120 checks. Trial render: `records/arms/argv_BSM_sK.json` (the run folders are untouched).
+2. `bsm_tree.py`: tree_bsm == tree_bs blob by blob except the trainer (bc3376ac) and the new test (0e92a13f); `records/TREE_OK_BSM.json` (manifest bf35fe0f...).
+3. Checker kind BSM: `C-BSM-PINS` = C-BS-PINS + `--along-sup-code` exactly [own] named in the argv; G-DVB reads w / windows / code back from the BUILT `levers.along_sup`; tree `tree_bsm` (5 pinned files); `bsm_dvb_table_problems()` refuses a new flag without a G-DVB entry (tests remove the entry and require FAIL).
+4. Smoke / selfcheck PASS needs `along_sup_code_probe` with n_own_rows >= 1, n_label_rows >= 1, n_labelled >= 1, term diff <= tol <= 1e-5.
+5. `bsm_arm_run.py` C3: kit13's checks + exactly 60 log lines with `along_sup_tf` > 0 on >= 50 + `levers.along_sup == {1.0, swap, own}`.
+6. `bsm_suite.py`: new = tree_bsm, base = tree_bs's own result `bs_suite/new` (b9ea2046), out `bsm_suite`, temp `C:/Users/Admin/deepbank/bsm_suite_tmp`; needs the 12 tests of test_v8f_along_sup_code.py and the 11 of test_v8f_along_sup.py passing, 0 regressions; kit13's F:/C: floors and the 14 GiB memory gate kept.
+7. `bsm_records.py` (G-EVAL / G-CKPT) on tree_bsm with the BSM argv (the resume smoke strips the mask flag: own with W 0 is refused). `bsm_records_gate.py`: prereg sha, `next_recov/bsm/records/PI_GO_BSM.json` (W 1.0, swap, own, prereg_sha256, arms) == the rendered argv of both arms, records name the tree_bsm manifest.
+8. `run_bsm_chain.py/.cmd`: log `C:/Users/Admin/deepbank/bsm_chain.out`, rc `bsm_chain.rc` (exactly `RC n`), markers `done_bsm/`, logs `bsm_logs/`, `runs/BSM_sK/ARM_DONE`; kit13's three chain fixes and the cleanup guard re-targeted to `bsm_*`; a training step waits for free commit >= 15 GiB on 3 polls.
+9. `run_bsm_mutants.py`: kit13's set re-targeted (142 anchors, all apply exactly once) + X01-X37 (one or more per change); the BS block is never mutated (BSM-block scoping).
+10. Refusals: BS / BS4 argv under a BSM name (argv, C-ARGV, pair, pins); the chain under `-I` without a go refuses and runs no step (wrapper; the real chain is never started by a test).
+## Launch line
+`LAUNCH_ORDER.md`: gated driver `run_kit14_checks.cmd` -> `run_prelaunch_bsm.cmd` -> chain `run_bsm_chain.cmd` (through `launch_wmi.py`).

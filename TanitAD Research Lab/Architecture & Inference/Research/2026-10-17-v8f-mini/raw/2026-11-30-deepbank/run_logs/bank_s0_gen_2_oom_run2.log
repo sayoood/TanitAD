@@ -1,0 +1,32 @@
+Traceback (most recent call last):
+  File "C:\Users\Admin\deepbank\tree_db\stack\scripts\v8f_dagger_bank.py", line 596, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\scripts\v8f_dagger_bank.py", line 592, in main
+    return {"gen": cmd_gen, "merge": cmd_merge}[a.mode](a)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\scripts\v8f_dagger_bank.py", line 436, in cmd_gen
+    arrays, k0, replay = run_windows(wins_shard, planner_factory=lambda: T1.model_planner(model, device), store=store, tracks=tracks, J=J, ds_log=ds_log, ds_own=ds_own, proxy=ds_proxy,
+                         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                     hmax=cfg.hmax, batch=a.batch, device=device, replay_chunks=replay_chunks, log=log, kb5=kb5, ticks=ticks, resume=resume)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\scripts\v8f_dagger_bank.py", line 215, in run_windows
+    c_start, rp, k0, replay = resume_load(resume, kb5, log)
+                              ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\scripts\v8f_dagger_bank.py", line 304, in resume_load
+    kb5.update([{"pose": arr["pose"][i], "log_now": ln[i], "reason": arr["reason"][i]} for i in range(len(ln))])
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\tanitad\data\v8f_dagger.py", line 516, in update
+    m = kb5_measure(np.stack([np.asarray(r["pose"], np.float64) for r in keep]), np.stack([np.asarray(r["log_now"], np.float64) for r in keep]))
+  File "C:\Users\Admin\deepbank\tree_db\stack\tanitad\data\v8f_dagger.py", line 473, in kb5_measure
+    rr, _ = _rel_all(R)
+            ~~~~~~~~^^^
+  File "C:\Users\Admin\deepbank\tree_db\stack\tanitad\data\v8f_dagger.py", line 449, in _rel_all
+    return np.stack([d[..., 0] * c - d[..., 1] * s, d[..., 0] * s + d[..., 1] * c], -1), Q[:, None, :, 2] - Q[:, :, None, 2]
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\venvs\tanitad\Lib\site-packages\numpy\_core\shape_base.py", line 465, in stack
+    return _nx.concatenate(expanded_arrays, axis=axis, out=out,
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           dtype=dtype, casting=casting)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 8.00 MiB for an array with shape (2048, 16, 16, 2) and data type float64

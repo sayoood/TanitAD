@@ -1,0 +1,154 @@
+{
+ "schema": "r10_reach-1",
+ "arm": "r10s3h",
+ "env_before_build": {
+  "R8_BATTERY_CODE": "/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312",
+  "REFCV6_REMAP_OVERRIDES": null,
+  "REFCV7_REMAP_OVERRIDES": null
+ },
+ "ckpt": "/home/nvidia/r8ns/nt/runs/nt-r10s3h-s0/ckpt_ema_21837.pt",
+ "config": "/home/nvidia/r8ns/nt/runs/nt-r10s3h-s0/config.json",
+ "expect_tree": "/home/nvidia/r8ns/code/tree_r10_r10s3h_a2ebcc5f3312",
+ "tanitad_file": "/home/nvidia/r8ns/code/tree_r10_r10s3h_a2ebcc5f3312/stack/tanitad/__init__.py",
+ "env_after_build": {
+  "R8_BATTERY_CODE": "/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312",
+  "REFCV6_REMAP_OVERRIDES": null,
+  "REFCV7_REMAP_OVERRIDES": "/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312/refcv8_eval_remap_devbox.json"
+ },
+ "argv_remap": {
+  "remapped": {
+   "--anchors": {
+    "thor": "/home/nvidia/data/anchors/refc_anchors_6s_v0cond_alat_117.pt",
+    "local": "/home/nvidia/data/anchors/refc_anchors_6s_v0cond_alat_117.pt",
+    "source": "kit default",
+    "basename_expected": "refc_anchors_6s_v0cond_alat_117.pt"
+   },
+   "--eval-cache": {
+    "thor": "/home/nvidia/data/refcv6-b1-416x1024-eval139",
+    "local": "/home/nvidia/data/refcv6-b1-416x1024-eval139",
+    "source": "kit default",
+    "basename_expected": "refcv6-b1-416x1024-eval139"
+   },
+   "--eval-labels": {
+    "thor": "/home/nvidia/data/v8labels/labels/s2_labels_v8_eval.jsonl.gz",
+    "local": "/home/nvidia/data/v8labels/labels/s2_labels_v8_eval.jsonl.gz",
+    "source": "kit default",
+    "basename_expected": "s2_labels_v8_eval.jsonl.gz"
+   },
+   "--speed-max-sidecar-v6-eval": {
+    "thor": "/home/nvidia/data/refcv6_speed_max_v8_eval.jsonl",
+    "local": "/home/nvidia/data/refcv6_speed_max_v8_eval.jsonl",
+    "source": "kit default",
+    "basename_expected": "refcv6_speed_max_v8_eval.jsonl"
+   },
+   "--agent-join": {
+    "thor": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents.jsonl.xz",
+    "local": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents.jsonl.xz",
+    "source": "recorded override"
+   },
+   "--agent-rig-extrinsics": {
+    "thor": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json",
+    "local": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json",
+    "source": "recorded override"
+   },
+   "--map-gt-root": {
+    "thor": "/home/nvidia/data/sam3_gt_v3",
+    "local": "/home/nvidia/data/sam3_gt_v3",
+    "source": "kit default",
+    "basename_expected": "sam3_gt_v3"
+   },
+   "--join3d": {
+    "thor": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents_3d.jsonl.xz",
+    "local": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents_3d.jsonl.xz",
+    "source": "recorded override"
+   },
+   "--vis1-sidecar": {
+    "thor": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+    "local": "/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_vis1_sidecar.npz",
+    "source": "recorded override"
+   },
+   "--nav-compliance-tau-file": {
+    "thor": "/home/nvidia/data/refcv8/nav_compliance_tau_train4572.json",
+    "local": "/home/nvidia/data/refcv8/nav_compliance_tau_train4572.json",
+    "source": "recorded override"
+   },
+   "--map-hires-class-weights": {
+    "thor": "/home/nvidia/data/refcv7/map_hires_class_weights_train_100x30.json",
+    "local": "/home/nvidia/data/refcv7/map_hires_class_weights_train_100x30.json",
+    "source": "kit default",
+    "basename_expected": "map_hires_class_weights_train_100x30.json"
+   },
+   "--clip-clock-sidecar": {
+    "thor": "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl",
+    "local": "/home/nvidia/r8ns/nt/labels/a1/clip_clock_nt.jsonl",
+    "source": "recorded override"
+   }
+  },
+  "dropped": {
+   "--trunk-compile": "no Triton on Windows; torch.compile wraps the backbone CALL only -- module tree and state_dict identical (LAUNCH_READINESS_FIXES.md sec. 10b)"
+  },
+  "train_only_kept_unread": {
+   "--v2-cache": "/home/nvidia/r8ns/nt/v2ep_a1",
+   "--v7-labels": "/home/nvidia/r8ns/nt/labels/a1/s2_labels_nt_train.jsonl.gz",
+   "--speed-max-sidecar-v6": "/home/nvidia/r8ns/nt/labels/a1/speed_label_nt_train.jsonl",
+   "--out": "/home/nvidia/r8ns/nt/runs/nt-r10s3h-s0",
+   "--r10-str-labels": "/home/nvidia/r8ns/nt/labels/r10_s3/r10_str_navtrain_v1.zip"
+  },
+  "kit": "/home/nvidia",
+  "overrides_file": "/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312/refcv8_eval_remap_devbox.json"
+ },
+ "eval_override_reachable": true,
+ "checks": [
+  {
+   "name": "tree_is_arm_tree",
+   "ok": true,
+   "detail": "tanitad at '/home/nvidia/r8ns/code/tree_r10_r10s3h_a2ebcc5f3312/stack/tanitad/__init__.py', want under '/home/nvidia/r8ns/code/tree_r10_r10s3h_a2ebcc5f3312/stack/'"
+  },
+  {
+   "name": "config_declares",
+   "ok": false,
+   "detail": "config.json[r10_tgp]=absent"
+  },
+  {
+   "name": "feed_declared",
+   "ok": true,
+   "detail": "argv --r10-hier-feed=['live'], config.json[r10_hier].feed=None, want 'live'"
+  },
+  {
+   "name": "uplink_declared",
+   "ok": true,
+   "detail": "argv --uplink-grad=['on'], want ['on'] (named in both arms, Q10)"
+  },
+  {
+   "name": "heads_built",
+   "ok": false,
+   "detail": "r10_tgp present (599428 params, stamp None), r10_goal_mod present (21504, stamp None), r10_goal_sel present, state_dict prefixes {'r10_tgp.': True, 'core.decoder.r10_goal_mod.': True, 'core.decoder.r10_goal_sel.': True}"
+  },
+  {
+   "name": "built_feed_is_arms",
+   "ok": true,
+   "detail": "model._r10_hier_feed='live' (want 'live'); const table absent; argv md5=[]"
+  },
+  {
+   "name": "eval_mode",
+   "ok": true,
+   "detail": "model.training=False"
+  },
+  {
+   "name": "goal_path_wired",
+   "ok": true,
+   "detail": "{\"decoder applies r10_goal_mod per layer\": true, \"decoder adds the r10_goal_sel term\": true, \"decoder takes the feed off r8['tgp']\": true, \"model puts the feed on r8['tgp']\": true, \"model resolves the feed (eval = prediction)\": true}"
+  },
+  {
+   "name": "goal_feed_functional",
+   "ok": true,
+   "detail": "eval resolve feeds the detached prediction, valid 1 on every row=True; training resolve with no teacher raises=True"
+  },
+  {
+   "name": "eval_override_used",
+   "ok": true,
+   "detail": "sources={\"--agent-join\": \"recorded override\", \"--join3d\": \"recorded override\"}, overrides_file='/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312/refcv8_eval_remap_devbox.json', want '/home/nvidia/r8ns/code/batt_r10_r10s3h_a2ebcc5f3312/refcv8_eval_remap_devbox.json'"
+  }
+ ],
+ "verdict": "FAIL"
+}

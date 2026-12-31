@@ -1,0 +1,71 @@
+{
+ "tool": "vagt_train/1",
+ "seed": 0,
+ "max_updates": 10000,
+ "total_updates": 20,
+ "batch": 8,
+ "accum": 1,
+ "epochs": 2,
+ "lr": [
+  0.0002
+ ],
+ "warmup": 5,
+ "optimizer": "AdamW",
+ "weight_decay": [
+  0.01
+ ],
+ "betas": [
+  [
+   0.9,
+   0.999
+  ]
+ ],
+ "ctx_dim": 256,
+ "width": 256,
+ "heads": 8,
+ "depth": 2,
+ "queries": 64,
+ "fut_steps": 8,
+ "fut_source": "obs",
+ "n_classes": 4,
+ "weights": {
+  "exist": 1.0,
+  "cls": 1.0,
+  "box": 0.2,
+  "yaw": 1.0,
+  "vel": 0.1,
+  "fut": 0.1
+ },
+ "head_params": 2396965,
+ "head_params_in_optimiser": 2396965,
+ "trunk_params_in_optimiser": 0,
+ "trunk_params_requiring_grad": 0,
+ "ckpt_sha256": "17e6247099157a0ee3fa9a4ddc2f1d13a86c1087307ece0800b3ab3b1b4b1ff8",
+ "trunk_state_sha256": "7198e5353ad901bfda7111af647c08c47e52347d41c646f5c43e01c1f3d40742",
+ "exclude_sha256": "d37db6af79d65e180b3bb33fc94eb24b1ec7dde16e7eaca5e019ccf02bcc71b9",
+ "include_sha256": "228af37cf052f4387e11e741138c5c09cb8eb9d2fb91f0c2184008a26da9caa1",
+ "audit": {
+  "exclude_logs": 40,
+  "exclude_logs_in_store": 13,
+  "include_logs": 524,
+  "include_logs_in_store": 239,
+  "include_logs_in_excluded": 0,
+  "store_logs": 252,
+  "pool_logs": 239,
+  "pool_keys": 22582,
+  "pool_logs_in_excluded": 0,
+  "pool_logs_outside_include": 0,
+  "frame_index_sha256": "14dbd598ff0be1cf2e454c8cb7cd2556a1a724f3bc39f7a717d4309890672932",
+  "frame_index_keys_missing": 0
+ },
+ "gate_mode": "smoke",
+ "arm": null,
+ "n_cameras": 2,
+ "sampler": {
+  "kind": "DataLoader(shuffle=True, generator=manual_seed(seed), drop_last=True), re-iterated per epoch (vdt_train.EpochStream)",
+  "n_keys": 22582,
+  "steps_per_epoch": 5645,
+  "epochs_declared": 2,
+  "updates_reachable": true
+ }
+}

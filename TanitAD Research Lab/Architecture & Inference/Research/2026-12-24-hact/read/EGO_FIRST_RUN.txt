@@ -1,0 +1,85 @@
+== 1 score, all of D, points
+control: the scorer repeats the stored points of the adopted pick, share       1.0
+HAct 2                                                                         [94.169, 93.333, 94.921]
+echo                                                                           [69.426, 66.149, 72.454]
+keeping speed and direction                                                    [22.747, 20.691, 24.739]
+planner alone                                                                  [87.742, 86.107, 89.297]
+HAct 2 minus echo                                                              [24.743, 22.168, 27.513]
+terms (no collision, road, distance, comfort, progress): HAct 2                [99.2, 99.2, 97.1, 100.0, 90.4]
+terms: echo                                                                    [93.8, 80.2, 85.5, 100.0, 66.0]
+
+== 2 same motion, other scene: off the echo after 4 s, correlation with the driver
+scenes                                                                         8388
+driver off the echo, metres (ahead, side; mean of the absolute)                [1.81, 1.12]
+HAct 2's pick, ahead                                                           [0.609, 0.572, 0.645]
+HAct 2's pick, side                                                            [0.783, 0.746, 0.813]
+planner alone, ahead                                                           [0.651, 0.619, 0.682]
+planner alone, side                                                            [0.842, 0.814, 0.864]
+CONTROL the plan nearest to the echo, ahead                                    [0.076, 0.045, 0.112]
+CONTROL the plan nearest to the echo, side                                     [0.271, 0.227, 0.308]
+
+== 4 when keeping on is wrong
+scenes                                                                         7038
+HAct 2 minus echo, points                                                      [23.409, 20.614, 26.42]
+HAct 2 minus keeping on, points                                                [70.368, 68.131, 72.387]
+HAct 2, points                                                                 [94.102, 93.171, 94.89]
+HAct 2: starts picked, share (n 661)                                           [1.0, 1.0, 1.0]
+HAct 2: leaves although the driver stays, share (n 5)                          [0.0, 0.0, 0.0]
+HAct 2: stops picked, share (n 349)                                            [0.619, 0.57, 0.67]
+HAct 2: stops although the driver drives on, share (n 4296)                    [0.003, 0.002, 0.006]
+CONTROL echo: starts picked, share (n 661)                                     [0.985, 0.973, 0.994]
+CONTROL echo: leaves although the driver stays, share (n 5)                    [0.2, 0.0, 0.429]
+CONTROL echo: stops picked, share (n 349)                                      [0.596, 0.544, 0.649]
+CONTROL echo: stops although the driver drives on, share (n 4296)              [0.001, 0.0, 0.002]
+planner alone: starts picked, share (n 661)                                    [1.0, 1.0, 1.0]
+planner alone: leaves although the driver stays, share (n 5)                   [0.0, 0.0, 0.0]
+planner alone: stops picked, share (n 349)                                     [0.725, 0.677, 0.775]
+planner alone: stops although the driver drives on, share (n 4296)             [0.001, 0.0, 0.003]
+
+== 3 and 5, the model run again on 1168 scenes of 75 logs
+control: picks repeated, share                                                 0.8416
+twins: largest and mean difference in speed m/s, acceleration, yaw rate        [[2.753, 0.125], [1.365, 0.073], [0.1, 0.005]]
+as it is: points                                                               [93.55, 92.446, 94.528]
+picture of a twin: points                                                      [73.14, 70.037, 76.371]
+picture of a twin: minus as it is                                              [-20.411, -23.299, -17.463]
+picture of a twin: other pick, share; pick moved after 4 s, metres (mean)      [0.719, 2.69]
+picture of a twin: 4 s goal moved, metres (mean)                               2.31
+no acceleration, no yaw rate: points                                           [91.442, 90.071, 92.753]
+no acceleration, no yaw rate: minus as it is                                   [-2.109, -3.064, -1.2]
+no acceleration, no yaw rate: other pick, share; pick moved after 4 s, metres (mean) [0.265, 0.66]
+no acceleration, no yaw rate: 4 s goal moved, metres (mean)                    2.37
+speed +20 %: points                                                            [92.731, 91.416, 93.926]
+speed +20 %: minus as it is                                                    [-0.819, -1.526, -0.178]
+speed +20 %: other pick, share; pick moved after 4 s, metres (mean)            [0.223, 0.54]
+speed +20 %: 4 s goal moved, metres (mean)                                     2.9
+speed -20 %: points                                                            [93.114, 92.069, 94.086]
+speed -20 %: minus as it is                                                    [-0.437, -0.899, 0.049]
+speed -20 %: other pick, share; pick moved after 4 s, metres (mean)            [0.281, 0.78]
+speed -20 %: 4 s goal moved, metres (mean)                                     2.92
+picture of any scene: points                                                   [56.767, 53.951, 59.435]
+picture of any scene: minus as it is                                           [-36.784, -39.514, -34.222]
+picture of any scene: other pick, share; pick moved after 4 s, metres (mean)   [0.842, 4.24]
+picture of any scene: 4 s goal moved, metres (mean)                            3.7
+motion of any scene: points                                                    [87.12, 85.525, 88.628]
+motion of any scene: minus as it is                                            [-6.43, -7.825, -5.109]
+motion of any scene: other pick, share; pick moved after 4 s, metres (mean)    [0.61, 2.25]
+motion of any scene: 4 s goal moved, metres (mean)                             10.87
+as it is, goal off the echo: weight of its own driver, ahead                   [0.471, 0.41, 0.534]
+as it is: weight of the twin's driver, ahead                                   [0.052, 0.012, 0.095]
+picture of a twin: weight of the PICTURE's driver, ahead                       [0.512, 0.464, 0.561]
+picture of a twin: weight of the driver whose MOTION it got, ahead             [0.065, 0.017, 0.109]
+as it is, goal off the echo: weight of its own driver, side                    [0.652, 0.603, 0.708]
+as it is: weight of the twin's driver, side                                    [-0.031, -0.083, 0.02]
+picture of a twin: weight of the PICTURE's driver, side                        [0.688, 0.624, 0.747]
+picture of a twin: weight of the driver whose MOTION it got, side              [-0.011, -0.06, 0.042]
+speed +20 %: 4 s goal follows, share of carrying it on (over 2 m/s)            [0.724, 0.704, 0.742]
+speed +20 %: pick follows, share                                               [0.08, 0.058, 0.106]
+speed -20 %: 4 s goal follows, share of carrying it on (over 2 m/s)            [0.754, 0.735, 0.77]
+speed -20 %: pick follows, share                                               [0.163, 0.131, 0.196]
+
+   1 beats the echo                           PASS
+   2 same motion, other scene                 PASS
+   3 the picture decides                      FAIL
+   4 when keeping on is wrong                 PASS
+   5 not led by the driver's hands and feet   FAIL
+ZZEGOREAD NOT AN ECHO: NO | DOES NOT LEAN ON THE DRIVER'S ACTION: NO | controls FAILED

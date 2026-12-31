@@ -1,0 +1,24 @@
+AMENDMENT_ACK_X2X3 ADDENDUM 1 -- Master Mind (MM 4a3d05), 2026-12-02 ~21:15Z, written BEFORE any X2 or X3 number exists
+(no A1 snapshot, A0 or knocked-out arm has been rolled or scored on any split; Thor is training E3).
+It rules on the five interpretation choices the G4 builder made in code/x2_read.py where PREREG_NT_DECIDE's text is silent,
+and records one verification. Nothing in PREREG_NT_DECIDE, PREREG_X3 or AMENDMENT_ACK_X2X3.txt is changed.
+
+R8 "SEPARATED" (PREREG_NT_DECIDE sec. 4.1 / sec. 7 do not say per inference seed or on the seed mean): CONFIRMED as built --
+   the paired A1 - A0 interval must exclude 0 at log_name AND at nuplan_drive AT EACH inference seed (s0 and s1); the seed-mean
+   pairing is reported beside, never deciding. This is the programme's standing reading (A-R8-NS1, the E2 rule, PREREG_X3 sec. 3).
+R9 A cluster level that CANNOT RULE (< 8 clusters) counts as NOT separated: CONFIRMED.
+R10 The boundary band is INCLUSIVE (|P - L_D| <= 1.0 or |P - 75.0| <= 1.0, PREREG sec. 4.3's own text): CONFIRMED.
+R11 A1r pooling (used only if the band triggers and the PI then authorises A1r): P = mean over training seeds of each seed's
+   inference-seed mean (PREREG sec. 4 text); separation read on the per-token mean of the four A1 / A1r inference-seed CSVs minus
+   A0's per-token seed mean, at both cluster levels; the plateau rule must hold for A1 AND for A1r. CONFIRMED as built.
+R12 Control K6's shuffled pairing uses the registered nt_k6.py form (A1_s0 against its own token-permuted copy; the interval must
+   widen to lo < 0 < hi): CONFIRMED.
+R13 VERIFIED: K5's STOP floor 67.57 is STOP's PDMS on the registered 2,089-token / 30-log navtrain SAMPLE (register row
+   D-R8-CKPT-RULE VERDICT: "STOP 67.57 [65.56, 69.28]" beside the sample's R8_RT rows), i.e. the same tokens K5 reads BLIND on.
+   navtest's STOP is 61.82 and is not used by K5.
+R14 G7 (K5 on navtrain): the bridge accepts R8_BLIND on any split by code (run_bridge8.py:116-119 checks the arm against ARMS8 only;
+   the split touches only navtest-specific branches) -- STATIC answer, UNVERIFIED at runtime; RUNBOOK_ADDENDUM_G7.md. If K5 fails
+   at runtime, PREREG sec. 6 stops the run with no verdict, as written.
+
+Tests at tip 2221af96, re-run by the MM: tests/test_x2_read.py + tests/test_nt_decide_rules.py + tests/test_gate_knockout_x3.py
+= 34 passed (venv python, the tip's stack + taniteval + refcv8-navsim code on PYTHONPATH).

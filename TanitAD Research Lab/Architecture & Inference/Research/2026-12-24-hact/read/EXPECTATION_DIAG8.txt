@@ -1,0 +1,9 @@
+Written 2026-12-24 after diagnosis 6, before any number of diagnosis 8. Exploratory.
+
+Diagnosis 6 found: a small reader that looks at the places where the plan goes ranks safe above unsafe plans better than HAct, even on the same 4 x 10 cells (+0.023 on DAC). It differs from HAct in two ways:
+it reads along the path, and it is trained on safety alone, while in HAct planning gives about 0.2 to 0.6 % of the gradient on the shared layers.
+Diagnosis 8 changes only the first: the same data, loss, steps and size of reader, but the plan reads all cells through one query (four heads), as HAct does. DAC, 3,000 scenes of R2:
+  pooled reader within 0.005 of the path reader on the same cells -> the reading is not the fault, the training is (planning signal drowned)
+  pooled reader within 0.005 of HAct (or below it) -> the reading is the fault
+  between -> both count; the next arm repairs both, one after the other
+Beside it: the path reader on 1,250 and 2,500 scenes in place of 5,000, to see whether more scenes would still help.

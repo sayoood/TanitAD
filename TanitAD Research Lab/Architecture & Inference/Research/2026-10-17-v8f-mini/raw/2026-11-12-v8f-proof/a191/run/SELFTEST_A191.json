@@ -1,0 +1,76 @@
+{
+ "arm": "RH_s0",
+ "ckpt_sha256": "351bb5f26ed0e1566ac9a3dd1c94f5d8b7b5dde5888654a09b859044e56348d5",
+ "windows": [
+  [
+   46,
+   67
+  ],
+  [
+   47,
+   3
+  ],
+  [
+   48,
+   3
+  ]
+ ],
+ "features_equal_when_future_replaced": {
+  "plan": true,
+  "trunk": true,
+  "ego": true,
+  "nav": true,
+  "L1": true,
+  "L2": true,
+  "L3": true,
+  "I1": true,
+  "I2": true,
+  "I3": true,
+  "acts": true
+ },
+ "targets_move": true,
+ "negative_control_trunk_moves_with_logged_limit": true,
+ "no_future_PASS": true,
+ "act": {
+  "spelling": "a[j] = (v[j+1] - v[j]) / 0.2 forward; yaw rate = measured at frame j",
+  "cache_vs_track_errors_over_clips": {
+   "a_forward_diff": 1.1920928955078125e-07,
+   "ch1": 7.450580596923828e-09
+  },
+  "windows": [
+   {
+    "clip": "52ddcaaf-06cb-4654-894f-962f27c2bb34",
+    "t0": 67,
+    "logged_track_max_abs_a": 0.0,
+    "logged_track_max_abs_yaw": 0.0,
+    "logged_future_as_plan_max_abs_a": 0.5862293560055498,
+    "logged_future_as_plan_max_abs_yaw": 0.00242539681494236,
+    "logged_future_as_plan_rms_a": 0.11192677608596142,
+    "logged_future_as_plan_rms_yaw": 0.0012459065255614285
+   },
+   {
+    "clip": "565b6ff0-c9f6-46f6-8acf-3ec383beb3dc",
+    "t0": 3,
+    "logged_track_max_abs_a": 0.0,
+    "logged_track_max_abs_yaw": 0.0,
+    "logged_future_as_plan_max_abs_a": 0.2553627816461468,
+    "logged_future_as_plan_max_abs_yaw": 0.005897725000977516,
+    "logged_future_as_plan_rms_a": 0.07369643149370293,
+    "logged_future_as_plan_rms_yaw": 0.002784848622050459
+   },
+   {
+    "clip": "5716299c-a9e7-4d83-9c76-55fb3900a146",
+    "t0": 3,
+    "logged_track_max_abs_a": 0.0,
+    "logged_track_max_abs_yaw": 0.0,
+    "logged_future_as_plan_max_abs_a": 0.6938209925968941,
+    "logged_future_as_plan_max_abs_yaw": 0.011322796694003046,
+    "logged_future_as_plan_rms_a": 0.15908106663340107,
+    "logged_future_as_plan_rms_yaw": 0.0037262790422568025
+   }
+  ]
+ },
+ "act_tol": 0.0001,
+ "act_PASS": true,
+ "tool_sha256": "259c0e64828d32b224a00452f7e8726deea6d13c1bd747bd0cd850eb7a275be2"
+}

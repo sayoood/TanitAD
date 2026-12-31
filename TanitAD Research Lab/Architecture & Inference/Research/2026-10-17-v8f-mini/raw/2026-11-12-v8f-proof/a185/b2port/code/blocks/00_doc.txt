@@ -1,0 +1,10 @@
+"""b2_a185_chain.py -- FIVE runs on box 2 (RTX 4060 8 GB, D:/tanitad), one machine, built from the pod chain a185b_chain.py by make_b2chain.py (counted replacements). NOT launched by its builder.
+Runs (order): C0R0B_s0 (= ADD157/180 control C0R0_s0, seed 0), V2DB_s0 (= ADD185 V2D_s0, W 1.44987e-05, vector target), C0R0Bb_s0 (C0R0b_s0, seed 100), V2DBb_s0 (V2Db_s0, seed 100), V2TB_s0 (= ADD184 V2T_s0, W 4.8329e-06).
+ONLY PATHS differ from the pod argv: render maps every pod-root path token to D:/tanitad/... and asserts that the token diff against the pod source argv (src_argv/*.argv.json, sha pinned) is EXACTLY
+path tokens (path_only_diff_problems); the card argv-diff controls run on the five box-2 argv (seed + run dir only; W + run dir only; the five act-cons flag pairs only).
+Steps (done-file each; the first failure writes STOP.txt): render, cache_check (every manifest row: size; sampled md5), selfcheck (CPU, one at a time, ADD185 judge unchanged), smoke (V2DB_s0, 60 steps, peak VRAM + s/step),
+run_<r> in the order above (resume from ckpt_last.pt after a reboot or a kill; seconds booked PER ATTEMPT in GPU_LEDGER.json / ATTEMPTS.jsonl). STOP when realised + projected > BUDGET_S (10 GPU-h).
+No pod lock, no PRIORITY file: the chain takes the box-2 busy file D:/tanitad/rhacc10k/BOX2_BUSY.txt (O_EXCL; the file drive_a183.sh's queue writes) and refuses while another owner holds it; the dev-box lock
+C:/Users/Admin/box2_ship/BOX2_BUSY.txt is taken by the dev-box driver drive_b2port.sh BEFORE this chain is launched (a box-2 process cannot reach it).
+Modes: --selftest (import only); --dry DEST (render the five argv to DEST, no box-2 files needed except the source argv next to this file); --preflight (read-only checks on box 2: inputs, shas, free space).
+The pure logic is tested by test_b2_chain.py."""

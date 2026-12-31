@@ -1,0 +1,192 @@
+mutation delete_loss_call: stack/scripts/refc_v3_train.py
+OLD: _r10w_term = _r10w.loss_term(model, out, batch, device, extra)
+NEW: _r10w_term = None  # MUTATION: the loss call deleted
+rc=1 (RED expected)
+failed tests: ['test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk', 'test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical', 'test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one', 'test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev', 'test_RED_a_detached_sample_loses_the_bev_gradient', 'test_RED_a_deleted_source_call_goes_RED_by_needle', 'test_a_sampler_that_never_taps_refuses', 'test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses', 'test_the_valid_waypoint_count_equals_the_oracle_count', 'test_the_trainer_and_the_loader_carry_every_hop']
+expected-to-fail but did not: []
+VERDICT: RED as required
+
+...s................FFFF.FFF.FF......F..                                 [100%]
+================================== FAILURES ===================================
+_ test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk _
+
+    def test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk():
+        m, cfg = _build()
+        W.attach(m, _args())
+        L_ = _losses(m, _batch(cfg))
+>       _assert_live(L_, m)
+
+tests\test_r10_wps.py:355: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+losses = {'loss': tensor(80.9653, grad_fn=<AddBackward0>), 'traj': tensor(16.5284, grad_fn=<DivBackward0>), 'cls': tensor(23.5298, grad_fn=<NllLossBackward0>), 'law': tensor(17.5171, grad_fn=<MseLossBackward0>), ...}
+m = RefCV3Model(
+  (core): RefCModel(
+    (encoder): TimmResNetTrunk(
+      (net): FeatureListNet(
+        (conv1): Conv2d...es=32, out_features=64, bias=True)
+        (out): Linear(in_features=64, out_features=3, bias=True)
+      )
+    )
+  )
+)
+
+    def _assert_live(losses, m):
+        """THE reachability check (also the mutation target)."""
+>       assert "r10_wps" in losses, "the loss term was never emitted (the call is unreachable)"
+E       AssertionError: the loss term was never emitted (the call is unreachable)
+E       assert 'r10_wps' in {'loss': tensor(80.9653, grad_fn=<AddBackward0>), 'traj': tensor(16.5284, grad_fn=<DivBackward0>), 'cls': tensor(23.5298, grad_fn=<NllLossBackward0>), 'law': tensor(17.5171, grad_fn=<MseLossBackward0>), ...}
+
+tests\test_r10_wps.py:342: AssertionError
+_ test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical _
+
+    def test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical():
+        m, cfg = _build()
+        W.attach(m, _args(w=2.5))
+        bt = _batch(cfg)
+        sd = copy.deepcopy(m.state_dict())
+        on = _losses(m, bt)
+        m.load_state_dict(sd)
+        m._w_r10_wps = 0.0
+        zero = _losses(m, bt)
+>       assert float(on["loss"] - zero["loss"]) == pytest.approx(2.5 * float(on["r10_wps"]), rel=1e-5, abs=1e-6)
+                                                                             ^^^^^^^^^^^^^
+E       KeyError: 'r10_wps'
+
+tests\test_r10_wps.py:370: KeyError
+_ test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one _
+
+    def test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one():
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        names = [W.KEY_PREFIX + "0.inp.weight", W.KEY_PREFIX + "1.out.bias"]
+        m._w_r10_wps = 0.0
+        g0 = _grads(_losses(m, bt)["loss"], m, names)
+>       assert all(g0[n] is not None and _gabs(g0[n]) == 0.0 for n in names), "weight 0 must give an EXACT zero gradient on the heads (a defined one)"
+E       AssertionError: weight 0 must give an EXACT zero gradient on the heads (a defined one)
+E       assert False
+E        +  where False = all(<generator object test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one.<locals>.<genexpr> at 0x000002A0211BFAE0>)
+
+tests\test_r10_wps.py:383: AssertionError
+_ test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev _
+
+    def test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev():
+        m, cfg = _build()
+        W.attach(m, _args())
+        L_ = _losses(m, _batch(cfg, labelled=(False, False)))
+>       assert float(L_["r10_wps"]) == 0.0 and float(L_["r10_wps_n_labelled"]) == 0.0 and float(L_["r10_wps_n_wp"]) == 0.0
+                     ^^^^^^^^^^^^^
+E       KeyError: 'r10_wps'
+
+tests\test_r10_wps.py:393: KeyError
+______________ test_RED_a_detached_sample_loses_the_bev_gradient ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A0217D1CD0>
+
+    def test_RED_a_detached_sample_loses_the_bev_gradient(monkeypatch):
+        m, cfg = _build()
+        W.attach(m, _args())
+        real = W.Tap.add
+        monkeypatch.setattr(W.Tap, "add", lambda self, layer, sampled, pos: real(self, layer, sampled.detach(), pos))
+>       with pytest.raises(AssertionError, match="gradient on"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'gradient on'
+E         Actual message: "the loss term was never emitted (the call is unreachable)\nassert 'r10_wps' in {'loss': tensor(80.9653, grad_fn=<AddBackward0>), 'traj': tensor(16.5284, grad_fn=<DivBackward0>), 'cls': tensor(23.5298, grad_fn=<NllLossBackward0>), 'law': tensor(17.5171, grad_fn=<MseLossBackward0>), ...}"
+
+tests\test_r10_wps.py:411: AssertionError
+______________ test_RED_a_deleted_source_call_goes_RED_by_needle ______________
+
+    def test_RED_a_deleted_source_call_goes_RED_by_needle():
+        src = inspect.getsource(T.compute_losses_v3)
+        needle = "_r10w.loss_term(model, out, batch, device, extra)"
+>       assert needle in src and "loss = loss + _r10w_term" in src and "_r10w.begin(model)" in src
+E       assert ('_r10w.loss_term(model, out, batch, device, extra)' in 'def compute_losses_v3(model: v3.RefCV3Model, batch: dict, device: str,\n                      mode: str = "diffusion"...cc": (out["anchor_logits"].argmax(1) == a_star)\n            .float().mean(), "slot_valid_frac": sv.mean(), **extra}\n')
+
+tests\test_r10_wps.py:418: AssertionError
+___________________ test_a_sampler_that_never_taps_refuses ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A021AB0B90>
+
+    def test_a_sampler_that_never_taps_refuses(monkeypatch):
+        m, cfg = _build()
+        W.attach(m, _args())
+        monkeypatch.setattr(W.Tap, "add", lambda *a, **k: None)
+>       with pytest.raises(SystemExit, match="tapped no `bev_wp` sample"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_wps.py:427: Failed
+__ test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses __
+
+    def test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses():
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+>       with pytest.raises(SystemExit, match="dataset hook"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SystemExit
+
+tests\test_r10_wps.py:450: Failed
+____________ test_the_valid_waypoint_count_equals_the_oracle_count ____________
+
+    def test_the_valid_waypoint_count_equals_the_oracle_count():
+        """The loss' valid set is exactly {inside the grid, <= 4 s, labelled}: recount it from the tapped positions with the pure-python oracle."""
+        m, cfg = _build()
+        W.attach(m, _args())
+        bt = _batch(cfg)
+        seen = {}
+        real = W.Tap.add
+    
+        def spy(self, layer, sampled, pos):
+            seen.setdefault(layer, []).append(pos.detach().clone())
+            real(self, layer, sampled, pos)
+        W.Tap.add = spy
+        try:
+            L_ = _losses(m, bt)
+        finally:
+            W.Tap.add = real
+        n = 0
+        assert len(seen[1]) >= 1
+        for pp in seen[1]:                                   # every tapped pass of the last layer (the classifier pass and the sampler pass are separate taps)
+            pos = pp.numpy()
+            for b in range(pos.shape[0]):
+                for c in range(pos.shape[1]):
+                    n += int(L.reference_point_labels(bt["r10_wps_drv"][b].numpy(), [bt["r10_wps_boxes"][b, s][bt["r10_wps_bvalid"][b, s]].numpy() for s in range(NL)], pos[b, c, :NL])["valid"].sum())
+>       assert n > 0 and float(L_["r10_wps_n_wp"]) == n
+                               ^^^^^^^^^^^^^^^^^^
+E       KeyError: 'r10_wps_n_wp'
+
+tests\test_r10_wps.py:479: KeyError
+_______________ test_the_trainer_and_the_loader_carry_every_hop _______________
+
+    def test_the_trainer_and_the_loader_carry_every_hop():
+        src = inspect.getsource(T)
+        for needle in ("_r10w.add_arguments(g8)", "_r10w.pin_args(args)", "_r10w.attach(model, args)", "_r10w.attach_dataset(ds, args,", "_r10w.item_fields(self._r10_wps",
+                       "_r10w.loss_term(model, out, batch, device, extra)", "_r10w.begin(model)", "_r10w.register_dvb_levers(_dvb.register)", "_r10wres.warm_resume(model, opt, state)",
+                       "_r10wres.extend_ema_state(_ema_resume, _ema, model)", '"r10_wps": (_r10w.stamp(model, args)'):
+>           assert needle in src, needle
+E           AssertionError: _r10w.loss_term(model, out, batch, device, extra)
+E           assert '_r10w.loss_term(model, out, batch, device, extra)' in '"""REF-C v3 trainer � the goal-mediated hierarchy on the supervised arm.\n\nDesign: ``TanitAD Research Lab/Architectu...s.preflight:\n        raise SystemExit(preflight(args))\n    train(args)\n\n\nif __name__ == "__main__":\n    main()\n'
+
+tests\test_r10_wps.py:609: AssertionError
+============================== warnings summary ===============================
+tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+  F:\p1wps_work\muttree\stack\tests\test_r10_wps.py:370: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert float(on["loss"] - zero["loss"]) == pytest.approx(2.5 * float(on["r10_wps"]), rel=1e-5, abs=1e-6)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_r10_wps.py::test_GREEN_the_term_is_live_and_its_gradient_reaches_the_heads_the_value_proj_the_bev_branch_the_encoder_and_the_trunk
+FAILED tests/test_r10_wps.py::test_the_total_loss_contains_exactly_w_times_the_term_and_w0_leaves_the_off_loss_bit_identical
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_weight_zero_gives_exactly_zero_gradient_on_the_heads_and_a_nonzero_one_at_weight_one
+FAILED tests/test_r10_wps.py::test_ZERO_CONTROL_an_unlabelled_batch_is_a_counted_exact_zero_on_the_heads_and_the_bev
+FAILED tests/test_r10_wps.py::test_RED_a_detached_sample_loses_the_bev_gradient
+FAILED tests/test_r10_wps.py::test_RED_a_deleted_source_call_goes_RED_by_needle
+FAILED tests/test_r10_wps.py::test_a_sampler_that_never_taps_refuses - Failed...
+FAILED tests/test_r10_wps.py::test_a_built_head_with_a_batch_missing_the_labels_or_a_wrong_grid_refuses
+FAILED tests/test_r10_wps.py::test_the_valid_waypoint_count_equals_the_oracle_count
+FAILED tests/test_r10_wps.py::test_the_trainer_and_the_loader_carry_every_hop
+10 failed, 29 passed, 1 skipped, 1 warning in 33.71s

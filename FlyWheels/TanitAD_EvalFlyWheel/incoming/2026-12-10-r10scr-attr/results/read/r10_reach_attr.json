@@ -1,0 +1,37 @@
+{
+ "schema": "r10_reach_attr-1",
+ "arm": "r10scr",
+ "env_rank_at_start": "blended",
+ "ckpt": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/ckpt_ema_21837.pt",
+ "config": "/home/nvidia/r8ns/nt/runs/nt-r10scr-s0/config.json",
+ "expect_tree": "/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr",
+ "part": "eval_rank_blended",
+ "checks": [
+  {
+   "name": "env_is_blended",
+   "ok": true,
+   "detail": "TANITAD_R10_EVAL_RANK='blended'; scorer.eval_rank_mode()='blended'"
+  },
+  {
+   "name": "model_eval",
+   "ok": true,
+   "detail": "model.training=False"
+  },
+  {
+   "name": "scorer_is_attr_tree",
+   "ok": true,
+   "detail": "the model's `_r10s` is '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr/stack/tanitad/refs/refcv10_scorer.py', want under '/home/nvidia/r8ns/code/tree_r10_r10scr_3ef9b2a93ecb_attr/stack/' and carrying EVAL_RANK_ENV=TANITAD_R10_EVAL_RANK"
+  },
+  {
+   "name": "stamp_says_blended",
+   "ok": true,
+   "detail": "loader rec['r10_scorer']['eval_rank']='blended'"
+  },
+  {
+   "name": "ranks_by_blended",
+   "ok": true,
+   "detail": "seed 0: chosen==argmax(blended) on 8/8 rows, key is blended=True, r10_sel_score exported=True, rows where the heads' argmax differs=8"
+  }
+ ],
+ "verdict": "PASS"
+}

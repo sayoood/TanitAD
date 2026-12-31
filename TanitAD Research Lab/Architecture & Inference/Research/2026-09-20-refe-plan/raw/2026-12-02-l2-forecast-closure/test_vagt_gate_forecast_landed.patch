@@ -1,0 +1,11 @@
+--- a/test_vagt_gate_forecast.py
++++ b/test_vagt_gate_forecast.py
+@@ -124,6 +124,8 @@
+ # ---------------------------------------------------------------- registration, pins, routing (no subprocess)
+ def test_old_arms_are_byte_identical_to_the_live_gate():
+     """the four VAGT profile dicts (so their fingerprints) do not move: the live gate and the staged gate produce the same repr, with the suite path removed (it is HERE-relative)."""
++    if not LIVE_GATE.is_file():     # LANDED layout: there is no separate vagt/build/vagt_gate.py; the staged gate IS the live one (the old-arm pin was checked at stage time, against the tip blob)
++        pytest.skip("landed layout: no separate live vagt_gate.py to compare against")
+     spec = importlib.util.spec_from_file_location("vagt_gate_live", str(LIVE_GATE))
+     live = importlib.util.module_from_spec(spec)
+     spec.loader.exec_module(live)

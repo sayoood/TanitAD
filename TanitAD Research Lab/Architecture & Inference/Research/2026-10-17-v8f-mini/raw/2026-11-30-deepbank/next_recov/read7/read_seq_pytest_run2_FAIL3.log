@@ -1,0 +1,72 @@
+........................................................................ [ 65%]
+................................FF...F                                   [100%]
+================================== FAILURES ===================================
+___________ test_wait_free_needs_two_readings_and_a_low_one_resets ____________
+
+    def test_wait_free_needs_two_readings_and_a_low_one_resets():
+        seq = iter([5.0, 13.0, 4.0, 13.0, 13.5])
+        sleeps = []
+        v, waited = G.wait_free(12.5, 10**6, gap_s=60, reader=lambda: next(seq), sleeper=sleeps.append)
+>       assert v == 13.5 and sleeps == [60, 60, 60, 60], sleeps                     # 5.0 low; 13.0 then 4.0 (a single good reading is not enough); 13.0 then 13.5 go
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: [60, 60, 60]
+E       assert (13.5 == 13.5 and [60, 60, 60] == [60, 60, 60, 60]
+E         
+E         Right contains one more item: 60
+E         Use -v to get more diff)
+
+test_t7_read.py:819: AssertionError
+_________ test_run_mem_retries_a_memory_stop_and_not_another_failure __________
+
+tmp_path = WindowsPath('F:/TanitAD-scratch/rollhist/deepbank/next_recov/read7/tmp_pytest_seq/test_run_mem_retries_a_memory_0')
+
+    def test_run_mem_retries_a_memory_stop_and_not_another_failure(tmp_path):
+        lf = str(tmp_path / "x.log")
+        outcomes = iter([{"rc": 1, "killed": "free commit 0.5 GiB < 1.0", "wall_s": 1, "min_free_gib": 0.5}, {"rc": 1, "killed": None, "wall_s": 1, "min_free_gib": 3}, {"rc": 0, "killed": None, "wall_s": 1, "min_free_gib": 9}])
+    
+        def runner(cmd, logf, cwd, floor, kill, maxw, env=None, log=print):
+            o = next(outcomes)
+            if o["rc"] and not o["killed"]:
+                open(logf, "a").write("numpy._core._exceptions._ArrayMemoryError: Unable to allocate 1.2 MiB\n")
+            return dict(o, start_free_gib=13, waited_s=0)
+        cool = []
+        r, retries = G.run_mem(["x"], lf, str(tmp_path), 12.5, 1.0, 10, tries=4, cool_s=7, sleeper=cool.append, runner=runner, log=lambda s: None)
+        assert r["rc"] == 0 and len(retries) == 2 and retries[0]["killed"] and retries[1]["host_oom"] is True and cool == [7, 7]
+        outcomes = iter([{"rc": 3, "killed": None, "wall_s": 1, "min_free_gib": 9}])
+>       r, retries = G.run_mem(["x"], str(tmp_path / "y.log"), str(tmp_path), 12.5, 1.0, 10, runner=runner, sleeper=cool.append, log=lambda s: None)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_t7_read.py:837: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+r7_gate.py:82: in run_mem
+    r = runner(cmd, logf, cwd, floor_gib, kill_gib, max_wait_s, env=env, log=log)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cmd = ['x']
+logf = 'F:\\TanitAD-scratch\\rollhist\\deepbank\\next_recov\\read7\\tmp_pytest_seq\\test_run_mem_retries_a_memory_0\\y.log'
+cwd = 'F:\\TanitAD-scratch\\rollhist\\deepbank\\next_recov\\read7\\tmp_pytest_seq\\test_run_mem_retries_a_memory_0'
+floor = 12.5, kill = 1.0, maxw = 10, env = None
+log = <function test_run_mem_retries_a_memory_stop_and_not_another_failure.<locals>.<lambda> at 0x000001786D1A3E20>
+
+    def runner(cmd, logf, cwd, floor, kill, maxw, env=None, log=print):
+>       o = next(outcomes)
+            ^^^^^^^^^^^^^^
+E       StopIteration
+
+test_t7_read.py:829: StopIteration
+_ test_driver_checks_controls_before_waiting_and_runs_the_steps_in_the_brief_order _
+
+    def test_driver_checks_controls_before_waiting_and_runs_the_steps_in_the_brief_order():
+        src = open(f"{HERE}/t7_read_seq.py", encoding="utf-8").read()
+        order = ["waiting for the identity and mutant controls", "controls_green", "waiting for ARM_DONE", "reuse_premise", '"pytest"', "r7_roll.py", "offset_replay.py", '"stage"', '"aged_read"', '"frozen_read"', '"beside_cells"', '"names"']
+        pos = [src.index(t) for t in order]
+>       assert pos == sorted(pos), list(zip(order, pos))
+E       AssertionError: [('waiting for the identity and mutant controls', 8059), ('controls_green', 9229), ('waiting for ARM_DONE', 9499), ('reuse_premise', 10228), ('"pytest"', 10668), ('r7_roll.py', 1016), ...]
+E       assert [8059, 9229, ...68, 1016, ...] == [1016, 1227, ...29, 9499, ...]
+E         
+E         At index 0 diff: 8059 != 1016
+E         Use -v to get more diff
+
+test_t7_read.py:872: AssertionError
+3 failed, 107 passed in 27.51s

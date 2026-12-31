@@ -1,0 +1,296 @@
+controls: 48 scenes of R1 judged again {'scenes': 48, 'drives': 21, 'P': {'same number': 43, 'same path (nowhere more than 0.5 m apart)': 48, 'farthest apart, m': 0.33, 'largest cost of another pick, points of the score': 0.0011}, 'B': {'same number': 44, 'same path (nowhere more than 0.5 m apart)': 48, 'farthest apart, m': 0.486, 'largest cost of another pick, points of the score': 0.0009}, 'goals, largest difference m': 0.2543, 'plans, largest difference m': 7.1756, 'score, largest and mean difference': [0.9394, 0.00813], 'spread of the score': 1.904, 'leaves the command, same': 0.9997902684563759, 'fine': True} | Tf0 92.118 planner 85.115
+  Tf0      {'NC': 99.105, 'DAC': 98.205, 'TTC': 96.435, 'C': 100.0, 'EP': 87.495, 'PDMS': 92.118, '0-point scenes, %': 2.647, 'direction': 97.662, 'turn command': 94.627, 'off the human at 2 s, m': 0.57, 'off the human at 4 s, m': 2.114, 'off the human at 6 s, m': 4.618}
+  planner  {'NC': 97.75, 'DAC': 94.076, 'TTC': 93.817, 'C': 100.0, 'EP': 79.058, 'PDMS': 85.115, '0-point scenes, %': 7.813, 'direction': 97.456, 'turn command': 88.96, 'off the human at 2 s, m': 0.476, 'off the human at 4 s, m': 1.799, 'off the human at 6 s, m': 4.05}
+  TfP      {'NC': 99.016, 'DAC': 98.23, 'TTC': 96.896, 'C': 99.926, 'EP': 89.439, 'PDMS': 93.101, '0-point scenes, %': 2.717, 'direction': 97.094, 'turn command': 94.382, 'off the human at 2 s, m': 1.174, 'off the human at 4 s, m': 3.83, 'off the human at 6 s, m': 8.163}
+  TfB      {'NC': 99.255, 'DAC': 98.419, 'TTC': 97.242, 'C': 99.992, 'EP': 89.231, 'PDMS': 93.32, '0-point scenes, %': 2.289, 'direction': 97.746, 'turn command': 96.222, 'off the human at 2 s, m': 0.849, 'off the human at 4 s, m': 2.745, 'off the human at 6 s, m': 5.685}
+  P        {'NC': 99.189, 'DAC': 98.518, 'TTC': 97.267, 'C': 99.992, 'EP': 89.433, 'PDMS': 93.472, '0-point scenes, %': 2.248, 'direction': 97.415, 'turn command': 94.112, 'off the human at 2 s, m': 1.147, 'off the human at 4 s, m': 3.77, 'off the human at 6 s, m': 8.044}
+  B        {'NC': 99.28, 'DAC': 98.592, 'TTC': 97.394, 'C': 99.984, 'EP': 89.0, 'PDMS': 93.388, '0-point scenes, %': 2.099, 'direction': 97.917, 'turn command': 96.075, 'off the human at 2 s, m': 0.804, 'off the human at 4 s, m': 2.693, 'off the human at 6 s, m': 5.646}
+== P minus TfP
+   NC                           +0.173 [+0.034, +0.311] better
+   DAC                          +0.288 [+0.058, +0.524] better
+   TTC                          +0.37 [+0.18, +0.575] better
+   C                            +0.066 [+0.02, +0.119] better
+   EP                           -0.006 [-0.264, +0.238]
+   PDMS                         +0.371 [+0.122, +0.618] better
+   0-point scenes, %            -0.469 [-0.745, -0.201] better
+   direction                    +0.321 [+0.148, +0.51] better
+   turn command                 -0.27 [-0.616, +0.028]
+   off the human at 2 s, m      -0.027 [-0.039, -0.013] better
+   off the human at 4 s, m      -0.06 [-0.094, -0.023] better
+   off the human at 6 s, m      -0.119 [-0.195, -0.038] better
+   PDMS, sg-one-north           +0.93 [+0.32, +1.45] better
+   PDMS, us-ma-boston           +0.219 [-0.236, +0.653]
+   PDMS, us-nv-las-vegas-strip  +0.153 [-0.12, +0.449]
+   PDMS, us-pa-pittsburgh-hazelwood +0.529 [-0.075, +1.12]
+   PDMS, left                   +0.57 [+0.086, +1.06] better
+   PDMS, straight               +0.219 [-0.022, +0.453]
+   PDMS, right                  +0.836 [+0.22, +1.44] better
+   PDMS, under 2 m/s            +0.259 [-0.177, +0.768]
+   PDMS, 2 to 6                 +0.332 [-0.006, +0.628]
+   PDMS, 6 to 10                +0.462 [+0.021, +0.887] better
+   PDMS, over 10                +0.489 [-0.357, +1.57]
+== B minus TfB
+   NC                           +0.025 [-0.073, +0.115]
+   DAC                          +0.173 [+0.036, +0.298] better
+   TTC                          +0.152 [-0.012, +0.321]
+   C                            -0.008 [-0.028, +0]
+   EP                           -0.232 [-0.378, -0.1] WORSE
+   PDMS                         +0.069 [-0.096, +0.211]
+   0-point scenes, %            -0.189 [-0.336, -0.023] better
+   direction                    +0.171 [+0.065, +0.292] better
+   turn command                 -0.147 [-0.335, +0.045]
+   off the human at 2 s, m      -0.045 [-0.057, -0.034] better
+   off the human at 4 s, m      -0.052 [-0.076, -0.026] better
+   off the human at 6 s, m      -0.038 [-0.088, +0.014]
+   PDMS, sg-one-north           +0.425 [+0.042, +0.778] better
+   PDMS, us-ma-boston           +0.139 [-0.094, +0.379]
+   PDMS, us-nv-las-vegas-strip  -0.155 [-0.362, +0.051]
+   PDMS, us-pa-pittsburgh-hazelwood +0.053 [-0.422, +0.409]
+   PDMS, left                   +0.121 [-0.247, +0.528]
+   PDMS, straight               +0.008 [-0.158, +0.177]
+   PDMS, right                  +0.298 [-0.139, +0.767]
+   PDMS, under 2 m/s            +0.015 [-0.334, +0.388]
+   PDMS, 2 to 6                 +0.048 [-0.144, +0.262]
+   PDMS, 6 to 10                +0.212 [-0.053, +0.491]
+   PDMS, over 10                -0.267 [-1.05, +0.48]
+== P minus Tf0
+   NC                           +0.084 [-0.119, +0.286]
+   DAC                          +0.313 [-0.042, +0.663]
+   TTC                          +0.832 [+0.426, +1.3] better
+   C                            -0.008 [-0.025, +0]
+   EP                           +1.94 [+1.02, +2.87] better
+   PDMS                         +1.35 [+0.859, +1.84] better
+   0-point scenes, %            -0.399 [-0.802, -0.013] better
+   direction                    -0.247 [-0.625, +0.118]
+   turn command                 -0.515 [-1.26, +0.235]
+   off the human at 2 s, m      +0.578 [+0.504, +0.655] WORSE
+   off the human at 4 s, m      +1.66 [+1.35, +1.97] WORSE
+   off the human at 6 s, m      +3.43 [+2.75, +4.17] WORSE
+   PDMS, sg-one-north           +3.78 [+2.82, +4.53] better
+   PDMS, us-ma-boston           +0.799 [-0.208, +1.64]
+   PDMS, us-nv-las-vegas-strip  +0.46 [-0.166, +0.999]
+   PDMS, us-pa-pittsburgh-hazelwood +1.79 [+0.927, +2.8] better
+   PDMS, left                   +2.02 [+1.24, +2.87] better
+   PDMS, straight               +0.985 [+0.396, +1.58] better
+   PDMS, right                  +2.19 [+0.929, +3.29] better
+   PDMS, under 2 m/s            +0.962 [+0.468, +1.48] better
+   PDMS, 2 to 6                 +0.953 [+0.266, +1.59] better
+   PDMS, 6 to 10                +2.31 [+1.46, +3.13] better
+   PDMS, over 10                +0.535 [-1.03, +2.04]
+== B minus Tf0
+   NC                           +0.175 [+0.038, +0.324] better
+   DAC                          +0.387 [+0.129, +0.666] better
+   TTC                          +0.959 [+0.588, +1.39] better
+   C                            -0.016 [-0.043, +0]
+   EP                           +1.5 [+0.926, +2.12] better
+   PDMS                         +1.27 [+0.935, +1.63] better
+   0-point scenes, %            -0.548 [-0.869, -0.255] better
+   direction                    +0.255 [-0.033, +0.578]
+   turn command                 +1.45 [+0.966, +2] better
+   off the human at 2 s, m      +0.234 [+0.185, +0.284] WORSE
+   off the human at 4 s, m      +0.579 [+0.394, +0.776] WORSE
+   off the human at 6 s, m      +1.03 [+0.636, +1.44] WORSE
+   PDMS, sg-one-north           +2.92 [+2.22, +3.7] better
+   PDMS, us-ma-boston           +0.983 [+0.371, +1.53] better
+   PDMS, us-nv-las-vegas-strip  +0.642 [+0.321, +0.978] better
+   PDMS, us-pa-pittsburgh-hazelwood +1.47 [+0.673, +2.36] better
+   PDMS, left                   +1.65 [+0.989, +2.41] better
+   PDMS, straight               +1.01 [+0.656, +1.38] better
+   PDMS, right                  +1.98 [+1.07, +2.79] better
+   PDMS, under 2 m/s            +0.64 [+0.185, +1.1] better
+   PDMS, 2 to 6                 +1.32 [+0.874, +1.75] better
+   PDMS, 6 to 10                +1.74 [+1.19, +2.3] better
+   PDMS, over 10                +0.828 [-0.668, +2.31]
+== P minus planner
+   NC                           +1.44 [+0.96, +1.96] better
+   DAC                          +4.44 [+3.33, +5.61] better
+   TTC                          +3.45 [+2.64, +4.34] better
+   C                            -0.008 [-0.025, +0]
+   EP                           +10.4 [+8.58, +12.2] better
+   PDMS                         +8.36 [+7.03, +9.65] better
+   0-point scenes, %            -5.57 [-6.72, -4.42] better
+   direction                    -0.041 [-0.451, +0.401]
+   turn command                 +5.15 [+3.99, +6.42] better
+   off the human at 2 s, m      +0.671 [+0.576, +0.77] WORSE
+   off the human at 4 s, m      +1.97 [+1.59, +2.38] WORSE
+   off the human at 6 s, m      +3.99 [+3.16, +4.88] WORSE
+   PDMS, sg-one-north           +14.8 [+12.1, +17.8] better
+   PDMS, us-ma-boston           +7.14 [+5.25, +8.87] better
+   PDMS, us-nv-las-vegas-strip  +4.61 [+3.46, +5.68] better
+   PDMS, us-pa-pittsburgh-hazelwood +11.4 [+8.34, +15.2] better
+   PDMS, left                   +12.9 [+10.7, +15.8] better
+   PDMS, straight               +6.1 [+4.88, +7.35] better
+   PDMS, right                  +12.7 [+10.1, +15.4] better
+   PDMS, under 2 m/s            +6.5 [+5.01, +7.97] better
+   PDMS, 2 to 6                 +9.45 [+7.62, +11.2] better
+   PDMS, 6 to 10                +9.35 [+7.5, +11.5] better
+   PDMS, over 10                +3.84 [+0.665, +7.58] better
+== B minus planner
+   NC                           +1.53 [+1.1, +2.04] better
+   DAC                          +4.52 [+3.46, +5.63] better
+   TTC                          +3.58 [+2.73, +4.48] better
+   C                            -0.016 [-0.043, +0]
+   EP                           +9.94 [+8.44, +11.5] better
+   PDMS                         +8.27 [+7.08, +9.47] better
+   0-point scenes, %            -5.71 [-6.8, -4.66] better
+   direction                    +0.461 [+0.131, +0.827] better
+   turn command                 +7.12 [+5.8, +8.44] better
+   off the human at 2 s, m      +0.328 [+0.257, +0.401] WORSE
+   off the human at 4 s, m      +0.894 [+0.615, +1.18] WORSE
+   off the human at 6 s, m      +1.6 [+1.03, +2.19] WORSE
+   PDMS, sg-one-north           +13.9 [+11.6, +16.9] better
+   PDMS, us-ma-boston           +7.33 [+5.71, +8.87] better
+   PDMS, us-nv-las-vegas-strip  +4.79 [+3.75, +5.85] better
+   PDMS, us-pa-pittsburgh-hazelwood +11.1 [+8.31, +14.6] better
+   PDMS, left                   +12.6 [+10.4, +15.3] better
+   PDMS, straight               +6.13 [+5.11, +7.21] better
+   PDMS, right                  +12.4 [+10.1, +15] better
+   PDMS, under 2 m/s            +6.18 [+4.62, +7.65] better
+   PDMS, 2 to 6                 +9.82 [+8.25, +11.4] better
+   PDMS, 6 to 10                +8.78 [+7.13, +10.7] better
+   PDMS, over 10                +4.13 [+1.02, +7.94] better
+== B minus P
+   NC                           +0.091 [-0.021, +0.219]
+   DAC                          +0.074 [-0.096, +0.269]
+   TTC                          +0.128 [-0.089, +0.338]
+   C                            -0.008 [-0.039, +0.017]
+   EP                           -0.433 [-0.834, -0.03] WORSE
+   PDMS                         -0.083 [-0.325, +0.189]
+   0-point scenes, %            -0.148 [-0.382, +0.052]
+   direction                    +0.502 [+0.311, +0.695] better
+   turn command                 +1.96 [+1.37, +2.61] better
+   off the human at 2 s, m      -0.343 [-0.374, -0.314] better
+   off the human at 4 s, m      -1.08 [-1.21, -0.948] better
+   off the human at 6 s, m      -2.4 [-2.74, -2.08] better
+   PDMS, sg-one-north           -0.862 [-1.42, -0.16] WORSE
+   PDMS, us-ma-boston           +0.184 [-0.236, +0.686]
+   PDMS, us-nv-las-vegas-strip  +0.181 [-0.14, +0.592]
+   PDMS, us-pa-pittsburgh-hazelwood -0.322 [-0.706, +0.17]
+   PDMS, left                   -0.365 [-0.79, +0.032]
+   PDMS, straight               +0.03 [-0.329, +0.387]
+   PDMS, right                  -0.216 [-0.776, +0.401]
+   PDMS, under 2 m/s            -0.322 [-0.667, +0.011]
+   PDMS, 2 to 6                 +0.364 [+0.021, +0.775] better
+   PDMS, 6 to 10                -0.568 [-1.07, -0.012] WORSE
+   PDMS, over 10                +0.293 [-0.659, +1.32]
+== P against Tf0 in the same form, nts0 | 39 rows; status {'STRATEGIC': 'PARTIAL', 'LONGITUDINAL': 'COMPUTED', 'LATERAL': 'COMPUTED', 'TACTICAL': 'COMPUTED'}
+         /STRATEGIC/metrics/s_dec_adherent_turn_active -0.0027 [-0.006, +0.0002] n 4076
+  better /STRATEGIC/metrics/s_goal_endpoint_error_m +0.0601 [+0.0233, +0.0933] n 12146
+         /STRATEGIC/descriptive/s_goal_lateral_offset_m -0.0427 [-0.0576, -0.0265] n 12146
+         /STRATEGIC/descriptive/s_goal_route_progress_token_ratio -0.0149 [-0.0176, -0.0123] n 11946
+  better /LONGITUDINAL/metrics/target_speed_error +0.0199 [+0.003, +0.0365] n 12146
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/headway_min_m -0.0307 [-0.0744, +0.0104] n 5815
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/time_gap_min_s -0.008 [-0.0231, +0.0068] n 5338
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/min_ttc_s +0.0865 [-0.0208, +0.184] n 5815
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/tg2_s +0.0743 [+0.0439, +0.111] n 4032
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/headway_min_m +0.0317 [-0.0366, +0.101] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/time_gap_min_s +0.0143 [-0.0065, +0.0448] n 347
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/min_ttc_s +0.1176 [-0.277, +0.503] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/tg2_s +0.0948 [+0.0222, +0.192] n 337
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/headway_min_m -0.007 [-0.14, +0.118] n 741
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/time_gap_min_s -0.0002 [-0.022, +0.0207] n 720
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/min_ttc_s +0.2164 [-0.0083, +0.449] n 741
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/tg2_s +0.0492 [-0.0105, +0.111] n 687
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/headway_min_m -0.1895 [-0.306, -0.0811] n 1397
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/time_gap_min_s -0.0441 [-0.0828, -0.0027] n 1321
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/min_ttc_s -0.0846 [-0.341, +0.172] n 1397
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/tg2_s +0.1293 [+0.0446, +0.236] n 829
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/headway_min_m -0.0081 [-0.0923, +0.0725] n 1852
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/time_gap_min_s -0.002 [-0.0301, +0.0237] n 1740
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/min_ttc_s +0.0055 [-0.256, +0.231] n 1852
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/tg2_s +0.0622 [+0.0141, +0.117] n 959
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/headway_min_m +0.0373 [-0.0153, +0.0995] n 1030
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/time_gap_min_s +0.0112 [-0.0389, +0.0516] n 784
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/min_ttc_s +0.1254 [-0.0592, +0.311] n 1030
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/tg2_s +0.0603 [-0.0307, +0.162] n 825
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/headway_min_m +0.1303 [+0.0013, +0.243] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/time_gap_min_s +0.0125 [-0.0096, +0.0315] n 426
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/min_ttc_s +0.6424 [+0.335, +0.962] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/tg2_s +0.044 [-0.0524, +0.129] n 395
+  better /LATERAL/metrics/cross_track_error +0.0495 [+0.0366, +0.0628] n 12146
+         /LATERAL/metrics/heading_error +0.1976 [-0.213, +0.616] n 12146
+  better /LATERAL/metrics/yaw_rate_error +0.001 [+0.0004, +0.0015] n 12146
+         /LATERAL/metrics/curvature_error +0.0003 [-0, +0.0006] n 12146
+  better /TACTICAL/metrics/lateral_decision +0.9386 [+0.564, +1.32] n 12146
+         /TACTICAL/metrics/longitudinal_decision +0 [-0.113, +0.108] n 12146
+== B against Tf0 in the same form, nts0 | 39 rows; status {'STRATEGIC': 'PARTIAL', 'LONGITUDINAL': 'COMPUTED', 'LATERAL': 'COMPUTED', 'TACTICAL': 'COMPUTED'}
+         /STRATEGIC/metrics/s_dec_adherent_turn_active -0.0012 [-0.0032, +0.0005] n 4076
+  better /STRATEGIC/metrics/s_goal_endpoint_error_m +0.0509 [+0.0249, +0.0741] n 12146
+         /STRATEGIC/descriptive/s_goal_lateral_offset_m -0.0326 [-0.0482, -0.0175] n 12146
+         /STRATEGIC/descriptive/s_goal_route_progress_token_ratio -0.0127 [-0.0149, -0.0107] n 11946
+         /LONGITUDINAL/metrics/target_speed_error -0.0001 [-0.0101, +0.0106] n 12146
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/headway_min_m +0.0224 [-0.0105, +0.0556] n 5858
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/time_gap_min_s +0.0054 [-0.0075, +0.0179] n 5375
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/min_ttc_s +0.1511 [+0.0601, +0.245] n 5858
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/tg2_s +0.0905 [+0.0713, +0.113] n 4107
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/headway_min_m +0.0674 [+0.0227, +0.115] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/time_gap_min_s +0.0324 [+0.0046, +0.0579] n 347
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/min_ttc_s +0.3319 [+0.0877, +0.631] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/tg2_s +0.0883 [+0.0493, +0.133] n 340
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/headway_min_m +0.0143 [-0.0877, +0.105] n 741
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/time_gap_min_s +0.0007 [-0.0224, +0.0198] n 720
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/min_ttc_s +0.2348 [+0.125, +0.346] n 741
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/tg2_s +0.0739 [+0.0414, +0.116] n 688
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/headway_min_m -0.0334 [-0.0964, +0.0413] n 1414
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/time_gap_min_s -0.004 [-0.0281, +0.0217] n 1337
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/min_ttc_s -0.0083 [-0.183, +0.166] n 1414
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/tg2_s +0.0898 [+0.044, +0.136] n 867
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/headway_min_m +0.0308 [-0.0398, +0.0906] n 1875
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/time_gap_min_s +0.0042 [-0.0265, +0.0318] n 1761
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/min_ttc_s +0.107 [-0.101, +0.328] n 1875
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/tg2_s +0.1018 [+0.0491, +0.146] n 977
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/headway_min_m +0.0182 [-0.0141, +0.0453] n 1033
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/time_gap_min_s +0.0038 [-0.0045, +0.0109] n 784
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/min_ttc_s +0.1175 [+0.0187, +0.23] n 1033
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/tg2_s +0.0955 [+0.0381, +0.192] n 814
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/headway_min_m +0.1543 [+0.0557, +0.243] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/time_gap_min_s +0.0286 [+0.0146, +0.0436] n 426
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/min_ttc_s +0.6473 [+0.309, +0.986] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/tg2_s +0.0851 [+0.0518, +0.129] n 421
+  better /LATERAL/metrics/cross_track_error +0.0349 [+0.0229, +0.0471] n 12146
+         /LATERAL/metrics/heading_error +0.1674 [-0.236, +0.534] n 12146
+  better /LATERAL/metrics/yaw_rate_error +0.0007 [+0.0003, +0.001] n 12146
+         /LATERAL/metrics/curvature_error +0.0001 [-0.0001, +0.0003] n 12146
+  better /TACTICAL/metrics/lateral_decision +0.5516 [+0.266, +0.846] n 12146
+         /TACTICAL/metrics/longitudinal_decision -0.0082 [-0.0989, +0.0729] n 12146
+== B against Tf0 in the same form, nts1 | 39 rows; status {'STRATEGIC': 'PARTIAL', 'LONGITUDINAL': 'COMPUTED', 'LATERAL': 'COMPUTED', 'TACTICAL': 'COMPUTED'}
+         /STRATEGIC/metrics/s_dec_adherent_turn_active -0.0017 [-0.0038, +0.0002] n 4076
+  better /STRATEGIC/metrics/s_goal_endpoint_error_m +0.052 [+0.0243, +0.0767] n 12146
+         /STRATEGIC/descriptive/s_goal_lateral_offset_m -0.0319 [-0.0455, -0.018] n 12146
+         /STRATEGIC/descriptive/s_goal_route_progress_token_ratio -0.0127 [-0.0147, -0.0107] n 11946
+         /LONGITUDINAL/metrics/target_speed_error +0.001 [-0.0103, +0.0122] n 12146
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/headway_min_m +0.009 [-0.0282, +0.0419] n 5873
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/time_gap_min_s +0.0033 [-0.0084, +0.0144] n 5389
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/min_ttc_s +0.1041 [+0.0031, +0.208] n 5873
+         /LONGITUDINAL/distance_keeping/slices/all_lead_tokens/metrics/tg2_s +0.0807 [+0.0591, +0.105] n 4108
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/headway_min_m +0.0071 [-0.0315, +0.05] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/time_gap_min_s +0.0131 [-0.0003, +0.032] n 347
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/min_ttc_s +0.0259 [-0.31, +0.292] n 360
+         /LONGITUDINAL/distance_keeping/slices/a_steady/metrics/tg2_s +0.0415 [+0.0141, +0.0793] n 345
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/headway_min_m -0.0217 [-0.125, +0.0642] n 740
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/time_gap_min_s -0.0035 [-0.0236, +0.0123] n 719
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/min_ttc_s +0.1343 [-0.0161, +0.29] n 740
+         /LONGITUDINAL/distance_keeping/slices/b_braking/metrics/tg2_s +0.0534 [+0.0322, +0.078] n 688
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/headway_min_m -0.058 [-0.12, +0.0024] n 1416
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/time_gap_min_s -0.0081 [-0.0322, +0.017] n 1338
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/min_ttc_s -0.0381 [-0.228, +0.143] n 1416
+         /LONGITUDINAL/distance_keeping/slices/c_stopped_queue/metrics/tg2_s +0.0802 [+0.0476, +0.116] n 868
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/headway_min_m +0.0415 [-0.0339, +0.111] n 1887
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/time_gap_min_s +0.0071 [-0.0174, +0.0296] n 1772
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/min_ttc_s +0.1177 [-0.127, +0.377] n 1887
+         /LONGITUDINAL/distance_keeping/slices/d_cut_in/metrics/tg2_s +0.1002 [+0.0424, +0.155] n 970
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/headway_min_m +0.0336 [-0.0002, +0.0692] n 1035
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/time_gap_min_s +0.0072 [-0.0043, +0.019] n 787
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/min_ttc_s +0.1244 [+0.0062, +0.235] n 1035
+         /LONGITUDINAL/distance_keeping/slices/e_leaving/metrics/tg2_s +0.1069 [+0.0469, +0.193] n 818
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/headway_min_m +0.0821 [-0.0597, +0.199] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/time_gap_min_s +0.0187 [+0.0002, +0.0352] n 426
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/min_ttc_s +0.4725 [+0.0967, +0.9] n 435
+         /LONGITUDINAL/distance_keeping/slices/f_unlabelled/metrics/tg2_s +0.0628 [+0.0342, +0.099] n 419
+  better /LATERAL/metrics/cross_track_error +0.0346 [+0.0228, +0.0467] n 12146
+         /LATERAL/metrics/heading_error -0.1359 [-0.507, +0.241] n 12146
+  better /LATERAL/metrics/yaw_rate_error +0.0007 [+0.0003, +0.0011] n 12146
+         /LATERAL/metrics/curvature_error +0.0001 [-0.0001, +0.0003] n 12146
+  better /TACTICAL/metrics/lateral_decision +0.5846 [+0.295, +0.862] n 12146
+         /TACTICAL/metrics/longitudinal_decision -0.0412 [-0.12, +0.0342] n 12146
+ZZTPNTREAD Tp0 controls fine | ALONE BETTER: YES | ALONE HOLDS: YES [0.371, 0.122, 0.618] | ALL PLANS BETTER: NO [0.069, -0.096, 0.211] | levels 93.472 and 93.388

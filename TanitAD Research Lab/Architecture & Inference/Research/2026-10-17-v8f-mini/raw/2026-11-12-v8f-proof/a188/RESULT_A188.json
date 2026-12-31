@@ -1,0 +1,998 @@
+{
+ "card": "PREREG_V8F_PROOF_ADD188 (frozen)",
+ "tier": "A3/A4 T0 (world-model diagnostics on logged frames, never driving performance); families T1-kin/hb0.2; headway T1-kin",
+ "card_name": "R1-CARRY",
+ "card_name_why": "bars 1, 2 and 3 pass",
+ "card_name_detail": {
+  "rows_state": {
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": false,
+   "5": true
+  },
+  "cost": {
+   "replicated_cells": [],
+   "undecided_cells": [],
+   "cost": {
+    "incomplete_pairs": [],
+    "unlisted_cell_possible": false
+   }
+  },
+  "single_pair_costs": {
+   "C0R1Bb_s0": [],
+   "C0R1Bc_s0": [
+    "LATERAL:curvature_mae_1pm",
+    "LATERAL:yaw_rate_mae_degps"
+   ]
+  },
+  "row": 3,
+  "next_lever": "R1 enters the world-model recipe of the scaled-run candidate; then the lead: a distance reader that is not confounded with speed, and the lead-distance encoder's integration"
+ },
+ "pending": false,
+ "inputs": {
+  "controls_ok": {
+   "C0R1Bb_s0": true,
+   "C0R1Bc_s0": true
+  },
+  "bar5": true,
+  "bars": {
+   "b1": true,
+   "b2": true,
+   "b3": true
+  },
+  "d6": {
+   "C0R1Bb_s0": 0.054391246261248805,
+   "C0R1Bc_s0": 0.014988137394982282
+  },
+  "cells": {
+   "C0R1Bb_s0": {
+    "complete": true,
+    "worse": []
+   },
+   "C0R1Bc_s0": {
+    "complete": true,
+    "worse": [
+     "LATERAL:curvature_mae_1pm",
+     "LATERAL:yaw_rate_mae_degps"
+    ]
+   }
+  }
+ },
+ "estimator": "paired per-anchor clip-cluster bootstrap over the 141 eval clips, B 2,000, one weight matrix for every arm and pair, interval = percentiles 2.5 / 97.5 (perclip_a188.py); families paired episode-cluster bootstrap B 2,000 (read_acfam_a188.py)",
+ "bars": {
+  "bar1": {
+   "pass": true,
+   "D6": {
+    "C0R1Bb_s0": 0.054391246261248805,
+    "C0R1Bc_s0": 0.014988137394982282
+   },
+   "D6_interval": {
+    "C0R1Bb_s0": [
+     0.016396255448454477,
+     0.0878706841094972
+    ],
+    "C0R1Bc_s0": [
+     -0.025915239678362637,
+     0.05831699385761868
+    ]
+   },
+   "mean_D6": 0.03468969182811554,
+   "mean_interval": [
+    0.008816204646923387,
+    0.06344486278145418
+   ],
+   "rule": "D6 > 0 on both pairs and the 2.5th percentile of the mean of the two pairs above 0"
+  },
+  "bar2": {
+   "pass": true,
+   "D2": {
+    "C0R1Bb_s0": 0.0247198051828601,
+    "C0R1Bc_s0": 0.0038325650409543055
+   },
+   "interval": {
+    "C0R1Bb_s0": [
+     -0.002062454173034747,
+     0.048923816390368906
+    ],
+    "C0R1Bc_s0": [
+     -0.022478863406006473,
+     0.031721052541508046
+    ]
+   },
+   "separated_below": {
+    "C0R1Bb_s0": false,
+    "C0R1Bc_s0": false
+   }
+  },
+  "bar3": {
+   "pass": true,
+   "D_slope": {
+    "C0R1Bb_s0": 0.0854913290296575,
+    "C0R1Bc_s0": 0.07378292587697927
+   },
+   "interval": {
+    "C0R1Bb_s0": [
+     0.07705844258655843,
+     0.09314115543517934
+    ],
+    "C0R1Bc_s0": [
+     0.06364202308779826,
+     0.08380987198392843
+    ]
+   },
+   "separated_below": {
+    "C0R1Bb_s0": false,
+    "C0R1Bc_s0": false
+   },
+   "arm_control_slopes": {
+    "C0R1Bb_s0": [
+     0.504783739032107,
+     0.41929241000244954
+    ],
+    "C0R1Bc_s0": [
+     0.481457490467372,
+     0.40767456459039275
+    ]
+   }
+  }
+ },
+ "bar4_family_cost": {
+  "C0R1Bb_s0": {
+   "complete": true,
+   "worse": []
+  },
+  "C0R1Bc_s0": {
+   "complete": true,
+   "worse": [
+    "LATERAL:curvature_mae_1pm",
+    "LATERAL:yaw_rate_mae_degps"
+   ]
+  }
+ },
+ "bar5": {
+  "pass": true,
+  "D": -0.400654736082794,
+  "interval": [
+   -0.5389516399555281,
+   -0.2684031352640904
+  ],
+  "card_point_value": -0.4
+ },
+ "pair_rows": {
+  "C0R1Bb_s0": {
+   "A3|speed|k5": {
+    "arm": 0.12492159288659122,
+    "control": 0.10020178770373112,
+    "D": 0.0247198051828601,
+    "interval": [
+     -0.002062454173034747,
+     0.048923816390368906
+    ],
+    "n": 5773
+   },
+   "A3|speed|k15": {
+    "arm": 0.31276753012031067,
+    "control": 0.25837628385906186,
+    "D": 0.054391246261248805,
+    "interval": [
+     0.016396255448454477,
+     0.0878706841094972
+    ],
+    "n": 4363
+   },
+   "A3|lead_gap|k5": {
+    "arm": 0.012248510277028002,
+    "control": 0.012864802887995297,
+    "D": -0.000616292610967295,
+    "interval": [
+     -0.016252005307772675,
+     0.01611274926511935
+    ],
+    "n": 1797
+   },
+   "A3|lead_gap|k15": {
+    "arm": 0.045154397989268236,
+    "control": 0.02403150046342628,
+    "D": 0.021122897525841955,
+    "interval": [
+     -0.01529575931673523,
+     0.05940327024950738
+    ],
+    "n": 1257
+   },
+   "A4|speed": {
+    "arm": 0.504783739032107,
+    "control": 0.41929241000244954,
+    "D": 0.0854913290296575,
+    "interval": [
+     0.07705844258655843,
+     0.09314115543517934
+    ],
+    "n": 5773
+   },
+   "A4|lead_gap": {
+    "arm": -1.4242256250207632,
+    "control": -1.2412946970209207,
+    "D": -0.18293092799984256,
+    "interval": [
+     -0.2099317784001707,
+     -0.15802118862591763
+    ],
+    "n": 2067
+   }
+  },
+  "C0R1Bc_s0": {
+   "A3|speed|k5": {
+    "arm": 0.10919256817527923,
+    "control": 0.10536000313432492,
+    "D": 0.0038325650409543055,
+    "interval": [
+     -0.022478863406006473,
+     0.031721052541508046
+    ],
+    "n": 5773
+   },
+   "A3|speed|k15": {
+    "arm": 0.28877800520422503,
+    "control": 0.27378986780924275,
+    "D": 0.014988137394982282,
+    "interval": [
+     -0.025915239678362637,
+     0.05831699385761868
+    ],
+    "n": 4363
+   },
+   "A3|lead_gap|k5": {
+    "arm": 0.00914065274199638,
+    "control": 0.014071346628436343,
+    "D": -0.004930693886439963,
+    "interval": [
+     -0.018568491261262025,
+     0.008197716457464779
+    ],
+    "n": 1797
+   },
+   "A3|lead_gap|k15": {
+    "arm": 0.07296080792383042,
+    "control": 0.07144557852369471,
+    "D": 0.0015152294001357092,
+    "interval": [
+     -0.03298273758711305,
+     0.03731500822160005
+    ],
+    "n": 1257
+   },
+   "A4|speed": {
+    "arm": 0.481457490467372,
+    "control": 0.40767456459039275,
+    "D": 0.07378292587697927,
+    "interval": [
+     0.06364202308779826,
+     0.08380987198392843
+    ],
+    "n": 5773
+   },
+   "A4|lead_gap": {
+    "arm": -1.3726610785492965,
+    "control": -1.279121336082102,
+    "D": -0.09353974246719443,
+    "interval": [
+     -0.11518731907085297,
+     -0.07189469094373672
+    ],
+    "n": 2067
+   }
+  }
+ },
+ "bar5_rows": {
+  "A3|speed|k5": {
+   "arm": 0.025770166095471114,
+   "control": 0.10020178770373112,
+   "D": -0.07443162160826,
+   "interval": [
+    -0.12890418062374698,
+    -0.027772640787530837
+   ],
+   "n": 5773
+  },
+  "A3|speed|k15": {
+   "arm": -0.14227845222373214,
+   "control": 0.25837628385906186,
+   "D": -0.400654736082794,
+   "interval": [
+    -0.5389516399555281,
+    -0.2684031352640904
+   ],
+   "n": 4363
+  },
+  "A3|lead_gap|k5": {
+   "arm": -0.0079797609051524,
+   "control": 0.012864802887995297,
+   "D": -0.020844563793147697,
+   "interval": [
+    -0.0769258971099678,
+    0.02290296839661515
+   ],
+   "n": 1797
+  },
+  "A3|lead_gap|k15": {
+   "arm": -0.13855425237957109,
+   "control": 0.02403150046342628,
+   "D": -0.16258575284299737,
+   "interval": [
+    -0.37604085584216335,
+    0.030625065948406634
+   ],
+   "n": 1257
+  },
+  "A4|speed": {
+   "arm": 0.011496517272510946,
+   "control": 0.41929241000244954,
+   "D": -0.4077958927299386,
+   "interval": [
+    -0.43247445704145465,
+    -0.38220971231182593
+   ],
+   "n": 5773
+  },
+  "A4|lead_gap": {
+   "arm": 0.20384394707051645,
+   "control": -1.2412946970209207,
+   "D": 1.445138644091437,
+   "interval": [
+    1.3079735314860732,
+    1.5831153318457851
+   ],
+   "n": 2067
+  }
+ },
+ "controls": {
+  "run": {
+   "C0R0Bc_s0": {
+    "present": true,
+    "selfcheck_declared_vs_built_PASS": true,
+    "glive_terms_finite": true,
+    "PASS_json_pass": true,
+    "run_record_argv_equals_PASS": true,
+    "PASS_binds_tree_and_cache_equal_to_parent_C0R0B_s0": true,
+    "init_step0_applied_no_mismatch": true,
+    "dagger_p_zero": true,
+    "no_act_cons_key_in_selfcheck": true,
+    "no_act_cons_key_in_logged_rows": true,
+    "built_rollout_lengths_are_1_1_1_or_absent": true,
+    "checkpoint_cfg_rollout_lengths_equal_1_1_1": true,
+    "PASS": true
+   },
+   "C0R1Bb_s0": {
+    "present": true,
+    "selfcheck_declared_vs_built_PASS": true,
+    "glive_terms_finite": true,
+    "PASS_json_pass": true,
+    "run_record_argv_equals_PASS": true,
+    "PASS_binds_tree_and_cache_equal_to_parent_C0R0Bb_s0": true,
+    "init_step0_applied_no_mismatch": true,
+    "dagger_p_zero": true,
+    "no_act_cons_key_in_selfcheck": true,
+    "no_act_cons_key_in_logged_rows": true,
+    "built_rollout_lengths_equal_10_7_3": true,
+    "checkpoint_cfg_rollout_lengths_equal_10_7_3": true,
+    "PASS": true
+   },
+   "C0R1Bc_s0": {
+    "present": true,
+    "selfcheck_declared_vs_built_PASS": true,
+    "glive_terms_finite": true,
+    "PASS_json_pass": true,
+    "run_record_argv_equals_PASS": true,
+    "PASS_binds_tree_and_cache_equal_to_parent_C0R0Bc_s0": true,
+    "init_step0_applied_no_mismatch": true,
+    "dagger_p_zero": true,
+    "no_act_cons_key_in_selfcheck": true,
+    "no_act_cons_key_in_logged_rows": true,
+    "built_rollout_lengths_equal_10_7_3": true,
+    "checkpoint_cfg_rollout_lengths_equal_10_7_3": true,
+    "PASS": true
+   }
+  },
+  "argv_audit": {
+   "C0R1Bb_s0": {
+    "pass": true,
+    "differing_indices": [
+     7
+    ],
+    "allowed": [
+     7
+    ],
+    "seed_value": "100",
+    "tail": [
+     "--wm-rollout-k",
+     "10",
+     "7",
+     "3"
+    ]
+   },
+   "C0R1Bc_s0": {
+    "pass": true,
+    "differing_indices": [
+     7
+    ],
+    "allowed": [
+     7
+    ],
+    "seed_value": "200",
+    "tail": [
+     "--wm-rollout-k",
+     "10",
+     "7",
+     "3"
+    ]
+   }
+  },
+  "reader_reproduction_1e-6": {
+   "C0R1Bb_s0": true,
+   "C0R1Bc_s0": true,
+   "C0R0Bc_s0": true,
+   "C0R0Bb_s0": true,
+   "V2Eb_s0": true
+  },
+  "reader": {
+   "r1_copylast_exact_zero_per_run": {
+    "C0R0Bc_s0": true,
+    "C0R1Bb_s0": true,
+    "C0R1Bc_s0": true
+   },
+   "c9_zero_offset_all_zero_per_run": {
+    "C0R0Bc_s0": true,
+    "C0R1Bb_s0": true,
+    "C0R1Bc_s0": true
+   },
+   "r3_RH_s0_reread_vs_ADD155": {
+    "max_rel_diff": 0.0,
+    "tolerance": 1e-09,
+    "pass": true
+   }
+  },
+  "ALL_PASS_per_arm": {
+   "C0R1Bb_s0": true,
+   "C0R1Bc_s0": true
+  }
+ },
+ "family_cells_beside": {
+  "C0R1Bb_s0": {
+   "n_cells": 13,
+   "separated_worse": [],
+   "n_abs_D_within_floor": 13,
+   "control_pairs_read": [
+    "CTL C0R0Bb-C0R0B",
+    "CTL C0R0Bc-C0R0B",
+    "CTL C0R0Bc-C0R0Bb"
+   ],
+   "floor_complete": true
+  },
+  "C0R1Bc_s0": {
+   "n_cells": 13,
+   "separated_worse": [
+    {
+     "cell": "LATERAL:curvature_mae_1pm",
+     "D": 0.0031,
+     "interval": [
+      0.0004,
+      0.0059
+     ],
+     "separated_worse": true,
+     "floor_max_abs_D": 0.0134,
+     "abs_D_within_floor": true,
+     "floor_cell_read": true
+    },
+    {
+     "cell": "LATERAL:yaw_rate_mae_degps",
+     "D": 0.136,
+     "interval": [
+      0.0242,
+      0.2629
+     ],
+     "separated_worse": true,
+     "floor_max_abs_D": 0.5362,
+     "abs_D_within_floor": true,
+     "floor_cell_read": true
+    }
+   ],
+   "n_abs_D_within_floor": 13,
+   "control_pairs_read": [
+    "CTL C0R0Bb-C0R0B",
+    "CTL C0R0Bc-C0R0B",
+    "CTL C0R0Bc-C0R0Bb"
+   ],
+   "floor_complete": true
+  }
+ },
+ "single_seed_costs_beside": {
+  "C0R1Bb_s0": [],
+  "C0R1Bc_s0": [
+   {
+    "cell": "LATERAL:curvature_mae_1pm",
+    "D": 0.0031,
+    "interval": [
+     0.0004,
+     0.0059
+    ],
+    "floor_max_abs_D": 0.0134
+   },
+   {
+    "cell": "LATERAL:yaw_rate_mae_degps",
+    "D": 0.136,
+    "interval": [
+     0.0242,
+     0.2629
+    ],
+    "floor_max_abs_D": 0.5362
+   }
+  ]
+ },
+ "A3_cells_L2_L3_beside": {
+  "C0R1Bb_s0": {
+   "L2|k5|speed": {
+    "arm_skill": 0.12492158641334572,
+    "control_skill": 0.10020179693479891,
+    "skill_minus_control": 0.024719789478546805,
+    "arm_ci": [
+     1.2256607519593847,
+     3.576585080995355
+    ],
+    "n": 5773
+   },
+   "L2|k5|lead_gap": {
+    "arm_skill": 0.012248531759938674,
+    "control_skill": 0.012864778392411624,
+    "skill_minus_control": -0.0006162466324729499,
+    "arm_ci": [
+     -23.286797544764294,
+     32.602030474431785
+    ],
+    "n": 1797
+   },
+   "L2|k5|ag1_pos": {
+    "arm_skill": 0.026208595420674663,
+    "control_skill": 0.026990197854305342,
+    "skill_minus_control": -0.0007816024336306793,
+    "arm_ci": [
+     1.6447406667833409,
+     8.034884186719358
+    ],
+    "n": 4138
+   },
+   "L2|k5|lead_closing": {
+    "arm_skill": 0.04584169009284389,
+    "control_skill": 0.039694978370049205,
+    "skill_minus_control": 0.006146711722794684,
+    "arm_ci": [
+     -0.055057709764652414,
+     1.3551967308564081
+    ],
+    "n": 1717
+   },
+   "L2|k15|speed": {
+    "arm_skill": 0.3127675900026431,
+    "control_skill": 0.25837630876220297,
+    "skill_minus_control": 0.054391281240440126,
+    "arm_ci": [
+     4.904972018833992,
+     11.026005207121909
+    ],
+    "n": 4363
+   },
+   "L2|k15|lead_gap": {
+    "arm_skill": 0.045154402215471845,
+    "control_skill": 0.024031428188467485,
+    "skill_minus_control": 0.02112297402700436,
+    "arm_ci": [
+     -74.19231199973306,
+     108.12996457798337
+    ],
+    "n": 1257
+   },
+   "L2|k15|ag1_pos": {
+    "arm_skill": 0.052465239378351014,
+    "control_skill": 0.05456222569085167,
+    "skill_minus_control": -0.0020969863125006594,
+    "arm_ci": [
+     4.175301817383379,
+     16.427035087722977
+    ],
+    "n": 3110
+   },
+   "L2|k15|lead_closing": {
+    "arm_skill": 0.13509313532150447,
+    "control_skill": 0.13436189913778074,
+    "skill_minus_control": 0.0007312361837237269,
+    "arm_ci": [
+     -0.030017236067295488,
+     4.600550287489338
+    ],
+    "n": 1205
+   },
+   "L3|k5|speed": {
+    "arm_skill": 0.2410796786081182,
+    "control_skill": 0.246240496621435,
+    "skill_minus_control": -0.0051608180133168036,
+    "arm_ci": [
+     2.9950620422861234,
+     6.346681339249101
+    ],
+    "n": 5068
+   },
+   "L3|k5|lead_gap": {
+    "arm_skill": 0.05645161208578531,
+    "control_skill": 0.042105353773111864,
+    "skill_minus_control": 0.014346258312673443,
+    "arm_ci": [
+     -13.28025337220251,
+     59.197906077900285
+    ],
+    "n": 1531
+   },
+   "L3|k5|ag1_pos": {
+    "arm_skill": 0.04065805518073329,
+    "control_skill": 0.0412275400004094,
+    "skill_minus_control": -0.0005694848196761138,
+    "arm_ci": [
+     3.844746703301999,
+     11.963615930576127
+    ],
+    "n": 3633
+   },
+   "L3|k5|lead_closing": {
+    "arm_skill": 0.10752715976092142,
+    "control_skill": 0.10312481103866478,
+    "skill_minus_control": 0.004402348722256644,
+    "arm_ci": [
+     0.34720235684819756,
+     2.8398609640639827
+    ],
+    "n": 1463
+   },
+   "L3|k15|speed": {
+    "arm_skill": 0.46653908617159723,
+    "control_skill": 0.48207498067827936,
+    "skill_minus_control": -0.015535894506682135,
+    "arm_ci": [
+     9.837781984987505,
+     22.974518756751788
+    ],
+    "n": 2248
+   },
+   "L3|k15|lead_gap": {
+    "arm_skill": 0.1438867846563857,
+    "control_skill": 0.11976694729629145,
+    "skill_minus_control": 0.024119837360094265,
+    "arm_ci": [
+     -24.499168454873324,
+     204.15491034951114
+    ],
+    "n": 502
+   },
+   "L3|k15|ag1_pos": {
+    "arm_skill": 0.06417918117150789,
+    "control_skill": 0.06925030013909095,
+    "skill_minus_control": -0.005071118967583055,
+    "arm_ci": [
+     4.4521349182177685,
+     22.46643019728166
+    ],
+    "n": 1602
+   },
+   "L3|k15|lead_closing": {
+    "arm_skill": 0.21935233397628973,
+    "control_skill": 0.21692631752180103,
+    "skill_minus_control": 0.0024260164544886997,
+    "arm_ci": [
+     0.2714057541430974,
+     8.140690995526054
+    ],
+    "n": 483
+   }
+  },
+  "C0R1Bc_s0": {
+   "L2|k5|speed": {
+    "arm_skill": 0.10919258127070541,
+    "control_skill": 0.10536007926345181,
+    "skill_minus_control": 0.003832502007253602,
+    "arm_ci": [
+     1.123382945187188,
+     2.9822511546790875
+    ],
+    "n": 5773
+   },
+   "L2|k5|lead_gap": {
+    "arm_skill": 0.009140680978886873,
+    "control_skill": 0.014071357223366054,
+    "skill_minus_control": -0.004930676244479182,
+    "arm_ci": [
+     -24.697696006086446,
+     31.192225194899954
+    ],
+    "n": 1797
+   },
+   "L2|k5|ag1_pos": {
+    "arm_skill": 0.016778276870998865,
+    "control_skill": 0.015623217763037767,
+    "skill_minus_control": 0.0011550591079610983,
+    "arm_ci": [
+     -0.047579052848483766,
+     6.267808549237045
+    ],
+    "n": 4138
+   },
+   "L2|k5|lead_closing": {
+    "arm_skill": 0.023254786294468976,
+    "control_skill": 0.011798963132187756,
+    "skill_minus_control": 0.01145582316228122,
+    "arm_ci": [
+     -0.35879832508512916,
+     0.9838018724837514
+    ],
+    "n": 1717
+   },
+   "L2|k15|speed": {
+    "arm_skill": 0.2887780499699081,
+    "control_skill": 0.27378990617529875,
+    "skill_minus_control": 0.014988143794609332,
+    "arm_ci": [
+     4.121357990985442,
+     10.499189956041588
+    ],
+    "n": 4363
+   },
+   "L2|k15|lead_gap": {
+    "arm_skill": 0.07296077560805281,
+    "control_skill": 0.07144558166945514,
+    "skill_minus_control": 0.0015151939385976698,
+    "arm_ci": [
+     -47.837872063608145,
+     108.04037305344443
+    ],
+    "n": 1257
+   },
+   "L2|k15|ag1_pos": {
+    "arm_skill": 0.036313460456907753,
+    "control_skill": 0.03333768471778653,
+    "skill_minus_control": 0.0029757757391212225,
+    "arm_ci": [
+     1.1089100901920472,
+     13.971448849475037
+    ],
+    "n": 3110
+   },
+   "L2|k15|lead_closing": {
+    "arm_skill": 0.07756633587015216,
+    "control_skill": 0.06593949060095572,
+    "skill_minus_control": 0.01162684526919644,
+    "arm_ci": [
+     -0.5494728934301635,
+     2.8965393598348537
+    ],
+    "n": 1205
+   },
+   "L3|k5|speed": {
+    "arm_skill": 0.24039853992787474,
+    "control_skill": 0.23918927252003053,
+    "skill_minus_control": 0.0012092674078442167,
+    "arm_ci": [
+     3.5902151439670407,
+     6.314276496471569
+    ],
+    "n": 5068
+   },
+   "L3|k5|lead_gap": {
+    "arm_skill": 0.06564766243071374,
+    "control_skill": 0.07468719008682234,
+    "skill_minus_control": -0.009039527656108604,
+    "arm_ci": [
+     -10.476587224858095,
+     63.49074474267686
+    ],
+    "n": 1531
+   },
+   "L3|k5|ag1_pos": {
+    "arm_skill": 0.04191216195824021,
+    "control_skill": 0.04531967314426388,
+    "skill_minus_control": -0.0034075111860236706,
+    "arm_ci": [
+     3.5376645747788147,
+     12.693929299893986
+    ],
+    "n": 3633
+   },
+   "L3|k5|lead_closing": {
+    "arm_skill": 0.093177018686185,
+    "control_skill": 0.09340542997990742,
+    "skill_minus_control": -0.0002284112937224192,
+    "arm_ci": [
+     0.2769925537232658,
+     2.4869843552230826
+    ],
+    "n": 1463
+   },
+   "L3|k15|speed": {
+    "arm_skill": 0.4726079107101473,
+    "control_skill": 0.46231810564170006,
+    "skill_minus_control": 0.010289805068447233,
+    "arm_ci": [
+     9.995405225856716,
+     23.61544391761269
+    ],
+    "n": 2248
+   },
+   "L3|k15|lead_gap": {
+    "arm_skill": 0.1653110446912588,
+    "control_skill": 0.16502884894310166,
+    "skill_minus_control": 0.00028219574815713244,
+    "arm_ci": [
+     -16.24680255274429,
+     213.43935741587327
+    ],
+    "n": 502
+   },
+   "L3|k15|ag1_pos": {
+    "arm_skill": 0.08049522430105249,
+    "control_skill": 0.08800805871047146,
+    "skill_minus_control": -0.007512834409418967,
+    "arm_ci": [
+     8.890253911238482,
+     25.34378650936362
+    ],
+    "n": 1602
+   },
+   "L3|k15|lead_closing": {
+    "arm_skill": 0.1435377086689833,
+    "control_skill": 0.148628601396111,
+    "skill_minus_control": -0.005090892727127705,
+    "arm_ci": [
+     -0.07209003927437796,
+     5.214003662789589
+    ],
+    "n": 483
+   }
+  }
+ },
+ "A4_lead_gap_confounded_beside": {
+  "C0R1Bb_s0": {
+   "label": "CONFOUNDED (ego speed moves the gap reader 1.41 m per m/s; row 280); decides nothing",
+   "arm": -1.4242256250207632,
+   "control": -1.2412946970209207,
+   "D": -0.18293092799984256,
+   "interval": [
+    -0.2099317784001707,
+    -0.15802118862591763
+   ]
+  },
+  "C0R1Bc_s0": {
+   "label": "CONFOUNDED (ego speed moves the gap reader 1.41 m per m/s; row 280); decides nothing",
+   "arm": -1.3726610785492965,
+   "control": -1.279121336082102,
+   "D": -0.09353974246719443,
+   "interval": [
+    -0.11518731907085297,
+    -0.07189469094373672
+   ]
+  }
+ },
+ "six_pairs_and_this_card_beside": {
+  "RKHI_s0-CTL_s0": {
+   "D_2s_L2k5": 0.027401553764683118,
+   "D_6s_L2k15": 0.0758347205522939,
+   "D_12s_L3k15": 0.025075893517761183,
+   "A4_speed_slope_2s": [
+    0.386789579250026,
+    0.42669205561417395
+   ]
+  },
+  "RKHI_s1-CTL_s1": {
+   "D_2s_L2k5": 0.02192463402874334,
+   "D_6s_L2k15": 0.056226668240485056,
+   "D_12s_L3k15": 0.022927982129929303,
+   "A4_speed_slope_2s": [
+    0.3578397811765412,
+    0.4253496767573973
+   ]
+  },
+  "C0R1_s0-C0R0_s0": {
+   "D_2s_L2k5": 0.025413472158459904,
+   "D_6s_L2k15": 0.0641673629118833,
+   "D_12s_L3k15": 0.014795373288210789,
+   "A4_speed_slope_2s": [
+    0.38988178837692616,
+    0.4194394654630982
+   ]
+  },
+  "C0R1_s1-C0R0_s1": {
+   "D_2s_L2k5": 0.02239676360763898,
+   "D_6s_L2k15": 0.06036634508724159,
+   "D_12s_L3k15": 0.01792680465100971,
+   "A4_speed_slope_2s": [
+    0.35656918253390474,
+    0.42662521904996853
+   ]
+  },
+  "RKLO_s0-CTL_s0": {
+   "D_2s_L2k5": 0.012759330532887803,
+   "D_6s_L2k15": 0.029348179609157143,
+   "D_12s_L3k15": 0.008204835833646174,
+   "A4_speed_slope_2s": [
+    0.386789579250026,
+    0.38331317215186705
+   ]
+  },
+  "RKLO_s1-CTL_s1": {
+   "D_2s_L2k5": 0.005846150313036258,
+   "D_6s_L2k15": 0.020044170944740758,
+   "D_12s_L3k15": 0.01063861445653258,
+   "A4_speed_slope_2s": [
+    0.3578397811765412,
+    0.37258560441165356
+   ]
+  },
+  "C0R1Bb_s0-C0R0Bb_s0 (this card)": {
+   "D_2s_L2k5": 0.024719789478546805,
+   "D_6s_L2k15": 0.054391281240440126,
+   "D_12s_L3k15": -0.015535894506682135,
+   "A4_speed_slope_2s": [
+    0.4192924223904423,
+    0.5047837622440965
+   ]
+  },
+  "C0R1Bc_s0-C0R0Bc_s0 (this card)": {
+   "D_2s_L2k5": 0.003832502007253602,
+   "D_6s_L2k15": 0.014988143794609332,
+   "D_12s_L3k15": 0.010289805068447233,
+   "A4_speed_slope_2s": [
+    0.4076745883637152,
+    0.48145752083472465
+   ]
+  }
+ },
+ "headway_beside": {
+  "status": "read",
+  "pairs": {
+   "AC_R1XX_minus_AC_CTRB": {
+    "seeds_read": [
+     0,
+     1
+    ],
+    "n_cells": 11,
+    "verdict_counts": {
+     "OPEN": 11
+    }
+   }
+  }
+ },
+ "wall_time_per_step_beside": {
+  "C0R0Bc_s0": {
+   "seconds": 1478.898742198944,
+   "steps": 3000,
+   "s_per_step": 0.492966247399648
+  },
+  "C0R1Bb_s0": {
+   "seconds": 1783.3433947563171,
+   "steps": 3000,
+   "s_per_step": 0.5944477982521057
+  },
+  "C0R1Bc_s0": {
+   "seconds": 1757.3958172798157,
+   "steps": 3000,
+   "s_per_step": 0.5857986057599386
+  },
+  "C0R0Bb_s0": {
+   "seconds": 1430.686840057373,
+   "steps": 3000,
+   "s_per_step": 0.47689561335245767
+  },
+  "C0R1Bb_s0_ratio_to_control": 1.2464945820601816,
+  "C0R1Bc_s0_ratio_to_control": 1.1883138223965084
+ },
+ "families_file": "C:/Users/Admin/v8proof_reads_a188/fam/read/acfam_a188/READ_ACFAM.json",
+ "headway_file": "C:/Users/Admin/v8proof_reads_a188/fam/read/hw2_a188/RESULT_HEADWAY.json",
+ "machine_stamp": "box 2 (RTX 4060 8 GB), one machine for the two arms and the control C0R0Bc_s0; C0R0Bb_s0 from ADD185 on the same machine",
+ "limits": "One base (RH_s0), two unseen fine-tune seeds, one machine. A gain says the world model predicts the car's own speed better over 6 s; it does not say the car drives better and says nothing about the lead vehicle. The paired clip-cluster interval answers 'another draw of episodes', not 'another training run' (H-ESTIM-SEED-1): the seed floor is read from the control pairs' differences listed beside."
+}

@@ -1,0 +1,105 @@
+{
+ "tier": "T0-style probe on frozen features (labels = NAVSIM PDM metric cache, navtest non-reactive); not a driving number",
+ "estimator": "log-cluster bootstrap B=1000 seed 0",
+ "n_train_tokens": 2089,
+ "n_test_tokens": 6073,
+ "n_train_queries": 66577,
+ "n_test_queries": 218263,
+ "pos_rate_train": {
+  "y_drivable": 0.764498233795166,
+  "y_occupied": 0.26814064383506775
+ },
+ "pos_rate_test": {
+  "y_drivable": 0.6651791930198669,
+  "y_occupied": 0.14576908946037292
+ },
+ "arms": {
+  "A1": {
+   "y_drivable": {
+    "auroc": 0.8474915892471107,
+    "ci95": [
+     0.8320000157392009,
+     0.8623770201833239
+    ]
+   },
+   "y_occupied": {
+    "auroc": 0.7682093198642197,
+    "ci95": [
+     0.7524502913930088,
+     0.7822521653922982
+    ]
+   }
+  },
+  "A1_shuffled": {
+   "y_drivable": {
+    "auroc": 0.5977141222736414,
+    "ci95": null
+   },
+   "y_occupied": {
+    "auroc": 0.54640118582432,
+    "ci95": null
+   }
+  },
+  "DINOv3": {
+   "y_drivable": {
+    "auroc": 0.9376026780499614,
+    "ci95": [
+     0.9277304575482175,
+     0.9467446801748157
+    ]
+   },
+   "y_occupied": {
+    "auroc": 0.7862747622295457,
+    "ci95": [
+     0.7651144693398944,
+     0.8040131609859611
+    ]
+   }
+  },
+  "DINOv3_shuffled": {
+   "y_drivable": {
+    "auroc": 0.5946157715124718,
+    "ci95": null
+   },
+   "y_occupied": {
+    "auroc": 0.5617421728416057,
+    "ci95": null
+   }
+  },
+  "geometry_only": {
+   "y_drivable": {
+    "auroc": 0.6720408673734181,
+    "ci95": [
+     0.6332295535843797,
+     0.7091644431788114
+    ]
+   },
+   "y_occupied": {
+    "auroc": 0.6323466046890033,
+    "ci95": [
+     0.6166320803352795,
+     0.6479682202449166
+    ]
+   }
+  }
+ },
+ "paired_delta_DINOv3_minus_A1": {
+  "y_drivable": {
+   "delta": 0.09011108880285079,
+   "ci95": [
+    0.08032621763545006,
+    0.10032847656436965
+   ],
+   "margin": 0.03
+  },
+  "y_occupied": {
+   "delta": 0.018065442365326034,
+   "ci95": [
+    0.0037841065349661896,
+    0.031680471944529214
+   ],
+   "margin": 0.03
+  }
+ },
+ "reading": "P6 NOT supported: delta < +0.03 or CI includes 0 on >= 1 target: keep A1's trunk"
+}

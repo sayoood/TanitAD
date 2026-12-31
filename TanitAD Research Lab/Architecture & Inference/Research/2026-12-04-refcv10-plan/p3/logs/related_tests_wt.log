@@ -1,0 +1,270 @@
+........................................................................ [  8%]
+.......F..................s............................................. [ 16%]
+........................................................................ [ 24%]
+.....s.ss...s........................................................... [ 32%]
+........................................................................ [ 40%]
+........................................................................ [ 48%]
+........................................................................ [ 56%]
+........................................................................ [ 64%]
+.................................................sssssssss.............. [ 72%]
+........................................................................ [ 81%]
+........................................................................ [ 89%]
+....................s................................................... [ 97%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+__________ test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE __________
+
+tmp_path = WindowsPath('C:/Users/Admin/p3_work/bt/rest/test_P2_every_knob_is_recovera0')
+
+    def test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE(tmp_path):
+        """\u2b50 DERIVED FROM ARGPARSE, ASSERTED BY VALUE. Each knob is set to a
+        distinctive value and must be findable in the seam stamp — so the test
+        survives any renaming of the stamp's keys and cannot be satisfied by a
+        hand-written list that has rotted."""
+        p = t.build_parser()
+        # The enabling context, so a knob under test is never refused for a reason
+        # that has nothing to do with the knob.
+        # \u2b50 WP-D's seam is enabled here for exactly the reason `--agents oracle`
+        # is: `--w-bev-aux` REFUSES without `--bev-aux col|xcol` (a weight with no
+        # head is the `w_agent` defect verbatim — a term stamped into config.json
+        # and silently skipped), so without this the probe would have no admissible
+        # value and would report the knob unstampable for a reason that has nothing
+        # to do with the knob.
+        # \u2b50 WP-B's seam is enabled here for exactly the same reason WP-D's is:
+        # every `--wp-index-*` knob REFUSES under `--wp-index off` (a knob with no
+        # seam is the `w_agent` defect verbatim -- parsed, stamped into
+        # config.json, and silently inert), so without this the probe would find NO
+        # admissible value for `--wp-index-mode` and report the knob unstampable
+        # for a reason that has nothing to do with the knob.
+        base = ["--out", "x", "--arm", "hier", "--image-hw", "256", "640",
+                "--agents", "oracle", "--agent-rig-camera", "nominal",
+                "--agent-join", "j.jsonl",
+                "--bev-aux", "col", "--w-bev-aux", "0.1",
+                "--wp-index", "on"]
+        # \u2b50\u2b50 refcv6 \xa72/\xa76: a PER-KNOB seam, because these two CANNOT live in the
+        # shared `base`. `--w-map` needs `--map-gt-root`, and `--map-gt-root` with
+        # both perception weights at 0 fires the REVERSE refusal (an artifact
+        # named in config.json and read by nothing) -- so putting it in `base`
+        # would make EVERY OTHER knob's probe inadmissible. The requirement is
+        # mutual, and a shared prefix cannot express that.
+        # \u26d4 This is a SEAM table, not the per-knob VALUE table the docstring
+        # forbids: the probe VALUES still come from `cand`, derived from argparse.
+        # \u26a0\ufe0f A REAL per-clip table: `_pin_trainer_cfg` READS the file (that is
+        # `test_P1_extrinsics_source_needs_a_FILE`'s whole point), so a placeholder
+        # path would make this probe fail for a reason that has nothing to do with
+        # the knob -- exactly what `base` exists to prevent.
+        extr = tmp_path / "extr.json"
+        extr.write_text(json.dumps({"c0": {"qx": 0.4957, "qy": -0.5006,
+                                           "qz": 0.5045, "qw": -0.4992,
+                                           "x": 1.7795, "y": -0.0596,
+                                           "z": 1.2531}}), encoding="utf-8")
+        v7lab = tmp_path / "s2_labels_v7.2_probe.jsonl.gz"
+        v7lab.write_bytes(b"")
+        TACV6 = ["--tac-decoder-v6", "--v7-labels", str(v7lab)]
+        # \u26a0\ufe0f `--w-tac-v6` DEFAULTS TO 0.0, and `--tac-decoder-v6` with a zero weight
+        # is refused by name (a decoder built, stamped and given NO gradient — the
+        # `tac_goal_tok_head` defect, 40,284 steps at grad_abs_sum exactly 0.0).
+        # The rows above survive on `TACV6` alone only because the knob under test
+        # SUPPLIES that weight itself; a row whose knob does not must add it.
+        # \u26d4 It is a SEPARATE constant on purpose. Folding it into `TACV6` would put
+        # `--w-tac-v6` twice on the `w_tac_v6` row, where argparse silently keeps the
+        # LAST occurrence — so the probe would be checking whichever value happened
+        # to come second, and a reordering would change what the test asserts
+        # without changing what it reports.
+        TACV6_ON = TACV6 + ["--w-tac-v6", "1.0"]
+        # `--refcv8` with `--agent-join` (in `base`) also REFUSES without the ego-box mask (MM binding item 6), and the
+        # mask file is READ at the pin -- so the REAL shipped list, never a placeholder.
+        R8_ON = ["--refcv8", "--sampler", "ddim", "--anchor-v0-conditioned", "--anchor-control-units", "alat",
+                 "--w-u0", "0.5", "--join-defect-masks",
+                 str(Path(t.__file__).resolve().parents[1] / "tanitad" / "configs" / "refcv8_join_label_defects.json")]
+        R9_AUX = ["--trunk", "timm", "--trunk-frozen-bn", "--map-gt-root", "m", "--agent-rig-camera", "extrinsics",
+                  "--agent-rig-extrinsics", str(extr), "--map-hires", "on", "--map-hires-class-weights", "w.json",
+                  "--w-map-hires", "1.0", "--r9-perc-rig", "--w-box3d", "1.0", "--bev-source", "map_hires_pool", "--join3d", "j3",
+                  "--bev-aux", "off", "--w-bev-aux", "0.0"]
+        seam = {
+            "w_map": ["--trunk", "timm", "--map-gt-root", "m",
+                      "--agent-rig-camera", "extrinsics",
+                      "--agent-rig-extrinsics", str(extr)],
+            "w_box3d": ["--trunk", "timm"],
+            # \u2b50\u2b50 refcv6 \xa74, same shape as \xa76's two above: `--w-tac-v6` REFUSES
+            # without `--tac-decoder-v6` ("a weight with no head is the `w_agent`
+            # defect verbatim"), and every other `--tac-decoder-*` knob is inert
+            # without it too. \u26d4 Without these rows the probe finds NO admissible
+            # value and reports the knob unstampable for a reason that has nothing
+            # to do with the knob -- which is exactly what this table prevents, and
+            # exactly what it did when the §4 wiring landed without them.
+            # \u26a0\ufe0f The chain is TWO deep: `--tac-decoder-v6` itself refuses under the
+            # kin3 vocabulary ("no 22-token tactical goal set, so the decoder's 22
+            # behaviour queries would have no label to learn from"), so the seam
+            # must also pin `--v7-labels`. \u2b50 Both refusals are CORRECT and this
+            # table is the right place to satisfy them — not a reason to weaken
+            # either.
+            "w_tac_v6": TACV6,
+            "tac_decoder_valid_threshold": TACV6,
+            "graft_behaviour_sel": TACV6,
+            # \u2b50\u2b50 refcv7 (`SPEC_REFCV7.md`), the same shape a third time \u2014 and this
+            # row is the one the table was MISSING: MEASURED 2026-09-21 that
+            # `--w-r7-wta` and `--w-r7-scorer` were the ONLY two knobs of 38 with no
+            # admissible probe value, so this test had been RED at the tip and the
+            # two weights were unverified as stampable.
+            # \u26d4 EVERY entry below satisfies a refusal that is CORRECT, and the fix
+            # is to satisfy them, never to weaken one. The chain
+            # (`refc_v3_train.py:644-695`) is FOUR deep: the weights refuse without
+            # `--refcv7`; `--refcv7` refuses without `--arm hier` (in `base`),
+            # without `--tac-decoder-v6` (which itself refuses without
+            # `--v7-labels`), and without `--trunk timm`.
+            # \u26a0\ufe0f `--r7-no-select` is required, not decoration: with the WTA weight
+            # under test the scorer weight is still 0, and selection from an
+            # UNTRAINED scorer is refused by name. Turning selection off is the
+            # refusal's own stated remedy.
+            "w_r7_wta": TACV6_ON + ["--refcv7", "--trunk", "timm", "--r7-no-select"],
+            # \u26a0\ufe0f The scorer row is longer because the scorer reads MORE ORACLES, and
+            # each one is its own refusal: `--w-r7-wta > 0` (a WTA decoder built and
+            # never supervised still feeds selection), `--r7-nav-tau-rad > 0` (no
+            # invented default tolerance — the PI's mandatory nav sub-score),
+            # `--agent-join` (else the NC/TTC oracle abstains on every window), and
+            # `--map-gt-root` WITH `--w-map > 0` (the DAC oracle). \u2b50 That last pair
+            # is mutual — `--map-gt-root` with both perception weights at 0 fires the
+            # REVERSE refusal — which is exactly why `w_map`'s own row above carries
+            # the rig extrinsics, and why this one must carry them too.
+            "w_r7_scorer": TACV6_ON + [
+                "--refcv7", "--trunk", "timm", "--w-r7-wta", "0.5",
+                "--r7-nav-tau-rad", "0.15", "--agent-join", "j",
+                "--map-gt-root", "m", "--w-map", "1.0",
+                "--agent-rig-camera", "extrinsics",
+                "--agent-rig-extrinsics", str(extr)],
+            # \u2b50 refcv7 NEW-2 (SPEC_REFCV7 \xa76.2), the same shape again: `--w-map-hires`
+            # REFUSES unless `--map-hires on` AND every input the 10 cm branch reads is
+            # present (`_pin_map_hires`: the timm trunk, frozen BN, the 0.5 m map's
+            # plumbing via `--w-map > 0` with its extrinsics, and a class-weights file).
+            # \u26d4 Each refusal is CORRECT; this row satisfies them rather than weakening one.
+            # refcv7 A6: the 10 cm head is THE map (--w-map stays 0), fed by its own
+            # SAM3 root and the per-clip extrinsics its 0.25 m lift reads
+            "w_map_hires": ["--trunk", "timm", "--trunk-frozen-bn",
+                            "--map-gt-root", "m",
+                            "--agent-rig-camera", "extrinsics",
+                            "--agent-rig-extrinsics", str(extr),
+                            "--map-hires", "on",
+                            "--map-hires-class-weights", "w.json"],
+            # refcv9 (aeb5446): the near-field precision term `--w-map-fp` reads the 10 cm head's logits on its labelled
+            # windows, so it REFUSES without `--map-hires on` and `--w-map-hires > 0` (`map_precision`'s pin). \u26d4 Each refusal
+            # is CORRECT; this row satisfies them (the w_map_hires row + the 10 cm weight) rather than weakening one.
+            "w_map_fp": ["--trunk", "timm", "--trunk-frozen-bn",
+                         "--map-gt-root", "m",
+                         "--agent-rig-camera", "extrinsics",
+                         "--agent-rig-extrinsics", str(extr),
+                         "--map-hires", "on",
+                         "--map-hires-class-weights", "w.json", "--w-map-hires", "1.0"],
+            # \u2b50 refcv8 WP-B (2026-10-04), the same shape once more: every `--w-r8-*` weight REFUSES without
+            # `--refcv8` (a dead flag), and `--refcv8` refuses without `--arm hier` (in `base`), `--tac-decoder-v6`
+            # (TACV6_ON) and `--sampler ddim`; the DDIM sampler in turn refuses without a v0-conditioned vocabulary
+            # and without `--w-u0 > 0` (its own prediction must be supervised). `--w-r8-sat` additionally refuses with
+            # no allocated candidates (L_sat acts on the allocated set only). \u26d4 Each refusal is CORRECT; these rows
+            # satisfy them rather than weakening one.
+            # every --w-r8-* defaults to 0.0 (the zero-default invariant) and `--refcv8` refuses --w-r8-cons 0, so each
+            # row but `w_r8_cons`'s own supplies it; allocation (n_alloc > 0) refuses --w-r8-alloc-l1 0 likewise.
+            # \u26d4 never the knob under test twice on one row (argparse keeps the LAST occurrence).
+            "w_r8_cons": TACV6_ON + R8_ON,
+            **{k: TACV6_ON + R8_ON + ["--w-r8-cons", "0.05"] for k in ("w_r8_listwise", "w_r8_subscore")},
+            "w_r8_alloc_l1": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--r8-n-alloc", "8"],
+            "w_r8_sat": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--r8-n-alloc", "8", "--w-r8-alloc-l1", "1.0"],
+            # MM ruling Q2: the v9 constraint heads need the v9 release (the pin refuses the weight without it)
+            "w_r8_v9_cons": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--r8-v9-labels", "v9.npz",
+                                                "--r8-v9-labels-eval", "v9e.npz"],
+            # the drivable critic reads the 10 cm map head (the pin refuses the weight without the critic and --map-hires on)
+            "w_r8_drivable": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--trunk", "timm", "--trunk-frozen-bn",
+                                                 "--map-gt-root", "m", "--agent-rig-camera", "extrinsics",
+                                                 "--agent-rig-extrinsics", str(extr), "--map-hires", "on",
+                                                 "--map-hires-class-weights", "w.json", "--w-map-hires", "1.0",
+                                                 "--r8-critic-drivable"],
+            # \u2b50 refcv9 C3 / C4 (E1 arms B1 / B2 / B2c), the same shape again: each training-only aux-head weight REFUSES without its
+            # head flag, and each head REFUSES without the perception rig, `--map-hires on`, `--join3d` and `--agent-join`
+            # (`box_depth_aux_flag.pin_args`, `persp3d_aux_flag.pin_args`), and `--join3d` is refused unless a perception branch is built
+            # (`--w-box3d > 0`, the reverse refusal of M18). The rig itself (`refcv9_perc_rig.pin_args`) refuses every planner weight, so these rows turn
+            # `base`'s WP-D head off (`--bev-aux off --w-bev-aux 0`: overrides of SEAM flags, never of the knob under test). \u26d4 Each refusal is
+            # CORRECT; the rows satisfy them rather than weakening one.
+            "w_box_depth": R9_AUX + ["--r9-box-depth-aux"],
+            "w_box_persp": R9_AUX + ["--r9-box-persp-aux"],
+            "w_box_bev2": R9_AUX + ["--r9-box-bev2-aux"],
+            # refcv9 F1 (fcf69ab5), the same shape again: `--w-map-pv-aux` REFUSES without `--r9-map-pv-aux`, which needs
+            # `--r9-map-fpn`, which needs `--r9-map-banded` (with `--map-hires-near-lift-m 10`, its own band length) and
+            # `--map-hires on` (in R9_AUX). The F1 wiring landed without this row, so the probe found no admissible value and
+            # this test was RED at the tip (MEASURED 2026-12-04 by the A1X-C dev-box pinned gate at dad105ba). Every refusal in
+            # the chain is correct; the row satisfies them.
+            "w_map_pv_aux": R9_AUX + ["--r9-map-banded", "--map-hires-near-lift-m", "10", "--r9-map-fpn", "--r9-map-pv-aux"],
+            # refcv9 FAM-1 (`tanitad/train/fam1_levers.py`), same defect class: `--w-trunk-l2sp` REFUSES without
+            # `--r9-trunk-l2sp-ref` ("no theta_0 to anchor to") and with `--r9-perc-rig` (no L2-SP term in the rig's loss), so
+            # its row names a ref and stays OFF the R9_AUX rig. The path is not read at the pin.
+            "w_trunk_l2sp": ["--r9-trunk-l2sp-ref", "theta0.pt"],
+            # refcv10 R10-BEV (`refcv10_bevsem.pin_args`), the same shape again: `--w-r10-bev-sem` REFUSES without `--r10-bev-sem`, which needs the labels + md5,
+            # `--map-hires on`, `--bev-source map_hires_pool` (which needs a BEV consumer: R9_AUX's `--w-box3d`) and `--v2-cache`. Each refusal is correct; the row satisfies them (the paths are not read at the pin).
+            "w_r10_bev_sem": R9_AUX + ["--v2-cache", "c.json", "--r10-bev-sem", "--r10-bev-labels", "l.npz", "--r10-bev-labels-md5", "0" * 32],
+            # refcv10 R10-SCR (`_pin_r10`): `--w-r10-scorer` REFUSES without `--online-pdm-scorer`, which needs `--refcv8`, `--v2-cache`, `--nt-token-table` and (pdm backend) a
+            # metric cache; the synthetic backend (the control) needs none.
+            "w_r10_scorer": TACV6_ON + R8_ON + ["--w-r8-cons", "0.05", "--v2-cache", "c.json", "--nt-token-table", "t.json", "--online-pdm-scorer",
+                                                "--r10-label-backend", "synthetic"],
+        }
+        # Candidates, tried in order: a knob with a DOMAIN (a mount height must be
+        # a plausible height) takes the first admissible one. A per-knob table of
+        # values would be the rotting list this test exists to avoid.
+        cand = {float: (0.137, 1.37), int: (61, 7)}
+        checked = 0
+        dormant: list = []
+        for a in p._actions:
+            if a.dest not in t.agent_knob_dests(p) or not a.option_strings:
+                continue
+            opt = a.option_strings[0]
+            vals: list = []
+            if a.type in cand and a.nargs is None:
+                vals = [a.type(v) for v in cand[a.type]]
+            elif a.choices:
+                # a choice that is NOT the default, so a stamp that ignores argv
+                # and echoes the default cannot pass
+                vals = [c for c in a.choices if c != a.default]
+            elif isinstance(a.const, bool) or a.nargs == 0:
+                vals = [True]
+            if not vals:
+                continue
+            last = None
+            for v in vals:
+                argv = (list(base) + seam.get(a.dest, [])
+                        + ([opt] if v is True else [opt, str(v)]))
+                try:
+                    args = p.parse_args(argv)
+                    cfg, _ = _cfg_at(args=args)
+                    stamp = t._seam_stamp(cfg, args)
+                except SystemExit as exc:          # inadmissible value, try next
+                    last = exc
+                    continue
+                assert v in _leaf_values(stamp), (
+                    f"{opt} = {v!r} does not reach config.json by value; a run "
+                    f"cannot state the weight it trained at (M18).")
+                t.assert_knobs_stamped(args, stamp)
+                checked += 1
+                break
+            else:
+                # \u26d4 refcv7 is DORMANT on a tree that lacks its modules: `--refcv7` REFUSES by
+                # name there (`_pin_refcv7`), so its knobs have no admissible value HERE. Only
+                # that exact refusal, with the modules genuinely absent, is excused -- and the
+                # excused set is pinned to refcv7 knobs below, so it cannot grow silently.
+                if (t.r7h is None and last is not None
+                        and "NOT IN THIS TREE" in str(last)):
+                    dormant.append(a.dest)
+                    continue
+>               raise AssertionError(f"no admissible probe value for {opt}: "
+                                     f"{last}")
+E               AssertionError: no admissible probe value for --w-r10-wps: [r10-wps] --w-r10-wps 1.37 / --r10-wps-labels / --r10-wps-labels-md5 without --r10-wps: they would reach nothing (a dead flag)
+
+tests\test_refc_v3_agent_provenance.py:645: AssertionError
+---------------------------- Captured stdout call -----------------------------
+[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] \u26a0\ufe0f a rig camera is built but --agent-w-project and --agent-w-ground are both 0: neither monocular term contributes. That is a legal ablation baseline and the stamp records it, but it is not a projection arm.\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] \u26a0\ufe0f agent cls weight: the corpus line could not be DERIVED from --agent-join 'j.jsonl', so the only source is the --agent-cls-weight key. The guard is single-sourced on this arm and cannot catch an artifact/corpus mismatch.\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] \u26a0\ufe0f agent cls weight: the corpus line could not be DERIVED from --agent-join 'j.jsonl', so the only source is the --agent-cls-weight key. The guard is single-sourced on this arm and cannot catch an artifact/corpus mismatch.\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] \u26a0\ufe0f rig camera = NOMINAL (boresight forward, NO mount pitch). `ground_range_prior` back-projects through the road plane, so any real mount pitch biases its range DIRECTLY; `monocular_projection_loss` is a difference of two projections and cancels a common mount error to first order. Use --agent-rig-camera extrinsics for corpus work.\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.137 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=none detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=True pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=61x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=0.137\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=shuffle detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=True radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0.137 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=61 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=0.137 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] rig camera = PER-CLIP EXTRINSICS from C:\\Users\\Admin\\p3_work\\bt\\rest\\test_P2_every_knob_is_recovera0\\extr.json (1 clips, z 1.253-1.253 m, pitch -0.0074..-0.0074 rad)\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] \u26a0\ufe0f --w-box3d > 0 with NO --join3d: `zh_mask` is all-False, so `loss_z`/`loss_h` are 0.0 over n=0 items and the total is EXACTLY the 2-D set loss. This is the 2-D rung, not a 3-D arm.\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers\n[v3] WP-D BEV aux ON: kind=col grid=8x20 target=24x20 w=0.1 occlusion=mask detach=False pos_weight=30.61\n[v3] WP-B waypoint index ON: mode=geom detach=False radius_m=0 hidden=32 scale_m=10 -> 4 decoder layers
+============================== warnings summary ===============================
+tests/test_refc_v3_agent_join.py::test_the_emitted_block_produces_a_REAL_moving_detection_loss
+  C:\Users\Admin\p3_work\wt\stack\tests\test_refc_v3_agent_join.py:339: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    assert torch.isfinite(out["total"]) and float(out["total"]) > 0.0
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_refc_v3_agent_provenance.py::test_P2_every_knob_is_recoverable_from_the_stamp_BY_VALUE
+1 failed, 872 passed, 15 skipped, 1 warning in 383.02s (0:06:23)

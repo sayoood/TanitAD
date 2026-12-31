@@ -1,0 +1,51 @@
+{
+ "schema": "r9e3-compliance-v1",
+ "split": "hold",
+ "tier": "T1 self-action open loop on logged eval139 frames (not driving performance)",
+ "infer_seed": 0,
+ "rows": {
+  "off_drivable": {
+   "delta": -0.0095,
+   "lo": -0.0277,
+   "hi": 0.0084,
+   "separated": false,
+   "better": "lower",
+   "n": 1578,
+   "n_episodes": 68,
+   "a_mean": 0.14955640050697086,
+   "b_mean": 0.1590621039290241,
+   "n_dropped_nonfinite_either": 242,
+   "estimator": "paired_episode_cluster_bootstrap"
+  },
+  "edge_contact": {
+   "delta": -0.019,
+   "lo": -0.0482,
+   "hi": 0.0083,
+   "separated": false,
+   "better": "lower",
+   "n": 1578,
+   "n_episodes": 68,
+   "a_mean": 0.26425855513307983,
+   "b_mean": 0.2832699619771863,
+   "n_dropped_nonfinite_either": 242,
+   "estimator": "paired_episode_cluster_bootstrap"
+  },
+  "lane_cross": {
+   "delta": 0.0013,
+   "lo": -0.0158,
+   "hi": 0.0195,
+   "separated": false,
+   "better": "lower",
+   "n": 1578,
+   "n_episodes": 68,
+   "a_mean": 0.2661596958174905,
+   "b_mean": 0.26489226869455007,
+   "n_dropped_nonfinite_either": 242,
+   "estimator": "paired_episode_cluster_bootstrap"
+  }
+ },
+ "delta": "refcv9 - refcv8 (a - b)",
+ "estimator": "taniteval.ci.paired_episode_cluster_bootstrap, B 2000, seed 0, over EPISODES (another draw of episodes only)",
+ "a": "C:\\Users\\Admin\\e3read_work\\pull\\read\\s6c\\score_R9_s0\\compliance_vecs_hold.npz",
+ "b": "C:\\Users\\Admin\\e3read_work\\pull\\read\\s6c\\score_R8_s0\\compliance_vecs_hold.npz"
+}

@@ -1,0 +1,226 @@
+{
+ "n_windows": 2542,
+ "n_clips": 141,
+ "feature_dim": 1024,
+ "n_networks": 2,
+ "target_sd": {
+  "e_x": 7.677421890797501,
+  "e_y": 3.512949802692815,
+  "e_psi": 10.86997900989969
+ },
+ "amendment": "PREREG_REPR_PROBE_AM1.md: per network fit, pooled scoring",
+ "controls": {
+  "C3": {
+   "same_keys_as_T6": [
+    true,
+    true
+   ],
+   "pass": true,
+   "note": "no banked record for this arm; window keys equal the T6 records'; the targets differ by model and are not comparable"
+  },
+  "C4": {
+   "r2": {
+    "e_x": -0.007048072002489247,
+    "e_y": -6.774828772693198e-05,
+    "e_psi": 0.002901069079119023
+   },
+   "pass": true
+  },
+  "C2": {
+   "per_network": {
+    "0": {
+     "column": 854,
+     "column_sd": 0.917566382229974
+    },
+    "1": {
+     "column": 416,
+     "column_sd": 1.17678860658791
+    }
+   },
+   "r2": 0.8183788536305637,
+   "pass": false,
+   "note": "target = z-scored e_psi; planted per network before its PCA"
+  },
+  "C1": {
+   "e_x": {
+    "r2": -0.1612788966452119,
+    "ci": [
+     -0.2061512021324806,
+     -0.12377906471560693
+    ]
+   },
+   "e_y": {
+    "r2": -0.1434330868853686,
+    "ci": [
+     -0.19943446525234365,
+     -0.10000886341973769
+    ]
+   },
+   "e_psi": {
+    "r2": -0.20462798845486785,
+    "ci": [
+     -0.29265966179081526,
+     -0.1430352662697491
+    ]
+   },
+   "pass": true
+  }
+ },
+ "F": {
+  "e_x": {
+   "r2": -0.05393759600769843,
+   "ci": [
+    -0.1856083417362621,
+    0.030811399794045475
+   ]
+  },
+  "e_y": {
+   "r2": -0.13730868706383115,
+   "ci": [
+    -0.44804095722895154,
+    0.05127676785001679
+   ]
+  },
+  "e_psi": {
+   "r2": -0.0899865806810809,
+   "ci": [
+    -0.28291365544271846,
+    0.00534951713337492
+   ]
+  }
+ },
+ "per_seed_beside": {
+  "0": {
+   "n_windows": 1271,
+   "F": {
+    "e_x": {
+     "r2": -0.006102219497434946,
+     "ci": [
+      -0.11213698661917522,
+      0.07641400221659872
+     ]
+    },
+    "e_y": {
+     "r2": -0.06796020842393813,
+     "ci": [
+      -0.32297817351257274,
+      0.08012366479958116
+     ]
+    },
+    "e_psi": {
+     "r2": -0.06974033171563931,
+     "ci": [
+      -0.24406355016044157,
+      0.023564684715477596
+     ]
+    }
+   }
+  },
+  "1": {
+   "n_windows": 1271,
+   "F": {
+    "e_x": {
+     "r2": -0.1082105706933727,
+     "ci": [
+      -0.300601380398276,
+      0.0124899437012177
+     ]
+    },
+    "e_y": {
+     "r2": -0.2363128990178025,
+     "ci": [
+      -0.7002187616708527,
+      0.04487683690753813
+     ]
+    },
+    "e_psi": {
+     "r2": -0.1317301974840137,
+     "ci": [
+      -0.4500854288466564,
+      0.010814325567906976
+     ]
+    }
+   }
+  }
+ },
+ "old_single_regressor_beside": {
+  "e_x": {
+   "r2": -0.05258094696957727,
+   "ci": [
+    -0.16528932392691756,
+    0.02551218059669408
+   ]
+  },
+  "e_y": {
+   "r2": -0.07914649943340613,
+   "ci": [
+    -0.3469016031357389,
+    0.08195357650282434
+   ]
+  },
+  "e_psi": {
+   "r2": -0.12001215348390137,
+   "ci": [
+    -0.33131460456424483,
+    -0.008181975918141826
+   ]
+  }
+ },
+ "F_ridge_beside": {
+  "e_x": {
+   "r2": -0.03215985800945864,
+   "ci": [
+    -0.1974130377880464,
+    0.08342747341392291
+   ]
+  },
+  "e_y": {
+   "r2": -0.19429547161536775,
+   "ci": [
+    -0.530863068412615,
+    0.0036314287688163005
+   ]
+  },
+  "e_psi": {
+   "r2": -0.27542459991368085,
+   "ci": [
+    -0.49290098592472065,
+    -0.15326343387044916
+   ]
+  }
+ },
+ "M": -0.0899865806810809,
+ "M_target": "e_psi",
+ "M_ci": [
+  -0.28291365544271846,
+  0.00534951713337492
+ ],
+ "M_fraction_of_oracle": -0.11732279097924497,
+ "controls_pass": false,
+ "name": "BLOCKED",
+ "per_seed_sides": {
+  "0": "BLIND",
+  "1": "BLIND"
+ },
+ "seeds_straddle_boundary": false,
+ "failing_controls": [
+  "C2"
+ ],
+ "records": [
+  "REPR_T7_s0.npz",
+  "REPR_T7_s1.npz"
+ ],
+ "arm_label": "T7",
+ "prereg": "PREREG_REPR_PROBE.md",
+ "tier": "T1-kin/hb0.2, aged P30 grid_p30, readout K, CPU (a representation probe of the model's own state; no recovery claim)",
+ "estimator": "AM1: per network (seed) out-of-fold R2, HGB, 5-fold GroupKFold by clip, PCA-64 fit inside each training fold; predictions pooled, R2 pooled; episode-cluster bootstrap over clips B 2000 seed 0",
+ "hgb": {
+  "max_iter": 300,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 31,
+  "min_samples_leaf": 20,
+  "random_state": 0
+ },
+ "feature_point": "v8f_mini.py:990-992, input of V8FMini.head_o = read_o(cond, sc, pad).flatten(1)",
+ "scope": "T1-kin replays the LOGGED frames, so after the pre-roll the frames do not show the own pose; the offset can be sensed only as a mismatch between own odometry and the motion the frames show. This probe measures no recovery under re-perception (T2, not provisioned); a positive result is a T1-kin result."
+}

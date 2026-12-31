@@ -1,0 +1,261 @@
+{
+ "_label": "A1 minus A0 navtest R8_LEGAL (B_POD)",
+ "direction": "A1_R8_LEGAL - A0_R8_LEGAL",
+ "n_tokens": 12146,
+ "n_log_clusters": 136,
+ "tier": "NavSim v1 open loop, single query per scene (the families' T1 stamp is the harness tier of a model-own plan)",
+ "dt_s": 0.5,
+ "seam_a": "E:\\Projects\\TanitAD-artifacts\\mm\\x2pod\\navtest\\workspace\\r8ns\\nt\\x2x3\\navtest\\a0\\bridge_navtest\\seam_R8_LEGAL.npz",
+ "seam_b": "E:\\Projects\\TanitAD-artifacts\\mm\\x2pod\\navtest\\workspace\\r8ns\\nt\\x2x3\\navtest\\a1\\bridge_navtest\\seam_R8_LEGAL.npz",
+ "means": {
+  "A0_R8_LEGAL": {
+   "ade_m": 1.409115,
+   "fde_m": 3.411914,
+   "LON_speed_mae_mps": 0.769542,
+   "LON_along_mae_m": 1.17085,
+   "LON_accel_mae_mps2": 0.495174,
+   "LAT_cross_mae_m": 0.468869,
+   "LAT_heading_mae_deg": 3.591183,
+   "LAT_yaw_rate_mae_radps": 0.051443,
+   "TAC_traj_lat_correct": 0.855426,
+   "TAC_traj_lon_correct": 0.660135,
+   "LAT_curvature_mae_1pm": 0.01523,
+   "LAT_yaw_rate_mae_masked_radps": 0.051443
+  },
+  "A1_R8_LEGAL": {
+   "ade_m": 0.749889,
+   "fde_m": 1.832052,
+   "LON_speed_mae_mps": 0.423362,
+   "LON_along_mae_m": 0.613141,
+   "LON_accel_mae_mps2": 0.337317,
+   "LAT_cross_mae_m": 0.277535,
+   "LAT_heading_mae_deg": 2.158406,
+   "LAT_yaw_rate_mae_radps": 0.034077,
+   "TAC_traj_lat_correct": 0.931253,
+   "TAC_traj_lon_correct": 0.814178,
+   "LAT_curvature_mae_1pm": 0.011354,
+   "LAT_yaw_rate_mae_masked_radps": 0.034077
+  }
+ },
+ "paired": {
+  "direction": "A1_R8_LEGAL - A0_R8_LEGAL",
+  "tier": "T1 minus T1",
+  "estimator": "paired_episode_cluster_bootstrap",
+  "yaw_rate_cell": "LAT_yaw_rate_mae_radps = per-window mean of |yaw_rate_pred - yaw_rate_gt| (rad/s) over the step PAIRS where pred.pair_valid AND gt.pair_valid (four_families' own mask, as in four_families.lateral); NaN for a window with no valid pair, dropped and counted as n_dropped_nonfinite. Masked since 2026-09-26; before that it averaged EVERY pair, including steps with no path tangent.",
+  "families": {
+   "ADE": {
+    "ade_m": {
+     "delta": -0.6592,
+     "lo": -0.725,
+     "hi": -0.6014,
+     "ci95": 0.0618,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "fde_m": {
+     "delta": -1.5799,
+     "lo": -1.7356,
+     "hi": -1.4415,
+     "ci95": 0.147,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    }
+   },
+   "longitudinal": {
+    "LON_speed_mae_mps": {
+     "delta": -0.3462,
+     "lo": -0.3803,
+     "hi": -0.3157,
+     "ci95": 0.0323,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LON_along_mae_m": {
+     "delta": -0.5577,
+     "lo": -0.6143,
+     "hi": -0.5055,
+     "ci95": 0.0544,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LON_accel_mae_mps2": {
+     "delta": -0.1579,
+     "lo": -0.1748,
+     "hi": -0.1427,
+     "ci95": 0.0161,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    }
+   },
+   "lateral": {
+    "LAT_cross_mae_m": {
+     "delta": -0.1913,
+     "lo": -0.2187,
+     "hi": -0.1635,
+     "ci95": 0.0276,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "LAT_heading_mae_deg": {
+     "delta": -1.4992,
+     "lo": -1.7142,
+     "hi": -1.2859,
+     "ci95": 0.2141,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11459,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 687
+    },
+    "LAT_yaw_rate_mae_radps": {
+     "delta": -0.0184,
+     "lo": -0.0212,
+     "hi": -0.0156,
+     "ci95": 0.0028,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11100,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 1046
+    },
+    "LAT_curvature_mae_1pm": {
+     "delta": -0.0052,
+     "lo": -0.006,
+     "hi": -0.0044,
+     "ci95": 0.0008,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11100,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 1046
+    },
+    "LAT_yaw_rate_mae_masked_radps": {
+     "delta": -0.0184,
+     "lo": -0.0212,
+     "hi": -0.0156,
+     "ci95": 0.0028,
+     "p_delta_gt0": 0.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 11100,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 1046
+    }
+   },
+   "tactical": {
+    "TAC_traj_lat_correct": {
+     "delta": 0.0758,
+     "lo": 0.0625,
+     "hi": 0.0896,
+     "ci95": 0.0136,
+     "p_delta_gt0": 1.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    },
+    "TAC_traj_lon_correct": {
+     "delta": 0.154,
+     "lo": 0.1399,
+     "hi": 0.1698,
+     "ci95": 0.0149,
+     "p_delta_gt0": 1.0,
+     "separated": true,
+     "reducer": "mean",
+     "n_windows": 12146,
+     "n_episodes": 136,
+     "n_boot": 2000,
+     "estimator": "paired_episode_cluster_bootstrap",
+     "n_dropped_nonfinite": 0
+    }
+   }
+  }
+ },
+ "unavailable": {
+  "strategic": {
+   "status": "UNAVAILABLE",
+   "n": 12146,
+   "reason": "NavSim scores no strategic decision and the refcv8 NavSim bridge exports no strategic output; the PhysicalAI battery carries the strategic family"
+  },
+  "longitudinal.distance_keeping": {
+   "status": "UNAVAILABLE",
+   "n": 12146,
+   "reason": "no lead-agent track on the NavSim bridge (taniteval/adapters/navsim.py lead_block); a WORK ITEM, not a pass"
+  }
+ },
+ "controls": {
+  "P1_self_pair_zero": true,
+  "P2_human_analytic": {
+   "errors": {
+    "ade_m": 0.0,
+    "fde_m": 0.0,
+    "LON_speed_mae_mps": 0.0,
+    "LON_along_mae_m": 0.0,
+    "LON_accel_mae_mps2": 0.0,
+    "LAT_cross_mae_m": 0.0,
+    "LAT_heading_mae_deg": 0.0,
+    "LAT_yaw_rate_mae_radps": 0.0,
+    "LAT_curvature_mae_1pm": 0.0,
+    "LAT_yaw_rate_mae_masked_radps": 0.0
+   },
+   "agreements": {
+    "TAC_traj_lat_correct": 1.0,
+    "TAC_traj_lon_correct": 1.0
+   },
+   "pass": true
+  },
+  "P3_same_gt": true,
+  "all_pass": true
+ },
+ "status": "OK"
+}

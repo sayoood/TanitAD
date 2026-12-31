@@ -1,0 +1,5 @@
+#!/bin/sh
+# B_POD shim: Thor's system python3 (/usr/bin/python3.12 + Ubuntu apt packages), with the pod image's /usr/local pip dir dropped.
+# Used only by prepending /workspace/r8ns/syspy/bin to PATH in the pod runners (x2x3_score_sample.sh calls plain `python3`).
+export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}/workspace/r8ns/syspy/site"
+exec /usr/bin/python3.12 "$@"

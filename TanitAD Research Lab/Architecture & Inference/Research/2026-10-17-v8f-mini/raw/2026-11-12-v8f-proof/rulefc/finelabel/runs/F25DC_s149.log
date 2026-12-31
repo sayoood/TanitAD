@@ -1,0 +1,225 @@
+step 10000 loss100 0.2802 s 7034.4
+step 20000 loss100 0.2095 s 12108.0
+step 30000 loss100 0.1613 s 17906.6
+{
+ "card": "PREREG_V8F_PROOF_ADD172",
+ "label": "fine",
+ "tier": "T0 (a head on cached tokens of logged frames); never driving performance",
+ "arm": "G25DC",
+ "cfg": {
+  "H": 25,
+  "dil": [
+   1,
+   2,
+   4
+  ],
+  "splits": [
+   40,
+   32
+  ],
+  "token_slice": [
+   0,
+   72
+  ]
+ },
+ "controls": {
+  "c5_store_bytes": {
+   "from": "BUILD.json",
+   "PASS": true
+  },
+  "c2_disjoint": {
+   "fit_and_held_out": 0,
+   "fit_and_eval": 0,
+   "PASS": true
+  },
+  "c6_window": {
+   "H": 25,
+   "PASS": true
+  },
+  "k3_token_slice": {
+   "slice": [
+    0,
+    72
+   ],
+   "tokens": 72,
+   "PASS": true
+  },
+  "c8_label_reached_loss": {
+   "label": "fine",
+   "windows": 64,
+   "targets_equal_declared": true,
+   "d_differs_from_coarse": 20,
+   "frames_both_finite": 21,
+   "PASS": true
+  },
+  "c7_d_trained": {
+   "grad_abs_d_row": 5.521548271179199,
+   "grad_abs_other_rows": 0.0,
+   "PASS": true
+  },
+  "c1_run": {
+   "steps_done": 30000,
+   "PASS": true
+  },
+  "c4_checkpoint": {
+   "sha256_at_save": "577f47d2e2f5ce1132018f62902e78d3240f0099011446ceba164acbeddf04d4",
+   "sha256_at_read": "577f47d2e2f5ce1132018f62902e78d3240f0099011446ceba164acbeddf04d4",
+   "PASS": true
+  },
+  "c3_planted_read": {
+   "S": 1.0,
+   "A": 1.0,
+   "PASS": true
+  }
+ },
+ "timing": {
+  "load_fit_s": 14.7,
+  "read_held_out_s": 211.6,
+  "read_eval_s": 64.5
+ },
+ "sha256": {
+  "train_grid_fl.py": "27f44fe15655ac017318f720fa98278720894f1450203ee1c898af2e915c644a",
+  "finelabel.py": "96d287870b35ed51a61e806d99e992d3de3a62fa5e7e8d1b0bdeeef822fa48a3",
+  "grid.py": "e7076e69f484d87c8b1efe19b2e76e483ef72397ef7c3be61a20de37bbc6b7a9",
+  "leadacc.py": "d45dc5a5a17837f0b23e429ae9e04f26ea0165b5e2cd6dbd36324cf3befdec2f"
+ },
+ "store": {
+  "manifest_sha256": "edbd097a6b399c9303831aacd1f8706de4eaa64d79bd4b52f7a717b7ce4bc8ad",
+  "build_controls": {
+   "eval_md5": true,
+   "src_train_bytes_md5": true,
+   "k1_token_order": true,
+   "k2_complete": true,
+   "c5_store_bytes": true
+  }
+ },
+ "seeds": {
+  "split": 148,
+  "train": 149
+ },
+ "split": {
+  "fit_used": 3984,
+  "held_out": 443,
+  "eval": 141
+ },
+ "guard": {
+  "commit_avail_at_start_GB": 17.58,
+  "need_GB": 7.46,
+  "violations": 0
+ },
+ "train_label_digest": "67ad432220215a1b024c9144bce99c5b1a6869da93c9db8380429522f77860aa",
+ "n_params": 197253,
+ "train": {
+  "steps": 30000,
+  "windows_fit": 366304,
+  "seconds": 17906.6,
+  "s_per_step": 0.5969,
+  "loss_first1000": 0.6182,
+  "loss_last1000": 0.1685,
+  "d_loss_first1000": 0.0727,
+  "d_loss_last1000": 0.0482,
+  "finite": true,
+  "ckpt_sha256": {
+   "10000": "d0a2fbd8c6e2cd0d4b3bd40cf8b943d37816d98c426820d83b6305b1b6826dc4",
+   "20000": "be4e874bcef796bc41b255d14cbf358e4108e15b6e96a345a289616c9befa620",
+   "30000": "577f47d2e2f5ce1132018f62902e78d3240f0099011446ceba164acbeddf04d4"
+  }
+ },
+ "ref": {
+  "ckpt": "D:/tanitad/finelabel/tools/ref/K25D_s149.pt",
+  "sha256": "f5dcc2f5af44d8382ac35b8336b78964f071bfd3e0115f596d34f1bd6012ab96",
+  "arm": "K25D (card ADD153), 4x10 tokens = store tokens 0..39"
+ },
+ "held_out": {
+  "S": 0.5521372286749776,
+  "A": 0.36556710306858947,
+  "A_derived": 0.3151265866637592,
+  "A_floor": 0.27815511691588435,
+  "A_rel": 0.34300277594283135,
+  "A_lab2": 0.810361315372447,
+  "n_S": 11623,
+  "n_A": 10325,
+  "n_A_lab2": 10325,
+  "gap_mae_m": 5.226353761291935,
+  "presence_auc": 0.9343404646147276
+ },
+ "dA_floor_held_out": {
+  "diff": 0.08741198615270512,
+  "ci95": [
+   0.0500157426925693,
+   0.12669575378873527
+  ],
+  "n_clips": 443,
+  "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 151; another draw of clips, one training run per arm"
+ },
+ "paired_vs_K25D_held_out": {
+  "S_ref": 0.4576498347970933,
+  "A_ref": 0.3528999773949005,
+  "dS": {
+   "diff": 0.09448739387788474,
+   "ci95": [
+    0.014869503468180554,
+    0.18020866601313176
+   ],
+   "n_clips": 443,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  },
+  "dA": {
+   "diff": 0.012667125673688995,
+   "ci95": [
+    -0.020450828655247784,
+    0.047521720520437925
+   ],
+   "n_clips": 443,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  }
+ },
+ "eval141": {
+  "S": 0.5736724424707934,
+  "A": 0.2790245592927258,
+  "A_derived": 0.23988379778845773,
+  "A_floor": 0.2108976415313526,
+  "A_rel": 0.2873440098861162,
+  "A_lab2": 0.7536037785437384,
+  "n_S": 3430,
+  "n_A": 3035,
+  "n_A_lab2": 3035,
+  "gap_mae_m": 4.19651767399104,
+  "presence_auc": 0.9183263362078795
+ },
+ "dA_floor_eval141": {
+  "diff": 0.0681269177613732,
+  "ci95": [
+   0.005318142848521392,
+   0.14485539956099389
+  ],
+  "n_clips": 141,
+  "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 151; another draw of clips, one training run per arm"
+ },
+ "paired_vs_K25D_eval141": {
+  "S_ref": 0.35516559451809104,
+  "A_ref": 0.2888029132126775,
+  "dS": {
+   "diff": 0.21850684795270225,
+   "ci95": [
+    0.06642041816995865,
+    0.3784420799046507
+   ],
+   "n_clips": 141,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  },
+  "dA": {
+   "diff": -0.009778353919951688,
+   "ci95": [
+    -0.07094548279325251,
+    0.04582677708755032
+   ],
+   "n_clips": 141,
+   "estimator": "clip-cluster bootstrap, paired, 2000 resamples, seed 150; another draw of clips, one training run per arm"
+  }
+ },
+ "controls_all_pass": true,
+ "name": "FINELABEL-CARRIED",
+ "eval141_name": "FINELABEL-SPEED-ONLY"
+}
+QUEUE-COMPLETE 2026-12-03T07:35:36

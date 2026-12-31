@@ -1,0 +1,273 @@
+{
+ "schema": "tanitad.scr_reweight/1",
+ "prereg": "PREREG_SCR_REWEIGHT.md",
+ "tier": "T1-family NAVSIM v1.1 PDMS, non-reactive open loop, navtrain held-out sample (30 logs); NOT navtest",
+ "estimator": "paired navsim_log_cluster_bootstrap over the sample logs (B 2000, seed 0): answers 'another draw of LOGS', blind to training-seed and inference-seed variance",
+ "features": [
+  "blended",
+  "logit_nc",
+  "logit_dac",
+  "logit_ttc",
+  "logit_c",
+  "logit_ep",
+  "rel_len"
+ ],
+ "controls": {
+  "C1_identity_s0": {
+   "n": 2089,
+   "n_equal": 1914,
+   "pass": false
+  },
+  "C1_MUT_s0": {
+   "mutated_n_equal": 2,
+   "n": 2089,
+   "must_fail": true,
+   "pass": true
+  },
+  "C2_oracle_s0": {
+   "H": 9.973611410523556,
+   "blended_pick_inside_survivors": true,
+   "pass": true
+  },
+  "C6_counts_s0": {
+   "n_tokens": 2089,
+   "expected": 2089,
+   "token_set_equals_sample": true,
+   "pass": true
+  },
+  "C1_identity_s1": {
+   "n": 2089,
+   "n_equal": 1907,
+   "pass": false
+  },
+  "C1_MUT_s1": {
+   "mutated_n_equal": 4,
+   "n": 2089,
+   "must_fail": true,
+   "pass": true
+  },
+  "C2_oracle_s1": {
+   "H": 10.199721671851302,
+   "blended_pick_inside_survivors": true,
+   "pass": true
+  },
+  "C6_counts_s1": {
+   "n_tokens": 2089,
+   "expected": 2089,
+   "token_set_equals_sample": true,
+   "pass": true
+  },
+  "C3_folds_log": {
+   "n_folds": 30,
+   "every_token_once": true,
+   "fit_eval_log_overlap": 0,
+   "pass": true
+  },
+  "C3_folds_drive": {
+   "n_folds": 7,
+   "every_token_once": true,
+   "fit_eval_log_overlap": 0,
+   "pass": true
+  },
+  "C7_train_disjoint": {
+   "pass": true,
+   "n_sample_logs": 30,
+   "n_in_heldout": 30,
+   "sha256": "4b5b1aee2be780026c3df58ffc7924f8220459e4d9aa603ef801d76d8af95652"
+  },
+  "C4_shuffled_label": {
+   "n_shuffles": 10,
+   "mean_gain": -33.4645370027704,
+   "max_gain": -19.15258682618705,
+   "pass": true,
+   "per_shuffle": [
+    {
+     "s0": -55.15465959086265,
+     "s1": -54.79205945224041
+    },
+    {
+     "s0": -32.4425687482906,
+     "s1": -31.861392998164668
+    },
+    {
+     "s0": -19.15258682618705,
+     "s1": -19.342668205428318
+    },
+    {
+     "s0": -35.80757612643372,
+     "s1": -35.04841184290817
+    },
+    {
+     "s0": -40.774605350810525,
+     "s1": -39.9982386703352
+    },
+    {
+     "s0": -25.941488054050904,
+     "s1": -25.715010104252425
+    },
+    {
+     "s0": -53.03617993172645,
+     "s1": -52.72441770455208
+    },
+    {
+     "s0": -23.367047636573997,
+     "s1": -22.744838636619956
+    },
+    {
+     "s0": -25.605113832159667,
+     "s1": -26.059894696726875
+    },
+    {
+     "s0": -25.25921962003265,
+     "s1": -24.462762027051586
+    }
+   ]
+  },
+  "C5_leak_arm": {
+   "whitelist_refuses_future_feature": true,
+   "leak_gain": {
+    "s0": 9.803055273168335,
+    "s1": 9.947140429966069
+   },
+   "recovery_of_H": 0.9790678586235768,
+   "pass": true
+  }
+ },
+ "seeds": {
+  "s0": {
+   "G_log_out": 0.1289411587484608,
+   "interval": {
+    "status": "OK",
+    "delta": 0.1289,
+    "lo": -0.53,
+    "hi": 0.8681,
+    "separated": false,
+    "n_clusters": 30,
+    "sensitivity_drive": {
+     "status": "CANNOT-RULE",
+     "unit": "nuplan_drive",
+     "n": 7,
+     "reason": "7 drives < floor 8"
+    },
+    "estimator": "paired_navsim_log_cluster_bootstrap",
+    "n_boot": 2000,
+    "seed": 0
+   },
+   "G_drive_out_point": 0.16100412781241857,
+   "H_ceiling": 9.973611410523556,
+   "own_pdms_x100": 89.67289282922941,
+   "n_picks_changed": 479,
+   "n_tokens": 2089,
+   "captured_share_of_H": 0.012928231654625106
+  },
+  "s1": {
+   "G_log_out": -0.028930004559498457,
+   "interval": {
+    "status": "OK",
+    "delta": -0.0289,
+    "lo": -0.7358,
+    "hi": 0.9572,
+    "separated": false,
+    "n_clusters": 30,
+    "sensitivity_drive": {
+     "status": "CANNOT-RULE",
+     "unit": "nuplan_drive",
+     "n": 7,
+     "reason": "7 drives < floor 8"
+    },
+    "estimator": "paired_navsim_log_cluster_bootstrap",
+    "n_boot": 2000,
+    "seed": 0
+   },
+   "G_drive_out_point": 0.033701192311198724,
+   "H_ceiling": 10.199721671851302,
+   "own_pdms_x100": 89.46057551354527,
+   "n_picks_changed": 477,
+   "n_tokens": 2089,
+   "captured_share_of_H": -0.002836352352568412
+  }
+ },
+ "beside": {
+  "s0_sub_score_gain_x100": {
+   "nc": 0.8377213977979895,
+   "dac": -0.04786979415988511,
+   "ttc": 1.7711823839157492,
+   "ep": -1.605333100028903,
+   "c": 0.0
+  },
+  "s1_sub_score_gain_x100": {
+   "nc": 0.6941120153183341,
+   "dac": -0.04786979415988511,
+   "ttc": 1.723312589755864,
+   "ep": -1.6395613754434755,
+   "c": 0.0
+  },
+  "C4b_slot_prior_gain_x100": {
+   "per_shuffle": [
+    {
+     "s0": 0.1566477030758198,
+     "s1": 0.1474484865490816
+    },
+    {
+     "s0": 0.228044922811783,
+     "s1": 0.04552812482706949
+    },
+    {
+     "s0": 0.044396204375490265,
+     "s1": 0.21188469410170888
+    },
+    {
+     "s0": 0.21176371578967074,
+     "s1": 0.18754767538429504
+    },
+    {
+     "s0": 0.1331035659437604,
+     "s1": 0.14725041024247787
+    },
+    {
+     "s0": 0.23385662819107736,
+     "s1": 0.15225724320254183
+    },
+    {
+     "s0": 0.18948770242766821,
+     "s1": 0.08514576719502275
+    },
+    {
+     "s0": 0.07831518760761501,
+     "s1": 0.18781681218291083
+    },
+    {
+     "s0": 0.21682581358289194,
+     "s1": 0.11165751088116373
+    },
+    {
+     "s0": 0.06385941206410263,
+     "s1": 0.1183687470757031
+    }
+   ],
+   "mean": 0.14756031637559275
+  },
+  "M2_mlp_gain_x100": {},
+  "w_per_fold_median": [
+   9.264595597460133,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   -3.433461744765764
+  ],
+  "fit_nit_max": 10
+ },
+ "controls_all_pass": false,
+ "H_two_seed_mean": 10.08666654118743,
+ "G_two_seed_mean": 0.05000557709448117,
+ "outcome": "NO_OUTCOME_DRAWN_CONTROL_FAILED",
+ "outcome_if_controls_had_passed_UNADMISSIBLE": "NULL",
+ "outcome_reasons": [
+  "failed: a_mean_gain>=+1.0",
+  "failed: b_ci_lo>0_both_seeds",
+  "failed: c_each_seed>=+0.5",
+  "failed: d_leave_drive_out>=+0.5_both_seeds"
+ ]
+}

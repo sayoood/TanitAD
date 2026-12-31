@@ -1,0 +1,21 @@
+[v3] rig camera = PER-CLIP EXTRINSICS from /home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_extrinsics.json (99963 clips, z 1.213-1.891 m, pitch -0.0461..+0.0426 rad)
+[v3] ⚠️ a rig camera is built but --agent-w-project and --agent-w-ground are both 0: neither monocular term contributes. That is a legal ablation baseline and the stamp records it, but it is not a projection arm.
+[v3] refcv6 coupling (1) ON: d_bev=96 learned_offsets=False offset_max_m=2 -> 4 decoder layers
+[v2] /home/nvidia/r8ns/nt/v2ep_a1: 99400 providers (channels 9, 416x1024 px), episode ids from 'episode_uid' [collision-free; the as-built 16-bit ids would give only 1 distinct for 99400 clips]
+[v2] 99400 providers, 99400 distinct episode ids
+[v3] nav_from_v7: follow 13 / left 2 / right 1, missing 0 (of 16 clips; md5=62f6d143f01171790657963ec17c9561)
+[v3] agent join: 16/16 episodes (stable-63bit), 16/16 windows labelled (100.0 %), 716 prefilter target boxes, pad 400
+[v3] refcv8 label speed input (road-type sidecar speed_label_nt_train.jsonl): 0/16 windows fed, per-step windows {'30': 0, '50': 0, '100': 0, '120': 0}, per-clip rows {'30': 0, '50': 0, '100': 0, '120': 0}
+[v3] SAM3 map GT at 10 cm (100 m x +-30 m): frac_ok 0.0000 of 16 windows over 16 clips (verdict PASS)
+[gbo 23:10:24] C3 PASS: totals [122, 108] vs [122, 108]
+[v3] anchors: artifact anchors (117, 8, 2), controls (117, 2), units=alat (file), schedule=constant, horizon_s=6.0, dt=0.1, ref_speed_ms=10.0, kappa_cap=0.12, alat_v_floor=4.0, schema=tanitad.anchor_artifact/1
+[v3] refcv6 coupling (1) ON: d_bev=96 learned_offsets=False offset_max_m=2 -> 4 decoder layers
+[v3] ⚠️ agent cls weight: the corpus line could not be DERIVED from --agent-join '/home/nvidia/r8ns/nt/labels/a1/nt_train_plus_eval139_agents.jsonl.xz', so the only source is the --agent-cls-weight key. The guard is single-sourced on this arm and cannot catch an artifact/corpus mismatch.
+[v3] withheld bank: mode=fixed warmup=0 speed_max=35.0 m/s pool=None
+[closure_run] 159 modules, 0 probed, 60 absent names, 34 data files, exit 1 -> /home/nvidia/r8ns/nt/bind_4e09d62df27a_nt-r10scr-s0/box_closure.json
+[gbo] the replayed build is NOT the declared launch model:
+  - --online-pdm-scorer: declared True but BUILT False (read from core.decoder.r10_scr is not None)
+  - --r10-scorer-hidden: declared 'readable' but BUILT "AttributeError: 'AnchoredDiffusionDecoder' object has no attribute 'r10_scr'" (read from G-DVB reader) -- the built value could not be read
+  - --w-r10-scorer: declared 1.0 but BUILT 0.0 (read from model._w_r10 (the weight compute_losses_v3 multiplies))
+  - --r10-label-backend: declared 'pdm' but BUILT None (read from model._r10_labeller.backend)
+  - --r10-label-workers: declared 8 but BUILT None (read from model._r10_labeller.workers)

@@ -1,0 +1,11 @@
+MAP-5: scorer adapter honours `unobs` (psw/pedge/code -> 0 on unobs cells; pdrv untouched)
+
+planes_from_banded now treats `unobs` as NO EVIDENCE (REFCV9_DESIGN 2.1; PREREG_E3_MASKFIX B.1/F2, PATCH_map_planes_unobs_mask.diff):
+on unobs cells every non-drv probability plane (psw, pedge, hatch/xwalk/arrow/lane) reads 0 and code reads 0 (nocls = UNKNOWN).
+pdrv is deliberately left as the head emits it, so MAP-4's drivable IoU does not move. The head and the planner wires are not touched.
+
+Tests (stack/tests/test_map_planes.py): unobs-logit perturbation leaves psw/pedge/code bit-identical; control: the same perturbation
+on observed cells changes them; deliberate regression: a reconstruction of the unpatched adapter fails the identity; pdrv equal to
+the unpatched adapter bit for bit.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
